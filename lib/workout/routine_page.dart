@@ -1,0 +1,171 @@
+import 'dart:async';
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/parts.dart';
+import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/routine_editor.dart';
+import 'package:material_ui/material_ui.dart';
+
+typedef _Data = ({Routine routine, Workout? active, Map<String, Exercise> exercises, Map<String, Values> last});
+
+class RoutinePage extends StatefulWidget {
+  const RoutinePage(this.id, {super.key});
+  final int id;
+
+  @override
+  State<RoutinePage> createState() => _RoutinePageState();
+}
+
+class _RoutinePageState extends State<RoutinePage> {
+  var _reload = 0;
+  var _busy = false;
+  var _deleted = false;
+
+  Future<_Data> _load() async {
+    final routine = (await store.routines()).where((r) => r.id == widget.id).firstOrNull;
+    if (routine == null) throw StateError('That routine does not exist');
+    final exercises = await exercisesById([for (final e in routine.exercises) e.exerciseId]);
+    final last = <String, Values>{};
+    for (final id in exercises.keys) {
+      final session = (await store.exerciseHistory(exerciseId: id, limit: 1)).firstOrNull;
+      if (session?.sets.firstOrNull case final set?) last[id] = set;
+    }
+    return (routine: routine, active: await store.activeWorkout(), exercises: exercises, last: last);
+  }
+
+  Future<void> _duplicate() async {
+    if (_busy) return;
+    _busy = true;
+    var copy = 0;
+    final made = await attempt(context, () async => copy = await store.duplicateRoutine(id: widget.id));
+    _busy = false;
+    if (!made || !mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => RoutinePage(copy)));
+    dataChanged.value++;
+  }
+
+  Future<void> _delete(Routine routine) async {
+    final yes = await confirm(
+      context,
+      title: 'Delete ${routine.name}?',
+      body: 'Your past workouts stay.',
+      action: 'Delete',
+    );
+    if (!yes || !mounted) return;
+    if (!await attempt(context, () => store.deleteRoutine(id: routine.id))) return;
+    _deleted = true;
+    if (mounted) Navigator.pop(context);
+    dataChanged.value++;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final back = TextAction('Back', () => Navigator.pop(context));
+    return Scaffold(
+      body: SafeArea(
+        child: Loader(
+          of: _reload,
+          header: TopBar(left: back),
+          load: () => _deleted ? Completer<_Data>().future : _load(),
+          builder: (context, data) => Column(
+            children: [
+              TopBar(
+                left: back,
+                right: TextAction(
+                  'Edit',
+                  () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutineEditor(id: widget.id))),
+                ),
+              ),
+              Expanded(child: _body(context, data)),
+              _start(data),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _start(_Data data) {
+    final active = data.active;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: MainButton(active == null ? 'Start ${data.routine.name}' : 'Continue ${active.name}', () async {
+        await openWorkout(context, routineId: active == null ? widget.id : null);
+        if (mounted) setState(() => _reload++);
+      }),
+    );
+  }
+
+  Widget _body(BuildContext context, _Data data) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final routine = data.routine;
+    return ListView(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(routine.name, style: text.headlineLarge),
+              Text(routineSummary(routine), style: TextStyle(color: c.dim)),
+            ],
+          ),
+        ),
+        if (routine.exercises.isNotEmpty)
+          ExerciseLine([for (final e in routine.exercises.take(5)) pictureId(data.exercises[e.exerciseId]!)]),
+        for (final entry in routine.exercises) _exercise(context, entry, data),
+        LineTap(
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 16,
+              children: [
+                TextAction('Duplicate', _duplicate),
+                TextAction('Delete', () => _delete(routine), danger: true),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _exercise(BuildContext context, RoutineExercise entry, _Data data) {
+    final c = context.colors;
+    final e = data.exercises[entry.exerciseId]!;
+    final last = data.last[entry.exerciseId];
+    return LineTap(
+      minHeight: 72,
+      onTap: () => openExercise(context, e.id),
+      child: Row(
+        children: [
+          SizedBox(width: 62, height: 56, child: ExerciseImage(pictureId(e))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.name, style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  [
+                    plural(entry.sets.length, 'set'),
+                    if (last != null) 'last time ${setText(last, e.kind, settings.value)}',
+                  ].join(', '),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
