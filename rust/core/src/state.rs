@@ -1,0 +1,316 @@
+//! A workout as stored, including the links back to its plan that the app never sees.
+//! It is loaded whole, changed in memory and written whole, inside one transaction.
+use std::collections::HashMap;
+
+use anyhow::Context;
+use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::db::{from_json, to_json};
+use crate::{
+    catalog, history, Rest, Result, Routine, SetType, Values, Workout, WorkoutExercise, WorkoutSet,
+};
+
+pub(crate) struct State {
+    pub id: i64,
+    pub routine_id: Option<i64>,
+    /// The routine as it was when the workout started.
+    pub plan: Option<Routine>,
+    pub name: String,
+    pub notes: String,
+    pub started_ms: i64,
+    pub ended_ms: Option<i64>,
+    pub current_set: Option<i64>,
+    pub rest: Option<Rest>,
+    pub rows: Vec<ExerciseRow>,
+    new_ids: i64,
+}
+
+#[derive(Clone)]
+pub(crate) struct ExerciseRow {
+    pub id: i64,
+    /// Rows sharing a slot stand for one planned exercise (a swap part-way splits it).
+    pub slot: i64,
+    pub exercise_id: String,
+    pub planned_exercise_id: String,
+    pub plan_index: Option<usize>,
+    pub notes: String,
+    pub alternatives: Vec<String>,
+    pub sets: Vec<SetRow>,
+}
+
+#[derive(Clone)]
+pub(crate) struct SetRow {
+    pub id: i64,
+    pub set_type: SetType,
+    pub values: Values,
+    pub rest_s: i64,
+    pub done_at_ms: Option<i64>,
+    pub plan_set: Option<usize>,
+}
+
+impl State {
+    pub fn new(name: String, started_ms: i64) -> State {
+        State {
+            id: 0,
+            routine_id: None,
+            plan: None,
+            name,
+            notes: String::new(),
+            started_ms,
+            ended_ms: None,
+            current_set: None,
+            rest: None,
+            rows: Vec::new(),
+            new_ids: 0,
+        }
+    }
+
+    /// A stand-in (negative) id for a row or set that `save` has yet to insert.
+    pub fn new_id(&mut self) -> i64 {
+        self.new_ids -= 1;
+        self.new_ids
+    }
+
+    pub fn sets(&self) -> impl Iterator<Item = &SetRow> {
+        self.rows.iter().flat_map(|r| &r.sets)
+    }
+
+    pub fn active_id(db: &Connection) -> Result<Option<i64>> {
+        Ok(db
+            .query_row("SELECT id FROM workouts WHERE ended_ms IS NULL", [], |r| {
+                r.get(0)
+            })
+            .optional()?)
+    }
+
+    pub fn active(db: &Connection) -> Result<State> {
+        let id = State::active_id(db)?.context("No workout is running")?;
+        State::load(db, id)
+    }
+
+    pub fn load(db: &Connection, id: i64) -> Result<State> {
+        let sql = "SELECT routine_id, plan, name, notes, started_ms, ended_ms, current_set, rest
+                   FROM workouts WHERE id = ?1";
+        let (mut state, plan, rest) = db
+            .query_row(sql, [id], |r| {
+                let mut state = State::new(r.get(2)?, r.get(4)?);
+                state.id = id;
+                state.routine_id = r.get(0)?;
+                state.notes = r.get(3)?;
+                state.ended_ms = r.get(5)?;
+                state.current_set = r.get(6)?;
+                Ok((
+                    state,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(7)?,
+                ))
+            })
+            .optional()?
+            .context("That workout does not exist")?;
+        state.plan = plan.map(|p| from_json(&p)).transpose()?;
+        state.rest = rest.map(|r| from_json(&r)).transpose()?;
+        state.rows = load_rows(db, id)?;
+        Ok(state)
+    }
+
+    /// Writes everything and gives new rows their real ids.
+    pub fn save(&mut self, db: &Connection) -> Result<()> {
+        let plan = self.plan.as_ref().map(to_json).transpose()?;
+        if self.id == 0 {
+            db.execute(
+                "INSERT INTO workouts (routine_id, plan, name, notes, started_ms, ended_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    self.routine_id,
+                    plan,
+                    self.name,
+                    self.notes,
+                    self.started_ms,
+                    self.ended_ms
+                ],
+            )?;
+            self.id = db.last_insert_rowid();
+        }
+        db.execute(
+            "DELETE FROM workout_exercises WHERE workout_id = ?1",
+            [self.id],
+        )?;
+        let real_ids = self.insert_rows(db)?;
+        if let Some(current) = self.current_set {
+            self.current_set = Some(*real_ids.get(&current).unwrap_or(&current));
+        }
+        db.execute(
+            "UPDATE workouts SET name = ?2, notes = ?3, started_ms = ?4, ended_ms = ?5,
+                 current_set = ?6, rest = ?7 WHERE id = ?1",
+            params![
+                self.id,
+                self.name,
+                self.notes,
+                self.started_ms,
+                self.ended_ms,
+                self.current_set,
+                self.rest.as_ref().map(to_json).transpose()?,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Returns the real id of every set that had a stand-in one.
+    fn insert_rows(&mut self, db: &Connection) -> Result<HashMap<i64, i64>> {
+        let mut real_ids = HashMap::new();
+        let mut row_insert = db.prepare(
+            "INSERT INTO workout_exercises (id, workout_id, position, slot, exercise_id,
+                 planned_exercise_id, plan_index, notes, alternatives)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        )?;
+        let mut set_insert = db.prepare(
+            "INSERT INTO workout_sets (id, workout_exercise_id, position, set_type, weight_grams,
+                 reps, duration_s, distance_m, rest_s, done_at_ms, plan_set)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        )?;
+        for (position, row) in self.rows.iter_mut().enumerate() {
+            row_insert.execute(params![
+                (row.id > 0).then_some(row.id),
+                self.id,
+                position as i64,
+                row.slot,
+                row.exercise_id,
+                row.planned_exercise_id,
+                row.plan_index.map(|i| i as i64),
+                row.notes,
+                to_json(&row.alternatives)?,
+            ])?;
+            row.id = db.last_insert_rowid();
+            for (position, set) in row.sets.iter_mut().enumerate() {
+                set_insert.execute(params![
+                    (set.id > 0).then_some(set.id),
+                    row.id,
+                    position as i64,
+                    to_json(&set.set_type)?,
+                    set.values.weight_grams,
+                    set.values.reps,
+                    set.values.duration_s,
+                    set.values.distance_m,
+                    set.rest_s,
+                    set.done_at_ms,
+                    set.plan_set.map(|i| i as i64),
+                ])?;
+                if set.id <= 0 {
+                    real_ids.insert(set.id, db.last_insert_rowid());
+                    set.id = db.last_insert_rowid();
+                }
+            }
+        }
+        Ok(real_ids)
+    }
+
+    /// What the app sees. "Last time" is only looked up while the workout is running.
+    pub fn view(&self, db: &Connection) -> Result<Workout> {
+        // Per exercise: last time's sets, and how many of today's sets came before this row.
+        let mut seen: HashMap<&str, (Vec<Values>, usize)> = HashMap::new();
+        let mut exercises = Vec::new();
+        for row in &self.rows {
+            if !seen.contains_key(row.exercise_id.as_str()) {
+                let last = match self.ended_ms {
+                    None => history::last_time(db, &row.exercise_id)?,
+                    Some(_) => Vec::new(),
+                };
+                seen.insert(&row.exercise_id, (last, 0));
+            }
+            let (last, position) = seen.entry(&row.exercise_id).or_default();
+            let sets = row
+                .sets
+                .iter()
+                .map(|set| {
+                    let previous = last.get(*position).cloned();
+                    *position += 1;
+                    WorkoutSet {
+                        id: set.id,
+                        set_type: set.set_type,
+                        values: set.values.clone(),
+                        previous,
+                        rest_s: set.rest_s,
+                        done_at_ms: set.done_at_ms,
+                    }
+                })
+                .collect();
+            exercises.push(WorkoutExercise {
+                id: row.id,
+                exercise: catalog::get(db, &row.exercise_id)?,
+                notes: row.notes.clone(),
+                sets,
+                alternatives: row.alternatives.clone(),
+            });
+        }
+        Ok(Workout {
+            id: self.id,
+            name: self.name.clone(),
+            started_ms: self.started_ms,
+            ended_ms: self.ended_ms,
+            notes: self.notes.clone(),
+            exercises,
+            current_set: self.current_set,
+            rest: self.rest,
+        })
+    }
+}
+
+fn load_rows(db: &Connection, workout_id: i64) -> Result<Vec<ExerciseRow>> {
+    let mut statement = db.prepare(
+        "SELECT id, slot, exercise_id, planned_exercise_id, plan_index, notes, alternatives
+         FROM workout_exercises WHERE workout_id = ?1 ORDER BY position",
+    )?;
+    let found = statement.query_map([workout_id], |r| {
+        let row = ExerciseRow {
+            id: r.get(0)?,
+            slot: r.get(1)?,
+            exercise_id: r.get(2)?,
+            planned_exercise_id: r.get(3)?,
+            plan_index: r.get::<_, Option<i64>>(4)?.map(|i| i as usize),
+            notes: r.get(5)?,
+            alternatives: Vec::new(),
+            sets: Vec::new(),
+        };
+        Ok((row, r.get::<_, String>(6)?))
+    })?;
+    let mut rows = Vec::new();
+    for item in found {
+        let (mut row, alternatives) = item?;
+        row.alternatives = from_json(&alternatives)?;
+        row.sets = load_sets(db, row.id)?;
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+fn load_sets(db: &Connection, row_id: i64) -> Result<Vec<SetRow>> {
+    let mut statement = db.prepare_cached(
+        "SELECT id, weight_grams, reps, duration_s, distance_m, rest_s, done_at_ms, plan_set, set_type
+         FROM workout_sets WHERE workout_exercise_id = ?1 ORDER BY position",
+    )?;
+    let found = statement.query_map([row_id], |r| {
+        let set = SetRow {
+            id: r.get(0)?,
+            set_type: SetType::Normal,
+            values: Values {
+                weight_grams: r.get(1)?,
+                reps: r.get(2)?,
+                duration_s: r.get(3)?,
+                distance_m: r.get(4)?,
+            },
+            rest_s: r.get(5)?,
+            done_at_ms: r.get(6)?,
+            plan_set: r.get::<_, Option<i64>>(7)?.map(|i| i as usize),
+        };
+        Ok((set, r.get::<_, String>(8)?))
+    })?;
+    found
+        .map(|item| {
+            let (set, set_type) = item?;
+            Ok(SetRow {
+                set_type: from_json(&set_type)?,
+                ..set
+            })
+        })
+        .collect()
+}

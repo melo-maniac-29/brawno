@@ -1,0 +1,14 @@
+//! Workout tracker core. The caller passes the time in; nothing here reads the clock.
+pub mod catalog;
+pub mod db;
+pub mod history;
+pub mod model;
+pub mod routines;
+pub mod settings;
+mod state;
+pub mod workout;
+
+pub use db::Store;
+pub use model::*;
+
+pub type Result<T> = anyhow::Result<T>;

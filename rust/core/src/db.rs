@@ -1,0 +1,116 @@
+//! The database file: opening, schema versions and JSON columns.
+use anyhow::{ensure, Context};
+use rusqlite::Connection;
+use serde::{de::DeserializeOwned, Serialize};
+
+use crate::Result;
+
+/// Entry n takes the database from version n to n + 1. Never edit a released entry.
+const MIGRATIONS: &[&str] = &["
+CREATE TABLE exercises (
+    n INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    muscle_group TEXT,
+    muscles TEXT NOT NULL,
+    mistakes TEXT NOT NULL,
+    clip_id TEXT,
+    custom INTEGER NOT NULL,
+    hidden INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE routines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    position INTEGER NOT NULL,
+    data TEXT NOT NULL
+);
+CREATE TABLE workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    routine_id INTEGER,
+    plan TEXT,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    started_ms INTEGER NOT NULL,
+    ended_ms INTEGER,
+    current_set INTEGER,
+    rest TEXT
+);
+CREATE UNIQUE INDEX one_active_workout ON workouts (ifnull(ended_ms, 0)) WHERE ended_ms IS NULL;
+CREATE INDEX workouts_by_start ON workouts (started_ms);
+CREATE TABLE workout_exercises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workout_id INTEGER NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    exercise_id TEXT NOT NULL REFERENCES exercises (id),
+    planned_exercise_id TEXT NOT NULL,
+    plan_index INTEGER,
+    notes TEXT NOT NULL,
+    alternatives TEXT NOT NULL
+);
+CREATE INDEX workout_exercises_by_workout ON workout_exercises (workout_id);
+CREATE INDEX workout_exercises_by_exercise ON workout_exercises (exercise_id);
+CREATE TABLE workout_sets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workout_exercise_id INTEGER NOT NULL REFERENCES workout_exercises (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    set_type TEXT NOT NULL,
+    weight_grams INTEGER,
+    reps INTEGER,
+    duration_s INTEGER,
+    distance_m INTEGER,
+    rest_s INTEGER NOT NULL,
+    done_at_ms INTEGER,
+    plan_set INTEGER
+);
+CREATE INDEX workout_sets_by_exercise ON workout_sets (workout_exercise_id);
+CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
+"];
+
+pub struct Store {
+    pub(crate) db: Connection,
+}
+
+impl Store {
+    pub fn open(path: &str) -> Result<Store> {
+        let mut db = Connection::open(path).context("Could not open the database")?;
+        // Before the pragmas: switching to WAL already writes to the file.
+        check_version(&db, MIGRATIONS.len())?;
+        db.execute_batch(
+            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL;",
+        )?;
+        migrate(&mut db, MIGRATIONS)?;
+        Ok(Store { db })
+    }
+}
+
+/// Returns the schema version, refusing a file written by a newer app.
+fn check_version(db: &Connection, latest: usize) -> Result<usize> {
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let version = usize::try_from(version).context("The database version is not valid")?;
+    ensure!(
+        version <= latest,
+        "This data was saved by a newer version of the app"
+    );
+    Ok(version)
+}
+
+/// Each step and its version bump commit together, so a failure leaves the old version.
+pub fn migrate(db: &mut Connection, migrations: &[&str]) -> Result<()> {
+    let version = check_version(db, migrations.len())?;
+    for (i, sql) in migrations.iter().enumerate().skip(version) {
+        let tx = db.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i as i64 + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String> {
+    Ok(serde_json::to_string(value)?)
+}
+
+pub(crate) fn from_json<T: DeserializeOwned>(text: &str) -> Result<T> {
+    serde_json::from_str(text).context("Stored data could not be read")
+}

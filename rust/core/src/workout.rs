@@ -1,0 +1,432 @@
+//! The running workout. Every call here is one transaction and returns the new state.
+use anyhow::{bail, ensure, Context};
+use rusqlite::Connection;
+
+use crate::state::{ExerciseRow, SetRow, State};
+use crate::{
+    catalog, history, routines, settings, Kind, Rest, Result, SetType, Store, Values, Workout,
+};
+
+pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
+    let all = [v.weight_grams, v.reps, v.duration_s, v.distance_m];
+    ensure!(
+        all.iter().flatten().all(|&n| n >= 0),
+        "Numbers cannot be negative"
+    );
+    Ok(())
+}
+
+/// What a set needs before it counts. A missing weight is allowed.
+pub(crate) fn check_complete(kind: Kind, v: &Values) -> Result<()> {
+    refuse_negative(v)?;
+    if kind.is_timed() {
+        ensure!(v.duration_s >= Some(1), "Enter a time first");
+    } else {
+        ensure!(v.reps >= Some(1), "Enter the reps first");
+    }
+    Ok(())
+}
+
+/// The target wins over last time, field by field.
+fn prefill(target: Values, last: Option<&Values>) -> Values {
+    let last = last.cloned().unwrap_or_default();
+    Values {
+        weight_grams: target.weight_grams.or(last.weight_grams),
+        reps: target.reps.or(last.reps),
+        duration_s: target.duration_s.or(last.duration_s),
+        distance_m: target.distance_m.or(last.distance_m),
+    }
+}
+
+/// Where a set is, as (row, set) indexes.
+fn find_set(state: &State, set_id: i64) -> Result<(usize, usize)> {
+    state
+        .rows
+        .iter()
+        .enumerate()
+        .find_map(|(r, row)| Some((r, row.sets.iter().position(|s| s.id == set_id)?)))
+        .context("That set is not in the running workout")
+}
+
+fn find_row(state: &State, row_id: i64) -> Result<usize> {
+    state
+        .rows
+        .iter()
+        .position(|r| r.id == row_id)
+        .context("That exercise is not in the running workout")
+}
+
+/// The first set not yet done, from a place in the whole workout onwards, then from the start.
+fn next_undone(state: &State, from: usize) -> Option<i64> {
+    let undone = |s: &&SetRow| s.done_at_ms.is_none();
+    state
+        .sets()
+        .skip(from)
+        .find(undone)
+        .or_else(|| state.sets().find(undone))
+        .map(|s| s.id)
+}
+
+/// The place of a row's first set, counted across the whole workout.
+fn flat_index(state: &State, row: usize) -> usize {
+    state.rows[..row].iter().map(|r| r.sets.len()).sum()
+}
+
+/// After adding sets: move to the new one only if there was nothing left to do where we were.
+fn select_if_idle(state: &mut State, new_set: Option<i64>) {
+    let busy = state
+        .sets()
+        .any(|s| Some(s.id) == state.current_set && s.done_at_ms.is_none());
+    if !busy {
+        state.current_set = new_set.or(state.current_set);
+    }
+}
+
+/// After removing sets: drop a rest that belonged to one and move on from a vanished selection.
+fn forget_sets(state: &mut State, removed: &[SetRow], from: usize) {
+    let gone = |id: i64| removed.iter().any(|s| s.id == id);
+    if state.rest.is_some_and(|r| gone(r.after_set)) {
+        state.rest = None;
+    }
+    if state.current_set.is_some_and(gone) {
+        state.current_set = next_undone(state, from);
+    }
+}
+
+fn new_set(state: &mut State, values: Values, rest_s: i64) -> SetRow {
+    SetRow {
+        id: state.new_id(),
+        set_type: SetType::Normal,
+        values,
+        rest_s,
+        done_at_ms: None,
+        plan_set: None,
+    }
+}
+
+fn next_slot(state: &State) -> i64 {
+    state.rows.iter().map(|r| r.slot + 1).max().unwrap_or(0)
+}
+
+/// How many sets of an exercise come before a row, to line up with "last time".
+fn sets_before(state: &State, row: usize, exercise_id: &str) -> usize {
+    state.rows[..row]
+        .iter()
+        .filter(|r| r.exercise_id == exercise_id)
+        .map(|r| r.sets.len())
+        .sum()
+}
+
+/// Fills a row's undone sets for the exercise it now has. The old weight never carries over,
+/// because it says nothing about the new exercise; planned reps, time and distance still do.
+fn refill(db: &Connection, state: &mut State, row: usize) -> Result<()> {
+    let id = state.rows[row].exercise_id.clone();
+    let last = history::last_time(db, &id)?;
+    let before = sets_before(state, row, &id);
+    let planned = state.rows[row]
+        .plan_index
+        .and_then(|i| state.plan.as_ref()?.exercises.get(i));
+    for (position, set) in state.rows[row].sets.iter_mut().enumerate() {
+        if set.done_at_ms.is_some() {
+            continue;
+        }
+        let target = set
+            .plan_set
+            .and_then(|i| Some(planned?.sets.get(i)?.target.clone()))
+            .unwrap_or_default();
+        let mine = last.get(before + position).cloned().unwrap_or_default();
+        set.values = Values {
+            weight_grams: mine.weight_grams,
+            reps: mine.reps.or(target.reps),
+            duration_s: mine.duration_s.or(target.duration_s),
+            distance_m: mine.distance_m.or(target.distance_m),
+        };
+    }
+    Ok(())
+}
+
+impl Store {
+    /// Runs one change to the running workout and saves it, or nothing at all.
+    fn change(
+        &mut self,
+        edit: impl FnOnce(&Connection, &mut State) -> Result<()>,
+    ) -> Result<Workout> {
+        let tx = self.db.transaction()?;
+        let mut state = State::active(&tx)?;
+        edit(&tx, &mut state)?;
+        state.save(&tx)?;
+        let workout = state.view(&tx)?;
+        tx.commit()?;
+        Ok(workout)
+    }
+
+    /// Copies what it needs from the routine, so later edits to the routine leave it alone.
+    pub fn start_workout(&mut self, routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
+        let tx = self.db.transaction()?;
+        ensure!(
+            State::active_id(&tx)?.is_none(),
+            "A workout is already running"
+        );
+        let mut state = State::new("Workout".into(), now_ms);
+        if let Some(id) = routine_id {
+            let routine = routines::find(&tx, id)?.context("That routine does not exist")?;
+            state.name = routine.name.clone();
+            state.routine_id = Some(id);
+            for (index, item) in routine.exercises.iter().enumerate() {
+                let last = history::last_time(&tx, &item.exercise_id)?;
+                let before = sets_before(&state, state.rows.len(), &item.exercise_id);
+                let sets = item
+                    .sets
+                    .iter()
+                    .enumerate()
+                    .map(|(i, planned)| SetRow {
+                        id: state.new_id(),
+                        set_type: planned.set_type,
+                        values: prefill(planned.target.clone(), last.get(before + i)),
+                        rest_s: planned.rest_s,
+                        done_at_ms: None,
+                        plan_set: Some(i),
+                    })
+                    .collect();
+                let row = ExerciseRow {
+                    id: state.new_id(),
+                    slot: index as i64,
+                    exercise_id: item.exercise_id.clone(),
+                    planned_exercise_id: item.exercise_id.clone(),
+                    plan_index: Some(index),
+                    notes: item.notes.clone(),
+                    alternatives: item.alternatives.clone(),
+                    sets,
+                };
+                state.rows.push(row);
+            }
+            state.plan = Some(routine);
+        }
+        state.current_set = next_undone(&state, 0);
+        state.save(&tx)?;
+        let workout = state.view(&tx)?;
+        tx.commit()?;
+        Ok(workout)
+    }
+
+    pub fn active_workout(&self) -> Result<Option<Workout>> {
+        match State::active_id(&self.db)? {
+            Some(id) => Ok(Some(State::load(&self.db, id)?.view(&self.db)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn set_values(&mut self, set_id: i64, values: Values) -> Result<Workout> {
+        self.change(|db, state| {
+            let (r, s) = find_set(state, set_id)?;
+            refuse_negative(&values)?;
+            if state.rows[r].sets[s].done_at_ms.is_some() {
+                check_complete(catalog::get(db, &state.rows[r].exercise_id)?.kind, &values)?;
+            }
+            state.rows[r].sets[s].values = values;
+            Ok(())
+        })
+    }
+
+    /// Completing a done set changes nothing, so a double tap is harmless.
+    pub fn complete_set(&mut self, set_id: i64, now_ms: i64) -> Result<Workout> {
+        self.change(|db, state| {
+            let (r, s) = find_set(state, set_id)?;
+            let set = state.rows[r].sets[s].clone();
+            if set.done_at_ms.is_some() {
+                return Ok(());
+            }
+            let kind = catalog::get(db, &state.rows[r].exercise_id)?.kind;
+            check_complete(kind, &set.values)?;
+            state.rows[r].sets[s].done_at_ms = Some(now_ms);
+            let next = next_undone(state, flat_index(state, r) + s);
+            state.current_set = next.or(Some(set_id));
+            // Any earlier rest is over once another set has been done.
+            state.rest = (set.rest_s > 0 && next.is_some()).then(|| Rest {
+                ends_at_ms: now_ms.saturating_add(set.rest_s.saturating_mul(1000)),
+                full_s: set.rest_s,
+                after_set: set_id,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn undo_set(&mut self, set_id: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            let (r, s) = find_set(state, set_id)?;
+            state.rows[r].sets[s].done_at_ms = None;
+            if state.rest.is_some_and(|rest| rest.after_set == set_id) {
+                state.rest = None;
+            }
+            state.current_set = Some(set_id);
+            Ok(())
+        })
+    }
+
+    pub fn select_set(&mut self, set_id: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            find_set(state, set_id)?;
+            state.current_set = Some(set_id);
+            state.rest = None;
+            Ok(())
+        })
+    }
+
+    /// Copies the row above; the first set of an exercise comes from last time.
+    pub fn add_set(&mut self, workout_exercise_id: i64) -> Result<Workout> {
+        self.change(|db, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            let set = match state.rows[r].sets.last().cloned() {
+                Some(above) => SetRow {
+                    id: state.new_id(),
+                    done_at_ms: None,
+                    plan_set: None,
+                    ..above
+                },
+                None => {
+                    let id = &state.rows[r].exercise_id;
+                    let last = history::last_time(db, id)?;
+                    let values = last.get(sets_before(state, r, id)).cloned();
+                    new_set(state, values.unwrap_or_default(), settings::get(db)?.rest_s)
+                }
+            };
+            let id = set.id;
+            state.rows[r].sets.push(set);
+            select_if_idle(state, Some(id));
+            Ok(())
+        })
+    }
+
+    pub fn remove_set(&mut self, set_id: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            let (r, s) = find_set(state, set_id)?;
+            let from = flat_index(state, r) + s;
+            let removed = state.rows[r].sets.remove(s);
+            forget_sets(state, &[removed], from);
+            Ok(())
+        })
+    }
+
+    pub fn change_rest(&mut self, delta_s: i64, now_ms: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            state.rest = state.rest.and_then(|rest| {
+                let ends_at_ms = rest.ends_at_ms.saturating_add(delta_s.saturating_mul(1000));
+                let left_s = ends_at_ms.saturating_sub(now_ms).saturating_add(999) / 1000;
+                (ends_at_ms > now_ms).then(|| Rest {
+                    ends_at_ms,
+                    full_s: rest.full_s.max(left_s),
+                    ..rest
+                })
+            });
+            Ok(())
+        })
+    }
+
+    pub fn skip_rest(&mut self) -> Result<Workout> {
+        self.change(|_, state| {
+            state.rest = None;
+            Ok(())
+        })
+    }
+
+    pub fn add_exercises(&mut self, exercise_ids: Vec<String>) -> Result<Workout> {
+        self.change(|db, state| {
+            let rest_s = settings::get(db)?.rest_s;
+            let mut first = None;
+            for exercise_id in exercise_ids {
+                catalog::get(db, &exercise_id)?;
+                let last = history::last_time(db, &exercise_id)?;
+                let before = sets_before(state, state.rows.len(), &exercise_id);
+                let sets: Vec<SetRow> = (before..before + 3)
+                    .map(|i| new_set(state, last.get(i).cloned().unwrap_or_default(), rest_s))
+                    .collect();
+                first = first.or(sets.first().map(|s| s.id));
+                let row = ExerciseRow {
+                    id: state.new_id(),
+                    slot: next_slot(state),
+                    planned_exercise_id: exercise_id.clone(),
+                    exercise_id,
+                    plan_index: None,
+                    notes: String::new(),
+                    alternatives: Vec::new(),
+                    sets,
+                };
+                state.rows.push(row);
+            }
+            select_if_idle(state, first);
+            Ok(())
+        })
+    }
+
+    pub fn remove_exercise(&mut self, workout_exercise_id: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            let from = flat_index(state, r);
+            let removed = state.rows.remove(r);
+            forget_sets(state, &removed.sets, from);
+            Ok(())
+        })
+    }
+
+    pub fn move_exercise(&mut self, workout_exercise_id: i64, to_index: usize) -> Result<Workout> {
+        self.change(|_, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            let row = state.rows.remove(r);
+            state.rows.insert(to_index.min(state.rows.len()), row);
+            Ok(())
+        })
+    }
+
+    /// A permanent change: the plan now holds a different exercise here.
+    pub fn replace_exercise(
+        &mut self,
+        workout_exercise_id: i64,
+        exercise_id: String,
+    ) -> Result<Workout> {
+        self.change(|db, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            catalog::get(db, &exercise_id)?;
+            if state.rows[r].exercise_id == exercise_id {
+                return Ok(());
+            }
+            if state.rows[r].sets.iter().any(|s| s.done_at_ms.is_some()) {
+                bail!("Sets are already done here. Use Swap, or Remove the exercise");
+            }
+            // Its own slot, in case it was sharing one after a swap.
+            let slot = next_slot(state);
+            let row = &mut state.rows[r];
+            row.slot = slot;
+            row.alternatives.retain(|a| *a != exercise_id);
+            row.planned_exercise_id = exercise_id.clone();
+            row.exercise_id = exercise_id;
+            row.plan_index = None;
+            row.sets.iter_mut().for_each(|s| s.plan_set = None);
+            refill(db, state, r)
+        })
+    }
+
+    /// For today only. Done sets stay with the exercise they were done on.
+    pub fn swap_exercise(
+        &mut self,
+        workout_exercise_id: i64,
+        exercise_id: String,
+    ) -> Result<Workout> {
+        self.change(|db, state| {
+            let mut r = find_row(state, workout_exercise_id)?;
+            catalog::get(db, &exercise_id)?;
+            if state.rows[r].exercise_id == exercise_id {
+                return Ok(());
+            }
+            if state.rows[r].sets.iter().any(|s| s.done_at_ms.is_some()) {
+                let mut rest_of_it = state.rows[r].clone();
+                rest_of_it.id = state.new_id();
+                rest_of_it.sets.retain(|s| s.done_at_ms.is_none());
+                state.rows[r].sets.retain(|s| s.done_at_ms.is_some());
+                r += 1;
+                state.rows.insert(r, rest_of_it);
+            }
+            state.rows[r].exercise_id = exercise_id;
+            refill(db, state, r)
+        })
+    }
+}
