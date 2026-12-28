@@ -3,33 +3,21 @@
 import 'dart:io';
 
 import 'package:fit_app/src/rust/api/store.dart';
-import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support.dart';
+
 void main() {
-  late Directory folder;
-  late String catalog, kinds;
-
-  setUpAll(() async {
-    final name = Platform.isMacOS ? 'librust_lib_fit_app.dylib' : 'librust_lib_fit_app.so';
-    await RustLib.init(externalLibrary: ExternalLibrary.open('rust/target/debug/$name'));
-    catalog = await File('assets/catalog.json').readAsString();
-    kinds = await File('assets/kinds.json').readAsString();
-  });
-
-  setUp(() async {
-    folder = await Directory.systemTemp.createTemp('store_test');
-    await openStore(path: '${folder.path}/data.db');
-    await syncCatalog(catalogJson: catalog, kindsJson: kinds);
-  });
-
-  tearDown(() => folder.delete(recursive: true));
+  useRealStore();
 
   test('the shipped exercises load, and loading again adds nothing', () async {
     expect(await exercises(search: ''), hasLength(680));
-    await syncCatalog(catalogJson: catalog, kindsJson: kinds);
+    await syncCatalog(
+      catalogJson: await File('assets/catalog.json').readAsString(),
+      kindsJson: await File('assets/kinds.json').readAsString(),
+    );
     expect(await exercises(search: ''), hasLength(680));
     for (final group in ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']) {
       expect(
@@ -64,7 +52,7 @@ void main() {
     workout = await completeSet(setId: first.id, nowMs: 1000000);
     expect(workout.rest?.endsAtMs, 1090000);
 
-    await openStore(path: '${folder.path}/data.db');
+    await openStore(path: storePath);
     final again = (await activeWorkout())!;
     expect(again.rest, workout.rest);
     expect(again.currentSet, workout.currentSet);

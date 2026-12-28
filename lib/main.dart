@@ -1,10 +1,12 @@
-import 'package:fit_app/src/rust/api/store.dart';
+import 'package:fit_app/app.dart';
+import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/workout/workout_tab.dart';
+import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,12 +14,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Hanken Grotesk'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   await RustLib.init();
-  await openStore(path: '${(await getApplicationSupportDirectory()).path}/brawno.db');
-  final (catalog, kinds) = await (
-    rootBundle.loadString('assets/catalog.json'),
-    rootBundle.loadString('assets/kinds.json'),
-  ).wait;
-  await syncCatalog(catalogJson: catalog, kindsJson: kinds);
+  await startApp();
   runApp(const FitApp());
 }
 
@@ -54,6 +51,7 @@ class FitApp extends StatelessWidget {
 }
 
 const _tabs = ['Workout', 'Library', 'You'];
+const _pages = [WorkoutTab(), LibraryTab(), YouTab()];
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -74,26 +72,11 @@ class _ShellState extends State<Shell> {
         sizing: StackFit.expand,
         children: [
           // Nothing on a hidden tab should keep moving.
-          for (final (i, tab) in _tabs.indexed) TickerMode(enabled: i == _tab, child: _Page(tab)),
+          for (final (i, page) in _pages.indexed) TickerMode(enabled: i == _tab, child: page),
         ],
       ),
     ),
     bottomNavigationBar: TabNav(current: _tab, onSelect: (tab) => setState(() => _tab = tab)),
-  );
-}
-
-/// Stands in for a tab until its screen is built.
-class _Page extends StatelessWidget {
-  const _Page(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topLeft,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    ),
   );
 }
 

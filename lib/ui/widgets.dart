@@ -1,6 +1,21 @@
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The name of a tab, at the top left.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topLeft,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
+}
+
 /// The one big action on a screen.
 class MainButton extends StatelessWidget {
   const MainButton(this.label, this.onPressed, {super.key});
