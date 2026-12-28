@@ -11,6 +11,7 @@ import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/set_dock.dart';
 import 'package:fit_app/workout/swap_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -299,7 +300,7 @@ class _SetRow extends StatelessWidget {
       SetType.drop => ('D', ', drop set'),
       SetType.failure => ('F', ', to failure'),
     };
-    void toggle() => done ? live.undo(set.id) : live.complete(set.id);
+    void toggle() => done ? live.undo(set.id) : completeSet(context, row.exercise, set);
 
     return ColoredBox(
       color: current ? c.up : Colors.transparent,
@@ -315,8 +316,8 @@ class _SetRow extends StatelessWidget {
               height: 56,
               child: Align(alignment: Alignment.centerLeft, child: _Cell(mark, dim: true)),
             ),
-            last: _Cell(describeValues(row.exercise, set.previous), dim: true),
-            today: _Cell(describeValues(row.exercise, set.values)),
+            last: _Cell(isFirstTime(row) ? 'First time' : describeValues(row.exercise, set.previous), dim: true),
+            today: _Cell(describeToday(row.exercise, set.values)),
             tick: Semantics(
               button: true,
               label: 'Set ${index + 1}$kind ${done ? 'done, tap to undo' : 'not done'}',

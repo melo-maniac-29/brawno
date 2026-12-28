@@ -74,6 +74,12 @@ class LiveModel extends ChangeNotifier {
     return found == null ? null : found.$1.sets[found.$2];
   }
 
+  /// The set once every change asked for so far has been made.
+  Future<WorkoutSet?> settledSet(int id) async {
+    await _queue(() async {});
+    return setById(id);
+  }
+
   /// Runs [job] after everything asked for before it. False if it failed.
   Future<bool> _queue(Future<void> Function() job) {
     final before = _last;

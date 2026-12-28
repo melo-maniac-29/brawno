@@ -88,6 +88,12 @@ class _LivePageState extends State<LivePage> {
     _openingFinish = false;
   }
 
+  /// Nothing is lost, so there is nothing to ask.
+  Future<void> _discardEmpty() async {
+    final navigator = Navigator.of(context);
+    if (await _model.discard() && mounted) navigator.pop();
+  }
+
   Future<void> _addExercises() async {
     final ids = await pickExercises(context);
     if (ids.isNotEmpty) await _model.addExercises(ids);
@@ -100,6 +106,7 @@ class _LivePageState extends State<LivePage> {
         builder: (context) {
           final workout = _model.workout;
           if (workout == null) return const SizedBox();
+          if (workout.exercises.isEmpty) return _empty(context, workout);
           final current = _model.current;
           final shown =
               workout.exercises.where((e) => e.id == _model.openedExercise).firstOrNull ??
@@ -110,7 +117,7 @@ class _LivePageState extends State<LivePage> {
             builder: (context, size) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(workout, _model.elapsed, _finish),
+                _Header(workout, _model.elapsed, TextAction('Finish', _finish, end: true)),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -143,6 +150,44 @@ class _LivePageState extends State<LivePage> {
       ),
     ),
   );
+
+  /// A workout with nothing in it yet.
+  Widget _empty(BuildContext context, Workout workout) {
+    final text = Theme.of(context).textTheme;
+    // The button that started it was about here; a double tap must not press one of these.
+    return Settle(
+      key: const ValueKey('nothing yet'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(workout, _model.elapsed, TextAction('Discard', _discardEmpty, end: true)),
+          Expanded(
+            child: FillScroll(
+              end: true,
+              children: [
+                const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl'], height: 188),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text('What are you doing first?', style: text.headlineLarge!.copyWith(fontSize: 32)),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Next time, your weights will be waiting.', style: TextStyle(color: context.colors.dim)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: MainButton('Add exercises', _addExercises)),
+        ],
+      ),
+    );
+  }
 
   Widget _dock((WorkoutExercise, int)? current) {
     final workout = _model.workout!;
@@ -181,10 +226,10 @@ class _LivePageState extends State<LivePage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.workout, this.elapsed, this.onFinish);
+  const _Header(this.workout, this.elapsed, this.action);
   final Workout workout;
   final Duration elapsed;
-  final VoidCallback onFinish;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +266,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              TextAction('Finish', onFinish, end: true),
+              action,
             ],
           ),
         ),

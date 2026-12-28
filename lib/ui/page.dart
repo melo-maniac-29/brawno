@@ -109,6 +109,29 @@ class ErrorNote extends StatelessWidget {
   );
 }
 
+/// A page that spreads [children] down the screen, and scrolls when they need more than it has.
+class FillScroll extends StatelessWidget {
+  const FillScroll({super.key, required this.children, this.end = false});
+  final List<Widget> children;
+
+  /// Keeps them together at the bottom instead of spread out.
+  final bool end;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: size.maxHeight),
+        child: Column(
+          mainAxisAlignment: end ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ),
+  );
+}
+
 /// The top of a page opened over the tabs: an action on each side, and a title
 /// between. Without a title the two sides wrap when the text is large.
 class TopBar extends StatelessWidget {

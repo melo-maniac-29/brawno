@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -9,35 +7,28 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Swallows taps for a moment after appearing, so the second tap of a double
-/// tap does not press whatever took the place of the first button.
-class Settle extends StatefulWidget {
-  const Settle({super.key, required this.child});
-  final Widget child;
-
-  static const time = Duration(milliseconds: 350);
-
-  @override
-  State<Settle> createState() => _SettleState();
+/// Ticks a set. One still missing a weight it needs asks for the weight instead, and is not ticked:
+/// it would be kept without one. Zero can be typed.
+Future<void> completeSet(BuildContext context, Exercise exercise, WorkoutSet set) async {
+  final blank = needsWeight(exercise) && set.values.weightGrams == null;
+  // A step just pressed may not have reached this page yet.
+  if (blank && (await live.settledSet(set.id))?.values.weightGrams == null) {
+    if (context.mounted) await _typeNumber(context, Amount(exercise, Field.weight), set);
+    return;
+  }
+  await live.complete(set.id);
 }
 
-class _SettleState extends State<Settle> {
-  late final Timer _timer = Timer(Settle.time, () => setState(() {}));
-
-  @override
-  void initState() {
-    super.initState();
-    _timer;
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AbsorbPointer(absorbing: _timer.isActive, child: widget.child);
+/// Asks for one number of a set on our number pad.
+Future<void> _typeNumber(BuildContext context, Amount amount, WorkoutSet set) async {
+  final typed = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => NumberPad(amount, amount.of(set.values)),
+  );
+  final number = typed == null ? null : amount.parse(typed);
+  if (number != null) await live.setValues(set.id, (v) => amount.put(v, number));
 }
 
 /// The panel at the bottom of the live page: a flat square block.
@@ -58,6 +49,8 @@ class SetDock extends StatelessWidget {
   final WorkoutExercise exercise;
   final int index;
 
+  bool get _anyBlank => exercise.sets.any((s) => s.values.weightGrams == null);
+
   @override
   Widget build(BuildContext context) {
     final set = exercise.sets[index];
@@ -69,6 +62,12 @@ class SetDock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Not for a weight the routine already gave.
+          if (!done && needsWeight(exercise.exercise) && isFirstTime(exercise) && _anyBlank)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text('Pick a weight you could lift two more times at the end.', style: text.titleSmall),
+            ),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             spacing: 16,
@@ -86,7 +85,10 @@ class SetDock extends StatelessWidget {
             ),
           ),
           // A change is saved as it is made; this button only moves on.
-          MainButton(done ? 'Save change' : 'Done', () => done ? live.stopEditing() : live.complete(set.id)),
+          MainButton(
+            done ? 'Save change' : 'Done',
+            () => done ? live.stopEditing() : completeSet(context, exercise.exercise, set),
+          ),
         ],
       ),
     );
@@ -116,11 +118,11 @@ class _Stepper extends StatelessWidget {
       children: [
         Semantics(
           button: true,
-          label: '$value ${amount.unit}, type a number',
+          label: '${amount.of(set.values) == null ? 'No' : value} ${amount.unit}, type a number',
           excludeSemantics: true,
-          onTap: () => _type(context),
+          onTap: () => _typeNumber(context, amount, set),
           child: InkWell(
-            onTap: () => _type(context),
+            onTap: () => _typeNumber(context, amount, set),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: FittedBox(
@@ -160,15 +162,4 @@ class _Stepper extends StatelessWidget {
   }
 
   void _step(int by) => live.setValues(set.id, (v) => amount.put(v, amount.step(amount.of(v), by)));
-
-  Future<void> _type(BuildContext context) async {
-    final typed = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => NumberPad(amount, amount.of(set.values)),
-    );
-    final number = typed == null ? null : amount.parse(typed);
-    if (number != null) await live.setValues(set.id, (v) => amount.put(v, number));
-  }
 }

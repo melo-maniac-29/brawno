@@ -8,7 +8,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
-import 'package:fit_app/workout/set_dock.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -219,10 +219,88 @@ void main() {
     expect(find.text('Finish workout'), findsOneWidget);
   });
 
-  testWidgets('an empty workout offers to add an exercise', (tester) async {
+  testWidgets('an empty workout asks what comes first, and can be discarded without a question', (tester) async {
     await tester.runAsync(() => live.start(null));
     await tester.show(const LivePage());
-    expect(find.text('Add exercise'), findsNWidgets(2));
+    await tester.ready();
+    expect(find.text('What are you doing first?'), findsOneWidget);
+    expect(find.text('Next time, your weights will be waiting.'), findsOneWidget);
+    expect(find.text('Add exercises'), findsOneWidget);
+    expect(find.text('Finish'), findsNothing);
+    await tester.hit(find.text('Discard'));
+    expect(live.workout, null);
+  });
+
+  testWidgets('the first set of an exercise says so, and Done asks for the weight it lacks', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(reps: 10), planned(reps: 10)]),
+      ]),
+    );
+    expect(find.text('First time'), findsNWidgets(2));
+    expect(find.text('– × 10'), findsNWidgets(2));
+    const tip = 'Pick a weight you could lift two more times at the end.';
+    expect(find.text(tip), findsOneWidget);
+
+    // Neither Done nor the tick keeps a set without a weight.
+    for (final tick in [find.text('Done'), find.bySemanticsLabel('Set 1 not done')]) {
+      await tester.hit(tick);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(NumberPad), findsOneWidget);
+      expect(live.done, 0);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await tester.hit(find.bySemanticsLabel('More kg'));
+    expect(find.text(tip), findsOneWidget); // the second set still has none
+    await tester.hit(find.text('Done'));
+    expect(live.done, 1);
+    expect(live.benchSets[0].values.weightGrams, 2500);
+  });
+
+  testWidgets('zero is a weight when it is typed or stepped to', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(reps: 10)]),
+      ]),
+    );
+    await tester.hit(find.bySemanticsLabel('Less kg'));
+    await tester.hit(find.text('Done'));
+    expect(live.done, 1);
+    expect(live.benchSets[0].values.weightGrams, 0);
+  });
+
+  testWidgets('a weight from the routine needs no tip, and an exercise done before is not new', (tester) async {
+    await tester.open();
+    expect(find.text('First time'), findsNWidgets(3));
+    expect(find.textContaining('Pick a weight'), findsNothing);
+    await tester.runAsync(() async {
+      for (final set in live.benchSets) {
+        await live.complete(set.id);
+      }
+      await live.finish(name: 'Upper', notes: '', endedMs: clock, updateRoutine: false);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(reps: 10)]),
+      ]),
+    );
+    expect(find.text('First time'), findsNothing);
+    expect(find.textContaining('Pick a weight'), findsNothing);
+  });
+
+  testWidgets('bodyweight exercises are ticked without a weight', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item('push-up', [planned(reps: 10)]),
+      ]),
+    );
+    expect(find.textContaining('Pick a weight'), findsNothing);
+    await tester.hit(find.text('Done'));
+    expect(live.done, 1);
   });
 
   testWidgets('dock fields follow the kind of exercise', (tester) async {

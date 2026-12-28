@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,6 +89,60 @@ class TextAction extends StatelessWidget {
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
       child: Text(label),
+    );
+  }
+}
+
+/// Swallows taps for a moment after appearing, so the second tap of a double
+/// tap does not press whatever took the place of the first button.
+class Settle extends StatefulWidget {
+  const Settle({super.key, required this.child});
+  final Widget child;
+
+  static const time = Duration(milliseconds: 350);
+
+  @override
+  State<Settle> createState() => _SettleState();
+}
+
+class _SettleState extends State<Settle> {
+  late final Timer _timer = Timer(Settle.time, () => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AbsorbPointer(absorbing: _timer.isActive, child: widget.child);
+}
+
+/// The mark and the name, at the top of the first screens.
+class Brand extends StatelessWidget {
+  const Brand({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22, fontStyle: FontStyle.normal);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      child: Semantics(
+        header: true,
+        child: Row(
+          spacing: 8,
+          children: [
+            const BrandMark(),
+            Text('brawno', style: style),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -228,9 +284,16 @@ class _OnScreenState extends State<OnScreen> {
 
 /// Several exercises standing on one floor. Figures shrink when there are many.
 class ExerciseLine extends StatelessWidget {
-  const ExerciseLine(this.ids, {super.key, this.height = 168, this.faded = const {}});
+  const ExerciseLine(
+    this.ids, {
+    super.key,
+    this.height = 168,
+    this.faded = const {},
+    this.padding = const EdgeInsets.symmetric(horizontal: 24),
+  });
   final List<String> ids;
   final double height;
+  final EdgeInsetsGeometry padding;
 
   /// Those that were not done, drawn faintly.
   final Set<String> faded;
@@ -238,7 +301,7 @@ class ExerciseLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: height,
-    padding: const EdgeInsets.symmetric(horizontal: 24),
+    padding: padding,
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
