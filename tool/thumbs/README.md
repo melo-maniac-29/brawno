@@ -1,0 +1,36 @@
+# Exercise pictures
+
+Renders `assets/thumbs/<id>.webp` (680, longest side 320 px) and `assets/hero/<group>.webp`
+(6, longest side 1200 px) with the upstream web player and a studio light.
+
+Needs Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
+`/Applications`). Run from the repository root:
+
+```sh
+# The upstream exercises (MIT), at the pinned commit, in a folder outside this repository.
+git clone https://github.com/cihataykas/talktofit-3d-exercises ../upstream
+git -C ../upstream checkout bb23e63eb1ffb52d192842584e12abadb783ffe4
+
+npm ci --prefix tool/thumbs
+node tool/thumbs/render.mjs ../upstream                            # everything, about 2 minutes
+node tool/thumbs/render.mjs ../upstream barbell-squat hero:back    # only these
+
+# assets/catalog.json and assets/manifest.json
+python3 -I tool/make_manifest.py ../upstream
+```
+
+`PAGES` (default 4) sets how many pictures render at once; lower it if memory is short.
+
+## How a picture is chosen
+
+- Frame: the middle of the clip, unless that is close to the start position (alternating sides);
+  then the frame farthest from the start.
+- Angle: the clip's own camera. When the main muscle is on the back, views from behind are
+  tried and the one showing clearly more of it wins. Lying figures are not turned.
+- `views.json` overrides both, for pictures that looked wrong: `frame` is 0 to 1, `angle` is
+  degrees turned from the clip's own camera.
+
+Look over the pictures after any change.
+
+`assets/kinds.json` is not generated. It was written by reading all 680 exercises and lists
+only those that are not logged as weight and reps.
