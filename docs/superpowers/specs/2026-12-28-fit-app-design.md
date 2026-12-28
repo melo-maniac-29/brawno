@@ -1,6 +1,7 @@
 # fit-app: open-source workout tracker — design
 
-Date: 2026-12-28. Status: builder check done, awaiting owner approval.
+Date: 2026-12-28. Status: builder check done; updated 2026-12-29 after a hands-on
+flow study (`docs/research/2026-12-29-workout-app-flow-study.md`); awaiting owner approval.
 "fit-app" is a working title. The public name is undecided and must not resemble "Hevy".
 
 Items marked **(owner)** were decided or asked for by the owner. Items marked **(proposal)** are the
@@ -28,7 +29,7 @@ object, but approval of this document is what settles them.
 ## Non-goals for version one (proposal)
 
 Social feed, accounts, cloud sync, coaching, AI plans, nutrition, watch apps, ready-made programme
-library, body measurements, progress photos, supersets, web or desktop versions, translations.
+library, body measurements other than body weight, progress photos, supersets, web or desktop versions, translations.
 
 ## Anti-goals
 
@@ -73,6 +74,8 @@ Android: exercise-player.aar      iPhone (later): Swift ExercisePlayer package
   bodyweight plus added weight, bodyweight minus assistance, duration, distance and duration.
 - **Routine**: name, optional folder, order, exercises. Each routine exercise has notes and planned
   sets (type, target weight, target reps or range, target duration or distance, rest seconds).
+- **Alternatives**: an ordered list of swap exercises on a routine exercise, for busy machines.
+- **Body weight**: dated entries, stored in grams.
 - **Workout**: name, start, end, notes, optional source routine, status `active` or `finished`.
 - **Workout exercise / Set**: order, type (normal, warm-up, drop, failure), weight, reps, duration,
   distance, rest seconds, completed time, optional effort rating (RPE). Planned targets and actual
@@ -99,6 +102,8 @@ Three tabs. All visual design is ours.
 **Progress**
 - Calendar and history list, opening a past workout, which can be edited or deleted.
 - Exercise list with search and muscle filter; create custom exercises.
+- Sets per muscle for the week, using each exercise's main muscles. Free, like everything else.
+- Body weight log with a graph.
 - Exercise page: 3D view, graphs, records, history.
 - Settings, including import and export.
 
@@ -107,20 +112,29 @@ Three tabs. All visual design is ours.
 - Each exercise: rows of set | previous | weight | reps | done. Columns change with exercise kind.
 - Tapping "previous" fills in the row. Previous means the same set position in the most recent
   finished workout containing that exercise, whatever the routine.
-- Rows start filled in: with the routine's target if it has one, otherwise the previous value,
-  otherwise blank. A rep range starts at its lower number. Filled-in values look different until the
+- Rows start filled in, each field on its own: the routine's target if it has one, otherwise the
+  previous value, otherwise blank. A rep range starts at its lower number. Filled-in values look different until the
   set is done. Tapping done accepts them, so an unchanged set takes one tap.
-- Large plus and minus steps and an own number pad, placed for one thumb.
-- Completing a set starts its rest timer. Rest is per set; adding a set copies the one above.
+- Weight and reps can be stepped up or down directly on the current set, without opening a pad. Typing
+  uses our own number pad. Both sit within reach of one thumb.
+- Completing a set starts its rest timer. Rest is per set, 90 seconds by default, and can be changed or
+  turned off; adding a set copies the one above.
+- A new record is shown as soon as the set is ticked.
+- **Swap** shows the routine's alternatives first, then the full list. Swapping loads the new exercise's
+  own previous values. It affects today only and does not trigger the routine question at the end.
+  Sets already ticked stay with the original exercise.
+- The workout can be shrunk to a bar above the tabs, with elapsed time, current exercise and rest left.
+  Discard is not on that bar, to avoid accidents.
+- The screen can stay awake during a workout (setting, on by default).
 - A form button opens the 3D exercise as a sheet without leaving the workout.
 - Add, reorder, replace and remove exercises. Every change is saved at once.
 - Only one workout can be active. It survives the app being closed or the phone restarting.
 
 **Finish**
 - Edit name, duration and notes; see sets, volume and new records.
-- Unfinished sets are dropped after a confirmation. Discarding also needs confirmation.
+- If sets are unticked, say how many and offer to go back. They are dropped only after confirmation. Discarding also needs confirmation.
 - If started from a routine, ask whether to update it only when exercises or sets were added, removed,
-  replaced or reordered. Lifting different weight or reps never asks and never changes the targets.
+  permanently replaced or reordered. Lifting different weight or reps never asks and never changes the targets.
 
 ## Rules
 
