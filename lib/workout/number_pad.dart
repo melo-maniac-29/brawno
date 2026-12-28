@@ -77,6 +77,7 @@ class _NumberPadState extends State<NumberPad> {
                                 key,
                                 () => _press(key),
                                 large: true,
+                                icon: key == '⌫' ? Icons.backspace_outlined : null,
                                 semanticLabel: switch (key) {
                                   '⌫' => 'Delete',
                                   '.' => 'Point',

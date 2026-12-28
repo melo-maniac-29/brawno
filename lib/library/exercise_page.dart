@@ -96,32 +96,9 @@ class _ExercisePageState extends State<ExercisePage> {
             if (clip != null)
               SizedBox(
                 height: stage,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Semantics(
-                      label: '${e.name} in 3D. Drag to turn.',
-                      child: ModelView(clip, mistake: _mistake, interactive: true, paused: _scrolledAway),
-                    ),
-                    // The figure fades into the page.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 56,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [c.bg.withValues(alpha: 0), c.bg],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: Semantics(
+                  label: '${e.name} in 3D. Drag to turn.',
+                  child: ModelView(clip, mistake: _mistake, interactive: true, paused: _scrolledAway),
                 ),
               ),
             Padding(

@@ -191,7 +191,7 @@ class RoutineExerciseEditor extends StatelessWidget {
     final kind = entry.exercise.kind;
     final s = settings.value;
     final name = 'Set ${index + 1}';
-    final width = MediaQuery.textScalerOf(context).scale(84).clamp(84.0, 150.0);
+    final width = MediaQuery.textScalerOf(context).scale(76).clamp(76.0, 150.0);
     Widget field(
       String label,
       String unit,
@@ -225,7 +225,7 @@ class RoutineExerciseEditor extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: width * 0.8,
+              width: width * 0.75,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TextAction(switch (set.type) {
@@ -350,7 +350,7 @@ class _Target extends StatelessWidget {
           keyboard: keyboard,
           textAlign: TextAlign.center,
           onChanged: onChanged,
-          decoration: const InputDecoration(),
+          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
         ),
       ),
       ExcludeSemantics(

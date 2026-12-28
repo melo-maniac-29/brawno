@@ -59,21 +59,28 @@ class _YouTabState extends State<YouTab> {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
-                Flexible(
-                  child: Semantics(
-                    header: true,
-                    child: Text(monthName(month, now), style: Theme.of(context).textTheme.headlineSmall),
-                  ),
+                Semantics(
+                  header: true,
+                  child: Text(monthName(month, now), style: Theme.of(context).textTheme.headlineSmall),
                 ),
-                const SizedBox(width: 8),
-                IconButton(tooltip: 'Previous month', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
-                IconButton(
-                  tooltip: 'Next month',
-                  onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
-                  icon: const Icon(Icons.chevron_right),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous month',
+                      onPressed: () => _move(-1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    IconButton(
+                      tooltip: 'Next month',
+                      onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
                 ),
               ],
             ),
