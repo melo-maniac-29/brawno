@@ -1,0 +1,84 @@
+const _months = [
+  'January', 'February', 'March', 'April', 'May', 'June', //
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// The day, in local time, that a moment falls on.
+DateTime dayOf(int ms) {
+  final time = DateTime.fromMillisecondsSinceEpoch(ms);
+  return DateTime(time.year, time.month, time.day);
+}
+
+int daysIn(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
+
+/// Empty cells before the 1st in a grid whose weeks start on Monday.
+int leadingBlanks(DateTime month) => DateTime(month.year, month.month).weekday - DateTime.monday;
+
+/// The Monday of the week [day] is in. Built from the date, so a clock change does not shift it.
+DateTime weekStart(DateTime day) => DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
+
+/// "December", or "December 2025" when that is not this year.
+String monthName(DateTime month, DateTime now) =>
+    month.year == now.year ? _months[month.month - 1] : '${_months[month.month - 1]} ${month.year}';
+
+/// "Monday 21 December", with the year when that is not this year.
+String fullDay(DateTime day, DateTime now) => '${_weekdays[day.weekday - 1]} ${day.day} ${monthName(day, now)}';
+
+/// "Today", "Yesterday", "Saturday" within the last week, otherwise the full day.
+String relativeDay(DateTime day, DateTime now) {
+  // Counted in UTC, where every day is 24 hours long.
+  final ago = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+  if (ago == 0) return 'Today';
+  if (ago == 1) return 'Yesterday';
+  return ago > 1 && ago < 7 ? _weekdays[day.weekday - 1] : fullDay(day, now);
+}
+
+/// "18:05".
+String timeOfDayText(int ms) {
+  final time = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${'${time.hour}'.padLeft(2, '0')}:${'${time.minute}'.padLeft(2, '0')}';
+}
+
+/// "Mon 28 Dec, 18:05".
+String momentText(int ms) {
+  final day = dayOf(ms);
+  final year = day.year == DateTime.now().year ? '' : ' ${day.year}';
+  return '${_weekdays[day.weekday - 1].substring(0, 3)} ${day.day} ${_months[day.month - 1].substring(0, 3)}'
+      '$year, ${timeOfDayText(ms)}';
+}
+
+/// "48 min", "1 h 5 min". Never less than a minute.
+String minutesText(Duration time) {
+  final minutes = time.inMinutes < 1 ? 1 : time.inMinutes;
+  if (minutes < 60) return '$minutes min';
+  return minutes % 60 == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h ${minutes % 60} min';
+}
+
+String counted(int n, String one) => n == 1 ? '1 $one' : '$n ${one}s';
+
+/// One plain sentence or two about [month]. [workoutDays] has one entry per workout and may
+/// reach into the neighbouring months, so that the weeks at both edges are complete.
+String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
+  final current = month.year == now.year && month.month == now.month;
+  final count = workoutDays.where((d) => d.year == month.year && d.month == month.month).length;
+  if (count == 0) {
+    return current ? 'No workouts yet this month.' : 'No workouts in ${monthName(month, now)}.';
+  }
+  final first = current
+      ? '${counted(count, 'workout')} so far.'
+      : '${counted(count, 'workout')} in ${monthName(month, now)}.';
+
+  final trained = {for (final day in workoutDays) weekStart(day)};
+  final last = weekStart(current ? now : DateTime(month.year, month.month, daysIn(month)));
+  var weeks = 0;
+  for (var week = weekStart(month); !week.isAfter(last); week = DateTime(week.year, week.month, week.day + 7)) {
+    if (trained.contains(week)) {
+      weeks++;
+    } else if (!(current && week == last)) {
+      return first; // A missed week is not something to point out.
+    }
+  }
+  if (weeks < 2) return first;
+  return '$first ${current ? "You haven't" : "You didn't"} miss${current ? 'ed' : ''} a week.';
+}
