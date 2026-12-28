@@ -1,12 +1,12 @@
 # fit-app: open-source workout tracker — design
 
 Date: 2026-12-28. Status: builder check done; updated 2026-12-29 after a hands-on
-flow study (`docs/research/2026-12-29-workout-app-flow-study.md`); awaiting owner approval.
+flow study (`docs/research/2026-12-29-workout-app-flow-study.md`). Owner approved the design, all
+screens (`docs/design/screens.html`) and the build order on 2026-12-29.
 "fit-app" is a working title. The public name is undecided and must not resemble "Hevy".
 
 Items marked **(owner)** were decided or asked for by the owner. Items marked **(proposal)** are the
-author's calls, open to correction. The owner was shown the main ones in conversation and did not
-object, but approval of this document is what settles them.
+author's calls, open to correction.
 
 ## Intent
 
@@ -26,9 +26,12 @@ object, but approval of this document is what settles them.
 4. Show correct form and common mistakes in 3D from within a workout.
 5. Bring history over from a Hevy CSV export.
 
+**(owner)** Later steps add Google sign-in, backup to the user's own Google Drive, a marketplace of
+shared routines, and training together with friends. See "Online features".
+
 ## Non-goals for version one (proposal)
 
-Social feed, accounts, cloud sync, coaching, AI plans, nutrition, watch apps, ready-made programme
+Social feed, accounts, online features, coaching, AI plans, nutrition, watch apps, ready-made programme
 library, body measurements other than body weight, progress photos, supersets, web or desktop versions, translations.
 
 ## Anti-goals
@@ -88,29 +91,38 @@ Android: exercise-player.aar      iPhone (later): Swift ExercisePlayer package
 
 ## Screens and flow
 
-Three tabs. All visual design is ours.
+Four tabs: Workout, Library, Together, You. The app opens on Workout. All visual design is ours; the
+approved screens are the reference for layout, wording and both themes. Until its build step ships, a
+feature is left out of the app, not shown disabled: version one has Workout, Library and You.
 
-**Today (opening screen)**
-- Resume card if a workout is active; otherwise the suggested routine: the one after the last routine
-  done, in list order within the same folder. With no history, the first routine. With no routines,
-  "Start empty workout" and "Create routine".
-- Always offers "Start empty workout". Shows this week's workout count and the last workout.
+**Visual rules:** 3D bodies carry the design; almost no boxes. One coral accent (`#ff6f61`). One large
+main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touch targets at least
+48 px. Body text contrast at least 4.5:1 in both themes. Theme setting: System, Dark, Light.
 
-**Routines**
-- Folders and routines; create, edit, duplicate, reorder, delete. Start from any routine.
+**Workout (opening screen)**
+- Resume card if a workout is active; otherwise the next routine: the one after the last routine done,
+  in list order. With no history, the first routine. With no routines, "Empty workout" and "New routine".
+- Below it, the other routines. Create, edit, duplicate, reorder, delete; start from any routine.
+  Folders are stored for imports but have no screen in version one.
 
-**Progress**
-- Calendar and history list, opening a past workout, which can be edited or deleted.
-- Exercise list with search and muscle filter; create custom exercises.
-- Sets per muscle for the week, using each exercise's main muscles. Free, like everything else.
-- Body weight log with a graph.
-- Exercise page: 3D view, graphs, records, history.
-- Settings, including import and export.
+**Library**
+- All exercises with search and muscle filter; create custom exercises, optionally borrowing a 3D movement.
+- Exercise page: 3D view, muscles, common mistakes, and the user's history, graph and records.
+- Shared routines appear here once the marketplace ships.
+
+**You**
+- Month calendar, a plain sentence before any graph, progress for the main lifts.
+- All workouts, opening a past workout, which can be edited or deleted.
+- Sets per muscle for the week, using each exercise's main muscles. Body weight log with a graph.
+- Settings, including theme, units, rest, import, backup and export.
 
 **Live workout**
-- Top: elapsed time, volume, completed sets, Finish.
-- Each exercise: rows of set | previous | weight | reps | done. Columns change with exercise kind.
-- Tapping "previous" fills in the row. Previous means the same set position in the most recent
+- Top: routine name, elapsed time, Finish.
+- A dock at the bottom always shows the current set: large weight and reps, steppers, and Done. While
+  resting it turns coral, the colour drains with the time left, and it offers Undo set, −15, +15 and
+  Start next set.
+- The current exercise: rows of set | last time | today | done; others are one line each. Columns change with exercise kind.
+- "Last time" means the same set position in the most recent
   finished workout containing that exercise, whatever the routine.
 - Rows start filled in, each field on its own: the routine's target if it has one, otherwise the
   previous value, otherwise blank. A rep range starts at its lower number. Filled-in values look different until the
@@ -184,21 +196,49 @@ Three tabs. All visual design is ours.
 - Restore: loads our own JSON backup, all or nothing. It replaces everything on the phone, after a clear
   warning and an automatic safety copy of the current data.
 
-## Release (proposal)
+## Online features (after version one)
+
+Principle: logging never needs an account or a network, and we run no server of our own.
+
+- **Sign-in:** Google, through Firebase Authentication. Asked for only when a feature needs it.
+- **Private data:** stays on the phone. Backup goes to the app folder in the user's own Google Drive
+  (`drive.appdata`). It is a copy of the JSON backup, not live sync between phones.
+- **Calendar:** optional and asked for separately, using only a calendar the app creates
+  (`calendar.app.created`). Confirm in Google's console whether that needs review.
+- **Shared data:** Cloud Firestore holds only profiles, friendships, live sessions, submissions,
+  reports and blocks. Security rules enforce who sees what. Privacy settings start at "Only me".
+- **Cost guard:** use Firebase's no-cost plan with no payment method: 50,000 reads and 20,000 writes a
+  day. At the limit online features pause and logging carries on. Never listen to whole collections.
+- **Marketplace:** a separate public GitHub repository with one JSON file per routine, no code and no
+  uploaded images. The app reads a generated index over HTTPS. Sharing in the app writes a submission;
+  a scheduled GitHub Action checks it and opens the pull request, so sharers need no GitHub account.
+  Direct pull requests also work. A person approves every one. Sharers agree to a stated licence.
+- **Together:** friends by invite link that both accept, profiles, and seeing each other's sets live.
+- **Safety, required by the stores:** report, block, removal of content, contact address, and deleting
+  the account and its data from inside the app.
+- An iPhone release with Google sign-in must also meet Apple's login rule (guideline 4.8).
+
+## Release
 
 - Version one is Android. iPhone follows and does not hold it up.
-- First as a signed APK on GitHub Releases, then Google Play. F-Droid is a later option, so build the
-  player from its pinned source rather than using the prebuilt file, except in the step 1 test.
+- **(owner)** Avoid store fees for now. Start with a signed APK on GitHub Releases, no cost.
+- Google is extending developer verification worldwide in 2027. Unregistered apps then need adb or
+  Android's one-time "advanced flow" with a one-day wait. A free limited distribution account covers up
+  to 50 devices. Beyond that, a full account costs $25 once. Re-check the rules before releasing.
+- Apple's $99 a year is only needed for an iPhone release and can wait indefinitely.
+- F-Droid bans Firebase, so keep all Google code behind one build flavour that can be left out, and
+  build the player from its pinned source.
+- Keep the signing key backed up outside the repo; losing it means users cannot update.
 - The public name and permanent app ID must be settled with the owner before the first public release.
 
 ## Constraints
 
 - Android 12 (API 31) or newer, set by the 3D player. iPhone later needs iOS 18 or newer.
 - Android first. iPhone starts once full Xcode is installed on the owner's Mac.
-- Rust is not yet installed. The player builds against Android SDK 36; this Mac has 35.
+- The player builds against Android SDK 36; this Mac has 35.
 - The repo uses the owner's personal GitHub identity, already configured locally. Do not change global
   git settings, and do not create or push to a remote without asking.
-- No analytics or tracking. The only network use is exercise downloads.
+- No analytics or tracking. In version one the only network use is exercise downloads.
 - Our code is MIT licensed (proposal), matching the 3D exercises. Do not copy code from the GPL or AGPL
   trackers.
 
@@ -208,11 +248,15 @@ Three tabs. All visual design is ours.
    folder, and Rust saves one set that is still there after a restart. Pass: the 3D view plays
    smoothly inside a Flutter sheet on a real phone, or on an emulator if no phone is available, with
    the real-phone check noted as outstanding. If it fails, stop and return to the owner.
-2. **Core app:** exercises, routines, live workout, finish, history, Today.
-3. **Progress and data:** records, graphs, backup, restore, Hevy import. Android release follows.
-4. **iPhone.**
+   Passed: `docs/research/2026-12-29-risk-test-results.md`.
+2. **Core app:** exercises, routines, live workout, finish, history. Usable in the gym after this.
+3. **Progress and data:** records, graphs, backup file, restore, Hevy import. First public APK.
+4. **Google sign-in and Drive backup**, then optional Calendar.
+5. **Marketplace.**
+6. **Together:** friends, profiles, live sessions.
+7. **iPhone**, only if the yearly fee is worth it.
 
-Each step gets its own plan. The first plan covers step 1 only.
+Each step gets its own plan.
 
 ## Quality
 
@@ -224,4 +268,4 @@ Each step gets its own plan. The first plan covers step 1 only.
 ## Left to the builder
 
 State management, SQLite library, chart library, folder layout, exact step sizes, number pad details,
-and visual styling. Screen mockups should be shown to the owner before step 2 is built.
+and motion details.
