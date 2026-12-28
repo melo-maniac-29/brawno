@@ -73,4 +73,19 @@ void main() {
       throwsA(isA<AnyhowException>()),
     );
   });
+
+  test('the first units are kept, and saving a routine ends the welcome', () async {
+    final first = await firstSettings(pounds: true, miles: true);
+    expect((first.pounds, first.miles, first.welcomed), (true, true, false));
+    await expectLater(
+      checkRoutine(
+        routine: const Routine(id: 0, name: ' ', exercises: []),
+      ),
+      throwsA(isA<AnyhowException>()),
+    );
+    await saveRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+    expect((await settings()).welcomed, isTrue);
+  });
 }

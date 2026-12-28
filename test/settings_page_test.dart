@@ -61,6 +61,7 @@ void main() {
         restS: 120,
         keepAwake: false,
         femaleBody: true,
+        welcomed: false,
       ),
     );
     expect(find.text('2:00'), findsOneWidget);

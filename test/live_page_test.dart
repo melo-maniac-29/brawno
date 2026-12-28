@@ -113,6 +113,7 @@ void main() {
       restS: 90,
       keepAwake: true,
       femaleBody: false,
+      welcomed: true,
     );
     await tester.open(
       routine: () => saveRoutine([
@@ -275,6 +276,7 @@ void main() {
       restS: 90,
       keepAwake: false,
       femaleBody: false,
+      welcomed: true,
     );
     await tester.show(const LivePage());
     await tester.pumpWidget(const SizedBox());

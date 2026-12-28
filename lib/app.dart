@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fit_app/first/units.dart';
 import 'package:fit_app/library/clip_store.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart' show NavigatorState, ThemeMode;
 import 'package:path_provider/path_provider.dart';
 
 /// The saved settings. Change them only through [changeSettings].
@@ -19,6 +20,7 @@ final settings = ValueNotifier(
     restS: 90,
     keepAwake: true,
     femaleBody: false,
+    welcomed: false,
   ),
 );
 
@@ -31,6 +33,37 @@ late final ClipStore clips;
 Future<void> changeSettings(core.Settings changed) async {
   await store.saveSettings(settings: changed);
   _use(changed);
+}
+
+/// Reads the settings again after the core changed them itself, as it does when the welcome is over.
+Future<void> reloadSettings() async => _use(await store.settings());
+
+/// Ends the first time in the app, or any other set of pages, on the Workout tab.
+Future<void> goHome(NavigatorState navigator) async {
+  dataChanged.value++;
+  await reloadSettings();
+  navigator.popUntil((route) => route.isFirst);
+}
+
+extension SettingsChange on core.Settings {
+  /// A copy with some choices changed.
+  core.Settings change({
+    core.Theme? theme,
+    bool? pounds,
+    bool? miles,
+    int? restS,
+    bool? keepAwake,
+    bool? femaleBody,
+    bool? welcomed,
+  }) => core.Settings(
+    theme: theme ?? this.theme,
+    pounds: pounds ?? this.pounds,
+    miles: miles ?? this.miles,
+    restS: restS ?? this.restS,
+    keepAwake: keepAwake ?? this.keepAwake,
+    femaleBody: femaleBody ?? this.femaleBody,
+    welcomed: welcomed ?? this.welcomed,
+  );
 }
 
 void _use(core.Settings saved) {
@@ -53,5 +86,7 @@ Future<void> startApp() async {
   ).wait;
   await store.syncCatalog(catalogJson: catalog, kindsJson: kinds);
   clips = ClipStore(Directory('$folder/clips'), jsonDecode(manifest) as Map<String, dynamic>);
-  _use(await store.settings());
+  // The region picks the units only until there are settings to keep.
+  final units = unitsFor(PlatformDispatcher.instance.locale.countryCode);
+  _use(await store.firstSettings(pounds: units.pounds, miles: units.miles));
 }

@@ -183,6 +183,16 @@ pub fn save_settings(settings: Settings) -> Result<()> {
     with(|s| s.save_settings(settings))
 }
 
+/// The settings, starting with these units if none were ever saved.
+pub fn first_settings(pounds: bool, miles: bool) -> Result<Settings> {
+    with(|s| s.first_settings(pounds, miles))
+}
+
+/// Refuses a routine that could not be saved, without saving it.
+pub fn check_routine(routine: Routine) -> Result<()> {
+    with(|s| s.check_routine(&routine))
+}
+
 /// Checks a plan file and shows what it holds. Nothing is saved.
 pub fn read_plan(json: String) -> Result<Plan> {
     with(|s| s.read_plan(&json))

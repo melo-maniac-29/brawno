@@ -3,7 +3,7 @@ use anyhow::{ensure, Context};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::{from_json, to_json};
-use crate::{catalog, workout, Result, Routine, Store};
+use crate::{catalog, settings, workout, Result, Routine, Store};
 
 pub(crate) fn all(db: &Connection) -> Result<Vec<Routine>> {
     let mut statement = db.prepare("SELECT id, data FROM routines ORDER BY position, id")?;
@@ -37,10 +37,9 @@ fn get(db: &Connection, id: i64) -> Result<Routine> {
     find(db, id)?.context("That routine does not exist")
 }
 
-/// Inserts (id 0) at the end of the list, or replaces the routine with that id.
-pub(crate) fn write(db: &Connection, mut routine: Routine) -> Result<i64> {
-    routine.name = routine.name.trim().to_string();
-    ensure!(!routine.name.is_empty(), "Give the routine a name");
+/// What every saved routine must be.
+fn check(db: &Connection, routine: &Routine) -> Result<()> {
+    ensure!(!routine.name.trim().is_empty(), "Give the routine a name");
     for exercise in &routine.exercises {
         catalog::get(db, &exercise.exercise_id)?;
         for id in &exercise.alternatives {
@@ -55,6 +54,13 @@ pub(crate) fn write(db: &Connection, mut routine: Routine) -> Result<i64> {
             );
         }
     }
+    Ok(())
+}
+
+/// Inserts (id 0) at the end of the list, or replaces the routine with that id.
+pub(crate) fn write(db: &Connection, mut routine: Routine) -> Result<i64> {
+    routine.name = routine.name.trim().to_string();
+    check(db, &routine)?;
     if routine.id == 0 {
         db.execute(
             "INSERT INTO routines (position, data)
@@ -79,8 +85,14 @@ impl Store {
     pub fn save_routine(&mut self, routine: Routine) -> Result<i64> {
         let tx = self.db.transaction()?;
         let id = write(&tx, routine)?;
+        settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// Refuses what could not be saved, without saving.
+    pub fn check_routine(&self, routine: &Routine) -> Result<()> {
+        check(&self.db, routine)
     }
 
     pub fn duplicate_routine(&mut self, id: i64) -> Result<i64> {

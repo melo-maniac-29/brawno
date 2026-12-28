@@ -45,6 +45,7 @@ void main() {
         restS: 90,
         keepAwake: true,
         femaleBody: false,
+        welcomed: true,
       ),
     );
     settings.value = const Settings(
@@ -54,6 +55,7 @@ void main() {
       restS: 90,
       keepAwake: true,
       femaleBody: true,
+      welcomed: true,
     );
     fake.download.complete();
     await tester.show(const ExercisePage(bench));

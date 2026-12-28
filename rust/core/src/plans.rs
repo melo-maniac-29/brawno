@@ -5,8 +5,8 @@ use anyhow::{bail, ensure, Context};
 use serde::Deserialize;
 
 use crate::{
-    catalog, routines, Place, Plan, PlannedSet, Result, Routine, RoutineExercise, SetType, Store,
-    Values,
+    catalog, routines, settings, Place, Plan, PlannedSet, Result, Routine, RoutineExercise,
+    SetType, Store, Values,
 };
 
 /// The newest format this app reads.
@@ -254,6 +254,7 @@ impl Store {
             .into_iter()
             .map(|r| routines::write(&tx, Routine { id: 0, ..r }))
             .collect::<Result<_>>()?;
+        settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(ids)
     }

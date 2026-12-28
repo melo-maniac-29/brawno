@@ -189,6 +189,8 @@ pub struct Settings {
     pub rest_s: i64,
     pub keep_awake: bool,
     pub female_body: bool,
+    /// The first time in the app is over: something was saved or a workout was started.
+    pub welcomed: bool,
 }
 
 impl Default for Settings {
@@ -200,6 +202,7 @@ impl Default for Settings {
             rest_s: 90,
             keep_awake: true,
             female_body: false,
+            welcomed: false,
         }
     }
 }

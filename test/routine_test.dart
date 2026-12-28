@@ -171,6 +171,7 @@ void main() {
       restS: 60,
       keepAwake: true,
       femaleBody: false,
+      welcomed: true,
     );
     final id = await tester.routine('Upper', [
       entry(bench, sets: [planned()]),

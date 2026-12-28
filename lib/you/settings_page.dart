@@ -31,26 +31,9 @@ class _SettingsPageState extends State<SettingsPage> {
     return clips.folder.listSync(recursive: true).whereType<File>().fold(0, (total, file) => total + file.lengthSync());
   }
 
-  Future<void> _change({
-    core.Theme? theme,
-    bool? pounds,
-    bool? miles,
-    int? restS,
-    bool? keepAwake,
-    bool? femaleBody,
-  }) async {
-    final now = settings.value;
+  Future<void> _change(core.Settings changed) async {
     try {
-      await changeSettings(
-        core.Settings(
-          theme: theme ?? now.theme,
-          pounds: pounds ?? now.pounds,
-          miles: miles ?? now.miles,
-          restS: restS ?? now.restS,
-          keepAwake: keepAwake ?? now.keepAwake,
-          femaleBody: femaleBody ?? now.femaleBody,
-        ),
-      );
+      await changeSettings(changed);
     } catch (error) {
       if (mounted) showError(context, error);
     }
@@ -60,7 +43,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final chosen = await choose(context, 'Rest between sets', [
       for (final seconds in _rests) (restText(seconds), seconds),
     ], current: settings.value.restS);
-    if (chosen != null) await _change(restS: chosen);
+    if (chosen != null) await _change(settings.value.change(restS: chosen));
   }
 
   Future<void> _clear() async {
@@ -126,21 +109,27 @@ class _SettingsPageState extends State<SettingsPage> {
               Segmented(
                 const {core.Theme.system: 'System', core.Theme.dark: 'Dark', core.Theme.light: 'Light'},
                 now.theme,
-                (v) => _change(theme: v),
+                (v) => _change(now.change(theme: v)),
               ),
             ),
             const SectionTitle('Weight'),
-            strip(Segmented(const {false: 'kg', true: 'lb'}, now.pounds, (v) => _change(pounds: v))),
+            strip(Segmented(const {false: 'kg', true: 'lb'}, now.pounds, (v) => _change(now.change(pounds: v)))),
             const SectionTitle('Distance'),
-            strip(Segmented(const {false: 'km', true: 'miles'}, now.miles, (v) => _change(miles: v))),
+            strip(Segmented(const {false: 'km', true: 'miles'}, now.miles, (v) => _change(now.change(miles: v)))),
             const SectionTitle('Body in 3D'),
-            strip(Segmented(const {false: 'Male', true: 'Female'}, now.femaleBody, (v) => _change(femaleBody: v))),
+            strip(
+              Segmented(
+                const {false: 'Male', true: 'Female'},
+                now.femaleBody,
+                (v) => _change(now.change(femaleBody: v)),
+              ),
+            ),
             const SectionTitle('Training'),
             row('Rest between sets', value: restText(now.restS), onTap: _chooseRest),
             SwitchRow(
               'Keep screen on',
               value: now.keepAwake,
-              onChanged: (v) => _change(keepAwake: v),
+              onChanged: (v) => _change(now.change(keepAwake: v)),
             ),
             const SectionTitle('Your data'),
             row(

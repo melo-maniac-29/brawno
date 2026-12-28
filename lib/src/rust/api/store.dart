@@ -186,6 +186,17 @@ Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 Future<void> saveSettings({required Settings settings}) =>
     RustLib.instance.api.crateApiStoreSaveSettings(settings: settings);
 
+/// The settings, starting with these units if none were ever saved.
+Future<Settings> firstSettings({required bool pounds, required bool miles}) =>
+    RustLib.instance.api.crateApiStoreFirstSettings(
+      pounds: pounds,
+      miles: miles,
+    );
+
+/// Refuses a routine that could not be saved, without saving it.
+Future<void> checkRoutine({required Routine routine}) =>
+    RustLib.instance.api.crateApiStoreCheckRoutine(routine: routine);
+
 /// Checks a plan file and shows what it holds. Nothing is saved.
 Future<Plan> readPlan({required String json}) =>
     RustLib.instance.api.crateApiStoreReadPlan(json: json);

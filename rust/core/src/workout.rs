@@ -210,6 +210,7 @@ impl Store {
         }
         state.current_set = next_undone(&state, 0);
         state.save(&tx)?;
+        settings::set_welcomed(&tx)?;
         let workout = state.view(&tx)?;
         tx.commit()?;
         Ok(workout)

@@ -345,6 +345,9 @@ class Settings {
   final bool keepAwake;
   final bool femaleBody;
 
+  /// The first time in the app is over: something was saved or a workout was started.
+  final bool welcomed;
+
   const Settings({
     required this.theme,
     required this.pounds,
@@ -352,6 +355,7 @@ class Settings {
     required this.restS,
     required this.keepAwake,
     required this.femaleBody,
+    required this.welcomed,
   });
 
   static Future<Settings> default_() =>
@@ -364,7 +368,8 @@ class Settings {
       miles.hashCode ^
       restS.hashCode ^
       keepAwake.hashCode ^
-      femaleBody.hashCode;
+      femaleBody.hashCode ^
+      welcomed.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -376,7 +381,8 @@ class Settings {
           miles == other.miles &&
           restS == other.restS &&
           keepAwake == other.keepAwake &&
-          femaleBody == other.femaleBody;
+          femaleBody == other.femaleBody &&
+          welcomed == other.welcomed;
 }
 
 enum Theme {

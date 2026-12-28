@@ -292,7 +292,8 @@ fn settings_have_defaults_and_are_kept() {
             miles: false,
             rest_s: 90,
             keep_awake: true,
-            female_body: false
+            female_body: false,
+            welcomed: false
         }
     );
     let new = Settings {
