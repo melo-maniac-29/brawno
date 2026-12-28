@@ -1,0 +1,165 @@
+{
+ "days": {
+  "2": [
+   "Full body A",
+   "Full body B"
+  ],
+  "3": [
+   "Full body A",
+   "Full body B",
+   "Full body C"
+  ],
+  "4": [
+   "Upper A",
+   "Lower A",
+   "Upper B",
+   "Lower B"
+  ]
+ },
+ "places": {
+  "gym": {
+   "Full body A": [
+    {"id": "machine-leg-press", "sets": 3, "reps": [ 10, 12 ], "rest": 120},
+    {"id": "machine-chest-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "machine-seated-cable-row", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-lateral-raise", "sets": 2, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ],
+   "Full body B": [
+    {"id": "barbell-romanian-deadlift", "sets": 3, "reps": [ 8, 10 ], "rest": 120},
+    {"id": "dumbbell-seated-overhead-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "lat-pulldown", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-goblet-squat", "sets": 2, "reps": [ 10, 12 ], "rest": 90},
+    {"id": "dumbbell-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Full body C": [
+    {"id": "machine-hack-squat", "sets": 3, "reps": [ 8, 12 ], "rest": 120},
+    {"id": "dumbbell-bench-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "chest-supported-t-bar-row", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "seated-leg-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "machine-tricep-extension", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Upper A": [
+    {"id": "dumbbell-bench-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "lat-pulldown", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-seated-overhead-press", "sets": 2, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "machine-seated-cable-row", "sets": 2, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Lower A": [
+    {"id": "machine-leg-press", "sets": 3, "reps": [ 8, 12 ], "rest": 120},
+    {"id": "barbell-romanian-deadlift", "sets": 3, "reps": [ 8, 10 ], "rest": 120},
+    {"id": "machine-leg-extension", "sets": 2, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "machine-seated-calf-raise", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ],
+   "Upper B": [
+    {"id": "machine-chest-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "chest-supported-t-bar-row", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-lateral-raise", "sets": 3, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "dumbbell-rear-delt-fly", "sets": 2, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "machine-tricep-extension", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Lower B": [
+    {"id": "machine-hack-squat", "sets": 3, "reps": [ 8, 12 ], "rest": 120},
+    {"id": "machine-hip-thrust", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "seated-leg-curl", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "machine-hip-abduction", "sets": 2, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "machine-crunch", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ]
+  },
+  "dumbbells": {
+   "Full body A": [
+    {"id": "dumbbell-goblet-squat", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "floor-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-row-bilateral", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-lateral-raise", "sets": 2, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "dead-bug", "sets": 2, "reps": [ 8, 12 ], "rest": 60}
+   ],
+   "Full body B": [
+    {"id": "dumbbell-stiff-leg-deadlift", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-single-arm-neutral-overhead-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-single-arm-row", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-reverse-lunge", "sets": 2, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Full body C": [
+    {"id": "dumbbell-squat", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "push-up", "sets": 3, "reps": [ 6, 15 ], "rest": 90},
+    {"id": "dumbbell-row-bilateral", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-tricep-kickback", "sets": 2, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ],
+   "Upper A": [
+    {"id": "floor-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-row-bilateral", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-push-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "dumbbell-tricep-kickback", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Lower A": [
+    {"id": "dumbbell-goblet-squat", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-stiff-leg-deadlift", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-single-leg-calf-raise", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "dead-bug", "sets": 2, "reps": [ 8, 12 ], "rest": 60}
+   ],
+   "Upper B": [
+    {"id": "dumbbell-single-arm-neutral-overhead-press", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-single-arm-row", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-lateral-raise", "sets": 3, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "dumbbell-rear-delt-fly", "sets": 2, "reps": [ 12, 15 ], "rest": 60},
+    {"id": "dumbbell-hammer-curl", "sets": 2, "reps": [ 10, 15 ], "rest": 60}
+   ],
+   "Lower B": [
+    {"id": "dumbbell-reverse-lunge", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-deadlift", "sets": 3, "reps": [ 8, 12 ], "rest": 90},
+    {"id": "dumbbell-sumo-squat", "sets": 2, "reps": [ 10, 15 ], "rest": 90},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ]
+  },
+  "none": {
+   "Full body A": [
+    {"id": "bodyweight-squat", "sets": 3, "reps": [ 10, 20 ], "rest": 60},
+    {"id": "push-up", "sets": 3, "reps": [ 5, 15 ], "rest": 90},
+    {"id": "supermans", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "dead-bug", "sets": 2, "reps": [ 8, 12 ], "rest": 60}
+   ],
+   "Full body B": [
+    {"id": "bodyweight-reverse-lunge", "sets": 3, "reps": [ 8, 15 ], "rest": 60},
+    {"id": "bodyweight-elevated-push-up", "sets": 3, "reps": [ 6, 15 ], "rest": 90},
+    {"id": "bird-dog", "sets": 3, "reps": [ 8, 12 ], "rest": 60},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ],
+   "Full body C": [
+    {"id": "squat-to-calf-raise", "sets": 3, "reps": [ 10, 20 ], "rest": 60},
+    {"id": "push-up", "sets": 3, "reps": [ 5, 15 ], "rest": 90},
+    {"id": "supermans", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "bodyweight-russian-twist", "sets": 2, "reps": [ 12, 20 ], "rest": 60}
+   ],
+   "Upper A": [
+    {"id": "push-up", "sets": 3, "reps": [ 5, 15 ], "rest": 90},
+    {"id": "supermans", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "bird-dog", "sets": 2, "reps": [ 8, 12 ], "rest": 60},
+    {"id": "hand-plank", "sets": 2, "seconds": 30, "rest": 60}
+   ],
+   "Lower A": [
+    {"id": "bodyweight-squat", "sets": 3, "reps": [ 10, 20 ], "rest": 60},
+    {"id": "bodyweight-reverse-lunge", "sets": 3, "reps": [ 8, 15 ], "rest": 60},
+    {"id": "glute-bridge", "sets": 3, "reps": [ 10, 20 ], "rest": 60},
+    {"id": "dead-bug", "sets": 2, "reps": [ 8, 12 ], "rest": 60}
+   ],
+   "Upper B": [
+    {"id": "bodyweight-elevated-push-up", "sets": 3, "reps": [ 6, 15 ], "rest": 90},
+    {"id": "supermans", "sets": 3, "reps": [ 10, 15 ], "rest": 60},
+    {"id": "push-up-plus", "sets": 2, "reps": [ 8, 12 ], "rest": 60},
+    {"id": "bodyweight-russian-twist", "sets": 2, "reps": [ 12, 20 ], "rest": 60}
+   ],
+   "Lower B": [
+    {"id": "squat-to-calf-raise", "sets": 3, "reps": [ 10, 20 ], "rest": 60},
+    {"id": "bodyweight-alternating-lateral-lunge", "sets": 3, "reps": [ 8, 12 ], "rest": 60},
+    {"id": "wall-sit", "sets": 2, "seconds": 30, "rest": 60},
+    {"id": "crunches", "sets": 2, "reps": [ 10, 20 ], "rest": 60}
+   ]
+  }
+ }
+}
