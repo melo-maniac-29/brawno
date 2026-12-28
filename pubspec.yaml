@@ -39,3 +39,5 @@ flutter:
     - family: HankenGrotesk
       fonts:
         - asset: assets/fonts/HankenGrotesk.ttf
+        - asset: assets/fonts/HankenGrotesk-Italic.ttf
+          style: italic

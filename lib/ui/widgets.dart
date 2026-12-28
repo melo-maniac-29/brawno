@@ -1,3 +1,4 @@
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +11,8 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topLeft,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
     ),
   );
 }
@@ -28,17 +29,47 @@ class MainButton extends StatelessWidget {
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        minimumSize: const Size(double.infinity, 64),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: const Size(double.infinity, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        shape: const SlantBorder(),
         backgroundColor: c.ink,
         foregroundColor: c.bg,
-        disabledBackgroundColor: c.line,
+        disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+        textStyle: Theme.of(context).textTheme.titleLarge,
         elevation: 0,
       ),
       child: Text(label, textAlign: TextAlign.center),
+    );
+  }
+}
+
+/// A smaller control beside the main one: steppers, rest time, swaps.
+class SideButton extends StatelessWidget {
+  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel});
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// What a screen reader says when [label] is only a sign.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: const SlantBorder(),
+        backgroundColor: c.up2,
+        foregroundColor: c.ink,
+        disabledBackgroundColor: c.up2,
+        disabledForegroundColor: c.dim,
+        textStyle: Theme.of(context).textTheme.titleMedium,
+        elevation: 0,
+      ),
+      child: Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
     );
   }
 }
@@ -84,39 +115,6 @@ class ExerciseImage extends StatefulWidget {
 }
 
 class _ExerciseImageState extends State<ExerciseImage> {
-  ScrollPosition? _scroll;
-  var _onScreen = true;
-  var _checking = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position == _scroll) return;
-    _scroll?.removeListener(_check);
-    _scroll = position?..addListener(_check);
-  }
-
-  @override
-  void dispose() {
-    _scroll?.removeListener(_check);
-    super.dispose();
-  }
-
-  /// A scrolling page that is not lazy keeps off-screen children alive, so
-  /// look where this one is after the frame is laid out.
-  void _check() {
-    if (_checking) return;
-    _checking = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checking = false;
-      if (!mounted) return;
-      final box = context.findRenderObject() as RenderBox;
-      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
-      if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final still = Image.asset(
@@ -140,7 +138,6 @@ class _ExerciseImageState extends State<ExerciseImage> {
       ),
     );
     if (!widget.moving || MediaQuery.disableAnimationsOf(context)) return still;
-    if (_scroll != null) _check();
 
     Widget layers(Widget? loop, {required bool playing}) => Stack(
       // The still alone decides the size, so nothing jumps when the loop starts.
@@ -151,19 +148,79 @@ class _ExerciseImageState extends State<ExerciseImage> {
       ],
     );
 
-    return TickerMode(
-      // Image stops asking for frames while tickers are off.
-      enabled: _onScreen && (ModalRoute.isCurrentOf(context) ?? true),
-      child: Image.asset(
-        'assets/loops/${widget.id}.webp',
-        fit: BoxFit.contain,
-        alignment: Alignment.bottomCenter,
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
-        frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
-        errorBuilder: (_, _, _) => layers(null, playing: false),
+    return OnScreen(
+      builder: (context, onScreen) => TickerMode(
+        // Image stops asking for frames while tickers are off.
+        enabled: onScreen && (ModalRoute.isCurrentOf(context) ?? true),
+        child: Image.asset(
+          'assets/loops/${widget.id}.webp',
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          excludeFromSemantics: true,
+          gaplessPlayback: true,
+          frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
+          errorBuilder: (_, _, _) => layers(null, playing: false),
+        ),
       ),
     );
+  }
+}
+
+/// Tells [builder] whether any of this widget is on the screen. Scrolling pages
+/// that are not lazy keep their off-screen children alive, so those must be told.
+class OnScreen extends StatefulWidget {
+  const OnScreen({super.key, required this.builder});
+  final Widget Function(BuildContext context, bool onScreen) builder;
+
+  @override
+  State<OnScreen> createState() => _OnScreenState();
+}
+
+class _OnScreenState extends State<OnScreen> {
+  final _scrolls = <ScrollPosition>[];
+  var _onScreen = true;
+  var _checking = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _unlisten();
+    // Every scrollable above, for a sideways row inside a scrolling page.
+    for (var above = Scrollable.maybeOf(context); above != null; above = Scrollable.maybeOf(above.context)) {
+      _scrolls.add(above.position..addListener(_check));
+    }
+  }
+
+  @override
+  void dispose() {
+    _unlisten();
+    super.dispose();
+  }
+
+  void _unlisten() {
+    for (final scroll in _scrolls) {
+      scroll.removeListener(_check);
+    }
+    _scrolls.clear();
+  }
+
+  /// Looks where this is after the frame has been laid out.
+  void _check() {
+    if (_checking) return;
+    _checking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checking = false;
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
+      if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_scrolls.isNotEmpty) _check();
+    return widget.builder(context, _onScreen);
   }
 }
 
@@ -176,10 +233,7 @@ class ExerciseLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: height,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.colors.line)),
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: 20),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       crossAxisAlignment: CrossAxisAlignment.end,

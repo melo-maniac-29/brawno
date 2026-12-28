@@ -1,6 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/workout_tab.dart';
 import 'package:fit_app/you/you_tab.dart';
@@ -90,10 +91,8 @@ class TabNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final label = Theme.of(context).textTheme.bodyMedium!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.line)),
-      ),
+    return ColoredBox(
+      color: c.bg,
       child: SafeArea(
         top: false,
         child: Row(
@@ -110,16 +109,22 @@ class TabNav extends StatelessWidget {
                       children: [
                         if (i == current)
                           Positioned(
-                            top: 0,
+                            bottom: 12,
                             left: 0,
                             right: 0,
                             child: FractionallySizedBox(
-                              widthFactor: 0.36,
-                              child: ColoredBox(color: c.ink, child: const SizedBox(height: 3)),
+                              widthFactor: 0.2,
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  color: c.ink,
+                                  shape: const SlantBorder(radius: 0, lean: 0.56),
+                                ),
+                                child: const SizedBox(height: 3),
+                              ),
                             ),
                           ),
                         ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 64, minWidth: double.infinity),
+                          constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
                           child: Center(
                             heightFactor: 1,
                             child: Padding(

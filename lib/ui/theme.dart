@@ -8,57 +8,62 @@ class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.bg,
     required this.up,
+    required this.up2,
     required this.ink,
     required this.dim,
     required this.line,
     required this.hot,
     required this.hotText,
-    required this.pale,
   });
 
-  final Color bg, up, ink, dim, line, hot, hotText, pale;
+  /// Two steps up from the background: [up] for docks and tiles, [up2] for controls.
+  final Color bg, up, up2;
+  final Color ink, dim, line;
+
+  /// Only for working muscles and finished work, never for decoration. [hotText] is its readable form.
+  final Color hot, hotText;
 
   static const dark = AppColors(
-    bg: Color(0xff141517),
-    up: Color(0xff1f2124),
-    ink: Color(0xfff4f4f3),
-    dim: Color(0xffa4a8ab),
-    line: Color(0xff2c2f32),
-    hot: Color(0xffff6f61),
-    hotText: Color(0xffff8a7e),
-    pale: Color(0xffffb5ab),
+    bg: Color(0xff0b0c0d),
+    up: Color(0xff141618),
+    up2: Color(0xff212427),
+    ink: Color(0xfffafafa),
+    dim: Color(0xff969ba0),
+    line: Color(0xff1e2123),
+    hot: Color(0xfff0383b),
+    hotText: Color(0xffff6a66),
   );
 
   static const light = AppColors(
-    bg: Color(0xffeef0f1),
+    bg: Color(0xfff4f4f2),
     up: Color(0xffffffff),
-    ink: Color(0xff17181a),
-    dim: Color(0xff5a5f63),
-    line: Color(0xffd3d7d9),
-    hot: Color(0xffff6f61),
-    hotText: Color(0xffb93426),
-    pale: Color(0xffffb5ab),
+    up2: Color(0xffe2e3e1),
+    ink: Color(0xff0f1011),
+    dim: Color(0xff5c6063),
+    line: Color(0xffdcdddb),
+    hot: Color(0xffe02a30),
+    hotText: Color(0xffb81e25),
   );
 
   @override
   AppColors copyWith({
     Color? bg,
     Color? up,
+    Color? up2,
     Color? ink,
     Color? dim,
     Color? line,
     Color? hot,
     Color? hotText,
-    Color? pale,
   }) => AppColors(
     bg: bg ?? this.bg,
     up: up ?? this.up,
+    up2: up2 ?? this.up2,
     ink: ink ?? this.ink,
     dim: dim ?? this.dim,
     line: line ?? this.line,
     hot: hot ?? this.hot,
     hotText: hotText ?? this.hotText,
-    pale: pale ?? this.pale,
   );
 
   @override
@@ -68,12 +73,12 @@ class AppColors extends ThemeExtension<AppColors> {
     return AppColors(
       bg: mix(bg, other.bg),
       up: mix(up, other.up),
+      up2: mix(up2, other.up2),
       ink: mix(ink, other.ink),
       dim: mix(dim, other.dim),
       line: mix(line, other.line),
       hot: mix(hot, other.hot),
       hotText: mix(hotText, other.hotText),
-      pale: mix(pale, other.pale),
     );
   }
 }
@@ -87,17 +92,23 @@ abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
 
   static ThemeData _build(AppColors c, Brightness brightness) {
-    TextStyle style(double size, FontWeight weight, [double spacing = 0, double height = 1.4]) => TextStyle(
-      fontFamily: 'HankenGrotesk',
-      fontFeatures: const [FontFeature.tabularFigures()],
-      fontSize: size,
-      fontWeight: weight,
-      letterSpacing: spacing,
-      height: height,
-      color: c.ink,
-    );
-    const regular = FontWeight.w400, semi = FontWeight.w600, bold = FontWeight.w700;
+    TextStyle style(double size, FontWeight weight, {double spacing = 0, double height = 1.4, bool lean = false}) =>
+        TextStyle(
+          fontFamily: 'HankenGrotesk',
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: size,
+          fontWeight: weight,
+          fontStyle: lean ? FontStyle.italic : null,
+          letterSpacing: spacing,
+          height: height,
+          color: c.ink,
+        );
+    const regular = FontWeight.w400, semi = FontWeight.w600;
+    // Headings and big numbers lean like the logo.
+    TextStyle big(double size, double height) =>
+        style(size, FontWeight.w800, spacing: size * -0.045, height: height, lean: true);
     const flat = RoundedRectangleBorder();
+    const sharp = BorderRadius.all(Radius.circular(3));
 
     return ThemeData(
       brightness: brightness,
@@ -108,7 +119,7 @@ abstract final class AppTheme {
         primary: c.ink,
         onPrimary: c.bg,
         secondary: c.hot,
-        onSecondary: AppColors.light.ink,
+        onSecondary: Colors.white,
         error: c.hotText,
         onError: c.bg,
         surface: c.bg,
@@ -118,7 +129,7 @@ abstract final class AppTheme {
         surfaceContainerLow: c.up,
         surfaceContainer: c.up,
         surfaceContainerHigh: c.up,
-        surfaceContainerHighest: c.up,
+        surfaceContainerHighest: c.up2,
         outline: c.line,
         outlineVariant: c.line,
         surfaceTint: Colors.transparent,
@@ -126,13 +137,13 @@ abstract final class AppTheme {
       ),
       scaffoldBackgroundColor: c.bg,
       textTheme: TextTheme(
-        displayLarge: style(96, bold, -4, 1), // rest time
-        displayMedium: style(54, bold, -1.8, 1.08), // set values
-        displaySmall: style(34, bold, -0.6, 1.05), // hero heading
-        headlineLarge: style(28, bold, -0.4, 1.12), // page heading
-        headlineMedium: style(25, bold, -0.3, 1.2), // plain sentence
-        headlineSmall: style(23, bold, -0.2, 1.12), // exercise name
-        titleLarge: style(22, bold),
+        displayLarge: big(108, 1), // rest time
+        displayMedium: big(72, 1), // set values
+        displaySmall: big(88, 0.95), // name of the next routine
+        headlineLarge: big(30, 1.05), // page heading and exercise name
+        headlineMedium: big(24, 1.2), // plain sentence
+        headlineSmall: big(26, 1.1), // tab title and routine names
+        titleLarge: big(19, 1.2), // main button
         titleMedium: style(17, semi), // names and titles
         titleSmall: style(16, semi),
         bodyLarge: style(16, regular),
@@ -153,9 +164,25 @@ abstract final class AppTheme {
         elevation: 0,
         modalElevation: 0,
         modalBarrierColor: const Color(0xaa000000),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+        shape: flat,
       ),
-      dialogTheme: DialogThemeData(backgroundColor: c.up, elevation: 0),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.up,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: sharp),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: c.up2,
+        hintStyle: TextStyle(color: c.dim),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: const OutlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: sharp,
+          borderSide: BorderSide(color: c.ink, width: 2),
+        ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(cursorColor: c.ink, selectionHandleColor: c.ink),
       cardTheme: const CardThemeData(elevation: 0, shape: flat),
       snackBarTheme: const SnackBarThemeData(elevation: 0),
     );
