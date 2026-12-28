@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "1 day a week at the gym",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Full body A",
+      "exercises": [
+        { "id": "machine-leg-press", "sets": [ { "count": 3, "reps": [ 10, 12 ], "rest": 120 } ] },
+        { "id": "machine-chest-press", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "machine-seated-cable-row", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "dumbbell-lateral-raise", "sets": [ { "count": 2, "reps": [ 12, 15 ], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    }
+  ]
+}

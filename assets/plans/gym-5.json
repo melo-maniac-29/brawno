@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "title": "5 days a week at the gym",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 5,
+  "routines": [
+    {
+      "name": "Upper A",
+      "exercises": [
+        { "id": "dumbbell-bench-press", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "lat-pulldown", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "dumbbell-seated-overhead-press", "sets": [ { "count": 2, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "machine-seated-cable-row", "sets": [ { "count": 2, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "dumbbell-curl", "sets": [ { "count": 2, "reps": [ 10, 15 ], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Lower A",
+      "exercises": [
+        { "id": "machine-leg-press", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 120 } ] },
+        { "id": "barbell-romanian-deadlift", "sets": [ { "count": 3, "reps": [ 8, 10 ], "rest": 120 } ] },
+        { "id": "machine-leg-extension", "sets": [ { "count": 2, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "machine-seated-calf-raise", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Push A",
+      "exercises": [
+        { "id": "barbell-bench-press", "sets": [ { "count": 3, "reps": [ 6, 10 ], "rest": 120 } ] },
+        { "id": "dumbbell-seated-overhead-press", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "machine-pec-fly", "sets": [ { "count": 2, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "dumbbell-lateral-raise", "sets": [ { "count": 3, "reps": [ 12, 15 ], "rest": 60 } ] },
+        { "id": "machine-cable-v-bar-push-downs", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Pull A",
+      "exercises": [
+        { "id": "lat-pulldown", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "machine-seated-cable-row", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "cable-rope-face-pulls", "sets": [ { "count": 2, "reps": [ 12, 15 ], "rest": 60 } ] },
+        { "id": "dumbbell-curl", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Legs B",
+      "exercises": [
+        { "id": "machine-leg-press", "sets": [ { "count": 3, "reps": [ 10, 12 ], "rest": 120 } ] },
+        { "id": "machine-hip-thrust", "sets": [ { "count": 3, "reps": [ 8, 12 ], "rest": 90 } ] },
+        { "id": "seated-leg-curl", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "standing-calf-raise-machine", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    }
+  ]
+}

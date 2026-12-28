@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "title": "1 day a week without equipment",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Full body A",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [ { "count": 3, "reps": [ 10, 20 ], "rest": 60 } ] },
+        { "id": "push-up", "sets": [ { "count": 3, "reps": [ 5, 15 ], "rest": 90 } ] },
+        { "id": "supermans", "sets": [ { "count": 3, "reps": [ 10, 15 ], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [ 8, 12 ], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

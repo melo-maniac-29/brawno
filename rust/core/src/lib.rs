@@ -3,6 +3,7 @@ pub mod catalog;
 pub mod db;
 pub mod history;
 pub mod model;
+pub mod plans;
 pub mod routines;
 pub mod settings;
 mod state;

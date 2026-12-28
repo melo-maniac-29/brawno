@@ -89,6 +89,26 @@ pub struct Routine {
     pub exercises: Vec<RoutineExercise>,
 }
 
+/// What a plan needs around you.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Place {
+    Gym,
+    Dumbbells,
+    /// No equipment.
+    None,
+}
+
+/// Routines meant to be done together, read from a plan file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plan {
+    pub title: String,
+    pub about: String,
+    pub author: String,
+    pub place: Place,
+    pub days: i64,
+    pub routines: Vec<Routine>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkoutSet {
     pub id: i64,
