@@ -153,7 +153,7 @@ Three steps, no account, no paywall, and no personal questions. Every step can b
 
 1. **Welcome:** one moving 3D exercise, "Know what to lift next, and how", and Start training.
 2. **Two taps:** where you train (gym, dumbbells at home, no equipment) and how many days a week
-   (2, 3 or 4). Or "I have my own routine", which opens the editor, or "Just start", an empty workout.
+   (1 to 6). Or "I have my own routine", which opens the editor, or "Just start", an empty workout.
 3. **Your plan:** the ready routines with their exercises moving. Every one can be changed or left out.
    "Use this plan" saves them as normal routines and lands on the Workout tab with the first one next.
 
@@ -161,7 +161,7 @@ Three steps, no account, no paywall, and no personal questions. Every step can b
 - The first workout has no last time, so weights start blank with one line of help: pick a weight you
   could lift two more times. Swap and Form are pointed out once, where they are, not in a tour.
 - Notification permission is asked at the first rest, with the reason, never at start.
-- Ready plans ship as a reviewed JSON file, work offline, and can be opened again from New routine.
+- Ready plans are plan files (`docs/plan-format.md`), the same format the marketplace uses. They work offline, and can be opened again from New routine.
 - A restore link joins the welcome screen when backup exists. Friends and shared routines are offered
   later, where they are useful. Deleting every routine does not bring the welcome back.
 
@@ -218,7 +218,7 @@ Principle: logging never needs an account or a network, and we run no server of 
   reports and blocks. Security rules enforce who sees what. Privacy settings start at "Only me".
 - **Cost guard:** use Firebase's no-cost plan with no payment method: 50,000 reads and 20,000 writes a
   day. At the limit online features pause and logging carries on. Never listen to whole collections.
-- **Marketplace:** a separate public GitHub repository with one JSON file per routine, no code and no
+- **Marketplace:** a separate public GitHub repository with one plan file per entry (`docs/plan-format.md`), no code and no
   uploaded images. The app reads a generated index over HTTPS. Sharing in the app writes a submission;
   a scheduled GitHub Action checks it and opens the pull request, so sharers need no GitHub account.
   Direct pull requests also work. A person approves every one. Sharers agree to a stated licence.
