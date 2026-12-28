@@ -147,6 +147,24 @@ main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touc
 - If started from a routine, ask whether to update it only when exercises or sets were added, removed,
   permanently replaced or reordered. Lifting different weight or reps never asks and never changes the targets.
 
+## First time in the app (proposal, 2026-12-29)
+
+Three steps, no account, no paywall, and no personal questions. Every step can be skipped.
+
+1. **Welcome:** one moving 3D exercise, "Know what to lift next, and how", and Start training.
+2. **Two taps:** where you train (gym, dumbbells at home, no equipment) and how many days a week
+   (2, 3 or 4). Or "I have my own routine", which opens the editor, or "Just start", an empty workout.
+3. **Your plan:** the ready routines with their exercises moving. Every one can be changed or left out.
+   "Use this plan" saves them as normal routines and lands on the Workout tab with the first one next.
+
+- kg or lb and km or miles come from the phone's region and are shown on step 2, one tap to change.
+- The first workout has no last time, so weights start blank with one line of help: pick a weight you
+  could lift two more times. Swap and Form are pointed out once, where they are, not in a tour.
+- Notification permission is asked at the first rest, with the reason, never at start.
+- Ready plans ship as a reviewed JSON file, work offline, and can be opened again from New routine.
+- A restore link joins the welcome screen when backup exists. Friends and shared routines are offered
+  later, where they are useful. Deleting every routine does not bring the welcome back.
+
 ## Rules
 
 - **Volume**: weight × reps over completed sets, excluding warm-ups.
