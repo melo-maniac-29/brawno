@@ -1,0 +1,68 @@
+import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/exercise_picker.dart';
+import 'package:fit_app/library/library_tab.dart';
+import 'package:fit_app/library/new_exercise.dart';
+import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/routine_page.dart';
+import 'package:fit_app/workout/workout_tab.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'library_support.dart';
+import 'support.dart';
+
+void main() {
+  useRealStore();
+  useFakeClips();
+
+  /// Touch targets of at least 48 px with a label, and nothing clipped at 200%.
+  Future<void> check(WidgetTester tester, String screen) async {
+    expect(tester.takeException(), isNull, reason: screen);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: screen);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: screen);
+  }
+
+  for (final (dark, scale) in [(true, 1.0), (false, 2.0)]) {
+    testWidgets('every screen can be used by touch and screen reader at ${scale}x', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final id = await tester.routine('Upper body with a very long name', [
+        entry(bench, sets: [planned(grams: 142500, reps: 8, max: 12)], alternatives: [row]),
+        entry(row),
+      ]);
+      Future<void> show(Widget page) => tester.load(
+        Scaffold(body: page),
+        textScale: scale,
+        dark: dark,
+      );
+
+      await show(const WorkoutTab());
+      await check(tester, 'workout');
+      await show(const LibraryTab());
+      await check(tester, 'library');
+      await show(const ExercisePage(bench));
+      await check(tester, 'exercise');
+      await show(const NewExercisePage());
+      await check(tester, 'new exercise');
+      await show(RoutinePage(id));
+      await check(tester, 'routine');
+      await show(RoutineEditor(id: id));
+      await check(tester, 'editor');
+      await tester.hit(find.text('Edit sets').first);
+      await check(tester, 'editor with sets');
+
+      await show(
+        Builder(
+          builder: (context) => TextButton(onPressed: () => pickExercises(context), child: const Text('open')),
+        ),
+      );
+      await tester.hit(find.text('open'));
+      await check(tester, 'picker');
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('the empty Workout tab fits large text', (tester) async {
+    await tester.load(const Scaffold(body: WorkoutTab()), textScale: 2, dark: false);
+    expect(tester.takeException(), isNull);
+  });
+}
