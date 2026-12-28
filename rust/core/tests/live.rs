@@ -335,3 +335,46 @@ fn swap_with_every_set_done_is_refused() {
         .is_err());
     assert_eq!(s.active_workout().unwrap().unwrap().exercises.len(), 2);
 }
+
+#[test]
+fn choosing_another_set_selects_it_and_ends_the_rest() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let w = s.start_workout(Some(r), 1).unwrap();
+    let w = s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    assert!(w.rest.is_some());
+    let other = w.exercises[1].sets[1].id;
+    let w = s.select_set(other).unwrap();
+    assert_eq!((w.current_set, w.rest), (Some(other), None));
+    assert!(s.select_set(9999).is_err());
+    assert_eq!(s.active_workout().unwrap().unwrap(), w);
+}
+
+#[test]
+fn adding_a_set_to_an_emptied_exercise_uses_last_time() {
+    let mut s = store();
+    let r = upper(&mut s);
+    s.start_workout(Some(r), 1).unwrap();
+    finish_all(&mut s, 100);
+    s.start_workout(None, 200).unwrap();
+    let mut w = s.add_exercises(vec!["press".into()]).unwrap();
+    for set in w.exercises[0].sets.clone() {
+        w = s.remove_set(set.id).unwrap();
+    }
+    assert_eq!(w.current_set, None);
+    let w = s.add_set(w.exercises[0].id).unwrap();
+    assert_eq!(sets(&w, 0), [kg(20, 10)]);
+    assert_eq!(w.exercises[0].sets[0].rest_s, 90);
+    assert_eq!(w.current_set, Some(w.exercises[0].sets[0].id));
+}
+
+#[test]
+fn removing_the_set_you_rest_after_ends_the_rest() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let w = s.start_workout(Some(r), 1).unwrap();
+    let first = w.exercises[0].sets[0].id;
+    let w = s.complete_set(first, 2).unwrap();
+    assert!(w.rest.is_some());
+    assert_eq!(s.remove_set(first).unwrap().rest, None);
+}
