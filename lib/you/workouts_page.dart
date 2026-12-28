@@ -53,17 +53,12 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final kept = again ? <WorkoutSummary>[] : _list;
     final limit = again ? max(_page, _list.length) : _page;
     try {
-      // One millisecond past the last one, so another that started at the same moment is not skipped.
-      final found = await store.workouts(beforeMs: kept.isEmpty ? null : kept.last.startedMs + 1, limit: limit);
+      final last = kept.lastOrNull;
+      final found = await store.workouts(beforeMs: last?.startedMs, beforeId: last?.id, limit: limit);
       if (!mounted || generation != _generation) return;
-      final seen = {for (final w in kept) w.id};
-      final fresh = [
-        for (final w in found)
-          if (!seen.contains(w.id)) w,
-      ];
       setState(() {
-        _list = [...kept, ...fresh];
-        _more = found.length == limit && fresh.isNotEmpty;
+        _list = [...kept, ...found];
+        _more = found.length == limit;
         _problem = null;
         _loading = false;
       });

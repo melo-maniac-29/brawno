@@ -146,8 +146,13 @@ pub fn discard_workout() -> Result<()> {
     with(|s| s.discard_workout())
 }
 
-pub fn workouts(before_ms: Option<i64>, limit: i64) -> Result<Vec<WorkoutSummary>> {
-    with(|s| s.workouts(before_ms, limit))
+/// Give both `before_ms` and `before_id` of the last one seen, or neither.
+pub fn workouts(
+    before_ms: Option<i64>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<Vec<WorkoutSummary>> {
+    with(|s| s.workouts(before_ms.zip(before_id), limit))
 }
 
 pub fn workouts_between(from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutSummary>> {

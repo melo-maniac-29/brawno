@@ -213,6 +213,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<WorkoutSummary>> crateApiStoreWorkouts({
     PlatformInt64? beforeMs,
+    PlatformInt64? beforeId,
     required PlatformInt64 limit,
   });
 
@@ -1463,6 +1464,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   Future<List<WorkoutSummary>> crateApiStoreWorkouts({
     PlatformInt64? beforeMs,
+    PlatformInt64? beforeId,
     required PlatformInt64 limit,
   }) {
     return handler.executeNormal(
@@ -1470,6 +1472,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_opt_box_autoadd_i_64(beforeMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(beforeId, serializer);
           sse_encode_i_64(limit, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -1483,7 +1486,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreWorkoutsConstMeta,
-        argValues: [beforeMs, limit],
+        argValues: [beforeMs, beforeId, limit],
         apiImpl: this,
       ),
     );
@@ -1491,7 +1494,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiStoreWorkoutsConstMeta => const TaskConstMeta(
     debugName: "workouts",
-    argNames: ["beforeMs", "limit"],
+    argNames: ["beforeMs", "beforeId", "limit"],
   );
 
   @override

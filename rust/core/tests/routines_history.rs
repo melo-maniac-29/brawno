@@ -208,7 +208,7 @@ fn history_is_newest_first_and_pages() {
     s.start_workout(Some(a), 900).unwrap();
     let starts = |v: Vec<WorkoutSummary>| v.iter().map(|w| w.started_ms).collect::<Vec<_>>();
     assert_eq!(starts(s.workouts(None, 2).unwrap()), [300, 200]);
-    assert_eq!(starts(s.workouts(Some(200), 2).unwrap()), [100]);
+    assert_eq!(starts(s.workouts(Some((200, 0)), 2).unwrap()), [100]);
     assert_eq!(starts(s.workouts_between(100, 300).unwrap()), [200, 100]);
     let one = &s.workouts(None, 1).unwrap()[0];
     assert_eq!(
@@ -221,6 +221,32 @@ fn history_is_newest_first_and_pages() {
         (h[0].started_ms, h[0].sets.clone()),
         (300, vec![kg(20, 10), kg(20, 10), kg(20, 8)])
     );
+}
+
+#[test]
+fn paging_keeps_workouts_that_started_in_the_same_millisecond() {
+    let mut s = store();
+    let a = upper(&mut s);
+    let made: Vec<i64> = [100, 200, 200, 200, 300]
+        .into_iter()
+        .map(|t| {
+            s.start_workout(Some(a), t).unwrap();
+            finish_all(&mut s, t + 50)
+        })
+        .collect();
+    let mut seen = Vec::new();
+    let mut last: Option<WorkoutSummary> = None;
+    loop {
+        let page = s
+            .workouts(last.as_ref().map(|w| (w.started_ms, w.id)), 2)
+            .unwrap();
+        seen.extend(page.iter().map(|w| w.id));
+        match page.last() {
+            Some(w) => last = Some(w.clone()),
+            None => break,
+        }
+    }
+    assert_eq!(seen, made.into_iter().rev().collect::<Vec<_>>());
 }
 
 #[test]
