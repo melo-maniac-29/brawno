@@ -56,7 +56,7 @@ class RestDock extends StatelessWidget {
     );
 
     return ColoredBox(
-      color: AppColors.light.pale,
+      color: context.colors.up,
       child: Stack(
         children: [
           Positioned.fill(
