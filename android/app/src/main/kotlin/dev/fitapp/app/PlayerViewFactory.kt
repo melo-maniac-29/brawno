@@ -1,0 +1,104 @@
+package dev.fitapp.app
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import app.talktofit.exerciseplayer.Exercise
+import app.talktofit.exerciseplayer.ExerciseLibrary
+import app.talktofit.exerciseplayer.ExercisePlayerView
+import app.talktofit.exerciseplayer.ExerciseSex
+import app.talktofit.exerciseplayer.ExerciseTheme
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
+import java.io.File
+import kotlin.concurrent.thread
+
+class PlayerViewFactory(private val messenger: BinaryMessenger) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+        PlayerPlatformView(context, MethodChannel(messenger, "player/$viewId"), args as Map<*, *>)
+}
+
+private class PlayerPlatformView(context: Context, private val channel: MethodChannel, options: Map<*, *>) : PlatformView {
+    private val player = ExercisePlayerView(context)
+    private val main = Handler(Looper.getMainLooper())
+    private var exercise: Exercise? = null
+    private var mistake = options["mistake"] as String?
+    private var disposed = false
+
+    init {
+        val folder = File(options["folder"] as String)
+        val id = options["exercise"] as String
+        val sex = if (options["female"] as Boolean) ExerciseSex.FEMALE else ExerciseSex.MALE
+        val theme = if (options["dark"] as Boolean) ExerciseTheme.DARKEST else ExerciseTheme.LIGHT
+        paintBackground(theme, (options["background"] as Number).toInt())
+        player.theme = theme
+        player.playing = !(options["paused"] as Boolean)
+        player.onReady = { report("ready", null) }
+        player.onError = { report("error", it.toString()) }
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "mistake" -> {
+                    mistake = call.arguments as String?
+                    showMistake()
+                    result.success(null)
+                }
+                "paused" -> {
+                    player.playing = !(call.arguments as Boolean)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Reading the catalogue is too slow for the main thread.
+        thread {
+            try {
+                val library = ExerciseLibrary(folder)
+                val found = library.exercises().first { it.id == id }
+                main.post {
+                    if (!disposed) {
+                        exercise = found
+                        player.load(found, sex, library)
+                        showMistake()
+                    }
+                }
+            } catch (error: Exception) {
+                report("error", error.toString())
+            }
+        }
+    }
+
+    /**
+     * The player only offers fixed themes, so this overwrites the three backdrop colours of one.
+     * If a new player version renames them, its own colours stay.
+     */
+    private fun paintBackground(theme: ExerciseTheme, color: Int) {
+        try {
+            for (name in listOf("halo", "middle", "edge")) {
+                ExerciseTheme::class.java.getDeclaredField(name).apply { isAccessible = true }.setInt(theme, color and 0xFFFFFF)
+            }
+        } catch (error: ReflectiveOperationException) {
+            Log.w("PlayerView", "Cannot set the background", error)
+        }
+    }
+
+    private fun showMistake() {
+        val loaded = exercise ?: return
+        player.compare(loaded.mistakes.firstOrNull { it.id == mistake })
+    }
+
+    private fun report(method: String, argument: String?) {
+        main.post { if (!disposed) channel.invokeMethod(method, argument) }
+    }
+
+    override fun getView() = player
+
+    override fun dispose() {
+        disposed = true
+        channel.setMethodCallHandler(null)
+        player.onPause()
+    }
+}
