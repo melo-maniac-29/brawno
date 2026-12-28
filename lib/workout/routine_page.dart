@@ -82,6 +82,7 @@ class _RoutinePageState extends State<RoutinePage> {
                 right: TextAction(
                   'Edit',
                   () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutineEditor(id: widget.id))),
+                  end: true,
                 ),
               ),
               Expanded(child: _body(context, data)),
@@ -96,7 +97,7 @@ class _RoutinePageState extends State<RoutinePage> {
   Widget _start(_Data data) {
     final active = data.active;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
       child: MainButton(active == null ? 'Start ${data.routine.name}' : 'Continue ${active.name}', () async {
         await openWorkout(context, routineId: active == null ? widget.id : null);
         if (mounted) setState(() => _reload++);
@@ -111,7 +112,7 @@ class _RoutinePageState extends State<RoutinePage> {
     return ListView(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -131,7 +132,7 @@ class _RoutinePageState extends State<RoutinePage> {
               spacing: 16,
               children: [
                 TextAction('Duplicate', _duplicate),
-                TextAction('Delete', () => _delete(routine), danger: true),
+                TextAction('Delete', () => _delete(routine), danger: true, end: true),
               ],
             ),
           ),
@@ -145,12 +146,12 @@ class _RoutinePageState extends State<RoutinePage> {
     final e = data.exercises[entry.exerciseId]!;
     final last = data.last[entry.exerciseId];
     return Ruled(
-      minHeight: 72,
+      minHeight: 80,
       onTap: () => openExercise(context, e.id),
       child: Row(
         children: [
-          SizedBox(width: 62, height: 56, child: ExerciseImage(pictureId(e))),
-          const SizedBox(width: 14),
+          SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e))),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

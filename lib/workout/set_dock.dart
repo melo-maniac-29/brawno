@@ -40,22 +40,16 @@ class _SettleState extends State<Settle> {
   Widget build(BuildContext context) => AbsorbPointer(absorbing: _timer.isActive, child: widget.child);
 }
 
-/// The panel at the bottom of the live page.
+/// The panel at the bottom of the live page: a flat square block.
 class DockPanel extends StatelessWidget {
   const DockPanel({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.up,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
-      child: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 18), child: child),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.colors.up,
+    child: Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 16), child: child),
+  );
 }
 
 /// The current set: its numbers, steppers and Done.
@@ -77,22 +71,18 @@ class SetDock extends StatelessWidget {
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
+            spacing: 16,
             children: [
-              Text('Set ${index + 1} of ${exercise.sets.length}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (done) Text('Editing a finished set', style: text.bodyMedium!.copyWith(color: context.colors.dim)),
+              Text('Set ${index + 1} of ${exercise.sets.length}', style: text.titleSmall),
+              if (done) Text('Editing a finished set', style: text.bodySmall!.copyWith(color: context.colors.dim)),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 12),
+            padding: const EdgeInsets.only(top: 8, bottom: 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final (i, field) in fields.indexed) ...[
-                  if (i > 0) SizedBox(width: fields.length > 2 ? 10 : 18),
-                  Expanded(child: _Stepper(Amount(exercise.exercise, field), set)),
-                ],
-              ],
+              spacing: fields.length > 2 ? 8 : 24,
+              children: [for (final field in fields) Expanded(child: _Stepper(Amount(exercise.exercise, field), set))],
             ),
           ),
           // A change is saved as it is made; this button only moves on.
@@ -114,30 +104,12 @@ class _Stepper extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final value = amount.text(amount.of(set.values));
 
-    Widget button(String sign, String label, int by, BorderRadius radius) => Expanded(
-      child: Semantics(
-        button: true,
-        label: '$label ${amount.unit}',
-        excludeSemantics: true,
-        onTap: () => _step(by),
-        child: Material(
-          color: c.line,
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: () => _step(by),
-            child: SizedBox(
-              height: 52,
-              child: Center(
-                child: Text(sign, textScaler: TextScaler.noScaling, style: text.headlineMedium),
-              ),
-            ),
-          ),
-        ),
+    Widget button(String sign, String label, int by) => Expanded(
+      child: MediaQuery.withNoTextScaling(
+        child: SideButton(sign, () => _step(by), semanticLabel: '$label ${amount.unit}', large: true),
       ),
     );
 
-    const corner = Radius.circular(12);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,9 +137,9 @@ class _Stepper extends StatelessWidget {
                         children: [
                           TextSpan(
                             text: ' ${amount.unit}',
-                            style: text.bodyLarge!.copyWith(
+                            style: text.bodyMedium!.copyWith(
                               color: c.dim,
-                              fontWeight: FontWeight.w500,
+                              fontStyle: FontStyle.normal,
                               letterSpacing: 0,
                             ),
                           ),
@@ -181,14 +153,8 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 5),
-        Row(
-          children: [
-            button('−', 'Less', -1, const BorderRadius.horizontal(left: corner)),
-            const SizedBox(width: 2),
-            button('+', 'More', 1, const BorderRadius.horizontal(right: corner)),
-          ],
-        ),
+        const SizedBox(height: 8),
+        Row(spacing: 4, children: [button('−', 'Less', -1), button('+', 'More', 1)]),
       ],
     );
   }

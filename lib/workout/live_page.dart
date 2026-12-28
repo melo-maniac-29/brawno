@@ -2,6 +2,8 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/finish_page.dart';
@@ -108,7 +110,7 @@ class _LivePageState extends State<LivePage> {
             builder: (context, size) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TopBar(workout, _model.elapsed, _finish),
+                _Header(workout, _model.elapsed, _finish),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -119,7 +121,7 @@ class _LivePageState extends State<LivePage> {
                             CurrentExercise(e, key: _currentKey, first: i == 0)
                           else
                             OtherExercise(e),
-                        LiveLine(
+                        Ruled(
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: TextAction('Add exercise', _addExercises),
@@ -160,7 +162,7 @@ class _LivePageState extends State<LivePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
                   'All sets done in ${formatClock(_model.elapsed)}',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -178,36 +180,56 @@ class _LivePageState extends State<LivePage> {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar(this.workout, this.elapsed, this.onFinish);
+class _Header extends StatelessWidget {
+  const _Header(this.workout, this.elapsed, this.onFinish);
   final Workout workout;
   final Duration elapsed;
   final VoidCallback onFinish;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-    child: Row(
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final sets = [
+      for (final e in workout.exercises) [for (final s in e.sets) s.doneAtMs != null],
+    ];
+    (int, int)? current;
+    for (final (i, e) in workout.exercises.indexed) {
+      final at = e.sets.indexWhere((s) => s.id == workout.currentSet);
+      if (at >= 0) current = (i, at);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: workout.name,
-              children: [
-                TextSpan(
-                  text: ' ${formatClock(elapsed)}',
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.dim),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: workout.name,
+                    children: [
+                      TextSpan(
+                        text: ' ${formatClock(elapsed)}',
+                        style: text.titleMedium!.copyWith(fontWeight: FontWeight.w400, color: context.colors.dim),
+                      ),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.headlineSmall,
                 ),
-              ],
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(width: 16),
+              TextAction('Finish', onFinish, end: true),
+            ],
           ),
         ),
-        const SizedBox(width: 12),
-        TextAction('Finish', onFinish),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: SetStripes(sets, current: current),
+        ),
       ],
-    ),
-  );
+    );
+  }
 }

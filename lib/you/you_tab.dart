@@ -51,9 +51,8 @@ class _YouTabState extends State<YouTab> {
   Widget build(BuildContext context) {
     final now = widget.now();
     final month = _month;
-    final c = context.colors;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(8, 7, 20, 7),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
@@ -63,13 +62,14 @@ class _YouTabState extends State<YouTab> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(tooltip: 'Previous month', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
                 Flexible(
                   child: Semantics(
                     header: true,
-                    child: Text(monthName(month, now), style: Theme.of(context).textTheme.titleMedium),
+                    child: Text(monthName(month, now), style: Theme.of(context).textTheme.headlineSmall),
                   ),
                 ),
+                const SizedBox(width: 8),
+                IconButton(tooltip: 'Previous month', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
                 IconButton(
                   tooltip: 'Next month',
                   onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
@@ -77,10 +77,7 @@ class _YouTabState extends State<YouTab> {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(left: 12),
-              child: TextAction('Settings', () => _open(const SettingsPage())),
-            ),
+            TextAction('Settings', () => _open(const SettingsPage()), end: true),
           ],
         ),
       ),
@@ -98,21 +95,24 @@ class _YouTabState extends State<YouTab> {
             header,
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  if (loaded != null)
-                    Say(monthSentence(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now)),
+                  if (loaded != null) _summary(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now),
+                  const SizedBox(height: 16),
                   _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
                   if (loaded != null && loaded.recent.isEmpty) ...[
                     const SizedBox(height: 24),
                     const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                      child: Text('Finish a workout and it shows up here.', style: TextStyle(color: c.dim)),
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Text(
+                        'Finish a workout and it shows up here.',
+                        style: TextStyle(color: context.colors.dim),
+                      ),
                     ),
                   ],
                   if (data.recent.isNotEmpty) ...[
-                    const SectionTitle('Recent'),
+                    const SizedBox(height: 24),
                     for (final summary in data.recent)
                       WorkoutBlock(
                         summary,
@@ -120,15 +120,7 @@ class _YouTabState extends State<YouTab> {
                         now: now,
                         onTap: () => openPastWorkout(context, summary.id, now: widget.now),
                       ),
-                    InkWell(
-                      onTap: () => _open(WorkoutsPage(now: widget.now)),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 56),
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        alignment: Alignment.centerLeft,
-                        child: Text('All workouts', style: Theme.of(context).textTheme.labelLarge),
-                      ),
-                    ),
+                    Ruled(child: TextAction('All workouts', () => _open(WorkoutsPage(now: widget.now)))),
                   ],
                 ],
               ),
@@ -138,9 +130,16 @@ class _YouTabState extends State<YouTab> {
       },
     );
   }
+
+  /// The count of the month, or a plain sentence when there is nothing to count.
+  Widget _summary(DateTime month, List<DateTime> days, DateTime now) {
+    final sentence = monthSentence(month, days, now);
+    final count = monthFacts(month, days, now).count;
+    return count == 0 ? Say(sentence) : GiantCount(count, monthWords(month, days, now), says: sentence);
+  }
 }
 
-/// The month as a grid, weeks starting on Monday. A trained day shows the first letter of the workout.
+/// The month as a grid, weeks starting on Monday.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.month, required this.now, required this.workouts});
   final DateTime month, now;
@@ -148,71 +147,44 @@ class _Calendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim);
+    final small = Theme.of(context).textTheme.labelMedium!.copyWith(color: context.colors.dim);
 
-    // Oldest first, so the earliest workout of a day gives the letter.
     final names = <int, List<String>>{};
-    final legend = <String, Set<String>>{};
     for (final workout in workouts.reversed) {
       final day = dayOf(workout.startedMs);
-      if (day.month != month.month) continue;
-      names.putIfAbsent(day.day, () => []).add(workout.name);
-      legend.putIfAbsent(_letter(workout.name), () => {}).add(workout.name);
+      if (day.month == month.month) names.putIfAbsent(day.day, () => []).add(workout.name);
     }
 
     final cells = <Widget>[
       for (var i = 0; i < leadingBlanks(month); i++) const SizedBox(),
       for (var day = 1; day <= daysIn(month); day++)
-        CalendarDay(
-          DateTime(month.year, month.month, day),
-          now: now,
-          workouts: names[day] ?? const [],
-          letter: names[day] == null ? null : _letter(names[day]!.first),
-        ),
+        CalendarDay(DateTime(month.year, month.month, day), now: now, workouts: names[day] ?? const []),
     ];
     while (cells.length % 7 != 0) {
       cells.add(const SizedBox());
     }
 
-    Widget row(List<Widget> children) => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(spacing: 4, children: [for (final child in children) Expanded(child: child)]),
-    );
+    Widget row(List<Widget> children) => Row(children: [for (final child in children) Expanded(child: child)]);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              ExcludeSemantics(
-                child: row([
-                  for (final letter in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                    Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(letter, style: small),
-                      ),
-                    ),
-                ]),
-              ),
-              for (var i = 0; i < cells.length; i += 7) row(cells.sublist(i, i + 7)),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          ExcludeSemantics(
+            child: row([
+              for (final letter in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(letter, style: small),
+                  ),
+                ),
+            ]),
           ),
-        ),
-        if (legend.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-            child: Text(
-              [for (final entry in legend.entries) '${entry.key} ${entry.value.join(' and ')}'].join(', '),
-              style: small,
-            ),
-          ),
-      ],
+          const SizedBox(height: 8),
+          for (var i = 0; i < cells.length; i += 7) row(cells.sublist(i, i + 7)),
+        ],
+      ),
     );
   }
-
-  static String _letter(String name) => name.characters.first.toUpperCase();
 }

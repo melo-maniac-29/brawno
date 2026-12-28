@@ -7,25 +7,12 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/swap_sheet.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// A row of the page with a line above it.
-class LiveLine extends StatelessWidget {
-  const LiveLine({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: context.colors.line)),
-    ),
-    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: child),
-  );
-}
 
 class OtherExercise extends StatelessWidget {
   const OtherExercise(this.row, {super.key});
@@ -37,7 +24,7 @@ class OtherExercise extends StatelessWidget {
     if (sets.isEmpty) return 'No sets';
     if (done == sets.length) return 'Done';
     if (done > 0) return '$done of ${sets.length} sets done';
-    final count = sets.length == 1 ? '1 set' : '${sets.length} sets';
+    final count = plural(sets.length, 'set');
     final last = [for (final s in sets) ?s.previous?.weightGrams];
     if (last.isEmpty) return count;
     final heaviest = last.reduce((a, b) => a > b ? a : b);
@@ -48,31 +35,24 @@ class OtherExercise extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return InkWell(
+    return Ruled(
+      minHeight: 104,
       onTap: () => live.open(row),
-      child: LiveLine(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 80),
-          child: Row(
-            children: [
-              SizedBox(width: 72, height: 68, child: ExerciseImage(row.exercise.id)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(row.exercise.name, style: text.titleMedium),
-                      Text(_progress, style: text.bodyMedium!.copyWith(color: context.colors.dim)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+      child: Row(
+        spacing: 16,
+        children: [
+          SizedBox(width: 80, height: 80, child: ExerciseImage(row.exercise.id)),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.exercise.name, style: text.titleMedium),
+                Text(_progress, style: text.bodySmall!.copyWith(color: context.colors.dim)),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -92,9 +72,9 @@ class CurrentExercise extends StatelessWidget {
     // Very large text needs the whole width for the name.
     final stacked = isBigText(context);
 
-    final name = Text(exercise.name, style: text.headlineSmall);
+    final name = Text(exercise.name, style: text.headlineLarge);
     final actions = Wrap(
-      spacing: 20,
+      spacing: 8,
       children: [
         if (swappable) TextAction('Swap', () => showSwapSheet(context, row)),
         TextAction('Form', () => openExercise(context, exercise.id)),
@@ -110,8 +90,8 @@ class CurrentExercise extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => openExercise(context, exercise.id),
         child: SizedBox(
-          width: 176,
-          height: 160,
+          width: 168,
+          height: 192,
           child: hasClip(exercise.clipId)
               ? ModelView(exercise.clipId!, key: ValueKey(exercise.id), paused: live.restLeft != null)
               : ExerciseImage(pictureId(exercise), key: ValueKey(exercise.id), moving: live.restLeft == null),
@@ -124,12 +104,12 @@ class CurrentExercise extends StatelessWidget {
         border: first ? null : Border(top: BorderSide(color: c.line)),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 6),
+        padding: EdgeInsets.only(top: first ? 0 : 16, bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
+              padding: const EdgeInsets.fromLTRB(24, 0, 8, 0),
               child: stacked
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +125,7 @@ class CurrentExercise extends StatelessWidget {
                         children: [
                           Expanded(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 160),
+                              constraints: const BoxConstraints(minHeight: 192),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -160,18 +140,19 @@ class CurrentExercise extends StatelessWidget {
             ),
             if (row.notes.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Text(row.notes, style: text.bodyMedium!.copyWith(color: c.dim)),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Text(row.notes, style: text.bodySmall!.copyWith(color: c.dim)),
               ),
+            const SizedBox(height: 8),
             const _SetColumns(
               number: SizedBox(),
               last: _Cell('Last time', heading: true),
               today: _Cell('Today', heading: true),
-              tick: SizedBox(height: 26),
+              tick: SizedBox(height: 24),
             ),
             for (final (i, set) in row.sets.indexed) _SetRow(row, i, current: set.id == live.workout!.currentSet),
             Padding(
-              padding: const EdgeInsets.only(left: 48),
+              padding: const EdgeInsets.only(left: 56),
               child: Align(alignment: Alignment.centerLeft, child: TextAction('Add set', () => live.addSet(row.id))),
             ),
           ],
@@ -251,17 +232,17 @@ class _SetColumns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 10),
+    padding: const EdgeInsets.only(right: 8),
     child: Row(
       children: [
         Expanded(
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.only(left: 20),
+              padding: const EdgeInsets.only(left: 24),
               child: Row(
                 children: [
-                  SizedBox(width: 28, child: number),
+                  SizedBox(width: 32, child: number),
                   Expanded(child: last),
                   Expanded(child: today),
                 ],
@@ -282,17 +263,16 @@ class _Cell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final styles = Theme.of(context).textTheme;
     final color = context.colors.dim;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: 8),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Text(
           text,
           style: heading
-              ? styles.labelMedium!.copyWith(color: color)
+              ? Theme.of(context).textTheme.labelMedium!.copyWith(color: color)
               : dim
               ? DefaultTextStyle.of(context).style.copyWith(color: color, fontWeight: FontWeight.w400)
               : null,
@@ -324,14 +304,15 @@ class _SetRow extends StatelessWidget {
     return ColoredBox(
       color: current ? c.up : Colors.transparent,
       child: DefaultTextStyle.merge(
-        style: TextStyle(fontWeight: current ? FontWeight.w700 : FontWeight.w400),
+        style: Theme.of(context).textTheme.bodyLarge!
+            .copyWith(fontSize: 18, fontWeight: current ? FontWeight.w700 : FontWeight.w400),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 56),
           child: _SetColumns(
             // Selecting ends a rest, so the set already being rested for is left alone.
             onTap: current && !done ? null : () => live.select(set.id),
             number: SizedBox(
-              height: 48,
+              height: 56,
               child: Align(alignment: Alignment.centerLeft, child: _Cell(mark, dim: true)),
             ),
             last: _Cell(describeValues(row.exercise, set.previous), dim: true),
@@ -345,7 +326,9 @@ class _SetRow extends StatelessWidget {
                 onTap: toggle,
                 child: SizedBox.square(
                   dimension: 48,
-                  child: Icon(done ? Icons.check_circle : Icons.circle_outlined, color: done ? c.ink : c.dim),
+                  child: Center(
+                    child: SetTick(done: done, current: current),
+                  ),
                 ),
               ),
             ),

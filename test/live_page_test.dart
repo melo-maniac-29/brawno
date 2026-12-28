@@ -158,6 +158,8 @@ void main() {
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
+    await tester.ensureVisible(find.text('Lat Pulldown')); // below the dock
+    await tester.pump();
     await tester.hit(find.text('Lat Pulldown'));
     expect(find.text('Set 1 of 1'), findsOneWidget);
   });

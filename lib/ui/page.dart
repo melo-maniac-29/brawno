@@ -119,7 +119,7 @@ class TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
     child: SizedBox(
       width: double.infinity,
       child: title == null
@@ -137,11 +137,11 @@ class TopBar extends StatelessWidget {
                     header: true,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(title!, style: Theme.of(context).textTheme.titleMedium),
+                      child: Text(title!, style: Theme.of(context).textTheme.headlineSmall),
                     ),
                   ),
                 ),
-                right ?? const SizedBox(width: 40),
+                right ?? const SizedBox(width: 48),
               ],
             ),
     ),
@@ -193,12 +193,13 @@ class Say extends StatelessWidget {
   );
 }
 
-/// A full-width row under a hairline.
+/// A full-width row, under a hairline unless [line] is false.
 class Ruled extends StatelessWidget {
-  const Ruled({super.key, required this.child, this.onTap, this.selected, this.minHeight = 56});
+  const Ruled({super.key, required this.child, this.onTap, this.selected, this.line = true, this.minHeight = 56});
   final Widget child;
   final VoidCallback? onTap;
   final bool? selected;
+  final bool line;
   final double minHeight;
 
   @override
@@ -206,10 +207,11 @@ class Ruled extends StatelessWidget {
     final row = Container(
       constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      decoration: BoxDecoration(
-        color: selected == true ? context.colors.up : null,
-        border: Border(top: BorderSide(color: context.colors.line)),
-      ),
+      decoration: line
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: context.colors.line)),
+            )
+          : null,
       alignment: Alignment.centerLeft,
       child: child,
     );
@@ -218,6 +220,163 @@ class Ruled extends StatelessWidget {
       button: true,
       selected: selected,
       child: InkWell(onTap: onTap, child: row),
+    );
+  }
+}
+
+/// A setting that is on or off. The whole row switches it.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow(this.label, {super.key, required this.value, required this.onChanged, this.under});
+  final String label;
+  final String? under;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      toggled: value,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: Ruled(
+          line: false,
+          minHeight: 72,
+          child: Row(
+            spacing: 16,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label),
+                    if (under != null)
+                      Text(under!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim)),
+                  ],
+                ),
+              ),
+              SlantSwitch(value),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A label above the field it names.
+class Labelled extends StatelessWidget {
+  const Labelled(this.label, {super.key, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: ExcludeSemantics(child: Text(label, style: Theme.of(context).textTheme.titleSmall)),
+      ),
+      Semantics(label: label, child: child),
+    ],
+  );
+}
+
+/// A few options side by side on one strip, the chosen one a solid block.
+class Segmented<T> extends StatelessWidget {
+  const Segmented(this.options, this.chosen, this.onChoose, {super.key, this.columns});
+  final Map<T, String> options;
+  final T chosen;
+  final ValueChanged<T> onChoose;
+
+  /// How many to a row; all of them by default.
+  final int? columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final perRow = columns ?? options.length;
+    const sharp = BorderRadius.all(Radius.circular(3));
+    Widget option(MapEntry<T, String> o) {
+      final selected = o.key == chosen;
+      return Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: InkWell(
+          onTap: () => onChoose(o.key),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.all(4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: selected ? c.ink : null, borderRadius: sharp),
+            child: Text(
+              o.value,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(color: selected ? c.bg : c.ink, fontWeight: selected ? FontWeight.w700 : null),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(color: c.up2, borderRadius: sharp),
+      child: Column(
+        children: [
+          for (var row = 0; row < options.length; row += perRow)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final o in options.entries.skip(row).take(perRow)) Expanded(child: option(o))],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One giant number with a short sentence beside it. A screen reader hears [says].
+class GiantCount extends StatelessWidget {
+  const GiantCount(this.number, this.words, {super.key, required this.says});
+  final int number;
+  final String words;
+  final String says;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final digits = Text(
+      '$number',
+      textScaler: TextScaler.noScaling,
+      style: text.displayLarge!.copyWith(fontSize: 184, letterSpacing: -12, height: 1),
+    );
+    final sentence = Text(words, style: text.bodyLarge!.copyWith(color: context.colors.dim, height: 1.25));
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: says,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+        child: isBigText(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [digits, sentence])
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 24,
+                children: [
+                  Flexible(
+                    flex: 3,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: digits),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Padding(padding: const EdgeInsets.only(bottom: 32), child: sentence),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

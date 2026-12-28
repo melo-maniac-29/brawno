@@ -143,7 +143,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           children: [
             TopBar(
               left: TextAction('Cancel', () => Navigator.maybePop(context)),
-              right: TextAction('Save', _loading || _error != null ? null : _save),
+              right: TextAction('Save', _loading || _error != null ? null : _save, end: true),
             ),
             Expanded(child: _body(context)),
           ],
@@ -154,23 +154,21 @@ class _RoutineEditorState extends State<RoutineEditor> {
 
   Widget _body(BuildContext context) {
     if (_loading) return const SizedBox();
-    if (_error != null) return Padding(padding: const EdgeInsets.all(20), child: Text(_error!));
+    if (_error != null) return Say(_error!);
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       header: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
         child: TextField(
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          style: Theme.of(context).textTheme.titleLarge,
+          style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
           onChanged: (_) => _change(() {}),
-          decoration: fieldDecoration(context, hint: 'Routine name'),
+          decoration: const InputDecoration(hintText: 'Routine name'),
         ),
       ),
-      footer: Ruled(
-        child: Align(alignment: Alignment.centerLeft, child: TextAction('Add exercises', _add)),
-      ),
+      footer: Ruled(line: false, child: TextAction('Add exercises', _add)),
       itemCount: _entries.length,
       onReorderItem: (from, to) => _change(() => _entries.insert(to, _entries.removeAt(from))),
       itemBuilder: (context, i) {

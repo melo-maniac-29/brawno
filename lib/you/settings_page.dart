@@ -82,21 +82,21 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim);
-    const strong = TextStyle(fontWeight: FontWeight.w700);
+    final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
+    final strong = Theme.of(context).textTheme.titleSmall!;
     final megabytes = _downloaded / 1000000;
 
-    Widget row(String label, {String? under, String? value, VoidCallback? onTap}) {
-      final ruled = Ruled(
+    Widget row(String label, {String? under, String? value, VoidCallback? onTap}) => MergeSemantics(
+      child: Ruled(
+        line: false,
+        minHeight: 72,
         onTap: onTap,
-        minHeight: 68,
         child: SizedBox(
           width: double.infinity,
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
+            spacing: 16,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,11 +109,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ),
-      );
-      return onTap == null
-          ? MergeSemantics(child: ruled)
-          : MergeSemantics(child: Semantics(button: true, child: ruled));
-    }
+      ),
+    );
+
+    Widget strip(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
 
     return SubPage(
       top: TopBar(left: TextAction('Back', () => Navigator.pop(context)), title: 'Settings'),
@@ -123,30 +122,25 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const SectionTitle('Appearance'),
-            _Choice(
-              const {core.Theme.system: 'System', core.Theme.dark: 'Dark', core.Theme.light: 'Light'},
-              now.theme,
-              (v) => _change(theme: v),
+            strip(
+              Segmented(
+                const {core.Theme.system: 'System', core.Theme.dark: 'Dark', core.Theme.light: 'Light'},
+                now.theme,
+                (v) => _change(theme: v),
+              ),
             ),
             const SectionTitle('Weight'),
-            _Choice(const {false: 'kg', true: 'lb'}, now.pounds, (v) => _change(pounds: v)),
+            strip(Segmented(const {false: 'kg', true: 'lb'}, now.pounds, (v) => _change(pounds: v))),
             const SectionTitle('Distance'),
-            _Choice(const {false: 'km', true: 'miles'}, now.miles, (v) => _change(miles: v)),
+            strip(Segmented(const {false: 'km', true: 'miles'}, now.miles, (v) => _change(miles: v))),
             const SectionTitle('Body in 3D'),
-            _Choice(const {false: 'Male', true: 'Female'}, now.femaleBody, (v) => _change(femaleBody: v)),
+            strip(Segmented(const {false: 'Male', true: 'Female'}, now.femaleBody, (v) => _change(femaleBody: v))),
             const SectionTitle('Training'),
             row('Rest between sets', value: restText(now.restS), onTap: _chooseRest),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.line)),
-              ),
-              child: SwitchListTile(
-                title: const Text('Keep screen on'),
-                value: now.keepAwake,
-                onChanged: (v) => _change(keepAwake: v),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                minTileHeight: 68,
-              ),
+            SwitchRow(
+              'Keep screen on',
+              value: now.keepAwake,
+              onChanged: (v) => _change(keepAwake: v),
             ),
             const SectionTitle('Your data'),
             row(
@@ -165,58 +159,6 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
             row('Version', value: appVersion),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Two or three options side by side, the chosen one filled.
-class _Choice<T> extends StatelessWidget {
-  const _Choice(this.options, this.chosen, this.onChoose);
-  final Map<T, String> options;
-  final T chosen;
-  final ValueChanged<T> onChoose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        foregroundDecoration: BoxDecoration(
-          border: Border.all(color: c.line),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-        child: Row(
-          children: [
-            for (final MapEntry(:key, :value) in options.entries)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: key == chosen,
-                  inMutuallyExclusiveGroup: true,
-                  child: InkWell(
-                    onTap: () => onChoose(key),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      color: key == chosen ? c.ink : null,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          value,
-                          style: key == chosen ? TextStyle(color: c.bg, fontWeight: FontWeight.w700) : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),

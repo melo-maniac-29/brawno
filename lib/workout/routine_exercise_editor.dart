@@ -40,19 +40,16 @@ class RoutineExerciseEditor extends StatelessWidget {
     final rests = entry.sets.map((s) => s.rest).toSet();
     return Material(
       color: c.bg,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.line)),
-        ),
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: 20, right: 6),
+              padding: const EdgeInsets.only(left: 24, right: 8),
               child: Row(
                 children: [
-                  SizedBox(width: 62, height: 56, child: ExerciseImage(pictureId(e))),
-                  const SizedBox(width: 14),
+                  SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e))),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,7 +97,7 @@ class RoutineExerciseEditor extends StatelessWidget {
             ),
             if (entry.open) ..._details(context, entry),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TextAction(entry.open ? 'Hide sets' : 'Edit sets', () => onToggle()),
@@ -118,7 +115,7 @@ class RoutineExerciseEditor extends StatelessWidget {
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         width: double.infinity,
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -164,7 +161,7 @@ class RoutineExerciseEditor extends StatelessWidget {
   List<Widget> _details(BuildContext context, ExerciseDraft entry) => [
     for (final (i, set) in entry.sets.indexed) _setRow(context, entry, i, set),
     Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -182,7 +179,7 @@ class RoutineExerciseEditor extends StatelessWidget {
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (text) => onChange(() => entry.notes = text),
-            decoration: fieldDecoration(context, hint: 'Notes'),
+            decoration: const InputDecoration(hintText: 'Notes'),
           ),
           TextAction('Remove exercise', () => onRemove(), danger: true),
         ],
@@ -219,7 +216,7 @@ class RoutineExerciseEditor extends StatelessWidget {
     final carry = isLoadedCarry(entry.exercise);
     return Padding(
       key: set.key,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
@@ -353,7 +350,7 @@ class _Target extends StatelessWidget {
           keyboard: keyboard,
           textAlign: TextAlign.center,
           onChanged: onChanged,
-          decoration: fieldDecoration(context),
+          decoration: const InputDecoration(),
         ),
       ),
       ExcludeSemantics(

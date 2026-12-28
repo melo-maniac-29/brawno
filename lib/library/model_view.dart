@@ -96,7 +96,7 @@ class _ModelViewState extends State<ModelView> {
     final c = context.colors;
     return Container(
       color: c.bg.withValues(alpha: 0.92),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       width: double.infinity,
       child: SingleChildScrollView(
         child: Semantics(
@@ -120,7 +120,7 @@ class _ModelViewState extends State<ModelView> {
                     Text('Downloading 3D', style: TextStyle(color: c.dim)),
                     const SizedBox(height: 8),
                     // With less motion asked for, the words are enough.
-                    if (!MediaQuery.disableAnimationsOf(context)) LinearProgressIndicator(color: c.hot),
+                    if (!MediaQuery.disableAnimationsOf(context)) const LinearProgressIndicator(),
                   ],
                 ),
         ),

@@ -44,7 +44,7 @@ class _NumberPadState extends State<NumberPad> {
       [left, '0', if (comma.isNotEmpty) comma, '⌫'],
     ];
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,44 +60,37 @@ class _NumberPadState extends State<NumberPad> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           for (final row in rows)
-            Row(
-              children: [
-                for (final key in row)
-                  Expanded(
-                    child: key.isEmpty
-                        ? const SizedBox()
-                        : Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Semantics(
-                              button: true,
-                              label: switch (key) {
-                                '⌫' => 'Delete',
-                                '.' => 'Point',
-                                ',' => 'Comma',
-                                ':' => 'Colon',
-                                _ => key,
-                              },
-                              excludeSemantics: true,
-                              onTap: () => _press(key),
-                              child: Material(
-                                color: c.line,
-                                borderRadius: BorderRadius.circular(10),
-                                child: InkWell(
-                                  onTap: () => _press(key),
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(minHeight: 52),
-                                    child: Center(heightFactor: 1, child: Text(key, style: text.titleLarge)),
-                                  ),
-                                ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                spacing: 4,
+                children: [
+                  for (final key in row)
+                    Expanded(
+                      child: key.isEmpty
+                          ? const SizedBox()
+                          : SizedBox(
+                              height: MediaQuery.textScalerOf(context).scale(56).clamp(56, 80),
+                              child: SideButton(
+                                key,
+                                () => _press(key),
+                                large: true,
+                                semanticLabel: switch (key) {
+                                  '⌫' => 'Delete',
+                                  '.' => 'Point',
+                                  ',' => 'Comma',
+                                  ':' => 'Colon',
+                                  _ => null,
+                                },
                               ),
                             ),
-                          ),
-                  ),
-              ],
+                    ),
+                ],
+              ),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           MainButton('OK', () => Navigator.pop(context, _typed)),
         ],
       ),

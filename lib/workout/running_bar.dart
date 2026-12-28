@@ -26,7 +26,7 @@ class RunningBar extends StatelessWidget {
             onTap: () => openWorkout(context),
             child: Container(
               constraints: const BoxConstraints(minHeight: 56),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: c.line)),
               ),
@@ -57,10 +57,10 @@ class RunningBar extends StatelessWidget {
                       ),
                     ),
                     if (left != null) ...[
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 16),
                       Text(
                         'Rest ${formatClock(Duration(seconds: (left.inMilliseconds / 1000).ceil()))}',
-                        style: text.titleSmall!.copyWith(color: c.hotText),
+                        style: text.titleSmall,
                       ),
                     ],
                   ],

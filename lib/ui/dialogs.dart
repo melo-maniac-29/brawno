@@ -67,6 +67,8 @@ Future<T?> choose<T>(
           for (final (label, value) in options)
             Ruled(
               selected: current == null ? null : value == current,
+              line: false,
+              minHeight: 48,
               onTap: () => Navigator.pop(context, value),
               child: Text(
                 label,

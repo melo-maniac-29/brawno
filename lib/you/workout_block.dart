@@ -17,25 +17,31 @@ class WorkoutBlock extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(summary.name, style: Theme.of(context).textTheme.titleMedium),
-                  Text(
-                    '${relativeDay(dayOf(summary.startedMs), now)}, '
-                    '${minutesText(Duration(milliseconds: summary.endedMs - summary.startedMs))}',
-                    style: TextStyle(color: context.colors.dim),
-                  ),
-                ],
+        child: Container(
+          padding: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.colors.line)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(summary.name, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      '${relativeDay(dayOf(summary.startedMs), now)}, '
+                      '${minutesText(Duration(milliseconds: summary.endedMs - summary.startedMs))}',
+                      style: TextStyle(color: context.colors.dim),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            ExerciseLine(summary.exerciseIds.take(6).toList(), height: 96),
-          ],
+              ExerciseLine(summary.exerciseIds.take(6).toList(), height: 88),
+            ],
+          ),
         ),
       ),
     ),

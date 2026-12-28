@@ -1,45 +1,66 @@
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One day of the month. A trained day is filled and shows [letter]; today is outlined.
+/// One day of the month. A trained day is bold over a small red stripe; today is
+/// a slanted block of ink.
 class CalendarDay extends StatelessWidget {
-  const CalendarDay(this.day, {super.key, required this.now, required this.workouts, this.letter});
+  const CalendarDay(this.day, {super.key, required this.now, required this.workouts});
   final DateTime day, now;
 
   /// Names of the workouts started on this day.
   final List<String> workouts;
-  final String? letter;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme.bodySmall!;
+    final text = Theme.of(context).textTheme.bodyLarge!;
     final today = day == DateTime(now.year, now.month, now.day);
+    final trained = workouts.isNotEmpty;
     return Semantics(
       container: true,
       excludeSemantics: true,
       label: [
         fullDay(day, now),
         if (today) 'today',
-        workouts.isEmpty ? 'no workout' : 'trained: ${workouts.join(', ')}',
+        trained ? 'trained: ${workouts.join(', ')}' : 'no workout',
       ].join(', '),
-      child: Container(
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: letter == null ? null : c.ink,
-          borderRadius: BorderRadius.circular(8),
-          border: today ? Border.all(color: c.hot, width: 2) : null,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            letter ?? '${day.day}',
-            style: letter != null
-                ? text.copyWith(color: c.bg, fontWeight: FontWeight.w700)
-                : text.copyWith(color: today ? c.ink : c.dim),
-          ),
+      child: SizedBox(
+        height: 48,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (today)
+              Positioned.fill(
+                top: 8,
+                bottom: 8,
+                left: 8,
+                right: 8,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(color: c.ink, shape: const SlantBorder(radius: 2)),
+                ),
+              ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${day.day}',
+                style: text.copyWith(
+                  color: today ? c.bg : (trained ? c.ink : c.dim),
+                  fontWeight: today || trained ? FontWeight.w700 : null,
+                ),
+              ),
+            ),
+            if (trained)
+              Positioned(
+                bottom: 0,
+                child: Container(
+                  width: 20,
+                  height: 4,
+                  decoration: ShapeDecoration(color: c.hot, shape: const SlantBorder(radius: 0, lean: 0.56)),
+                ),
+              ),
+          ],
         ),
       ),
     );

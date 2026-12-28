@@ -28,9 +28,9 @@ class _PickerState extends State<_Picker> {
           TopBar(
             left: Text(
               widget.single ? 'Choose an exercise' : 'Add exercises',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-            right: TextAction('Cancel', () => Navigator.pop(context)),
+            right: TextAction('Cancel', () => Navigator.pop(context), end: true),
           ),
           Expanded(
             child: ExerciseBrowser(
@@ -43,7 +43,7 @@ class _PickerState extends State<_Picker> {
           ),
           if (_chosen.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: MainButton('Add ${plural(_chosen.length, 'exercise')}', () => Navigator.pop(context, _chosen)),
             ),
         ],

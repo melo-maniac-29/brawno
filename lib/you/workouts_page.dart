@@ -80,7 +80,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           ? Align(
               alignment: Alignment.topLeft,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
                 child: Text(
                   'No workouts yet. Finish one and it shows up here.',
                   style: TextStyle(color: context.colors.dim),

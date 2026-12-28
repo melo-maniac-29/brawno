@@ -12,10 +12,11 @@ class LibraryTab extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       TopBar(
-        left: Text('Library', style: Theme.of(context).textTheme.titleMedium),
+        left: Text('Library', style: Theme.of(context).textTheme.headlineSmall),
         right: TextAction(
           'Create',
           () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NewExercisePage())),
+          end: true,
         ),
       ),
       Expanded(child: ExerciseBrowser(onTap: (e) => openExercise(context, e.id))),

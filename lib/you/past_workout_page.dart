@@ -66,6 +66,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
                   () =>
                       Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
+                  end: true,
                 ),
               ),
               Expanded(
@@ -111,19 +112,19 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         '${minutesText(Duration(milliseconds: ended - workout.startedMs))}.',
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         child: Text('${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}', style: dim),
       ),
       ExerciseLine(ids.take(6).toList()),
-      if (workout.notes.isNotEmpty)
-        Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 14), child: Text(workout.notes)),
+      if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
       for (final e in workout.exercises)
         Ruled(
+          minHeight: 80,
           onTap: () => openExercise(context, e.exercise.id),
           child: Row(
-            spacing: 14,
+            spacing: 16,
             children: [
-              SizedBox(width: 62, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +140,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         ),
       Ruled(
         minHeight: 56,
-        child: Align(alignment: Alignment.centerRight, child: TextAction('Delete', _delete, danger: true)),
+        child: Align(alignment: Alignment.centerRight, child: TextAction('Delete', _delete, danger: true, end: true)),
       ),
     ];
   }

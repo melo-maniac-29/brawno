@@ -196,14 +196,17 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = Theme.of(context).textTheme.titleLarge!;
+    final title = Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 22, fontWeight: FontWeight.w700);
     return PopScope(
       canPop: !_changed,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _leave();
       },
       child: SubPage(
-        top: TopBar(left: TextAction('Cancel', () => Navigator.maybePop(context)), right: TextAction('Save', _save)),
+        top: TopBar(
+          left: TextAction('Cancel', () => Navigator.maybePop(context)),
+          right: TextAction('Save', _save, end: true),
+        ),
         // Not a lazy list: every field keeps what was typed into it.
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
@@ -211,27 +214,32 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _padded(
-                TextFormField(
-                  key: const ValueKey('name'),
-                  initialValue: _name,
-                  style: title,
-                  maxLines: null,
-                  textInputAction: TextInputAction.done,
-                  decoration: _boxed(context, 'Workout name'),
-                  onChanged: (text) => setState(() => _name = text),
+                Semantics(
+                  label: 'Workout name',
+                  child: TextFormField(
+                    key: const ValueKey('name'),
+                    initialValue: _name,
+                    style: title,
+                    maxLines: null,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(hintText: 'Workout name'),
+                    onChanged: (text) => setState(() => _name = text),
+                  ),
                 ),
               ),
               _moment('Started', _started, _changeStart),
               _moment('Ended', _ended, _changeEnd),
               for (final e in _exercises) KeyedSubtree(key: ObjectKey(e), child: _exercise(context, e)),
-              Ruled(minHeight: 56, child: TextAction('Add exercises', _addExercises)),
+              Ruled(line: false, child: TextAction('Add exercises', _addExercises)),
               _padded(
-                TextFormField(
-                  key: const ValueKey('notes'),
-                  initialValue: _notes,
-                  maxLines: null,
-                  decoration: _boxed(context, 'Notes'),
-                  onChanged: (text) => setState(() => _notes = text),
+                Labelled(
+                  'Notes',
+                  child: TextFormField(
+                    key: const ValueKey('notes'),
+                    initialValue: _notes,
+                    maxLines: null,
+                    onChanged: (text) => setState(() => _notes = text),
+                  ),
                 ),
               ),
             ],
@@ -242,24 +250,20 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
   }
 
   static Widget _padded(Widget child) =>
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: child);
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8), child: child);
 
   Widget _moment(String label, int ms, VoidCallback onTap) => MergeSemantics(
-    child: Semantics(
-      button: true,
-      child: Ruled(
-        minHeight: 52,
-        onTap: onTap,
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            children: [
-              Text(label),
-              Text(momentText(ms), style: const TextStyle(fontWeight: FontWeight.w700)),
-            ],
-          ),
+    child: Ruled(
+      onTap: onTap,
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text(label),
+            Text(momentText(ms), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ],
         ),
       ),
     ),
@@ -268,18 +272,15 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
   Widget _exercise(BuildContext context, _Exercise e) {
     final at = _exercises.indexOf(e);
     final name = e.exercise.name;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: context.colors.line)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            spacing: 14,
+            spacing: 16,
             children: [
-              SizedBox(width: 62, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
               Expanded(child: Text(name, style: Theme.of(context).textTheme.titleSmall)),
               IconButton(
                 tooltip: 'Remove $name',
@@ -295,7 +296,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
               child: TextFormField(
                 initialValue: e.notes,
                 maxLines: null,
-                decoration: _boxed(context, 'Notes for this exercise'),
+                decoration: const InputDecoration(hintText: 'Notes for this exercise'),
                 onChanged: (text) => setState(() => e.notes = text),
               ),
             ),
@@ -322,7 +323,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
       return Expanded(
         child: NumberField(
           key: ValueKey('$id $exercise $i'),
-          decoration: _boxed(context, label),
+          decoration: InputDecoration(labelText: label),
           value: value,
           format: format,
           parse: parse,
@@ -354,12 +355,12 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
         field('time', 'time', s.time, formatSeconds, parseTime, (v) => s.time = v, keyboard: TextInputType.datetime);
 
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 8),
       child: Row(
         spacing: 8,
         children: [
           SizedBox(
-            width: 20,
+            width: 24,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -389,22 +390,4 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
       ),
     );
   }
-}
-
-InputDecoration _boxed(BuildContext context, String label) {
-  final c = context.colors;
-  OutlineInputBorder border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: BorderSide(color: color),
-  );
-  return InputDecoration(
-    labelText: label,
-    labelStyle: TextStyle(color: c.dim),
-    floatingLabelStyle: TextStyle(color: c.dim),
-    filled: true,
-    fillColor: c.up,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    enabledBorder: border(c.line),
-    focusedBorder: border(c.ink),
-  );
 }
