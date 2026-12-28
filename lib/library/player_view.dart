@@ -1,4 +1,5 @@
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -30,8 +31,8 @@ class PlayerView extends StatefulWidget {
   /// Id of the mistake to show, or null for good form.
   final String? mistake;
 
-  /// Freezes the movement. It also freezes by itself while tickers are off or
-  /// another route or sheet covers this one; scrolled off screen is up to you.
+  /// Freezes the movement. It also freezes by itself while scrolled off screen,
+  /// while tickers are off, and while another route or sheet covers this one.
   final bool paused;
 
   /// Whether dragging and pinching turn the model. When false, touches pass to
@@ -63,14 +64,20 @@ class _PlayerViewState extends State<PlayerView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final paused = widget.paused || !TickerMode.valuesOf(context).enabled || !(ModalRoute.isCurrentOf(context) ?? true);
-    if (paused != _paused) {
-      _paused = paused;
-      _send('paused', paused);
-    }
-    return IgnorePointer(ignoring: !widget.interactive, child: _view());
-  }
+  Widget build(BuildContext context) => OnScreen(
+    builder: (context, onScreen) {
+      final paused =
+          widget.paused ||
+          !onScreen ||
+          !TickerMode.valuesOf(context).enabled ||
+          !(ModalRoute.isCurrentOf(context) ?? true);
+      if (paused != _paused) {
+        _paused = paused;
+        _send('paused', paused);
+      }
+      return IgnorePointer(ignoring: !widget.interactive, child: _view());
+    },
+  );
 
   Widget _view() => PlatformViewLink(
     // A new native view whenever one of these changes.

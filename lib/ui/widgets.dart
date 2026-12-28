@@ -69,39 +69,6 @@ class ExerciseImage extends StatefulWidget {
 }
 
 class _ExerciseImageState extends State<ExerciseImage> {
-  ScrollPosition? _scroll;
-  var _onScreen = true;
-  var _checking = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position == _scroll) return;
-    _scroll?.removeListener(_check);
-    _scroll = position?..addListener(_check);
-  }
-
-  @override
-  void dispose() {
-    _scroll?.removeListener(_check);
-    super.dispose();
-  }
-
-  /// A scrolling page that is not lazy keeps off-screen children alive, so
-  /// look where this one is after the frame is laid out.
-  void _check() {
-    if (_checking) return;
-    _checking = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checking = false;
-      if (!mounted) return;
-      final box = context.findRenderObject() as RenderBox;
-      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
-      if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final still = Image.asset(
@@ -125,7 +92,6 @@ class _ExerciseImageState extends State<ExerciseImage> {
       ),
     );
     if (!widget.moving || MediaQuery.disableAnimationsOf(context)) return still;
-    if (_scroll != null) _check();
 
     Widget layers(Widget? loop, {required bool playing}) => Stack(
       // The still alone decides the size, so nothing jumps when the loop starts.
@@ -136,19 +102,79 @@ class _ExerciseImageState extends State<ExerciseImage> {
       ],
     );
 
-    return TickerMode(
-      // Image stops asking for frames while tickers are off.
-      enabled: _onScreen && (ModalRoute.isCurrentOf(context) ?? true),
-      child: Image.asset(
-        'assets/loops/${widget.id}.webp',
-        fit: BoxFit.contain,
-        alignment: Alignment.bottomCenter,
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
-        frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
-        errorBuilder: (_, _, _) => layers(null, playing: false),
+    return OnScreen(
+      builder: (context, onScreen) => TickerMode(
+        // Image stops asking for frames while tickers are off.
+        enabled: onScreen && (ModalRoute.isCurrentOf(context) ?? true),
+        child: Image.asset(
+          'assets/loops/${widget.id}.webp',
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          excludeFromSemantics: true,
+          gaplessPlayback: true,
+          frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
+          errorBuilder: (_, _, _) => layers(null, playing: false),
+        ),
       ),
     );
+  }
+}
+
+/// Tells [builder] whether any of this widget is on the screen. Scrolling pages
+/// that are not lazy keep their off-screen children alive, so those must be told.
+class OnScreen extends StatefulWidget {
+  const OnScreen({super.key, required this.builder});
+  final Widget Function(BuildContext context, bool onScreen) builder;
+
+  @override
+  State<OnScreen> createState() => _OnScreenState();
+}
+
+class _OnScreenState extends State<OnScreen> {
+  final _scrolls = <ScrollPosition>[];
+  var _onScreen = true;
+  var _checking = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _unlisten();
+    // Every scrollable above, for a sideways row inside a scrolling page.
+    for (var above = Scrollable.maybeOf(context); above != null; above = Scrollable.maybeOf(above.context)) {
+      _scrolls.add(above.position..addListener(_check));
+    }
+  }
+
+  @override
+  void dispose() {
+    _unlisten();
+    super.dispose();
+  }
+
+  void _unlisten() {
+    for (final scroll in _scrolls) {
+      scroll.removeListener(_check);
+    }
+    _scrolls.clear();
+  }
+
+  /// Looks where this is after the frame has been laid out.
+  void _check() {
+    if (_checking) return;
+    _checking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checking = false;
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
+      if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_scrolls.isNotEmpty) _check();
+    return widget.builder(context, _onScreen);
   }
 }
 
