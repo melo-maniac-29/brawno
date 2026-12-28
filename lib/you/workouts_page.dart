@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/parts.dart';
 import 'package:fit_app/you/past_workout_page.dart';
+import 'package:fit_app/you/workout_block.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _page = 20;

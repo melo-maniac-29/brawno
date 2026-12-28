@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
@@ -121,7 +123,7 @@ class _RoutinePageState extends State<RoutinePage> {
         if (routine.exercises.isNotEmpty)
           ExerciseLine([for (final e in routine.exercises.take(5)) pictureId(data.exercises[e.exerciseId]!)]),
         for (final entry in routine.exercises) _exercise(context, entry, data),
-        LineTap(
+        Ruled(
           child: SizedBox(
             width: double.infinity,
             child: Wrap(
@@ -142,7 +144,7 @@ class _RoutinePageState extends State<RoutinePage> {
     final c = context.colors;
     final e = data.exercises[entry.exerciseId]!;
     final last = data.last[entry.exerciseId];
-    return LineTap(
+    return Ruled(
       minHeight: 72,
       onTap: () => openExercise(context, e.id),
       child: Row(
@@ -157,7 +159,8 @@ class _RoutinePageState extends State<RoutinePage> {
                 Text(
                   [
                     plural(entry.sets.length, 'set'),
-                    if (last != null) 'last time ${setText(last, e.kind, settings.value)}',
+                    if (last != null)
+                      'last time ${setText(e.kind, last, pounds: settings.value.pounds, miles: settings.value.miles, carry: isLoadedCarry(e))}',
                   ].join(', '),
                   style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim),
                 ),

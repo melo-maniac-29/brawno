@@ -1,12 +1,13 @@
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/calendar_day.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/parts.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/settings_page.dart';
+import 'package:fit_app/you/workout_block.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,29 +23,14 @@ class YouTab extends StatefulWidget {
   State<YouTab> createState() => _YouTabState();
 }
 
-class _YouTabState extends State<YouTab> with Reloads<YouTab, _Month> {
+class _YouTabState extends State<YouTab> {
   /// Null means the current month, also after it rolls over.
   DateTime? _chosen;
-  late final AppLifecycleListener _lifecycle;
 
   DateTime get _thisMonth => DateTime(widget.now().year, widget.now().month);
   DateTime get _month => _chosen ?? _thisMonth;
 
-  @override
-  void initState() {
-    super.initState();
-    // "Today" may be another day by the time the app comes back.
-    _lifecycle = AppLifecycleListener(onResume: reload);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Future<_Month> fetch() async {
+  Future<_Month> _load() async {
     final month = _month;
     final from = weekStart(month);
     final lastWeek = weekStart(DateTime(month.year, month.month, daysIn(month)));
@@ -57,7 +43,6 @@ class _YouTabState extends State<YouTab> with Reloads<YouTab, _Month> {
   void _move(int months) {
     final next = DateTime(_month.year, _month.month + months);
     setState(() => _chosen = next == _thisMonth ? null : next);
-    reload();
   }
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -66,86 +51,91 @@ class _YouTabState extends State<YouTab> with Reloads<YouTab, _Month> {
   Widget build(BuildContext context) {
     final now = widget.now();
     final month = _month;
-    final loaded = data?.month == month ? data : null;
     final c = context.colors;
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 7, 20, 7),
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 7, 20, 7),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous month',
-                      onPressed: () => _move(-1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Flexible(
-                      child: Semantics(
-                        header: true,
-                        child: Text(monthName(month, now), style: Theme.of(context).textTheme.titleMedium),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Next month',
-                      onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
+                IconButton(tooltip: 'Previous month', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(monthName(month, now), style: Theme.of(context).textTheme.titleMedium),
+                  ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: TextAction('Settings', () => _open(const SettingsPage())),
+                IconButton(
+                  tooltip: 'Next month',
+                  onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
+                  icon: const Icon(Icons.chevron_right),
                 ),
               ],
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: TextAction('Settings', () => _open(const SettingsPage())),
+            ),
+          ],
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 20),
-            children: [
-              if (problem != null) ErrorNote(problem!, reload),
-              if (loaded != null) Say(monthSentence(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now)),
-              _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
-              if (loaded != null && loaded.recent.isEmpty) ...[
-                const SizedBox(height: 24),
-                const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                  child: Text('Finish a workout and it shows up here.', style: TextStyle(color: c.dim)),
-                ),
-              ],
-              if (data != null && data!.recent.isNotEmpty) ...[
-                const SectionTitle('Recent'),
-                for (final summary in data!.recent)
-                  WorkoutBlock(
-                    summary,
-                    key: ValueKey(summary.id),
-                    now: now,
-                    onTap: () => openPastWorkout(context, summary.id, now: widget.now),
-                  ),
-                InkWell(
-                  onTap: () => _open(WorkoutsPage(now: widget.now)),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    alignment: Alignment.centerLeft,
-                    child: Text('All workouts', style: Theme.of(context).textTheme.labelLarge),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
+    );
+
+    return Loader(
+      of: month,
+      load: _load,
+      header: header,
+      builder: (context, data) {
+        // The month on screen may be newer than what is loaded.
+        final loaded = data.month == month ? data : null;
+        return Column(
+          children: [
+            header,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 20),
+                children: [
+                  if (loaded != null)
+                    Say(monthSentence(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now)),
+                  _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
+                  if (loaded != null && loaded.recent.isEmpty) ...[
+                    const SizedBox(height: 24),
+                    const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                      child: Text('Finish a workout and it shows up here.', style: TextStyle(color: c.dim)),
+                    ),
+                  ],
+                  if (data.recent.isNotEmpty) ...[
+                    const SectionTitle('Recent'),
+                    for (final summary in data.recent)
+                      WorkoutBlock(
+                        summary,
+                        key: ValueKey(summary.id),
+                        now: now,
+                        onTap: () => openPastWorkout(context, summary.id, now: widget.now),
+                      ),
+                    InkWell(
+                      onTap: () => _open(WorkoutsPage(now: widget.now)),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        alignment: Alignment.centerLeft,
+                        child: Text('All workouts', style: Theme.of(context).textTheme.labelLarge),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,5 +1,5 @@
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/you/dates.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One day of the month. A trained day is filled and shows [letter]; today is outlined.

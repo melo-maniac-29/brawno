@@ -1,10 +1,11 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
@@ -207,7 +208,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           decoration: fieldDecoration(context, hint: 'Routine name'),
         ),
       ),
-      footer: LineTap(
+      footer: Ruled(
         child: Align(alignment: Alignment.centerLeft, child: TextAction('Add exercises', _add)),
       ),
       itemCount: _entries.length,
@@ -263,7 +264,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   ? 'No sets'
                   : rests.length > 1
                   ? 'Mixed'
-                  : _restText(rests.single),
+                  : restText(rests.single),
               entry.sets.isEmpty
                   ? null
                   : () async {
@@ -305,7 +306,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
     final each = {
       for (final s in entry.sets)
         if (entry.exercise.kind case Kind.duration || Kind.distanceDuration)
-          s.duration == null ? '' : seconds(s.duration!)
+          s.duration == null ? '' : formatSeconds(s.duration!)
         else if (s.reps != null)
           s.repsMax == null || s.repsMax == s.reps ? '${s.reps}' : '${s.reps} to ${s.repsMax}'
         else
@@ -338,10 +339,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
     ),
   );
 
-  static String _restText(int rest) => rest == 0 ? 'Off' : seconds(rest);
-
   Future<int?> _chooseRest(int? current) => choose(context, 'Rest', [
-    for (final rest in [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300]) (_restText(rest), rest),
+    for (final rest in [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300]) (restText(rest), rest),
   ], current: current);
 
   Future<void> _alternatives(_Entry entry) async {
@@ -445,11 +444,11 @@ class _RoutineEditorState extends State<RoutineEditor> {
             if (kind != Kind.bodyweightReps && !timed)
               field(
                 switch (kind) {
-                  Kind.bodyweightAdded => 'added weight in ${weightUnit(s)}',
-                  Kind.bodyweightAssisted => 'assistance in ${weightUnit(s)}',
-                  _ => 'weight in ${weightUnit(s)}',
+                  Kind.bodyweightAdded => 'added weight in ${weightUnit(pounds: s.pounds)}',
+                  Kind.bodyweightAssisted => 'assistance in ${weightUnit(pounds: s.pounds)}',
+                  _ => 'weight in ${weightUnit(pounds: s.pounds)}',
                 },
-                weightUnit(s),
+                weightUnit(pounds: s.pounds),
                 set.grams,
                 (v) => formatWeight(v, pounds: s.pounds),
                 (t) => parseWeight(t, pounds: s.pounds),
@@ -477,8 +476,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
             ],
             if (kind == Kind.distanceDuration)
               field(
-                'distance in ${distanceUnit(s)}',
-                distanceUnit(s),
+                'distance in ${distanceUnit(miles: s.miles)}',
+                distanceUnit(miles: s.miles),
                 set.distance,
                 (v) => formatDistance(v, miles: s.miles),
                 (t) => parseDistance(t, miles: s.miles),
@@ -489,8 +488,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 'time',
                 'time',
                 set.duration,
-                seconds,
-                parseDuration,
+                formatSeconds,
+                parseTime,
                 (v) => set.duration = v,
                 keyboard: TextInputType.datetime,
               ),
@@ -506,7 +505,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
       ('Warm-up', SetType.warmUp),
       ('Drop set', SetType.drop),
       ('Failure', SetType.failure),
-      ('Rest: ${_restText(set.rest)}', 'rest'),
+      ('Rest: ${restText(set.rest)}', 'rest'),
       ('Clear targets', 'clear'),
       ('Remove set', 'remove'),
     ], current: set.type);

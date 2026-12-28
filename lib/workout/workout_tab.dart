@@ -1,8 +1,10 @@
 import 'package:fit_app/library/model_view.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
@@ -74,7 +76,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
               const SizedBox(height: 12),
               for (final routine in data.routines)
                 if (active != null || routine.id != next!.id) _row(context, routine, data),
-              LineTap(
+              Ruled(
                 child: SizedBox(
                   width: double.infinity,
                   child: Wrap(
@@ -225,7 +227,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
     // The history does not say which routine a workout came from; the name does.
     final last = data.past.where((w) => w.name == routine.name).firstOrNull;
     final pictures = [for (final e in routine.exercises.take(3)) pictureId(data.exercises[e.exerciseId]!)];
-    return LineTap(
+    return Ruled(
       minHeight: 94,
       onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutinePage(routine.id))),
       child: Row(
@@ -238,13 +240,13 @@ class _WorkoutTabState extends State<WorkoutTab> {
                 Text(
                   last == null
                       ? plural(routine.exercises.length, 'exercise')
-                      : 'Last done ${dayText(last.startedMs, DateTime.now())}',
+                      : 'Last done ${relativeDay(dayOf(last.startedMs), DateTime.now(), inText: true)}',
                   style: TextStyle(color: c.dim),
                 ),
               ],
             ),
           ),
-          if (!largeText(context))
+          if (!isBigText(context))
             for (final id in pictures) SizedBox(width: 58, height: 76, child: ExerciseImage(id)),
         ],
       ),

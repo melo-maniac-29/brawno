@@ -5,7 +5,9 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/finish_page.dart';
@@ -26,7 +28,7 @@ Future<void> openWorkout(BuildContext context, {int? routineId}) async {
       // It may be running already without this app knowing.
       await model.load();
       if (model.workout == null) {
-        if (context.mounted) showError(context);
+        if (context.mounted) showLiveError(context);
         return;
       }
     }
@@ -38,35 +40,13 @@ Future<void> openWorkout(BuildContext context, {int? routineId}) async {
   }
 }
 
-/// Says what went wrong, once.
-void showError(BuildContext context) {
+/// Says what the running workout reported, once.
+void showLiveError(BuildContext context) {
   final message = live.error;
   if (message == null) return;
   live.error = null;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  showError(context, message);
 }
-
-/// A question before something is lost. True to go ahead.
-Future<bool> confirm(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String action,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        scrollable: true,
-        actions: [
-          TextAction('Keep it', () => Navigator.pop(context, false)),
-          const SizedBox(width: 16),
-          TextAction(action, () => Navigator.pop(context, true), danger: true),
-        ],
-      ),
-    ) ??
-    false;
 
 /// Rebuilds with the running workout, the settings and, twice a second, the clock.
 class LiveBuilder extends StatefulWidget {
@@ -137,7 +117,7 @@ class _LivePageState extends State<LivePage> {
     try {
       await _model.keepScreenOn(on);
     } catch (e) {
-      _model.error = 'The screen could not be kept awake: ${plainError(e)}';
+      _model.error = 'The screen could not be kept awake: ${errorText(e)}';
       _report();
     }
   }
@@ -145,7 +125,7 @@ class _LivePageState extends State<LivePage> {
   void _report() {
     if (_model.error == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showError(context);
+      if (mounted) showLiveError(context);
     });
   }
 
@@ -378,7 +358,7 @@ class _CurrentExercise extends StatelessWidget {
     final exercise = row.exercise;
     final swappable = row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
     // Very large text needs the whole width for the name.
-    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final stacked = isBigText(context);
 
     final name = Text(exercise.name, style: text.headlineSmall);
     final actions = Wrap(
@@ -471,28 +451,22 @@ class _CurrentExercise extends StatelessWidget {
     final at = exercises.indexWhere((e) => e.id == row.id);
     final selected = row.sets.indexWhere((s) => s.id == live.workout!.currentSet);
     final number = selected >= 0 ? selected : row.sets.length - 1;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, show, danger) in [
-              ('Move up', at > 0, false),
-              ('Move down', at < exercises.length - 1, false),
-              ('Replace exercise', true, false),
-              ('Remove set ${number + 1}', number >= 0, true),
-              ('Remove exercise', true, true),
-              ('Cancel', true, false),
-            ])
-              if (show) TextAction(label, () => Navigator.pop(context, label), danger: danger),
-          ],
-        ),
-      ),
+    final removeSet = 'Remove set ${number + 1}';
+    final choice = await choose(
+      context,
+      null,
+      [
+        for (final (label, show) in [
+          ('Move up', at > 0),
+          ('Move down', at < exercises.length - 1),
+          ('Replace exercise', true),
+          (removeSet, number >= 0),
+          ('Remove exercise', true),
+          ('Cancel', true),
+        ])
+          if (show) (label, label),
+      ],
+      danger: {removeSet, 'Remove exercise'},
     );
     if (choice == null || !context.mounted) return;
     switch (choice) {
@@ -511,6 +485,7 @@ class _CurrentExercise extends StatelessWidget {
               title: 'Remove ${row.exercise.name}?',
               body: done == 1 ? 'Its 1 done set is lost.' : 'Its $done done sets are lost.',
               action: 'Remove',
+              cancel: 'Keep it',
             )) {
           return;
         }
@@ -520,7 +495,13 @@ class _CurrentExercise extends StatelessWidget {
       default:
         final set = row.sets[number];
         if (set.doneAtMs != null &&
-            !await confirm(context, title: 'Remove set ${number + 1}?', body: 'It is done.', action: 'Remove')) {
+            !await confirm(
+              context,
+              title: 'Remove set ${number + 1}?',
+              body: 'It is done.',
+              action: 'Remove',
+              cancel: 'Keep it',
+            )) {
           return;
         }
         await live.removeSet(set.id);

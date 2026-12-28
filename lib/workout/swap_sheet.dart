@@ -1,6 +1,7 @@
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -92,7 +93,7 @@ class _SwapSheetState extends State<_SwapSheet> {
               if (loaded.hasError) {
                 return Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(plainError(loaded.error!), style: TextStyle(color: c.hotText)),
+                  child: Text(errorText(loaded.error!), style: TextStyle(color: c.hotText)),
                 );
               }
               return Column(

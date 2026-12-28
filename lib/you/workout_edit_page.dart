@@ -2,12 +2,12 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/parts.dart';
-import 'package:fit_app/you/values.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Set {
@@ -117,7 +117,12 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
   }
 
   Future<void> _leave() async {
-    final yes = await confirm(context, title: 'Discard your changes?', yes: 'Discard changes', no: 'Keep editing');
+    final yes = await confirm(
+      context,
+      title: 'Discard your changes?',
+      action: 'Discard changes',
+      cancel: 'Keep editing',
+    );
     if (yes && mounted) Navigator.pop(context);
   }
 
@@ -301,7 +306,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
 
   Widget _set(BuildContext context, _Exercise e, _Set s, int exercise, int i) {
     final units = settings.value;
-    final weightUnit = units.pounds ? 'lb' : 'kg';
+    final unit = weightUnit(pounds: units.pounds);
     final kind = e.exercise.kind;
 
     Widget field(
@@ -328,22 +333,15 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
 
     Widget weight(String sign) => field(
       'weight',
-      '$sign$weightUnit',
+      '$sign$unit',
       s.weight,
       (v) => formatWeight(v, pounds: units.pounds),
       (t) => parseWeight(t, pounds: units.pounds),
       (v) => s.weight = v,
     );
     Widget reps() => field('reps', 'reps', s.reps, (v) => '$v', parseReps, (v) => s.reps = v);
-    Widget time() => field(
-      'time',
-      'time',
-      s.time,
-      (v) => formatClock(Duration(seconds: v)),
-      parseTime,
-      (v) => s.time = v,
-      keyboard: TextInputType.datetime,
-    );
+    Widget time() =>
+        field('time', 'time', s.time, formatSeconds, parseTime, (v) => s.time = v, keyboard: TextInputType.datetime);
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),

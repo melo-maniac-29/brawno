@@ -8,26 +8,6 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _metresPerMile = 1609.344;
-
-enum Field { weight, reps, duration, distance }
-
-/// Whether weight is carried along a distance or held for a time.
-bool _isLoaded(Exercise e) =>
-    (e.kind == Kind.duration || e.kind == Kind.distanceDuration) &&
-    RegExp('carry|carries|sled|pinch|with load', caseSensitive: false).hasMatch(e.name);
-
-/// What is logged for an exercise, in the order shown.
-List<Field> fieldsFor(Exercise e) => [
-  if (_isLoaded(e)) Field.weight,
-  ...switch (e.kind) {
-    Kind.weightReps || Kind.bodyweightAdded || Kind.bodyweightAssisted => const [Field.weight, Field.reps],
-    Kind.bodyweightReps => const [Field.reps],
-    Kind.duration => const [Field.duration],
-    Kind.distanceDuration => const [Field.distance, Field.duration],
-  },
-];
-
 /// One field of one exercise in the chosen units.
 class Amount {
   Amount(this.exercise, this.field);
@@ -35,24 +15,19 @@ class Amount {
   final Field field;
 
   /// Carries are short, so they stay in metres.
-  bool get _metres => _isLoaded(exercise);
+  bool get _metres => isLoadedCarry(exercise);
   bool get _pounds => settings.value.pounds;
   bool get _miles => settings.value.miles;
 
   String get unit => switch (field) {
     Field.weight => switch (exercise.kind) {
-      Kind.bodyweightAdded => '${_pounds ? 'lb' : 'kg'} added',
-      Kind.bodyweightAssisted => '${_pounds ? 'lb' : 'kg'} help',
-      _ => _pounds ? 'lb' : 'kg',
+      Kind.bodyweightAdded => '${weightUnit(pounds: _pounds)} added',
+      Kind.bodyweightAssisted => '${weightUnit(pounds: _pounds)} help',
+      _ => weightUnit(pounds: _pounds),
     },
     Field.reps => 'reps',
     Field.duration => 'time',
-    Field.distance =>
-      _metres
-          ? 'm'
-          : _miles
-          ? 'mi'
-          : 'km',
+    Field.distance => distanceUnit(miles: _miles, short: _metres),
   };
 
   int? of(Values v) => switch (field) {
@@ -69,27 +44,21 @@ class Amount {
     distanceM: field == Field.distance ? n : v.distanceM,
   );
 
-  double get _metresPerUnit => _metres
-      ? 1
-      : _miles
-      ? _metresPerMile
-      : 1000;
-
   /// The number only; a dash when there is none.
   String text(int? n) => n == null
       ? '–'
       : switch (field) {
           Field.weight => formatWeight(n, pounds: _pounds),
           Field.reps => '$n',
-          Field.duration => formatClock(Duration(seconds: n)),
-          Field.distance => (n / _metresPerUnit).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), ''),
+          Field.duration => formatSeconds(n),
+          Field.distance => formatDistance(n, miles: _miles, short: _metres),
         };
 
   /// One press of minus ([by] -1) or plus (1).
   int step(int? n, int by) {
     switch (field) {
       case Field.weight:
-        final gramsPerUnit = _pounds ? 453.59237 : 1000.0;
+        final gramsPerUnit = _pounds ? gramsPerPound : 1000.0;
         final changed = (n ?? 0) / gramsPerUnit + by * (_pounds ? 5 : 2.5);
         // Shown with two decimals, so keep the number that is shown.
         return ((changed * 100).round() / 100 * gramsPerUnit).round().clamp(0, 1000000);
@@ -98,53 +67,36 @@ class Amount {
       case Field.duration:
         return ((n ?? 0) + by * 5).clamp(1, 86400);
       case Field.distance:
-        return ((n ?? 0) + by * (_metres ? 10 : _metresPerUnit / 10)).round().clamp(0, 1000000);
+        return ((n ?? 0) + by * (_metres ? 10 : (_miles ? metresPerMile : 1000) / 10)).round().clamp(0, 1000000);
     }
   }
 
   /// The stored number for what was typed, or null to keep the old one.
   int? parse(String typed) {
-    final text = typed.trim().replaceAll(',', '.');
-    switch (field) {
-      case Field.weight:
-        return parseWeight(text, pounds: _pounds);
-      case Field.reps:
-        final n = RegExp(r'^\d+$').hasMatch(text) ? int.tryParse(text) : null;
-        return n != null && n >= 1 && n <= 9999 ? n : null;
-      case Field.duration:
-        final match = RegExp(r'^(?:(\d{1,3}):([0-5]?\d)|(\d{1,5}))$').firstMatch(text);
-        if (match == null) return null;
-        final seconds = match[3] != null ? int.parse(match[3]!) : int.parse(match[1]!) * 60 + int.parse(match[2]!);
-        return seconds >= 1 && seconds <= 86400 ? seconds : null;
-      case Field.distance:
-        if (!RegExp(r'^(\d+\.?\d*|\.\d+)$').hasMatch(text)) return null;
-        final metres = double.parse(text) * _metresPerUnit;
-        return metres <= 1000000 ? metres.round() : null;
-    }
+    int? positive(int? n) => n == null || n < 1 ? null : n;
+    return switch (field) {
+      Field.weight => parseWeight(typed, pounds: _pounds),
+      Field.reps => positive(parseReps(typed)),
+      Field.duration => positive(parseTime(typed)),
+      Field.distance => parseDistance(typed, miles: _miles, short: _metres),
+    };
   }
 }
 
-/// A set in a few characters: `22.5 × 10`, `0:45`, `400 m, 1:30`.
+/// A set in a few characters: `22.5 × 10`, `0:45`, `400 m, 1:30`, or a dash.
 /// With [units], weights say which: `22.5 kg × 10`.
 String describeValues(Exercise e, Values? v, {bool units = false}) {
-  if (v == null) return '–';
-  final parts = [
-    for (final field in fieldsFor(e))
-      if (Amount(e, field) case final a when a.of(v) != null) (a, a.text(a.of(v))),
-  ];
-  if (parts.isEmpty) return '–';
-  final text = StringBuffer();
-  for (final (i, (a, number)) in parts.indexed) {
-    if (i > 0) text.write(a.field == Field.reps ? ' × ' : ', ');
-    final unit = switch (a.field) {
-      Field.weight when units => ' ${a.unit}',
-      Field.distance => ' ${a.unit}',
-      Field.reps when parts.length == 1 => ' reps',
-      _ => '',
-    };
-    text.write('$number$unit');
-  }
-  return '$text';
+  final text = v == null
+      ? ''
+      : setText(
+          e.kind,
+          v,
+          pounds: settings.value.pounds,
+          miles: settings.value.miles,
+          units: units,
+          carry: isLoadedCarry(e),
+        );
+  return text.isEmpty ? '–' : text;
 }
 
 /// Swallows taps for a moment after appearing, so the second tap of a double

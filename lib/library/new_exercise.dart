@@ -1,10 +1,11 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,7 +172,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
   /// Two rows of three, or one column when the text is large.
   Widget _kindChoices(BuildContext context) {
     final c = context.colors;
-    final columns = largeText(context) ? 1 : 3;
+    final columns = isBigText(context) ? 1 : 3;
     Widget choice((String, Kind) option) {
       final selected = option.$2 == _kind;
       return Semantics(

@@ -1,7 +1,7 @@
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +99,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   }
 
   Widget _grid(BuildContext context, List<Exercise> found) {
-    final columns = largeText(context) ? 1 : 2;
+    final columns = isBigText(context) ? 1 : 2;
     final scaler = MediaQuery.textScalerOf(context);
     final text = Theme.of(context).textTheme;
     double line(TextStyle style) => scaler.scale(style.fontSize!) * style.height!;

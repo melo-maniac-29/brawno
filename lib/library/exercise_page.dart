@@ -3,10 +3,13 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/model_view.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,15 +126,24 @@ class _ExercisePageState extends State<ExercisePage> {
                 child: Text('Recent', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
               for (final session in data.history)
-                LineTap(
+                Ruled(
                   child: SizedBox(
                     width: double.infinity,
                     child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       spacing: 16,
                       children: [
-                        Text(capitalised(dayText(session.startedMs, now))),
-                        Text(sessionText(session.sets, e.kind, settings.value), style: TextStyle(color: c.dim)),
+                        Text(capitalised(relativeDay(dayOf(session.startedMs), now, inText: true))),
+                        Text(
+                          sessionText(
+                            session.sets,
+                            e.kind,
+                            pounds: settings.value.pounds,
+                            miles: settings.value.miles,
+                            carry: isLoadedCarry(e),
+                          ),
+                          style: TextStyle(color: c.dim),
+                        ),
                       ],
                     ),
                   ),
@@ -156,7 +168,7 @@ class _ExercisePageState extends State<ExercisePage> {
     final c = context.colors;
     final selected = _mistake == mistake;
     final style = TextStyle(color: selected ? c.ink : c.dim, fontWeight: selected ? FontWeight.w700 : null);
-    return LineTap(
+    return Ruled(
       selected: selected,
       onTap: () => setState(() => _mistake = mistake),
       child: Row(

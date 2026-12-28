@@ -2,19 +2,18 @@ import 'dart:io';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/licences.dart';
-import 'package:fit_app/you/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The version in pubspec.yaml. A test keeps the two the same.
 const appVersion = '1.0.0';
 
 const _rests = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
-
-String _restText(int seconds) => seconds == 0 ? 'Off' : formatClock(Duration(seconds: seconds));
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -58,30 +57,9 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _chooseRest() async {
-    final chosen = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => ListView(
-        shrinkWrap: true,
-        children: [
-          const SectionTitle('Rest between sets'),
-          for (final seconds in _rests)
-            Semantics(
-              selected: seconds == settings.value.restS,
-              button: true,
-              child: Ruled(
-                minHeight: 52,
-                onTap: () => Navigator.pop(context, seconds),
-                child: Text(
-                  _restText(seconds),
-                  style: seconds == settings.value.restS ? const TextStyle(fontWeight: FontWeight.w700) : null,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    final chosen = await choose(context, 'Rest between sets', [
+      for (final seconds in _rests) (restText(seconds), seconds),
+    ], current: settings.value.restS);
     if (chosen != null) await _change(restS: chosen);
   }
 
@@ -90,8 +68,8 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
       title: 'Clear downloads?',
       body: 'The 3D files are downloaded again the next time they are needed.',
-      yes: 'Clear',
-      no: 'Keep them',
+      action: 'Clear',
+      cancel: 'Keep them',
     );
     if (!yes) return;
     try {
@@ -112,6 +90,7 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget row(String label, {String? under, String? value, VoidCallback? onTap}) {
       final ruled = Ruled(
         onTap: onTap,
+        minHeight: 68,
         child: SizedBox(
           width: double.infinity,
           child: Wrap(
@@ -156,7 +135,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SectionTitle('Body in 3D'),
             _Choice(const {false: 'Male', true: 'Female'}, now.femaleBody, (v) => _change(femaleBody: v)),
             const SectionTitle('Training'),
-            row('Rest between sets', value: _restText(now.restS), onTap: _chooseRest),
+            row('Rest between sets', value: restText(now.restS), onTap: _chooseRest),
             DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: c.line)),

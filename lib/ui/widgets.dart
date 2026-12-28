@@ -249,3 +249,25 @@ class ExerciseLine extends StatelessWidget {
     ),
   );
 }
+
+/// The look of the text fields in the design.
+InputDecoration fieldDecoration(BuildContext context, {String? hint, String? suffix}) {
+  final c = context.colors;
+  OutlineInputBorder border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: color),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: c.dim),
+    suffixText: suffix,
+    suffixStyle: TextStyle(color: c.dim),
+    filled: true,
+    fillColor: c.up,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+    constraints: const BoxConstraints(minHeight: 52),
+    enabledBorder: border(c.line),
+    focusedBorder: border(c.ink),
+  );
+}

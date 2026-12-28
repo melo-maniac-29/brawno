@@ -1,7 +1,7 @@
 import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/new_exercise.dart';
-import 'package:fit_app/library/parts.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 

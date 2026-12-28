@@ -1,6 +1,6 @@
 import 'package:fit_app/library/exercise_browser.dart';
-import 'package:fit_app/library/parts.dart';
-import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 

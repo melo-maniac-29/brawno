@@ -1,4 +1,6 @@
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -47,7 +49,7 @@ class _FinishPageState extends State<FinishPage> {
   void _report() {
     if (_model.error == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showError(context);
+      if (mounted) showLiveError(context);
     });
   }
 
@@ -75,6 +77,7 @@ class _FinishPageState extends State<FinishPage> {
       title: 'Discard this workout?',
       body: 'Nothing from it is kept.',
       action: 'Discard',
+      cancel: 'Keep it',
     );
     if (sure) await _end(_model.discard);
   }
@@ -89,7 +92,7 @@ class _FinishPageState extends State<FinishPage> {
     // The most of the first thing that is logged: weight, reps, distance or time.
     final amount = Amount(row.exercise, fieldsFor(row.exercise).first);
     final values = [for (final v in done) ?amount.of(v)];
-    if (values.isEmpty) return done.length == 1 ? '1 set' : '${done.length} sets';
+    if (values.isEmpty) return plural(done.length, 'set');
     final most = values.reduce((a, b) => a > b ? a : b);
     final unit = amount.field == Field.duration ? '' : ' ${amount.unit}';
     return '${done.length} × ${amount.text(most)}$unit';
@@ -137,7 +140,7 @@ class _FinishPageState extends State<FinishPage> {
                       child: Text(
                         done == 0
                             ? 'No sets are done yet.'
-                            : '$done ${done == 1 ? 'set' : 'sets'} in ${minutes < 1 ? 1 : minutes} min.',
+                            : '${plural(done, 'set')} in ${minutes < 1 ? 1 : minutes} min.',
                         style: text.headlineMedium,
                       ),
                     ),
@@ -155,7 +158,7 @@ class _FinishPageState extends State<FinishPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '$undone ${undone == 1 ? 'set is' : 'sets are'} not done',
+                                    '${plural(undone, 'set')} ${undone == 1 ? 'is' : 'are'} not done',
                                     style: TextStyle(color: c.hotText, fontWeight: FontWeight.w700),
                                   ),
                                 ),
