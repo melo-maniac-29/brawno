@@ -1,6 +1,6 @@
 # fit-app: open-source workout tracker — design
 
-Date: 2026-12-28. Status: draft, awaiting owner approval.
+Date: 2026-12-28. Status: builder check done, awaiting owner approval.
 "fit-app" is a working title. The public name is undecided and must not resemble "Hevy".
 
 Items marked **(owner)** were decided or asked for by the owner. Items marked **(proposal)** are the
@@ -69,12 +69,16 @@ Android: exercise-player.aar      iPhone (later): Swift ExercisePlayer package
 ## Data model
 
 - **Exercise**: stable text id, name, kind, muscles with share, source (`catalog` or `custom`),
-  optional 3D clip id. Kinds: weight and reps, bodyweight reps, duration, distance and duration.
+  optional 3D clip id. Kinds: weight and reps, bodyweight reps,
+  bodyweight plus added weight, bodyweight minus assistance, duration, distance and duration.
 - **Routine**: name, optional folder, order, exercises. Each routine exercise has notes and planned
   sets (type, target weight, target reps or range, target duration or distance, rest seconds).
 - **Workout**: name, start, end, notes, optional source routine, status `active` or `finished`.
 - **Workout exercise / Set**: order, type (normal, warm-up, drop, failure), weight, reps, duration,
-  distance, rest seconds, completed time.
+  distance, rest seconds, completed time, optional effort rating (RPE). Planned targets and actual
+  values are stored separately.
+- **Workout exercise** also has an optional superset group. Version one stores RPE and superset groups
+  from imports and shows them read-only in history; it has no controls for entering them.
 - Weight is stored in whole grams and distance in whole metres; kg/lb and km/mi are display choices.
 - Editing a routine never changes past workouts. A workout copies what it needs when it starts.
 - Deleting a custom exercise that has history hides it rather than erasing that history.
@@ -103,6 +107,9 @@ Three tabs. All visual design is ours.
 - Each exercise: rows of set | previous | weight | reps | done. Columns change with exercise kind.
 - Tapping "previous" fills in the row. Previous means the same set position in the most recent
   finished workout containing that exercise, whatever the routine.
+- Rows start filled in: with the routine's target if it has one, otherwise the previous value,
+  otherwise blank. A rep range starts at its lower number. Filled-in values look different until the
+  set is done. Tapping done accepts them, so an unchanged set takes one tap.
 - Large plus and minus steps and an own number pad, placed for one thumb.
 - Completing a set starts its rest timer. Rest is per set; adding a set copies the one above.
 - A form button opens the 3D exercise as a sheet without leaving the workout.
@@ -112,7 +119,8 @@ Three tabs. All visual design is ours.
 **Finish**
 - Edit name, duration and notes; see sets, volume and new records.
 - Unfinished sets are dropped after a confirmation. Discarding also needs confirmation.
-- If started from a routine and the exercises or sets changed, ask whether to update the routine.
+- If started from a routine, ask whether to update it only when exercises or sets were added, removed,
+  replaced or reordered. Lifting different weight or reps never asks and never changes the targets.
 
 ## Rules
 
@@ -120,6 +128,9 @@ Three tabs. All visual design is ours.
 - **Records** (excluding warm-ups): heaviest weight, best estimated one-rep max, best set volume; most
   reps for bodyweight; longest duration; longest distance. Estimated one-rep max uses Epley,
   `weight × (1 + reps / 30)`, the weight itself at 1 rep, and is not computed above 12 reps.
+- **Added weight**: records use the added weight and most reps. **Assistance**: the record is the least
+  assistance, and most reps. Neither has a one-rep max or counts towards volume, because body weight
+  is not tracked.
 - Records are always calculated from history, so editing or deleting a workout corrects them.
 - The rest timer is based on its end time, not a running counter, and alerts through a scheduled local
   notification so it works with the screen locked. If notification permission is refused, the timer
@@ -144,7 +155,7 @@ Three tabs. All visual design is ours.
   Logging is never blocked.
 - User can pick the male or female body and clear downloaded files in Settings.
 
-## Hevy import and export
+## Backup, Hevy import and export
 
 - Input is the CSV the user exports from their own Hevy account. We do not use Hevy's API, whose terms
   restrict use by replacement trackers.
@@ -153,7 +164,18 @@ Three tabs. All visual design is ours.
 - Import is all or nothing, and importing the same file twice does not duplicate workouts.
 - The exact columns must be confirmed from a real export before writing the importer. This is the only
   item that needs a file from the owner; until then this milestone's importer is blocked.
-- Export: all of the user's data as JSON, and workouts as CSV, through the system share sheet.
+- Any column we cannot represent is listed in the preview, and its original value is kept with the set.
+- Backup: all of the user's data as versioned JSON through the system share sheet. Workouts can also be
+  exported as CSV, for spreadsheets only.
+- Restore: loads our own JSON backup, all or nothing. It replaces everything on the phone, after a clear
+  warning and an automatic safety copy of the current data.
+
+## Release (proposal)
+
+- Version one is Android. iPhone follows and does not hold it up.
+- First as a signed APK on GitHub Releases, then Google Play. F-Droid is a later option, so build the
+  player from its pinned source rather than using the prebuilt file, except in the step 1 test.
+- The public name and permanent app ID must be settled with the owner before the first public release.
 
 ## Constraints
 
@@ -173,7 +195,7 @@ Three tabs. All visual design is ours.
    smoothly inside a Flutter sheet on a real phone, or on an emulator if no phone is available, with
    the real-phone check noted as outstanding. If it fails, stop and return to the owner.
 2. **Core app:** exercises, routines, live workout, finish, history, Today.
-3. **Progress and data:** records, graphs, import, export.
+3. **Progress and data:** records, graphs, backup, restore, Hevy import. Android release follows.
 4. **iPhone.**
 
 Each step gets its own plan. The first plan covers step 1 only.
