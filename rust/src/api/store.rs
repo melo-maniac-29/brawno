@@ -182,3 +182,13 @@ pub fn settings() -> Result<Settings> {
 pub fn save_settings(settings: Settings) -> Result<()> {
     with(|s| s.save_settings(settings))
 }
+
+/// Checks a plan file and shows what it holds. Nothing is saved.
+pub fn read_plan(json: String) -> Result<Plan> {
+    with(|s| s.read_plan(&json))
+}
+
+/// Adds the routines of a plan after the ones already there: all of them or none.
+pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
+    with(|s| s.save_plan(routines))
+}

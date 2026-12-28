@@ -185,3 +185,11 @@ Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
 Future<void> saveSettings({required Settings settings}) =>
     RustLib.instance.api.crateApiStoreSaveSettings(settings: settings);
+
+/// Checks a plan file and shows what it holds. Nothing is saved.
+Future<Plan> readPlan({required String json}) =>
+    RustLib.instance.api.crateApiStoreReadPlan(json: json);
+
+/// Adds the routines of a plan after the ones already there: all of them or none.
+Future<Int64List> savePlan({required List<Routine> routines}) =>
+    RustLib.instance.api.crateApiStoreSavePlan(routines: routines);

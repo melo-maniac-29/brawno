@@ -93,6 +93,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlannedSet> dco_decode_list_planned_set(dynamic raw);
 
   @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -136,6 +139,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
+
+  @protected
+  Place dco_decode_place(dynamic raw);
+
+  @protected
+  Plan dco_decode_plan(dynamic raw);
 
   @protected
   PlannedSet dco_decode_planned_set(dynamic raw);
@@ -254,6 +263,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlannedSet> sse_decode_list_planned_set(SseDeserializer deserializer);
 
   @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -303,6 +315,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  Place sse_decode_place(SseDeserializer deserializer);
+
+  @protected
+  Plan sse_decode_plan(SseDeserializer deserializer);
 
   @protected
   PlannedSet sse_decode_planned_set(SseDeserializer deserializer);
@@ -440,6 +458,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -507,6 +531,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Workout? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_place(Place self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan(Plan self, SseSerializer serializer);
 
   @protected
   void sse_encode_planned_set(PlannedSet self, SseSerializer serializer);
