@@ -1,8 +1,10 @@
+import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,6 +12,12 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Hanken Grotesk'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   await RustLib.init();
+  await openStore(path: '${(await getApplicationSupportDirectory()).path}/brawno.db');
+  final (catalog, kinds) = await (
+    rootBundle.loadString('assets/catalog.json'),
+    rootBundle.loadString('assets/kinds.json'),
+  ).wait;
+  await syncCatalog(catalogJson: catalog, kindsJson: kinds);
   runApp(const FitApp());
 }
 
@@ -20,7 +28,7 @@ class FitApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: themeMode,
     builder: (context, mode, _) => MaterialApp(
-      title: 'fit-app',
+      title: 'Brawno',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: mode,

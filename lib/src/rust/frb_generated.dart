@@ -3,7 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-import 'api/simple.dart';
+import 'api/store.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -13,6 +13,8 @@ import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
+import 'third_party/fit_core/model.dart';
 
 /// Main entrypoint of the Rust API
 class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
@@ -58,7 +60,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
   @override
   Future<void> executeRustInitializers() async {
-    await api.crateApiSimpleInitApp();
+    await api.crateApiStoreInitApp();
   }
 
   @override
@@ -69,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1606249632;
+  int get rustContentHash => 947108060;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -81,9 +83,143 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
-  Future<bool> crateApiSimpleCoreReady();
+  Future<Workout?> crateApiStoreActiveWorkout();
 
-  Future<void> crateApiSimpleInitApp();
+  Future<Workout> crateApiStoreAddExercises({
+    required List<String> exerciseIds,
+  });
+
+  Future<Workout> crateApiStoreAddSet({
+    required PlatformInt64 workoutExerciseId,
+  });
+
+  Future<Workout> crateApiStoreChangeRest({
+    required PlatformInt64 deltaS,
+    required PlatformInt64 nowMs,
+  });
+
+  Future<Workout> crateApiStoreCompleteSet({
+    required PlatformInt64 setId,
+    required PlatformInt64 nowMs,
+  });
+
+  Future<Exercise> crateApiStoreCreateExercise({required NewExercise new_});
+
+  Future<void> crateApiStoreDeleteExercise({required String id});
+
+  Future<void> crateApiStoreDeleteRoutine({required PlatformInt64 id});
+
+  Future<void> crateApiStoreDeleteWorkout({required PlatformInt64 id});
+
+  Future<void> crateApiStoreDiscardWorkout();
+
+  Future<PlatformInt64> crateApiStoreDuplicateRoutine({
+    required PlatformInt64 id,
+  });
+
+  Future<void> crateApiStoreEditWorkout({required Workout workout});
+
+  Future<Exercise> crateApiStoreExercise({required String id});
+
+  Future<List<ExerciseSession>> crateApiStoreExerciseHistory({
+    required String exerciseId,
+    required PlatformInt64 limit,
+  });
+
+  Future<List<Exercise>> crateApiStoreExercises({
+    required String search,
+    String? group,
+  });
+
+  Future<FinishCheck> crateApiStoreFinishCheck();
+
+  Future<PlatformInt64> crateApiStoreFinishWorkout({
+    required String name,
+    required String notes,
+    required PlatformInt64 endedMs,
+    required bool updateRoutine,
+  });
+
+  Future<void> crateApiStoreInitApp();
+
+  Future<bool> fitCoreModelKindIsTimed({required Kind that});
+
+  Future<Workout> crateApiStoreMoveExercise({
+    required PlatformInt64 workoutExerciseId,
+    required int toIndex,
+  });
+
+  Future<void> crateApiStoreMoveRoutine({
+    required PlatformInt64 id,
+    required int toIndex,
+  });
+
+  Future<PlatformInt64?> crateApiStoreNextRoutine();
+
+  Future<void> crateApiStoreOpenStore({required String path});
+
+  Future<Workout> crateApiStoreRemoveExercise({
+    required PlatformInt64 workoutExerciseId,
+  });
+
+  Future<Workout> crateApiStoreRemoveSet({required PlatformInt64 setId});
+
+  Future<Workout> crateApiStoreReplaceExercise({
+    required PlatformInt64 workoutExerciseId,
+    required String exerciseId,
+  });
+
+  Future<List<Routine>> crateApiStoreRoutines();
+
+  Future<PlatformInt64> crateApiStoreSaveRoutine({required Routine routine});
+
+  Future<void> crateApiStoreSaveSettings({required Settings settings});
+
+  Future<Workout> crateApiStoreSelectSet({required PlatformInt64 setId});
+
+  Future<Workout> crateApiStoreSetValues({
+    required PlatformInt64 setId,
+    required Values values,
+  });
+
+  Future<Settings> crateApiStoreSettings();
+
+  Future<Settings> fitCoreModelSettingsDefault();
+
+  Future<Workout> crateApiStoreSkipRest();
+
+  Future<Workout> crateApiStoreStartWorkout({
+    PlatformInt64? routineId,
+    required PlatformInt64 nowMs,
+  });
+
+  Future<Workout> crateApiStoreSwapExercise({
+    required PlatformInt64 workoutExerciseId,
+    required String exerciseId,
+  });
+
+  Future<void> crateApiStoreSyncCatalog({
+    required String catalogJson,
+    required String kindsJson,
+  });
+
+  Future<Theme> fitCoreModelThemeDefault();
+
+  Future<Workout> crateApiStoreUndoSet({required PlatformInt64 setId});
+
+  Future<Values> fitCoreModelValuesDefault();
+
+  Future<Workout> crateApiStoreWorkout({required PlatformInt64 id});
+
+  Future<List<WorkoutSummary>> crateApiStoreWorkouts({
+    PlatformInt64? beforeMs,
+    required PlatformInt64 limit,
+  });
+
+  Future<List<WorkoutSummary>> crateApiStoreWorkoutsBetween({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -95,7 +231,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
-  Future<bool> crateApiSimpleCoreReady() {
+  Future<Workout?> crateApiStoreActiveWorkout() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -108,25 +244,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
-          decodeErrorData: null,
+          decodeSuccessData: sse_decode_opt_box_autoadd_workout,
+          decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiSimpleCoreReadyConstMeta,
+        constMeta: kCrateApiStoreActiveWorkoutConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSimpleCoreReadyConstMeta =>
-      const TaskConstMeta(debugName: "core_ready", argNames: []);
+  TaskConstMeta get kCrateApiStoreActiveWorkoutConstMeta =>
+      const TaskConstMeta(debugName: "active_workout", argNames: []);
 
   @override
-  Future<void> crateApiSimpleInitApp() {
+  Future<Workout> crateApiStoreAddExercises({
+    required List<String> exerciseIds,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(exerciseIds, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -135,23 +274,1626 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: null,
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiSimpleInitAppConstMeta,
+        constMeta: kCrateApiStoreAddExercisesConstMeta,
+        argValues: [exerciseIds],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreAddExercisesConstMeta => const TaskConstMeta(
+    debugName: "add_exercises",
+    argNames: ["exerciseIds"],
+  );
+
+  @override
+  Future<Workout> crateApiStoreAddSet({
+    required PlatformInt64 workoutExerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(workoutExerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreAddSetConstMeta,
+        argValues: [workoutExerciseId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreAddSetConstMeta => const TaskConstMeta(
+    debugName: "add_set",
+    argNames: ["workoutExerciseId"],
+  );
+
+  @override
+  Future<Workout> crateApiStoreChangeRest({
+    required PlatformInt64 deltaS,
+    required PlatformInt64 nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(deltaS, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreChangeRestConstMeta,
+        argValues: [deltaS, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreChangeRestConstMeta => const TaskConstMeta(
+    debugName: "change_rest",
+    argNames: ["deltaS", "nowMs"],
+  );
+
+  @override
+  Future<Workout> crateApiStoreCompleteSet({
+    required PlatformInt64 setId,
+    required PlatformInt64 nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(setId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreCompleteSetConstMeta,
+        argValues: [setId, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreCompleteSetConstMeta => const TaskConstMeta(
+    debugName: "complete_set",
+    argNames: ["setId", "nowMs"],
+  );
+
+  @override
+  Future<Exercise> crateApiStoreCreateExercise({required NewExercise new_}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_new_exercise(new_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_exercise,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreCreateExerciseConstMeta,
+        argValues: [new_],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreCreateExerciseConstMeta =>
+      const TaskConstMeta(debugName: "create_exercise", argNames: ["new_"]);
+
+  @override
+  Future<void> crateApiStoreDeleteExercise({required String id}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreDeleteExerciseConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreDeleteExerciseConstMeta =>
+      const TaskConstMeta(debugName: "delete_exercise", argNames: ["id"]);
+
+  @override
+  Future<void> crateApiStoreDeleteRoutine({required PlatformInt64 id}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreDeleteRoutineConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreDeleteRoutineConstMeta =>
+      const TaskConstMeta(debugName: "delete_routine", argNames: ["id"]);
+
+  @override
+  Future<void> crateApiStoreDeleteWorkout({required PlatformInt64 id}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreDeleteWorkoutConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreDeleteWorkoutConstMeta =>
+      const TaskConstMeta(debugName: "delete_workout", argNames: ["id"]);
+
+  @override
+  Future<void> crateApiStoreDiscardWorkout() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreDiscardWorkoutConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSimpleInitAppConstMeta =>
+  TaskConstMeta get kCrateApiStoreDiscardWorkoutConstMeta =>
+      const TaskConstMeta(debugName: "discard_workout", argNames: []);
+
+  @override
+  Future<PlatformInt64> crateApiStoreDuplicateRoutine({
+    required PlatformInt64 id,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreDuplicateRoutineConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreDuplicateRoutineConstMeta =>
+      const TaskConstMeta(debugName: "duplicate_routine", argNames: ["id"]);
+
+  @override
+  Future<void> crateApiStoreEditWorkout({required Workout workout}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_workout(workout, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreEditWorkoutConstMeta,
+        argValues: [workout],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreEditWorkoutConstMeta =>
+      const TaskConstMeta(debugName: "edit_workout", argNames: ["workout"]);
+
+  @override
+  Future<Exercise> crateApiStoreExercise({required String id}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_exercise,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreExerciseConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreExerciseConstMeta =>
+      const TaskConstMeta(debugName: "exercise", argNames: ["id"]);
+
+  @override
+  Future<List<ExerciseSession>> crateApiStoreExerciseHistory({
+    required String exerciseId,
+    required PlatformInt64 limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(exerciseId, serializer);
+          sse_encode_i_64(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_exercise_session,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreExerciseHistoryConstMeta,
+        argValues: [exerciseId, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreExerciseHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "exercise_history",
+        argNames: ["exerciseId", "limit"],
+      );
+
+  @override
+  Future<List<Exercise>> crateApiStoreExercises({
+    required String search,
+    String? group,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(search, serializer);
+          sse_encode_opt_String(group, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_exercise,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreExercisesConstMeta,
+        argValues: [search, group],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreExercisesConstMeta => const TaskConstMeta(
+    debugName: "exercises",
+    argNames: ["search", "group"],
+  );
+
+  @override
+  Future<FinishCheck> crateApiStoreFinishCheck() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_finish_check,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreFinishCheckConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreFinishCheckConstMeta =>
+      const TaskConstMeta(debugName: "finish_check", argNames: []);
+
+  @override
+  Future<PlatformInt64> crateApiStoreFinishWorkout({
+    required String name,
+    required String notes,
+    required PlatformInt64 endedMs,
+    required bool updateRoutine,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(name, serializer);
+          sse_encode_String(notes, serializer);
+          sse_encode_i_64(endedMs, serializer);
+          sse_encode_bool(updateRoutine, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreFinishWorkoutConstMeta,
+        argValues: [name, notes, endedMs, updateRoutine],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreFinishWorkoutConstMeta => const TaskConstMeta(
+    debugName: "finish_workout",
+    argNames: ["name", "notes", "endedMs", "updateRoutine"],
+  );
+
+  @override
+  Future<void> crateApiStoreInitApp() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStoreInitAppConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreInitAppConstMeta =>
       const TaskConstMeta(debugName: "init_app", argNames: []);
+
+  @override
+  Future<bool> fitCoreModelKindIsTimed({required Kind that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_kind(that, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kFitCoreModelKindIsTimedConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kFitCoreModelKindIsTimedConstMeta =>
+      const TaskConstMeta(debugName: "kind_is_timed", argNames: ["that"]);
+
+  @override
+  Future<Workout> crateApiStoreMoveExercise({
+    required PlatformInt64 workoutExerciseId,
+    required int toIndex,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(workoutExerciseId, serializer);
+          sse_encode_u_32(toIndex, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreMoveExerciseConstMeta,
+        argValues: [workoutExerciseId, toIndex],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreMoveExerciseConstMeta => const TaskConstMeta(
+    debugName: "move_exercise",
+    argNames: ["workoutExerciseId", "toIndex"],
+  );
+
+  @override
+  Future<void> crateApiStoreMoveRoutine({
+    required PlatformInt64 id,
+    required int toIndex,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(id, serializer);
+          sse_encode_u_32(toIndex, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreMoveRoutineConstMeta,
+        argValues: [id, toIndex],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreMoveRoutineConstMeta => const TaskConstMeta(
+    debugName: "move_routine",
+    argNames: ["id", "toIndex"],
+  );
+
+  @override
+  Future<PlatformInt64?> crateApiStoreNextRoutine() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreNextRoutineConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreNextRoutineConstMeta =>
+      const TaskConstMeta(debugName: "next_routine", argNames: []);
+
+  @override
+  Future<void> crateApiStoreOpenStore({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreOpenStoreConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreOpenStoreConstMeta =>
+      const TaskConstMeta(debugName: "open_store", argNames: ["path"]);
+
+  @override
+  Future<Workout> crateApiStoreRemoveExercise({
+    required PlatformInt64 workoutExerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(workoutExerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreRemoveExerciseConstMeta,
+        argValues: [workoutExerciseId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreRemoveExerciseConstMeta =>
+      const TaskConstMeta(
+        debugName: "remove_exercise",
+        argNames: ["workoutExerciseId"],
+      );
+
+  @override
+  Future<Workout> crateApiStoreRemoveSet({required PlatformInt64 setId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(setId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 25,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreRemoveSetConstMeta,
+        argValues: [setId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreRemoveSetConstMeta =>
+      const TaskConstMeta(debugName: "remove_set", argNames: ["setId"]);
+
+  @override
+  Future<Workout> crateApiStoreReplaceExercise({
+    required PlatformInt64 workoutExerciseId,
+    required String exerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(workoutExerciseId, serializer);
+          sse_encode_String(exerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 26,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreReplaceExerciseConstMeta,
+        argValues: [workoutExerciseId, exerciseId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreReplaceExerciseConstMeta =>
+      const TaskConstMeta(
+        debugName: "replace_exercise",
+        argNames: ["workoutExerciseId", "exerciseId"],
+      );
+
+  @override
+  Future<List<Routine>> crateApiStoreRoutines() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_routine,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreRoutinesConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreRoutinesConstMeta =>
+      const TaskConstMeta(debugName: "routines", argNames: []);
+
+  @override
+  Future<PlatformInt64> crateApiStoreSaveRoutine({required Routine routine}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_routine(routine, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 28,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSaveRoutineConstMeta,
+        argValues: [routine],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSaveRoutineConstMeta =>
+      const TaskConstMeta(debugName: "save_routine", argNames: ["routine"]);
+
+  @override
+  Future<void> crateApiStoreSaveSettings({required Settings settings}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_settings(settings, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 29,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSaveSettingsConstMeta,
+        argValues: [settings],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSaveSettingsConstMeta =>
+      const TaskConstMeta(debugName: "save_settings", argNames: ["settings"]);
+
+  @override
+  Future<Workout> crateApiStoreSelectSet({required PlatformInt64 setId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(setId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSelectSetConstMeta,
+        argValues: [setId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSelectSetConstMeta =>
+      const TaskConstMeta(debugName: "select_set", argNames: ["setId"]);
+
+  @override
+  Future<Workout> crateApiStoreSetValues({
+    required PlatformInt64 setId,
+    required Values values,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(setId, serializer);
+          sse_encode_box_autoadd_values(values, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSetValuesConstMeta,
+        argValues: [setId, values],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSetValuesConstMeta => const TaskConstMeta(
+    debugName: "set_values",
+    argNames: ["setId", "values"],
+  );
+
+  @override
+  Future<Settings> crateApiStoreSettings() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_settings,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSettingsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSettingsConstMeta =>
+      const TaskConstMeta(debugName: "settings", argNames: []);
+
+  @override
+  Future<Settings> fitCoreModelSettingsDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_settings,
+          decodeErrorData: null,
+        ),
+        constMeta: kFitCoreModelSettingsDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kFitCoreModelSettingsDefaultConstMeta =>
+      const TaskConstMeta(debugName: "settings_default", argNames: []);
+
+  @override
+  Future<Workout> crateApiStoreSkipRest() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 34,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSkipRestConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSkipRestConstMeta =>
+      const TaskConstMeta(debugName: "skip_rest", argNames: []);
+
+  @override
+  Future<Workout> crateApiStoreStartWorkout({
+    PlatformInt64? routineId,
+    required PlatformInt64 nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_box_autoadd_i_64(routineId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 35,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreStartWorkoutConstMeta,
+        argValues: [routineId, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreStartWorkoutConstMeta => const TaskConstMeta(
+    debugName: "start_workout",
+    argNames: ["routineId", "nowMs"],
+  );
+
+  @override
+  Future<Workout> crateApiStoreSwapExercise({
+    required PlatformInt64 workoutExerciseId,
+    required String exerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(workoutExerciseId, serializer);
+          sse_encode_String(exerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 36,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSwapExerciseConstMeta,
+        argValues: [workoutExerciseId, exerciseId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSwapExerciseConstMeta => const TaskConstMeta(
+    debugName: "swap_exercise",
+    argNames: ["workoutExerciseId", "exerciseId"],
+  );
+
+  @override
+  Future<void> crateApiStoreSyncCatalog({
+    required String catalogJson,
+    required String kindsJson,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(catalogJson, serializer);
+          sse_encode_String(kindsJson, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 37,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreSyncCatalogConstMeta,
+        argValues: [catalogJson, kindsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreSyncCatalogConstMeta => const TaskConstMeta(
+    debugName: "sync_catalog",
+    argNames: ["catalogJson", "kindsJson"],
+  );
+
+  @override
+  Future<Theme> fitCoreModelThemeDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_theme,
+          decodeErrorData: null,
+        ),
+        constMeta: kFitCoreModelThemeDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kFitCoreModelThemeDefaultConstMeta =>
+      const TaskConstMeta(debugName: "theme_default", argNames: []);
+
+  @override
+  Future<Workout> crateApiStoreUndoSet({required PlatformInt64 setId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(setId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 39,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreUndoSetConstMeta,
+        argValues: [setId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreUndoSetConstMeta =>
+      const TaskConstMeta(debugName: "undo_set", argNames: ["setId"]);
+
+  @override
+  Future<Values> fitCoreModelValuesDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 40,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_values,
+          decodeErrorData: null,
+        ),
+        constMeta: kFitCoreModelValuesDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kFitCoreModelValuesDefaultConstMeta =>
+      const TaskConstMeta(debugName: "values_default", argNames: []);
+
+  @override
+  Future<Workout> crateApiStoreWorkout({required PlatformInt64 id}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(id, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 41,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreWorkoutConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreWorkoutConstMeta =>
+      const TaskConstMeta(debugName: "workout", argNames: ["id"]);
+
+  @override
+  Future<List<WorkoutSummary>> crateApiStoreWorkouts({
+    PlatformInt64? beforeMs,
+    required PlatformInt64 limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_box_autoadd_i_64(beforeMs, serializer);
+          sse_encode_i_64(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 42,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_workout_summary,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreWorkoutsConstMeta,
+        argValues: [beforeMs, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreWorkoutsConstMeta => const TaskConstMeta(
+    debugName: "workouts",
+    argNames: ["beforeMs", "limit"],
+  );
+
+  @override
+  Future<List<WorkoutSummary>> crateApiStoreWorkoutsBetween({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(fromMs, serializer);
+          sse_encode_i_64(toMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 43,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_workout_summary,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreWorkoutsBetweenConstMeta,
+        argValues: [fromMs, toMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreWorkoutsBetweenConstMeta =>
+      const TaskConstMeta(
+        debugName: "workouts_between",
+        argNames: ["fromMs", "toMs"],
+      );
+
+  @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AnyhowException(raw as String);
+  }
+
+  @protected
+  String dco_decode_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as String;
+  }
 
   @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_i_64(raw);
+  }
+
+  @protected
+  NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_new_exercise(raw);
+  }
+
+  @protected
+  Rest dco_decode_box_autoadd_rest(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_rest(raw);
+  }
+
+  @protected
+  Routine dco_decode_box_autoadd_routine(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_routine(raw);
+  }
+
+  @protected
+  Settings dco_decode_box_autoadd_settings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_settings(raw);
+  }
+
+  @protected
+  Values dco_decode_box_autoadd_values(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_values(raw);
+  }
+
+  @protected
+  Workout dco_decode_box_autoadd_workout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_workout(raw);
+  }
+
+  @protected
+  Exercise dco_decode_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return Exercise(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      kind: dco_decode_kind(arr[2]),
+      muscles: dco_decode_list_muscle_share(arr[3]),
+      mistakes: dco_decode_list_mistake(arr[4]),
+      clipId: dco_decode_opt_String(arr[5]),
+      custom: dco_decode_bool(arr[6]),
+    );
+  }
+
+  @protected
+  ExerciseSession dco_decode_exercise_session(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ExerciseSession(
+      workoutId: dco_decode_i_64(arr[0]),
+      startedMs: dco_decode_i_64(arr[1]),
+      sets: dco_decode_list_values(arr[2]),
+    );
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  FinishCheck dco_decode_finish_check(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FinishCheck(
+      done: dco_decode_i_64(arr[0]),
+      undone: dco_decode_i_64(arr[1]),
+      routineChanged: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
+  Kind dco_decode_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Kind.values[raw as int];
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<Exercise> dco_decode_list_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_exercise).toList();
+  }
+
+  @protected
+  List<ExerciseSession> dco_decode_list_exercise_session(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_exercise_session).toList();
+  }
+
+  @protected
+  List<Mistake> dco_decode_list_mistake(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mistake).toList();
+  }
+
+  @protected
+  List<MuscleShare> dco_decode_list_muscle_share(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_muscle_share).toList();
+  }
+
+  @protected
+  List<PlannedSet> dco_decode_list_planned_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_planned_set).toList();
+  }
+
+  @protected
+  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Uint8List;
+  }
+
+  @protected
+  List<Routine> dco_decode_list_routine(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_routine).toList();
+  }
+
+  @protected
+  List<RoutineExercise> dco_decode_list_routine_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_routine_exercise).toList();
+  }
+
+  @protected
+  List<Values> dco_decode_list_values(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_values).toList();
+  }
+
+  @protected
+  List<WorkoutExercise> dco_decode_list_workout_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_workout_exercise).toList();
+  }
+
+  @protected
+  List<WorkoutSet> dco_decode_list_workout_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_workout_set).toList();
+  }
+
+  @protected
+  List<WorkoutSummary> dco_decode_list_workout_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_workout_summary).toList();
+  }
+
+  @protected
+  Mistake dco_decode_mistake(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Mistake(
+      id: dco_decode_String(arr[0]),
+      label: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  MuscleShare dco_decode_muscle_share(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return MuscleShare(
+      name: dco_decode_String(arr[0]),
+      share: dco_decode_f_64(arr[1]),
+    );
+  }
+
+  @protected
+  NewExercise dco_decode_new_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return NewExercise(
+      name: dco_decode_String(arr[0]),
+      kind: dco_decode_kind(arr[1]),
+      muscle: dco_decode_String(arr[2]),
+      clipId: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  Rest? dco_decode_opt_box_autoadd_rest(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_rest(raw);
+  }
+
+  @protected
+  Values? dco_decode_opt_box_autoadd_values(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_values(raw);
+  }
+
+  @protected
+  Workout? dco_decode_opt_box_autoadd_workout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_workout(raw);
+  }
+
+  @protected
+  PlannedSet dco_decode_planned_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PlannedSet(
+      setType: dco_decode_set_type(arr[0]),
+      target: dco_decode_values(arr[1]),
+      repsMax: dco_decode_opt_box_autoadd_i_64(arr[2]),
+      restS: dco_decode_i_64(arr[3]),
+    );
+  }
+
+  @protected
+  Rest dco_decode_rest(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return Rest(
+      endsAtMs: dco_decode_i_64(arr[0]),
+      fullS: dco_decode_i_64(arr[1]),
+      afterSet: dco_decode_i_64(arr[2]),
+    );
+  }
+
+  @protected
+  Routine dco_decode_routine(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return Routine(
+      id: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      exercises: dco_decode_list_routine_exercise(arr[2]),
+    );
+  }
+
+  @protected
+  RoutineExercise dco_decode_routine_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return RoutineExercise(
+      exerciseId: dco_decode_String(arr[0]),
+      notes: dco_decode_String(arr[1]),
+      sets: dco_decode_list_planned_set(arr[2]),
+      alternatives: dco_decode_list_String(arr[3]),
+    );
+  }
+
+  @protected
+  SetType dco_decode_set_type(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SetType.values[raw as int];
+  }
+
+  @protected
+  Settings dco_decode_settings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return Settings(
+      theme: dco_decode_theme(arr[0]),
+      pounds: dco_decode_bool(arr[1]),
+      miles: dco_decode_bool(arr[2]),
+      restS: dco_decode_i_64(arr[3]),
+      keepAwake: dco_decode_bool(arr[4]),
+      femaleBody: dco_decode_bool(arr[5]),
+    );
+  }
+
+  @protected
+  Theme dco_decode_theme(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Theme.values[raw as int];
+  }
+
+  @protected
+  int dco_decode_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  int dco_decode_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -161,14 +1903,199 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Values dco_decode_values(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return Values(
+      weightGrams: dco_decode_opt_box_autoadd_i_64(arr[0]),
+      reps: dco_decode_opt_box_autoadd_i_64(arr[1]),
+      durationS: dco_decode_opt_box_autoadd_i_64(arr[2]),
+      distanceM: dco_decode_opt_box_autoadd_i_64(arr[3]),
+    );
+  }
+
+  @protected
+  Workout dco_decode_workout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return Workout(
+      id: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      startedMs: dco_decode_i_64(arr[2]),
+      endedMs: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      notes: dco_decode_String(arr[4]),
+      exercises: dco_decode_list_workout_exercise(arr[5]),
+      currentSet: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      rest: dco_decode_opt_box_autoadd_rest(arr[7]),
+    );
+  }
+
+  @protected
+  WorkoutExercise dco_decode_workout_exercise(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return WorkoutExercise(
+      id: dco_decode_i_64(arr[0]),
+      exercise: dco_decode_exercise(arr[1]),
+      notes: dco_decode_String(arr[2]),
+      sets: dco_decode_list_workout_set(arr[3]),
+      alternatives: dco_decode_list_String(arr[4]),
+    );
+  }
+
+  @protected
+  WorkoutSet dco_decode_workout_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return WorkoutSet(
+      id: dco_decode_i_64(arr[0]),
+      setType: dco_decode_set_type(arr[1]),
+      values: dco_decode_values(arr[2]),
+      previous: dco_decode_opt_box_autoadd_values(arr[3]),
+      restS: dco_decode_i_64(arr[4]),
+      doneAtMs: dco_decode_opt_box_autoadd_i_64(arr[5]),
+    );
+  }
+
+  @protected
+  WorkoutSummary dco_decode_workout_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return WorkoutSummary(
+      id: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      startedMs: dco_decode_i_64(arr[2]),
+      endedMs: dco_decode_i_64(arr[3]),
+      sets: dco_decode_i_64(arr[4]),
+      exerciseIds: dco_decode_list_String(arr[5]),
+    );
+  }
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_String(deserializer);
+    return AnyhowException(inner);
+  }
+
+  @protected
+  String sse_decode_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_list_prim_u_8_strict(deserializer);
+    return utf8.decoder.convert(inner);
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
   }
 
   @protected
-  void sse_decode_unit(SseDeserializer deserializer) {
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_i_64(deserializer));
+  }
+
+  @protected
+  NewExercise sse_decode_box_autoadd_new_exercise(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_new_exercise(deserializer));
+  }
+
+  @protected
+  Rest sse_decode_box_autoadd_rest(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_rest(deserializer));
+  }
+
+  @protected
+  Routine sse_decode_box_autoadd_routine(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_routine(deserializer));
+  }
+
+  @protected
+  Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_settings(deserializer));
+  }
+
+  @protected
+  Values sse_decode_box_autoadd_values(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_values(deserializer));
+  }
+
+  @protected
+  Workout sse_decode_box_autoadd_workout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_workout(deserializer));
+  }
+
+  @protected
+  Exercise sse_decode_exercise(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_kind = sse_decode_kind(deserializer);
+    var var_muscles = sse_decode_list_muscle_share(deserializer);
+    var var_mistakes = sse_decode_list_mistake(deserializer);
+    var var_clipId = sse_decode_opt_String(deserializer);
+    var var_custom = sse_decode_bool(deserializer);
+    return Exercise(
+      id: var_id,
+      name: var_name,
+      kind: var_kind,
+      muscles: var_muscles,
+      mistakes: var_mistakes,
+      clipId: var_clipId,
+      custom: var_custom,
+    );
+  }
+
+  @protected
+  ExerciseSession sse_decode_exercise_session(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_workoutId = sse_decode_i_64(deserializer);
+    var var_startedMs = sse_decode_i_64(deserializer);
+    var var_sets = sse_decode_list_values(deserializer);
+    return ExerciseSession(
+      workoutId: var_workoutId,
+      startedMs: var_startedMs,
+      sets: var_sets,
+    );
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  FinishCheck sse_decode_finish_check(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_done = sse_decode_i_64(deserializer);
+    var var_undone = sse_decode_i_64(deserializer);
+    var var_routineChanged = sse_decode_bool(deserializer);
+    return FinishCheck(
+      done: var_done,
+      undone: var_undone,
+      routineChanged: var_routineChanged,
+    );
   }
 
   @protected
@@ -178,9 +2105,876 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  Kind sse_decode_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Kind.values[inner];
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Exercise> sse_decode_list_exercise(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Exercise>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_exercise(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ExerciseSession> sse_decode_list_exercise_session(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ExerciseSession>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_exercise_session(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Mistake> sse_decode_list_mistake(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Mistake>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mistake(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MuscleShare> sse_decode_list_muscle_share(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MuscleShare>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_muscle_share(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PlannedSet> sse_decode_list_planned_set(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PlannedSet>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_planned_set(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  List<Routine> sse_decode_list_routine(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Routine>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_routine(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<RoutineExercise> sse_decode_list_routine_exercise(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RoutineExercise>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_routine_exercise(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Values> sse_decode_list_values(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Values>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_values(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<WorkoutExercise> sse_decode_list_workout_exercise(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <WorkoutExercise>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_workout_exercise(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<WorkoutSet> sse_decode_list_workout_set(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <WorkoutSet>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_workout_set(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<WorkoutSummary> sse_decode_list_workout_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <WorkoutSummary>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_workout_summary(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  Mistake sse_decode_mistake(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    return Mistake(id: var_id, label: var_label);
+  }
+
+  @protected
+  MuscleShare sse_decode_muscle_share(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_share = sse_decode_f_64(deserializer);
+    return MuscleShare(name: var_name, share: var_share);
+  }
+
+  @protected
+  NewExercise sse_decode_new_exercise(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_kind = sse_decode_kind(deserializer);
+    var var_muscle = sse_decode_String(deserializer);
+    var var_clipId = sse_decode_opt_String(deserializer);
+    return NewExercise(
+      name: var_name,
+      kind: var_kind,
+      muscle: var_muscle,
+      clipId: var_clipId,
+    );
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_i_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_rest(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Values? sse_decode_opt_box_autoadd_values(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_values(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_workout(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PlannedSet sse_decode_planned_set(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_setType = sse_decode_set_type(deserializer);
+    var var_target = sse_decode_values(deserializer);
+    var var_repsMax = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_restS = sse_decode_i_64(deserializer);
+    return PlannedSet(
+      setType: var_setType,
+      target: var_target,
+      repsMax: var_repsMax,
+      restS: var_restS,
+    );
+  }
+
+  @protected
+  Rest sse_decode_rest(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_endsAtMs = sse_decode_i_64(deserializer);
+    var var_fullS = sse_decode_i_64(deserializer);
+    var var_afterSet = sse_decode_i_64(deserializer);
+    return Rest(
+      endsAtMs: var_endsAtMs,
+      fullS: var_fullS,
+      afterSet: var_afterSet,
+    );
+  }
+
+  @protected
+  Routine sse_decode_routine(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_exercises = sse_decode_list_routine_exercise(deserializer);
+    return Routine(id: var_id, name: var_name, exercises: var_exercises);
+  }
+
+  @protected
+  RoutineExercise sse_decode_routine_exercise(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_exerciseId = sse_decode_String(deserializer);
+    var var_notes = sse_decode_String(deserializer);
+    var var_sets = sse_decode_list_planned_set(deserializer);
+    var var_alternatives = sse_decode_list_String(deserializer);
+    return RoutineExercise(
+      exerciseId: var_exerciseId,
+      notes: var_notes,
+      sets: var_sets,
+      alternatives: var_alternatives,
+    );
+  }
+
+  @protected
+  SetType sse_decode_set_type(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return SetType.values[inner];
+  }
+
+  @protected
+  Settings sse_decode_settings(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_theme = sse_decode_theme(deserializer);
+    var var_pounds = sse_decode_bool(deserializer);
+    var var_miles = sse_decode_bool(deserializer);
+    var var_restS = sse_decode_i_64(deserializer);
+    var var_keepAwake = sse_decode_bool(deserializer);
+    var var_femaleBody = sse_decode_bool(deserializer);
+    return Settings(
+      theme: var_theme,
+      pounds: var_pounds,
+      miles: var_miles,
+      restS: var_restS,
+      keepAwake: var_keepAwake,
+      femaleBody: var_femaleBody,
+    );
+  }
+
+  @protected
+  Theme sse_decode_theme(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Theme.values[inner];
+  }
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  int sse_decode_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint8();
+  }
+
+  @protected
+  void sse_decode_unit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  Values sse_decode_values(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_weightGrams = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_reps = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_durationS = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_distanceM = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return Values(
+      weightGrams: var_weightGrams,
+      reps: var_reps,
+      durationS: var_durationS,
+      distanceM: var_distanceM,
+    );
+  }
+
+  @protected
+  Workout sse_decode_workout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_startedMs = sse_decode_i_64(deserializer);
+    var var_endedMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_notes = sse_decode_String(deserializer);
+    var var_exercises = sse_decode_list_workout_exercise(deserializer);
+    var var_currentSet = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_rest = sse_decode_opt_box_autoadd_rest(deserializer);
+    return Workout(
+      id: var_id,
+      name: var_name,
+      startedMs: var_startedMs,
+      endedMs: var_endedMs,
+      notes: var_notes,
+      exercises: var_exercises,
+      currentSet: var_currentSet,
+      rest: var_rest,
+    );
+  }
+
+  @protected
+  WorkoutExercise sse_decode_workout_exercise(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_exercise = sse_decode_exercise(deserializer);
+    var var_notes = sse_decode_String(deserializer);
+    var var_sets = sse_decode_list_workout_set(deserializer);
+    var var_alternatives = sse_decode_list_String(deserializer);
+    return WorkoutExercise(
+      id: var_id,
+      exercise: var_exercise,
+      notes: var_notes,
+      sets: var_sets,
+      alternatives: var_alternatives,
+    );
+  }
+
+  @protected
+  WorkoutSet sse_decode_workout_set(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_setType = sse_decode_set_type(deserializer);
+    var var_values = sse_decode_values(deserializer);
+    var var_previous = sse_decode_opt_box_autoadd_values(deserializer);
+    var var_restS = sse_decode_i_64(deserializer);
+    var var_doneAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return WorkoutSet(
+      id: var_id,
+      setType: var_setType,
+      values: var_values,
+      previous: var_previous,
+      restS: var_restS,
+      doneAtMs: var_doneAtMs,
+    );
+  }
+
+  @protected
+  WorkoutSummary sse_decode_workout_summary(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_startedMs = sse_decode_i_64(deserializer);
+    var var_endedMs = sse_decode_i_64(deserializer);
+    var var_sets = sse_decode_i_64(deserializer);
+    var var_exerciseIds = sse_decode_list_String(deserializer);
+    return WorkoutSummary(
+      id: var_id,
+      name: var_name,
+      startedMs: var_startedMs,
+      endedMs: var_endedMs,
+      sets: var_sets,
+      exerciseIds: var_exerciseIds,
+    );
+  }
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_String(String self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_new_exercise(
+    NewExercise self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_new_exercise(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_rest(Rest self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_rest(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_routine(Routine self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_routine(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_settings(
+    Settings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_settings(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_values(Values self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_values(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_workout(Workout self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_workout(self, serializer);
+  }
+
+  @protected
+  void sse_encode_exercise(Exercise self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_kind(self.kind, serializer);
+    sse_encode_list_muscle_share(self.muscles, serializer);
+    sse_encode_list_mistake(self.mistakes, serializer);
+    sse_encode_opt_String(self.clipId, serializer);
+    sse_encode_bool(self.custom, serializer);
+  }
+
+  @protected
+  void sse_encode_exercise_session(
+    ExerciseSession self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.workoutId, serializer);
+    sse_encode_i_64(self.startedMs, serializer);
+    sse_encode_list_values(self.sets, serializer);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_finish_check(FinishCheck self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.done, serializer);
+    sse_encode_i_64(self.undone, serializer);
+    sse_encode_bool(self.routineChanged, serializer);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_kind(Kind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_exercise(List<Exercise> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_exercise(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_exercise_session(
+    List<ExerciseSession> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_exercise_session(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mistake(List<Mistake> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mistake(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_muscle_share(
+    List<MuscleShare> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_muscle_share(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_planned_set(
+    List<PlannedSet> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_planned_set(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_prim_u_8_strict(
+    Uint8List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint8List(self);
+  }
+
+  @protected
+  void sse_encode_list_routine(List<Routine> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_routine(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_routine_exercise(
+    List<RoutineExercise> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_routine_exercise(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_values(List<Values> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_values(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_workout_exercise(
+    List<WorkoutExercise> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_workout_exercise(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_workout_set(
+    List<WorkoutSet> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_workout_set(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_workout_summary(
+    List<WorkoutSummary> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_workout_summary(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_mistake(Mistake self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.label, serializer);
+  }
+
+  @protected
+  void sse_encode_muscle_share(MuscleShare self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_64(self.share, serializer);
+  }
+
+  @protected
+  void sse_encode_new_exercise(NewExercise self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_kind(self.kind, serializer);
+    sse_encode_String(self.muscle, serializer);
+    sse_encode_opt_String(self.clipId, serializer);
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_i_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_rest(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_values(
+    Values? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_values(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_workout(
+    Workout? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_workout(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_planned_set(PlannedSet self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_set_type(self.setType, serializer);
+    sse_encode_values(self.target, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.repsMax, serializer);
+    sse_encode_i_64(self.restS, serializer);
+  }
+
+  @protected
+  void sse_encode_rest(Rest self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.endsAtMs, serializer);
+    sse_encode_i_64(self.fullS, serializer);
+    sse_encode_i_64(self.afterSet, serializer);
+  }
+
+  @protected
+  void sse_encode_routine(Routine self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_list_routine_exercise(self.exercises, serializer);
+  }
+
+  @protected
+  void sse_encode_routine_exercise(
+    RoutineExercise self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.exerciseId, serializer);
+    sse_encode_String(self.notes, serializer);
+    sse_encode_list_planned_set(self.sets, serializer);
+    sse_encode_list_String(self.alternatives, serializer);
+  }
+
+  @protected
+  void sse_encode_set_type(SetType self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_settings(Settings self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_theme(self.theme, serializer);
+    sse_encode_bool(self.pounds, serializer);
+    sse_encode_bool(self.miles, serializer);
+    sse_encode_i_64(self.restS, serializer);
+    sse_encode_bool(self.keepAwake, serializer);
+    sse_encode_bool(self.femaleBody, serializer);
+  }
+
+  @protected
+  void sse_encode_theme(Theme self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_8(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint8(self);
   }
 
   @protected
@@ -189,8 +2983,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
+  void sse_encode_values(Values self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
+    sse_encode_opt_box_autoadd_i_64(self.weightGrams, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.reps, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.durationS, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.distanceM, serializer);
+  }
+
+  @protected
+  void sse_encode_workout(Workout self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_i_64(self.startedMs, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.endedMs, serializer);
+    sse_encode_String(self.notes, serializer);
+    sse_encode_list_workout_exercise(self.exercises, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.currentSet, serializer);
+    sse_encode_opt_box_autoadd_rest(self.rest, serializer);
+  }
+
+  @protected
+  void sse_encode_workout_exercise(
+    WorkoutExercise self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_exercise(self.exercise, serializer);
+    sse_encode_String(self.notes, serializer);
+    sse_encode_list_workout_set(self.sets, serializer);
+    sse_encode_list_String(self.alternatives, serializer);
+  }
+
+  @protected
+  void sse_encode_workout_set(WorkoutSet self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_set_type(self.setType, serializer);
+    sse_encode_values(self.values, serializer);
+    sse_encode_opt_box_autoadd_values(self.previous, serializer);
+    sse_encode_i_64(self.restS, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.doneAtMs, serializer);
+  }
+
+  @protected
+  void sse_encode_workout_summary(
+    WorkoutSummary self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_i_64(self.startedMs, serializer);
+    sse_encode_i_64(self.endedMs, serializer);
+    sse_encode_i_64(self.sets, serializer);
+    sse_encode_list_String(self.exerciseIds, serializer);
   }
 }

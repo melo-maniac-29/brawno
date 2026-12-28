@@ -1,0 +1,179 @@
+//! Every core call, one at a time on a single open store. No rules live here.
+use std::sync::{Mutex, PoisonError};
+
+use anyhow::Context;
+pub use fit_core::model::*;
+use fit_core::{Result, Store};
+
+static STORE: Mutex<Option<Store>> = Mutex::new(None);
+
+#[flutter_rust_bridge::frb(init)]
+pub fn init_app() {
+    flutter_rust_bridge::setup_default_user_utils();
+}
+
+/// Opens the data file. Opening it again replaces the old connection.
+pub fn open_store(path: String) -> Result<()> {
+    let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);
+    *store = Some(Store::open(&path)?);
+    Ok(())
+}
+
+/// A panic mid-call rolls its transaction back, so the store stays usable afterwards.
+fn with<T>(call: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+    let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);
+    call(store.as_mut().context("The data file is not open")?)
+}
+
+pub fn sync_catalog(catalog_json: String, kinds_json: String) -> Result<()> {
+    with(|s| s.sync_catalog(&catalog_json, &kinds_json))
+}
+
+pub fn exercises(search: String, group: Option<String>) -> Result<Vec<Exercise>> {
+    with(|s| s.exercises(&search, group.as_deref()))
+}
+
+pub fn exercise(id: String) -> Result<Exercise> {
+    with(|s| s.exercise(&id))
+}
+
+pub fn create_exercise(new: NewExercise) -> Result<Exercise> {
+    with(|s| s.create_exercise(new))
+}
+
+pub fn delete_exercise(id: String) -> Result<()> {
+    with(|s| s.delete_exercise(&id))
+}
+
+pub fn routines() -> Result<Vec<Routine>> {
+    with(|s| s.routines())
+}
+
+pub fn save_routine(routine: Routine) -> Result<i64> {
+    with(|s| s.save_routine(routine))
+}
+
+pub fn duplicate_routine(id: i64) -> Result<i64> {
+    with(|s| s.duplicate_routine(id))
+}
+
+pub fn delete_routine(id: i64) -> Result<()> {
+    with(|s| s.delete_routine(id))
+}
+
+pub fn move_routine(id: i64, to_index: u32) -> Result<()> {
+    with(|s| s.move_routine(id, to_index as usize))
+}
+
+pub fn next_routine() -> Result<Option<i64>> {
+    with(|s| s.next_routine())
+}
+
+pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_workout(routine_id, now_ms))
+}
+
+pub fn active_workout() -> Result<Option<Workout>> {
+    with(|s| s.active_workout())
+}
+
+pub fn set_values(set_id: i64, values: Values) -> Result<Workout> {
+    with(|s| s.set_values(set_id, values))
+}
+
+pub fn complete_set(set_id: i64, now_ms: i64) -> Result<Workout> {
+    with(|s| s.complete_set(set_id, now_ms))
+}
+
+pub fn undo_set(set_id: i64) -> Result<Workout> {
+    with(|s| s.undo_set(set_id))
+}
+
+pub fn select_set(set_id: i64) -> Result<Workout> {
+    with(|s| s.select_set(set_id))
+}
+
+pub fn add_set(workout_exercise_id: i64) -> Result<Workout> {
+    with(|s| s.add_set(workout_exercise_id))
+}
+
+pub fn remove_set(set_id: i64) -> Result<Workout> {
+    with(|s| s.remove_set(set_id))
+}
+
+pub fn change_rest(delta_s: i64, now_ms: i64) -> Result<Workout> {
+    with(|s| s.change_rest(delta_s, now_ms))
+}
+
+pub fn skip_rest() -> Result<Workout> {
+    with(|s| s.skip_rest())
+}
+
+pub fn add_exercises(exercise_ids: Vec<String>) -> Result<Workout> {
+    with(|s| s.add_exercises(exercise_ids))
+}
+
+pub fn remove_exercise(workout_exercise_id: i64) -> Result<Workout> {
+    with(|s| s.remove_exercise(workout_exercise_id))
+}
+
+pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout> {
+    with(|s| s.move_exercise(workout_exercise_id, to_index as usize))
+}
+
+pub fn replace_exercise(workout_exercise_id: i64, exercise_id: String) -> Result<Workout> {
+    with(|s| s.replace_exercise(workout_exercise_id, exercise_id))
+}
+
+pub fn swap_exercise(workout_exercise_id: i64, exercise_id: String) -> Result<Workout> {
+    with(|s| s.swap_exercise(workout_exercise_id, exercise_id))
+}
+
+pub fn finish_check() -> Result<FinishCheck> {
+    with(|s| s.finish_check())
+}
+
+pub fn finish_workout(
+    name: String,
+    notes: String,
+    ended_ms: i64,
+    update_routine: bool,
+) -> Result<i64> {
+    with(|s| s.finish_workout(name, notes, ended_ms, update_routine))
+}
+
+pub fn discard_workout() -> Result<()> {
+    with(|s| s.discard_workout())
+}
+
+pub fn workouts(before_ms: Option<i64>, limit: i64) -> Result<Vec<WorkoutSummary>> {
+    with(|s| s.workouts(before_ms, limit))
+}
+
+pub fn workouts_between(from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutSummary>> {
+    with(|s| s.workouts_between(from_ms, to_ms))
+}
+
+pub fn workout(id: i64) -> Result<Workout> {
+    with(|s| s.workout(id))
+}
+
+pub fn edit_workout(workout: Workout) -> Result<()> {
+    with(|s| s.edit_workout(workout))
+}
+
+pub fn delete_workout(id: i64) -> Result<()> {
+    with(|s| s.delete_workout(id))
+}
+
+pub fn exercise_history(exercise_id: String, limit: i64) -> Result<Vec<ExerciseSession>> {
+    with(|s| s.exercise_history(&exercise_id, limit))
+}
+
+pub fn settings() -> Result<Settings> {
+    with(|s| s.settings())
+}
+
+pub fn save_settings(settings: Settings) -> Result<()> {
+    with(|s| s.save_settings(settings))
+}

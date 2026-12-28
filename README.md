@@ -1,4 +1,4 @@
-# fit-app
+# Brawno
 
 A free, open-source workout log for Android. It works without internet or an account.
 
@@ -12,11 +12,11 @@ You need Flutter 3.50 or newer, the Android SDK (API 36) with the NDK, JDK 17 or
 The app runs on Android 12 or newer.
 
 ```sh
-flutter test
+./check
 flutter build apk --debug --target-platform android-arm64
 ```
 
-After changing `rust/src/api/`, run `flutter_rust_bridge_codegen generate` (version 2.13.0).
+`./check` runs every test. See [CONTRIBUTING.md](CONTRIBUTING.md) for how we work.
 
 ## Credits
 

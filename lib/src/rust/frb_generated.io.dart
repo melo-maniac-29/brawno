@@ -3,7 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-import 'api/simple.dart';
+import 'api/store.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -12,6 +12,8 @@ import 'dart:ffi' as ffi;
 import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
+
+import 'third_party/fit_core/model.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustLibApiImplPlatform({
@@ -22,28 +24,543 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  String dco_decode_String(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw);
+
+  @protected
+  Rest dco_decode_box_autoadd_rest(dynamic raw);
+
+  @protected
+  Routine dco_decode_box_autoadd_routine(dynamic raw);
+
+  @protected
+  Settings dco_decode_box_autoadd_settings(dynamic raw);
+
+  @protected
+  Values dco_decode_box_autoadd_values(dynamic raw);
+
+  @protected
+  Workout dco_decode_box_autoadd_workout(dynamic raw);
+
+  @protected
+  Exercise dco_decode_exercise(dynamic raw);
+
+  @protected
+  ExerciseSession dco_decode_exercise_session(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
+
+  @protected
+  FinishCheck dco_decode_finish_check(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  Kind dco_decode_kind(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<Exercise> dco_decode_list_exercise(dynamic raw);
+
+  @protected
+  List<ExerciseSession> dco_decode_list_exercise_session(dynamic raw);
+
+  @protected
+  List<Mistake> dco_decode_list_mistake(dynamic raw);
+
+  @protected
+  List<MuscleShare> dco_decode_list_muscle_share(dynamic raw);
+
+  @protected
+  List<PlannedSet> dco_decode_list_planned_set(dynamic raw);
+
+  @protected
+  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<Routine> dco_decode_list_routine(dynamic raw);
+
+  @protected
+  List<RoutineExercise> dco_decode_list_routine_exercise(dynamic raw);
+
+  @protected
+  List<Values> dco_decode_list_values(dynamic raw);
+
+  @protected
+  List<WorkoutExercise> dco_decode_list_workout_exercise(dynamic raw);
+
+  @protected
+  List<WorkoutSet> dco_decode_list_workout_set(dynamic raw);
+
+  @protected
+  List<WorkoutSummary> dco_decode_list_workout_summary(dynamic raw);
+
+  @protected
+  Mistake dco_decode_mistake(dynamic raw);
+
+  @protected
+  MuscleShare dco_decode_muscle_share(dynamic raw);
+
+  @protected
+  NewExercise dco_decode_new_exercise(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
+
+  @protected
+  Values? dco_decode_opt_box_autoadd_values(dynamic raw);
+
+  @protected
+  Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
+
+  @protected
+  PlannedSet dco_decode_planned_set(dynamic raw);
+
+  @protected
+  Rest dco_decode_rest(dynamic raw);
+
+  @protected
+  Routine dco_decode_routine(dynamic raw);
+
+  @protected
+  RoutineExercise dco_decode_routine_exercise(dynamic raw);
+
+  @protected
+  SetType dco_decode_set_type(dynamic raw);
+
+  @protected
+  Settings dco_decode_settings(dynamic raw);
+
+  @protected
+  Theme dco_decode_theme(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
+
+  @protected
+  int dco_decode_u_8(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
 
   @protected
+  Values dco_decode_values(dynamic raw);
+
+  @protected
+  Workout dco_decode_workout(dynamic raw);
+
+  @protected
+  WorkoutExercise dco_decode_workout_exercise(dynamic raw);
+
+  @protected
+  WorkoutSet dco_decode_workout_set(dynamic raw);
+
+  @protected
+  WorkoutSummary dco_decode_workout_summary(dynamic raw);
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
-  void sse_decode_unit(SseDeserializer deserializer);
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  NewExercise sse_decode_box_autoadd_new_exercise(SseDeserializer deserializer);
+
+  @protected
+  Rest sse_decode_box_autoadd_rest(SseDeserializer deserializer);
+
+  @protected
+  Routine sse_decode_box_autoadd_routine(SseDeserializer deserializer);
+
+  @protected
+  Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
+
+  @protected
+  Values sse_decode_box_autoadd_values(SseDeserializer deserializer);
+
+  @protected
+  Workout sse_decode_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  Exercise sse_decode_exercise(SseDeserializer deserializer);
+
+  @protected
+  ExerciseSession sse_decode_exercise_session(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  FinishCheck sse_decode_finish_check(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  Kind sse_decode_kind(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<Exercise> sse_decode_list_exercise(SseDeserializer deserializer);
+
+  @protected
+  List<ExerciseSession> sse_decode_list_exercise_session(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Mistake> sse_decode_list_mistake(SseDeserializer deserializer);
+
+  @protected
+  List<MuscleShare> sse_decode_list_muscle_share(SseDeserializer deserializer);
+
+  @protected
+  List<PlannedSet> sse_decode_list_planned_set(SseDeserializer deserializer);
+
+  @protected
+  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<Routine> sse_decode_list_routine(SseDeserializer deserializer);
+
+  @protected
+  List<RoutineExercise> sse_decode_list_routine_exercise(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Values> sse_decode_list_values(SseDeserializer deserializer);
+
+  @protected
+  List<WorkoutExercise> sse_decode_list_workout_exercise(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<WorkoutSet> sse_decode_list_workout_set(SseDeserializer deserializer);
+
+  @protected
+  List<WorkoutSummary> sse_decode_list_workout_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Mistake sse_decode_mistake(SseDeserializer deserializer);
+
+  @protected
+  MuscleShare sse_decode_muscle_share(SseDeserializer deserializer);
+
+  @protected
+  NewExercise sse_decode_new_exercise(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
+
+  @protected
+  Values? sse_decode_opt_box_autoadd_values(SseDeserializer deserializer);
+
+  @protected
+  Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  PlannedSet sse_decode_planned_set(SseDeserializer deserializer);
+
+  @protected
+  Rest sse_decode_rest(SseDeserializer deserializer);
+
+  @protected
+  Routine sse_decode_routine(SseDeserializer deserializer);
+
+  @protected
+  RoutineExercise sse_decode_routine_exercise(SseDeserializer deserializer);
+
+  @protected
+  SetType sse_decode_set_type(SseDeserializer deserializer);
+
+  @protected
+  Settings sse_decode_settings(SseDeserializer deserializer);
+
+  @protected
+  Theme sse_decode_theme(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_8(SseDeserializer deserializer);
+
+  @protected
+  void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  Values sse_decode_values(SseDeserializer deserializer);
+
+  @protected
+  Workout sse_decode_workout(SseDeserializer deserializer);
+
+  @protected
+  WorkoutExercise sse_decode_workout_exercise(SseDeserializer deserializer);
+
+  @protected
+  WorkoutSet sse_decode_workout_set(SseDeserializer deserializer);
+
+  @protected
+  WorkoutSummary sse_decode_workout_summary(SseDeserializer deserializer);
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_new_exercise(
+    NewExercise self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_rest(Rest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_routine(Routine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_values(Values self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_workout(Workout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_exercise(Exercise self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_exercise_session(
+    ExerciseSession self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_finish_check(FinishCheck self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_kind(Kind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_exercise(List<Exercise> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_exercise_session(
+    List<ExerciseSession> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mistake(List<Mistake> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_muscle_share(
+    List<MuscleShare> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_planned_set(
+    List<PlannedSet> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_8_strict(
+    Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_routine(List<Routine> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_routine_exercise(
+    List<RoutineExercise> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_values(List<Values> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_workout_exercise(
+    List<WorkoutExercise> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_workout_set(
+    List<WorkoutSet> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_workout_summary(
+    List<WorkoutSummary> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mistake(Mistake self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_muscle_share(MuscleShare self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_new_exercise(NewExercise self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_values(
+    Values? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_workout(
+    Workout? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_planned_set(PlannedSet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rest(Rest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_routine(Routine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_routine_exercise(
+    RoutineExercise self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_set_type(SetType self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_theme(Theme self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
 
   @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
+  void sse_encode_values(Values self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workout(Workout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workout_exercise(
+    WorkoutExercise self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_workout_set(WorkoutSet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workout_summary(
+    WorkoutSummary self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class
