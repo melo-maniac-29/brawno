@@ -40,8 +40,12 @@ class RoutineExerciseEditor extends StatelessWidget {
     final rests = entry.sets.map((s) => s.rest).toSet();
     return Material(
       color: c.bg,
-      child: Padding(
+      child: Container(
+        margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.only(top: 16),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: c.line)),
+        ),
         child: Column(
           children: [
             Padding(
