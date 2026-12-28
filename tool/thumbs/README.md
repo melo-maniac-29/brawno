@@ -32,5 +32,23 @@ python3 -I tool/make_manifest.py ../upstream
 
 Look over the pictures after any change.
 
+## Moving pictures
+
+`assets/loops/<id>.webp` is the whole clip as an endless, transparent animated WebP, 240 px on
+its longest side, with the thumbnail's angle and one crop box for all frames. It also needs
+`img2webp` (`brew install webp`).
+
+```sh
+node tool/thumbs/loops.mjs ../upstream                   # about 10 minutes, about 40 MB
+node tool/thumbs/loops.mjs ../upstream barbell-squat     # only these
+node tool/thumbs/check_loops.mjs                         # all 680 there, animated and endless
+```
+
+A file that exists is skipped, so a stopped run can simply be started again. After changing
+`views.json`, the page or the settings, delete the files to be made again.
+
+The loops run at 10 frames a second (`RATE`). To keep the size down they are at quality 10
+(`QUALITY`), which is hard to tell from 20 at this size, with transparency in 5 levels.
+
 `assets/kinds.json` is not generated. It was written by reading all 680 exercises and lists
 only those that are not logged as weight and reps.
