@@ -46,14 +46,16 @@ function turn(degrees: number) {
   lights.forEach((l: any, i: number) => i && l.position.copy(lightHomes[i]).applyAxisAngle(P.camera.up, radians))
 }
 
-/** Zooms so that everything solid fills the square picture. */
-function fit() {
+type Box = [left: number, right: number, bottom: number, top: number]
+const NOTHING: Box = [Infinity, -Infinity, Infinity, -Infinity]
+
+/** Widens `box` to hold everything solid in the current pose, as the camera sees it. */
+function measure([left, right, bottom, top]: Box): Box {
   const camera = P.camera as THREE.PerspectiveCamera
   camera.clearViewOffset()
   camera.updateMatrixWorld()
   P.scene.updateMatrixWorld(true)
   const point = new THREE.Vector3()
-  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity
   P.loaded.group.traverse((mesh: any) => {
     // Floor shadows and water are see-through and do not count.
     if (!mesh.isMesh || !mesh.visible) return
@@ -68,12 +70,19 @@ function fit() {
       top = Math.max(top, point.y)
     }
   })
+  return [left, right, bottom, top]
+}
+
+/** Zooms so that the box fills the square picture. */
+function zoom([left, right, bottom, top]: Box) {
   const s = canvas.width
   const side = (Math.max(right - left, top - bottom) / 2) * s * 1.03
   const x = ((left + right) / 4 + 0.5) * s
   const y = (0.5 - (bottom + top) / 4) * s
-  camera.setViewOffset(s, s, x - side / 2, y - side / 2, side, side)
+  P.camera.setViewOffset(s, s, x - side / 2, y - side / 2, side, side)
 }
+
+const fit = () => zoom(measure(NOTHING))
 
 function snapshot(size: number) {
   P.renderer.render(P.scene, P.camera)
@@ -125,7 +134,16 @@ function redness(pixels: Uint8ClampedArray) {
   return sum
 }
 
-async function render(job: Job) {
+/** Pool lane ropes would shrink the swimmer to a speck. Posing shows them again, so call this after every seek. */
+function hideRopes() {
+  if (!P.loaded.skin.clip.header.water) return
+  P.loaded.group.traverse((o: any) => {
+    if (/Cylinder|Sphere/.test(o.geometry?.type ?? '')) o.visible = false
+  })
+}
+
+/** Loads the clip, poses it at the thumbnail's frame and turns to the thumbnail's angle. */
+async function setup(job: Job) {
   P.camera.clearViewOffset()
   if (!(await player.load(job.id, 'male', job.muscles))) throw new Error('load was stopped')
   player.pause()
@@ -133,12 +151,7 @@ async function render(job: Job) {
   player.seek(Math.round(player.frames * frame) % player.frames)
   home = P.camera.position.clone().sub(P.controls.target)
 
-  // Pool lane ropes would shrink the swimmer to a speck.
-  if (P.loaded.skin.clip.header.water) {
-    P.loaded.group.traverse((o: any) => {
-      if (/Cylinder|Sphere/.test(o.geometry?.type ?? '')) o.visible = false
-    })
-  }
+  hideRopes()
 
   let angle = job.angle ?? (lying() ? 0 : null)
   if (angle === null) {
@@ -158,13 +171,13 @@ async function render(job: Job) {
     P.repaint()
   }
   turn(angle!)
-  if (job.fit) fit()
-  else P.camera.clearViewOffset()
+  return { frame, angle: angle! }
+}
 
-  // Cut away the empty border, keeping soft floor shadows inside it.
+/** The box round every solid-enough pixel of the current picture, added to `box`. */
+function cover([left, top, right, bottom]: number[]) {
   const size = canvas.width
   const { copy, pixels } = snapshot(size)
-  let left = size, top = size, right = -1, bottom = -1
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (pixels[(y * size + x) * 4 + 3] <= 90) continue
@@ -174,18 +187,86 @@ async function render(job: Job) {
       bottom = Math.max(bottom, y)
     }
   }
+  return { copy, box: [left, top, right, bottom] }
+}
+
+/** Cuts the box out of a picture and scales its longest side down to `side`. */
+function cut(copy: HTMLCanvasElement, [left, top, right, bottom]: number[], side: number) {
   if (right < 0) throw new Error('blank picture')
   const w = right - left + 1
   const h = bottom - top + 1
-  const k = Math.min(1, job.side / Math.max(w, h))
+  const k = Math.min(1, side / Math.max(w, h))
   const out = document.createElement('canvas')
   out.width = Math.round(w * k)
   out.height = Math.round(h * k)
   const g = out.getContext('2d')!
   g.imageSmoothingQuality = 'high'
   g.drawImage(copy, left, top, w, h, 0, 0, out.width, out.height)
+  return out
+}
+
+const EMPTY = [Infinity, Infinity, -1, -1]
+
+async function render(job: Job) {
+  const { frame, angle } = await setup(job)
+  if (job.fit) fit()
+  else P.camera.clearViewOffset()
+
+  // Cut away the empty border, keeping soft floor shadows inside it.
+  const { copy, box } = cover(EMPTY)
+  const out = cut(copy, box, job.side)
   return { angle, frame, width: out.width, height: out.height, url: out.toDataURL('image/webp', job.quality) }
 }
 
+/**
+ * Animated WebP keeps transparency losslessly in every frame, and it is half the file.
+ * Five levels keep edges smooth enough and halve that part; the faintest floor haze goes.
+ */
+function coarsen(picture: HTMLCanvasElement) {
+  const g = picture.getContext('2d')!
+  const image = g.getImageData(0, 0, picture.width, picture.height)
+  const d = image.data
+  for (let i = 0; i < d.length; i += 4) {
+    d[i + 3] = d[i + 3] < 32 ? 0 : d[i + 3] > 247 ? 255 : Math.round((Math.round((d[i + 3] * 4) / 255) * 255) / 4)
+    if (!d[i + 3]) d[i] = d[i + 1] = d[i + 2] = 0
+  }
+  g.putImageData(image, 0, 0)
+  return picture
+}
+
+/** The whole clip as PNG frames with one shared box, at about `rate` frames a second. */
+async function loop(job: Job, rate: number) {
+  const { angle } = await setup(job)
+  const frames: number = player.frames
+  const seconds = frames / player.fps
+  // Very short clips keep at least 12 frames. The last one is one step before the first comes round again.
+  const count = Math.max(Math.round(seconds * rate), Math.min(frames, 12))
+  const pose = (i: number) => {
+    player.seek(Math.round((i * frames) / count) % frames)
+    hideRopes()
+  }
+
+  let seen = NOTHING
+  for (let i = 0; i < count; i++) {
+    pose(i)
+    seen = measure(seen)
+  }
+  zoom(seen)
+  let box = EMPTY
+  for (let i = 0; i < count; i++) {
+    pose(i)
+    box = cover(box).box
+  }
+  const pictures: string[] = []
+  for (let i = 0; i < count; i++) {
+    pose(i)
+    pictures.push(coarsen(cut(snapshot(canvas.width).copy, box, job.side)).toDataURL('image/png'))
+  }
+  // Whole milliseconds that add up to the clip's real length.
+  const delays = pictures.map((_, i) => Math.round(((i + 1) * seconds * 1000) / count) - Math.round((i * seconds * 1000) / count))
+  return { angle, pictures, delays }
+}
+
 ;(window as any).render = render
+;(window as any).loop = loop
 document.title = 'ready'

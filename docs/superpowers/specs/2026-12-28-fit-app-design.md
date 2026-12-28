@@ -24,7 +24,6 @@ author's calls, open to correction.
 2. Plan sessions as reusable routines and see past workouts.
 3. See progress: records and graphs, for all time.
 4. Show correct form and common mistakes in 3D from within a workout.
-5. Bring history over from a Hevy CSV export.
 
 **(owner)** Later steps add Google sign-in, backup to the user's own Google Drive, a marketplace of
 shared routines, and training together with friends. See "Online features".
@@ -55,7 +54,7 @@ library, body measurements other than body weight, progress photos, supersets, w
 ```
 Flutter (Dart)      screens, navigation, animation, rest alerts, downloads
       |  flutter_rust_bridge
-Rust core           data model, SQLite storage, workout rules, records, graphs data, CSV import
+Rust core           data model, SQLite storage, workout rules, records, graphs data
       
 Flutter platform view
       |
@@ -114,7 +113,7 @@ main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touc
 - Month calendar, a plain sentence before any graph, progress for the main lifts.
 - All workouts, opening a past workout, which can be edited or deleted.
 - Sets per muscle for the week, using each exercise's main muscles. Body weight log with a graph.
-- Settings, including theme, units, rest, import, backup and export.
+- Settings, including theme, units, rest, backup and export.
 
 **Live workout**
 - Top: routine name, elapsed time, Finish.
@@ -181,16 +180,8 @@ main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touc
   Logging is never blocked.
 - User can pick the male or female body and clear downloaded files in Settings.
 
-## Backup, Hevy import and export
+## Backup and export
 
-- Input is the CSV the user exports from their own Hevy account. We do not use Hevy's API, whose terms
-  restrict use by replacement trackers.
-- Show a preview first: workouts found, exercises matched, exercises unmatched. The user can match an
-  unmatched exercise or let it become a custom one. Nothing is written until they confirm.
-- Import is all or nothing, and importing the same file twice does not duplicate workouts.
-- The exact columns must be confirmed from a real export before writing the importer. This is the only
-  item that needs a file from the owner; until then this milestone's importer is blocked.
-- Any column we cannot represent is listed in the preview, and its original value is kept with the set.
 - Backup: all of the user's data as versioned JSON through the system share sheet. Workouts can also be
   exported as CSV, for spreadsheets only.
 - Restore: loads our own JSON backup, all or nothing. It replaces everything on the phone, after a clear
@@ -250,7 +241,7 @@ Principle: logging never needs an account or a network, and we run no server of 
    the real-phone check noted as outstanding. If it fails, stop and return to the owner.
    Passed: `docs/research/2026-12-29-risk-test-results.md`.
 2. **Core app:** exercises, routines, live workout, finish, history. Usable in the gym after this.
-3. **Progress and data:** records, graphs, backup file, restore, Hevy import. First public APK.
+3. **Progress and data:** records, graphs, backup file, restore. First public APK.
 4. **Google sign-in and Drive backup**, then optional Calendar.
 5. **Marketplace.**
 6. **Together:** friends, profiles, live sessions.
@@ -260,7 +251,7 @@ Each step gets its own plan.
 
 ## Quality
 
-- Rust core: tests for rules, storage, migrations and import, including damaged CSV files.
+- Rust core: tests for rules, storage, migrations and restore, including damaged backup files.
 - Flutter: tests for the live workout, including closing the app mid-session.
 - One full run on Android: create routine, start, log, close app, resume, finish, see history.
 - Text scales with system settings, controls have screen-reader labels, and light and dark themes work.
