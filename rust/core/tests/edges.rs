@@ -61,9 +61,10 @@ fn swapping_twice_in_a_row() {
         .unwrap();
     let w = s.swap_exercise(w.exercises[1].id, "dip".into()).unwrap();
     assert_eq!(shape(&w), [("press", 1), ("dip", 2), ("row", 2)]);
-    // Back again: still the same planned exercise, so nothing about the routine changed.
+    // Back again: still the same planned exercise, so nothing about the routine changed,
+    // and the halves are one row.
     let w = s.swap_exercise(w.exercises[1].id, "press".into()).unwrap();
-    assert_eq!(shape(&w), [("press", 1), ("press", 2), ("row", 2)]);
+    assert_eq!(shape(&w), [("press", 3), ("row", 2)]);
     assert!(!s.finish_check().unwrap().routine_changed);
 }
 
