@@ -1,0 +1,367 @@
+import 'package:fit_app/app.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/set_dock.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'live_support.dart';
+import 'support.dart';
+
+Finder _bar() => find.byType(RunningBar);
+
+extension on WidgetTester {
+  /// Starts from a routine and shows the live page.
+  Future<void> open({Future<int> Function()? routine, double textScale = 1, bool dark = true}) async {
+    await runAsync(() async => live.start(await (routine ?? upper)()));
+    await show(const LivePage(), textScale: textScale, dark: dark);
+    await ready();
+  }
+
+  /// Waits out the moment in which a new dock ignores taps.
+  Future<void> ready() => pump(Settle.time);
+
+  Future<void> hit(Finder finder) async {
+    await tap(finder);
+    await answer();
+    await ready();
+  }
+}
+
+void main() {
+  useLiveModel();
+
+  testWidgets('one tap on Done completes the prefilled set and starts the rest', (tester) async {
+    await tester.open();
+    expect(find.text('Set 1 of 3'), findsOneWidget);
+    await tester.hit(find.text('Done'));
+    expect(live.done, 1);
+    expect(find.text('1:30'), findsOneWidget);
+    expect(find.textContaining('Next: set 2, 22.5 kg × 10'), findsOneWidget);
+  });
+
+  testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
+    await tester.open();
+    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Done'));
+    await tester.answer();
+    expect(live.done, 1);
+    expect(find.text('1:30'), findsOneWidget);
+  });
+
+  testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
+    await tester.open();
+    await tester.tap(find.text('Done'));
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.tap(find.text('Start next set'), warnIfMissed: false);
+    await tester.answer();
+    expect(live.restLeft, isNotNull);
+  });
+
+  testWidgets('rest counts from its end time; −15, +15, Undo set and Start next set', (tester) async {
+    await tester.open();
+    await tester.hit(find.text('Done'));
+    clock += 38000;
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('0:52'), findsOneWidget);
+    await tester.hit(find.text('−15'));
+    expect(find.text('0:37'), findsOneWidget);
+    await tester.hit(find.text('+15'));
+    expect(find.text('0:52'), findsOneWidget);
+    await tester.hit(find.text('Undo set'));
+    expect(live.done, 0);
+    expect(find.text('Set 1 of 3'), findsOneWidget);
+
+    await tester.hit(find.text('Done'));
+    await tester.hit(find.text('Start next set'));
+    expect(find.text('Set 2 of 3'), findsOneWidget);
+
+    await tester.hit(find.text('Done'));
+    clock += 90000;
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ready();
+    expect(find.text('Set 3 of 3'), findsOneWidget);
+  });
+
+  testWidgets('steppers move 2.5 kg and 1 rep, and two fast taps move twice', (tester) async {
+    await tester.open();
+    await tester.hit(find.bySemanticsLabel('More kg'));
+    expect(live.benchSets[0].values.weightGrams, 25000);
+    await tester.hit(find.bySemanticsLabel('Less reps'));
+    expect(live.benchSets[0].values.reps, 9);
+    await tester.tap(find.bySemanticsLabel('More kg'));
+    await tester.tap(find.bySemanticsLabel('More kg'));
+    await tester.answer();
+    expect(live.benchSets[0].values.weightGrams, 30000);
+  });
+
+  testWidgets('steppers move 5 lb', (tester) async {
+    settings.value = const core.Settings(
+      theme: core.Theme.system,
+      pounds: true,
+      miles: false,
+      restS: 90,
+      keepAwake: true,
+      femaleBody: false,
+    );
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 45359, reps: 5)]),
+      ]),
+    );
+    await tester.hit(find.bySemanticsLabel('More lb'));
+    expect(live.benchSets[0].values.weightGrams, 47627); // 105 lb
+  });
+
+  testWidgets('tapping a number opens our pad; a comma works and bad input keeps the old value', (tester) async {
+    await tester.open();
+    Future<void> type(String keys) async {
+      await tester.tap(find.bySemanticsLabel('${live.benchSets[0].values.weightGrams! / 1000} kg, type a number'));
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5),
+      );
+      for (final key in keys.split('')) {
+        await tester.tap(find.descendant(of: find.byType(NumberPad), matching: find.text(key)));
+        await tester.pump();
+      }
+      await tester.hit(find.text('OK'));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await type(',');
+    expect(live.benchSets[0].values.weightGrams, 22500);
+    await type('');
+    expect(live.benchSets[0].values.weightGrams, 22500);
+    await type('27,5');
+    expect(live.benchSets[0].values.weightGrams, 27500);
+  });
+
+  testWidgets('jumping to a set, adding and removing sets', (tester) async {
+    await tester.open();
+    await tester.hit(find.text('3').first);
+    expect(find.text('Set 3 of 3'), findsOneWidget);
+    await tester.hit(find.text('Add set'));
+    expect(live.benchSets, hasLength(4));
+    await tester.hit(find.text('More'));
+    await tester.hit(find.text('Remove set 3'));
+    expect(live.benchSets, hasLength(3));
+
+    await tester.hit(find.text('Lat Pulldown'));
+    expect(find.text('Set 1 of 1'), findsOneWidget);
+  });
+
+  testWidgets('exercises can be moved and removed; losing done sets asks first', (tester) async {
+    await tester.open();
+    await tester.hit(find.bySemanticsLabel('Set 1 not done'));
+    await tester.hit(find.text('Start next set'));
+    await tester.hit(find.text('More'));
+    await tester.hit(find.text('Move down'));
+    expect(live.workout!.exercises.first.exercise.id, pulldown);
+
+    await tester.hit(find.text('More'));
+    await tester.hit(find.text('Remove exercise'));
+    expect(find.text('Its 1 done set is lost.'), findsOneWidget);
+    await tester.hit(find.text('Keep it'));
+    expect(live.workout!.exercises, hasLength(2));
+    await tester.hit(find.text('More'));
+    await tester.hit(find.text('Remove exercise'));
+    await tester.hit(find.text('Remove'));
+    expect(live.workout!.exercises.single.exercise.id, pulldown);
+  });
+
+  testWidgets('the Swap sheet lists alternatives before Choose another exercise', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 22500, reps: 10)], alternatives: ['barbell-bench-press']),
+      ]),
+    );
+    await tester.hit(find.text('Swap'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Bench taken?'), findsOneWidget);
+    expect(find.text('Not done before'), findsOneWidget);
+    final alternative = tester.getTopLeft(find.text('Barbell Bench Press'));
+    expect(alternative.dy, lessThan(tester.getTopLeft(find.text('Choose another exercise')).dy));
+
+    await tester.hit(find.text('Barbell Bench Press'));
+    expect(live.workout!.exercises.single.exercise.id, 'barbell-bench-press');
+  });
+
+  testWidgets('when every set is done there is no Swap, only Finish workout', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 22500, reps: 10)]),
+      ]),
+    );
+    await tester.hit(find.text('Done'));
+    expect(find.text('Swap'), findsNothing);
+    expect(find.text('Finish workout'), findsOneWidget);
+    expect(find.textContaining('All sets done in'), findsOneWidget);
+
+    // Going back to a done set edits it.
+    await tester.hit(find.text('1').first);
+    expect(find.text('Editing a finished set'), findsOneWidget);
+    await tester.hit(find.text('Save change'));
+    expect(find.text('Finish workout'), findsOneWidget);
+  });
+
+  testWidgets('an empty workout offers to add an exercise', (tester) async {
+    await tester.runAsync(() => live.start(null));
+    await tester.show(const LivePage());
+    expect(find.text('Add exercise'), findsNWidgets(2));
+  });
+
+  testWidgets('dock fields follow the kind of exercise', (tester) async {
+    await tester.runAsync(() async {
+      final kinds = {
+        core.Kind.weightReps: [Field.weight, Field.reps],
+        core.Kind.bodyweightReps: [Field.reps],
+        core.Kind.bodyweightAdded: [Field.weight, Field.reps],
+        core.Kind.bodyweightAssisted: [Field.weight, Field.reps],
+        core.Kind.duration: [Field.duration],
+        core.Kind.distanceDuration: [Field.distance, Field.duration],
+      };
+      for (final MapEntry(key: kind, value: fields) in kinds.entries) {
+        final made = await store.createExercise(
+          new_: core.NewExercise(name: kind.name, kind: kind, muscle: 'Chest'),
+        );
+        expect(fieldsFor(made), fields);
+      }
+      final carry = await store.exercise(id: 'dumbbell-farmer-carry');
+      expect(fieldsFor(carry), [Field.weight, Field.distance, Field.duration]);
+    });
+  });
+
+  testWidgets('number pad input for times, reps and distances', (tester) async {
+    await tester.runAsync(() async {
+      final run = await store.exercise(id: 'treadmill-run');
+      final time = Amount(run, Field.duration);
+      expect(time.parse('1:30'), 90);
+      expect(time.parse('90'), 90);
+      for (final bad in ['', ':', '1:75', '0', '999999']) {
+        expect(time.parse(bad), null, reason: bad);
+      }
+      expect(Amount(run, Field.distance).parse('2,5'), 2500);
+      expect(Amount(run, Field.distance).parse('.'), null);
+      expect(Amount(run, Field.reps).parse('0'), null);
+      expect(Amount(run, Field.reps).parse('1000000'), null);
+    });
+  });
+
+  testWidgets('the screen stays awake only while the page is open and the setting is on', (tester) async {
+    await tester.open();
+    expect(awake, [true]);
+    await tester.pumpWidget(const SizedBox());
+    expect(awake, [true, false]);
+
+    awake.clear();
+    settings.value = const core.Settings(
+      theme: core.Theme.system,
+      pounds: false,
+      miles: false,
+      restS: 90,
+      keepAwake: false,
+      femaleBody: false,
+    );
+    await tester.show(const LivePage());
+    await tester.pumpWidget(const SizedBox());
+    expect(awake, isEmpty);
+  });
+
+  testWidgets('the running bar shows time, exercise and rest left, and opens the workout', (tester) async {
+    await tester.show(const Scaffold(bottomNavigationBar: RunningBar()));
+    expect(find.descendant(of: _bar(), matching: find.byType(Text)), findsNothing);
+    await tester.runAsync(() async => live.start(await upper()));
+    await tester.runAsync(() => live.complete(live.benchSets[0].id));
+    clock += 65000;
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Upper 1:05'), findsOneWidget);
+    expect(find.text('Dumbbell Bench Press'), findsOneWidget);
+    expect(find.text('Rest 0:25'), findsOneWidget);
+    expect(find.text('Discard'), findsNothing);
+
+    await tester.tap(find.text('Upper 1:05'));
+    await tester.answer();
+    expect(find.byType(LivePage), findsOneWidget);
+  });
+
+  testWidgets('openWorkout starts from the routine and opens one page only', (tester) async {
+    final routine = await tester.runAsync(upper);
+    await tester.show(
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () {
+              openWorkout(context, routineId: routine);
+              openWorkout(context, routineId: routine);
+            },
+            child: const Text('Start'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Start'));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(live.workout!.name, 'Upper');
+    expect(live.error, null);
+  });
+
+  for (final dark in [true, false]) {
+    testWidgets('200% text, long name, 142.5: nothing overflows and Done is on screen (dark: $dark)', (tester) async {
+      await tester.open(
+        textScale: 2,
+        dark: dark,
+        routine: () async {
+          final long = await store.createExercise(
+            new_: const core.NewExercise(
+              name: 'Single arm incline dumbbell bench press with a long pause at the bottom',
+              kind: core.Kind.weightReps,
+              muscle: 'Chest',
+            ),
+          );
+          return saveRoutine([
+            item(long.id, [planned(grams: 142500, reps: 10), planned(grams: 142500, reps: 10)]),
+            item(pulldown, [planned(grams: 45000, reps: 12)]),
+          ]);
+        },
+      );
+      expect(tester.takeException(), isNull);
+      final done = tester.getRect(find.widgetWithText(FilledButton, 'Done'));
+      expect(done.top, greaterThan(0));
+      expect(done.bottom, lessThanOrEqualTo(780));
+      await tester.hit(find.text('Done'));
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.text('Start next set')).bottom, lessThanOrEqualTo(780));
+    });
+  }
+
+  testWidgets('a carry with three fields fits at 200% text', (tester) async {
+    await tester.open(
+      textScale: 2,
+      routine: () => saveRoutine([
+        item('dumbbell-farmer-carry', [planned(grams: 142500, seconds: 5400, metres: 12340)]),
+      ]),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.widgetWithText(FilledButton, 'Done')).bottom, lessThanOrEqualTo(780));
+  });
+
+  testWidgets('targets are at least 48 px and labelled', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.hit(find.text('Done'));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
+}
