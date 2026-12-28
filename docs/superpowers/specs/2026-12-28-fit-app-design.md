@@ -205,7 +205,7 @@ Three steps, no account, no paywall, and no personal questions. Every step can b
 - Restore: loads our own JSON backup, all or nothing. It replaces everything on the phone, after a clear
   warning and an automatic safety copy of the current data.
 
-## Online features (after version one) (proposal, rewritten 2026-12-29)
+## Online features (after version one) (approved by owner 2026-12-29)
 
 Replaces the earlier design: Firebase, plus a marketplace made of GitHub pull requests. That design
 broke with success: one person approved every plan by hand, every phone downloaded the whole list, a
