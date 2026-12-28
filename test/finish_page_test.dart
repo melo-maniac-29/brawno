@@ -1,4 +1,6 @@
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/set_dock.dart';
@@ -39,7 +41,8 @@ void main() {
 
   testWidgets('says what was done and what was not, and saves', (tester) async {
     await tester.finishAfter(2);
-    expect(find.text('2 sets in 52 min.'), findsOneWidget);
+    // A giant number with its words beside it, read out as one sentence.
+    expect(find.bySemanticsLabel('2 sets in 52 min.'), findsOneWidget);
     expect(find.text('2 sets are not done'), findsOneWidget);
     expect(find.text('2 × 22.5 kg'), findsOneWidget);
     expect(find.text('Not done'), findsOneWidget);
@@ -48,9 +51,18 @@ void main() {
     await tester.hit(find.text('Go back'));
     expect(find.text('Set 3 of 3'), findsOneWidget);
     await tester.hit(find.text('Finish'));
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Chest day');
+    await tester.enterText(
+      find.descendant(of: find.widgetWithText(Labelled, 'Name'), matching: find.byType(TextField)),
+      'Chest day',
+    );
     await tester.hit(find.text('Add a note'));
-    await tester.enterText(find.widgetWithText(TextField, 'Note'), 'Felt good');
+    await tester.enterText(
+      find.descendant(of: find.widgetWithText(Labelled, 'Note'), matching: find.byType(TextField)),
+      'Felt good',
+    );
+    // The cursor handle of the note hangs over the button until the keyboard is closed.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(seconds: 1));
     await tester.hit(find.text('Save workout'));
 
     expect(live.workout, null);
@@ -66,7 +78,7 @@ void main() {
   testWidgets('asks about the routine only when it changed, and updates it when told to', (tester) async {
     await tester.finishAfter(1, change: () => live.addExercises(['dumbbell-curl']));
     expect(find.text('Update the routine?'), findsOneWidget);
-    await tester.hit(find.byType(Switch));
+    await tester.hit(find.byType(SlantSwitch));
     await tester.hit(find.text('Save workout'));
     await tester.runAsync(() async => expect((await store.routines()).single.exercises, hasLength(3)));
   });

@@ -1,4 +1,5 @@
 import 'package:fit_app/ui/format.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -36,5 +37,12 @@ void main() {
     expect(formatClock(const Duration(seconds: 90)), '1:30');
     expect(formatClock(const Duration(seconds: 52)), '0:52');
     expect(formatClock(const Duration(hours: 1, minutes: 2, seconds: 5)), '1:02:05');
+  });
+
+  test('every kind of error reads as plain words', () {
+    expect(errorText(AnyhowException('Give it a name\n\nStack backtrace')), 'Give it a name');
+    expect(errorText(StateError('That routine does not exist')), 'That routine does not exist');
+    expect(errorText('A workout cannot end before it starts'), 'A workout cannot end before it starts');
+    expect(errorText(const FormatException('bad')), 'Something went wrong. FormatException: bad');
   });
 }

@@ -33,7 +33,6 @@ void main() {
     await tester.show(tab());
     expect(day('Monday 28 December, trained: Pull'), findsOneWidget);
     expect(day('Tuesday 29 December, today, no workout'), findsOneWidget);
-    expect(find.text('P Pull'), findsOneWidget);
     expect(find.text('Yesterday, 48 min'), findsOneWidget);
     handle.dispose();
   });
@@ -46,11 +45,11 @@ void main() {
     });
     await tester.show(tab());
     expect(day('Tuesday 1 December, trained: Upper'), findsOneWidget);
-    expect(find.text('1 workout so far.'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 workout so far.'), findsOneWidget);
     await tester.tapAndAnswer(find.byTooltip('Previous month'));
     expect(find.text('November'), findsOneWidget);
     expect(day('Monday 30 November, trained: Legs'), findsOneWidget);
-    expect(find.textContaining('1 workout in November.'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'1 workout in November\.')), findsOneWidget);
     await tester.tapAndAnswer(find.byTooltip('Next month'));
     expect(day('Tuesday 1 December, trained: Upper'), findsOneWidget);
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right)).onPressed, isNull);

@@ -1,9 +1,13 @@
+import 'package:fit_app/workout/amount.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/live_page.dart';
-import 'package:fit_app/workout/set_dock.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Names and saves the workout, or throws it away.
@@ -47,7 +51,7 @@ class _FinishPageState extends State<FinishPage> {
   void _report() {
     if (_model.error == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showError(context);
+      if (mounted) showLiveError(context);
     });
   }
 
@@ -75,6 +79,7 @@ class _FinishPageState extends State<FinishPage> {
       title: 'Discard this workout?',
       body: 'Nothing from it is kept.',
       action: 'Discard',
+      cancel: 'Keep it',
     );
     if (sure) await _end(_model.discard);
   }
@@ -89,7 +94,7 @@ class _FinishPageState extends State<FinishPage> {
     // The most of the first thing that is logged: weight, reps, distance or time.
     final amount = Amount(row.exercise, fieldsFor(row.exercise).first);
     final values = [for (final v in done) ?amount.of(v)];
-    if (values.isEmpty) return done.length == 1 ? '1 set' : '${done.length} sets';
+    if (values.isEmpty) return plural(done.length, 'set');
     final most = values.reduce((a, b) => a > b ? a : b);
     final unit = amount.field == Field.duration ? '' : ' ${amount.unit}';
     return '${done.length} × ${amount.text(most)}$unit';
@@ -100,69 +105,58 @@ class _FinishPageState extends State<FinishPage> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final check = widget.check;
-    final minutes = ((widget.endedMs - _workout.startedMs) / 60000).round();
+    final minutes = ((widget.endedMs - _workout.startedMs) / 60000).round().clamp(1, 1000000);
     final done = check.done;
     final undone = check.undone;
-    const side = EdgeInsets.symmetric(horizontal: 20);
-
-    InputDecoration field(String label) => InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: c.up,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: c.line),
-      ),
-    );
+    const side = EdgeInsets.symmetric(horizontal: 24);
+    final notDone = {
+      for (final e in _workout.exercises)
+        if (e.sets.every((s) => s.doneAtMs == null)) e.exercise.id,
+    };
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                children: [TextAction('Back', () => Navigator.pop(context)), TextAction('Discard', _discard)],
-              ),
+            TopBar(
+              left: TextAction('Back', () => Navigator.pop(context)),
+              right: TextAction('Discard', _discard, end: true),
             ),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-                      child: Text(
-                        done == 0
-                            ? 'No sets are done yet.'
-                            : '$done ${done == 1 ? 'set' : 'sets'} in ${minutes < 1 ? 1 : minutes} min.',
-                        style: text.headlineMedium,
+                    if (done == 0)
+                      const Say('No sets are done yet.')
+                    else ...[
+                      GiantCount(
+                        done,
+                        '${done == 1 ? 'set' : 'sets'} in $minutes min',
+                        says: '${plural(done, 'set')} in $minutes min.',
                       ),
-                    ),
-                    if (done > 0) ...[
-                      ExerciseLine([
-                        for (final e in _workout.exercises)
-                          if (e.sets.any((s) => s.doneAtMs != null)) e.exercise.id,
-                      ]),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                        child: SetStripes([
+                          for (final e in _workout.exercises) [for (final s in e.sets) s.doneAtMs != null],
+                        ]),
+                      ),
+                      ExerciseLine([for (final e in _workout.exercises) e.exercise.id], faded: notDone),
                       if (undone > 0)
-                        Padding(
-                          padding: side,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 60),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '$undone ${undone == 1 ? 'set is' : 'sets are'} not done',
-                                    style: TextStyle(color: c.hotText, fontWeight: FontWeight.w700),
-                                  ),
+                        Ruled(
+                          line: false,
+                          child: Row(
+                            spacing: 16,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${plural(undone, 'set')} ${undone == 1 ? 'is' : 'are'} not done',
+                                  style: text.titleSmall!.copyWith(color: c.hotText),
                                 ),
-                                const SizedBox(width: 12),
-                                TextAction('Go back', () => Navigator.pop(context)),
-                              ],
-                            ),
+                              ),
+                              TextAction('Go back', () => Navigator.pop(context), end: true),
+                            ],
                           ),
                         ),
                       for (final row in _workout.exercises)
@@ -171,9 +165,9 @@ class _FinishPageState extends State<FinishPage> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minHeight: 48),
                             child: Row(
+                              spacing: 16,
                               children: [
                                 Expanded(flex: 3, child: Text(row.exercise.name)),
-                                const SizedBox(width: 12),
                                 Flexible(
                                   flex: 2,
                                   child: Text(
@@ -187,22 +181,23 @@ class _FinishPageState extends State<FinishPage> {
                           ),
                         ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                        child: TextField(
-                          controller: _name,
-                          decoration: field('Name'),
-                          textCapitalization: TextCapitalization.sentences,
-                          onChanged: (v) => _model.draftName = v,
+                        padding: side,
+                        child: Labelled(
+                          'Name',
+                          child: TextField(
+                            controller: _name,
+                            textCapitalization: TextCapitalization.sentences,
+                            onChanged: (v) => _model.draftName = v,
+                          ),
                         ),
                       ),
                       Padding(
                         padding: side,
                         child: _noting
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 12),
+                            ? Labelled(
+                                'Note',
                                 child: TextField(
                                   controller: _notes,
-                                  decoration: field('Note'),
                                   minLines: 2,
                                   maxLines: 5,
                                   textCapitalization: TextCapitalization.sentences,
@@ -215,21 +210,20 @@ class _FinishPageState extends State<FinishPage> {
                               ),
                       ),
                       if (check.routineChanged)
-                        SwitchListTile(
-                          contentPadding: side,
-                          title: const Text('Update the routine?'),
-                          subtitle: const Text('You changed its exercises or sets today.'),
+                        SwitchRow(
+                          'Update the routine?',
+                          under: 'You changed its exercises or sets today.',
                           value: _updateRoutine,
                           onChanged: (on) => setState(() => _updateRoutine = on),
                         ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: done > 0 ? MainButton('Save workout', _save) : MainButton('Go back', () => Navigator.pop(context)),
             ),
           ],

@@ -1,6 +1,11 @@
+import 'package:fit_app/workout/number_pad.dart';
+import 'package:fit_app/workout/amount.dart';
+import 'package:fit_app/workout/running_bar.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/set_dock.dart';
@@ -153,6 +158,8 @@ void main() {
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
+    await tester.ensureVisible(find.text('Lat Pulldown')); // below the dock
+    await tester.pump();
     await tester.hit(find.text('Lat Pulldown'));
     expect(find.text('Set 1 of 1'), findsOneWidget);
   });

@@ -91,6 +91,16 @@ void main() {
     expect(find.text('25.5 kg × 8, 25.5 kg × 6'), findsOneWidget);
   });
 
+  testWidgets('a loaded carry takes a weight and a distance in metres', (tester) async {
+    final id = await tester.core(() => finished('Carry', start, exerciseIds: ['dumbbell-farmer-carry']));
+    await tester.show(WorkoutEditPage(await tester.core(() => workout(id: id))));
+    await tester.enterText(field('weight 0 0'), '30');
+    await tester.enterText(field('distance 0 0'), '40');
+    await tester.tapAndAnswer(find.text('Save'));
+    final set = (await tester.core(() => workout(id: id))).exercises.single.sets.single.values;
+    expect((set.weightGrams, set.distanceM), (30000, 40));
+  });
+
   testWidgets('bad input keeps the old value', (tester) async {
     final id = await open(tester);
     await tester.tapAndAnswer(find.text('Edit'));

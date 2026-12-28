@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/parts.dart';
 import 'package:fit_app/you/past_workout_page.dart';
+import 'package:fit_app/you/workout_block.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _page = 20;
@@ -51,17 +53,12 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final kept = again ? <WorkoutSummary>[] : _list;
     final limit = again ? max(_page, _list.length) : _page;
     try {
-      // One millisecond past the last one, so another that started at the same moment is not skipped.
-      final found = await store.workouts(beforeMs: kept.isEmpty ? null : kept.last.startedMs + 1, limit: limit);
+      final last = kept.lastOrNull;
+      final found = await store.workouts(beforeMs: last?.startedMs, beforeId: last?.id, limit: limit);
       if (!mounted || generation != _generation) return;
-      final seen = {for (final w in kept) w.id};
-      final fresh = [
-        for (final w in found)
-          if (!seen.contains(w.id)) w,
-      ];
       setState(() {
-        _list = [...kept, ...fresh];
-        _more = found.length == limit && fresh.isNotEmpty;
+        _list = [...kept, ...found];
+        _more = found.length == limit;
         _problem = null;
         _loading = false;
       });
@@ -83,7 +80,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           ? Align(
               alignment: Alignment.topLeft,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
                 child: Text(
                   'No workouts yet. Finish one and it shows up here.',
                   style: TextStyle(color: context.colors.dim),

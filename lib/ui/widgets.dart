@@ -2,21 +2,6 @@ import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The name of a tab, at the top left.
-class PageTitle extends StatelessWidget {
-  const PageTitle(this.title, {super.key});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topLeft,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
-    ),
-  );
-}
-
 /// The one big action on a screen.
 class MainButton extends StatelessWidget {
   const MainButton(this.label, this.onPressed, {super.key});
@@ -30,7 +15,7 @@ class MainButton extends StatelessWidget {
       onPressed: onPressed,
       style: FilledButton.styleFrom(
         minimumSize: const Size(double.infinity, 60),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: const SlantBorder(),
         backgroundColor: c.ink,
         foregroundColor: c.bg,
@@ -46,9 +31,12 @@ class MainButton extends StatelessWidget {
 
 /// A smaller control beside the main one: steppers, rest time, swaps.
 class SideButton extends StatelessWidget {
-  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel});
+  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.large = false});
   final String label;
   final VoidCallback? onPressed;
+
+  /// For a sign or a digit that is the whole point of the button.
+  final bool large;
 
   /// What a screen reader says when [label] is only a sign.
   final String? semanticLabel;
@@ -66,7 +54,7 @@ class SideButton extends StatelessWidget {
         foregroundColor: c.ink,
         disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleMedium,
+        textStyle: large ? Theme.of(context).textTheme.headlineMedium : Theme.of(context).textTheme.titleMedium,
         elevation: 0,
       ),
       child: Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
@@ -76,10 +64,13 @@ class SideButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.danger = false});
+  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false});
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
+
+  /// At the right edge of the page, so the words line up with it.
+  final bool end;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +81,7 @@ class TextAction extends StatelessWidget {
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(),
+        alignment: end ? Alignment.centerRight : Alignment.centerLeft,
         foregroundColor: danger ? c.hotText : c.ink,
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
@@ -177,7 +169,7 @@ class OnScreen extends StatefulWidget {
 }
 
 class _OnScreenState extends State<OnScreen> {
-  final _scrolls = <ScrollPosition>[];
+  final _scrolls = <ScrollableState>[];
   var _onScreen = true;
   var _checking = false;
 
@@ -187,7 +179,8 @@ class _OnScreenState extends State<OnScreen> {
     _unlisten();
     // Every scrollable above, for a sideways row inside a scrolling page.
     for (var above = Scrollable.maybeOf(context); above != null; above = Scrollable.maybeOf(above.context)) {
-      _scrolls.add(above.position..addListener(_check));
+      above.position.addListener(_check);
+      _scrolls.add(above);
     }
   }
 
@@ -199,7 +192,7 @@ class _OnScreenState extends State<OnScreen> {
 
   void _unlisten() {
     for (final scroll in _scrolls) {
-      scroll.removeListener(_check);
+      scroll.position.removeListener(_check);
     }
     _scrolls.clear();
   }
@@ -212,7 +205,16 @@ class _OnScreenState extends State<OnScreen> {
       _checking = false;
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox;
-      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
+      final here = box.localToGlobal(Offset.zero) & box.size;
+      bool shows(BuildContext view) {
+        final list = view.findRenderObject() as RenderBox;
+        return here.overlaps(list.localToGlobal(Offset.zero) & list.size);
+      }
+
+      // Scrolled out of its own list counts too, also when the list is not the whole screen.
+      final onScreen =
+          here.overlaps(Offset.zero & MediaQuery.sizeOf(context)) &&
+          _scrolls.every((scroll) => !scroll.mounted || shows(scroll.context));
       if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
     });
   }
@@ -224,28 +226,60 @@ class _OnScreenState extends State<OnScreen> {
   }
 }
 
-/// Several exercises standing on one line. Figures shrink when there are many.
+/// Several exercises standing on one floor. Figures shrink when there are many.
 class ExerciseLine extends StatelessWidget {
-  const ExerciseLine(this.ids, {super.key, this.height = 150});
+  const ExerciseLine(this.ids, {super.key, this.height = 168, this.faded = const {}});
   final List<String> ids;
   final double height;
+
+  /// Those that were not done, drawn faintly.
+  final Set<String> faded;
 
   @override
   Widget build(BuildContext context) => Container(
     height: height,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
+    padding: const EdgeInsets.symmetric(horizontal: 24),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 8,
       children: [
         for (final id in ids)
           Flexible(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: height * 0.76),
-              child: ExerciseImage(id),
+              constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: height * 0.6),
+              child: Opacity(opacity: faded.contains(id) ? 0.25 : 1, child: ExerciseImage(id)),
             ),
           ),
       ],
     ),
   );
+}
+
+/// The switch of the design: a slanted block in a slanted slot.
+class SlantSwitch extends StatelessWidget {
+  const SlantSwitch(this.value, {super.key});
+  final bool value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget block(Color color, double width, double height, {Widget? child}) => Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(color: color, shape: const SlantBorder(radius: 2)),
+      child: child,
+    );
+    return block(
+      value ? c.ink : c.up2,
+      56,
+      32,
+      child: AnimatedAlign(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: block(value ? c.bg : c.dim, 24, 24),
+      ),
+    );
+  }
 }

@@ -3,10 +3,13 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/model_view.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,17 +96,40 @@ class _ExercisePageState extends State<ExercisePage> {
             if (clip != null)
               SizedBox(
                 height: stage,
-                child: Semantics(
-                  label: '${e.name} in 3D. Drag to turn.',
-                  child: ModelView(clip, mistake: _mistake, interactive: true, paused: _scrolledAway),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Semantics(
+                      label: '${e.name} in 3D. Drag to turn.',
+                      child: ModelView(clip, mistake: _mistake, interactive: true, paused: _scrolledAway),
+                    ),
+                    // The figure fades into the page.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 56,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [c.bg.withValues(alpha: 0), c.bg],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(e.name, style: text.headlineSmall),
+                  Text(e.name, style: text.titleMedium!.copyWith(fontSize: 23, fontWeight: FontWeight.w700)),
                   Text(muscleText(e.muscles), style: TextStyle(color: c.hotText)),
                   if (clip == null)
                     Padding(
@@ -118,33 +144,30 @@ class _ExercisePageState extends State<ExercisePage> {
               for (final m in data.mistakes) _choice(context, m.label, m.id),
             ],
             if (data.history.isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
-                child: Text('Recent', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
+              const SectionTitle('Recent'),
               for (final session in data.history)
-                LineTap(
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 16,
-                      children: [
-                        Text(capitalised(dayText(session.startedMs, now))),
-                        Text(sessionText(session.sets, e.kind, settings.value), style: TextStyle(color: c.dim)),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 16,
+                    children: [
+                      Text(capitalised(relativeDay(dayOf(session.startedMs), now, inText: true))),
+                      Text(
+                        sessionText(
+                          session.sets,
+                          e.kind,
+                          pounds: settings.value.pounds,
+                          miles: settings.value.miles,
+                          carry: isLoadedCarry(e),
+                        ),
+                        style: TextStyle(color: c.dim),
+                      ),
+                    ],
                   ),
                 ),
             ],
-            if (e.custom)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextAction('Delete exercise', () => _delete(e), danger: true),
-                ),
-              ),
+            if (e.custom) Ruled(line: false, child: TextAction('Delete exercise', () => _delete(e), danger: true)),
             const SizedBox(height: 16),
           ],
         ),
@@ -156,17 +179,20 @@ class _ExercisePageState extends State<ExercisePage> {
     final c = context.colors;
     final selected = _mistake == mistake;
     final style = TextStyle(color: selected ? c.ink : c.dim, fontWeight: selected ? FontWeight.w700 : null);
-    return LineTap(
+    return Ruled(
+      line: false,
+      minHeight: 48,
       selected: selected,
       onTap: () => setState(() => _mistake = mistake),
       child: Row(
+        spacing: 16,
         children: [
           Expanded(child: Text(label, style: style)),
           if (selected && mistake != null)
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('Mistake', style: style),
+                child: Text('Mistake', style: style.copyWith(color: c.hotText)),
               ),
             ),
         ],

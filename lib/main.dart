@@ -1,10 +1,10 @@
+import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/workout_tab.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/foundation.dart';

@@ -1,3 +1,8 @@
+/// Days, months and times of day as people say them.
+library;
+
+import 'package:fit_app/ui/format.dart';
+
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', //
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -26,12 +31,14 @@ String monthName(DateTime month, DateTime now) =>
 String fullDay(DateTime day, DateTime now) => '${_weekdays[day.weekday - 1]} ${day.day} ${monthName(day, now)}';
 
 /// "Today", "Yesterday", "Saturday" within the last week, otherwise the full day.
-String relativeDay(DateTime day, DateTime now) {
+/// [inText] is the form for the middle of a sentence: "yesterday", "21 December".
+String relativeDay(DateTime day, DateTime now, {bool inText = false}) {
   // Counted in UTC, where every day is 24 hours long.
   final ago = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
-  if (ago == 0) return 'Today';
-  if (ago == 1) return 'Yesterday';
-  return ago > 1 && ago < 7 ? _weekdays[day.weekday - 1] : fullDay(day, now);
+  if (ago == 0) return inText ? 'today' : 'Today';
+  if (ago == 1) return inText ? 'yesterday' : 'Yesterday';
+  if (ago > 1 && ago < 7) return _weekdays[day.weekday - 1];
+  return inText ? '${day.day} ${monthName(day, now)}' : fullDay(day, now);
 }
 
 /// "18:05".
@@ -55,20 +62,12 @@ String minutesText(Duration time) {
   return minutes % 60 == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h ${minutes % 60} min';
 }
 
-String counted(int n, String one) => n == 1 ? '1 $one' : '$n ${one}s';
-
-/// One plain sentence or two about [month]. [workoutDays] has one entry per workout and may
-/// reach into the neighbouring months, so that the weeks at both edges are complete.
-String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
+/// How many workouts [month] has, and whether none of its weeks went without one.
+/// [workoutDays] has one entry per workout and may reach into the neighbouring
+/// months, so that the weeks at both edges are complete.
+({int count, bool everyWeek}) monthFacts(DateTime month, List<DateTime> workoutDays, DateTime now) {
   final current = month.year == now.year && month.month == now.month;
   final count = workoutDays.where((d) => d.year == month.year && d.month == month.month).length;
-  if (count == 0) {
-    return current ? 'No workouts yet this month.' : 'No workouts in ${monthName(month, now)}.';
-  }
-  final first = current
-      ? '${counted(count, 'workout')} so far.'
-      : '${counted(count, 'workout')} in ${monthName(month, now)}.';
-
   final trained = {for (final day in workoutDays) weekStart(day)};
   final last = weekStart(current ? now : DateTime(month.year, month.month, daysIn(month)));
   var weeks = 0;
@@ -76,9 +75,31 @@ String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
     if (trained.contains(week)) {
       weeks++;
     } else if (!(current && week == last)) {
-      return first; // A missed week is not something to point out.
+      return (count: count, everyWeek: false); // A missed week is not something to point out.
     }
   }
-  if (weeks < 2) return first;
+  return (count: count, everyWeek: count > 0 && weeks >= 2);
+}
+
+/// One plain sentence or two about [month].
+String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
+  final current = month.year == now.year && month.month == now.month;
+  final (:count, :everyWeek) = monthFacts(month, workoutDays, now);
+  if (count == 0) {
+    return current ? 'No workouts yet this month.' : 'No workouts in ${monthName(month, now)}.';
+  }
+  final first = current
+      ? '${plural(count, 'workout')} so far.'
+      : '${plural(count, 'workout')} in ${monthName(month, now)}.';
+  if (!everyWeek) return first;
   return '$first ${current ? "You haven't" : "You didn't"} miss${current ? 'ed' : ''} a week.';
+}
+
+/// The few words that stand beside the count of [month].
+String monthWords(DateTime month, List<DateTime> workoutDays, DateTime now) {
+  final current = month.year == now.year && month.month == now.month;
+  final (:count, :everyWeek) = monthFacts(month, workoutDays, now);
+  final word = count == 1 ? 'workout' : 'workouts';
+  final when = current ? (everyWeek ? '' : ' so far') : ' in ${monthName(month, now)}';
+  return '$word$when${everyWeek ? ', not one week missed' : ''}';
 }

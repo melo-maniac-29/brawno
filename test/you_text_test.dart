@@ -1,6 +1,6 @@
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/values.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

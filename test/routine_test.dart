@@ -211,6 +211,19 @@ void main() {
     expect([target.distanceM, target.durationS, target.weightGrams], [2500, 720, null]);
   });
 
+  testWidgets('a loaded carry takes a weight and a distance in metres', (tester) async {
+    final id = await tester.routine('Carry', [
+      entry('dumbbell-farmer-carry', sets: [planned()]),
+    ]);
+    await open(tester, RoutineEditor(id: id));
+    await tester.hit(find.text('Edit sets'));
+    await type(tester, 'Set 1 weight in kg', '30');
+    await type(tester, 'Set 1 distance in m', '40');
+    await tester.hit(find.text('Save'));
+    final target = (await routines(tester)).single.exercises.single.sets.single.target;
+    expect([target.weightGrams, target.distanceM], [30000, 40]);
+  });
+
   testWidgets('nothing overflows with text at 200%', (tester) async {
     final id = await tester.routine('Upper body with a very long name', [
       entry(bench, sets: [planned(grams: 142500, reps: 8, max: 12)], alternatives: [row]),

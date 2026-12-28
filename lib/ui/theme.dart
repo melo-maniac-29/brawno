@@ -171,17 +171,33 @@ abstract final class AppTheme {
         elevation: 0,
         shape: const RoundedRectangleBorder(borderRadius: sharp),
       ),
+      // Underline borders without a line keep a floating label inside the fill.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.up2,
         hintStyle: TextStyle(color: c.dim),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: const OutlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
+        labelStyle: TextStyle(color: c.dim),
+        floatingLabelStyle: TextStyle(color: c.dim),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        border: const UnderlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
+        enabledBorder: const UnderlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
+        focusedBorder: UnderlineInputBorder(
           borderRadius: sharp,
           borderSide: BorderSide(color: c.ink, width: 2),
         ),
       ),
+      datePickerTheme: const DatePickerThemeData(
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: sharp),
+        dayShape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: sharp)),
+      ),
+      timePickerTheme: const TimePickerThemeData(
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: sharp),
+        hourMinuteShape: RoundedRectangleBorder(borderRadius: sharp),
+        dayPeriodShape: RoundedRectangleBorder(borderRadius: sharp),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: c.ink, linearTrackColor: c.up2),
       textSelectionTheme: TextSelectionThemeData(cursorColor: c.ink, selectionHandleColor: c.ink),
       cardTheme: const CardThemeData(elevation: 0, shape: flat),
       snackBarTheme: const SnackBarThemeData(elevation: 0),

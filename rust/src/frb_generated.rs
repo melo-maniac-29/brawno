@@ -1518,12 +1518,14 @@ fn wire__crate__api__store__workouts_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_before_ms = <Option<i64>>::sse_decode(&mut deserializer);
+            let api_before_id = <Option<i64>>::sse_decode(&mut deserializer);
             let api_limit = <i64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::store::workouts(api_before_ms, api_limit)?;
+                        let output_ok =
+                            crate::api::store::workouts(api_before_ms, api_before_id, api_limit)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )

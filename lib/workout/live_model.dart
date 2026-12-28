@@ -1,16 +1,13 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/rest_alert.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// The running workout, shared by the live page, the finish page and the bar above the tabs.
 var live = LiveModel();
-
-/// What the core or the phone said went wrong, as one plain line.
-String plainError(Object error) => (error is AnyhowException ? error.message : '$error').split('\n').first;
 
 /// The only caller of the core functions that read or change the running workout.
 ///
@@ -86,7 +83,7 @@ class LiveModel extends ChangeNotifier {
         await job();
         return true;
       } catch (e) {
-        _report(plainError(e));
+        _report(errorText(e));
         return false;
       }
     }
@@ -129,7 +126,7 @@ class LiveModel extends ChangeNotifier {
       try {
         wanted == null ? await _alert.cancel() : await _alert.schedule(wanted.$1, wanted.$2);
       } catch (e) {
-        _report('The rest alert could not be set: ${plainError(e)}');
+        _report('The rest alert could not be set: ${errorText(e)}');
       }
     }();
   }

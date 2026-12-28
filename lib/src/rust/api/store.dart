@@ -145,11 +145,14 @@ Future<PlatformInt64> finishWorkout({
 Future<void> discardWorkout() =>
     RustLib.instance.api.crateApiStoreDiscardWorkout();
 
+/// Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<WorkoutSummary>> workouts({
   PlatformInt64? beforeMs,
+  PlatformInt64? beforeId,
   required PlatformInt64 limit,
 }) => RustLib.instance.api.crateApiStoreWorkouts(
   beforeMs: beforeMs,
+  beforeId: beforeId,
   limit: limit,
 );
 

@@ -1,10 +1,11 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
-import 'package:fit_app/library/parts.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,60 +95,57 @@ class _NewExercisePageState extends State<NewExercisePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    Widget label(String words) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 6),
-      child: Text(words, style: const TextStyle(fontWeight: FontWeight.w600)),
-    );
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            TopBar(left: TextAction('Cancel', () => Navigator.pop(context)), right: TextAction('Save', _save)),
+            TopBar(
+              left: TextAction('Cancel', () => Navigator.pop(context)),
+              right: TextAction('Save', _save, end: true),
+            ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 children: [
                   Text('New exercise', style: text.headlineLarge),
-                  label('Name'),
-                  Semantics(
-                    label: 'Name',
+                  Labelled(
+                    'Name',
                     child: TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.sentences,
                       onChanged: (_) => setState(() {}),
-                      decoration: fieldDecoration(context),
                     ),
                   ),
-                  label('What do you log?'),
-                  _kindChoices(context),
-                  label('Main muscle'),
-                  OutlinedButton(
+                  const _Label('What do you log?'),
+                  Segmented(
+                    {for (final (label, kind) in _kinds) kind: label},
+                    _kind,
+                    (kind) => setState(() => _kind = kind),
+                    columns: isBigText(context) ? 1 : 3,
+                  ),
+                  const _Label('Main muscle'),
+                  TextButton(
                     onPressed: () async {
                       final muscle = await choose(context, 'Main muscle', [
                         for (final m in _muscles) (m, m),
                       ], current: _muscle);
                       if (muscle != null) setState(() => _muscle = muscle);
                     },
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       alignment: Alignment.centerLeft,
-                      backgroundColor: c.up,
-                      side: BorderSide(color: c.line),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      backgroundColor: c.up2,
+                      foregroundColor: c.ink,
+                      textStyle: text.bodyLarge,
+                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
                     ),
                     child: Text(_muscle),
                   ),
-                  label('Borrow a 3D movement'),
+                  const _Label('Borrow a 3D movement'),
                   Text('Pick the closest one, or leave it empty.', style: text.bodySmall!.copyWith(color: c.dim)),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (final (i, e) in _suggested.indexed) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: _movementBox(context, e)),
-                      ],
-                    ],
-                  ),
+                  const SizedBox(height: 8),
+                  Row(spacing: 8, children: [for (final e in _suggested) Expanded(child: _movementBox(context, e))]),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextAction('Choose another', () async {
@@ -168,53 +166,6 @@ class _NewExercisePageState extends State<NewExercisePage> {
     );
   }
 
-  /// Two rows of three, or one column when the text is large.
-  Widget _kindChoices(BuildContext context) {
-    final c = context.colors;
-    final columns = largeText(context) ? 1 : 3;
-    Widget choice((String, Kind) option) {
-      final selected = option.$2 == _kind;
-      return Semantics(
-        button: true,
-        selected: selected,
-        child: InkWell(
-          onTap: () => setState(() => _kind = option.$2),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.all(4),
-            color: selected ? c.ink : null,
-            alignment: Alignment.center,
-            child: Text(
-              option.$1,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: selected ? c.bg : c.ink, fontWeight: selected ? FontWeight.w700 : null),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.line),
-      ),
-      child: Column(
-        children: [
-          for (var row = 0; row < _kinds.length; row += columns)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [for (final option in _kinds.skip(row).take(columns)) Expanded(child: choice(option))],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _movementBox(BuildContext context, Exercise e) {
     final c = context.colors;
     final selected = e.id == _movement?.id;
@@ -230,7 +181,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
           height: 112,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(3),
             border: Border.all(color: selected ? c.ink : c.line, width: selected ? 2 : 1),
           ),
           child: Center(child: ExerciseImage(pictureId(e))),
@@ -238,4 +189,16 @@ class _NewExercisePageState extends State<NewExercisePage> {
       ),
     );
   }
+}
+
+/// A label over a group of choices.
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  );
 }

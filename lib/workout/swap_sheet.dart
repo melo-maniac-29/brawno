@@ -1,10 +1,12 @@
+import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/set_dock.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Offers the routine's alternatives, then any exercise, for today only.
@@ -56,21 +58,19 @@ class _SwapSheetState extends State<_SwapSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final dim = text.bodyMedium!.copyWith(color: c.dim);
+    final dim = text.bodySmall!.copyWith(color: c.dim);
     final bench = widget.row.exercise.name.toLowerCase().contains('bench');
-    final line = BoxDecoration(
-      border: Border(top: BorderSide(color: c.line)),
-    );
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 10),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Row(
+              spacing: 16,
               children: [
                 Expanded(
                   child: Column(
@@ -81,8 +81,7 @@ class _SwapSheetState extends State<_SwapSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                TextAction('Cancel', () => Navigator.pop(context)),
+                TextAction('Cancel', () => Navigator.pop(context), end: true),
               ],
             ),
           ),
@@ -91,51 +90,39 @@ class _SwapSheetState extends State<_SwapSheet> {
             builder: (context, loaded) {
               if (loaded.hasError) {
                 return Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text(plainError(loaded.error!), style: TextStyle(color: c.hotText)),
+                  padding: const EdgeInsets.all(24),
+                  child: Text(errorText(loaded.error!), style: TextStyle(color: c.hotText)),
                 );
               }
               return Column(
                 children: [
                   for (final (exercise, note) in loaded.data ?? const <(Exercise, String)>[])
-                    InkWell(
+                    Ruled(
+                      line: false,
+                      minHeight: 128,
                       onTap: () => Navigator.pop(context, exercise.id),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 124),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-                        decoration: line,
-                        child: Row(
-                          children: [
-                            SizedBox(width: 120, height: 110, child: ExerciseImage(exercise.id)),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(exercise.name, style: text.titleMedium),
-                                  Text(note, style: dim),
-                                ],
-                              ),
+                      child: Row(
+                        spacing: 16,
+                        children: [
+                          SizedBox(width: 120, height: 112, child: ExerciseImage(exercise.id)),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(exercise.name, style: text.titleMedium),
+                                Text(note, style: dim),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
               );
             },
           ),
-          DecoratedBox(
-            decoration: line,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextAction('Choose another exercise', () => Navigator.pop(context, '')),
-              ),
-            ),
-          ),
+          Ruled(line: false, child: TextAction('Choose another exercise', () => Navigator.pop(context, ''))),
         ],
       ),
     );

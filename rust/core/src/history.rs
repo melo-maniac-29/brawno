@@ -136,13 +136,19 @@ fn tidy_name(name: String) -> String {
 }
 
 /// Finished workouts started in `[from, to)`, newest first.
-fn summaries(db: &Connection, from: i64, to: i64, limit: i64) -> Result<Vec<WorkoutSummary>> {
+/// Those started at or after `from`, and before `to` in the order of `(started_ms, id)`.
+fn summaries(
+    db: &Connection,
+    from: i64,
+    to: (i64, i64),
+    limit: i64,
+) -> Result<Vec<WorkoutSummary>> {
     let mut statement = db.prepare(
         "SELECT id, name, started_ms, ended_ms FROM workouts
-         WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2
-         ORDER BY started_ms DESC, id DESC LIMIT ?3",
+         WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND (started_ms, id) < (?2, ?3)
+         ORDER BY started_ms DESC, id DESC LIMIT ?4",
     )?;
-    let found = statement.query_map(params![from, to, limit], |r| {
+    let found = statement.query_map(params![from, to.0, to.1, limit], |r| {
         Ok(WorkoutSummary {
             id: r.get(0)?,
             name: r.get(1)?,
@@ -277,15 +283,15 @@ impl Store {
         Ok(())
     }
 
-    /// Finished workouts, newest first; pass the last `started_ms` seen to get the next page.
-    pub fn workouts(&self, before_ms: Option<i64>, limit: i64) -> Result<Vec<WorkoutSummary>> {
-        let before = before_ms.unwrap_or(i64::MAX);
+    /// Finished workouts, newest first; pass the last one's `(started_ms, id)` to get the next page.
+    pub fn workouts(&self, after: Option<(i64, i64)>, limit: i64) -> Result<Vec<WorkoutSummary>> {
+        let before = after.unwrap_or((i64::MAX, i64::MAX));
         summaries(&self.db, i64::MIN, before, limit.max(0))
     }
 
     /// Those started from `from_ms` up to, not including, `to_ms`.
     pub fn workouts_between(&self, from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutSummary>> {
-        summaries(&self.db, from_ms, to_ms, -1)
+        summaries(&self.db, from_ms, (to_ms, i64::MIN), -1)
     }
 
     pub fn workout(&self, id: i64) -> Result<Workout> {

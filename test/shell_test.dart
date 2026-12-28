@@ -8,7 +8,8 @@ void main() {
     final nav = find.byType(TabNav);
     final labels = tester.widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)));
     expect(labels.map((t) => t.data), ['Workout', 'Library', 'You']);
-    expect(find.text('Workout'), findsNWidgets(2)); // tab and page title
+    expect(find.text('Workout'), findsOneWidget); // the tab; the page is headed by the brand
+    expect(find.text('brawno'), findsOneWidget);
     expect(find.text('Library'), findsOneWidget);
 
     await tester.tap(find.text('Library'));

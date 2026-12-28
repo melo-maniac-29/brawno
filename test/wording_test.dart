@@ -1,13 +1,14 @@
-import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('time is typed as seconds or minutes and seconds', () {
-    expect(parseDuration('45'), 45);
-    expect(parseDuration('1:30'), 90);
-    expect(parseDuration('90:00'), 5400);
+    expect(parseTime('45'), 45);
+    expect(parseTime('1:30'), 90);
+    expect(parseTime('90:00'), 5400);
     for (final bad in ['', '.', '-5', '1:75', '1:2:3', '999999']) {
-      expect(parseDuration(bad), isNull, reason: bad);
+      expect(parseTime(bad), isNull, reason: bad);
     }
   });
 
@@ -29,7 +30,7 @@ void main() {
 
   test('days are named as people say them', () {
     final now = DateTime(2026, 12, 29, 1);
-    String day(DateTime when) => dayText(when.millisecondsSinceEpoch, now);
+    String day(DateTime when) => relativeDay(dayOf(when.millisecondsSinceEpoch), now, inText: true);
     expect(day(DateTime(2026, 12, 29, 0, 30)), 'today');
     expect(day(DateTime(2026, 12, 28, 23, 50)), 'yesterday');
     expect(day(DateTime(2026, 12, 26)), 'Saturday');

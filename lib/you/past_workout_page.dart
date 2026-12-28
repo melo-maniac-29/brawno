@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/you/dates.dart';
-import 'package:fit_app/you/parts.dart';
-import 'package:fit_app/you/values.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,53 +30,51 @@ class PastWorkoutPage extends StatefulWidget {
   State<PastWorkoutPage> createState() => _PastWorkoutPageState();
 }
 
-class _PastWorkoutPageState extends State<PastWorkoutPage> with Reloads<PastWorkoutPage, Workout> {
-  @override
-  Future<Workout> fetch() => store.workout(id: widget.id);
+class _PastWorkoutPageState extends State<PastWorkoutPage> {
+  var _deleted = false;
 
   Future<void> _delete() async {
     final yes = await confirm(
       context,
       title: 'Delete this workout?',
       body: 'It cannot be brought back.',
-      yes: 'Delete',
-      no: 'Keep it',
+      action: 'Delete',
+      cancel: 'Keep it',
     );
     if (!yes || !mounted) return;
-    // Loading what was just deleted would only fail.
-    dataChanged.removeListener(reload);
-    try {
-      await store.deleteWorkout(id: widget.id);
-    } catch (error) {
-      dataChanged.addListener(reload);
-      if (mounted) showError(context, error);
-      return;
-    }
-    dataChanged.value++;
+    if (!await attempt(context, () => store.deleteWorkout(id: widget.id))) return;
+    _deleted = true;
     if (mounted) Navigator.pop(context);
+    dataChanged.value++;
   }
 
   @override
   Widget build(BuildContext context) {
-    final workout = data;
-    return SubPage(
-      top: TopBar(
-        left: TextAction('Back', () => Navigator.pop(context)),
-        right: workout == null
-            ? null
-            : TextAction(
-                'Edit',
-                () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
+    final back = TextAction('Back', () => Navigator.pop(context));
+    return Scaffold(
+      body: SafeArea(
+        child: Loader(
+          header: TopBar(left: back),
+          // A deleted workout is gone; do not look for it while leaving.
+          load: () => _deleted ? Completer<Workout>().future : store.workout(id: widget.id),
+          builder: (context, workout) => Column(
+            children: [
+              TopBar(
+                left: back,
+                right: TextAction(
+                  'Edit',
+                  () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
+                  end: true,
+                ),
               ),
-      ),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 20),
-        children: [
-          if (problem != null) ErrorNote(problem!, reload),
-          if (workout != null) ..._details(context, workout),
-        ],
+              Expanded(
+                child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -90,7 +91,13 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> with Reloads<PastWork
     final units = settings.value;
 
     String describe(WorkoutExercise e, WorkoutSet s) {
-      final text = setText(e.exercise.kind, s.values, pounds: units.pounds, miles: units.miles);
+      final text = setText(
+        e.exercise.kind,
+        s.values,
+        pounds: units.pounds,
+        miles: units.miles,
+        carry: isLoadedCarry(e.exercise),
+      );
       return switch (s.setType) {
         SetType.normal => text,
         SetType.warmUp => '$text (warm-up)',
@@ -101,23 +108,23 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> with Reloads<PastWork
 
     return [
       Say(
-        '${workout.name} $when. ${counted(sets, 'set')} in '
+        '${workout.name} $when. ${plural(sets, 'set')} in '
         '${minutesText(Duration(milliseconds: ended - workout.startedMs))}.',
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         child: Text('${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}', style: dim),
       ),
       ExerciseLine(ids.take(6).toList()),
-      if (workout.notes.isNotEmpty)
-        Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 14), child: Text(workout.notes)),
+      if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
       for (final e in workout.exercises)
         Ruled(
+          minHeight: 80,
           onTap: () => openExercise(context, e.exercise.id),
           child: Row(
-            spacing: 14,
+            spacing: 16,
             children: [
-              SizedBox(width: 62, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +140,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> with Reloads<PastWork
         ),
       Ruled(
         minHeight: 56,
-        child: Align(alignment: Alignment.centerRight, child: TextAction('Delete', _delete, danger: true)),
+        child: Align(alignment: Alignment.centerRight, child: TextAction('Delete', _delete, danger: true, end: true)),
       ),
     ];
   }

@@ -25,7 +25,8 @@ void main() {
     await tester.routine('Upper', [entry(bench), entry(row)]);
     await tester.routine('Legs', [entry('barbell-squat')]);
     await tester.load(tab);
-    expect(find.text('Upper\nis next'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Upper'), findsOneWidget);
     expect(find.textContaining('2 exercises'), findsOneWidget);
     expect(find.text('Start Upper'), findsOneWidget);
     expect(find.text('Legs'), findsOneWidget);
@@ -64,7 +65,7 @@ void main() {
     expect(find.text('Continue Upper'), findsOneWidget);
     expect(find.text('Start Upper'), findsNothing);
     expect(find.text('Empty workout'), findsNothing);
-    expect(find.text('Upper'), findsOneWidget); // still in the list
+    expect(find.text('Upper'), findsNWidgets(2)); // the giant name, and still in the list
   });
 
   testWidgets('nothing overflows with a long name and text at 200%', (tester) async {
