@@ -1,3 +1,4 @@
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -7,7 +8,6 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:material_ui/material_ui.dart';

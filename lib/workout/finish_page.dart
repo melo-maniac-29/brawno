@@ -1,11 +1,11 @@
+import 'package:fit_app/workout/amount.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/live_page.dart';
-import 'package:fit_app/workout/set_dock.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Names and saves the workout, or throws it away.
