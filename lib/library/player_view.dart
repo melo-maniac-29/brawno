@@ -1,0 +1,115 @@
+import 'package:fit_app/ui/theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+/// The Android 3D player. It draws on its own surface, so it needs hybrid composition.
+///
+/// The files of [exercise] must already be in [folder] (see ClipStore).
+class PlayerView extends StatefulWidget {
+  const PlayerView({
+    super.key,
+    required this.folder,
+    required this.exercise,
+    required this.dark,
+    required this.female,
+    this.mistake,
+    this.paused = false,
+    this.interactive = false,
+    this.onReady,
+    this.onError,
+  });
+
+  final String folder;
+  final String exercise;
+  final bool dark;
+  final bool female;
+
+  /// Id of the mistake to show, or null for good form.
+  final String? mistake;
+
+  /// Freezes the movement. It also freezes by itself while tickers are off or
+  /// another route or sheet covers this one; scrolled off screen is up to you.
+  final bool paused;
+
+  /// Whether dragging and pinching turn the model. When false, touches pass to
+  /// what is around, so a scrolling page scrolls.
+  final bool interactive;
+
+  final VoidCallback? onReady;
+  final ValueChanged<String>? onError;
+
+  @override
+  State<PlayerView> createState() => _PlayerViewState();
+}
+
+class _PlayerViewState extends State<PlayerView> {
+  MethodChannel? _channel;
+  var _paused = false;
+
+  @override
+  void didUpdateWidget(PlayerView old) {
+    super.didUpdateWidget(old);
+    if (old.mistake != widget.mistake) _sendMistake();
+  }
+
+  void _sendMistake() => _send('mistake', widget.mistake);
+
+  void _send(String method, Object? argument) {
+    // Ignored if the native view is not there yet; it is sent again when ready.
+    _channel?.invokeMethod<void>(method, argument).catchError((_) {}, test: (e) => e is MissingPluginException);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paused = widget.paused || !TickerMode.valuesOf(context).enabled || !(ModalRoute.isCurrentOf(context) ?? true);
+    if (paused != _paused) {
+      _paused = paused;
+      _send('paused', paused);
+    }
+    return IgnorePointer(ignoring: !widget.interactive, child: _view());
+  }
+
+  Widget _view() => PlatformViewLink(
+    // A new native view whenever one of these changes.
+    key: ValueKey((widget.folder, widget.exercise, widget.dark, widget.female)),
+    viewType: 'player',
+    surfaceFactory: (context, controller) => AndroidViewSurface(
+      controller: controller as AndroidViewController,
+      hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+      gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+    ),
+    onCreatePlatformView: (params) {
+      _channel = MethodChannel('player/${params.id}')
+        ..setMethodCallHandler((call) async {
+          if (!mounted) return;
+          if (call.method == 'ready') {
+            _sendMistake();
+            _send('paused', _paused);
+            widget.onReady?.call();
+          } else if (call.method == 'error') {
+            widget.onError?.call('${call.arguments}');
+          }
+        });
+      return PlatformViewsService.initExpensiveAndroidView(
+          id: params.id,
+          viewType: 'player',
+          layoutDirection: TextDirection.ltr,
+          creationParams: {
+            'folder': widget.folder,
+            'exercise': widget.exercise,
+            'mistake': widget.mistake,
+            'dark': widget.dark,
+            'female': widget.female,
+            'paused': _paused,
+            'background': (widget.dark ? AppColors.dark : AppColors.light).bg.toARGB32(),
+          },
+          creationParamsCodec: const StandardMessageCodec(),
+        )
+        ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
+        ..create();
+    },
+  );
+}
