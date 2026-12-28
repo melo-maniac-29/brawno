@@ -147,6 +147,24 @@ main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touc
 - If started from a routine, ask whether to update it only when exercises or sets were added, removed,
   permanently replaced or reordered. Lifting different weight or reps never asks and never changes the targets.
 
+## First time in the app (proposal, 2026-12-29)
+
+Three steps, no account, no paywall, and no personal questions. Every step can be skipped.
+
+1. **Welcome:** one moving 3D exercise, "Know what to lift next, and how", and Start training.
+2. **Two taps:** where you train (gym, dumbbells at home, no equipment) and how many days a week
+   (1 to 6). Or "I have my own routine", which opens the editor, or "Just start", an empty workout.
+3. **Your plan:** the ready routines with their exercises moving. Every one can be changed or left out.
+   "Use this plan" saves them as normal routines and lands on the Workout tab with the first one next.
+
+- kg or lb and km or miles come from the phone's region and are shown on step 2, one tap to change.
+- The first workout has no last time, so weights start blank with one line of help: pick a weight you
+  could lift two more times. Swap and Form are pointed out once, where they are, not in a tour.
+- Notification permission is asked at the first rest, with the reason, never at start.
+- Ready plans are plan files (`docs/plan-format.md`), the same format the marketplace uses. They work offline, and can be opened again from New routine.
+- A restore link joins the welcome screen when backup exists. Friends and shared routines are offered
+  later, where they are useful. Deleting every routine does not bring the welcome back.
+
 ## Rules
 
 - **Volume**: weight × reps over completed sets, excluding warm-ups.
@@ -187,27 +205,77 @@ main button per screen, low down. Hanken Grotesk, bundled, tabular numbers. Touc
 - Restore: loads our own JSON backup, all or nothing. It replaces everything on the phone, after a clear
   warning and an automatic safety copy of the current data.
 
-## Online features (after version one)
+## Online features (after version one) (approved by owner 2026-12-29)
 
-Principle: logging never needs an account or a network, and we run no server of our own.
+Replaces the earlier design: Firebase, plus a marketplace made of GitHub pull requests. That design
+broke with success: one person approved every plan by hand, every phone downloaded the whole list, a
+deleted plan stayed in git history, and the app was tied to one company's database.
 
-- **Sign-in:** Google, through Firebase Authentication. Asked for only when a feature needs it.
-- **Private data:** stays on the phone. Backup goes to the app folder in the user's own Google Drive
-  (`drive.appdata`). It is a copy of the JSON backup, not live sync between phones.
-- **Calendar:** optional and asked for separately, using only a calendar the app creates
-  (`calendar.app.created`). Confirm in Google's console whether that needs review.
-- **Shared data:** Cloud Firestore holds only profiles, friendships, live sessions, submissions,
-  reports and blocks. Security rules enforce who sees what. Privacy settings start at "Only me".
-- **Cost guard:** use Firebase's no-cost plan with no payment method: 50,000 reads and 20,000 writes a
-  day. At the limit online features pause and logging carries on. Never listen to whole collections.
-- **Marketplace:** a separate public GitHub repository with one JSON file per routine, no code and no
-  uploaded images. The app reads a generated index over HTTPS. Sharing in the app writes a submission;
-  a scheduled GitHub Action checks it and opens the pull request, so sharers need no GitHub account.
-  Direct pull requests also work. A person approves every one. Sharers agree to a stated licence.
-- **Together:** friends by invite link that both accept, profiles, and seeing each other's sets live.
-- **Safety, required by the stores:** report, block, removal of content, contact address, and deleting
-  the account and its data from inside the app.
-- An iPhone release with Google sign-in must also meet Apple's login rule (guideline 4.8).
+**Principle:** the phone is the main copy. Logging never needs an account, a network or our service.
+If the service is down or closed for good, only browsing, sharing and Together stop.
+
+```
+Phone (Rust core, SQLite)
+  |-- Google Drive app folder      private backup, straight from the phone, never through us
+  `-- our API, versioned (/v1)     one small Rust service on Cloudflare Workers
+        |-- D1 (SQLite)            accounts, plans, friends, reports
+        `-- Durable Object         one per live session, passes sets between friends
+```
+
+**Why one small service of our own**
+- The app knows only our API, on a web address we own. What is behind it can change without an app update.
+- The plan check is the same Rust code on the phone and in the service, so they cannot disagree. This
+  needs the check split from SQLite into its own crate, done when the service is built.
+- The service is in the public repo and standard SQL, so it can be moved or run by others.
+
+**Accounts**
+- Google sign-in, asked for only when publishing or using Together. Browsing needs no account.
+- Our own random account id, with the sign-in linked to it, so Apple sign-in can be added for iPhone.
+- We store a chosen name and the sign-in id. No email address, no workouts.
+- Drive (`drive.appdata`) and Calendar (`calendar.app.created`) are separate, optional permissions.
+
+**Marketplace**
+- **Plans are plan files** (`docs/plan-format.md`). A published version never changes; an edit is a new
+  version. Someone who added a plan keeps their own copy, may be told there is an update, and nothing
+  changes until they accept.
+- **Finding:** search and filters (place, days, muscles) run in the service and return pages of 20. The phone never
+  downloads the whole list. Order by how many people really train with it, not stars.
+  Counts are anonymous, sent only by people who agree.
+- **Sharing by link** works at once and is not listed anywhere.
+- **Listing publicly:** automatic checks, then a person reviews a new author's first plan. After that
+  the author publishes directly. Enough separate reports hide a plan until someone looks. Moderators are a role,
+  so trusted people can help the owner.
+- **Remix:** a changed copy credits the original.
+- **Own exercises:** a plan can carry the name, kind, muscles and borrowed 3D movement of exercises its
+  author made. Add this to format 1 before the first public release, or it costs a new format.
+- No uploaded pictures or video. Pictures come from the exercises.
+
+**Together**
+- Friends by invite link that both accept. Nothing is visible until then; privacy starts at "Only me".
+- A live session is one Durable Object with web sockets. It holds the sets while people train and is
+  removed afterwards. Each phone saves only its own workout, so a lost connection loses nothing.
+
+**Safety, required by the stores:** report, block, removal, contact address, and deleting the account
+and everything it published, for real, from inside the app. Limits per account and per address.
+
+**Cost** (checked 2026-12-29; check again before building)
+
+| | Free plan | $5 a month plan |
+|---|---|---|
+| Requests | 100,000 a day | 10 million a month, then $0.30 a million |
+| Database reads | 5 million rows a day | 25 billion a month |
+| Database writes | 100,000 rows a day | 50 million a month |
+| Database size | 5 GB in total | 5 GB, then $0.75 a GB a month |
+
+- On the free plan, going over gives errors until the next day, not a bill. The app shows online
+  features as resting and logging carries on.
+- At a guess of 10 requests for each person who goes online in a day, free covers about 10,000 a day.
+- Each free request may use 10 ms of processor time. Prove the Rust plan check fits, with a plan at
+  the size limit, before building the rest.
+
+**Order:** each step is useful alone.
+1. With the backup step: share a plan as a file through any chat app. No service, no account.
+2. Service with browsing and share links. 3. Sign-in, publishing and review. 4. Together.
 
 ## Release
 
@@ -217,7 +285,7 @@ Principle: logging never needs an account or a network, and we run no server of 
   Android's one-time "advanced flow" with a one-day wait. A free limited distribution account covers up
   to 50 devices. Beyond that, a full account costs $25 once. Re-check the rules before releasing.
 - Apple's $99 a year is only needed for an iPhone release and can wait indefinitely.
-- F-Droid bans Firebase, so keep all Google code behind one build flavour that can be left out, and
+- F-Droid bans closed Google libraries, so keep all Google code behind one build flavour that can be left out, and
   build the player from its pinned source.
 - Keep the signing key backed up outside the repo; losing it means users cannot update.
 - The public name and permanent app ID must be settled with the owner before the first public release.
@@ -241,7 +309,7 @@ Principle: logging never needs an account or a network, and we run no server of 
    the real-phone check noted as outstanding. If it fails, stop and return to the owner.
    Passed: `docs/research/2026-12-29-risk-test-results.md`.
 2. **Core app:** exercises, routines, live workout, finish, history. Usable in the gym after this.
-3. **Progress and data:** records, graphs, backup file, restore. First public APK.
+3. **Progress and data:** records, graphs, backup file, restore, sharing a plan as a file. First public APK.
 4. **Google sign-in and Drive backup**, then optional Calendar.
 5. **Marketplace.**
 6. **Together:** friends, profiles, live sessions.
