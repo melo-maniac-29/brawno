@@ -1,0 +1,143 @@
+import 'package:fit_app/app.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/workout/live_model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'live_support.dart';
+import 'support.dart';
+
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
+
+void main() {
+  useLiveModel();
+
+  setUp(() async {
+    await live.start(await upper());
+    await settle();
+    alert.log.clear();
+  });
+
+  test('two completes at once finish one set and start one rest', () async {
+    final id = live.benchSets[0].id;
+    final first = live.complete(id);
+    clock += 500;
+    await Future.wait([first, live.complete(id)]);
+    await settle();
+    expect(live.done, 1);
+    expect(live.workout!.rest!.endsAtMs, 1090500);
+    expect(alert.log, ['1090500 Dumbbell Bench Press, set 2']);
+  });
+
+  test('changes run in order and each sees the one before it', () async {
+    final id = live.benchSets[0].id;
+    await Future.wait([for (var i = 0; i < 3; i++) live.setValues(id, (v) => v.change(grams: v.weightGrams! + 2500))]);
+    expect(live.benchSets[0].values.weightGrams, 30000);
+  });
+
+  test('undo, skip, select and removing the set cancel the alert; +15 moves it', () async {
+    final id = live.benchSets[0].id;
+    for (final stop in [
+      () => live.undo(id),
+      live.skipRest,
+      () => live.select(live.benchSets[2].id),
+      () => live.removeSet(live.benchSets[0].id),
+    ]) {
+      await live.complete(live.benchSets[0].id);
+      await settle();
+      expect(alert.at, 1090000);
+      await live.changeRest(15);
+      await settle();
+      expect(alert.at, 1105000);
+      await stop();
+      await settle();
+      expect(alert.at, null);
+      expect(alert.log.last, 'cancel');
+      if (live.benchSets.length == 3 && live.benchSets[0].doneAtMs != null) await live.undo(live.benchSets[0].id);
+    }
+  });
+
+  test('−15 past the end stops the rest and its alert', () async {
+    await live.complete(live.benchSets[0].id);
+    for (var i = 0; i < 6; i++) {
+      await live.changeRest(-15);
+    }
+    await settle();
+    expect(live.restLeft, null);
+    expect(alert.at, null);
+  });
+
+  test('discarding and finishing cancel the alert and tell the lists', () async {
+    final before = dataChanged.value;
+    await live.complete(live.benchSets[0].id);
+    expect(await live.finish(name: 'Upper', notes: '', endedMs: 1060000, updateRoutine: false), true);
+    await settle();
+    expect(live.workout, null);
+    expect(alert.at, null);
+    expect(dataChanged.value, before + 1);
+
+    await live.start(null);
+    await live.addExercises([bench]);
+    await live.setValues(live.benchSets[0].id, (v) => v.change(reps: 8));
+    await live.complete(live.benchSets[0].id);
+    await settle();
+    expect(alert.at, isNotNull);
+    expect(await live.discard(), true);
+    await settle();
+    expect(alert.at, null);
+    expect(await store.activeWorkout(), null);
+  });
+
+  test('a second finish does nothing', () async {
+    await live.complete(live.benchSets[0].id);
+    Future<bool> save() => live.finish(name: 'Upper', notes: '', endedMs: 1060000, updateRoutine: false);
+    expect(await Future.wait([save(), save()]), [true, true]);
+    expect(live.error, null);
+    expect(await store.workouts(limit: 10), hasLength(1));
+  });
+
+  test('reopening mid-rest gives the same set, the time left and the alert', () async {
+    await live.complete(live.benchSets[0].id);
+    final current = live.workout!.currentSet;
+    await store.openStore(path: storePath);
+    live = newModel();
+    alert.at = null; // a force stop takes the alarm with it
+    clock += 30000;
+    await live.load();
+    await settle();
+    expect(live.workout!.currentSet, current);
+    expect(live.restLeft, const Duration(seconds: 60));
+    expect(alert.at, 1090000);
+  });
+
+  test('reopening after the rest ran out shows no timer and sets no alert', () async {
+    await live.complete(live.benchSets[0].id);
+    live = newModel();
+    alert.at = null;
+    clock += 200000;
+    await live.load();
+    await settle();
+    expect(live.restLeft, null);
+    expect(alert.at, null);
+  });
+
+  test('a refusal from the core is kept in plain words and changes nothing', () async {
+    final before = live.workout;
+    expect(await live.setValues(live.benchSets[0].id, (v) => v.change(reps: -1)), false);
+    expect(live.error, 'Numbers cannot be negative');
+    expect(live.workout, before);
+  });
+
+  test('a failing alert is reported and the timer still runs', () async {
+    live = LiveModel(alert: _BrokenAlert(), now: () => clock);
+    await live.load();
+    await live.complete(live.benchSets[0].id);
+    await settle();
+    expect(live.error, startsWith('The rest alert could not be set'));
+    expect(live.restLeft, const Duration(seconds: 90));
+  });
+}
+
+class _BrokenAlert extends FakeAlert {
+  @override
+  Future<void> schedule(int atMs, String body) async => throw StateError('no');
+}
