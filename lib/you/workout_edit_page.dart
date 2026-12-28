@@ -340,6 +340,15 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
       (v) => s.weight = v,
     );
     Widget reps() => field('reps', 'reps', s.reps, (v) => '$v', parseReps, (v) => s.reps = v);
+    final carry = isLoadedCarry(e.exercise);
+    Widget distance() => field(
+      'distance',
+      carry ? 'm' : (units.miles ? 'miles' : 'km'),
+      s.distance,
+      (v) => formatDistance(v, miles: units.miles, short: carry),
+      (t) => parseDistance(t, miles: units.miles, short: carry),
+      (v) => s.distance = v,
+    );
     Widget time() =>
         field('time', 'time', s.time, formatSeconds, parseTime, (v) => s.time = v, keyboard: TextInputType.datetime);
 
@@ -359,24 +368,17 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
               ),
             ),
           ),
-          ...switch (kind) {
-            Kind.weightReps => [weight(''), reps()],
-            Kind.bodyweightAdded => [weight('+'), reps()],
-            Kind.bodyweightAssisted => [weight('−'), reps()],
-            Kind.bodyweightReps => [reps()],
-            Kind.duration => [time()],
-            Kind.distanceDuration => [
-              field(
-                'distance',
-                units.miles ? 'miles' : 'km',
-                s.distance,
-                (v) => formatDistance(v, miles: units.miles),
-                (t) => parseDistance(t, miles: units.miles),
-                (v) => s.distance = v,
-              ),
-              time(),
-            ],
-          },
+          for (final of in fieldsFor(e.exercise))
+            switch (of) {
+              Field.weight => weight(switch (kind) {
+                Kind.bodyweightAdded => '+',
+                Kind.bodyweightAssisted => '−',
+                _ => '',
+              }),
+              Field.reps => reps(),
+              Field.duration => time(),
+              Field.distance => distance(),
+            },
           IconButton(
             tooltip: 'Remove set ${i + 1} of ${e.exercise.name}',
             onPressed: () => setState(() => e.sets.remove(s)),

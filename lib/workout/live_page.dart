@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/player_view.dart';
+import 'package:fit_app/library/model_view.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -380,7 +381,9 @@ class _CurrentExercise extends StatelessWidget {
         child: SizedBox(
           width: 176,
           height: 160,
-          child: _Figure(exercise, key: ValueKey(exercise.id), resting: live.restLeft != null),
+          child: hasClip(exercise.clipId)
+              ? ModelView(exercise.clipId!, key: ValueKey(exercise.id), paused: live.restLeft != null)
+              : ExerciseImage(pictureId(exercise), key: ValueKey(exercise.id), moving: live.restLeft == null),
         ),
       ),
     );
@@ -618,93 +621,6 @@ class _SetRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The current exercise in 3D. A still or loop stands in until the files are
-/// there, when offline, and when the phone asks for less motion.
-class _Figure extends StatefulWidget {
-  const _Figure(this.exercise, {super.key, required this.resting});
-  final Exercise exercise;
-  final bool resting;
-
-  @override
-  State<_Figure> createState() => _FigureState();
-}
-
-class _FigureState extends State<_Figure> {
-  ScrollPosition? _scroll;
-  var _onScreen = true;
-  var _asked = false;
-  var _downloaded = false;
-  var _ready = false;
-  var _failed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position != _scroll) {
-      _scroll?.removeListener(_check);
-      _scroll = position?..addListener(_check);
-    }
-    _download();
-  }
-
-  @override
-  void dispose() {
-    _scroll?.removeListener(_check);
-    super.dispose();
-  }
-
-  Future<void> _download() async {
-    final clip = widget.exercise.clipId;
-    if (_asked || clip == null || MediaQuery.disableAnimationsOf(context)) return;
-    _asked = true;
-    try {
-      await clips.ensure(clip, female: settings.value.femaleBody);
-      if (mounted) setState(() => _downloaded = true);
-    } catch (e) {
-      // Offline, usually. The picture stays and nothing is blocked.
-      debugPrint('3D files for $clip: $e');
-    }
-  }
-
-  void _check() {
-    if (!mounted) return;
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached) return;
-    final view = Scrollable.of(context).context.findRenderObject() as RenderBox;
-    final here = box.localToGlobal(Offset.zero) & box.size;
-    final onScreen = here.overlaps(view.localToGlobal(Offset.zero) & view.size);
-    if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final still = Align(
-      alignment: Alignment.bottomRight,
-      child: ExerciseImage(widget.exercise.id, moving: !_downloaded || _failed),
-    );
-    if (!_downloaded || _failed || MediaQuery.disableAnimationsOf(context)) return still;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        PlayerView(
-          folder: clips.folder.path,
-          exercise: widget.exercise.clipId!,
-          dark: Theme.of(context).brightness == Brightness.dark,
-          female: settings.value.femaleBody,
-          paused: widget.resting || !_onScreen,
-          onReady: () => setState(() => _ready = true),
-          onError: (message) {
-            debugPrint('3D player: $message');
-            setState(() => _failed = true);
-          },
-        ),
-        if (!_ready) ColoredBox(color: context.colors.bg, child: still),
-      ],
     );
   }
 }

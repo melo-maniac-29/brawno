@@ -177,7 +177,7 @@ class OnScreen extends StatefulWidget {
 }
 
 class _OnScreenState extends State<OnScreen> {
-  final _scrolls = <ScrollPosition>[];
+  final _scrolls = <ScrollableState>[];
   var _onScreen = true;
   var _checking = false;
 
@@ -187,7 +187,8 @@ class _OnScreenState extends State<OnScreen> {
     _unlisten();
     // Every scrollable above, for a sideways row inside a scrolling page.
     for (var above = Scrollable.maybeOf(context); above != null; above = Scrollable.maybeOf(above.context)) {
-      _scrolls.add(above.position..addListener(_check));
+      above.position.addListener(_check);
+      _scrolls.add(above);
     }
   }
 
@@ -199,7 +200,7 @@ class _OnScreenState extends State<OnScreen> {
 
   void _unlisten() {
     for (final scroll in _scrolls) {
-      scroll.removeListener(_check);
+      scroll.position.removeListener(_check);
     }
     _scrolls.clear();
   }
@@ -212,7 +213,16 @@ class _OnScreenState extends State<OnScreen> {
       _checking = false;
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox;
-      final onScreen = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context));
+      final here = box.localToGlobal(Offset.zero) & box.size;
+      bool shows(BuildContext view) {
+        final list = view.findRenderObject() as RenderBox;
+        return here.overlaps(list.localToGlobal(Offset.zero) & list.size);
+      }
+
+      // Scrolled out of its own list counts too, also when the list is not the whole screen.
+      final onScreen =
+          here.overlaps(Offset.zero & MediaQuery.sizeOf(context)) &&
+          _scrolls.every((scroll) => !scroll.mounted || shows(scroll.context));
       if (onScreen != _onScreen) setState(() => _onScreen = onScreen);
     });
   }

@@ -418,7 +418,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
         onChanged: (v) => _change(() => save(v)),
       ),
     );
-    final timed = kind == Kind.duration || kind == Kind.distanceDuration;
+    final fields = fieldsFor(entry.exercise);
+    final carry = isLoadedCarry(entry.exercise);
     return Padding(
       key: set.key,
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -441,7 +442,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 }, () => _setOptions(entry, set, name)),
               ),
             ),
-            if (kind != Kind.bodyweightReps && !timed)
+            if (fields.contains(Field.weight))
               field(
                 switch (kind) {
                   Kind.bodyweightAdded => 'added weight in ${weightUnit(pounds: s.pounds)}',
@@ -454,7 +455,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 (t) => parseWeight(t, pounds: s.pounds),
                 (v) => set.grams = v,
               ),
-            if (!timed) ...[
+            if (fields.contains(Field.reps)) ...[
               field(
                 'reps',
                 'reps',
@@ -474,16 +475,16 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 keyboard: TextInputType.number,
               ),
             ],
-            if (kind == Kind.distanceDuration)
+            if (fields.contains(Field.distance))
               field(
-                'distance in ${distanceUnit(miles: s.miles)}',
-                distanceUnit(miles: s.miles),
+                'distance in ${distanceUnit(miles: s.miles, short: carry)}',
+                distanceUnit(miles: s.miles, short: carry),
                 set.distance,
-                (v) => formatDistance(v, miles: s.miles),
-                (t) => parseDistance(t, miles: s.miles),
+                (v) => formatDistance(v, miles: s.miles, short: carry),
+                (t) => parseDistance(t, miles: s.miles, short: carry),
                 (v) => set.distance = v,
               ),
-            if (timed)
+            if (fields.contains(Field.duration))
               field(
                 'time',
                 'time',
