@@ -298,3 +298,40 @@ fn sets_of_a_finished_workout_are_not_live() {
     assert!(s.undo_set(w.exercises[0].sets[0].id).is_err());
     assert!(s.add_set(w.exercises[0].id).is_err());
 }
+
+#[test]
+fn swapping_back_restores_the_plan() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let before = s.start_workout(Some(r), 1).unwrap();
+    let id = before.exercises[0].id;
+    s.swap_exercise(id, "machine".into()).unwrap();
+    assert_eq!(s.swap_exercise(id, "press".into()).unwrap(), before);
+}
+
+#[test]
+fn swapping_back_after_a_set_joins_the_rows_again() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let w = s.start_workout(Some(r), 1).unwrap();
+    let done = s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    let w = s
+        .swap_exercise(w.exercises[0].id, "machine".into())
+        .unwrap();
+    let w = s.swap_exercise(w.exercises[1].id, "press".into()).unwrap();
+    assert_eq!(w, done);
+}
+
+#[test]
+fn swap_with_every_set_done_is_refused() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let w = s.start_workout(Some(r), 1).unwrap();
+    for set in &w.exercises[1].sets {
+        s.complete_set(set.id, 2).unwrap();
+    }
+    assert!(s
+        .swap_exercise(w.exercises[1].id, "machine".into())
+        .is_err());
+    assert_eq!(s.active_workout().unwrap().unwrap().exercises.len(), 2);
+}

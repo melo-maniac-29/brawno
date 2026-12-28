@@ -117,12 +117,14 @@ fn sets_before(state: &State, row: usize, exercise_id: &str) -> usize {
         .sum()
 }
 
-/// Fills a row's undone sets for the exercise it now has. The old weight never carries over,
-/// because it says nothing about the new exercise; planned reps, time and distance still do.
+/// Fills a row's undone sets for the exercise it now has. For a stand-in, the planned weight never
+/// carries over, because it says nothing about that exercise; planned reps, time and distance do.
+/// Back on the planned exercise, its targets apply again.
 fn refill(db: &Connection, state: &mut State, row: usize) -> Result<()> {
     let id = state.rows[row].exercise_id.clone();
     let last = history::last_time(db, &id)?;
     let before = sets_before(state, row, &id);
+    let as_planned = state.rows[row].planned_exercise_id == id;
     let planned = state.rows[row]
         .plan_index
         .and_then(|i| state.plan.as_ref()?.exercises.get(i));
@@ -134,6 +136,10 @@ fn refill(db: &Connection, state: &mut State, row: usize) -> Result<()> {
             .plan_set
             .and_then(|i| Some(planned?.sets.get(i)?.target.clone()))
             .unwrap_or_default();
+        if as_planned {
+            set.values = prefill(target, last.get(before + position));
+            continue;
+        }
         let mine = last.get(before + position).cloned().unwrap_or_default();
         set.values = Values {
             weight_grams: mine.weight_grams,
@@ -417,7 +423,11 @@ impl Store {
             if state.rows[r].exercise_id == exercise_id {
                 return Ok(());
             }
-            if state.rows[r].sets.iter().any(|s| s.done_at_ms.is_some()) {
+            let done = |s: &SetRow| s.done_at_ms.is_some();
+            if !state.rows[r].sets.is_empty() && state.rows[r].sets.iter().all(done) {
+                bail!("Every set here is done already. Add a set or another exercise");
+            }
+            if state.rows[r].sets.iter().any(done) {
                 let mut rest_of_it = state.rows[r].clone();
                 rest_of_it.id = state.new_id();
                 rest_of_it.sets.retain(|s| s.done_at_ms.is_none());
@@ -426,7 +436,16 @@ impl Store {
                 state.rows.insert(r, rest_of_it);
             }
             state.rows[r].exercise_id = exercise_id;
-            refill(db, state, r)
+            refill(db, state, r)?;
+            // Swapped back part-way: join the two halves again.
+            if r > 0
+                && state.rows[r - 1].slot == state.rows[r].slot
+                && state.rows[r - 1].exercise_id == state.rows[r].exercise_id
+            {
+                let half = state.rows.remove(r);
+                state.rows[r - 1].sets.extend(half.sets);
+            }
+            Ok(())
         })
     }
 }
