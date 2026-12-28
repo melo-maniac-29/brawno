@@ -1,3 +1,4 @@
+mod common;
 use fit_core::Store;
 use rusqlite::Connection;
 
@@ -68,4 +69,42 @@ fn failed_migration_leaves_old_version() {
         .unwrap();
     assert_eq!(v, 1);
     assert!(db.prepare("SELECT * FROM b").is_err());
+}
+
+#[test]
+fn everything_has_a_name_that_is_unique_everywhere_and_never_changes() {
+    let folder = tempfile::tempdir().unwrap();
+    let uids = |file: &str, table: &str| -> Vec<String> {
+        let db = rusqlite::Connection::open(folder.path().join(file)).unwrap();
+        let mut all = db
+            .prepare(&format!("SELECT uid FROM {table} ORDER BY rowid"))
+            .unwrap();
+        let found = all.query_map([], |r| r.get(0)).unwrap();
+        found.map(|uid| uid.unwrap()).collect()
+    };
+    let fill = |file: &str| -> Store {
+        let path = folder.path().join(file);
+        let mut s = Store::open(path.to_str().unwrap()).unwrap();
+        s.sync_catalog(common::CATALOG, common::KINDS).unwrap();
+        let routine = common::upper(&mut s);
+        s.start_workout(Some(routine), 1).unwrap();
+        common::finish_all(&mut s, 100);
+        s
+    };
+    let (mut one, _two) = (fill("one.db"), fill("two.db"));
+    for table in ["routines", "workouts"] {
+        // The same id on both phones, but not the same thing.
+        assert_ne!(uids("one.db", table), uids("two.db", table));
+    }
+    let before = (uids("one.db", "routines"), uids("one.db", "workouts"));
+    let mut routine = one.routines().unwrap().remove(0);
+    routine.name = "Changed".into();
+    one.save_routine(routine).unwrap();
+    let mut workout = one.workout(1).unwrap();
+    workout.notes = "Changed".into();
+    one.edit_workout(workout).unwrap();
+    assert_eq!(
+        before,
+        (uids("one.db", "routines"), uids("one.db", "workouts"))
+    );
 }

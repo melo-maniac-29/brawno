@@ -84,7 +84,7 @@ fn bad_plans_are_refused_with_a_reason() {
         ("\"count\":3", "\"count\":0", "sets"),
         ("\"count\":3", "\"count\":4000000000", "sets"),
         ("\"rest\":90", "\"rest\":-1", "rest"),
-        ("\"rest\":90", "\"rset\":90", "rset"),
+        ("\"rest\":90", "\"rset\":90", "rest"),
     ] {
         let changed = GOOD.replacen(from, to, 1);
         assert_ne!(changed, GOOD, "{from}");
@@ -93,6 +93,15 @@ fn bad_plans_are_refused_with_a_reason() {
     }
     assert!(refused("not json").contains("not valid"));
     assert!(refused(&" ".repeat(300_000)).contains("too large"));
+}
+
+#[test]
+fn a_new_extra_field_opens_in_the_app_but_not_for_publishing() {
+    let newer = GOOD.replacen("\"days\":2", "\"days\":2,\"level\":\"hard\"", 1);
+    assert_eq!(store().read_plan(&newer).unwrap().days, 2);
+    let said = store().check_plan(&newer).unwrap_err().to_string();
+    assert!(said.contains("level"), "{said}");
+    assert!(store().check_plan(GOOD).is_ok());
 }
 
 #[test]
@@ -106,7 +115,7 @@ fn every_shipped_plan_is_valid_and_every_choice_has_one() {
     for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
         let path = file.unwrap().path();
         let plan = s
-            .read_plan(&std::fs::read_to_string(&path).unwrap())
+            .check_plan(&std::fs::read_to_string(&path).unwrap())
             .unwrap_or_else(|e| panic!("{}: {e:#}", path.display()));
         for r in &plan.routines {
             assert!(r.exercises.len() >= 4, "{} {}", path.display(), r.name);

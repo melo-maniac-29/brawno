@@ -11,10 +11,11 @@ use crate::{
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
 fn sessions(db: &Connection, exercise_id: &str, limit: i64) -> Result<Vec<ExerciseSession>> {
     let mut workouts = db.prepare_cached(
-        "SELECT DISTINCT w.id, w.started_ms FROM workouts w
-         JOIN workout_exercises e ON e.workout_id = w.id
-         JOIN workout_sets s ON s.workout_exercise_id = e.id
-         WHERE e.exercise_id = ?1 AND w.ended_ms IS NOT NULL AND s.done_at_ms IS NOT NULL
+        // Walks back from the newest and stops at the limit, so years of history cost nothing.
+        "SELECT w.id, w.started_ms FROM workouts w
+         WHERE w.ended_ms IS NOT NULL AND EXISTS (
+             SELECT 1 FROM workout_exercises e JOIN workout_sets s ON s.workout_exercise_id = e.id
+             WHERE e.exercise_id = ?1 AND e.workout_id = w.id AND s.done_at_ms IS NOT NULL)
          ORDER BY w.started_ms DESC, w.id DESC LIMIT ?2",
     )?;
     let mut sets = db.prepare_cached(

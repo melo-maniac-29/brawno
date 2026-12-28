@@ -23,7 +23,6 @@ struct Header {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct PlanFile {
     #[serde(rename = "format")]
     _format: u32,
@@ -46,14 +45,12 @@ enum PlaceName {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct PlanRoutine {
     name: String,
     exercises: Vec<PlanExercise>,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct PlanExercise {
     id: String,
     #[serde(default)]
@@ -65,7 +62,6 @@ struct PlanExercise {
 
 /// One or more sets that are the same.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct PlanSets {
     #[serde(default = "one")]
     count: usize,
@@ -151,6 +147,19 @@ impl PlanSets {
 }
 
 impl Store {
+    /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
+    /// The app itself skips them, so that a newer plan with an extra field still opens in it.
+    pub fn check_plan(&self, json: &str) -> Result<Plan> {
+        let plan = self.read_plan(json)?;
+        let mut unknown = Vec::new();
+        let _: PlanFile =
+            serde_ignored::deserialize(&mut serde_json::Deserializer::from_str(json), |path| {
+                unknown.push(path.to_string())
+            })?;
+        ensure!(unknown.is_empty(), "Unknown fields: {}", unknown.join(", "));
+        Ok(plan)
+    }
+
     /// Checks a plan file and shows what it holds. Nothing is saved.
     pub fn read_plan(&self, json: &str) -> Result<Plan> {
         ensure!(json.len() <= MAX_BYTES, "This plan is too large");

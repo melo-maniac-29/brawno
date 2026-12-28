@@ -45,4 +45,8 @@ A plan is a set of routines to do in turn. The plans that come with the app, and
 
 A plan never holds weights, history or anything else about the person who made it.
 
-Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `rust/core/src/plans.rs` checks all of this, and unknown fields are refused so that a typo is noticed. `cargo test --manifest-path rust/core/Cargo.toml --test plans` checks every file in `assets/plans/`.
+Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `rust/core/src/plans.rs` checks all of this.
+
+**How it grows:** a new field that an older app can safely skip is simply added, and older apps ignore it. A change that would make an older app show the plan wrongly raises `format`. When a plan is published, unknown fields are refused, so typos are noticed.
+
+ `cargo test --manifest-path rust/core/Cargo.toml --test plans` checks every file in `assets/plans/`.

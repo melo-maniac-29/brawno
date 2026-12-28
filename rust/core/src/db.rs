@@ -6,9 +6,13 @@ use serde::{de::DeserializeOwned, Serialize};
 use crate::Result;
 
 /// Entry n takes the database from version n to n + 1. Never edit a released entry.
+///
+/// `id` counts up on this phone only. `uid` is the same thing's name everywhere, for backups, other
+/// phones and sharing; it never changes and is never reused.
 const MIGRATIONS: &[&str] = &["
 CREATE TABLE exercises (
     n INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
     id TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     kind TEXT NOT NULL,
@@ -21,11 +25,13 @@ CREATE TABLE exercises (
 );
 CREATE TABLE routines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
     position INTEGER NOT NULL,
     data TEXT NOT NULL
 );
 CREATE TABLE workouts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
     routine_id INTEGER,
     plan TEXT,
     name TEXT NOT NULL,
@@ -49,7 +55,7 @@ CREATE TABLE workout_exercises (
     alternatives TEXT NOT NULL
 );
 CREATE INDEX workout_exercises_by_workout ON workout_exercises (workout_id);
-CREATE INDEX workout_exercises_by_exercise ON workout_exercises (exercise_id);
+CREATE INDEX workout_exercises_by_exercise ON workout_exercises (exercise_id, workout_id);
 CREATE TABLE workout_sets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workout_exercise_id INTEGER NOT NULL REFERENCES workout_exercises (id) ON DELETE CASCADE,
