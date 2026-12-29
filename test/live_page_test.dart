@@ -401,7 +401,7 @@ void main() {
     await tester.open();
     await tester.hit(find.text('3').first);
     expect(find.text('Set 3 of 3'), findsOneWidget);
-    await tester.hit(find.text('Add set').first);
+    await tester.hit(find.widgetWithText(SlantButton, 'Set').first);
     expect(live.benchSets, hasLength(4));
     await tester.hit(find.byTooltip(RegExp('^More, ')).first);
     await tester.hit(find.text('Remove set 3'));
@@ -432,7 +432,7 @@ void main() {
     expect(live.workout!.exercises.single.exercise.id, pulldown);
   });
 
-  testWidgets('More explains Swap and How to do it with icons and available alternatives', (tester) async {
+  testWidgets('More explains Swap and Exercise details with icons and available alternatives', (tester) async {
     await tester.open(
       routine: () => saveRoutine([
         item(bench, [planned(grams: 22500, reps: 10)], alternatives: ['barbell-bench-press']),
@@ -441,7 +441,7 @@ void main() {
     await tester.hit(find.byTooltip(RegExp('^More, ')));
     expect(find.text('Swap, machine is busy'), findsOneWidget);
     expect(find.text('Barbell bench press'), findsOneWidget);
-    expect(find.text('3D and common mistakes'), findsOneWidget);
+    expect(find.text('3D, mistakes and your best'), findsOneWidget);
     for (final icon in [Icons.swap_horiz, Icons.play_arrow, Icons.delete_outline]) {
       expect(find.byIcon(icon), findsWidgets);
     }
@@ -737,22 +737,18 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the text buttons of the live workout carry their icons', (tester) async {
+  testWidgets('the buttons of the live workout carry their icons', (tester) async {
     await tester.open();
-    for (final (label, icon) in [
-      ('Add set', Icons.add),
-      ('Swap', Icons.swap_horiz),
-      ('How to do it', Icons.play_arrow),
-      ('Add exercise', Icons.add),
-    ]) {
-      await tester.scrollUntilVisible(find.text(label).first, 100, scrollable: find.byType(Scrollable).first);
-      final button = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton));
+    for (final (label, icon) in [('Set', Icons.add), ('Swap', Icons.swap_horiz), ('Add exercise', Icons.add)]) {
+      final button = find.widgetWithText(SlantButton, label);
+      await tester.scrollUntilVisible(button.first, 100, scrollable: find.byType(Scrollable).first);
       expect(
-        find.descendant(of: button, matching: find.byIcon(icon)),
+        find.descendant(of: button.first, matching: find.byIcon(icon)),
         findsOneWidget,
         reason: label,
       );
     }
+    expect(find.bySemanticsLabel('Add set, Lat pulldown'), findsOneWidget);
   });
 
   for (final scale in [1.0, 2.0]) {

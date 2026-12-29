@@ -32,6 +32,11 @@ class _LivePageState extends State<LivePage> {
   int? _shownSet;
   Size? _size;
   final _currentKey = GlobalKey();
+  final _demoKey = GlobalKey();
+
+  /// The one exercise showing how to do it, as its row and movement: a swap closes it.
+  (int, String)? _demo;
+  String? _mistake;
   final _scroll = ScrollController();
   final _ticks = <_Tick>{};
 
@@ -131,6 +136,33 @@ class _LivePageState extends State<LivePage> {
     return true;
   }
 
+  /// Opens how to do [row], closing any other, or closes it. [picture] stays
+  /// where it is on the screen, then the page moves only if the demo is cut off.
+  void _showDemo(WorkoutExercise row, BuildContext picture) {
+    final wanted = (row.id, row.exercise.id);
+    double top() => (picture.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
+    final was = top();
+    setState(() {
+      _demo = _demo == wanted ? null : wanted;
+      _mistake = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !picture.mounted || !_scroll.hasClients) return;
+      // One that closed further up has pulled the page along.
+      final moved = top() - was;
+      if (moved.abs() > 0.5) {
+        _scroll.jumpTo((_scroll.offset + moved).clamp(0, _scroll.position.maxScrollExtent));
+      }
+      final demo = _demoKey.currentContext;
+      if (demo == null) return;
+      // The top wins when it cannot all be seen.
+      Scrollable.ensureVisible(demo, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(demo, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
+  }
+
+  void _closeDemo() => setState(() => _demo = null);
+
   /// [at] is where the finger was, or null for a screen reader or a keyboard.
   Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
@@ -187,22 +219,31 @@ class _LivePageState extends State<LivePage> {
             builder: (context, size) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(workout, _model.elapsed, TextAction('Finish', _finish, end: true)),
+                _Header(workout, _model.elapsed, SlantButton('Finish', _finish)),
                 Expanded(
                   child: ListView.builder(
                     controller: _scroll,
                     itemCount: workout.exercises.length + 1,
                     itemBuilder: (context, i) {
                       if (i == workout.exercises.length) {
-                        return Ruled(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextAction('Add exercise', _addExercises, icon: Icons.add),
-                          ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          child: SlantButton('Add exercise', _addExercises, icon: Icons.add, wide: true),
                         );
                       }
                       final e = workout.exercises[i];
-                      return LiveExercise(e, currentKey: e.id == shown?.id ? _currentKey : null, toggle: _toggle);
+                      final open = _demo == (e.id, e.exercise.id);
+                      return LiveExercise(
+                        e,
+                        currentKey: e.id == shown?.id ? _currentKey : null,
+                        toggle: _toggle,
+                        open: open,
+                        mistake: open ? _mistake : null,
+                        demoKey: open ? _demoKey : null,
+                        onDemo: (picture) => _showDemo(e, picture),
+                        onMistake: (mistake) => setState(() => _mistake = mistake),
+                        onLeave: _closeDemo,
+                      );
                     },
                   ),
                 ),
@@ -228,7 +269,7 @@ class _LivePageState extends State<LivePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(workout, _model.elapsed, TextAction('Discard', _discardEmpty, end: true)),
+          _Header(workout, _model.elapsed, SlantButton('Discard', _discardEmpty)),
           Expanded(
             child: FillScroll(
               end: true,
@@ -344,43 +385,55 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final sets = workout.exercises.expand((e) => e.sets);
     final current = live.current;
-    final title = Text(workout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final small = text.bodySmall!.copyWith(color: context.colors.dim);
+    final minimize = IconButton(
+      tooltip: 'Minimize workout',
+      color: context.colors.ink,
+      onPressed: () => Navigator.maybePop(context),
+      icon: const Icon(Icons.keyboard_arrow_down),
+    );
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Minimize workout',
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.keyboard_arrow_down),
-              ),
-              Expanded(child: title),
-              const SizedBox(width: 8),
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: action),
-            ],
-          ),
+        Text(
+          workout.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.headlineSmall!.copyWith(fontSize: 24, height: 1.05),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Row(
-            spacing: 8,
-            children: [
-              Text(formatClock(elapsed), style: text.bodySmall),
-              Expanded(
-                child: Text(
-                  '${sets.where((s) => s.doneAtMs != null).length} of ${sets.length} sets',
-                  style: text.bodySmall,
-                ),
-              ),
-              if (current != null && !isBigText(context))
-                Text('Set ${current.$2 + 1} of ${current.$1.sets.length}', style: text.bodySmall),
-            ],
-          ),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 12,
+          children: [
+            Text(
+              '${formatClock(elapsed)}, ${sets.where((s) => s.doneAtMs != null).length} of ${sets.length} sets',
+              style: small,
+            ),
+            if (current != null && !isBigText(context))
+              Text('Set ${current.$2 + 1} of ${current.$1.sets.length}', style: small),
+          ],
         ),
       ],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      // Large words get the whole width, under the buttons.
+      child: isBigText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [minimize, action]),
+                Padding(padding: const EdgeInsets.only(left: 16), child: title),
+              ],
+            )
+          : Row(
+              children: [
+                minimize,
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                action,
+              ],
+            ),
     );
   }
 }

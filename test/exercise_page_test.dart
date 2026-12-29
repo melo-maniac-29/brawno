@@ -1,8 +1,10 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
+import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Theme;
 
@@ -74,10 +76,12 @@ void main() {
     await tester.show(const ExercisePage(bench));
     expect(fake.asked, contains('$bench female'));
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
-    // Under its own heading, so a mistake is never read as advice.
-    double top(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(top('Common mistakes, tap to see'), greaterThan(top('Good form')));
-    expect(top('Common mistakes, tap to see'), lessThan(top(mistake.label)));
+    // The same row of buttons as in the workout, good form first and chosen.
+    Offset at(String text) => tester.getTopLeft(find.text(text));
+    expect(at(mistake.label).dy, at('Good form').dy);
+    expect(at(mistake.label).dx, greaterThan(at('Good form').dx));
+    bool chosen(String text) => tester.widget<SlantButton>(find.widgetWithText(SlantButton, text)).chosen!;
+    expect((chosen('Good form'), chosen(mistake.label)), (true, false));
     await tester.hit(find.text(mistake.label));
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, mistake.id);
     await tester.hit(find.text('Good form'));
@@ -115,19 +119,66 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('past sets are one tap away', (tester) async {
+  /// Bench press done at [grams] for [reps] on [day] of October 2026.
+  Future<void> did(int day, int grams, int reps) async {
+    final at = DateTime(2026, 10, day, 18).millisecondsSinceEpoch;
+    await store.startWorkout(nowMs: at);
+    final workout = await store.addExercises(exerciseIds: [bench]);
+    final set = workout.exercises.single.sets.first;
+    await store.setValues(
+      setId: set.id,
+      values: Values(weightGrams: grams, reps: reps),
+    );
+    await store.completeSet(setId: set.id, nowMs: at);
+    await store.finishWorkout(name: 'Push', notes: '', endedMs: at + 1000, updateRoutine: false);
+  }
+
+  testWidgets('your best, the change and the graph, and the full history one tap away', (tester) async {
     await tester.core(() async {
-      var workout = await store.startWorkout(nowMs: 1000);
-      workout = await store.addExercises(exerciseIds: [bench]);
-      final set = workout.exercises.single.sets.first;
-      await store.setValues(setId: set.id, values: const Values(weightGrams: 22500, reps: 10));
-      await store.completeSet(setId: set.id, nowMs: 2000);
-      await store.finishWorkout(name: 'Push', notes: '', endedMs: 3000, updateRoutine: false);
+      await did(1, 22500, 10);
+      await did(8, 30000, 6);
+      await did(15, 27500, 8);
     });
+    await tester.show(ExercisePage(bench, now: () => DateTime(2026, 12, 29)));
+    expect(find.text('Your best'), findsOneWidget);
+    expect(find.text('30 kg'), findsOneWidget);
+    expect(find.text('Heaviest, 6 reps'), findsOneWidget);
+    expect(find.text('+5 kg'), findsOneWidget);
+    expect(find.text('Since October'), findsOneWidget);
+    expect(find.byType(LineGraph), findsOneWidget);
+    await tester.hit(find.text('Full history'));
+    await tester.scrollUntilVisible(find.text('27.5 kg × 8'), 100, scrollable: find.byType(Scrollable).last);
+  });
+
+  testWidgets('one workout has a best and nothing to compare', (tester) async {
+    await tester.core(() => did(1, 22500, 10));
     await tester.show(const ExercisePage(bench));
-    await tester.hit(find.text('Your history'));
-    await tester.scrollUntilVisible(find.text('Recent'), 100, scrollable: find.byType(Scrollable).last);
-    expect(find.text('22.5 kg × 10'), findsWidgets);
+    expect(find.text('22.5 kg'), findsOneWidget);
+    expect(find.textContaining('Since'), findsNothing);
+    expect(find.byType(LineGraph), findsNothing);
+    expect(find.text('Full history'), findsOneWidget);
+  });
+
+  testWidgets('an exercise never done says so in one line', (tester) async {
+    await tester.show(const ExercisePage(bench));
+    expect(find.text('You have not done this exercise yet.'), findsOneWidget);
+    expect(find.text('Full history'), findsNothing);
+    expect(find.byType(LineGraph), findsNothing);
+  });
+
+  testWidgets('your best fits 320 px at 200%', (tester) async {
+    await tester.core(() async {
+      await did(1, 142500, 10);
+      await did(8, 250000, 6);
+    });
+    await tester.show(const ExercisePage(bench), textScale: 2);
+    tester.view.physicalSize = const Size(320, 700);
+    await tester.answer();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Full history'));
+    await tester.pump();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
   testWidgets('an unknown exercise says so in plain words', (tester) async {

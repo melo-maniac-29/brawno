@@ -44,7 +44,7 @@ void main() {
     await tester.answer();
     expect(find.byType(ExercisePage), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding();
-    await tester.hit(find.text('Back'));
+    await tester.hit(find.byTooltip('Back'));
     expect(find.text('New'), findsOneWidget);
     expect(find.text('Plans'), findsOneWidget);
     expect(find.text('dumbbell bench press'), findsOneWidget);
