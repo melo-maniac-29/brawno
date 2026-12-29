@@ -312,13 +312,13 @@ class Segmented<T> extends StatelessWidget {
   final T chosen;
   final ValueChanged<T> onChoose;
 
-  /// How many to a row; all of them by default.
+  /// How many to a row; by default all, or one when large text has three or more.
   final int? columns;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final perRow = columns ?? options.length;
+    final perRow = columns ?? (isBigText(context) && options.length > 2 ? 1 : options.length);
     const sharp = BorderRadius.all(Radius.circular(3));
     Widget option(MapEntry<T, String> o) {
       final selected = o.key == chosen;

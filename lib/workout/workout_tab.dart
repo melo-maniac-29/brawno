@@ -232,7 +232,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
                     _GiantName(name),
                     const SizedBox(height: 8),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
+                      constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(160)),
                       child: Text(detail, style: text.bodyMedium!.copyWith(color: c.dim)),
                     ),
                   ],
@@ -282,7 +282,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
               ),
             ),
             if (!isBigText(context))
-              for (final id in pictures) SizedBox(width: 56, height: 88, child: ExerciseImage(id)),
+              for (final id in pictures) SizedBox(width: 64, height: 88, child: ExerciseImage(id)),
           ],
         ),
       ),

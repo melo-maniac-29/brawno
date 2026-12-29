@@ -86,6 +86,8 @@ class _ModelViewState extends State<ModelView> {
             onError: (_) => setState(() => _failed = 'The 3D could not be shown on this phone.'),
           ),
         if (!playing || !_ready) IgnorePointer(child: ExerciseImage(widget.clipId, moving: !widget.paused)),
+        // The figure fades into the page. Under the status, which must stay clear.
+        if (widget.interactive) const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
         if (widget.interactive && (_failed != null || !_downloaded))
           Align(alignment: Alignment.bottomCenter, child: _status(context)),
       ],
@@ -123,6 +125,26 @@ class _ModelViewState extends State<ModelView> {
                     if (!MediaQuery.disableAnimationsOf(context)) const LinearProgressIndicator(),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Fade extends StatelessWidget {
+  const _Fade();
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = context.colors.bg;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [bg.withValues(alpha: 0), bg],
+          ),
         ),
       ),
     );

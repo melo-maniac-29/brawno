@@ -61,6 +61,10 @@ void main() {
     await tester.show(const ExercisePage(bench));
     expect(fake.asked, contains('$bench female'));
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
+    // Under its own heading, so a mistake is never read as advice.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Common mistakes, tap to see'), greaterThan(top('Good form')));
+    expect(top('Common mistakes, tap to see'), lessThan(top(mistake.label)));
     await tester.hit(find.text(mistake.label));
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, mistake.id);
     await tester.hit(find.text('Good form'));
