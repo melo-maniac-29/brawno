@@ -293,7 +293,9 @@ fn settings_have_defaults_and_are_kept() {
             rest_s: 90,
             keep_awake: true,
             female_body: false,
-            welcomed: false
+            welcomed: false,
+            pointed_out: false,
+            no_alerts: false
         }
     );
     let new = Settings {

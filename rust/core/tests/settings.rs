@@ -11,8 +11,10 @@ fn fields_added_later_start_at_their_defaults() {
         .unwrap()
         .execute(
             "INSERT INTO settings (id, data) VALUES (1, ?1)",
-            [r#"{"theme":"Dark","pounds":true,"miles":false,"rest_s":60,"keep_awake":true,
-                 "female_body":false,"welcomed":true}"#],
+            [
+                r#"{"theme":"Dark","pounds":true,"miles":false,"rest_s":60,"keep_awake":true,
+                 "female_body":false,"welcomed":true}"#,
+            ],
         )
         .unwrap();
 
