@@ -1,0 +1,11 @@
+# The actions are pinned to commits, so something must say when they get old. Libraries are updated by hand:
+# several are pinned to each other, and each one changes the licence page.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
