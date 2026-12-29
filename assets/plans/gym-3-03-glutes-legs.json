@@ -1,13 +1,13 @@
 {
  "format": 1,
  "title": "Glutes and legs, 3 days",
- "about": "Two days put glutes and legs first, and the middle day trains the whole upper body. For people who already know the basic lifts. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "about": "Two days are mostly glutes and legs. The middle day is all upper body. For people who know the basic lifts. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 3,
  "routines": [
   {
-   "name": "Glutes, hamstrings and back",
+   "name": "Glutes, legs and back",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -234,7 +234,7 @@
    ]
   },
   {
-   "name": "Whole upper body",
+   "name": "Upper body",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -476,7 +476,7 @@
    ]
   },
   {
-   "name": "Squats, glutes and chest",
+   "name": "Legs, glutes and chest",
    "exercises": [
     {
      "id": "treadmill-walk",

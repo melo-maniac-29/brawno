@@ -547,6 +547,18 @@ fn shipped_store() -> Store {
     s
 }
 
+/// The first word of gym talk in a title or a session's name, which say body parts instead.
+fn jargon(name: &str) -> Option<String> {
+    const JARGON: &[&str] = &[
+        "circuit", "compound", "hinge", "incline", "lower", "mobility", "pull", "push", "split",
+        "superset",
+    ];
+    let name = name.to_lowercase().replace("upper body", "");
+    name.split(|c: char| !c.is_alphabetic())
+        .find(|w| JARGON.contains(w) || *w == "upper")
+        .map(String::from)
+}
+
 struct Shipped {
     file: String,
     plan: Plan,
@@ -585,6 +597,7 @@ fn every_shipped_plan_is_complete_balanced_and_distinct() {
         let written = fit_plan::read(&json, |id| Some(s.exercise(id).ok()?.kind.is_timed()))
             .unwrap_or_else(|e| panic!("{file}: {e:#}"));
         assert!(titles.insert(plan.title.clone()), "{file}: title twice");
+        assert_eq!(jargon(&plan.title), None, "{file}: {}", plan.title);
         assert!(!written.about.is_empty(), "{file}: say who it is for");
         let about = written.about.to_lowercase();
         assert_eq!(faults(&s, &file, &plan, &about), [""; 0], "{file}");
@@ -593,7 +606,10 @@ fn every_shipped_plan_is_complete_balanced_and_distinct() {
             let name = &r.name;
             let shown = format!("{file}, {name}");
             assert!(names.insert(name), "{shown}: twice");
-            let lettered = name.split_whitespace().any(|w| w.len() == 1 && w != "a");
+            assert_eq!(jargon(name), None, "{shown}");
+            let lettered = name
+                .split_whitespace()
+                .any(|w| w.len() == 1 && w.chars().all(char::is_alphabetic) && w != "a");
             assert!(!lettered, "{shown}");
             assert!(
                 in_file.exercises.is_sorted_by_key(|e| e.part),
@@ -819,6 +835,25 @@ fn a_broken_plan_is_caught() {
         let plan = s.read_plan(&value.to_string()).unwrap();
         let found = faults(&s, file, &plan, &about);
         assert!(found.iter().any(|f| f.contains(said)), "{said}: {found:?}");
+    }
+}
+
+#[test]
+fn gym_talk_is_found_in_a_name() {
+    for name in [
+        "Push, bench first",
+        "Upper and lower, 4 days",
+        "Hinge, row and shoulders",
+        "Five day split",
+    ] {
+        assert!(jargon(name).is_some(), "{name}");
+    }
+    for name in [
+        "Upper body 1",
+        "Chest, shoulders and triceps",
+        "Full body 2",
+    ] {
+        assert_eq!(jargon(name), None, "{name}");
     }
 }
 

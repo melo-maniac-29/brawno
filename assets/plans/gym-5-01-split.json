@@ -1,7 +1,7 @@
 {
  "format": 1,
- "title": "Five day split",
- "about": "For people who already lift: upper body, legs, then push, pull and legs, one focus each day. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "title": "Build muscle, 5 days",
+ "about": "For people who already lift. Each day has its own body parts. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 5,
@@ -249,7 +249,7 @@
    ]
   },
   {
-   "name": "Legs and glutes",
+   "name": "Legs and glutes 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -477,7 +477,7 @@
    ]
   },
   {
-   "name": "Push, bench first",
+   "name": "Chest, shoulders and triceps",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -654,7 +654,7 @@
    ]
   },
   {
-   "name": "Pull, row first",
+   "name": "Back and biceps",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -816,7 +816,7 @@
    ]
   },
   {
-   "name": "Legs, squat first",
+   "name": "Legs and glutes 2",
    "exercises": [
     {
      "id": "treadmill-walk",

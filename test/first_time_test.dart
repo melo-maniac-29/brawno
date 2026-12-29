@@ -16,7 +16,7 @@ import 'live_support.dart';
 import 'support.dart';
 
 /// The workouts of the week for those new to the gym.
-const _start = ['Leg press, press and pulldown', 'Hinge, row and shoulders', 'Squat, incline and chest-supported row'];
+const _start = ['Full body 1', 'Full body 2', 'Full body 3'];
 
 extension on WidgetTester {
   Future<T> ask<T>(Future<T> Function() call) async => (await runAsync(call)) as T;
@@ -70,7 +70,7 @@ extension on WidgetTester {
   Future<void> toPlan() async {
     await toSetup();
     await toChoices();
-    await openPlan('Gym start, 3 days');
+    await openPlan('New to the gym, 3 days');
   }
 
   /// The routine names on the plan's page, scrolling to each.
@@ -242,7 +242,7 @@ void main() {
     await tester.openApp();
     await tester.toSetup();
     await tester.toChoices();
-    expect(find.text('Gym start, 3 days'), findsOneWidget);
+    expect(find.text('New to the gym, 3 days'), findsOneWidget);
     expect(find.text('3 days a week, by Brawno'), findsWidgets);
     expect(await tester.names(), isEmpty);
 
@@ -276,7 +276,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.toChoices();
       expect(tester.takeException(), isNull);
-      await tester.openPlan('Gym start, 3 days');
+      await tester.openPlan('New to the gym, 3 days');
       expect(tester.takeException(), isNull);
       await tester.hit(find.text('Use this week'));
       await tester.until(find.byType(TabNav));

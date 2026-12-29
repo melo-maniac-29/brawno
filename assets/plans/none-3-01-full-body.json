@@ -1,13 +1,13 @@
 {
  "format": 1,
  "title": "No equipment, 3 days",
- "about": "Three different full body days. In the first weeks do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower slowly for 3 seconds and pause at the bottom. Stop each set when you could still do 2 or 3 good reps. Have a backpack? Fill it with books, bend forward with a flat back and pull it to your stomach, 3 sets of 10 to 15. Missed a day? Just do the next one.",
+ "about": "Three different full body days. For the first weeks, do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower for 3 seconds and pause at the bottom. Stop each set while you could still do 2 or 3 more. Have a backpack? Fill it with books, bend forward with a flat back and pull it to your stomach, 3 sets of 10 to 15. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "none",
  "days": 3,
  "routines": [
   {
-   "name": "Squat, push-up and bridge",
+   "name": "Full body 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -205,7 +205,7 @@
    ]
   },
   {
-   "name": "Lunges, shoulders and one leg hinge",
+   "name": "Full body 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -287,7 +287,7 @@
     },
     {
      "id": "pike-push-up",
-     "notes": "Hips high, head towards the floor. Too hard? Use the swap.",
+     "notes": "Hips high, head towards the floor. Too hard? Tap Swap for an easier move.",
      "swaps": [
       "bodyweight-knee-push-ups"
      ],
@@ -349,7 +349,7 @@
     },
     {
      "id": "bird-dog",
-     "notes": "Each side. Pause when stretched out.",
+     "notes": "Each side. Pause with your arm and leg straight.",
      "sets": [
       {
        "count": 2,
@@ -419,7 +419,7 @@
    ]
   },
   {
-   "name": "Side lunges, wide push-up and core",
+   "name": "Full body 3",
    "exercises": [
     {
      "id": "marching-on-the-spot",

@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Push, pull, legs, 6 days",
- "about": "For people who already lift, with about a year behind them. One focus each day, each muscle twice a week. Sleep and eat well. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "title": "Build muscle, 6 days",
+ "about": "For people who have lifted for about a year. Each day has its own body parts, and you train each one twice a week. Also called push, pull, legs. Sleep and eat well. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 6,
  "routines": [
   {
-   "name": "Push, bench first",
+   "name": "Chest, shoulders and triceps 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -171,7 +171,7 @@
    ]
   },
   {
-   "name": "Pull, row first",
+   "name": "Back and biceps 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -327,7 +327,7 @@
    ]
   },
   {
-   "name": "Legs, squat first",
+   "name": "Legs and glutes 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -514,7 +514,7 @@
    ]
   },
   {
-   "name": "Push, incline first",
+   "name": "Chest, shoulders and triceps 2",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -665,7 +665,7 @@
    ]
   },
   {
-   "name": "Pull, pull-up first",
+   "name": "Back and biceps 2",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -817,7 +817,7 @@
    ]
   },
   {
-   "name": "Legs and glutes, hinge first",
+   "name": "Legs and glutes 2",
    "exercises": [
     {
      "id": "treadmill-walk",

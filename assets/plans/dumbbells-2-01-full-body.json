@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Dumbbells, 2 days",
- "about": "Two full body days with two dumbbells. In the first weeks do 2 sets. No bench needed. Stop each set when you could still do 2 or 3 good reps. Weights too light? Do more reps, up to 25. Then do one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
+ "title": "At home with dumbbells, 2 days",
+ "about": "Two full body days with two dumbbells. For the first weeks, do 2 sets. No bench needed. Stop each set while you could still do 2 or 3 more. Weights too light? Do more reps, up to 25. Or use one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "dumbbells",
  "days": 2,
  "routines": [
   {
-   "name": "Squat, row and press",
+   "name": "Full body 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -202,7 +202,7 @@
    ]
   },
   {
-   "name": "Hinge, press and split squat",
+   "name": "Full body 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",

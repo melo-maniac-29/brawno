@@ -1,7 +1,7 @@
 {
  "format": 1,
- "title": "Dumbbells, 4 days and an easy day",
- "about": "Four lifting days and one easy day in the middle of the week to move and breathe. Dumbbells train rows well, but there is nothing to pull down from above. No bench needed. Stop each set when you could still do 2 or 3 good reps. Weights too light? Do more reps, up to 25. Then do one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
+ "title": "At home with dumbbells, 5 days",
+ "about": "Four days with weights and one easy day in the middle of the week. You can row with dumbbells, but there is nothing to pull down from above. No bench needed. Stop each set while you could still do 2 or 3 more. Weights too light? Do more reps, up to 25. Or use one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "dumbbells",
  "days": 5,
@@ -16,7 +16,7 @@
  ],
  "routines": [
   {
-   "name": "Upper body, floor press first",
+   "name": "Upper body 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -212,7 +212,7 @@
    ]
   },
   {
-   "name": "Legs, squat first",
+   "name": "Legs and glutes 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -389,7 +389,7 @@
    ]
   },
   {
-   "name": "Easy cardio and mobility",
+   "name": "Easy day",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -449,7 +449,7 @@
     },
     {
      "id": "shadow-boxing",
-     "notes": "Brisk, not all out. Or walk fast for 20 minutes instead.",
+     "notes": "Fairly fast, but not as hard as you can. Or walk fast for 20 minutes instead.",
      "sets": [
       {
        "count": 5,
@@ -545,7 +545,7 @@
    ]
   },
   {
-   "name": "Upper body, shoulders first",
+   "name": "Upper body 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -744,7 +744,7 @@
    ]
   },
   {
-   "name": "Legs and glutes, hinge first",
+   "name": "Legs and glutes 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",

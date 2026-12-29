@@ -280,21 +280,21 @@ void main() {
     // What the first start can ask: where, and 2 to 6 days. Where a place has no week that long, the
     // nearest is offered; the gentlest comes first, so a new person can take the first.
     for (final (place, days, offered) in [
-      (core.Place.gym, 2, ['Gym start, 2 days', 'Full body, 2 days']),
-      (core.Place.gym, 3, ['Gym start, 3 days', 'Full body, 3 days', 'Glutes and legs, 3 days']),
-      (core.Place.gym, 4, ['Gym start, 4 days', 'Upper and lower, 4 days']),
-      (core.Place.gym, 5, ['Five day split']),
-      (core.Place.gym, 6, ['Push, pull, legs, 6 days']),
-      (core.Place.dumbbells, 2, ['Dumbbells, 2 days']),
-      (core.Place.dumbbells, 3, ['Dumbbells, 3 days']),
-      (core.Place.dumbbells, 4, ['Dumbbells, upper and lower']),
-      (core.Place.dumbbells, 5, ['Dumbbells, 4 days and an easy day']),
-      (core.Place.dumbbells, 6, ['Dumbbells, 4 days and an easy day']),
+      (core.Place.gym, 2, ['New to the gym, 2 days', 'Build muscle, 2 days']),
+      (core.Place.gym, 3, ['New to the gym, 3 days', 'Build muscle, 3 days', 'Glutes and legs, 3 days']),
+      (core.Place.gym, 4, ['New to the gym, 4 days', 'Build muscle, 4 days']),
+      (core.Place.gym, 5, ['Build muscle, 5 days']),
+      (core.Place.gym, 6, ['Build muscle, 6 days']),
+      (core.Place.dumbbells, 2, ['At home with dumbbells, 2 days']),
+      (core.Place.dumbbells, 3, ['At home with dumbbells, 3 days']),
+      (core.Place.dumbbells, 4, ['At home with dumbbells, 4 days']),
+      (core.Place.dumbbells, 5, ['At home with dumbbells, 5 days']),
+      (core.Place.dumbbells, 6, ['At home with dumbbells, 5 days']),
       (core.Place.none, 2, ['No equipment, 2 days']),
-      (core.Place.none, 3, ['No equipment, 3 days', 'Steady start, 3 days']),
-      (core.Place.none, 4, ['No equipment, 3 days and an easy day']),
-      (core.Place.none, 5, ['No equipment, 3 days and an easy day']),
-      (core.Place.none, 6, ['No equipment, 3 days and an easy day']),
+      (core.Place.none, 3, ['No equipment, 3 days', 'Gentle start, 3 days']),
+      (core.Place.none, 4, ['No equipment, 4 days']),
+      (core.Place.none, 5, ['No equipment, 4 days']),
+      (core.Place.none, 6, ['No equipment, 4 days']),
     ]) {
       final found = await all(planFilter(place: place, near: days));
       expect(found.map((p) => p.title), offered, reason: '$place $days');
@@ -339,7 +339,7 @@ void main() {
     for (final (title, words, estimate) in said) {
       expect(estimate, words, reason: title);
     }
-    expect((singles.first.place, singles.first.title), (core.Place.gym, 'Full body, 45 min'));
+    expect((singles.first.place, singles.first.title), (core.Place.gym, 'Gym once a week, 45 min'));
     for (final place in core.Place.values) {
       expect(singles.where((p) => p.place == place), isNotEmpty, reason: '$place');
     }
@@ -483,8 +483,8 @@ void main() {
     expect(find.text('By Brawno'), findsOneWidget);
     expect(find.text('No equipment, 2 days a week'), findsOneWidget);
     expect(find.text('Pike push-up'), findsNothing);
-    await tester.reach(find.text('Lunge, shoulders and hinge'));
-    await tester.hit(find.text('Lunge, shoulders and hinge'));
+    await tester.reach(find.text('Full body 2'));
+    await tester.hit(find.text('Full body 2'));
     await tester.reach(find.text('Pike push-up'));
     expect(find.text('3 sets of 5 to 12'), findsWidgets);
     expect(await tester.names(), isEmpty);
@@ -492,7 +492,7 @@ void main() {
     // No week yet, so there is nothing to compare with.
     await tester.hit(find.text('Use this week'));
     await tester.until(find.text('Edit week'));
-    expect(await tester.names(), ['Squat, push-up and bridge', 'Lunge, shoulders and hinge']);
+    expect(await tester.names(), ['Full body 1', 'Full body 2']);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(homeTab.value, HomeTab.today.index);
   });
@@ -536,13 +536,13 @@ void main() {
     await tester.openApp();
     await tester.toPlans();
     await tester.hit(find.text('One day'));
-    await tester.until(find.text('Full body, 45 min'));
+    await tester.until(find.text('Gym once a week, 45 min'));
     // The name says how long; the line under it does not say it again.
     for (final row in tester.widgetList<DayRow>(find.byType(DayRow))) {
       expect(row.name, endsWith(' min'));
       expect(row.under, isNot(contains(' min')));
     }
-    await tester.hit(find.text('Full body, 45 min'));
+    await tester.hit(find.text('Gym once a week, 45 min'));
     await tester.until(find.text('Start now'));
     expect(find.textContaining(', about '), findsNothing);
     await tester.reach(find.text('Barbell bench press'));
@@ -560,8 +560,8 @@ void main() {
     expect(find.byType(PlanPage), findsNothing);
 
     await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
-    await tester.until(find.text('Full body, 45 min'));
-    await tester.hit(find.text('Full body, 45 min'));
+    await tester.until(find.text('Gym once a week, 45 min'));
+    await tester.hit(find.text('Gym once a week, 45 min'));
     await tester.until(find.text('Start now'));
     await tester.hit(find.text('Start now'));
     await tester.until(find.byType(LivePage));
@@ -755,7 +755,7 @@ void main() {
       await tester.hit(find.text('One day'));
       await tester.until(find.byType(DayRow));
       await check();
-      await tester.hit(find.byType(DayRow).first);
+      await tester.hit(find.descendant(of: find.byType(DayRow).first, matching: find.byType(Text)).first);
       await tester.until(find.text('Start now'));
       await check();
       await tester.hit(find.byType(BackArrow));
@@ -777,12 +777,12 @@ void main() {
       (core.Place.gym, 2, null),
       (core.Place.gym, 3, null),
       (core.Place.gym, 4, null),
-      (core.Place.gym, 5, 'Gym start, 4 days'),
-      (core.Place.gym, 6, 'Gym start, 4 days'),
+      (core.Place.gym, 5, 'New to the gym, 4 days'),
+      (core.Place.gym, 6, 'New to the gym, 4 days'),
       (core.Place.dumbbells, 4, null),
-      (core.Place.none, 2, 'Steady start, 3 days'),
+      (core.Place.none, 2, 'Gentle start, 3 days'),
       (core.Place.none, 3, null),
-      (core.Place.none, 6, 'Steady start, 3 days'),
+      (core.Place.none, 6, 'Gentle start, 3 days'),
     ]) {
       final found = await tester.ask(() => gentlerWeek(place, days));
       expect(found?.title, title, reason: '$place $days');
@@ -827,8 +827,8 @@ void main() {
     await tester.openApp();
     await tester.toPlans();
     await tester.hit(find.text('One day'));
-    await tester.until(find.text('Full body, 45 min'));
-    await tester.hit(find.text('Full body, 45 min'));
+    await tester.until(find.text('Gym once a week, 45 min'));
+    await tester.hit(find.text('Gym once a week, 45 min'));
     await tester.until(find.text('Start now'));
     await tester.hit(find.text('Put on a day'));
     await tester.hit(find.text('Saturday'));

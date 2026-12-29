@@ -1,7 +1,7 @@
 {
  "format": 1,
- "title": "Gym start, 4 days",
- "about": "For your first months in a gym. Machines come first because they are easy to learn. In weeks 1 and 2 do 1 or 2 easy sets. After that, stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Three days are lifting. The fourth is easy: a ride or a walk, core and gentle moves. Missed a day? Just do the next one.",
+ "title": "New to the gym, 4 days",
+ "about": "For your first months in a gym. Machines come first, because they are easy to learn. For the first 2 weeks, do 1 or 2 easy sets. After that, stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Three days are lifting. The fourth is easy: a ride or a walk, then some gentle moves. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 4,
@@ -16,7 +16,7 @@
  ],
  "routines": [
   {
-   "name": "Leg press, press and pulldown",
+   "name": "Full body 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -241,7 +241,7 @@
    ]
   },
   {
-   "name": "Easy cardio and core",
+   "name": "Easy day",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -373,7 +373,7 @@
    ]
   },
   {
-   "name": "Hinge, row and shoulders",
+   "name": "Full body 2",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -599,7 +599,7 @@
    ]
   },
   {
-   "name": "Squat, incline and chest-supported row",
+   "name": "Full body 3",
    "exercises": [
     {
      "id": "treadmill-walk",

@@ -64,8 +64,12 @@ void main() {
     await tester.hit(find.text('Wed'));
     await tester.hit(find.text('Put a workout here'));
     await tester.until(find.text('One-day workouts'));
-    await tester.scrollUntilVisible(find.text('Full body, 45 min'), 200, scrollable: find.byType(Scrollable).last);
-    await tester.hit(find.text('Full body, 45 min'));
+    await tester.scrollUntilVisible(
+      find.text('Gym once a week, 45 min'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.hit(find.text('Gym once a week, 45 min'));
     final added = (await tester.core(store.routines)).last;
     expect(added.name, 'Full body');
     expect((await tester.activeWeek()).days[2], added.id);

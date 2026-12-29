@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Upper and lower, 4 days",
- "about": "For people who already lift. Two days for the upper body and two for legs and glutes. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "title": "Build muscle, 4 days",
+ "about": "For people who already lift and can come 4 days. Two days for the upper body, two for legs and glutes. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 4,
  "routines": [
   {
-   "name": "Upper body, bench first",
+   "name": "Upper body 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -229,7 +229,7 @@
    ]
   },
   {
-   "name": "Legs, squat first",
+   "name": "Legs and glutes 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -445,7 +445,7 @@
    ]
   },
   {
-   "name": "Upper body, pull first",
+   "name": "Upper body 2",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -662,7 +662,7 @@
    ]
   },
   {
-   "name": "Legs, hip thrust first",
+   "name": "Legs and glutes 2",
    "exercises": [
     {
      "id": "treadmill-walk",

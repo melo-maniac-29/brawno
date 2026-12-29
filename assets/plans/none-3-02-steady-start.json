@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Steady start, 3 days",
- "about": "For older people, or anyone unsure or out of shape. Gentle strength and balance, using a chair, a wall and a kitchen counter. In weeks 1 and 2 do 1 set. Stop each set when you could do 3 more. Hard to get down to the floor? Skip those moves. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
+ "title": "Gentle start, 3 days",
+ "about": "For older people, or if you are unsure or out of shape. Gentle strength and balance with a chair, a wall and a kitchen counter. For the first 2 weeks, do 1 set. Stop each set while you could still do 3 more. Hard to get down to the floor? Skip those moves. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
  "author": "Brawno",
  "place": "none",
  "days": 3,
  "routines": [
   {
-   "name": "Stand up, wall push and balance",
+   "name": "Strength and balance 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -167,7 +167,7 @@
    ]
   },
   {
-   "name": "Hinge, stand up and balance",
+   "name": "Strength and balance 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -325,7 +325,7 @@
    ]
   },
   {
-   "name": "Stand up, bridge and balance",
+   "name": "Strength and balance 3",
    "exercises": [
     {
      "id": "marching-on-the-spot",

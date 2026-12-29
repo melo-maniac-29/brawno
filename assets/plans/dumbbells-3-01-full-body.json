@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Dumbbells, 3 days",
- "about": "Three different full body days. In the first weeks do 2 sets. No bench needed. Stop each set when you could still do 2 or 3 good reps. Weights too light? Do more reps, up to 25. Then do one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
+ "title": "At home with dumbbells, 3 days",
+ "about": "Three different full body days. For the first weeks, do 2 sets. No bench needed. Stop each set while you could still do 2 or 3 more. Weights too light? Do more reps, up to 25. Or use one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "dumbbells",
  "days": 3,
  "routines": [
   {
-   "name": "Front squat, row and floor press",
+   "name": "Full body 1",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -205,7 +205,7 @@
    ]
   },
   {
-   "name": "Deadlift, press and lunge",
+   "name": "Full body 2",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -405,7 +405,7 @@
    ]
   },
   {
-   "name": "Split squat, one leg hinge and shoulders",
+   "name": "Full body 3",
    "exercises": [
     {
      "id": "marching-on-the-spot",

@@ -161,8 +161,8 @@ void main() {
     for (var time = 0; time < 2; time++) {
       await tester.hit(find.text('Something else today'));
       await tester.until(find.text('One-day workouts'));
-      await tester.scrollUntilVisible(find.text('Full body, 45 min'), 200, scrollable: _list);
-      await tester.hit(find.text('Full body, 45 min'));
+      await tester.scrollUntilVisible(find.text('Gym once a week, 45 min'), 200, scrollable: _list);
+      await tester.hit(find.text('Gym once a week, 45 min'));
       await tester.hit(find.text('Start now'));
       expect(find.byType(LivePage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();

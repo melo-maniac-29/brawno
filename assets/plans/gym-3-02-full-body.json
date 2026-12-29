@@ -1,13 +1,13 @@
 {
  "format": 1,
- "title": "Full body, 3 days",
- "about": "For people who already lift. A barbell lift first, then dumbbells, cables and machines. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
+ "title": "Build muscle, 3 days",
+ "about": "For people who already lift. You start with a barbell, then use dumbbells, cables and machines. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 3,
  "routines": [
   {
-   "name": "Squat and incline press",
+   "name": "Full body 1",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -235,7 +235,7 @@
    ]
   },
   {
-   "name": "Overhead press and Romanian deadlift",
+   "name": "Full body 2",
    "exercises": [
     {
      "id": "treadmill-walk",
@@ -452,7 +452,7 @@
    ]
   },
   {
-   "name": "Bench, row and split squat",
+   "name": "Full body 3",
    "exercises": [
     {
      "id": "treadmill-walk",

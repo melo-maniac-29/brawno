@@ -1,13 +1,13 @@
 {
  "format": 1,
  "title": "Quiet workout, 20 min",
- "about": "No jumping and no noise, fine for a flat. A short session, not a whole week of work. Your back and arms get less here, because there is nothing to pull on. Stop each set when you could still do 2 or 3 good reps.",
+ "about": "No jumping and no noise, so it is fine in a flat. It is short and does not replace a week of training. Your back and arms get less here, because there is nothing to pull on. Stop each set while you could still do 2 or 3 more.",
  "author": "Brawno",
  "place": "none",
  "days": 1,
  "routines": [
   {
-   "name": "Quiet circuit",
+   "name": "Full body",
    "exercises": [
     {
      "id": "marching-on-the-spot",
