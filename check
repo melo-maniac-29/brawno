@@ -2,7 +2,7 @@
 # Everything that must pass before a commit. The same script runs on GitHub.
 set -eu
 cd "$(dirname "$0")"
-for crate in rust rust/core rust/plan; do
+for crate in rust rust/core rust/plan rust/api; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
   cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets --locked -- -D warnings
 done

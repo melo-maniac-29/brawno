@@ -15,6 +15,7 @@ Run `./check` before every commit. It checks formatting, lints and all tests, an
 | A workout, routine or history rule | `rust/core/tests/` |
 | A call from the app into Rust | `test/store_test.dart` |
 | A screen or shared widget | `test/`, as a widget test, also with 200% text |
+| The online service | `service/test/`, run by `service/check` (`./check` does not call it) |
 | The 3D player, alerts, or being closed by the phone | On a real phone |
 
 ## Code
