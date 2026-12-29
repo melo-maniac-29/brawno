@@ -17,6 +17,7 @@ void main() {
     await syncCatalog(
       catalogJson: await File('assets/catalog.json').readAsString(),
       kindsJson: await File('assets/kinds.json').readAsString(),
+      commonJson: await File('assets/common.json').readAsString(),
     );
     expect(await exercises(search: ''), hasLength(680));
     for (final group in ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']) {

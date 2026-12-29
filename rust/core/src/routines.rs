@@ -132,6 +132,16 @@ impl Store {
         Ok(())
     }
 
+    /// Each routine that was done, with the start of its latest workout.
+    pub fn last_done(&self) -> Result<Vec<(i64, i64)>> {
+        let mut statement = self.db.prepare(
+            "SELECT routine_id, max(started_ms) FROM workouts
+             WHERE ended_ms IS NOT NULL AND routine_id IS NOT NULL GROUP BY routine_id",
+        )?;
+        let rows = statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The one after the last routine done, wrapping round; otherwise the first.
     pub fn next_routine(&self) -> Result<Option<i64>> {
         let ids: Vec<i64> = all(&self.db)?.iter().map(|r| r.id).collect();

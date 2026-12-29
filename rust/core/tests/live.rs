@@ -242,7 +242,7 @@ fn reopening_mid_rest_gives_the_same_workout() {
     let path = dir.path().join("a.db");
     let path = path.to_str().unwrap();
     let mut s = Store::open(path).unwrap();
-    s.sync_catalog(CATALOG, KINDS).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
     let r = upper(&mut s);
     let w = s.start_workout(Some(r), 1).unwrap();
     let before = s.complete_set(w.exercises[0].sets[0].id, 5_000).unwrap();
@@ -377,4 +377,50 @@ fn removing_the_set_you_rest_after_ends_the_rest() {
     let w = s.complete_set(first, 2).unwrap();
     assert!(w.rest.is_some());
     assert_eq!(s.remove_set(first).unwrap().rest, None);
+}
+
+#[test]
+fn the_first_weight_is_carried_to_later_sets_that_have_none() {
+    let mut s = store();
+    let blank = |set_type| PlannedSet {
+        set_type,
+        ..plan(Values {
+            reps: Some(10),
+            ..Default::default()
+        })
+    };
+    let sets = vec![
+        blank(SetType::WarmUp),
+        blank(SetType::Normal),
+        blank(SetType::Normal),
+        plan(kg(50, 5)),
+    ];
+    let id = s
+        .save_routine(routine(
+            "New",
+            vec![
+                item("press", sets),
+                item("row", vec![blank(SetType::Normal)]),
+            ],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let ids: Vec<i64> = w.exercises[0].sets.iter().map(|s| s.id).collect();
+    let weights = |w: &Workout| -> Vec<Option<i64>> {
+        w.exercises
+            .iter()
+            .flat_map(|e| &e.sets)
+            .map(|s| s.values.weight_grams)
+            .collect()
+    };
+    // A warm-up is lighter, so it says nothing about the sets after it.
+    s.set_values(ids[0], kg(10, 10)).unwrap();
+    let w = s.complete_set(ids[0], 2).unwrap();
+    assert_eq!(weights(&w), [Some(10_000), None, None, Some(50_000), None]);
+    s.set_values(ids[1], kg(30, 10)).unwrap();
+    let w = s.complete_set(ids[1], 3).unwrap();
+    assert_eq!(
+        weights(&w),
+        [Some(10_000), Some(30_000), Some(30_000), Some(50_000), None]
+    );
 }

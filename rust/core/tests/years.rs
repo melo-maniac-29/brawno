@@ -11,8 +11,12 @@ fn ten_years_of_training_stay_fast() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("data.db");
     let mut s = Store::open(path.to_str().unwrap()).unwrap();
-    s.sync_catalog(&read("catalog.json"), &read("kinds.json"))
-        .unwrap();
+    s.sync_catalog(
+        &read("catalog.json"),
+        &read("kinds.json"),
+        &read("common.json"),
+    )
+    .unwrap();
     let plan = s.read_plan(&read("plans/gym-6.json")).unwrap();
     let ids = s.save_plan(plan.routines).unwrap();
 
@@ -35,8 +39,12 @@ fn ten_years_of_training_stay_fast() {
 
     let opened = Instant::now();
     let mut s = Store::open(path.to_str().unwrap()).unwrap();
-    s.sync_catalog(&read("catalog.json"), &read("kinds.json"))
-        .unwrap();
+    s.sync_catalog(
+        &read("catalog.json"),
+        &read("kinds.json"),
+        &read("common.json"),
+    )
+    .unwrap();
     let mut slow = vec![("open", opened.elapsed())];
     let mut time = |name, call: &mut dyn FnMut()| {
         let from = Instant::now();
@@ -52,6 +60,12 @@ fn ten_years_of_training_stay_fast() {
     });
     time("next routine", &mut || {
         s.next_routine().unwrap();
+    });
+    time("last done", &mut || {
+        assert_eq!(s.last_done().unwrap().len(), 6)
+    });
+    time("library", &mut || {
+        assert_eq!(s.exercises("", None).unwrap().len(), 680)
     });
     time("exercise history", &mut || {
         assert!(!s.exercise_history("lat-pulldown", 20).unwrap().is_empty())

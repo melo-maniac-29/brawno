@@ -13,7 +13,7 @@ fn names(s: &Store, search: &str, group: Option<&str>) -> Vec<String> {
 #[test]
 fn syncing_twice_does_not_duplicate() {
     let mut s = store();
-    s.sync_catalog(CATALOG, KINDS).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
     assert_eq!(s.exercises("", None).unwrap().len(), 6);
 }
 
@@ -35,7 +35,9 @@ fn group_comes_from_the_biggest_muscle() {
 #[test]
 fn unknown_kind_id_is_an_error_and_missing_kind_is_weight_and_reps() {
     let mut s = store();
-    assert!(s.sync_catalog(CATALOG, r#"{"nope":"Duration"}"#).is_err());
+    assert!(s
+        .sync_catalog(CATALOG, r#"{"nope":"Duration"}"#, COMMON)
+        .is_err());
     assert_eq!(s.exercise("press").unwrap().kind, Kind::WeightReps);
     assert_eq!(s.exercise("plank").unwrap().kind, Kind::Duration);
 }
@@ -74,4 +76,27 @@ fn unused_custom_exercise_is_deleted_and_used_one_is_hidden() {
 #[test]
 fn catalogue_exercise_cannot_be_deleted() {
     assert!(store().delete_exercise("press").is_err());
+}
+
+#[test]
+fn what_you_do_comes_first_then_what_most_people_do() {
+    let mut s = store();
+    assert_eq!(
+        names(&s, "", None),
+        [
+            "Barbell Squat",
+            "Machine Chest Press",
+            "Dumbbell Bench Press",
+            "Plank",
+            "Seated Cable Row",
+            "Weighted Dip"
+        ]
+    );
+    s.start_workout(None, 1).unwrap();
+    s.add_exercises(vec!["row".into()]).unwrap();
+    assert_eq!(
+        names(&s, "", None)[..2],
+        ["Seated Cable Row", "Barbell Squat"]
+    );
+    assert!(s.sync_catalog(CATALOG, KINDS, r#"["nope"]"#).is_err());
 }

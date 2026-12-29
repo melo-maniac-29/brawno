@@ -20,6 +20,7 @@ CREATE TABLE exercises (
     muscles TEXT NOT NULL,
     mistakes TEXT NOT NULL,
     clip_id TEXT,
+    common INTEGER,
     custom INTEGER NOT NULL,
     hidden INTEGER NOT NULL DEFAULT 0
 );
@@ -43,6 +44,7 @@ CREATE TABLE workouts (
 );
 CREATE UNIQUE INDEX one_active_workout ON workouts (ifnull(ended_ms, 0)) WHERE ended_ms IS NULL;
 CREATE INDEX workouts_by_start ON workouts (started_ms);
+CREATE INDEX workouts_by_routine ON workouts (routine_id, started_ms, ended_ms);
 CREATE TABLE workout_exercises (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workout_id INTEGER NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,

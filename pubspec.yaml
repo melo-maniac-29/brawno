@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/catalog.json
     - assets/kinds.json
+    - assets/common.json
     - assets/manifest.json
     - assets/plans/
     - assets/thumbs/

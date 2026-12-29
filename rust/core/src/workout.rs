@@ -246,6 +246,13 @@ impl Store {
             let kind = catalog::get(db, &state.rows[r].exercise_id)?.kind;
             check_complete(kind, &set.values)?;
             state.rows[r].sets[s].done_at_ms = Some(now_ms);
+            // The first time there is nothing to fill in from, so the weight just used is the guess.
+            for later in &mut state.rows[r].sets[s + 1..] {
+                if later.done_at_ms.is_none() && later.set_type == set.set_type {
+                    later.values.weight_grams =
+                        later.values.weight_grams.or(set.values.weight_grams);
+                }
+            }
             let next = next_undone(state, flat_index(state, r) + s);
             state.current_set = next.or(Some(set_id));
             // Any earlier rest is over once another set has been done.

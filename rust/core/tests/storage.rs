@@ -85,7 +85,8 @@ fn everything_has_a_name_that_is_unique_everywhere_and_never_changes() {
     let fill = |file: &str| -> Store {
         let path = folder.path().join(file);
         let mut s = Store::open(path.to_str().unwrap()).unwrap();
-        s.sync_catalog(common::CATALOG, common::KINDS).unwrap();
+        s.sync_catalog(common::CATALOG, common::KINDS, common::COMMON)
+            .unwrap();
         let routine = common::upper(&mut s);
         s.start_workout(Some(routine), 1).unwrap();
         common::finish_all(&mut s, 100);

@@ -22,7 +22,9 @@ typedef _Data = ({
   List<Routine> routines,
   Routine? next,
   Workout? active,
-  List<WorkoutSummary> past,
+
+  /// When each routine was last started.
+  Map<int, int> lastDone,
   Map<String, Exercise> exercises,
 });
 
@@ -33,7 +35,7 @@ Future<_Data> _load() async {
     routines: routines,
     next: routines.where((r) => r.id == nextId).firstOrNull,
     active: await store.activeWorkout(),
-    past: await store.workouts(limit: 100),
+    lastDone: {for (final (id, startedMs) in await store.lastDone()) id: startedMs},
     exercises: await exercisesById([
       for (final r in routines)
         for (final e in r.exercises) e.exerciseId,
@@ -251,8 +253,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
   Widget _row(BuildContext context, Routine routine, _Data data) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    // The history does not say which routine a workout came from; the name does.
-    final last = data.past.where((w) => w.name == routine.name).firstOrNull;
+    final last = data.lastDone[routine.id];
     final pictures = [for (final e in routine.exercises.take(3)) pictureId(data.exercises[e.exerciseId]!)];
     return Ruled(
       minHeight: 128,
@@ -274,7 +275,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
                     Text(
                       last == null
                           ? plural(routine.exercises.length, 'exercise')
-                          : 'Last done ${relativeDay(dayOf(last.startedMs), DateTime.now(), inText: true)}',
+                          : 'Last done ${relativeDay(dayOf(last), DateTime.now(), inText: true)}',
                       style: text.bodySmall!.copyWith(color: c.dim),
                     ),
                   ],

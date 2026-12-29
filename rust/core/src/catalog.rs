@@ -1,4 +1,5 @@
 //! Exercises: the shipped catalogue and the user's own.
+use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use anyhow::{bail, ensure, Context};
@@ -91,19 +92,31 @@ fn is_used(db: &Connection, id: &str) -> Result<bool> {
 
 impl Store {
     /// Adds and refreshes the shipped exercises. Safe to run at every start.
-    pub fn sync_catalog(&mut self, catalog_json: &str, kinds_json: &str) -> Result<()> {
+    /// `common_json` lists the exercises most people look for, best known first.
+    pub fn sync_catalog(
+        &mut self,
+        catalog_json: &str,
+        kinds_json: &str,
+        common_json: &str,
+    ) -> Result<()> {
         let entries: Vec<CatalogEntry> =
             serde_json::from_str(catalog_json).context("The exercise catalogue is not valid")?;
         let mut kinds: HashMap<String, Kind> =
             serde_json::from_str(kinds_json).context("The exercise kinds file is not valid")?;
+        let mut common: Vec<Option<String>> =
+            serde_json::from_str(common_json).context("The common exercises file is not valid")?;
         let tx = self.db.transaction()?;
         for e in entries {
+            let place = common.iter().position(|id| id.as_ref() == Some(&e.id));
+            if let Some(place) = place {
+                common[place] = None;
+            }
             let kind = kinds.remove(&e.id).unwrap_or(Kind::WeightReps);
             tx.execute(
-                "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, custom)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, 0)
+                "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7, 0)
                  ON CONFLICT (id) DO UPDATE SET name = ?2, kind = ?3, muscle_group = ?4,
-                     muscles = ?5, mistakes = ?6, clip_id = ?1",
+                     muscles = ?5, mistakes = ?6, clip_id = ?1, common = ?7",
                 params![
                     e.id,
                     e.name,
@@ -111,34 +124,42 @@ impl Store {
                     main_group(&e.muscles),
                     to_json(&e.muscles)?,
                     to_json(&e.mistakes)?,
+                    place.map(|p| p as i64),
                 ],
             )?;
         }
-        // A kind for an id that is not there is a typo that would silently do nothing.
-        if let Some(id) = kinds.keys().next() {
-            bail!("The kinds file names an unknown exercise: {id}");
+        // An id that is not there is a typo that would silently do nothing.
+        if let Some(id) = kinds.keys().chain(common.iter().flatten()).next() {
+            bail!("An unknown exercise is named: {id}");
         }
         tx.commit()?;
         Ok(())
     }
 
-    /// Visible exercises containing every search word, ordered by name.
+    /// Visible exercises containing every search word: the ones done most, then the well known, then
+    /// the rest by name.
     pub fn exercises(&self, search: &str, group: Option<&str>) -> Result<Vec<Exercise>> {
         let sql = format!(
-            "SELECT {COLUMNS} FROM exercises WHERE hidden = 0 AND (?1 IS NULL OR muscle_group = ?1)"
+            "SELECT {COLUMNS}, ifnull(common, 1000000) FROM exercises WHERE hidden = 0 AND (?1 IS NULL OR muscle_group = ?1)"
         );
         let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
+        let uses: HashMap<String, i64> = self
+            .db
+            .prepare("SELECT exercise_id, count(*) FROM workout_exercises GROUP BY exercise_id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         let mut statement = self.db.prepare(&sql)?;
         let mut found = Vec::new();
-        for row in statement.query_map([group], raw)? {
-            let row = row?;
+        for row in statement.query_map([group], |r| Ok((raw(r)?, r.get::<_, i64>(7)?)))? {
+            let (row, common) = row?;
             let name = row.1.to_lowercase();
             if words.iter().all(|w| name.contains(w)) {
-                found.push(parse(row)?);
+                let done = uses.get(&row.0).copied().unwrap_or(0);
+                found.push(((Reverse(done), common, name), parse(row)?));
             }
         }
-        found.sort_by_cached_key(|e| e.name.to_lowercase());
-        Ok(found)
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(found.into_iter().map(|(_, exercise)| exercise).collect())
     }
 
     pub fn exercise(&self, id: &str) -> Result<Exercise> {

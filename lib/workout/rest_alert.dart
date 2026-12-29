@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:timezone/timezone.dart' show TZDateTime, UTC;
 
 /// The notification at the end of a rest. There is only ever one.
@@ -31,7 +28,8 @@ class NotificationRestAlert implements RestAlert {
     await _init();
     // Asks the first time only; a refusal leaves the timer working inside the app.
     await _android.requestNotificationsPermission();
-    final exact = await _exact();
+    // Without this Android may ring some minutes late. Android 12 lets people turn it off.
+    final exact = await _android.canScheduleExactNotifications() ?? false;
     // The question above may have taken longer than the rest.
     if (atMs <= DateTime.now().millisecondsSinceEpoch) return;
     await _plugin.zonedSchedule(
@@ -51,17 +49,6 @@ class NotificationRestAlert implements RestAlert {
       ),
       androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
     );
-  }
-
-  /// Whether the alert may ring on the second. Android shows a settings page to
-  /// allow it, so that is asked once for the life of the app.
-  Future<bool> _exact() async {
-    if (await _android.canScheduleExactNotifications() ?? false) return true;
-    final asked = File('${(await getApplicationSupportDirectory()).path}/asked_exact_alarms');
-    if (await asked.exists()) return false;
-    await asked.create();
-    await _android.requestExactAlarmsPermission();
-    return await _android.canScheduleExactNotifications() ?? false;
   }
 
   @override

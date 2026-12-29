@@ -109,8 +109,12 @@ fn every_shipped_plan_is_valid_and_every_choice_has_one() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
     let read = |p: &str| std::fs::read_to_string(format!("{root}/{p}")).unwrap();
     let mut s = Store::open(":memory:").unwrap();
-    s.sync_catalog(&read("catalog.json"), &read("kinds.json"))
-        .unwrap();
+    s.sync_catalog(
+        &read("catalog.json"),
+        &read("kinds.json"),
+        &read("common.json"),
+    )
+    .unwrap();
     let mut found = Vec::new();
     for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
         let path = file.unwrap().path();

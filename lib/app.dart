@@ -79,12 +79,13 @@ void _use(core.Settings saved) {
 Future<void> startApp() async {
   final folder = (await getApplicationSupportDirectory()).path;
   await store.openStore(path: '$folder/brawno.db');
-  final (catalog, kinds, manifest) = await (
+  final (catalog, kinds, common, manifest) = await (
     rootBundle.loadString('assets/catalog.json'),
     rootBundle.loadString('assets/kinds.json'),
+    rootBundle.loadString('assets/common.json'),
     rootBundle.loadString('assets/manifest.json'),
   ).wait;
-  await store.syncCatalog(catalogJson: catalog, kindsJson: kinds);
+  await store.syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
   clips = ClipStore(Directory('$folder/clips'), jsonDecode(manifest) as Map<String, dynamic>);
   // The region picks the units only until there are settings to keep.
   final units = unitsFor(PlatformDispatcher.instance.locale.countryCode);

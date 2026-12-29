@@ -15,17 +15,18 @@ String get storePath => '${_folder.path}/data.db';
 /// Gives every test in this file the real core with the shipped exercises and an empty data file.
 /// ./check builds the library first.
 void useRealStore() {
-  late String catalog, kinds;
+  late String catalog, kinds, common;
   setUpAll(() async {
     final name = Platform.isMacOS ? 'librust_lib_fit_app.dylib' : 'librust_lib_fit_app.so';
     await RustLib.init(externalLibrary: ExternalLibrary.open('rust/target/debug/$name'));
     catalog = await File('assets/catalog.json').readAsString();
     kinds = await File('assets/kinds.json').readAsString();
+    common = await File('assets/common.json').readAsString();
   });
   setUp(() async {
     _folder = await Directory.systemTemp.createTemp('store_test');
     await openStore(path: storePath);
-    await syncCatalog(catalogJson: catalog, kindsJson: kinds);
+    await syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
   });
   tearDown(() => _folder.delete(recursive: true));
 }

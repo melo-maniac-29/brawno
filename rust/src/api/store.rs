@@ -25,8 +25,8 @@ fn with<T>(call: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
     call(store.as_mut().context("The data file is not open")?)
 }
 
-pub fn sync_catalog(catalog_json: String, kinds_json: String) -> Result<()> {
-    with(|s| s.sync_catalog(&catalog_json, &kinds_json))
+pub fn sync_catalog(catalog_json: String, kinds_json: String, common_json: String) -> Result<()> {
+    with(|s| s.sync_catalog(&catalog_json, &kinds_json, &common_json))
 }
 
 pub fn exercises(search: String, group: Option<String>) -> Result<Vec<Exercise>> {
@@ -63,6 +63,11 @@ pub fn delete_routine(id: i64) -> Result<()> {
 
 pub fn move_routine(id: i64, to_index: u32) -> Result<()> {
     with(|s| s.move_routine(id, to_index as usize))
+}
+
+/// Pairs of a routine and the start of its latest workout.
+pub fn last_done() -> Result<Vec<(i64, i64)>> {
+    with(|s| s.last_done())
 }
 
 pub fn next_routine() -> Result<Option<i64>> {

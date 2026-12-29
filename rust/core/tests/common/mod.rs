@@ -9,10 +9,12 @@ pub const CATALOG: &str = r#"[
  {"id":"plank","name":"Plank","muscles":[{"name":"Core","share":1.0}],"mistakes":[]},
  {"id":"dip","name":"Weighted Dip","muscles":[{"name":"Chest","share":1.0}],"mistakes":[]}]"#;
 pub const KINDS: &str = r#"{"plank":"Duration","dip":"BodyweightAdded"}"#;
+/// The first by name comes last here, so an order by name would show.
+pub const COMMON: &str = r#"["squat","machine"]"#;
 
 pub fn store() -> Store {
     let mut s = Store::open(":memory:").unwrap();
-    s.sync_catalog(CATALOG, KINDS).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
     s
 }
 pub fn kg(kg: i64, reps: i64) -> Values {
