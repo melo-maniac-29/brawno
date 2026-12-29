@@ -123,6 +123,47 @@ pub struct DayPlan {
     pub made_up: bool,
 }
 
+/// A finished workout, as the day it was done on shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoneWorkout {
+    /// 0 is Monday.
+    pub day: u8,
+    pub id: i64,
+    pub name: String,
+    pub started_ms: i64,
+    pub ended_ms: i64,
+    pub sets: i64,
+    /// The movement of its first exercise.
+    pub picture: Option<String>,
+}
+
+/// A day with a workout still ahead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextDay {
+    /// 0 is Monday.
+    pub day: u8,
+    pub routine_id: i64,
+    /// False when it is a day of the week after.
+    pub this_week: bool,
+}
+
+/// Everything the Today page shows of one calendar week.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeekOverview {
+    /// The week in use.
+    pub week: Option<Week>,
+    /// Monday first.
+    pub days: Vec<DayPlan>,
+    /// One for each day with a finished workout.
+    pub done: Vec<DoneWorkout>,
+    /// Those that the days and the week in use point at.
+    pub routines: Vec<Routine>,
+    /// For each day, the first one after it with a workout, up to a week ahead.
+    pub next: Vec<Option<NextDay>>,
+    /// The oldest missed day whose routine is still there.
+    pub missed: Option<u8>,
+}
+
 /// What a plan needs around you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {

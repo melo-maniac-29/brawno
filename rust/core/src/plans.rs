@@ -110,20 +110,49 @@ impl Store {
         })
     }
 
-    /// The id of the saved routine with this name and these exercises, adding it if there is
-    /// none. So a one-day workout done again is not listed twice, and keeps its own numbers.
+    /// The id of the saved routine with this name, these exercises and these sets, adding it if
+    /// there is none: as "Chest (2)" and so on when the name is taken. So a one-day workout done
+    /// again is not listed twice, and Start never uses other numbers than the plan's.
     pub fn keep_routine(&mut self, routine: Routine) -> Result<i64> {
         let tx = self.db.transaction()?;
-        let ids = |r: &Routine| -> Vec<String> {
-            r.exercises.iter().map(|e| e.exercise_id.clone()).collect()
+        let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
+            r.exercises
+                .iter()
+                .map(|e| (e.exercise_id.clone(), e.sets.clone()))
+                .collect()
         };
-        let name = routine.name.trim();
-        let found = routines::all(&tx)?
-            .into_iter()
-            .find(|r| r.name == name && ids(r) == ids(&routine));
+        let name = routine.name.trim().to_string();
+        let numbered = |other: &str| {
+            other == name
+                || other
+                    .strip_prefix(name.as_str())
+                    .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
+                    .is_some_and(|number| number.parse::<u32>().is_ok())
+        };
+        let all = routines::all(&tx)?;
+        let found = all
+            .iter()
+            .find(|r| numbered(&r.name) && work(r) == work(&routine));
         let id = match found {
             Some(found) => found.id,
-            None => add(&tx, vec![routine])?[0],
+            None => {
+                let taken = |name: &str| all.iter().any(|r| r.name == name);
+                let free = if name.is_empty() || !taken(&name) {
+                    name.clone()
+                } else {
+                    (2..)
+                        .map(|n| format!("{name} ({n})"))
+                        .find(|n| !taken(n))
+                        .context("No name is free")?
+                };
+                add(
+                    &tx,
+                    vec![Routine {
+                        name: free,
+                        ..routine.clone()
+                    }],
+                )?[0]
+            }
         };
         settings::set_welcomed(&tx)?;
         tx.commit()?;

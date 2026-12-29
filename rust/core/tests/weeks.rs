@@ -642,13 +642,95 @@ fn a_routine_is_kept_once() {
     let mut s = store();
     let arms = routine("Arms", vec![item("press", vec![plan(kg(20, 10))])]);
     let id = s.keep_routine(arms.clone()).unwrap();
-    let heavier = routine("Arms", vec![item("press", vec![plan(kg(30, 8))])]);
-    assert_eq!(s.keep_routine(heavier).unwrap(), id, "the saved one stays");
-    assert_eq!(s.routines().unwrap()[0].exercises, arms.exercises);
-    let other = routine("Arms", vec![item("row", vec![plan(kg(20, 10))])]);
-    assert_ne!(s.keep_routine(other).unwrap(), id);
-    assert_eq!(s.routines().unwrap().len(), 2);
+    assert_eq!(s.keep_routine(arms.clone()).unwrap(), id);
     assert!(s.keep_routine(routine(" ", vec![])).is_err());
+    assert_eq!(s.routines().unwrap().len(), 1);
+}
+
+#[test]
+fn a_routine_with_other_numbers_or_exercises_is_saved_beside_the_old_one() {
+    let mut s = store();
+    let arms = routine("Arms", vec![item("press", vec![plan(kg(20, 10))])]);
+    let id = s.keep_routine(arms.clone()).unwrap();
+    let heavier = routine("Arms", vec![item("press", vec![plan(kg(20, 8))])]);
+    let second = s.keep_routine(heavier.clone()).unwrap();
+    assert_ne!(second, id);
+    let other = routine("Arms", vec![item("row", vec![plan(kg(20, 10))])]);
+    s.keep_routine(other.clone()).unwrap();
+    let names =
+        |s: &Store| -> Vec<String> { s.routines().unwrap().into_iter().map(|r| r.name).collect() };
+    assert_eq!(names(&s), ["Arms", "Arms (2)", "Arms (3)"]);
+    // Each is found again under the name it was given.
+    assert_eq!(s.keep_routine(heavier).unwrap(), second);
+    assert_eq!(s.keep_routine(arms.clone()).unwrap(), id);
+    assert_eq!(names(&s).len(), 3);
+    assert_eq!(s.routines().unwrap()[0].exercises, arms.exercises);
+}
+
+#[test]
+fn the_overview_holds_what_today_shows() {
+    let mut s = store();
+    let (_, push, pull) = set_up(&mut s);
+    let spare = named(&mut s, "Spare");
+    done_as(&mut s, push, MONDAY + 2 * DAY);
+    let see = |s: &Store, today| {
+        s.week_overview(starts(), DATES.map(String::from).to_vec(), today)
+            .unwrap()
+    };
+    let o = see(&s, 3);
+    assert_eq!(o.days, view(&s, 3));
+    assert!(o.week.as_ref().unwrap().active);
+    let ids: Vec<i64> = o.routines.iter().map(|r| r.id).collect();
+    assert!(ids.contains(&push) && ids.contains(&pull) && !ids.contains(&spare));
+    let done = &o.done[0];
+    assert_eq!((done.day, done.name.as_str(), done.sets), (2, "Push", 1));
+    assert_eq!(done.picture.as_deref(), Some("press"));
+    assert_eq!(done.ended_ms - done.started_ms, 2);
+    // The next day with a workout after each day, into next week at its end.
+    for (from, next) in o.next.iter().enumerate() {
+        let next = next.unwrap();
+        assert_eq!(next.this_week, usize::from(next.day) > from, "{from}");
+    }
+    let first_missed = o.days.iter().find(|d| d.missed).map(|d| d.day);
+    assert_eq!(o.missed, first_missed);
+    assert!(o.missed.is_some());
+}
+
+#[test]
+fn without_a_week_the_overview_still_shows_changed_dates() {
+    let mut s = store();
+    let push = named(&mut s, "Push");
+    let see = |s: &Store| {
+        s.week_overview(starts(), DATES.map(String::from).to_vec(), 1)
+            .unwrap()
+    };
+    assert!(!s.has_changes_from(DATES[1].into()).unwrap());
+    s.set_date(DATES[0].into(), Some(push)).unwrap();
+    assert!(!s.has_changes_from(DATES[1].into()).unwrap(), "gone by");
+    s.set_date(DATES[3].into(), Some(push)).unwrap();
+    assert!(s.has_changes_from(DATES[1].into()).unwrap());
+    let o = see(&s);
+    assert!(o.week.is_none());
+    assert!(o.days[3].changed);
+    assert_eq!(o.routines.len(), 1);
+    assert_eq!(o.next[1].map(|n| (n.day, n.routine_id)), Some((3, push)));
+    assert_eq!(o.next[3], None);
+}
+
+#[test]
+fn a_plan_is_saved_as_a_week_without_replacing_the_one_in_use() {
+    let mut s = store();
+    let (used, ..) = set_up(&mut s);
+    s.set_date(DATES[3].into(), None).unwrap();
+    let routines = vec![routine("A", vec![item("press", vec![plan(kg(20, 10))])])];
+    let mut days = vec![None; 7];
+    days[2] = Some(0);
+    let id = s.save_plan_week("Later".into(), routines, days).unwrap();
+    let weeks = s.weeks().unwrap();
+    let saved = weeks.iter().find(|w| w.id == id).unwrap();
+    assert!(!saved.active && saved.days[2].is_some());
+    assert!(weeks.iter().find(|w| w.id == used).unwrap().active);
+    assert!(s.has_changes_from(DATES[0].into()).unwrap());
 }
 
 #[test]

@@ -266,7 +266,7 @@ pub fn write_plan(plan: Plan) -> Result<String> {
     with(|s| s.write_plan(plan))
 }
 
-/// The saved routine with this name and these exercises, added if there is none.
+/// The saved routine with this name, these exercises and sets, added if there is none.
 pub fn keep_routine(routine: Routine) -> Result<i64> {
     with(|s| s.keep_routine(routine))
 }
@@ -305,6 +305,25 @@ pub fn use_plan_week(
     today_date: String,
 ) -> Result<i64> {
     with(|s| s.use_plan_week(name, routines, days, today_date))
+}
+
+/// The same without making it the active week.
+pub fn save_plan_week(name: String, routines: Vec<Routine>, days: Vec<Option<u32>>) -> Result<i64> {
+    with(|s| s.save_plan_week(name, routines, days))
+}
+
+/// Whether any date from `today_date` on was changed apart from the week.
+pub fn has_changes_from(today_date: String) -> Result<bool> {
+    with(|s| s.has_changes_from(today_date))
+}
+
+/// One calendar week with what Today shows of it. Takes what `week_view` takes.
+pub fn week_overview(
+    day_starts_ms: Vec<i64>,
+    dates: Vec<String>,
+    today: u8,
+) -> Result<WeekOverview> {
+    with(|s| s.week_overview(day_starts_ms, dates, today))
 }
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.

@@ -53,6 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw);
 
   @protected
+  NextDay dco_decode_box_autoadd_next_day(dynamic raw);
+
+  @protected
   Plan dco_decode_box_autoadd_plan(dynamic raw);
 
   @protected
@@ -84,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DoneExercise dco_decode_done_exercise(dynamic raw);
+
+  @protected
+  DoneWorkout dco_decode_done_workout(dynamic raw);
 
   @protected
   Exercise dco_decode_exercise(dynamic raw);
@@ -122,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DoneExercise> dco_decode_list_done_exercise(dynamic raw);
 
   @protected
+  List<DoneWorkout> dco_decode_list_done_workout(dynamic raw);
+
+  @protected
   List<Exercise> dco_decode_list_exercise(dynamic raw);
 
   @protected
@@ -141,6 +150,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<PlatformInt64?> dco_decode_list_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  List<NextDay?> dco_decode_list_opt_box_autoadd_next_day(dynamic raw);
 
   @protected
   List<int?> dco_decode_list_opt_box_autoadd_u_32(dynamic raw);
@@ -197,6 +209,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NewExercise dco_decode_new_exercise(dynamic raw);
 
   @protected
+  NextDay dco_decode_next_day(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -204,6 +219,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LowGroup? dco_decode_opt_box_autoadd_low_group(dynamic raw);
+
+  @protected
+  NextDay? dco_decode_opt_box_autoadd_next_day(dynamic raw);
 
   @protected
   Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
@@ -216,6 +234,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Values? dco_decode_opt_box_autoadd_values(dynamic raw);
+
+  @protected
+  Week? dco_decode_opt_box_autoadd_week(dynamic raw);
 
   @protected
   Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
@@ -269,6 +290,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Week dco_decode_week(dynamic raw);
 
   @protected
+  WeekOverview dco_decode_week_overview(dynamic raw);
+
+  @protected
   Workout dco_decode_workout(dynamic raw);
 
   @protected
@@ -308,6 +332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NewExercise sse_decode_box_autoadd_new_exercise(SseDeserializer deserializer);
 
   @protected
+  NextDay sse_decode_box_autoadd_next_day(SseDeserializer deserializer);
+
+  @protected
   Plan sse_decode_box_autoadd_plan(SseDeserializer deserializer);
 
   @protected
@@ -339,6 +366,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DoneExercise sse_decode_done_exercise(SseDeserializer deserializer);
+
+  @protected
+  DoneWorkout sse_decode_done_workout(SseDeserializer deserializer);
 
   @protected
   Exercise sse_decode_exercise(SseDeserializer deserializer);
@@ -379,6 +409,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<DoneWorkout> sse_decode_list_done_workout(SseDeserializer deserializer);
+
+  @protected
   List<Exercise> sse_decode_list_exercise(SseDeserializer deserializer);
 
   @protected
@@ -402,6 +435,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<PlatformInt64?> sse_decode_list_opt_box_autoadd_i_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<NextDay?> sse_decode_list_opt_box_autoadd_next_day(
     SseDeserializer deserializer,
   );
 
@@ -468,6 +506,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NewExercise sse_decode_new_exercise(SseDeserializer deserializer);
 
   @protected
+  NextDay sse_decode_next_day(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -475,6 +516,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LowGroup? sse_decode_opt_box_autoadd_low_group(SseDeserializer deserializer);
+
+  @protected
+  NextDay? sse_decode_opt_box_autoadd_next_day(SseDeserializer deserializer);
 
   @protected
   Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
@@ -487,6 +531,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Values? sse_decode_opt_box_autoadd_values(SseDeserializer deserializer);
+
+  @protected
+  Week? sse_decode_opt_box_autoadd_week(SseDeserializer deserializer);
 
   @protected
   Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
@@ -538,6 +585,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Week sse_decode_week(SseDeserializer deserializer);
+
+  @protected
+  WeekOverview sse_decode_week_overview(SseDeserializer deserializer);
 
   @protected
   Workout sse_decode_workout(SseDeserializer deserializer);
@@ -594,6 +644,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_next_day(NextDay self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_plan(Plan self, SseSerializer serializer);
 
   @protected
@@ -625,6 +678,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_done_exercise(DoneExercise self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_done_workout(DoneWorkout self, SseSerializer serializer);
 
   @protected
   void sse_encode_exercise(Exercise self, SseSerializer serializer);
@@ -675,6 +731,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_done_workout(
+    List<DoneWorkout> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_exercise(List<Exercise> self, SseSerializer serializer);
 
   @protected
@@ -707,6 +769,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_opt_box_autoadd_i_64(
     List<PlatformInt64?> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_opt_box_autoadd_next_day(
+    List<NextDay?> self,
     SseSerializer serializer,
   );
 
@@ -795,6 +863,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_new_exercise(NewExercise self, SseSerializer serializer);
 
   @protected
+  void sse_encode_next_day(NextDay self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -806,6 +877,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_low_group(
     LowGroup? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_next_day(
+    NextDay? self,
     SseSerializer serializer,
   );
 
@@ -823,6 +900,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Values? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_week(Week? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_workout(
@@ -880,6 +960,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_week(Week self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_week_overview(WeekOverview self, SseSerializer serializer);
 
   @protected
   void sse_encode_workout(Workout self, SseSerializer serializer);

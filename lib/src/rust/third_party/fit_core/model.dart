@@ -7,7 +7,7 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// What a backup file holds, to say before it replaces anything.
 class BackupSummary {
@@ -160,6 +160,53 @@ class DoneExercise {
           runtimeType == other.runtimeType &&
           exercise == other.exercise &&
           workouts == other.workouts;
+}
+
+/// A finished workout, as the day it was done on shows it.
+class DoneWorkout {
+  /// 0 is Monday.
+  final int day;
+  final PlatformInt64 id;
+  final String name;
+  final PlatformInt64 startedMs;
+  final PlatformInt64 endedMs;
+  final PlatformInt64 sets;
+
+  /// The movement of its first exercise.
+  final String? picture;
+
+  const DoneWorkout({
+    required this.day,
+    required this.id,
+    required this.name,
+    required this.startedMs,
+    required this.endedMs,
+    required this.sets,
+    this.picture,
+  });
+
+  @override
+  int get hashCode =>
+      day.hashCode ^
+      id.hashCode ^
+      name.hashCode ^
+      startedMs.hashCode ^
+      endedMs.hashCode ^
+      sets.hashCode ^
+      picture.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DoneWorkout &&
+          runtimeType == other.runtimeType &&
+          day == other.day &&
+          id == other.id &&
+          name == other.name &&
+          startedMs == other.startedMs &&
+          endedMs == other.endedMs &&
+          sets == other.sets &&
+          picture == other.picture;
 }
 
 class Exercise {
@@ -423,6 +470,34 @@ class NewExercise {
           kind == other.kind &&
           muscle == other.muscle &&
           clipId == other.clipId;
+}
+
+/// A day with a workout still ahead.
+class NextDay {
+  /// 0 is Monday.
+  final int day;
+  final PlatformInt64 routineId;
+
+  /// False when it is a day of the week after.
+  final bool thisWeek;
+
+  const NextDay({
+    required this.day,
+    required this.routineId,
+    required this.thisWeek,
+  });
+
+  @override
+  int get hashCode => day.hashCode ^ routineId.hashCode ^ thisWeek.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NextDay &&
+          runtimeType == other.runtimeType &&
+          day == other.day &&
+          routineId == other.routineId &&
+          thisWeek == other.thisWeek;
 }
 
 /// What a plan needs around you.
@@ -782,6 +857,57 @@ class Week {
           name == other.name &&
           days == other.days &&
           active == other.active;
+}
+
+/// Everything the Today page shows of one calendar week.
+class WeekOverview {
+  /// The week in use.
+  final Week? week;
+
+  /// Monday first.
+  final List<DayPlan> days;
+
+  /// One for each day with a finished workout.
+  final List<DoneWorkout> done;
+
+  /// Those that the days and the week in use point at.
+  final List<Routine> routines;
+
+  /// For each day, the first one after it with a workout, up to a week ahead.
+  final List<NextDay?> next;
+
+  /// The oldest missed day whose routine is still there.
+  final int? missed;
+
+  const WeekOverview({
+    this.week,
+    required this.days,
+    required this.done,
+    required this.routines,
+    required this.next,
+    this.missed,
+  });
+
+  @override
+  int get hashCode =>
+      week.hashCode ^
+      days.hashCode ^
+      done.hashCode ^
+      routines.hashCode ^
+      next.hashCode ^
+      missed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WeekOverview &&
+          runtimeType == other.runtimeType &&
+          week == other.week &&
+          days == other.days &&
+          done == other.done &&
+          routines == other.routines &&
+          next == other.next &&
+          missed == other.missed;
 }
 
 class Workout {

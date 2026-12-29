@@ -285,8 +285,16 @@ fn a_week_is_the_one_written_or_spread_by_the_days() {
     ] {
         assert_eq!(week_of(days, "").unwrap(), week, "{days} days");
     }
-    let written = week_of(2, r#","week":[null,1,null,null,null,0,1]"#).unwrap();
-    assert_eq!(written, [r, b, r, r, r, a, b]);
+    let written = week_of(2, r#","week":[null,null,null,null,null,0,1]"#).unwrap();
+    assert_eq!(written, [r, r, r, r, r, a, b]);
+}
+
+#[test]
+fn days_and_a_week_that_disagree_are_refused() {
+    let week = r#","week":[0,1,0,1,0,1,null]"#;
+    let said = format!("{:#}", week_of(2, week).unwrap_err());
+    assert!(said.contains("2 days") && said.contains('6'), "{said}");
+    assert!(week_of(6, week).is_ok());
 }
 
 #[test]
@@ -431,7 +439,7 @@ fn a_plan_keeps_its_week_and_a_week_is_written() {
     assert_eq!(spread, [Some(0), None, None, Some(1), None, None, None]);
     let own = GOOD.replacen(
         "\"days\":2",
-        "\"days\":2,\"week\":[null,1,0,null,null,null,1]",
+        "\"days\":3,\"week\":[null,1,0,null,null,null,1]",
         1,
     );
     let mut plan = s.read_plan(&own).unwrap();

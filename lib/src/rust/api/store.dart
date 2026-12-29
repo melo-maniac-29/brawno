@@ -272,7 +272,7 @@ Future<Plan> readPlan({required String json}) =>
 Future<String> writePlan({required Plan plan}) =>
     RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
 
-/// The saved routine with this name and these exercises, added if there is none.
+/// The saved routine with this name, these exercises and sets, added if there is none.
 Future<PlatformInt64> keepRoutine({required Routine routine}) =>
     RustLib.instance.api.crateApiStoreKeepRoutine(routine: routine);
 
@@ -311,6 +311,32 @@ Future<PlatformInt64> usePlanWeek({
   routines: routines,
   days: days,
   todayDate: todayDate,
+);
+
+/// The same without making it the active week.
+Future<PlatformInt64> savePlanWeek({
+  required String name,
+  required List<Routine> routines,
+  required List<int?> days,
+}) => RustLib.instance.api.crateApiStoreSavePlanWeek(
+  name: name,
+  routines: routines,
+  days: days,
+);
+
+/// Whether any date from `today_date` on was changed apart from the week.
+Future<bool> hasChangesFrom({required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreHasChangesFrom(todayDate: todayDate);
+
+/// One calendar week with what Today shows of it. Takes what `week_view` takes.
+Future<WeekOverview> weekOverview({
+  required Int64List dayStartsMs,
+  required List<String> dates,
+  required int today,
+}) => RustLib.instance.api.crateApiStoreWeekOverview(
+  dayStartsMs: dayStartsMs,
+  dates: dates,
+  today: today,
 );
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.

@@ -258,6 +258,12 @@ fn check(plan: &mut Plan, is_timed: impl Fn(&str) -> Option<bool>) -> Result<()>
     }
     if let Some(week) = &plan.week {
         check_week(week, plan.routines.len())?;
+        let training = week.iter().flatten().count() as i64;
+        ensure!(
+            training == plan.days,
+            "The plan says {} days a week, but its week has {training}",
+            plan.days
+        );
     }
     Ok(())
 }

@@ -38,6 +38,15 @@ fn ten_years_of_training_stay_fast() {
         s.finish_workout("Day".into(), String::new(), start + 3_600_000, false)
             .unwrap();
     }
+    let days = (0..7).map(|d| ids.get(d).copied()).collect();
+    let week = Week {
+        id: 0,
+        name: "Six days".into(),
+        days,
+        active: false,
+    };
+    let week = s.save_week(week, "2026-12-28".into()).unwrap();
+    s.use_week(week, "2026-12-28".into()).unwrap();
     drop(s);
     let db = rusqlite::Connection::open(&path).unwrap();
     db.execute_batch(&copies(&db, 520)).unwrap();
@@ -71,7 +80,14 @@ fn ten_years_of_training_stay_fast() {
     time("month", &mut || {
         s.workouts_between(1000 * DAY, 1042 * DAY).unwrap();
     });
-    time("next routine", &mut || {});
+    // What Today asks for on a week with a workout on every day.
+    let starts: Vec<i64> = (0..8).map(|d| (3000 + d) * DAY).collect();
+    let dates: Vec<String> = (1..=7).map(|d| format!("2030-01-0{d}")).collect();
+    time("today", &mut || {
+        let o = s.week_overview(starts.clone(), dates.clone(), 6).unwrap();
+        assert!(o.done.len() >= 5, "{}", o.done.len());
+        assert_eq!(o.routines.len(), 6);
+    });
     time("library", &mut || {
         assert_eq!(s.exercises("", None).unwrap().len(), 680)
     });
