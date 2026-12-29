@@ -76,7 +76,9 @@ impl Fail {
 
     pub fn respond(self, name: &str) -> worker::Result<Response> {
         if self.code == Code::Internal {
-            console_error!("{name}: {}", self.cause);
+            // An error about a row can quote what is in it: only what comes before a quote is logged.
+            let cause = self.cause.split(['"', '`']).next().unwrap_or_default();
+            console_error!("{name}: {cause}");
         }
         let status = self.status();
         let body = Error {

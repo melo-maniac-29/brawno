@@ -101,12 +101,15 @@ CREATE TABLE reports (
   reason TEXT NOT NULL,
   note TEXT NOT NULL,
   created_at INTEGER NOT NULL,
+  -- A person has looked. The report stays, so that the same account cannot report the same again.
+  closed INTEGER NOT NULL DEFAULT 0,
   CHECK ((plan_id IS NULL) <> (account_id IS NULL)),
   UNIQUE (reporter_id, plan_id),
   UNIQUE (reporter_id, account_id)
 ) STRICT;
 CREATE INDEX reports_plan ON reports (plan_id);
 CREATE INDEX reports_account ON reports (account_id) WHERE account_id IS NOT NULL;
+CREATE INDEX reports_open ON reports (n) WHERE closed = 0;
 
 -- Text search over listed plans, kept by the triggers below. `tags` holds place and days, so that
 -- the search itself can filter on them.

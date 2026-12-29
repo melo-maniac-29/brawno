@@ -170,7 +170,11 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
         file,
         call.now
     )?;
-    store::once(&call.db, &write, call.now, vec![upsert]).await?;
+    // A changed plan may be reported again by those who reported what it was before.
+    let reopen = "DELETE FROM reports WHERE plan_id = ?1 AND closed = 1
+                  AND EXISTS (SELECT 1 FROM plans WHERE id = ?1 AND file <> ?2)";
+    let reopen = sql!(&call.db, reopen, id, file)?;
+    store::once(&call.db, &write, call.now, vec![reopen, upsert]).await?;
     current(call, id).await
 }
 
@@ -365,9 +369,9 @@ pub async fn report(call: &mut Call) -> Answer {
         // The author's next plans wait for review again.
         let distrust = "UPDATE accounts SET trusted = 0 WHERE id =
                         (SELECT owner_id FROM plans WHERE id = ?1 AND status IN ('listed', 'waiting'))
-                        AND (SELECT count(*) FROM reports WHERE plan_id = ?1) >= ?2";
+                        AND (SELECT count(*) FROM reports WHERE plan_id = ?1 AND closed = 0) >= ?2";
         let hide = "UPDATE plans SET status = 'hidden', updated_at = ?3 WHERE id = ?1
-                    AND status IN ('listed', 'waiting') AND (SELECT count(*) FROM reports WHERE plan_id = ?1) >= ?2";
+                    AND status IN ('listed', 'waiting') AND (SELECT count(*) FROM reports WHERE plan_id = ?1 AND closed = 0) >= ?2";
         statements.push(sql!(&call.db, distrust, plan, HIDE_AFTER)?);
         statements.push(sql!(&call.db, hide, plan, HIDE_AFTER, call.now)?);
     }

@@ -10,7 +10,7 @@ const USAGE = `usage: ./review [--remote] <command>
   show <plan>                   the plan file
   approve <plan> <version>      list it (the version you looked at) and trust its author
   reject <plan>                 take it out; the author's next plan waits again
-  dismiss <plan-or-account>     drop the reports about it
+  dismiss <plan-or-account>     close the reports about it
   clear-profile <account>       empty a profile's name, handle, text and links
   remove-account <account>      delete an account and everything in it`
 
@@ -65,7 +65,7 @@ switch (command) {
     const seen = `EXISTS (SELECT 1 FROM plans WHERE id = '${id}' AND version = ${version})`
     changed(
       run(`UPDATE accounts SET trusted = 1 WHERE id = ${owner} AND ${seen};
-        DELETE FROM reports WHERE plan_id = '${id}' AND ${seen};
+        UPDATE reports SET closed = 1 WHERE plan_id = '${id}' AND ${seen};
         UPDATE plans SET status = 'listed', updated_at = ${now} WHERE id = '${id}' AND version = ${version} RETURNING id`),
     )
     break
@@ -73,16 +73,16 @@ switch (command) {
   case 'reject':
     changed(
       run(`UPDATE accounts SET trusted = 0 WHERE id = ${owner};
-        DELETE FROM reports WHERE plan_id = '${id}';
+        UPDATE reports SET closed = 1 WHERE plan_id = '${id}';
         UPDATE plans SET status = 'rejected', updated_at = ${now} WHERE id = '${id}' RETURNING id`),
     )
     break
   case 'dismiss':
-    changed(run(`DELETE FROM reports WHERE plan_id = '${id}' OR account_id = '${id}' RETURNING n`))
+    changed(run(`UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}') RETURNING n`))
     break
   case 'clear-profile':
     changed(
-      run(`DELETE FROM reports WHERE account_id = '${id}';
+      run(`UPDATE reports SET closed = 1 WHERE account_id = '${id}';
         UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', trusted = 0, version = version + 1, updated_at = ${now}
         WHERE id = '${id}' RETURNING id`),
     )

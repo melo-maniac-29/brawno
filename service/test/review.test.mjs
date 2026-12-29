@@ -44,19 +44,35 @@ test('reports are listed, dismissed or acted on', async () => {
   assert.match(review('list'), /Disliked/)
   review('approve', id, '1')
   assert.ok((await listed()).includes(id))
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE plan_id = ?').bind(id).first('n'), 0)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE plan_id = ? AND closed = 0').bind(id).first('n'), 0)
 
   const reporter = await account()
   await ok('POST', '/v1/reports', { token: reporter.token, body: { about: 'profile', id: person.id, reason: 'abuse', note: 'rude\nname' } })
   assert.match(review('list'), /rude\\nname/)
   review('dismiss', person.id)
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports').first('n'), 0)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE closed = 0').first('n'), 0)
 
   review('clear-profile', person.id)
   assert.equal((await ok('GET', '/v1/me', { token: person.token })).name, '')
   review('remove-account', person.id)
   assert.equal((await call('GET', '/v1/me', { token: person.token })).code, 'signed_out')
   assert.equal((await call('GET', `/v1/plans/${id}`)).code, 'not_found')
+})
+
+test('the same accounts cannot hide an approved plan again, unless it changes', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Looked at' })
+  const reporters = [await account(), await account(), await account()]
+  const report = async () => {
+    for (const who of reporters) await ok('POST', '/v1/reports', { token: who.token, body: { about: 'plan', id, reason: 'spam' } })
+    return (await call('GET', `/v1/plans/${id}`)).status
+  }
+  assert.equal(await report(), 404)
+  review('approve', id, '1')
+  assert.equal(await report(), 200)
+  assert.doesNotMatch(review('list'), /Looked at/)
+  await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Something else now' }) })
+  assert.equal(await report(), 404)
 })
 
 test('only an id and a number ever reach the database', () => {

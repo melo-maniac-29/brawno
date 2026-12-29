@@ -3,6 +3,6 @@ SELECT r.account_id, r.plan_id, r.reason, r.note, a.name, a.handle, a.line, a.to
 FROM reports r
 LEFT JOIN accounts a ON a.id = r.account_id
 LEFT JOIN plans p ON p.id = r.plan_id
-WHERE r.n > 0
+WHERE r.closed = 0
 ORDER BY r.n
 LIMIT 50
