@@ -302,6 +302,7 @@ void main() {
     expect(await tester.names(), ['Mine', 'Full body A', 'Full body B', 'Full body C']);
     expect(find.text('Start Mine'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('New routine'), 200, scrollable: find.byType(Scrollable).first);
     await tester.hit(find.text('New routine'));
     await tester.hit(find.text('Own routine'));
     expect(find.byType(RoutineEditor), findsOneWidget);

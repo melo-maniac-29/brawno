@@ -61,6 +61,18 @@ class _WorkoutTabState extends State<WorkoutTab> {
     if (mounted) setState(() => _reload++);
   }
 
+  /// Puts [moved] where [place] is. Shown at once, then read again.
+  Future<void> _move(List<Routine> routines, Routine moved, Routine place) async {
+    final to = routines.indexOf(place);
+    setState(() {
+      routines
+        ..remove(moved)
+        ..insert(to, moved);
+    });
+    await attempt(context, () => store.moveRoutine(id: moved.id, toIndex: to));
+    if (mounted) setState(() => _reload++);
+  }
+
   Future<void> _newRoutine() async {
     final ready = await choose(context, 'New routine', [('Ready plan', true), ('Own routine', false)]);
     if (ready == null || !mounted) return;
@@ -79,32 +91,42 @@ class _WorkoutTabState extends State<WorkoutTab> {
       final active = data.active;
       final next = data.next;
       if (active == null && next == null) return _empty(context);
+      // All but the one in the hero.
+      final shown = active != null ? data.activeRoutine : next!.id;
+      final others = [
+        for (final routine in data.routines)
+          if (routine.id != shown) routine,
+      ];
       return LayoutBuilder(
         builder: (context, size) {
           // Leaves the first of the other routines peeking in from below.
           final height = (size.maxHeight - 192).clamp(360.0, 520.0);
-          return SingleChildScrollView(
-            child: Column(
+          // Long-press to drag; a screen reader gets "Move up" and "Move down".
+          return ReorderableListView.builder(
+            header: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Brand(),
                 active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
-                for (final routine in data.routines)
-                  if (routine.id != (active != null ? data.activeRoutine : next!.id)) _row(context, routine, data),
-                Ruled(
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 16,
-                      children: [
-                        if (active == null) TextAction('Empty workout', _workout),
-                        TextAction('New routine', _newRoutine, end: active == null),
-                      ],
-                    ),
-                  ),
-                ),
               ],
+            ),
+            itemCount: others.length,
+            itemBuilder: (context, i) =>
+                KeyedSubtree(key: ValueKey(others[i].id), child: _row(context, others[i], data)),
+            onReorderItem: (from, to) => _move(data.routines, others[from], others[to]),
+            proxyDecorator: (child, _, _) => Material(color: context.colors.up, child: child),
+            footer: Ruled(
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 16,
+                  children: [
+                    if (active == null) TextAction('Empty workout', _workout),
+                    TextAction('New routine', _newRoutine, end: active == null),
+                  ],
+                ),
+              ),
             ),
           );
         },
