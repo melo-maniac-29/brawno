@@ -3,12 +3,10 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
-import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -249,15 +247,6 @@ void main() {
     expect(find.text('Rahul wants to be your trainer.'), findsOneWidget);
     expect(phone.service.requests.where((r) => r.contains('accept')), isEmpty);
     await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('the trainer’s copy is kept out of Android’s backups', (tester) async {
-    for (final (file, sections) in [('backup_rules', 2), ('backup_rules_old', 1)]) {
-      final rules = File('android/app/src/main/res/xml/$file.xml').readAsStringSync();
-      expect('path="coach/"'.allMatches(rules), hasLength(sections), reason: file);
-    }
-    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    expect(manifest, contains('android:fullBackupContent="@xml/backup_rules_old"'));
   });
 
   for (final dark in [true, false]) {

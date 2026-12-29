@@ -5,21 +5,31 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+/// Clips so that the database fits, and coach/ because clients' training is not the trainer's to
+/// copy. The database and its log stay in: nothing else is left out, and nothing is picked.
+void _leavesOut(String rules, String way) {
+  for (final folder in ['clips/', 'coach/']) {
+    expect(rules, contains('<exclude domain="file" path="$folder"'), reason: way);
+  }
+  expect('<exclude'.allMatches(rules), hasLength(2), reason: way);
+  expect(rules, isNot(contains('<include')), reason: way);
+}
+
 void main() {
   final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
 
-  test('3D clips are in neither backup nor transfer, so that the database fits', () {
+  test('3D clips and a trainer’s copy of clients are in neither backup nor transfer', () {
     expect(manifest, contains('android:dataExtractionRules="@xml/backup_rules"'));
     final rules = File('android/app/src/main/res/xml/backup_rules.xml').readAsStringSync();
     // Where lib/app.dart keeps them: a folder of the app's files.
     expect(File('lib/app.dart').readAsStringSync(), contains("Directory('\$folder/clips')"));
     for (final way in ['cloud-backup', 'device-transfer']) {
       final part = RegExp('<$way>(.*?)</$way>', dotAll: true).firstMatch(rules)![1]!;
-      expect(part, contains('<exclude domain="file" path="clips/"'), reason: way);
-      // The database and its log stay in: nothing else is left out, and nothing is picked.
-      expect('<exclude'.allMatches(part), hasLength(1), reason: way);
-      expect(part, isNot(contains('<include')), reason: way);
+      _leavesOut(part, way);
     }
+    // Android 11 and older.
+    expect(manifest, contains('android:fullBackupContent="@xml/backup_rules_old"'));
+    _leavesOut(File('android/app/src/main/res/xml/backup_rules_old.xml').readAsStringSync(), 'old');
   });
 
   test('a shared link opens through the activity that has no screen, as files do', () {

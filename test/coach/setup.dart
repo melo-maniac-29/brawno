@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:flutter_test/flutter_test.dart';

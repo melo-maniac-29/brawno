@@ -5,7 +5,6 @@
 ///     BRAWNO_STORY=1 flutter test test/online/coach_story_test.dart
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
