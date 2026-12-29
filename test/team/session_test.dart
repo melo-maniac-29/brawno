@@ -120,6 +120,8 @@ void main() {
     final routine = (_plan['routines'] as List).single as Map;
     expect(routine['name'], 'Upper');
     expect([for (final e in routine['exercises'] as List) (e as Map)['id']], [bench, pulldown]);
+    // The workout itself has a weight to leave out.
+    expect(live.workout!.exercises.expand((e) => e.sets).map((set) => set.values.weightGrams), contains(22500));
     expect(jsonEncode(_plan), isNot(contains('22500')));
     final line = socket.line;
     expect('${line.url}', 'wss://service.test/v1/teams/$_id/socket');
@@ -306,6 +308,17 @@ void main() {
     await _next(() => live.complete(row.sets.first.id));
     final done = (_state['exercises'] as List).single as Map;
     expect([done['slot'], done['swapped']], [1, null]);
+  });
+
+  test('nothing is said before the service has welcomed', () async {
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.isNotEmpty, 'a socket');
+    await live.complete(live.workout!.exercises.first.sets.first.id);
+    await _quiet();
+    expect(socket.line.updates, isEmpty);
+    socket.line.hear(_welcome());
+    await _until(() => socket.line.updates.isNotEmpty, 'the state');
   });
 
   test('a session gone while away is found out from the service', () async {
