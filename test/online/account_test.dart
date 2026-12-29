@@ -53,6 +53,27 @@ void main() {
     expect(online.accountId, _b);
   });
 
+  test('a round stops once its session is over, and keeps the rest for signing in again', () async {
+    final hanging = Completer<Object?>();
+    final service = FakeService()
+      ..offline = true
+      ..answers['PUT /v1/follows/x'] = hanging.future
+      ..answers['PUT /v1/follows/y'] = null
+      ..answers['GET /v1/profiles/z'] = FakeService.error(401, 'signed_out');
+    final online = await signedIn(service);
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    await online.change('Follow Y', 'PUT', '/v1/follows/y');
+    service.offline = false;
+    final round = online.flush();
+    await _asked(service, 1);
+    await online.ask((api) => api.profile('z')).then((_) {}, onError: (_) {});
+    hanging.complete(null);
+    await round;
+    expect(service.requests, isNot(contains('PUT /v1/follows/y')));
+    expect((await store.outbox(account: _a)).map((c) => c.label), ['Follow Y']);
+    online.dispose();
+  });
+
   test('a late "signed out" for the last account leaves the next one signed in', () async {
     final hanging = Completer<Object?>();
     final service = FakeService()

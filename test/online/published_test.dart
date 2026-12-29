@@ -74,14 +74,8 @@ void main() {
     final days = await (ShippedPlans().find(planFilter(oneDay: true), limit: 100));
     final all = [...shipped.plans, ...days.plans];
     expect(all.map((p) => p.id.split('/').last).toSet(), cards.keys.toSet());
-    final made = await Cards(fakeOnline(FakeService())).of([
-      for (final p in all)
-        Published.fromJson(summary(days: p.days)..['card'] = cards[p.id.split('/').last]),
-    ]);
-    expect(
-      {for (final (i, p) in all.indexed) p.id: made[i].minutes},
-      {for (final p in all) p.id: p.minutes},
-    );
+    final made = await Cards(fakeOnline(FakeService()))
+        .of([for (final p in all) Published.fromJson(summary(days: p.days)..['card'] = cards[p.id.split('/').last])]);
+    expect({for (final (i, p) in all.indexed) p.id: made[i].minutes}, {for (final p in all) p.id: p.minutes});
   });
-
 }
