@@ -20,6 +20,7 @@ import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -241,7 +242,7 @@ class _PlanPageState extends State<PlanPage> {
                 [
                   placeName(_plan.place),
                   if (isOneDay(_plan))
-                    plural(_plan.routines.single.exercises.length, 'exercise')
+                    plural(mainPart(_plan.routines.single).length, 'exercise')
                   else
                     daysAWeek(_plan.days.toInt()),
                 ].join(', '),
@@ -301,16 +302,18 @@ class _PlanPageState extends State<PlanPage> {
     ];
   }
 
-  List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) => [
-    for (final entry in routine.exercises)
-      if (exercises[entry.exerciseId] case final e?)
-        PictureRow(
-          line: false,
-          trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
-          picture: pictureId(e),
-          name: e.name,
-          under: workSummary(e, entry),
-          onTap: () => openExercise(context, e.id),
-        ),
-  ];
+  List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) =>
+      inSections(routine.exercises, (e) => e.section, (entry) {
+        final e = exercises[entry.exerciseId];
+        return e == null
+            ? null
+            : PictureRow(
+                line: false,
+                trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
+                picture: pictureId(e),
+                name: e.name,
+                under: workSummary(e, entry),
+                onTap: () => openExercise(context, e.id),
+              );
+      });
 }

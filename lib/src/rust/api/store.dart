@@ -91,6 +91,10 @@ Future<Workout> addExercises({required List<String> exerciseIds}) =>
 Future<Workout> removeExercise({required PlatformInt64 workoutExerciseId}) =>
     RustLib.instance.api.crateApiStoreRemoveExercise(workoutExerciseId: workoutExerciseId);
 
+/// Leaves the warm-up or the stretch out for today, or brings it back.
+Future<Workout> skipPart({required Section section, required bool skipped}) =>
+    RustLib.instance.api.crateApiStoreSkipPart(section: section, skipped: skipped);
+
 Future<Workout> moveExercise({required PlatformInt64 workoutExerciseId, required int toIndex}) =>
     RustLib.instance.api.crateApiStoreMoveExercise(workoutExerciseId: workoutExerciseId, toIndex: toIndex);
 
