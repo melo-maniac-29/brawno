@@ -5,34 +5,25 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/day_sheet.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
-import 'package:fit_app/workout/routine_editor.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One routine of a plan, as it will be saved.
-class Draft {
-  Draft(this.routine);
-  Routine routine;
-
-  /// Not to be saved.
-  var leftOut = false;
-}
-
-List<Draft> draftsOf(Plan plan) => [for (final r in plan.routines) Draft(r)];
-
-/// What is in a plan, to look through and change before it is saved.
+/// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
-  const PlanPage(this.plan, {super.key, this.drafts, this.keepBelow = false});
+  const PlanPage(this.plan, {super.key, this.keepBelow = false});
   final Plan plan;
 
-  /// The routines with the changes made to them so far.
-  final List<Draft>? drafts;
-
-  /// Return to what was being done after saving, instead of going to the Workout tab.
+  /// Return to what was being done after using it, instead of going to the Today tab.
   final bool keepBelow;
 
   @override
@@ -40,184 +31,214 @@ class PlanPage extends StatefulWidget {
 }
 
 class _PlanPageState extends State<PlanPage> {
-  late final _drafts = widget.drafts ?? draftsOf(widget.plan);
-  var _saving = false;
+  /// The day of the week whose exercises are shown.
+  int? _open;
+  var _busy = false;
 
-  /// Why the plan was not saved. Shown above the button, which tries again.
-  String? _failed;
+  Plan get _plan => widget.plan;
 
   Future<Map<String, Exercise>> _load() => exercisesById([
-    for (final d in _drafts)
-      for (final e in d.routine.exercises) e.exerciseId,
+    for (final r in _plan.routines)
+      for (final e in r.exercises) e.exerciseId,
   ]);
 
-  Future<void> _use() async {
-    if (_saving) return;
-    setState(() {
-      _saving = true;
-      _failed = null;
-    });
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+  /// Runs one thing at a time, so a double tap does not do it twice.
+  Future<void> _once(Future<void> Function() job) async {
+    if (_busy) return;
+    _busy = true;
     try {
-      await store.savePlan(
-        routines: [
-          for (final d in _drafts)
-            if (!d.leftOut) d.routine,
-        ],
-      );
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _failed = errorText(e);
-        });
-      }
-      return;
+      await job();
+    } finally {
+      _busy = false;
     }
-    // It stays busy: the page is on its way out.
+  }
+
+  Future<void> _share() =>
+      attempt(context, () async => shareFile(fileName(_plan.title), await store.writePlan(plan: _plan)));
+
+  Future<void> _useWeek() => _once(
+    () => takeWeek(
+      context,
+      next: [for (final i in _plan.week) i == null ? null : _plan.routines[i].name],
+      use: () => store.usePlanWeek(
+        name: _plan.title,
+        routines: _plan.routines,
+        days: _plan.week,
+        todayDate: dateText(today()),
+      ),
+      keepBelow: widget.keepBelow,
+    ),
+  );
+
+  /// The one-day workout among the person's own routines.
+  Future<int> _keep() => store.keepRoutine(routine: _plan.routines.single);
+
+  Future<void> _start() => _once(() async {
+    var id = 0;
+    if (!await attempt(context, () async => id = await _keep()) || !mounted) return;
+    final navigator = Navigator.of(context);
+    await openWorkout(context, routineId: id, onRunning: widget.keepBelow ? null : () => goHome(navigator));
+  });
+
+  Future<void> _save() => _once(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await attempt(context, _keep)) return;
+    dataChanged.value++;
+    showNote(messenger, 'Saved. It is under Mine.');
+  });
+
+  Future<void> _putOnDay() => _once(() async {
+    final now = today();
+    final days = daysFrom(now, 7);
+    final chosen = await chooseOption<DateTime>(
+      context,
+      title: 'Put on a day',
+      about: 'Only that date changes.',
+      options: [
+        for (final (i, day) in days.indexed) (day, Icons.event, i == 0 ? 'Today' : weekdayNames[day.weekday - 1], null),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    if (!await attempt(context, () async => store.setDate(date: dateText(chosen), routineId: await _keep()))) return;
+    showNote(messenger, '${_plan.title} is on ${weekdayNames[chosen.weekday - 1]}.');
     if (!widget.keepBelow) return goHome(navigator);
     dataChanged.value++;
     navigator.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Added to your routines.')));
-  }
-
-  Future<void> _change(Draft draft) async {
-    if (draft.leftOut) return setState(() => draft.leftOut = false);
-    final edited = await Navigator.push<Edited>(
-      context,
-      MaterialPageRoute(builder: (_) => RoutineEditor(draft: draft.routine)),
-    );
-    if (edited == null || !mounted) return;
-    setState(() {
-      final routine = edited.$1;
-      routine == null ? draft.leftOut = true : draft.routine = routine;
-    });
-  }
+  });
 
   @override
   Widget build(BuildContext context) {
-    final back = TopBar(left: TextAction('Back', () => Navigator.maybePop(context)));
-    return Scaffold(
-      body: SafeArea(
-        // The button of the step before was about here; a double tap must not press this one.
-        child: Settle(
-          child: Loader(
-            header: back,
-            load: _load,
-            builder: (context, exercises) => Column(
-              children: [
-                back,
-                Expanded(child: _body(context, exercises)),
-                if (_failed != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(_failed!, style: TextStyle(color: context.colors.hotText)),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: MainButton('Use this plan', _saving || _drafts.every((d) => d.leftOut) ? null : _use),
-                ),
-              ],
+    final top = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [const BackArrow(), SideButton('Share', _share)],
+        ),
+      ),
+    );
+    // The buttons stay at the bottom of the page, where a note lands above them.
+    return Material(
+      // The button of the step before was about here; a double tap must not press this one.
+      child: Settle(
+        child: Loader(
+          header: SafeArea(child: top),
+          load: _load,
+          builder: (context, exercises) => Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  top,
+                  Expanded(child: _body(context, exercises)),
+                ],
+              ),
             ),
+            bottomNavigationBar: SafeArea(child: _foot(context)),
           ),
         ),
       ),
     );
   }
+
+  Widget _foot(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.colors.line)),
+    ),
+    child: isOneDay(_plan)
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              MainButton('Start now', _start, icon: Icons.play_arrow),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: SideButton('Put on a day', _putOnDay)),
+                  Expanded(child: SideButton('Save', _save)),
+                ],
+              ),
+            ],
+          )
+        : MainButton('Use this week', _useWeek),
+  );
 
   Widget _body(BuildContext context, Map<String, Exercise> exercises) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final plan = widget.plan;
-    Widget words(String value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Text(value, style: TextStyle(color: color)),
-    );
-    final moving = [
-      for (final id in movingExercises([for (final d in _drafts) d.routine]))
-        if (exercises[id] case final e?) pictureId(e),
-    ];
     return ListView(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Semantics(header: true, child: Text(plan.title, style: text.headlineLarge)),
-        ),
-        words(
-          '${daysAWeek(plan.days)} ${placeWords(plan.place)}, about ${planMinutes(plan.routines)} min',
-          color: c.dim,
-        ),
-        if (plan.author.isNotEmpty) words('By ${plan.author}', color: c.dim),
-        if (moving.isNotEmpty) ExcludeSemantics(child: ExerciseLine(moving, height: 128)),
-        if (plan.about.isNotEmpty) ...[const SizedBox(height: 16), words(plan.about), const SizedBox(height: 16)],
-        for (final draft in _drafts) ...[
-          _routine(context, draft),
-          if (!draft.leftOut)
-            for (final entry in draft.routine.exercises)
-              if (exercises[entry.exerciseId] case final e?) _exercise(context, entry, e),
-        ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Text(
-            'Tap a routine to change it or leave it out. You can change it later too.',
-            style: text.bodySmall!.copyWith(color: c.dim),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _routine(BuildContext context, Draft draft) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: Ruled(
-        minHeight: 72,
-        onTap: () => _change(draft),
-        child: SizedBox(
-          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
             children: [
-              Text(draft.routine.name, style: text.headlineSmall!.copyWith(color: draft.leftOut ? c.dim : null)),
+              Semantics(
+                header: true,
+                // Already large.
+                child: Text(
+                  _plan.title,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+                  style: text.headlineLarge!.copyWith(fontSize: 40),
+                ),
+              ),
+              if (_plan.author.isNotEmpty) Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
+              if (_plan.about.isNotEmpty) Text(_plan.about),
               Text(
-                draft.leftOut ? 'Left out. Tap to put it back.' : 'Change',
-                style: text.bodySmall!.copyWith(color: c.dim),
+                [
+                  placeName(_plan.place),
+                  if (isOneDay(_plan)) routineSummary(_plan.routines.single) else daysAWeek(_plan.days.toInt()),
+                ].join(', '),
+                style: TextStyle(color: c.dim),
               ),
             ],
           ),
         ),
-      ),
+        if (isOneDay(_plan))
+          ..._exercises(context, _plan.routines.single, exercises)
+        else
+          for (final (day, slot) in _plan.week.indexed) ..._day(context, day, slot, exercises),
+      ],
     );
   }
 
-  Widget _exercise(BuildContext context, RoutineExercise entry, Exercise e) {
-    final sets = ExerciseDraft(e, [for (final s in entry.sets) SetDraft.of(s)]).summary;
-    return MergeSemantics(
-      child: Ruled(
-        minHeight: 72,
-        onTap: () => openExercise(context, e.id),
-        child: Row(
-          spacing: 16,
-          children: [
-            ExcludeSemantics(child: SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e)))),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.name, style: Theme.of(context).textTheme.titleSmall),
-                  Text(sets, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim)),
-                ],
-              ),
-            ),
-          ],
+  List<Widget> _day(BuildContext context, int day, int? slot, Map<String, Exercise> exercises) {
+    final routine = slot == null ? null : _plan.routines[slot];
+    final open = _open == day;
+    return [
+      Semantics(
+        expanded: routine == null ? null : open,
+        child: DayRow(
+          day: weekdayNames[day].substring(0, 3),
+          name: routine?.name ?? 'Rest',
+          under: routine == null ? null : routineMuscles(routine, exercises),
+          picture: routine == null ? null : routinePicture(routine, exercises),
+          off: routine == null,
+          compact: routine == null,
+          lifted: open,
+          line: !open,
+          onTap: routine == null ? null : () => setState(() => _open = open ? null : day),
         ),
       ),
-    );
+      if (open && routine != null) ...[..._exercises(context, routine, exercises), const Divider()],
+    ];
   }
+
+  List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) => [
+    for (final entry in routine.exercises)
+      if (exercises[entry.exerciseId] case final e?)
+        ExerciseRow(
+          picture: pictureId(e),
+          name: e.name,
+          under: workSummary(e, entry),
+          onTap: () => openExercise(context, e.id),
+        ),
+  ];
 }

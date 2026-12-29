@@ -31,6 +31,17 @@ int routineMinutes(Routine routine) {
   return (total / 300).round().clamp(1, 1000) * 5;
 }
 
+/// The main muscles a routine trains, in the order it gets to them.
+String routineMuscles(Routine routine, Map<String, Exercise> exercises) => {
+  for (final e in routine.exercises)
+    if (mainMuscle(exercises[e.exerciseId]!) case final muscle when muscle.isNotEmpty)
+      capitalised(muscle.toLowerCase()),
+}.take(3).join(', ');
+
+/// The picture that stands for a routine: that of its first exercise.
+String? routinePicture(Routine routine, Map<String, Exercise> exercises) =>
+    routine.exercises.isEmpty ? null : pictureId(exercises[routine.exercises.first.exerciseId]!);
+
 String routineSummary(Routine routine) => routine.exercises.isEmpty
     ? 'No exercises'
     : '${plural(routine.exercises.length, 'exercise')}, about ${routineMinutes(routine)} min';

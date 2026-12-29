@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/plans/choose_page.dart';
-import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -18,18 +17,13 @@ import 'package:material_ui/material_ui.dart';
 class SetupChoices {
   Place place = Place.gym;
   var days = 3;
-
-  /// The routines of each plan looked at, with the changes made to them.
-  final drafts = <String, List<Draft>>{};
 }
 
-/// Where and how often, which picks the plans to choose from.
+/// The first time in the app: where and how often, which picks the weeks to choose from, and the
+/// ways round a ready one.
 class SetupPage extends StatefulWidget {
-  const SetupPage(this.choices, {super.key, this.first = false});
+  const SetupPage(this.choices, {super.key});
   final SetupChoices choices;
-
-  /// The first time in the app, which also offers the ways round a ready plan.
-  final bool first;
 
   @override
   State<SetupPage> createState() => _SetupPageState();
@@ -46,8 +40,7 @@ class _SetupPageState extends State<SetupPage> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) =>
-            ChoosePage(place: _choices.place, days: _choices.days, drafts: _choices.drafts, onOwn: _ownRoutine),
+        builder: (_) => ChoosePage(place: _choices.place, days: _choices.days, onOwn: _ownRoutine),
       ),
     );
   }
@@ -55,7 +48,7 @@ class _SetupPageState extends State<SetupPage> {
   Future<void> _ownRoutine() async {
     // It is asked for here or on the list of plans, whichever is on top.
     final navigator = Navigator.of(context);
-    final saved = await navigator.push<Edited>(MaterialPageRoute(builder: (_) => const RoutineEditor()));
+    final saved = await navigator.push<int>(MaterialPageRoute(builder: (_) => const RoutineEditor()));
     if (saved != null) await goHome(navigator);
   }
 
@@ -77,7 +70,7 @@ class _SetupPageState extends State<SetupPage> {
           children: [
             TopBar(
               left: TextAction('Back', () => Navigator.maybePop(context)),
-              right: widget.first ? TextAction('Just start', _justStart, end: true) : null,
+              right: TextAction('Just start', _justStart, end: true),
             ),
             Expanded(child: ListView(children: _questions(context))),
             Padding(
@@ -86,8 +79,7 @@ class _SetupPageState extends State<SetupPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   MainButton('Show plans', _showPlans),
-                  if (widget.first)
-                    Center(child: TextAction('I have my own routine', () => _covered ? null : _ownRoutine())),
+                  Center(child: TextAction('I have my own routine', () => _covered ? null : _ownRoutine())),
                 ],
               ),
             ),
@@ -116,32 +108,31 @@ class _SetupPageState extends State<SetupPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            for (var days = 1; days <= 6; days++)
+            for (var days = 2; days <= 6; days++)
               Expanded(
                 child: _Day(days, chosen: _choices.days == days, onTap: () => setState(() => _choices.days = days)),
               ),
           ],
         ),
       ),
-      if (widget.first)
-        ValueListenableBuilder(
-          valueListenable: settings,
-          builder: (context, now, _) => Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              children: [
-                Text(
-                  'Weights in ${weightUnit(pounds: now.pounds)}',
-                  style: TextStyle(color: context.colors.dim),
-                ),
-                TextAction('Use ${weightUnit(pounds: !now.pounds)}', () => _useUnit(pounds: !now.pounds), end: true),
-              ],
-            ),
+      ValueListenableBuilder(
+        valueListenable: settings,
+        builder: (context, now, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            children: [
+              Text(
+                'Weights in ${weightUnit(pounds: now.pounds)}',
+                style: TextStyle(color: context.colors.dim),
+              ),
+              TextAction('Use ${weightUnit(pounds: !now.pounds)}', () => _useUnit(pounds: !now.pounds), end: true),
+            ],
           ),
         ),
+      ),
     ];
   }
 }

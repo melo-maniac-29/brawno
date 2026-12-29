@@ -19,7 +19,7 @@ class _WelcomePageState extends State<WelcomePage> {
   void _start() {
     // A second tap, before the next step has covered this one.
     if (!ModalRoute.of(context)!.isCurrent) return;
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SetupPage(_choices, first: true)));
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SetupPage(_choices)));
   }
 
   @override

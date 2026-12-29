@@ -1,0 +1,230 @@
+import 'package:fit_app/app.dart';
+import 'package:fit_app/plans/plans.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/week/week_page.dart';
+import 'package:fit_app/week/week_strip.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/live_page.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'library_support.dart';
+import 'support.dart';
+import 'week_support.dart';
+
+const _page = Scaffold(body: TodayPage());
+
+Finder _day(String says) => find.bySemanticsLabel(says);
+
+/// The list that scrolls on the page or sheet on top.
+Finder get _list => find.byType(Scrollable).last;
+
+void main() {
+  useThursday();
+  setUp(() {
+    rootBundle.clear();
+    plans = ShippedPlans();
+    homeTab.value = 0;
+  });
+
+  testWidgets('opens on today with its workout, and Start starts it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.load(_page);
+    expect(find.text('Thursday'), findsOneWidget);
+    expect(find.text('Edit week'), findsOneWidget);
+    expect(find.text('Quads'), findsOneWidget);
+    expect(find.textContaining('1 exercise, about'), findsOneWidget);
+    expect(find.text('What you will do'), findsOneWidget);
+    expect(find.text('2 sets of 8'), findsOneWidget);
+    for (final says in ['Monday, Push', 'Tuesday, Pull', 'Wednesday, rest', 'Thursday, Legs', 'Sunday, rest']) {
+      expect(_day(says), findsOneWidget, reason: says);
+    }
+    await tester.hit(find.text('Start Legs'));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(await tester.core(store.activeRoutine), ids.legs);
+    semantics.dispose();
+  });
+
+  testWidgets('a tap on a day shows it, and starting it asks nothing', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.load(_page);
+    await tester.hit(_day('Friday, Push'));
+    expect(find.text('Friday'), findsOneWidget);
+    expect(find.text('Something else on Friday'), findsOneWidget);
+    await tester.hit(find.text('Start Push'));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(await tester.core(store.activeRoutine), ids.push);
+    semantics.dispose();
+  });
+
+  testWidgets('a running workout is continued, not started again', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.core(() => store.startWorkout(routineId: ids.pull, nowMs: 1));
+    await tester.load(_page);
+    expect(find.text('Continue Pull'), findsOneWidget);
+    expect(find.text('0 of 2 sets done'), findsOneWidget);
+    for (final gone in ['Start Legs', 'Something else today', 'What you will do']) {
+      expect(find.text(gone), findsNothing);
+    }
+  });
+
+  testWidgets('a rest day points at the next one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.usualWeek();
+    on(5);
+    await tester.load(_page);
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Muscles grow today.'), findsOneWidget);
+    expect(find.text('Train anyway'), findsOneWidget);
+    // Saturday: the next workout is Monday's, in the week after.
+    expect(find.text('Next, Monday'), findsOneWidget);
+    await tester.hit(_day('Wednesday, rest'));
+    expect(find.text('Next, Thursday'), findsOneWidget);
+    expect(find.text('Train anyway'), findsNothing, reason: 'a day gone by is not planned again');
+    await tester.hit(find.text('Legs'));
+    expect(find.text('Thursday'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a finished day says so and can be done again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.done(ids.legs, 3);
+    await tester.load(_page);
+    expect(_day('Thursday, Legs, done'), findsOneWidget);
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('2 sets, 45 min'), findsOneWidget);
+    expect(find.text('Start Legs'), findsNothing);
+    await tester.hit(find.text('Do it again'));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect((await tester.core(store.activeWorkout))!.name, 'Legs');
+    semantics.dispose();
+  });
+
+  testWidgets('a missed workout is offered when the day has nothing left, and counts once made up', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.load(_page);
+    expect(find.textContaining('was missed'), findsNothing, reason: 'today still has its own workout');
+    await tester.done(ids.legs, 3);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(_page);
+    // Monday's is the oldest.
+    expect(find.text('Push on Monday was missed.'), findsOneWidget);
+    await tester.hit(find.text('Do it today'));
+    expect(await tester.core(store.activeRoutine), ids.push);
+
+    await tester.core(store.discardWorkout);
+    await tester.done(ids.push, 3);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(_page);
+    expect(_day('Monday, Push, made up'), findsOneWidget);
+    expect(find.text('Pull on Tuesday was missed.'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('something else changes this date only, and can be undone', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.load(_page);
+    await tester.hit(find.text('Something else today'));
+    expect(find.text('Only this day changes.'), findsOneWidget);
+    expect(find.text('Empty workout'), findsOneWidget);
+    await tester.hit(find.text('Pull'));
+    await tester.hit(find.text('Put it on Thursday'));
+    expect(find.text('Start Pull'), findsOneWidget);
+    expect(find.text('Only this date is changed.'), findsOneWidget);
+    expect((await tester.activeWeek()).days[3], ids.legs);
+    await tester.hit(find.text('Undo'));
+    expect(find.text('Start Legs'), findsOneWidget);
+    expect(find.text('Only this date is changed.'), findsNothing);
+  });
+
+  testWidgets('a one-day workout done again is kept once', (tester) async {
+    await tester.usualWeek();
+    await tester.load(_page);
+    for (var time = 0; time < 2; time++) {
+      await tester.hit(find.text('Something else today'));
+      await tester.until(find.text('One-day workouts'));
+      await tester.scrollUntilVisible(find.text('Chest day, 45 min'), 200, scrollable: _list);
+      await tester.hit(find.text('Chest day, 45 min'));
+      await tester.hit(find.text('Start now'));
+      expect(find.byType(LivePage), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.core(() => live.discard());
+      await tester.answer();
+    }
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Chest']);
+  });
+
+  testWidgets('coming back on another day shows that day', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.done(ids.legs, 3);
+    await tester.load(_page);
+    await tester.hit(_day('Tuesday, Pull'));
+    // Friday, the first day of a new year, in the same week.
+    on(4, 1);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.answer();
+    expect(find.text('Friday'), findsOneWidget);
+    expect(find.text('Start Push'), findsOneWidget);
+    expect(_day('Thursday, Legs, done'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('routines without a week are listed, and a week is made from them', (tester) async {
+    final push = await tester.workoutOf('Push', bench);
+    final pull = await tester.workoutOf('Pull', row);
+    await tester.load(_page);
+    expect(find.text('Start'), findsNWidgets(2));
+    expect(find.byType(WeekStrip), findsNothing);
+    await tester.hit(find.text('Make a week from these'));
+    expect(find.byType(WeekPage), findsOneWidget);
+    expect(await tester.core(store.weeks), isEmpty, reason: 'nothing is saved yet');
+    // Push moves from Monday to Wednesday before it is saved.
+    await tester.hit(find.text('Mon'));
+    await tester.hit(find.text('Move to another day'));
+    await tester.hit(find.text('Wednesday'));
+    expect(await tester.core(store.weeks), isEmpty);
+    await tester.hit(find.text('Use this week'));
+    expect((await tester.activeWeek()).days, [null, null, push, pull, null, null, null]);
+  });
+
+  testWidgets('with nothing at all it asks to pick a week, or start empty', (tester) async {
+    await tester.load(_page);
+    expect(find.textContaining('No week yet'), findsOneWidget);
+    await tester.hit(find.text('Pick a week'));
+    expect(homeTab.value, HomeTab.plans.index);
+    await tester.hit(find.text('Start empty workout'));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect((await tester.core(store.activeWorkout))!.exercises, isEmpty);
+  });
+
+  for (final dark in [true, false]) {
+    testWidgets('fits 320 px at 200%, with labelled targets (dark: $dark)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ids = await tester.usualWeek();
+      await tester.done(ids.push, 0);
+      // Seven days share the width, so 48 dp each needs 360 px.
+      await tester.load(_page, dark: dark);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await tester.pumpWidget(const SizedBox());
+      await tester.load(_page, textScale: 2, dark: dark);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.answer();
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.answer();
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
+}

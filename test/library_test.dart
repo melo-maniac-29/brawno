@@ -1,5 +1,5 @@
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/library_tab.dart';
+import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -21,7 +21,7 @@ void main() {
   useRealStore();
   useFakeClips();
 
-  Widget tab() => const Scaffold(body: LibraryTab());
+  Widget tab() => const Scaffold(body: ExercisesTab());
 
   List<String> pictures(WidgetTester tester) =>
       tester.widgetList<ExerciseImage>(find.byType(ExerciseImage)).map((image) => image.id).toList();

@@ -1,34 +1,58 @@
 /// Where the plans to choose from come from.
 library;
 
+import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter/services.dart';
 
-/// Which plans are wanted. Null means any.
-typedef PlanFilter = ({Place? place, int? days});
+/// Which plans are wanted: whole weeks or, with [oneDay], single workouts. Null means any.
+/// [muscle] is one of [muscleGroups], and [minutes] the longest it may take.
+typedef PlanFilter = ({bool oneDay, Place? place, int? days, String? muscle, int? minutes});
+
+/// Whole weeks, or one-day workouts, for [place].
+PlanFilter planFilter({bool oneDay = false, Place? place, int? days, String? muscle, int? minutes}) =>
+    (oneDay: oneDay, place: place, days: days, muscle: muscle, minutes: minutes);
+
+/// A plan with one routine is a one-day workout; all others are a whole week.
+bool isOneDay(Plan plan) => plan.routines.length == 1;
 
 /// What a list shows of a plan. The plan itself comes with [open].
 class PlanCard {
   const PlanCard({
     required this.id,
     required this.title,
+    required this.author,
     required this.place,
+    required this.week,
     required this.days,
+    required this.oneDay,
     required this.minutes,
-    required this.moving,
+    required this.muscles,
+    required this.groups,
+    required this.picture,
     required this.open,
   });
 
   /// The same for the same plan every time it is found.
   final String id;
-  final String title;
+  final String title, author;
   final Place place;
-  final int days, minutes;
 
-  /// A few of its exercises, as the ids of their pictures.
-  final List<String> moving;
+  /// Monday first, whether that day has a workout.
+  final List<bool> week;
+  final int days, minutes;
+  final bool oneDay;
+
+  /// "Chest, Shoulders, Side Delts", of its first workout.
+  final String muscles;
+
+  /// The groups it mainly trains.
+  final Set<String> groups;
+
+  /// The picture of its first workout.
+  final String? picture;
   final Future<Plan> Function() open;
 }
 
@@ -54,7 +78,12 @@ class ShippedPlans implements Plans {
     final all = _all ??= await _read();
     final found = [
       for (final p in all)
-        if ((filter.place == null || p.place == filter.place) && (filter.days == null || p.days == filter.days)) p,
+        if (p.oneDay == filter.oneDay &&
+            (filter.place == null || p.place == filter.place) &&
+            (filter.days == null || p.days == filter.days) &&
+            (filter.muscle == null || p.groups.contains(filter.muscle)) &&
+            (filter.minutes == null || p.minutes <= filter.minutes!))
+          p,
     ];
     // Here the cursor is the last plan of the page before.
     final from = after == null ? 0 : found.indexWhere((p) => p.id == after) + 1;
@@ -74,24 +103,47 @@ class ShippedPlans implements Plans {
         for (final r in plan.routines)
           for (final e in r.exercises) e.exerciseId,
     ]);
-    final cards = [
-      for (final (file, plan) in read)
-        PlanCard(
-          id: file,
-          title: plan.title,
-          place: plan.place,
-          days: plan.days,
-          minutes: planMinutes(plan.routines),
-          moving: [for (final id in movingExercises(plan.routines)) pictureId(exercises[id]!)],
-          open: () async => plan,
-        ),
-    ];
+    final groupOf = <String, String>{
+      for (final group in muscleGroups)
+        for (final e in await store.exercises(search: '', group: group)) e.id: group,
+    };
+    final cards = [for (final (file, plan) in read) _card(file, plan, exercises, groupOf)];
     // Gym first, then by days; the files' names give the order among the rest.
     return cards..sort((a, b) {
       final place = a.place.index - b.place.index;
       final days = place != 0 ? place : a.days - b.days;
       return days != 0 ? days : a.id.compareTo(b.id);
     });
+  }
+
+  PlanCard _card(String file, Plan plan, Map<String, Exercise> exercises, Map<String, String> groupOf) {
+    final first = plan.week.whereType<int>().firstOrNull ?? 0;
+    final counts = <String, int>{};
+    var total = 0;
+    for (final r in plan.routines) {
+      for (final e in r.exercises) {
+        total++;
+        if (groupOf[e.exerciseId] case final group?) counts[group] = (counts[group] ?? 0) + 1;
+      }
+    }
+    return PlanCard(
+      id: file,
+      title: plan.title,
+      author: plan.author,
+      place: plan.place,
+      week: [for (final slot in plan.week) slot != null],
+      days: plan.days,
+      oneDay: isOneDay(plan),
+      minutes: planMinutes(plan.routines),
+      muscles: routineMuscles(plan.routines[first], exercises),
+      // A quarter of the exercises or more.
+      groups: {
+        for (final MapEntry(:key, :value) in counts.entries)
+          if (value * 4 >= total) key,
+      },
+      picture: routinePicture(plan.routines[first], exercises),
+      open: () async => plan,
+    );
   }
 }
 
@@ -100,24 +152,13 @@ int planMinutes(List<Routine> routines) => routines.isEmpty
     ? 0
     : (routines.fold(0, (total, r) => total + routineMinutes(r)) / routines.length / 5).round() * 5;
 
-/// Up to [count] different exercises, one from each routine in turn.
-List<String> movingExercises(List<Routine> routines, {int count = 4}) {
-  final found = <String>{};
-  for (var i = 0; found.length < count && routines.any((r) => i < r.exercises.length); i++) {
-    for (final r in routines) {
-      if (i < r.exercises.length && found.length < count) found.add(r.exercises[i].exerciseId);
-    }
-  }
-  return found.toList();
-}
-
-/// The plans for [place] and [days] a week. When there are none, those for the nearest number of
-/// days, fewer before more. The answer says which number that is.
+/// The whole weeks for [place] and [days] a week. When there are none, those for the nearest number
+/// of days, fewer before more. The answer says which number that is.
 Future<({List<PlanCard> plans, int days})> plansFor(Plans source, Place place, int days) async {
   for (var away = 0; away < 7; away++) {
     for (final near in {days - away, days + away}) {
       if (near < 1 || near > 7) continue;
-      final found = (await source.find((place: place, days: near))).plans;
+      final found = (await source.find(planFilter(place: place, days: near))).plans;
       if (found.isNotEmpty) return (plans: found, days: near);
     }
   }

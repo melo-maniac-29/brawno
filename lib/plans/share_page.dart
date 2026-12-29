@@ -1,5 +1,4 @@
 import 'package:fit_app/library/wording.dart';
-import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -8,17 +7,19 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({List<Routine> routines, Map<String, Exercise> exercises});
+/// The routines to share and the days of the week they are done on; empty for a single routine.
+typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises});
 
-/// Makes a plan file of one routine or several and hands it to the share sheet.
+/// Makes a plan file of one routine or a whole week and hands it to the share sheet.
 class SharePage extends StatefulWidget {
-  const SharePage({super.key, this.routineId});
-
-  /// Chosen at first. Without it, all are.
+  /// Of one routine with [routineId], or of the week with [weekId].
+  const SharePage({super.key, this.routineId, this.weekId});
   final int? routineId;
+  final int? weekId;
 
   @override
   State<SharePage> createState() => _SharePageState();
@@ -27,10 +28,6 @@ class SharePage extends StatefulWidget {
 class _SharePageState extends State<SharePage> {
   final _title = TextEditingController();
   final _about = TextEditingController();
-
-  /// Null until the person has chosen: then they follow the routines.
-  Set<int>? _chosen;
-  int? _days;
   var _place = Place.gym;
   var _named = false;
   var _busy = false;
@@ -44,47 +41,42 @@ class _SharePageState extends State<SharePage> {
   }
 
   Future<_Data> _load() async {
-    final routines = [
-      for (final r in await store.routines())
-        if (r.exercises.isNotEmpty) r,
-    ];
+    final all = await loadRoutines();
+    if (widget.weekId == null) {
+      final routine = all.byId[widget.routineId];
+      if (routine == null) throw StateError('That routine does not exist');
+      return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises);
+    }
+    final week = (await store.weeks()).firstWhere((w) => w.id == widget.weekId);
+    final used = {for (final id in week.days) ?all.byId[id]}.toList();
     return (
-      routines: routines,
-      exercises: await exercisesById([
-        for (final r in routines)
-          for (final e in r.exercises) e.exerciseId,
-      ]),
+      name: week.name,
+      routines: used,
+      week: [for (final id in week.days) all.byId[id] == null ? null : used.indexOf(all.byId[id]!)],
+      exercises: all.exercises,
     );
   }
 
-  List<Routine> _picked(_Data data) {
-    final one = data.routines.where((r) => r.id == widget.routineId);
-    final ids = _chosen ?? {for (final r in one.isEmpty ? data.routines : one) r.id};
-    return [
-      for (final r in data.routines)
-        if (ids.contains(r.id)) r,
-    ];
-  }
-
-  Future<void> _share(List<Routine> routines, int days, String title) async {
+  Future<void> _share(_Data data) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _failed = null;
     });
     try {
+      final days = data.week.nonNulls.length;
       final json = await store.writePlan(
         plan: Plan(
-          title: title,
+          title: _title.text,
           about: _about.text,
           author: '',
           place: _place,
-          days: days,
-          week: const [],
-          routines: routines,
+          days: days == 0 ? 1 : days,
+          week: data.week,
+          routines: data.routines,
         ),
       );
-      await shareFile(fileName(title), json);
+      await shareFile(fileName(_title.text), json);
     } on Object catch (e) {
       _failed = errorText(e);
     }
@@ -108,17 +100,8 @@ class _SharePageState extends State<SharePage> {
   List<Widget> _form(BuildContext context, _Data data) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    if (data.routines.isEmpty) {
-      return const [Say('There is no routine to share yet. Make one first.')];
-    }
-    final picked = _picked(data);
-    final days = _days ?? picked.length.clamp(1, 7);
-    final only = picked.length == 1 ? picked.single.name : null;
-    if (!_named) {
-      final suggested = only ?? 'My routines';
-      if (_title.text != suggested) _title.text = suggested;
-    }
-    final moving = [for (final id in movingExercises(picked)) pictureId(data.exercises[id]!)];
+    if (!_named && _title.text != data.name) _title.text = data.name;
+    final moving = [for (final r in data.routines.take(4)) ?routinePicture(r, data.exercises)];
     return [
       Expanded(
         child: ListView(
@@ -126,25 +109,9 @@ class _SharePageState extends State<SharePage> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Semantics(
-                header: true,
-                child: Text(only == null ? 'Share your routines' : 'Share $only', style: text.headlineLarge),
-              ),
+              child: Semantics(header: true, child: Text('Share ${data.name}', style: text.headlineLarge)),
             ),
             if (moving.isNotEmpty) ExcludeSemantics(child: ExerciseLine(moving, height: 128)),
-            if (data.routines.length > 1) ...[
-              const SectionTitle('Which routines'),
-              for (final r in data.routines)
-                SwitchRow(
-                  r.name,
-                  value: picked.any((p) => p.id == r.id),
-                  onChanged: (on) => setState(() {
-                    final ids = {for (final p in picked) p.id};
-                    on ? ids.add(r.id) : ids.remove(r.id);
-                    _chosen = ids;
-                  }),
-                ),
-            ],
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -167,15 +134,6 @@ class _SharePageState extends State<SharePage> {
                       inputFormatters: [LengthLimitingTextInputFormatter(500)],
                       minLines: 2,
                       maxLines: 4,
-                    ),
-                  ),
-                  Labelled(
-                    'Days a week',
-                    child: Segmented<int>(
-                      {for (var d = 1; d <= 7; d++) d: '$d'},
-                      days,
-                      (d) => setState(() => _days = d),
-                      columns: 4,
                     ),
                   ),
                   Labelled(
@@ -209,7 +167,7 @@ class _SharePageState extends State<SharePage> {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-        child: MainButton('Share plan file', _busy || picked.isEmpty ? null : () => _share(picked, days, _title.text)),
+        child: MainButton('Share plan file', _busy ? null : () => _share(data)),
       ),
     ];
   }

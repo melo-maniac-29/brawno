@@ -1,14 +1,15 @@
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/first/welcome_page.dart';
-import 'package:fit_app/library/library_tab.dart';
+import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/plans/open_plan.dart';
+import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/workout_tab.dart';
+import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -58,8 +59,14 @@ class FitApp extends StatelessWidget {
   }
 }
 
-const _tabs = [('Workout', Icons.fitness_center), ('Library', Icons.menu_book_outlined), ('You', Icons.person_outline)];
-const _pages = [WorkoutTab(), LibraryTab(), YouTab()];
+/// In the order of [HomeTab].
+const _tabs = [
+  ('Today', Icons.calendar_today_outlined),
+  ('Plans', Icons.search),
+  ('Exercises', Icons.fitness_center),
+  ('You', Icons.person_outline),
+];
+const _pages = [TodayPage(), PlansTab(), ExercisesTab(), YouTab()];
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -72,7 +79,8 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    homeTab.value = 0;
+    homeTab.value = HomeTab.today.index;
+    plansPart.value = PlansPart.week;
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());

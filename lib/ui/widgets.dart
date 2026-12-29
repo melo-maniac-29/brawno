@@ -27,7 +27,8 @@ class MainButton extends StatelessWidget {
         foregroundColor: c.bg,
         disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleLarge,
+        textStyle: Theme.of(context).textTheme.titleLarge!
+            .copyWith(fontStyle: FontStyle.normal, fontWeight: FontWeight.w700, letterSpacing: 0),
         elevation: 0,
       ),
       child: _withIcon(icon, Text(label, textAlign: TextAlign.center)),
@@ -36,25 +37,29 @@ class MainButton extends StatelessWidget {
 }
 
 /// [label] with [icon] before it, when there is one.
-Widget _withIcon(IconData? icon, Widget label) => icon == null
+Widget _withIcon(IconData? icon, Widget label, {IconData? after}) => icon == null && after == null
     ? label
     : Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          Icon(icon),
+          if (icon != null) Icon(icon),
           Flexible(child: label),
+          if (after != null) Icon(after),
         ],
       );
 
 /// A smaller control beside the main one: steppers, rest time, swaps.
 class SideButton extends StatelessWidget {
-  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.leading});
+  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.leading, this.trailing});
   final String label;
   final VoidCallback? onPressed;
 
   /// Drawn before [label].
   final IconData? leading;
+
+  /// Drawn after [label].
+  final IconData? trailing;
 
   /// What a screen reader says when [label] is only a sign.
   final String? semanticLabel;
@@ -65,17 +70,23 @@ class SideButton extends StatelessWidget {
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        // Drawn a little smaller than the 48 dp that can be touched.
+        minimumSize: const Size(48, 40),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         shape: const SlantBorder(),
         backgroundColor: c.up2,
         foregroundColor: c.ink,
         disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleMedium,
+        textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w700),
         elevation: 0,
       ),
-      child: _withIcon(leading, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
+      child: _withIcon(
+        leading,
+        Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+        after: trailing,
+      ),
     );
   }
 }
@@ -398,62 +409,6 @@ class SlantSwitch extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
         alignment: value ? Alignment.centerRight : Alignment.centerLeft,
         child: block(value ? c.bg : c.dim, 24, 24),
-      ),
-    );
-  }
-}
-
-/// Words side by side to narrow a list by, the chosen one underlined. Scrolls sideways.
-class FilterRow<T> extends StatelessWidget {
-  const FilterRow(this.options, this.chosen, this.onChoose, {super.key});
-  final Map<T, String> options;
-  final T chosen;
-  final ValueChanged<T> onChoose;
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(children: [for (final o in options.entries) _option(context, o)]),
-  );
-
-  Widget _option(BuildContext context, MapEntry<T, String> option) {
-    final c = context.colors;
-    final style = Theme.of(context).textTheme.bodyMedium!;
-    final selected = option.key == chosen;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: () => onChoose(option.key),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          // As wide as its words, so the underline is too.
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                Text(
-                  option.value,
-                  textAlign: TextAlign.center,
-                  style: selected ? style.copyWith(fontWeight: FontWeight.w700) : style.copyWith(color: c.dim),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 4,
-                  decoration: ShapeDecoration(
-                    color: selected ? c.hot : Colors.transparent,
-                    shape: const SlantBorder(radius: 0, lean: 0.56),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

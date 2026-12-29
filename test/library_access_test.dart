@@ -1,12 +1,12 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/library_tab.dart';
+import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
-import 'package:fit_app/workout/workout_tab.dart';
+import 'package:fit_app/week/today_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,19 +24,19 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: screen);
   }
 
-  testWidgets('Library search results remain tappable above the keyboard in Shell at 200%', (tester) async {
+  testWidgets('Exercise search results remain tappable above the keyboard in Shell at 200%', (tester) async {
     final saved = settings.value;
     addTearDown(() => settings.value = saved);
     settings.value = saved.change(welcomed: true);
     await tester.load(const Shell(), textScale: 2);
     tester.view.physicalSize = const Size(320, 700);
     await tester.pump();
-    await tester.hit(find.text('Library'));
+    await tester.hit(find.text('Exercises'));
     expect(find.text('New'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.answer();
-    await check(tester, 'Library with keyboard');
+    await check(tester, 'Exercises with keyboard');
     final result = find.byKey(const ValueKey(bench));
     expect(result.hitTestable(), findsOneWidget);
     expect(find.text('New'), findsNothing);
@@ -63,12 +63,12 @@ void main() {
         dark: dark,
       );
 
-      await show(const WorkoutTab());
-      await check(tester, 'workout');
-      await show(const LibraryTab());
+      await show(const TodayPage());
+      await check(tester, 'today');
+      await show(const ExercisesTab());
       tester.view.physicalSize = const Size(320, 700);
       await tester.pump();
-      await check(tester, 'library');
+      await check(tester, 'exercises');
       await tester.hit(find.text('Equipment'));
       await check(tester, 'equipment');
       await tester.hit(find.text('Cable'));
@@ -103,8 +103,8 @@ void main() {
     });
   }
 
-  testWidgets('the empty Workout tab fits large text', (tester) async {
-    await tester.load(const Scaffold(body: WorkoutTab()), textScale: 2, dark: false);
+  testWidgets('the empty Today tab fits large text', (tester) async {
+    await tester.load(const Scaffold(body: TodayPage()), textScale: 2, dark: false);
     expect(tester.takeException(), isNull);
   });
 }
