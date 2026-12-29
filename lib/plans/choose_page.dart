@@ -16,7 +16,7 @@ class ChoosePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final back = TopBar(left: TextAction('Back', () => Navigator.maybePop(context)));
+    const back = PageTop(back: true);
     return Scaffold(
       body: SafeArea(
         child: Settle(

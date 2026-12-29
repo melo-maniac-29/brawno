@@ -8,6 +8,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter/services.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -203,6 +204,10 @@ void main() {
   testWidgets('Just start opens an empty workout over the Workout tab', (tester) async {
     await tester.openApp();
     await tester.toSetup();
+    // The same top as the other pages: the way back as an arrow, the action slanted.
+    expect(find.byType(BackArrow), findsOneWidget);
+    expect(find.widgetWithText(SlantButton, 'Just start'), findsOneWidget);
+    expect(find.text('Back'), findsNothing);
     await tester.tap(find.text('Just start'));
     await tester.tap(find.text('Just start'), warnIfMissed: false);
     await tester.until(find.text('What are you doing first?'));

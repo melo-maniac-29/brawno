@@ -56,12 +56,13 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     return Scaffold(
       body: SafeArea(
         child: Loader(
-          header: const BackBar(),
+          header: const PageTop(back: true),
           // A deleted workout is gone; do not look for it while leaving.
           load: () => _deleted ? Completer<Workout>().future : store.workout(id: widget.id),
           builder: (context, workout) => Column(
             children: [
-              BackBar(
+              PageTop(
+                back: true,
                 action: SlantButton(
                   'Edit',
                   () =>

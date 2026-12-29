@@ -7,7 +7,7 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/day_sheet.dart';
@@ -62,7 +62,10 @@ class _PlansTabState extends State<PlansTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TabTop('Plans', action: SideButton('Make one', _makeOne, leading: Icons.add)),
+        PageTop(
+          title: 'Plans',
+          action: SideButton('Make one', _makeOne, leading: Icons.add),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Wrap(

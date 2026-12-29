@@ -6,56 +6,6 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The top of a tab: its title, and at most one action beside it.
-class TabTop extends StatelessWidget {
-  const TabTop(this.title, {super.key, this.action, this.back = false});
-  final String title;
-  final Widget? action;
-
-  /// A page over the tabs has the way back before its title.
-  final bool back;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.headlineMedium));
-    return Padding(
-      padding: EdgeInsets.fromLTRB(back ? 8 : 24, 8, 12, 0),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            if (back)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const BackArrow(),
-                  Flexible(child: words),
-                ],
-              )
-            else
-              words,
-            ?action,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class BackArrow extends StatelessWidget {
-  const BackArrow({super.key});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'Back',
-    icon: const Icon(Icons.chevron_left, size: 28),
-    onPressed: () => Navigator.maybePop(context),
-  );
-}
-
 /// A picture of the movement, or its room when there is none.
 Widget rowPicture(String? id, {double width = 64, double height = 60}) => ExcludeSemantics(
   child: SizedBox(width: width, height: height, child: id == null ? null : ExerciseImage(id)),

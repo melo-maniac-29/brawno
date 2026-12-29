@@ -8,6 +8,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -110,17 +111,7 @@ class _PlanPageState extends State<PlanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final top = Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [const BackArrow(), SideButton('Share', _share)],
-        ),
-      ),
-    );
+    final top = PageTop(back: true, action: SlantButton('Share', _share));
     // The buttons stay at the bottom of the page, where a note lands above them.
     return Material(
       // The button of the step before was about here; a double tap must not press this one.
@@ -194,7 +185,10 @@ class _PlanPageState extends State<PlanPage> {
               Text(
                 [
                   placeName(_plan.place),
-                  if (isOneDay(_plan)) routineSummary(_plan.routines.single) else daysAWeek(_plan.days.toInt()),
+                  if (isOneDay(_plan))
+                    plural(_plan.routines.single.exercises.length, 'exercise')
+                  else
+                    daysAWeek(_plan.days.toInt()),
                 ].join(', '),
                 style: TextStyle(color: c.dim),
               ),

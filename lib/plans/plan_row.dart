@@ -74,7 +74,7 @@ class PlanRow extends StatelessWidget {
   }
 }
 
-/// A one-day workout in a list: how long it takes and what it trains.
+/// A one-day workout in a list: what it trains.
 class WorkoutRow extends StatelessWidget {
   const WorkoutRow(this.plan, {super.key, required this.onTap, this.showPlace = false});
   final PlanCard plan;
@@ -85,8 +85,8 @@ class WorkoutRow extends StatelessWidget {
   Widget build(BuildContext context) => DayRow(
     name: plan.title,
     under: [
+      // How long it takes is part of its name.
       if (showPlace) placeName(plan.place),
-      '${plan.minutes} min',
       if (plan.muscles.isNotEmpty) plan.muscles,
     ].join('. '),
     picture: plan.picture,

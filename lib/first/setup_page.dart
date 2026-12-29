@@ -68,10 +68,7 @@ class _SetupPageState extends State<SetupPage> {
       child: Settle(
         child: Column(
           children: [
-            TopBar(
-              left: TextAction('Back', () => Navigator.maybePop(context)),
-              right: TextAction('Just start', _justStart, end: true),
-            ),
+            PageTop(back: true, action: SlantButton('Just start', _justStart)),
             Expanded(child: ListView(children: _questions(context))),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),

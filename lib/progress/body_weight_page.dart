@@ -51,7 +51,7 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
 
   @override
   Widget build(BuildContext context) => SubPage(
-    top: const BackBar(title: 'Body weight'),
+    top: const PageTop(back: true, title: 'Body weight'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

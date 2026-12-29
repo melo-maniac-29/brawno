@@ -132,7 +132,7 @@ class _FinishPageState extends State<FinishPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BackBar(action: SlantButton('Discard', _discard)),
+            PageTop(back: true, action: SlantButton('Discard', _discard)),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(

@@ -42,7 +42,7 @@ Future<bool> confirm(
         actions: [
           TextAction(cancel, () => Navigator.pop(context, false)),
           const SizedBox(width: 16),
-          TextAction(action, () => Navigator.pop(context, true), danger: true),
+          TextAction(action, () => Navigator.pop(context, true)),
         ],
       ),
     ) ??

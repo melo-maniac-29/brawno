@@ -2,7 +2,11 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/week/week_page.dart';
+import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,15 +83,22 @@ void main() {
   testWidgets('a week is renamed, and deleted only after asking', (tester) async {
     await tester.usualWeek();
     await tester.openWeek();
-    await tester.hit(find.text('Rename'));
+    await tester.hit(find.widgetWithText(SlantButton, 'Rename'));
     await tester.enterText(find.byType(TextFormField), 'Winter');
     await tester.hit(find.text('Save'));
     expect((await tester.activeWeek()).name, 'Winter');
     expect(find.text('Winter'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Delete'), 200, scrollable: find.byType(Scrollable).first);
+    for (final action in ['My weeks', 'Share', 'Delete']) {
+      expect(find.widgetWithText(SlantButton, action), findsOneWidget, reason: action);
+    }
     await tester.hit(find.text('Delete'));
     expect(find.textContaining('no week until you pick one'), findsOneWidget);
+    // Red is for muscles, finished work and errors.
+    final answer = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Delete'));
+    final colors = tester.element(find.byType(AlertDialog)).colors;
+    expect(answer.style!.foregroundColor!.resolve({}), colors.ink);
     await tester.hit(find.text('Cancel'));
     expect(await tester.core(store.weeks), hasLength(1));
     await tester.hit(find.text('Delete'));
@@ -160,4 +171,19 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('a missed day is as quiet as any planned one', (tester) async {
+    await tester.usualWeek();
+    await tester.load(const Scaffold(body: TodayPage()));
+    final colors = tester.element(find.byType(WeekStrip)).colors;
+    // Monday was missed, Friday is to come: the same block.
+    final blocks = tester.widgetList<DayBlock>(find.byType(DayBlock)).toList();
+    expect((blocks[0].color, blocks[0].border), (blocks[4].color, blocks[4].border));
+    expect(blocks[0].color, colors.up2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.openWeek();
+    for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      expect(text.style?.color, isNot(anyOf(colors.hot, colors.hotText)), reason: text.data);
+    }
+  });
 }

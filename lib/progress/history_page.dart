@@ -83,7 +83,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    const back = BackBar();
+    const back = PageTop(back: true);
     return Scaffold(
       body: SafeArea(
         child: Loader(

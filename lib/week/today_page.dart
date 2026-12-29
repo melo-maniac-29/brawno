@@ -77,7 +77,7 @@ class _TodayPageState extends State<TodayPage> {
 
   @override
   Widget build(BuildContext context) => Loader(
-    header: const TabTop('Today'),
+    header: const PageTop(title: 'Today'),
     load: _load,
     builder: (context, data) => data.week == null ? _noWeek(context, data) : _week(context, data),
   );
@@ -87,7 +87,7 @@ class _TodayPageState extends State<TodayPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TabTop(weekdayNames[shown], action: SideButton('Edit week', () => _open(const WeekPage()))),
+        PageTop(title: weekdayNames[shown], action: SideButton('Edit week', () => _open(const WeekPage()))),
         Expanded(
           child: ListView(
             children: [
@@ -287,7 +287,7 @@ class _TodayPageState extends State<TodayPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TabTop(weekdayNames[data.today.weekday - 1]),
+        PageTop(title: weekdayNames[data.today.weekday - 1]),
         Expanded(
           child: ListView.builder(
             itemCount: top.length + routines.length + bottom.length,

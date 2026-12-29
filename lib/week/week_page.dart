@@ -64,14 +64,14 @@ class _WeekPageState extends State<WeekPage> {
   Widget build(BuildContext context) => Material(
     child: Loader(
       of: _draft,
-      header: const SafeArea(child: TabTop('Week', back: true)),
+      header: const SafeArea(child: PageTop(title: 'Week', back: true)),
       load: () => _deleted ? Future<_Data>.error(StateError('')) : _load(),
       builder: (context, data) => Scaffold(
         body: SafeArea(
           bottom: false,
           child: Column(
             children: [
-              TabTop(_draft != null ? 'New week' : (data.week.active ? 'My week' : 'Saved week'), back: true),
+              PageTop(title: _draft != null ? 'New week' : (data.week.active ? 'My week' : 'Saved week'), back: true),
               Expanded(child: _days(context, data)),
             ],
           ),
@@ -98,7 +98,7 @@ class _WeekPageState extends State<WeekPage> {
             spacing: 16,
             children: [
               Expanded(child: Text(week.name, style: text.titleSmall)),
-              TextAction('Rename', () => _rename(week), end: true),
+              SlantButton('Rename', () => _rename(week)),
             ],
           ),
         ),
@@ -110,17 +110,18 @@ class _WeekPageState extends State<WeekPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
           child: Wrap(
-            spacing: 24,
+            spacing: 8,
+            runSpacing: 4,
             children: _draft != null
-                ? [TextAction('Save for later', _saveForLater)]
+                ? [SlantButton('Save for later', _saveForLater)]
                 : [
-                    TextAction('My weeks', _myWeeks),
-                    TextAction(
+                    SlantButton('My weeks', _myWeeks),
+                    SlantButton(
                       'Share',
                       () =>
                           Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SharePage(weekId: week.id))),
                     ),
-                    TextAction('Delete', () => _delete(week), danger: true),
+                    SlantButton('Delete', () => _delete(week)),
                   ],
           ),
         ),

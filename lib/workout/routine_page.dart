@@ -69,21 +69,19 @@ class _RoutinePageState extends State<RoutinePage> {
 
   @override
   Widget build(BuildContext context) {
-    final back = TextAction('Back', () => Navigator.pop(context));
     return Scaffold(
       body: SafeArea(
         child: Loader(
           of: _reload,
-          header: TopBar(left: back),
+          header: const PageTop(back: true),
           load: () => _deleted ? Completer<_Data>().future : _load(),
           builder: (context, data) => Column(
             children: [
-              TopBar(
-                left: back,
-                right: TextAction(
+              PageTop(
+                back: true,
+                action: SlantButton(
                   'Edit',
                   () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutineEditor(id: widget.id))),
-                  end: true,
                 ),
               ),
               Expanded(child: _body(context, data)),
@@ -132,15 +130,15 @@ class _RoutinePageState extends State<RoutinePage> {
               alignment: WrapAlignment.spaceBetween,
               spacing: 16,
               children: [
-                TextAction(
+                SlantButton(
                   'Share',
                   () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(builder: (_) => SharePage(routineId: routine.id)),
                   ),
                 ),
-                TextAction('Duplicate', _duplicate),
-                TextAction('Delete', () => _delete(routine), danger: true, end: true),
+                SlantButton('Duplicate', _duplicate),
+                SlantButton('Delete', () => _delete(routine)),
               ],
             ),
           ),

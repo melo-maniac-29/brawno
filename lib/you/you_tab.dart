@@ -52,22 +52,7 @@ class _YouTabState extends State<YouTab> {
   Widget build(BuildContext context) {
     final now = widget.now();
     final month = _month;
-    final text = Theme.of(context).textTheme;
-    final header = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 20, 8),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          children: [
-            Semantics(header: true, child: Text('You', style: text.headlineSmall!.copyWith(fontSize: 24))),
-            SlantButton('Settings', () => _open(const SettingsPage())),
-          ],
-        ),
-      ),
-    );
+    final header = PageTop(title: 'You', action: SlantButton('Settings', () => _open(const SettingsPage())));
 
     final months = Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 8, 0),

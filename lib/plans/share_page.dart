@@ -85,7 +85,7 @@ class _SharePageState extends State<SharePage> {
 
   @override
   Widget build(BuildContext context) {
-    final back = TopBar(left: TextAction('Back', () => Navigator.pop(context)));
+    const back = PageTop(back: true);
     return Scaffold(
       body: SafeArea(
         child: Loader(

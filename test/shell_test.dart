@@ -37,4 +37,11 @@ void main() {
     }
     expect(tester.getSize(find.byType(TabNav)).height, greaterThan(64));
   });
+
+  testWidgets('Plans has the sign of a list, not of a search', (tester) async {
+    await tester.pumpWidget(const FitApp());
+    final icons = tester.widgetList<Icon>(find.descendant(of: find.byType(TabNav), matching: find.byType(Icon)));
+    expect(icons.map((i) => i.icon), isNot(contains(Icons.search)));
+    expect(icons.map((i) => i.icon), contains(Icons.list_alt_outlined));
+  });
 }

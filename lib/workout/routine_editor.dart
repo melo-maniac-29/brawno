@@ -144,8 +144,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
         child: Column(
           children: [
             TopBar(
-              left: TextAction('Cancel', () => Navigator.maybePop(context)),
-              right: TextAction('Save', _loading || _error != null ? null : _save, end: true),
+              left: SlantButton('Cancel', () => Navigator.maybePop(context)),
+              right: SlantButton('Save', _loading || _error != null ? null : _save, chosen: true),
             ),
             Expanded(child: _body(context)),
           ],

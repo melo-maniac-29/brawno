@@ -185,7 +185,7 @@ class RoutineExerciseEditor extends StatelessWidget {
             onChanged: (text) => onChange(() => entry.notes = text),
             decoration: const InputDecoration(hintText: 'Notes'),
           ),
-          TextAction('Remove exercise', () => onRemove(), danger: true),
+          TextAction('Remove exercise', () => onRemove()),
         ],
       ),
     ),

@@ -132,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget strip(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
 
     return SubPage(
-      top: const BackBar(title: 'Settings'),
+      top: const PageTop(back: true, title: 'Settings'),
       child: ValueListenableBuilder(
         valueListenable: settings,
         builder: (context, now, _) => ListView(

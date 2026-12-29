@@ -16,6 +16,7 @@ import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/services.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -488,8 +489,14 @@ void main() {
     await tester.toPlans();
     await tester.hit(find.text('One day'));
     await tester.until(find.text('Chest day, 45 min'));
+    // The name says how long; the line under it does not say it again.
+    for (final row in tester.widgetList<DayRow>(find.byType(DayRow))) {
+      expect(row.name, endsWith(' min'));
+      expect(row.under, isNot(contains(' min')));
+    }
     await tester.hit(find.text('Chest day, 45 min'));
     await tester.until(find.text('Start now'));
+    expect(find.textContaining(', about '), findsNothing);
     await tester.reach(find.text('Barbell bench press'));
     expect(await tester.names(), isEmpty);
 

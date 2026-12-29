@@ -62,7 +62,7 @@ class FitApp extends StatelessWidget {
 /// In the order of [HomeTab].
 const _tabs = [
   ('Today', Icons.calendar_today_outlined),
-  ('Plans', Icons.search),
+  ('Plans', Icons.list_alt_outlined),
   ('Exercises', Icons.fitness_center),
   ('You', Icons.person_outline),
 ];

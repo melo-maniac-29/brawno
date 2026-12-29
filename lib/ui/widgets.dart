@@ -147,18 +147,9 @@ class SlantButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(
-    this.label,
-    this.onPressed, {
-    super.key,
-    this.danger = false,
-    this.end = false,
-    this.center = false,
-    this.icon,
-  });
+  const TextAction(this.label, this.onPressed, {super.key, this.end = false, this.center = false, this.icon});
   final String label;
   final VoidCallback? onPressed;
-  final bool danger;
 
   /// At the right edge of the page, so the words line up with it.
   final bool end;
@@ -183,7 +174,7 @@ class TextAction extends StatelessWidget {
             : end
             ? Alignment.centerRight
             : Alignment.centerLeft,
-        foregroundColor: danger ? c.hotText : c.ink,
+        foregroundColor: c.ink,
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
