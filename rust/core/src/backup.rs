@@ -13,12 +13,12 @@ use crate::db::from_json;
 use crate::plans::{kind_from, kind_to, set_type_from, set_type_to};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, routines, settings, BackupSummary, NewExercise, PlannedSet, Result, Routine,
-    RoutineExercise, SetType, Settings, Store, Theme, Values,
+    catalog, routines, settings, weeks, BackupSummary, NewExercise, PlannedSet, Result, Routine,
+    RoutineExercise, SetType, Settings, Store, Theme, Values, Week,
 };
 
-/// The newest format this code reads.
-const FORMAT: u32 = 1;
+/// The newest format this code reads. A file is written as the oldest one that holds it whole.
+const FORMAT: u32 = 2;
 /// Far above what ten years of daily training make.
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
@@ -34,6 +34,10 @@ struct Backup {
     routines: Vec<FileRoutine>,
     workouts: Vec<FileWorkout>,
     body_weight: Vec<FileWeight>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    weeks: Vec<FileWeek>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    day_changes: Vec<FileDayChange>,
 }
 
 /// Read first, so another kind of file, or a newer one, says so.
@@ -229,6 +233,25 @@ struct FileWeight {
     at_ms: i64,
 }
 
+#[derive(Serialize, Deserialize)]
+struct FileWeek {
+    uid: String,
+    name: String,
+    /// Routine uids, Monday first; null is rest.
+    days: Vec<Option<String>>,
+    /// Only on the active week: the local date it is in use from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    active_since: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct FileDayChange {
+    date: String,
+    /// The routine's uid; left out for rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    routine: Option<String>,
+}
+
 /// Row number to uid.
 fn uids(db: &Connection, table: &str) -> Result<HashMap<i64, String>> {
     let mut statement = db.prepare(&format!("SELECT id, uid FROM {table}"))?;
@@ -409,14 +432,48 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
         })?
         .collect::<rusqlite::Result<_>>()?;
 
+    let mut found = Vec::new();
+    let mut statement = db.prepare("SELECT uid, active_since FROM weeks WHERE id = ?1")?;
+    for week in weeks::all(db)? {
+        let (uid, active_since) = statement.query_row([week.id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let days = week.days.iter();
+        found.push(FileWeek {
+            uid,
+            name: week.name,
+            days: days
+                .map(|id| id.and_then(|id| routine_uids.get(&id).cloned()))
+                .collect(),
+            active_since,
+        });
+    }
+    let mut statement = db.prepare("SELECT date, routine_id FROM day_changes ORDER BY date")?;
+    let day_changes: Vec<FileDayChange> = statement
+        .query_map([], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?)))?
+        .map(|row| {
+            let (date, id) = row?;
+            Ok(FileDayChange {
+                date,
+                routine: id.and_then(|id| routine_uids.get(&id).cloned()),
+            })
+        })
+        .collect::<rusqlite::Result<_>>()?;
+
+    // An app that only knows format 1 would drop weeks without a word.
+    let format = if found.is_empty() && day_changes.is_empty() {
+        1
+    } else {
+        FORMAT
+    };
     Ok(Backup {
-        format: FORMAT,
+        format,
         made_ms,
         settings: settings::get(db)?.into(),
         exercises: own_exercises(db, &names, &used)?,
         routines: plans,
         workouts,
         body_weight,
+        weeks: found,
+        day_changes,
     })
 }
 
@@ -521,6 +578,23 @@ fn read(db: &Connection, json: &str) -> Result<Backup> {
     for weight in &backup.body_weight {
         body::check(weight.grams, weight.at_ms).context(DAMAGED)?;
     }
+    check_uids(backup.weeks.iter().map(|w| w.uid.as_str()))?;
+    for week in &backup.weeks {
+        sound(!week.name.trim().is_empty() && week.days.len() == weeks::DAYS)?;
+        for uid in week.days.iter().flatten() {
+            sound(routine_uids.contains(uid.as_str()))?;
+        }
+        sound(week.active_since.as_deref().is_none_or(weeks::is_date))?;
+    }
+    let active = backup.weeks.iter().filter(|w| w.active_since.is_some());
+    sound(active.count() <= 1)?;
+    let mut dates = HashSet::new();
+    for change in &backup.day_changes {
+        sound(weeks::is_date(&change.date) && dates.insert(&change.date))?;
+        if let Some(uid) = &change.routine {
+            sound(routine_uids.contains(uid.as_str()))?;
+        }
+    }
     Ok(backup)
 }
 
@@ -534,7 +608,8 @@ fn set_uid(db: &Connection, table: &str, id: i64, uid: &str) -> Result<()> {
 fn replace(db: &Connection, backup: Backup) -> Result<()> {
     // Workouts before exercises: they refer to them.
     db.execute_batch(
-        "DELETE FROM workouts; DELETE FROM routines; DELETE FROM body_weights;
+        "DELETE FROM workouts; DELETE FROM weeks; DELETE FROM day_changes;
+         DELETE FROM routines; DELETE FROM body_weights;
          DELETE FROM exercises WHERE custom = 1; DELETE FROM settings;",
     )?;
     settings::put(db, &backup.settings.into())?;
@@ -621,6 +696,34 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         }
         state.save(db)?;
         set_uid(db, "workouts", state.id, &done.uid)?;
+    }
+
+    for week in backup.weeks {
+        let new = Week {
+            id: 0,
+            name: week.name,
+            days: week
+                .days
+                .iter()
+                .map(|uid| uid.as_ref().and_then(|uid| routine_ids.get(uid).copied()))
+                .collect(),
+            active: false,
+        };
+        let id = weeks::write(db, &new)?;
+        set_uid(db, "weeks", id, &week.uid)?;
+        db.execute(
+            "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
+            params![week.active_since, id],
+        )?;
+    }
+    for change in backup.day_changes {
+        let routine = change
+            .routine
+            .and_then(|uid| routine_ids.get(&uid).copied());
+        db.execute(
+            "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)",
+            params![change.date, routine],
+        )?;
     }
 
     let mut insert =

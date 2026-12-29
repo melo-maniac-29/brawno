@@ -1,10 +1,10 @@
 # Backup format
 
-A backup is one JSON file with everything a person has in the app: the exercises they made, their routines, their finished workouts, their body weight and their settings. The running workout is left out. Restoring it replaces everything on the phone.
+A backup is one JSON file with everything a person has in the app: the exercises they made, their routines, their weeks and changed dates, their finished workouts, their body weight and their settings. The running workout is left out. Restoring it replaces everything on the phone.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "made_ms": 1798531200000,
   "settings": {
     "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
@@ -45,13 +45,25 @@ A backup is one JSON file with everything a person has in the app: the exercises
   ],
   "body_weight": [
     { "uid": "33333333333333333333333333333333", "grams": 80000, "at_ms": 1798400000000 }
+  ],
+  "weeks": [
+    {
+      "uid": "44444444444444444444444444444444",
+      "name": "Mine",
+      "days": ["11111111111111111111111111111111", null, null, "11111111111111111111111111111111", null, null, null],
+      "active_since": "2026-12-29"
+    }
+  ],
+  "day_changes": [
+    { "date": "2026-12-31", "routine": "11111111111111111111111111111111" },
+    { "date": "2027-01-04" }
   ]
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `format` | Always 1 today. An app that is too old for a file asks for an update. |
+| `format` | 2 for a file with `weeks` or `day_changes`, otherwise 1. An app that is too old for a file asks for an update. |
 | `made_ms` | When the backup was made. |
 | `uid` | The same thing's name on every phone, 32 hexadecimal digits. Row numbers are never written. |
 | `exercise`, `swaps` | A shipped exercise by its id from `assets/catalog.json`, or one from `exercises` as `own:` and its uid. |
@@ -61,10 +73,13 @@ A backup is one JSON file with everything a person has in the app: the exercises
 | `routine` | The uid of the routine a workout was started from. |
 | `routine_deleted` | True where that routine no longer exists. |
 | `reps_max` | The top of a planned rep range, where there is one. |
+| `weeks` | Optional. `days` are seven routine uids from Monday, null for rest. |
+| `active_since` | Only on the one week in use: the local date it started being used. |
+| `day_changes` | Optional. What to do on one local date instead of the week; without `routine`, rest. |
 
 Weights are grams, distances metres, durations and rests seconds, instants milliseconds since 1970 in UTC. A number that was never entered is left out, as are empty `notes` and `swaps` and false flags.
 
-Exercises are in the order they were made, routines in their order in the app, workouts and body weights oldest first.
+Exercises are in the order they were made, routines in their order in the app, workouts and body weights oldest first, weeks in the order they were made and changed dates by date.
 
 A restore checks the whole file before it touches anything, and then writes it in one transaction. It is refused while a workout runs, for a newer `format`, for an exercise this app does not know, for a file over 64 MB, and for anything that is not a sound backup.
 
