@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Place;
 import 'package:fit_app/ui/format.dart';
@@ -307,7 +308,7 @@ class Api {
       '/v1/sessions',
       body: {
         'id_token': idToken,
-        if (born != null) 'born': {'year': born.year, 'month': born.month},
+        'born': ?(born == null ? null : {'year': born.year, 'month': born.month}),
       },
     );
     return _read(() => (token: json['token'] as String, accountId: json['account_id'] as String));
