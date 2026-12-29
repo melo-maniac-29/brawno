@@ -58,7 +58,7 @@ function migrated() {
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {} } = {}) {
+export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true } = {}) {
   const persist = folder('brawno-test-')
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
@@ -71,7 +71,8 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     modulesRoot: bundle,
     compatibilityDate: '2026-12-01',
     bindings: { GOOGLE_CLIENT_IDS: clients, SERVICE_KEY: serviceKey, ...vars },
-    durableObjects: { TEAM: { className: 'Team', useSQLite: true } },
+    // Without them, everything that needs a team's object fails.
+    ...(teams && { durableObjects: { TEAM: { className: 'Team', useSQLite: true } } }),
     d1Databases: { DB: 'local' },
     // So that a test can say which address it calls from, as Cloudflare does in production.
     stripCfConnectingIp: false,

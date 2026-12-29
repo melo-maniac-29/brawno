@@ -325,6 +325,21 @@ test('deleting the account takes it out, and signing out everywhere too', async 
   assert.deepEqual(await memberIds(team.id), [b.id])
 })
 
+test('the account can be signed out and deleted when the session objects fail', async () => {
+  const broken = await teamServer({ teams: false })
+  const person = await broken.person()
+  const inOne = async (id) => {
+    await broken.db.prepare('INSERT INTO teams VALUES (?, NULL, ?, ?)').bind(id, id, Date.now() + 3600_000).run()
+    await broken.db.prepare('INSERT INTO team_members VALUES (?, ?)').bind(person.id, id).run()
+    await broken.db.prepare("INSERT INTO team_members VALUES (?, ?)").bind((await broken.person()).id, id).run()
+  }
+  await inOne(hex())
+  await broken.ok('DELETE', '/v1/sessions', { token: person.token })
+  const again = await broken.person('Again', { sub: person.sub })
+  await broken.ok('DELETE', '/v1/me', { token: again.token })
+  assert.equal(await broken.db.prepare('SELECT count(*) AS n FROM accounts WHERE id = ?').bind(person.id).first('n'), 0)
+})
+
 test('the daily job removes what is left of ended sessions', async () => {
   const { team, host } = await group(0)
   await db.prepare('UPDATE teams SET ends_at = ? WHERE id = ?').bind(Date.now() - 1000, team.id).run()

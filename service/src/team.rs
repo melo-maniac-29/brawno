@@ -457,7 +457,8 @@ async fn leave(call: &Call, team: &str, account: &str, deleted: bool) -> Answer<
     Ok(())
 }
 
-/// Before the account is deleted or signed out everywhere.
+/// Before the account is deleted or signed out everywhere. Neither may fail because a session's object
+/// does (its free day used up, say): what is left there goes when the session's time is up.
 pub async fn quit(call: &Call, account: &str, deleted: bool) -> Answer<()> {
     #[derive(Deserialize)]
     struct In {
@@ -465,7 +466,9 @@ pub async fn quit(call: &Call, account: &str, deleted: bool) -> Answer<()> {
     }
     let query = "SELECT team_id FROM team_members WHERE account_id = ?1";
     if let Some(row) = store::one::<In>(sql!(&call.db, query, account)?).await? {
-        leave(call, &row.team_id, account, deleted).await?;
+        if let Err(fail) = leave(call, &row.team_id, account, deleted).await {
+            fail.log("leaving a team");
+        }
     }
     Ok(())
 }
