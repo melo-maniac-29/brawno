@@ -7,7 +7,7 @@
  "days": 1,
  "routines": [
   {
-   "name": "Full body",
+   "name": "Quiet full body",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -26,7 +26,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold something if you wobble.",
      "sets": [
       {
        "reps": [

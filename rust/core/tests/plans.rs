@@ -419,6 +419,7 @@ const GYM_START: &[&str] = &[
 const STEADY_START: &[&str] = &[
     "arm-circles-front-back",
     "bird-dog",
+    "bodyweight-deadlift",
     "bodyweight-hip-abduction",
     "bodyweight-knee-push-ups",
     "bodyweight-squat",
@@ -426,7 +427,6 @@ const STEADY_START: &[&str] = &[
     "glute-bridge",
     "heel-and-toe-walks",
     "hip-circles",
-    "hip-hinge-drill",
     "marching-on-the-spot",
     "open-book-rotation",
     "seated-figure-four-stretch",
@@ -454,6 +454,13 @@ const BALANCE: &[&str] = &[
     "single-leg-balance-reach",
 ];
 
+/// Lifts that can pin a person under the bar.
+const SPOTTED: &[&str] = &[
+    "barbell-bench-press",
+    "barbell-incline-bench-press",
+    "barbell-squat",
+];
+
 /// What is unsafe or unfit in how a plan is dosed. Nothing, when it is sound.
 fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -464,6 +471,16 @@ fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
     };
     if file.ends_with("steady-start") && !about.to_lowercase().contains("doctor") {
         found.push("no word of a doctor".to_string());
+    }
+    let start = approved.is_some();
+    if start {
+        let strong = |day: usize| {
+            let routine = plan.week.get(day).copied().flatten();
+            routine.is_some_and(|i| strength(&lifted(s, &plan.routines[i as usize])))
+        };
+        if (0..7).any(|day| strong(day) && strong((day + 1) % 7)) {
+            found.push("two strength days in a row".to_string());
+        }
     }
     for r in &plan.routines {
         let mut place_in_workout = 0;
@@ -478,6 +495,18 @@ fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
                         fault(&format!("{one} is not approved for a start"));
                     }
                 }
+            }
+            if start && working().count() > 3 {
+                fault("more than 3 sets for a start");
+            }
+            if file.ends_with("steady-start")
+                && id == "hip-circles"
+                && !e.notes.to_lowercase().contains("hold")
+            {
+                fault("nothing to hold");
+            }
+            if SPOTTED.contains(&id) && !e.notes.contains("safety bars") {
+                fault("no word of the safety bars");
             }
             if e.sets.iter().any(|s| s.set_type == SetType::Failure) {
                 fault("a set to failure");
@@ -825,6 +854,41 @@ fn a_broken_plan_is_caught() {
             "nothing to hold",
         ),
         (STEADY, |p| p["about"] = json!("Gentle."), "doctor"),
+        (
+            STEADY,
+            |p| p["week"] = json!([0, 1, null, null, 2, null, null]),
+            "two strength days in a row",
+        ),
+        (
+            GYM,
+            |p| p["week"] = json!([0, null, null, null, null, null, 1]),
+            "two strength days in a row",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["sets"][1]["count"] = json!(4),
+            "more than 3 sets",
+        ),
+        (
+            STEADY,
+            |p| entry(p, "hip-circles")["notes"] = json!("Each side."),
+            "nothing to hold",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-squat")["notes"] = json!(""),
+            "safety bars",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["notes"] = json!(""),
+            "safety bars",
+        ),
+        (
+            "gym-5-01-split",
+            |p| entry(p, "barbell-incline-bench-press")["notes"] = json!(""),
+            "safety bars",
+        ),
     ];
     let mut s = shipped_store();
     for (file, spoil, said) in broken {
@@ -1108,6 +1172,13 @@ fn only_strength_work_counts_for_a_muscle() {
         ("marching-on-the-spot", false),
         ("jump-rope", false),
         ("single-leg-balance", false),
+        ("jumping-jack", false),
+        ("romanian-deadlift-hamstring-sweeps", false),
+        ("knee-to-wall-ankle-dorsiflexion-test", false),
+        ("thomas-test-hip-extension", false),
+        ("supine-overhead-shoulder-flexion-test", false),
+        ("knee-flexion-extension-range-of-motion", false),
+        ("banded-ankle-dorsiflexion-mobilization", false),
         ("cat-camel", false),
         ("standing-quad-stretch", false),
     ] {

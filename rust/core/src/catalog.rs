@@ -28,6 +28,7 @@ const NOT_STRENGTH: &[&str] = &[
     "battle-ropes",
     "high-knees-running",
     "jump-rope",
+    "jumping-jack",
     "marching-on-the-spot",
     "shadow-boxing",
     "stair-climber",
@@ -58,6 +59,13 @@ const NOT_STRENGTH: &[&str] = &[
     "seated-thoracic-extension-chest-opener",
     "thoracic-extension-over-foam-roller",
     "walking-knee-hugs",
+    // Mobility drills and range tests.
+    "romanian-deadlift-hamstring-sweeps",
+    "knee-to-wall-ankle-dorsiflexion-test",
+    "thomas-test-hip-extension",
+    "supine-overhead-shoulder-flexion-test",
+    "knee-flexion-extension-range-of-motion",
+    "banded-ankle-dorsiflexion-mobilization",
 ];
 
 /// Whether sets of the exercise count towards what a muscle was trained. Cardio over a distance

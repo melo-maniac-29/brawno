@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "Easy day at the gym, 50 min",
- "about": "For an easy day. Cardio first, then your middle. It does not replace strength training.",
+ "about": "For an easy day. Cardio first, then your stomach and sides. It does not replace strength training.",
  "author": "Brawno",
  "place": "gym",
  "days": 1,
@@ -27,7 +27,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold something if you wobble.",
      "sets": [
       {
        "reps": [

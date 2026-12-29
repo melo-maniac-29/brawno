@@ -280,11 +280,11 @@ void main() {
     // What the first start can ask: where, and 2 to 6 days. Where a place has no week that long, the
     // nearest is offered; the gentlest comes first, so a new person can take the first.
     for (final (place, days, offered) in [
-      (core.Place.gym, 2, ['New to the gym, 2 days', 'Build muscle, 2 days']),
-      (core.Place.gym, 3, ['New to the gym, 3 days', 'Build muscle, 3 days', 'Glutes and legs, 3 days']),
-      (core.Place.gym, 4, ['New to the gym, 4 days', 'Build muscle, 4 days']),
-      (core.Place.gym, 5, ['Build muscle, 5 days']),
-      (core.Place.gym, 6, ['Build muscle, 6 days']),
+      (core.Place.gym, 2, ['New to the gym, 2 days', 'Already lifting, 2 days']),
+      (core.Place.gym, 3, ['New to the gym, 3 days', 'Already lifting, 3 days', 'Glutes and legs, 3 days']),
+      (core.Place.gym, 4, ['New to the gym, 4 days', 'Already lifting, 4 days']),
+      (core.Place.gym, 5, ['Already lifting, 5 days']),
+      (core.Place.gym, 6, ['Already lifting, 6 days']),
       (core.Place.dumbbells, 2, ['At home with dumbbells, 2 days']),
       (core.Place.dumbbells, 3, ['At home with dumbbells, 3 days']),
       (core.Place.dumbbells, 4, ['At home with dumbbells, 4 days']),
@@ -517,6 +517,7 @@ void main() {
     await tester.hit(find.text('Use this week'));
     expect(find.text('Replace your week?'), findsOneWidget);
     expect(find.text('Legs at home'), findsWidgets);
+    expect(find.text('Old'), findsOneWidget, reason: 'the week being left');
     await tester.hit(find.text('Not now'));
     expect((await tester.ask(store.weeks)).single.name, 'Old');
     expect(await tester.names(), ['Mine']);
@@ -550,13 +551,13 @@ void main() {
 
     await tester.hit(find.text('Save'));
     expect(find.text('Saved. It is under Mine.'), findsOneWidget);
-    expect(await tester.names(), ['Full body']);
+    expect(await tester.names(), ['Full body at the gym']);
 
     // The note is above the buttons, so the next tap needs no wait.
     await tester.hit(find.text('Put on a day'));
     await tester.hit(find.text('Today'));
     await tester.until(find.byType(TodayPage));
-    expect(await tester.names(), ['Full body'], reason: 'kept once');
+    expect(await tester.names(), ['Full body at the gym'], reason: 'kept once');
     expect(find.byType(PlanPage), findsNothing);
 
     await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
@@ -565,8 +566,8 @@ void main() {
     await tester.until(find.text('Start now'));
     await tester.hit(find.text('Start now'));
     await tester.until(find.byType(LivePage));
-    expect((await tester.ask(store.activeWorkout))?.name, 'Full body');
-    expect(await tester.names(), ['Full body']);
+    expect((await tester.ask(store.activeWorkout))?.name, 'Full body at the gym');
+    expect(await tester.names(), ['Full body at the gym']);
   });
 
   testWidgets('a picked plan file is shown first and saved only when asked', (tester) async {
@@ -779,7 +780,8 @@ void main() {
       (core.Place.gym, 4, null),
       (core.Place.gym, 5, 'New to the gym, 4 days'),
       (core.Place.gym, 6, 'New to the gym, 4 days'),
-      (core.Place.dumbbells, 4, null),
+      (core.Place.dumbbells, 3, 'Gentle start, 3 days'),
+      (core.Place.dumbbells, 5, 'Gentle start, 3 days'),
       (core.Place.none, 2, 'Gentle start, 3 days'),
       (core.Place.none, 3, null),
       (core.Place.none, 6, 'Gentle start, 3 days'),

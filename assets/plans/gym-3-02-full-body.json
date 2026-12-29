@@ -1,7 +1,7 @@
 {
  "format": 1,
- "title": "Build muscle, 3 days",
- "about": "For people who already lift. You start with a barbell, then use dumbbells, cables and machines. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
+ "title": "Already lifting, 3 days",
+ "about": "Build muscle and strength. For people who already lift. You start with a barbell, then use dumbbells, cables and machines. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 3,
@@ -419,7 +419,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,
@@ -472,6 +472,7 @@
     {
      "id": "bodyweight-alternating-lateral-lunge",
      "part": "warm-up",
+     "notes": "Each leg.",
      "sets": [
       {
        "reps": [
