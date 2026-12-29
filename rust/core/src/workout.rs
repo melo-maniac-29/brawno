@@ -4,8 +4,8 @@ use rusqlite::Connection;
 
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Kind, Rest, Result, Routine, RunningRow, SetType, Store,
-    Values, Workout,
+    catalog, history, routines, settings, Kind, Rest, Result, Routine, RunningRow, Section,
+    SetType, Store, Values, Workout,
 };
 
 pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
@@ -57,15 +57,30 @@ fn find_row(state: &State, row_id: i64) -> Result<usize> {
         .context("That exercise is not in the running workout")
 }
 
-/// The first set not yet done, from a place in the whole workout onwards, then from the start.
+/// The first set still to do, from a place in the whole workout onwards, then from the start.
+/// Nothing of a skipped exercise is to do, and going back to the start passes over a warm-up once
+/// something after it is done: its time is over.
 fn next_undone(state: &State, from: usize) -> Option<i64> {
-    let undone = |s: &&SetRow| s.done_at_ms.is_none();
-    state
-        .sets()
+    let trained = state
+        .rows
+        .iter()
+        .filter(|r| r.section != Section::WarmUp)
+        .flat_map(|r| &r.sets)
+        .any(|s| s.done_at_ms.is_some());
+    let undone = || {
+        state.rows.iter().flat_map(|r| {
+            r.sets
+                .iter()
+                .map(move |s| (r, s.done_at_ms.is_none() && !r.skipped, s.id))
+        })
+    };
+    undone()
         .skip(from)
-        .find(undone)
-        .or_else(|| state.sets().find(undone))
-        .map(|s| s.id)
+        .find(|&(_, todo, _)| todo)
+        .or_else(|| {
+            undone().find(|&(r, todo, _)| todo && !(trained && r.section == Section::WarmUp))
+        })
+        .map(|(_, _, id)| id)
 }
 
 /// The place of a row's first set, counted across the whole workout.
@@ -123,7 +138,7 @@ fn sets_before(state: &State, row: usize, exercise_id: &str) -> usize {
 /// Back on the planned exercise, its targets apply again.
 fn refill(db: &Connection, state: &mut State, row: usize) -> Result<()> {
     let id = state.rows[row].exercise_id.clone();
-    let last = history::last_time(db, &id)?;
+    let last = history::last_time(db, &id, state.rows[row].section)?;
     let before = sets_before(state, row, &id);
     let as_planned = state.rows[row].planned_exercise_id == id;
     let planned = state.rows[row]
@@ -193,11 +208,13 @@ impl Store {
             "A workout is already running"
         );
         let mut state = State::new("Workout".into(), now_ms);
-        if let Some(routine) = routine {
+        if let Some(mut routine) = routine {
+            // One that is not saved has not been sorted yet.
+            routines::in_parts(&mut routine);
             state.routine_id = routine_id;
             state.name = routine.name.clone();
             for (index, item) in routine.exercises.iter().enumerate() {
-                let last = history::last_time(&tx, &item.exercise_id)?;
+                let last = history::last_time(&tx, &item.exercise_id, item.section)?;
                 let before = sets_before(&state, state.rows.len(), &item.exercise_id);
                 let sets = item
                     .sets
@@ -220,6 +237,8 @@ impl Store {
                     plan_index: Some(index),
                     notes: item.notes.clone(),
                     alternatives: item.alternatives.clone(),
+                    section: item.section,
+                    skipped: false,
                     sets,
                 };
                 state.rows.push(row);
@@ -247,7 +266,7 @@ impl Store {
         let mut state = State::new(old.name, now_ms);
         state.routine_id = old.routine_id;
         for done in old.rows {
-            let last = history::last_time(&tx, &done.exercise_id)?;
+            let last = history::last_time(&tx, &done.exercise_id, done.section)?;
             let before = sets_before(&state, state.rows.len(), &done.exercise_id);
             let sets = done
                 .sets
@@ -273,6 +292,8 @@ impl Store {
                 plan_index: None,
                 notes: done.notes,
                 alternatives: done.alternatives,
+                section: done.section,
+                skipped: false,
                 sets,
             };
             state.rows.push(row);
@@ -338,6 +359,7 @@ impl Store {
             let kind = catalog::get(db, &state.rows[r].exercise_id)?.kind;
             check_complete(kind, &set.values)?;
             state.rows[r].sets[s].done_at_ms = Some(now_ms);
+            state.rows[r].skipped = false;
             // The first time there is nothing to fill in from, so the weight just used is the guess.
             for later in &mut state.rows[r].sets[s + 1..] {
                 if later.done_at_ms.is_none() && later.set_type == set.set_type {
@@ -371,7 +393,8 @@ impl Store {
 
     pub fn select_set(&mut self, set_id: i64) -> Result<Workout> {
         self.change(|_, state| {
-            find_set(state, set_id)?;
+            let (r, _) = find_set(state, set_id)?;
+            state.rows[r].skipped = false;
             state.current_set = Some(set_id);
             state.rest = None;
             Ok(())
@@ -391,7 +414,7 @@ impl Store {
                 },
                 None => {
                     let id = &state.rows[r].exercise_id;
-                    let last = history::last_time(db, id)?;
+                    let last = history::last_time(db, id, state.rows[r].section)?;
                     let values = last.get(sets_before(state, r, id)).cloned();
                     new_set(state, values.unwrap_or_default(), settings::get(db)?.rest_s)
                 }
@@ -435,14 +458,57 @@ impl Store {
         })
     }
 
+    /// Leaves a whole part out for today, or brings it back. Nothing is removed, so finishing
+    /// does not take it out of the routine.
+    pub fn skip_part(&mut self, section: Section, skipped: bool) -> Result<Workout> {
+        self.change(|_, state| {
+            for row in &mut state.rows {
+                if row.section == section {
+                    row.skipped = skipped && row.sets.iter().any(|s| s.done_at_ms.is_none());
+                }
+            }
+            let start = state.rows.iter().position(|r| r.section == section);
+            let from = start.map_or(0, |row| flat_index(state, row));
+            let skipped_ids: Vec<i64> = state
+                .rows
+                .iter()
+                .filter(|r| r.skipped)
+                .flat_map(|r| r.sets.iter().map(|s| s.id))
+                .collect();
+            if state
+                .rest
+                .is_some_and(|r| skipped_ids.contains(&r.after_set))
+            {
+                state.rest = None;
+            }
+            let on_it = state
+                .current_set
+                .is_some_and(|id| skipped_ids.contains(&id));
+            if !skipped {
+                state.current_set = next_undone(state, from).or(state.current_set);
+            } else if on_it {
+                state.rest = None;
+                state.current_set = next_undone(state, from);
+            }
+            Ok(())
+        })
+    }
+
     pub fn add_exercises(&mut self, exercise_ids: Vec<String>) -> Result<Workout> {
         self.change(|db, state| {
             let rest_s = settings::get(db)?.rest_s;
             let mut first = None;
-            for exercise_id in exercise_ids {
+            // At the end of the workout, before any stretching.
+            let start = state
+                .rows
+                .iter()
+                .position(|r| r.section == Section::Stretch)
+                .unwrap_or(state.rows.len());
+            for (i, exercise_id) in exercise_ids.into_iter().enumerate() {
+                let at = start + i;
                 catalog::get(db, &exercise_id)?;
-                let last = history::last_time(db, &exercise_id)?;
-                let before = sets_before(state, state.rows.len(), &exercise_id);
+                let last = history::last_time(db, &exercise_id, Section::Workout)?;
+                let before = sets_before(state, at, &exercise_id);
                 let sets: Vec<SetRow> = (before..before + 3)
                     .map(|i| new_set(state, last.get(i).cloned().unwrap_or_default(), rest_s))
                     .collect();
@@ -455,9 +521,11 @@ impl Store {
                     plan_index: None,
                     notes: String::new(),
                     alternatives: Vec::new(),
+                    section: Section::Workout,
+                    skipped: false,
                     sets,
                 };
-                state.rows.push(row);
+                state.rows.insert(at, row);
             }
             select_if_idle(state, first);
             Ok(())
@@ -478,7 +546,18 @@ impl Store {
         self.change(|_, state| {
             let r = find_row(state, workout_exercise_id)?;
             let row = state.rows.remove(r);
-            state.rows.insert(to_index.min(state.rows.len()), row);
+            // Within its own part.
+            let first = state
+                .rows
+                .iter()
+                .filter(|x| x.section < row.section)
+                .count();
+            let last = state
+                .rows
+                .iter()
+                .filter(|x| x.section <= row.section)
+                .count();
+            state.rows.insert(to_index.clamp(first, last), row);
             Ok(())
         })
     }

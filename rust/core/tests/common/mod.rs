@@ -35,6 +35,7 @@ pub fn plan(target: Values) -> PlannedSet {
 pub fn item(id: &str, sets: Vec<PlannedSet>) -> RoutineExercise {
     RoutineExercise {
         exercise_id: id.into(),
+        section: Section::Workout,
         notes: String::new(),
         sets,
         alternatives: vec![],
