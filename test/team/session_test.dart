@@ -685,6 +685,21 @@ void main() {
     await _until(() => left() == 1, 'the leave');
   });
 
+  test('a leave owed by one account is not sent, nor forgotten, as another', () async {
+    service.signsIn();
+    await _start();
+    await offline();
+    await phone.signOut();
+    online();
+    service.answers['POST /v1/sessions'] = {'token': 'token-b', 'expires_at': 0, 'account_id': _other};
+    await phone.signIn('google-b');
+    // Looking someone's code up first settles what this account owes.
+    await expectLater(session.look(code: 'ABCDEFGH'), throwsA(anything));
+    await _quiet();
+    expect([left(), session.unsent], [0, null]);
+    expect((jsonDecode(memo.text!) as Map)['owed'], hasLength(1));
+  });
+
   test('a session open on the other phone is not left by signing out here', () async {
     service.answers['DELETE /v1/sessions/current'] = null;
     await _start();

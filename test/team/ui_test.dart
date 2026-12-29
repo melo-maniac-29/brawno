@@ -116,6 +116,8 @@ void main() {
     expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('3 sets of 8 reps'), findsOneWidget);
     expect(find.text('1 set of 12 reps'), findsOneWidget);
+    // Settled here too, as a link comes straight to this page.
+    expect(find.text('Hide my weights'), findsOneWidget);
     expect(live.workout, null);
     expect(rig.service.requests, isNot(contains('POST /v1/teams/join')));
     await tester.tapOn(find.text('Join').last);
