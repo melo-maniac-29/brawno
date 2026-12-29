@@ -1,0 +1,74 @@
+# Backup format
+
+A backup is one JSON file with everything a person has in the app: the exercises they made, their routines, their finished workouts, their body weight and their settings. The running workout is left out. Restoring it replaces everything on the phone.
+
+```json
+{
+  "format": 1,
+  "made_ms": 1798531200000,
+  "settings": {
+    "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
+    "keep_awake": true, "female_body": false, "welcomed": true
+  },
+  "exercises": [
+    { "uid": "0123456789abcdef0123456789abcdef", "name": "Towel row", "kind": "bodyweight-added", "muscle": "Lats", "movement": "push-up" }
+  ],
+  "routines": [
+    {
+      "uid": "11111111111111111111111111111111",
+      "name": "Pull",
+      "exercises": [
+        {
+          "exercise": "own:0123456789abcdef0123456789abcdef",
+          "notes": "Slow",
+          "swaps": ["lat-pulldown"],
+          "sets": [{ "type": "normal", "weight_grams": 5000, "reps": 8, "reps_max": 12, "rest_s": 90 }]
+        }
+      ]
+    }
+  ],
+  "workouts": [
+    {
+      "uid": "22222222222222222222222222222222",
+      "name": "Pull",
+      "started_ms": 1798444800000,
+      "ended_ms": 1798448400000,
+      "routine": "11111111111111111111111111111111",
+      "exercises": [
+        {
+          "exercise": "lat-pulldown",
+          "sets": [{ "type": "warm-up", "weight_grams": 30000, "reps": 10, "rest_s": 60, "done_ms": 1798444900000 }]
+        }
+      ]
+    }
+  ],
+  "body_weight": [
+    { "uid": "33333333333333333333333333333333", "grams": 80000, "at_ms": 1798400000000 }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `format` | Always 1 today. An app that is too old for a file asks for an update. |
+| `made_ms` | When the backup was made. |
+| `uid` | The same thing's name on every phone, 32 hexadecimal digits. Row numbers are never written. |
+| `exercise`, `swaps` | A shipped exercise by its id from `assets/catalog.json`, or one from `exercises` as `own:` and its uid. |
+| `movement` | Optional. The shipped exercise whose 3D movement an own one borrows. |
+| `hidden` | True for a deleted exercise that history or a routine still uses. |
+| `kind`, `type` | The same words as in [plan files](plan-format.md). |
+| `routine` | The uid of the routine a workout was started from. |
+| `routine_deleted` | True where that routine no longer exists. |
+| `reps_max` | The top of a planned rep range, where there is one. |
+
+Weights are grams, distances metres, durations and rests seconds, instants milliseconds since 1970 in UTC. A number that was never entered is left out, as are empty `notes` and `swaps` and false flags.
+
+Exercises are in the order they were made, routines in their order in the app, workouts and body weights oldest first.
+
+A restore checks the whole file before it touches anything, and then writes it in one transaction. It is refused while a workout runs, for a newer `format`, for an exercise this app does not know, for a file over 64 MB, and for anything that is not a sound backup.
+
+**How it grows:** a new field that an older app can safely skip is simply added, and older apps ignore it. A change that would make an older app lose or show wrongly what matters raises `format`.
+
+## CSV
+
+The CSV export is for spreadsheets only and cannot be restored. It has one row for each done set of the finished workouts, oldest first: `started_utc`, `workout`, `exercise`, `set` (counted within the exercise), `set_type`, `weight_kg`, `reps`, `duration_s`, `distance_m`, `rest_s`, `exercise_notes`, `workout_notes`. It is UTF-8 with a byte order mark. Text that a spreadsheet would run as a formula starts with an apostrophe.

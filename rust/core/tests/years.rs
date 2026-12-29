@@ -37,6 +37,13 @@ fn ten_years_of_training_stay_fast() {
     drop(s);
     let db = rusqlite::Connection::open(&path).unwrap();
     db.execute_batch(&copies(&db, 520)).unwrap();
+    // Weights that vary, so records have something to work on, and a weigh-in every day.
+    db.execute_batch(
+        "UPDATE workout_sets SET weight_grams = 20000 + id % 997 * 100;
+         WITH RECURSIVE d(d) AS (SELECT 0 UNION ALL SELECT d + 1 FROM d WHERE d < 3649)
+         INSERT INTO body_weights (grams, at_ms) SELECT 80000, d * 86400000 FROM d;",
+    )
+    .unwrap();
     drop(db);
 
     let opened = Instant::now();
@@ -70,7 +77,29 @@ fn ten_years_of_training_stay_fast() {
         assert_eq!(s.exercises("", None).unwrap().len(), 680)
     });
     time("exercise history", &mut || {
-        assert!(!s.exercise_history("lat-pulldown", 20).unwrap().is_empty())
+        assert!(!s
+            .exercise_history("lat-pulldown", None, 20)
+            .unwrap()
+            .is_empty())
+    });
+    time("records", &mut || {
+        assert!(!s.exercise_records("lat-pulldown").unwrap().is_empty())
+    });
+    time("progress", &mut || {
+        assert!(s.exercise_progress("lat-pulldown", 0).unwrap().len() >= 520)
+    });
+    time("most done", &mut || {
+        assert_eq!(s.most_done(0, 3).unwrap().len(), 3)
+    });
+    time("muscle sets, a week", &mut || {
+        assert!(!s.muscle_sets(3000 * DAY, 3007 * DAY).unwrap().is_empty())
+    });
+    time("body weight", &mut || {
+        assert_eq!(s.body_weights(0, now).unwrap().len(), 3650)
+    });
+    time("past workout", &mut || {
+        let id = s.workouts(None, 1).unwrap()[0].id;
+        s.workout(id).unwrap();
     });
     time("start", &mut || {
         s.start_workout(Some(ids[0]), now).unwrap();
@@ -79,10 +108,48 @@ fn ten_years_of_training_stay_fast() {
     time("complete a set", &mut || {
         s.complete_set(set, now + 1).unwrap();
     });
-    println!("{slow:#?}");
+    // With something done in every exercise, each one's whole history is read for its records.
+    let workout = s.active_workout().unwrap().unwrap();
+    for e in &workout.exercises {
+        s.complete_set(e.sets[0].id, now + 2).unwrap();
+    }
+    let last = workout.exercises.last().unwrap().sets[1].id;
+    let mut time = |name, call: &mut dyn FnMut()| {
+        let from = Instant::now();
+        call();
+        slow.push((name, from.elapsed()));
+    };
+    time("complete a set, all exercises begun", &mut || {
+        s.complete_set(last, now + 3).unwrap();
+    });
+    s.discard_workout().unwrap();
+
+    let mut heavy = Vec::new();
+    let mut time = |name, call: &mut dyn FnMut()| {
+        let from = Instant::now();
+        call();
+        heavy.push((name, from.elapsed()));
+    };
+    let mut backup = String::new();
+    time("back up", &mut || backup = s.write_backup(now).unwrap());
+    time("look at backup", &mut || {
+        assert_eq!(s.look_at_backup(&backup).unwrap().workouts, 3126)
+    });
+    time("restore", &mut || s.restore_backup(&backup).unwrap());
+    time("csv", &mut || {
+        assert!(s.write_csv().unwrap().len() > 1_000_000)
+    });
+    assert_eq!(s.write_backup(now).unwrap(), backup);
+
+    println!("{slow:#?}\n{heavy:#?}\nbackup: {} bytes", backup.len());
     for (name, took) in slow {
         // Phones are several times slower than this machine, so the limit is far below "noticeable".
         assert!(took < Duration::from_millis(400), "{name} took {took:?}");
+    }
+    // A few seconds in a release build; a debug build is only kept from growing out of hand.
+    let limit = Duration::from_secs(if cfg!(debug_assertions) { 30 } else { 5 });
+    for (name, took) in heavy {
+        assert!(took < limit, "{name} took {took:?}");
     }
 }
 

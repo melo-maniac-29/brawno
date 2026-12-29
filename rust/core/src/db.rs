@@ -9,7 +9,8 @@ use crate::Result;
 ///
 /// `id` counts up on this phone only. `uid` is the same thing's name everywhere, for backups, other
 /// phones and sharing; it never changes and is never reused.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE exercises (
     n INTEGER PRIMARY KEY AUTOINCREMENT,
     uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
@@ -73,7 +74,17 @@ CREATE TABLE workout_sets (
 );
 CREATE INDEX workout_sets_by_exercise ON workout_sets (workout_exercise_id);
 CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
-"];
+",
+    "
+CREATE TABLE body_weights (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+    grams INTEGER NOT NULL,
+    at_ms INTEGER NOT NULL
+);
+CREATE INDEX body_weights_by_time ON body_weights (at_ms);
+",
+];
 
 pub struct Store {
     pub(crate) db: Connection,
@@ -121,4 +132,33 @@ pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String> {
 
 pub(crate) fn from_json<T: DeserializeOwned>(text: &str) -> Result<T> {
     serde_json::from_str(text).context("Stored data could not be read")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_version_1_file_with_data_is_upgraded_and_keeps_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("data.db");
+        let path = path.to_str().unwrap();
+        let mut db = Connection::open(path).unwrap();
+        migrate(&mut db, &MIGRATIONS[..1]).unwrap();
+        db.execute_batch(
+            "INSERT INTO routines (position, data)
+                 VALUES (0, '{\"id\":0,\"name\":\"Upper\",\"exercises\":[]}');
+             INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('Old', '', 1, 2);
+             INSERT INTO settings VALUES (1, '{\"pounds\":true}');",
+        )
+        .unwrap();
+        drop(db);
+
+        let mut store = Store::open(path).unwrap();
+        assert_eq!(store.routines().unwrap()[0].name, "Upper");
+        assert_eq!(store.workouts(None, 10).unwrap()[0].name, "Old");
+        assert!(store.settings().unwrap().pounds);
+        store.add_body_weight(80_000, 3).unwrap();
+        assert_eq!(store.body_weights(0, 10).unwrap().len(), 1);
+    }
 }

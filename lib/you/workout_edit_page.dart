@@ -102,7 +102,14 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                 alternatives: e.alternatives,
                 sets: [
                   for (final s in e.sets)
-                    WorkoutSet(id: s.id, setType: s.type, values: s.values, restS: s.restS, doneAtMs: s.doneAtMs),
+                    WorkoutSet(
+                      id: s.id,
+                      setType: s.type,
+                      values: s.values,
+                      restS: s.restS,
+                      doneAtMs: s.doneAtMs,
+                      records: const [],
+                    ),
                 ],
               ),
           ],
