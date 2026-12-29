@@ -11,7 +11,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 /// The point to look at, and how much smaller to draw than the files say.
-typedef ViewFit = ({double x, double y, double z, double zoom});
+typedef CameraFit = ({double x, double y, double z, double zoom});
+
+/// [box] holds everything measured, as min x, y, z and max x, y, z: the player
+/// must keep it in the picture while it turns. [camera] is null when the
+/// opening view of the files needs no change.
+typedef ViewFit = ({CameraFit? camera, List<double> box});
 
 /// The player's camera sees six degrees.
 final _slope = tan(pi / 60);
@@ -19,7 +24,7 @@ final _slope = tan(pi / 60);
 /// How much of half the picture the exercise may take once it has been moved.
 const _room = 0.96;
 
-/// Null when everything is in the picture already, or the files cannot be read.
+/// Null when the files cannot be read or there is nothing to measure.
 /// The files of [exerciseId] must be in [folder]; [ratio] is the height of the picture by its width.
 ViewFit? viewFit(Directory folder, String exerciseId, {required bool female, required double ratio}) {
   try {
@@ -41,9 +46,14 @@ ViewFit? viewFit(Directory folder, String exerciseId, {required bool female, req
     final height = max((camera['height'] as num).toDouble(), (camera['width'] as num) * ratio);
     final distance = height / (2 * _slope);
 
+    final least = List.filled(3, double.infinity), most = List.filled(3, double.negativeInfinity);
     var left = double.infinity, low = double.infinity;
     var rightmost = double.negativeInfinity, high = double.negativeInfinity;
     void see(double x, double y, double z) {
+      for (final (i, n) in [x, y, z].indexed) {
+        least[i] = min(least[i], n);
+        most[i] = max(most[i], n);
+      }
       final p = [x - center[0], y - center[1], z - center[2]];
       double along(List<double> axis) => p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
       final depth = (distance - along(toCamera)) * _slope;
@@ -55,12 +65,14 @@ ViewFit? viewFit(Directory folder, String exerciseId, {required bool female, req
     }
 
     _everything(folder, clip, start, header, see);
-    if (rightmost < left || max(max(-left, rightmost), max(-low, high)) <= 1) return null;
+    if (rightmost < left) return null;
+    final box = [...least, ...most];
+    if (max(max(-left, rightmost), max(-low, high)) <= 1) return (camera: null, box: box);
 
     final across = (left + rightmost) / 2, over = (low + high) / 2;
     final half = max(rightmost - left, high - low) / 2;
     double moved(int i) => center[i] + (right[i] * across / ratio + up[i] * over) * distance * _slope;
-    return (x: moved(0), y: moved(1), z: moved(2), zoom: min(1, _room / half));
+    return (camera: (x: moved(0), y: moved(1), z: moved(2), zoom: min(1, _room / half)), box: box);
   } on Exception {
     return null;
   } on Error {
