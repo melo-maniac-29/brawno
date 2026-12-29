@@ -1,14 +1,23 @@
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/library/new_exercise.dart';
+import 'package:fit_app/library/plan_frequency.dart';
+import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Values;
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../tool/plan_frequency.dart';
 import 'library_support.dart';
 import 'support.dart';
+
+class _UnavailablePlans extends ShippedPlans {
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async =>
+      throw StateError('Plan previews unavailable');
+}
 
 void main() {
   useRealStore();
@@ -16,8 +25,33 @@ void main() {
 
   Widget tab() => const Scaffold(body: LibraryTab());
 
+  test('exercise frequencies match the shipped plans', () {
+    expect(planFrequency, countExercises(), reason: 'Run dart tool/plan_frequency.dart');
+  });
+
   List<String> pictures(WidgetTester tester) =>
       tester.widgetList<ExerciseImage>(find.byType(ExerciseImage)).map((image) => image.id).toList();
+
+  testWidgets('cold picker ranks, searches and selects without loading plans', (tester) async {
+    final saved = plans;
+    addTearDown(() => plans = saved);
+    plans = _UnavailablePlans();
+    List<String>? chosen;
+    await tester.show(
+      Builder(
+        builder: (context) =>
+            TextButton(onPressed: () async => chosen = await pickExercises(context), child: const Text('open')),
+      ),
+    );
+    await tester.hit(find.text('open'));
+    expect(find.text('Equipment'), findsOneWidget);
+    expect(pictures(tester).take(3), ['dead-bug', 'dumbbell-row-bilateral', 'push-up']);
+    await tester.enterText(find.byType(TextField), 'dumbbell bench press');
+    await tester.answer();
+    await tester.hit(find.text('Dumbbell bench press'));
+    await tester.hit(find.text('Add 1 exercise'));
+    expect(chosen, [bench]);
+  });
 
   testWidgets('selection survives filtering', (tester) async {
     List<String>? chosen;

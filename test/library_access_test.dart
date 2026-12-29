@@ -1,7 +1,9 @@
+import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/library/new_exercise.dart';
+import 'package:fit_app/main.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/workout/workout_tab.dart';
@@ -21,6 +23,32 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: screen);
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: screen);
   }
+
+  testWidgets('Library search results remain tappable above the keyboard in Shell at 200%', (tester) async {
+    final saved = settings.value;
+    addTearDown(() => settings.value = saved);
+    settings.value = saved.change(welcomed: true);
+    await tester.load(const Shell(), textScale: 2);
+    tester.view.physicalSize = const Size(320, 700);
+    await tester.pump();
+    await tester.hit(find.text('Library'));
+    expect(find.text('New'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'dumbbell bench press');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.answer();
+    await check(tester, 'Library with keyboard');
+    final result = find.byKey(const ValueKey(bench));
+    expect(result.hitTestable(), findsOneWidget);
+    expect(find.text('New'), findsNothing);
+    await tester.tap(result);
+    await tester.answer();
+    expect(find.byType(ExercisePage), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding();
+    await tester.hit(find.text('Back'));
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('Plans'), findsOneWidget);
+    expect(find.text('dumbbell bench press'), findsOneWidget);
+  });
 
   for (final (dark, scale) in [(true, 1.0), (false, 2.0)]) {
     testWidgets('every screen can be used by touch and screen reader at ${scale}x', (tester) async {

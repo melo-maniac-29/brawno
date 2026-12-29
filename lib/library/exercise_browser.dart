@@ -1,5 +1,5 @@
+import 'package:fit_app/library/plan_frequency.dart';
 import 'package:fit_app/library/wording.dart';
-import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -9,27 +9,6 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _groups = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
-
-/// Count programmed appearances, excluding optional swaps.
-Future<Map<String, int>> _frequency() async {
-  final source = plans is ShippedPlans ? plans : ShippedPlans();
-  final counts = <String, int>{};
-  String? after;
-  do {
-    final page = await source.find((place: null, days: null), after: after);
-    for (final card in page.plans) {
-      for (final routine in (await card.open()).routines) {
-        for (final e in routine.exercises) {
-          counts[e.exerciseId] = (counts[e.exerciseId] ?? 0) + 1;
-        }
-      }
-    }
-    after = page.next;
-  } while (after != null);
-  return counts;
-}
-
-Map<String, int>? _common;
 
 /// Search and filter the same list in the library and picker.
 class ExerciseBrowser extends StatefulWidget {
@@ -56,7 +35,6 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   Future<(List<Exercise>, List<String>, List<String>)> _load() async {
     final all = await store.exercises(search: '');
     final recent = await store.recentExerciseIds(limit: all.length);
-    _common ??= await _frequency();
     final labels = all.expand((e) => e.equipment).toSet().toList()..sort();
     return (all, recent, ['All', ...labels]);
   }
@@ -151,15 +129,14 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
           items.add(matches.remove(id)!);
         }
       }
-      final counts = _common!;
       final sorted = matches.values.toList()
         ..sort((a, b) {
-          final rank = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
+          final rank = (planFrequency[b.id] ?? 0).compareTo(planFrequency[a.id] ?? 0);
           return rank != 0 ? rank : a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
       String? section;
       for (final e in sorted) {
-        final heading = counts.containsKey(e.id) ? 'Most common' : 'Other exercises';
+        final heading = planFrequency.containsKey(e.id) ? 'Most common' : 'Other exercises';
         if (heading != section) items.add(section = heading);
         items.add(e);
       }

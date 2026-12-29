@@ -25,44 +25,48 @@ class _LibraryTabState extends State<LibraryTab> {
   void _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (_plans || !isBigText(context) || MediaQuery.viewInsetsOf(context).bottom == 0)
-        TopBar(
-          left: Text('Library', style: Theme.of(context).textTheme.headlineSmall),
-          right: _plans
-              ? TextAction('Share yours', () => _open(const SharePage()), end: true)
-              : TextAction('New', () => _open(const NewExercisePage()), end: true),
-        ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Wrap(
-          spacing: 24,
-          children: [
-            _part('Exercises', chosen: !_plans, onTap: () => setState(() => _plans = false)),
-            _part('Plans', chosen: _plans, onTap: () => setState(() => _plans = _seenPlans = true)),
-          ],
-        ),
-      ),
-      Expanded(
-        // Both stay, so a search and a filter are kept. Nothing on the hidden one should keep moving.
-        child: IndexedStack(
-          index: _plans ? 1 : 0,
-          sizing: StackFit.expand,
-          children: [
-            TickerMode(
-              enabled: !_plans && TickerMode.valuesOf(context).enabled,
-              child: ExerciseBrowser(onTap: (e) => openExercise(context, e.id)),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Scaffold removes the keyboard inset from its body's MediaQuery.
+        if (_plans || !isBigText(context) || size.maxHeight >= 600 || View.of(context).viewInsets.bottom == 0) ...[
+          TopBar(
+            left: Text('Library', style: Theme.of(context).textTheme.headlineSmall),
+            right: _plans
+                ? TextAction('Share yours', () => _open(const SharePage()), end: true)
+                : TextAction('New', () => _open(const NewExercisePage()), end: true),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Wrap(
+              spacing: 24,
+              children: [
+                _part('Exercises', chosen: !_plans, onTap: () => setState(() => _plans = false)),
+                _part('Plans', chosen: _plans, onTap: () => setState(() => _plans = _seenPlans = true)),
+              ],
             ),
-            if (_seenPlans)
-              TickerMode(enabled: _plans && TickerMode.valuesOf(context).enabled, child: const PlansBrowser())
-            else
-              const SizedBox(),
-          ],
+          ),
+        ],
+        Expanded(
+          // Both stay, so a search and a filter are kept. Nothing on the hidden one should keep moving.
+          child: IndexedStack(
+            index: _plans ? 1 : 0,
+            sizing: StackFit.expand,
+            children: [
+              TickerMode(
+                enabled: !_plans && TickerMode.valuesOf(context).enabled,
+                child: ExerciseBrowser(onTap: (e) => openExercise(context, e.id)),
+              ),
+              if (_seenPlans)
+                TickerMode(enabled: _plans && TickerMode.valuesOf(context).enabled, child: const PlansBrowser())
+              else
+                const SizedBox(),
+            ],
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget _part(String name, {required bool chosen, required VoidCallback onTap}) {
