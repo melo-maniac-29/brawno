@@ -678,3 +678,25 @@ fn whoever_is_gone_is_erased_unless_kept() {
     book.save_clients("u", &[page(&[], &[])]).unwrap();
     assert!(book.clients("t").unwrap().is_empty(), "another account");
 }
+
+#[test]
+fn a_trainers_own_exercise_goes_into_a_clients_routine() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let mut own = store();
+    let sled = own
+        .create_exercise(NewExercise {
+            name: "Sled push".into(),
+            kind: Kind::WeightReps,
+            muscle: "Quads".into(),
+            clip_id: None,
+        })
+        .unwrap();
+    let mut routine = book.view(&own, "t", "1").unwrap().routines().unwrap()[0].clone();
+    routine
+        .exercises
+        .push(item(&sled.id, vec![plan(kg(60, 5))]));
+    book.save_routine(&own, "t", "1", routine).unwrap();
+    let body = book.compose("t", "1").unwrap().unwrap();
+    assert!(body.contains("Sled push"));
+}

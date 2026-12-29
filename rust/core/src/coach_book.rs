@@ -521,6 +521,7 @@ impl Book {
         ensure!(!routine.exercises.is_empty(), "Add an exercise first");
         let mut view = self.view(own, account, relation)?;
         ensure!(routine.id != 0, "That routine does not exist");
+        copy_missing(&own.db, &view.db, &routine)?;
         view.save_routine(routine)?;
         self.queue_week(relation, &view)
     }
@@ -592,22 +593,50 @@ impl Book {
     }
 }
 
+const COLUMNS: &str =
+    "uid, id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom, equipment";
+
 fn copy_catalog(from: &Connection, to: &Connection) -> Result<()> {
-    let columns =
-        "uid, id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom, equipment";
-    let mut read = from.prepare(&format!("SELECT {columns} FROM exercises WHERE custom = 0"))?;
-    let mut write = to.prepare(&format!(
-        "INSERT INTO exercises ({columns}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
-    ))?;
-    let mut rows = read.query([])?;
     to.execute_batch("BEGIN")?;
+    copy_exercises(from, to, "custom = 0", [])?;
+    to.execute_batch("COMMIT")?;
+    Ok(())
+}
+
+/// The trainer's own exercises that a routine of a client's now uses.
+fn copy_missing(from: &Connection, to: &Connection, routine: &Routine) -> Result<()> {
+    for exercise in &routine.exercises {
+        for id in exercise.alternatives.iter().chain([&exercise.exercise_id]) {
+            let there: bool = to.query_row(
+                "SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ?1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if !there {
+                copy_exercises(from, to, "id = ?1", [id])?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn copy_exercises(
+    from: &Connection,
+    to: &Connection,
+    which: &str,
+    values: impl rusqlite::Params,
+) -> Result<()> {
+    let mut read = from.prepare(&format!("SELECT {COLUMNS} FROM exercises WHERE {which}"))?;
+    let mut write = to.prepare(&format!(
+        "INSERT INTO exercises ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+    ))?;
+    let mut rows = read.query(values)?;
     while let Some(row) = rows.next()? {
         for i in 0..11 {
             write.raw_bind_parameter(i + 1, row.get::<_, rusqlite::types::Value>(i)?)?;
         }
         write.raw_execute()?;
     }
-    to.execute_batch("COMMIT")?;
     Ok(())
 }
 
