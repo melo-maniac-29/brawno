@@ -19,6 +19,22 @@ fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
     }
 }
 
+/// Adds these as new routines after the others, showing the exercises `read_plan` kept hidden.
+/// Run it in a transaction.
+pub(crate) fn add(db: &Connection, routines: Vec<Routine>) -> Result<Vec<i64>> {
+    routines
+        .into_iter()
+        .map(|r| {
+            for e in &r.exercises {
+                for id in e.alternatives.iter().chain([&e.exercise_id]) {
+                    db.execute("UPDATE exercises SET hidden = 0 WHERE id = ?1", [id])?;
+                }
+            }
+            routines::write(db, Routine { id: 0, ..r })
+        })
+        .collect()
+}
+
 impl Store {
     /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
     pub fn check_plan(&self, json: &str) -> Result<()> {
@@ -95,17 +111,7 @@ impl Store {
     /// Adds the routines of a plan after the ones already there: all of them or none.
     pub fn save_plan(&mut self, routines: Vec<Routine>) -> Result<Vec<i64>> {
         let tx = self.db.transaction()?;
-        let ids = routines
-            .into_iter()
-            .map(|r| {
-                for e in &r.exercises {
-                    for id in e.alternatives.iter().chain([&e.exercise_id]) {
-                        tx.execute("UPDATE exercises SET hidden = 0 WHERE id = ?1", [id])?;
-                    }
-                }
-                routines::write(&tx, Routine { id: 0, ..r })
-            })
-            .collect::<Result<_>>()?;
+        let ids = add(&tx, routines)?;
         settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(ids)

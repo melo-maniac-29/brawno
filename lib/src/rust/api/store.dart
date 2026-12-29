@@ -286,3 +286,60 @@ Future<String> writePlan({required Plan plan}) =>
 /// Adds the routines of a plan after the ones already there: all of them or none.
 Future<Int64List> savePlan({required List<Routine> routines}) =>
     RustLib.instance.api.crateApiStoreSavePlan(routines: routines);
+
+/// Every saved week, the active one marked.
+Future<List<Week>> weeks() => RustLib.instance.api.crateApiStoreWeeks();
+
+/// Adds (id 0) or changes a week. It does not become active. Changing the days of the active week
+/// counts missed days from `today_date` on.
+Future<PlatformInt64> saveWeek({
+  required Week week,
+  required String todayDate,
+}) => RustLib.instance.api.crateApiStoreSaveWeek(
+  week: week,
+  todayDate: todayDate,
+);
+
+/// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
+Future<void> useWeek({required PlatformInt64 id, required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreUseWeek(id: id, todayDate: todayDate);
+
+/// Its routines stay.
+Future<void> deleteWeek({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreDeleteWeek(id: id);
+
+/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
+Future<PlatformInt64> usePlanWeek({
+  required String name,
+  required List<Routine> routines,
+  required List<int?> days,
+  required String todayDate,
+}) => RustLib.instance.api.crateApiStoreUsePlanWeek(
+  name: name,
+  routines: routines,
+  days: days,
+  todayDate: todayDate,
+);
+
+/// One calendar week, Monday first: eight local day starts, seven local dates and today's place.
+Future<List<DayPlan>> weekView({
+  required Int64List dayStartsMs,
+  required List<String> dates,
+  required int today,
+}) => RustLib.instance.api.crateApiStoreWeekView(
+  dayStartsMs: dayStartsMs,
+  dates: dates,
+  today: today,
+);
+
+/// Changes one date only. No routine is rest.
+Future<void> setDate({required String date, PlatformInt64? routineId}) =>
+    RustLib.instance.api.crateApiStoreSetDate(date: date, routineId: routineId);
+
+/// Back to what the week says.
+Future<void> clearDate({required String date}) =>
+    RustLib.instance.api.crateApiStoreClearDate(date: date);
+
+/// `week_starts_ms` are local week starts, this week first.
+Future<int> weeksInARow({required Int64List weekStartsMs}) =>
+    RustLib.instance.api.crateApiStoreWeeksInARow(weekStartsMs: weekStartsMs);

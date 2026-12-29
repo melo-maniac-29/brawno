@@ -91,6 +91,34 @@ pub struct Routine {
     pub exercises: Vec<RoutineExercise>,
 }
 
+/// Seven days from Monday, each a routine or rest. It repeats until it is changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Week {
+    pub id: i64,
+    pub name: String,
+    /// Always 7 routine ids, Monday first. None is rest. In Dart, compare them with `listEquals`.
+    pub days: Vec<Option<i64>>,
+    /// At most one week is.
+    pub active: bool,
+}
+
+/// One day of a calendar week: what is planned and what happened.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayPlan {
+    /// 0 is Monday.
+    pub day: u8,
+    /// `YYYY-MM-DD`, as the app gave it.
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+    /// This date was changed, apart from the week.
+    pub changed: bool,
+    /// A finished workout that started on this day, whatever it was.
+    pub done_workout: Option<i64>,
+    /// Planned, before today, since the week is in use, not done and not made up later.
+    pub missed: bool,
+}
+
 /// What a plan needs around you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
@@ -245,6 +273,7 @@ pub struct BackupSummary {
     pub routines: i64,
     pub workouts: i64,
     pub body_weights: i64,
+    pub weeks: i64,
     pub first_workout_ms: Option<i64>,
     pub last_workout_ms: Option<i64>,
 }

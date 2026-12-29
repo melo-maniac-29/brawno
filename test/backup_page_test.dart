@@ -5,6 +5,7 @@ import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Week;
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +106,23 @@ void main() {
     final kept = await tester.core(() => store.lookAtBackup(json: copy().readAsStringSync()));
     expect(kept.workouts, 2);
     expect(names(), ['before-restore.json']);
+  });
+
+  testWidgets('weeks are counted like everything else', (tester) async {
+    picked = await tester.core(() async {
+      for (final name in ['Mine', 'Other']) {
+        await store.saveWeek(
+          week: Week(id: 0, name: name, days: List.filled(7, null), active: false),
+          todayDate: '2026-12-29',
+        );
+      }
+      return store.writeBackup(nowMs: DateTime(2026, 11, 5).millisecondsSinceEpoch);
+    });
+    await tester.show(const BackupPage());
+    await choose(tester, 'Restore from a file');
+    // A phone with only weeks is not empty.
+    expect(find.textContaining('holds 2 weeks'), findsOneWidget);
+    expect(find.textContaining('On this phone now: 2 weeks.'), findsOneWidget);
   });
 
   testWidgets('a file that is refused changes nothing, not the earlier copy either', (tester) async {

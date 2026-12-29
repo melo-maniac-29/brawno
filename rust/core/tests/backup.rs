@@ -200,6 +200,7 @@ fn a_look_says_what_is_inside() {
             routines: 2,
             workouts: 3,
             body_weights: 1,
+            weeks: 0,
             first_workout_ms: Some(1000),
             last_workout_ms: Some(5000),
         }
@@ -219,7 +220,7 @@ fn a_damaged_or_foreign_file_is_refused_and_changes_nothing() {
         Box::new(move |file| *file.pointer_mut(at).unwrap() = to.clone())
     };
     let cases: Vec<(&str, Change)> = vec![
-        ("newer version", set("/format", json!(2))),
+        ("newer version", set("/format", json!(3))),
         ("not a backup", set("/format", json!("one"))),
         ("damaged", set("/format", json!(0))),
         ("damaged", set("/workouts", json!("gone"))),
@@ -410,4 +411,161 @@ fn a_backup_that_could_not_be_restored_is_not_made() {
     assert!(s.write_backup(2).is_ok());
     let said = format!("{:#}", s.write_backup(-1).unwrap_err());
     assert!(said.contains("could not be restored"), "{said}");
+}
+
+/// Two weeks, the second in use since Wednesday, and two changed dates.
+fn with_weeks(s: &mut Store) {
+    let ids: Vec<i64> = s.routines().unwrap().iter().map(|r| r.id).collect();
+    let week = |name: &str, days: [Option<i64>; 7]| Week {
+        id: 0,
+        name: name.into(),
+        days: days.into(),
+        active: false,
+    };
+    let (a, b) = (Some(ids[0]), Some(ids[1]));
+    s.save_week(
+        week("Old", [b, None, None, None, None, None, a]),
+        "2026-12-28".into(),
+    )
+    .unwrap();
+    let now = s
+        .save_week(
+            week("Now", [a, b, a, None, None, None, None]),
+            "2026-12-28".into(),
+        )
+        .unwrap();
+    s.use_week(now, "2026-12-30".into()).unwrap();
+    s.set_date("2026-12-31".into(), b).unwrap();
+    s.set_date("2027-01-01".into(), None).unwrap();
+}
+
+/// Weeks and this week's days by routine names, which restoring keeps.
+fn planned(s: &Store) -> Value {
+    let routines = s.routines().unwrap();
+    let name =
+        |id: &Option<i64>| id.map(|id| routines.iter().find(|r| r.id == id).unwrap().name.clone());
+    let weeks: Vec<_> = s
+        .weeks()
+        .unwrap()
+        .iter()
+        .map(|w| {
+            json!([
+                w.name,
+                w.active,
+                w.days.iter().map(name).collect::<Vec<_>>()
+            ])
+        })
+        .collect();
+    let dates = [28, 29, 30, 31].map(|d| format!("2026-12-{d}"));
+    let dates = dates
+        .into_iter()
+        .chain([1, 2, 3].map(|d| format!("2027-01-0{d}")))
+        .collect();
+    let days: Vec<_> = s
+        .week_view((0..8).collect(), dates, 6)
+        .unwrap()
+        .iter()
+        .map(|d| json!([name(&d.routine_id), d.changed, d.missed]))
+        .collect();
+    json!([weeks, days])
+}
+
+#[test]
+fn weeks_and_date_changes_are_restored_by_uid_over_others() {
+    let mut old = store();
+    lived_in(&mut old);
+    with_weeks(&mut old);
+    let backup = old.write_backup(9000).unwrap();
+    let file: Value = serde_json::from_str(&backup).unwrap();
+    // Raised, so an app that would drop them refuses the file instead.
+    assert_eq!(file["format"], 2);
+    assert_eq!(file["weeks"][1]["active_since"], "2026-12-30");
+    assert_eq!(file["weeks"][1]["days"][0], file["routines"][0]["uid"]);
+    assert_eq!(file["weeks"][1]["days"][3], Value::Null);
+    assert_eq!(
+        file["day_changes"][0]["routine"],
+        file["routines"][1]["uid"]
+    );
+    assert!(file["day_changes"][1].get("routine").is_none());
+
+    // Other row numbers, another active week and another change.
+    let mut new = store();
+    let other = upper(&mut new);
+    let mut days = vec![None; 7];
+    days[0] = Some(other);
+    let id = new
+        .save_week(
+            Week {
+                id: 0,
+                name: "Theirs".into(),
+                days,
+                active: false,
+            },
+            "2026-12-28".into(),
+        )
+        .unwrap();
+    new.use_week(id, "2026-12-28".into()).unwrap();
+    new.set_date("2027-01-03".into(), Some(other)).unwrap();
+
+    assert_eq!(new.look_at_backup(&backup).unwrap().weeks, 2);
+    new.restore_backup(&backup).unwrap();
+    assert_eq!(planned(&new), planned(&old));
+    assert_eq!(new.write_backup(9000).unwrap(), backup);
+}
+
+#[test]
+fn a_backup_without_weeks_stays_readable_by_older_apps_and_restores_none() {
+    let mut old = store();
+    lived_in(&mut old);
+    let backup = old.write_backup(9000).unwrap();
+    let file: Value = serde_json::from_str(&backup).unwrap();
+    assert_eq!(file["format"], 1);
+    assert!(file.get("weeks").is_none() && file.get("day_changes").is_none());
+
+    let mut new = store();
+    upper(&mut new);
+    new.save_week(
+        Week {
+            id: 0,
+            name: "Goes away".into(),
+            days: vec![None; 7],
+            active: false,
+        },
+        "2026-12-28".into(),
+    )
+    .unwrap();
+    new.set_date("2026-12-29".into(), None).unwrap();
+    new.restore_backup(&backup).unwrap();
+    assert!(new.weeks().unwrap().is_empty());
+    assert_eq!(new.write_backup(9000).unwrap(), backup);
+}
+
+#[test]
+fn a_damaged_week_is_refused_and_changes_nothing() {
+    let mut s = store();
+    lived_in(&mut s);
+    with_weeks(&mut s);
+    let good: Value = serde_json::from_str(&s.write_backup(9000).unwrap()).unwrap();
+    let before = (seen(&s), planned(&s));
+    for (at, to) in [
+        ("/weeks/0/name", json!(" ")),
+        ("/weeks/0/uid", json!("x")),
+        ("/weeks/0/uid", good["weeks"][1]["uid"].clone()),
+        ("/weeks/0/days", json!([null, null])),
+        ("/weeks/0/days/0", json!("0".repeat(32))),
+        ("/weeks/1/active_since", json!("today")),
+        ("/day_changes/0/date", json!("2026-13-01")),
+        ("/day_changes/0/date", json!("2027-01-01")),
+        ("/day_changes/0/routine", json!("0".repeat(32))),
+    ] {
+        let mut file = good.clone();
+        *file.pointer_mut(at).unwrap() = to.clone();
+        let error = s.restore_backup(&file.to_string()).unwrap_err().to_string();
+        assert!(error.contains("damaged"), "{at} {to}: {error}");
+    }
+    let mut two = good.clone();
+    two["weeks"][0]["active_since"] = json!("2026-12-28");
+    let error = s.restore_backup(&two.to_string()).unwrap_err().to_string();
+    assert!(error.contains("damaged"), "{error}");
+    assert_eq!((seen(&s), planned(&s)), before);
 }
