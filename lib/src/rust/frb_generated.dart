@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1835761969;
+  int get rustContentHash => 195878086;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -235,6 +235,8 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 fromMs,
     required PlatformInt64 toMs,
   });
+
+  Future<String> crateApiStoreWritePlan({required Plan plan});
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -1693,6 +1695,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["fromMs", "toMs"],
       );
 
+  @override
+  Future<String> crateApiStoreWritePlan({required Plan plan}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_plan(plan, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 49,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiStoreWritePlanConstMeta,
+        argValues: [plan],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStoreWritePlanConstMeta =>
+      const TaskConstMeta(debugName: "write_plan", argNames: ["plan"]);
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -1721,6 +1751,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_new_exercise(raw);
+  }
+
+  @protected
+  Plan dco_decode_box_autoadd_plan(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_plan(raw);
   }
 
   @protected
@@ -2224,6 +2260,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_new_exercise(deserializer));
+  }
+
+  @protected
+  Plan sse_decode_box_autoadd_plan(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_plan(deserializer));
   }
 
   @protected
@@ -2864,6 +2906,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_new_exercise(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_plan(Plan self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_plan(self, serializer);
   }
 
   @protected

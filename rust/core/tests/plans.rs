@@ -118,9 +118,10 @@ fn every_shipped_plan_is_valid_and_every_choice_has_one() {
     let mut found = Vec::new();
     for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
         let path = file.unwrap().path();
-        let plan = s
-            .check_plan(&std::fs::read_to_string(&path).unwrap())
+        let json = std::fs::read_to_string(&path).unwrap();
+        s.check_plan(&json)
             .unwrap_or_else(|e| panic!("{}: {e:#}", path.display()));
+        let plan = s.read_plan(&json).unwrap();
         for r in &plan.routines {
             assert!(r.exercises.len() >= 4, "{} {}", path.display(), r.name);
         }
@@ -130,5 +131,104 @@ fn every_shipped_plan_is_valid_and_every_choice_has_one() {
         for days in 1..=6 {
             assert!(found.contains(&(place, days)), "{place:?} {days}");
         }
+    }
+}
+
+fn own_exercise(s: &mut Store, name: &str) -> String {
+    let new = NewExercise {
+        name: name.into(),
+        kind: Kind::WeightReps,
+        muscle: "Chest".into(),
+        clip_id: Some("press".into()),
+    };
+    s.create_exercise(new).unwrap().id
+}
+
+/// Everything the file is about, from saved routines.
+fn shared(s: &Store) -> String {
+    let plan = Plan {
+        title: "Mine".into(),
+        about: String::new(),
+        author: String::new(),
+        place: Place::Gym,
+        days: 2,
+        routines: s.routines().unwrap(),
+    };
+    s.write_plan(plan).unwrap()
+}
+
+#[test]
+fn a_written_plan_reads_back_the_same_without_weights() {
+    let mut s = store();
+    let plan = s.read_plan(GOOD).unwrap();
+    let json = s.write_plan(plan.clone()).unwrap();
+    assert_eq!(s.read_plan(&json).unwrap(), plan);
+
+    upper(&mut s);
+    let json = shared(&s);
+    assert!(!json.contains("weight"), "{json}");
+    let set = &s.read_plan(&json).unwrap().routines[0].exercises[0].sets[0];
+    assert_eq!((set.target.reps, set.target.weight_grams), (Some(10), None));
+}
+
+#[test]
+fn own_exercises_travel_with_the_plan() {
+    let mut ana = store();
+    let mine = own_exercise(&mut ana, "Towel press");
+    let mut e = item("row", vec![plan(kg(20, 10))]);
+    e.alternatives = vec![mine.clone()];
+    ana.save_routine(routine("A", vec![item(&mine, vec![plan(kg(20, 10))]), e]))
+        .unwrap();
+    let json = shared(&ana);
+    assert!(ana.check_plan(&json).is_ok());
+
+    let mut ben = store();
+    // Ben already has another exercise, so the plain numbers would clash.
+    own_exercise(&mut ben, "Something else");
+    let read = ben.read_plan(&json).unwrap();
+    let id = read.routines[0].exercises[0].exercise_id.clone();
+    assert_eq!(read.routines[0].exercises[1].alternatives[0], id);
+    let got = ben.exercise(&id).unwrap();
+    assert_eq!(
+        (got.name.as_str(), got.clip_id.as_deref()),
+        ("Towel press", Some("press"))
+    );
+    // Only looking at it leaves nothing in the library.
+    assert!(ben.exercises("towel", None).unwrap().is_empty());
+    // Looking or saving twice does not make a second one.
+    let again = ben.read_plan(&json).unwrap();
+    assert_eq!(again, read);
+    ben.save_plan(again.routines).unwrap();
+    assert_eq!(ben.exercises("towel", None).unwrap().len(), 1);
+    // And it goes back to Ana as her own exercise.
+    let back = ana.read_plan(&shared(&ben)).unwrap();
+    assert_eq!(back.routines[0].exercises[0].exercise_id, mine);
+    assert_eq!(ana.exercises("towel", None).unwrap().len(), 1);
+}
+
+#[test]
+fn bad_own_exercises_are_refused() {
+    let id = "own:0123456789abcdef0123456789abcdef";
+    let own = format!(
+        r#""days":2,"exercises":[{{"id":"{id}","name":"Towel press","kind":"weight-reps","muscle":"Chest","movement":"press"}}]"#
+    );
+    let good = GOOD.replacen("\"days\":2", &own, 1).replacen(
+        "\"id\":\"row\"",
+        &format!("\"id\":\"{id}\""),
+        1,
+    );
+    assert!(store().read_plan(&good).is_ok());
+    for (from, to, reason) in [
+        ("own:0123", "own:012", "valid id"),
+        ("Towel press", " ", "name"),
+        ("Towel press", "Press \u{202e}", "cannot be shown"),
+        ("\"Chest\"", "\"Wings\"", "Wings"),
+        ("\"movement\":\"press\"", "\"movement\":\"nope\"", "nope"),
+        ("weight-reps", "levitation", "levitation"),
+    ] {
+        let changed = good.replacen(from, to, 1);
+        assert_ne!(changed, good, "{from}");
+        let said = refused(&changed);
+        assert!(said.contains(reason), "{to}: {said}");
     }
 }

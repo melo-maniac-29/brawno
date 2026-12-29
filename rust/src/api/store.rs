@@ -204,6 +204,11 @@ pub fn read_plan(json: String) -> Result<Plan> {
 }
 
 /// Adds the routines of a plan after the ones already there: all of them or none.
+/// The text of a plan file with these routines, without their weights.
+pub fn write_plan(plan: Plan) -> Result<String> {
+    with(|s| s.write_plan(plan))
+}
+
 pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
     with(|s| s.save_plan(routines))
 }

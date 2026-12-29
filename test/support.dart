@@ -7,6 +7,18 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Knows when the core still has to answer.
+class _CountingHandler extends BaseHandler {
+  var waiting = 0;
+
+  @override
+  Future<S> executeNormal<S, E extends Object>(NormalTask<S, E> task) {
+    waiting++;
+    return super.executeNormal(task).whenComplete(() => waiting--);
+  }
+}
+
+final _core = _CountingHandler();
 late Directory _folder;
 
 /// Path of the current test's data file.
@@ -18,7 +30,7 @@ void useRealStore() {
   late String catalog, kinds, common;
   setUpAll(() async {
     final name = Platform.isMacOS ? 'librust_lib_fit_app.dylib' : 'librust_lib_fit_app.so';
-    await RustLib.init(externalLibrary: ExternalLibrary.open('rust/target/debug/$name'));
+    await RustLib.init(handler: _core, externalLibrary: ExternalLibrary.open('rust/target/debug/$name'));
     catalog = await File('assets/catalog.json').readAsString();
     kinds = await File('assets/kinds.json').readAsString();
     common = await File('assets/common.json').readAsString();
@@ -46,7 +58,9 @@ extension RealStoreTester on WidgetTester {
 
   /// Lets real calls into the core finish, then draws. Widget tests stop real time otherwise.
   Future<void> answer() async {
-    for (var i = 0; i < 5; i++) {
+    // A busy computer needs longer. An answer may lead to the next question, so a few quiet turns must follow.
+    for (var quiet = 0, turns = 0; quiet < 5 && turns < 250; turns++) {
+      quiet = _core.waiting == 0 ? quiet + 1 : 0;
       await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await pump(const Duration(milliseconds: 100));
     }

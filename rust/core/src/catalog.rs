@@ -90,6 +90,43 @@ fn is_used(db: &Connection, id: &str) -> Result<bool> {
     Ok(in_routine || in_workout)
 }
 
+/// Adds an exercise someone made. Run it in a transaction: it takes two steps.
+pub(crate) fn create(db: &Connection, new: NewExercise) -> Result<Exercise> {
+    let name = new.name.trim();
+    ensure!(!name.is_empty(), "Give the exercise a name");
+    ensure!(
+        group_of(&new.muscle).is_some() || new.muscle == "Neck",
+        "Unknown muscle: {}",
+        new.muscle
+    );
+    let muscles = [MuscleShare {
+        name: new.muscle.clone(),
+        share: 1.0,
+    }];
+    if let Some(clip) = &new.clip_id {
+        get(db, clip)?;
+    }
+    db.execute(
+        "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, custom)
+         VALUES ('', ?1, ?2, ?3, ?4, '[]', ?5, 1)",
+        params![
+            name,
+            to_json(&new.kind)?,
+            main_group(&muscles),
+            to_json(&muscles)?,
+            new.clip_id,
+        ],
+    )?;
+    // The row number is never reused, so neither is the id.
+    let id = format!("custom:{}", db.last_insert_rowid());
+    db.execute(
+        "UPDATE exercises SET id = ?1 WHERE n = ?2",
+        params![id, db.last_insert_rowid()],
+    )?;
+    let exercise = get(db, &id)?;
+    Ok(exercise)
+}
+
 impl Store {
     /// Adds and refreshes the shipped exercises. Safe to run at every start.
     /// `common_json` lists the exercises most people look for, best known first.
@@ -167,39 +204,8 @@ impl Store {
     }
 
     pub fn create_exercise(&mut self, new: NewExercise) -> Result<Exercise> {
-        let name = new.name.trim();
-        ensure!(!name.is_empty(), "Give the exercise a name");
-        ensure!(
-            group_of(&new.muscle).is_some() || new.muscle == "Neck",
-            "Unknown muscle: {}",
-            new.muscle
-        );
-        let muscles = [MuscleShare {
-            name: new.muscle.clone(),
-            share: 1.0,
-        }];
         let tx = self.db.transaction()?;
-        if let Some(clip) = &new.clip_id {
-            get(&tx, clip)?;
-        }
-        tx.execute(
-            "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, custom)
-             VALUES ('', ?1, ?2, ?3, ?4, '[]', ?5, 1)",
-            params![
-                name,
-                to_json(&new.kind)?,
-                main_group(&muscles),
-                to_json(&muscles)?,
-                new.clip_id,
-            ],
-        )?;
-        // The row number is never reused, so neither is the id.
-        let id = format!("custom:{}", tx.last_insert_rowid());
-        tx.execute(
-            "UPDATE exercises SET id = ?1 WHERE n = ?2",
-            params![id, tx.last_insert_rowid()],
-        )?;
-        let exercise = get(&tx, &id)?;
+        let exercise = create(&tx, new)?;
         tx.commit()?;
         Ok(exercise)
     }

@@ -39,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw);
 
   @protected
+  Plan dco_decode_box_autoadd_plan(dynamic raw);
+
+  @protected
   Rest dco_decode_box_autoadd_rest(dynamic raw);
 
   @protected
@@ -213,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NewExercise sse_decode_box_autoadd_new_exercise(SseDeserializer deserializer);
+
+  @protected
+  Plan sse_decode_box_autoadd_plan(SseDeserializer deserializer);
 
   @protected
   Rest sse_decode_box_autoadd_rest(SseDeserializer deserializer);
@@ -408,6 +414,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     NewExercise self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_plan(Plan self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_rest(Rest self, SseSerializer serializer);

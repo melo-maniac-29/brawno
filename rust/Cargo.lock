@@ -232,7 +232,17 @@ name = "fit_core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fit_plan",
  "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fit_plan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
  "serde",
  "serde_ignored",
  "serde_json",

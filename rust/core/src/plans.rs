@@ -1,249 +1,88 @@
-//! Plans: sets of routines that people share. The shipped ones, and any from elsewhere, are the
-//! same kind of file, described in docs/plan-format.md. A file is never trusted: everything in it
-//! is checked here before it becomes routines.
-use anyhow::{bail, ensure, Context};
-use serde::Deserialize;
+//! Plans in the app: reading a file into routines, saving them, and writing routines to a file.
+use std::collections::{BTreeMap, HashMap};
+
+use anyhow::Context;
+use fit_plan as file;
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
-    catalog, routines, settings, Place, Plan, PlannedSet, Result, Routine, RoutineExercise,
-    SetType, Store, Values,
+    catalog, routines, settings, Kind, NewExercise, Place, Plan, PlannedSet, Result, Routine,
+    RoutineExercise, SetType, Store, Values,
 };
 
-/// The newest format this app reads.
-const FORMAT: u32 = 1;
-const MAX_BYTES: usize = 256 * 1024;
-const MAX_ROUTINES: usize = 14;
-const MAX_EXERCISES: usize = 30;
-const MAX_SETS: usize = 20;
-
-/// Read first, so a newer file says so instead of failing on a field we do not know.
-#[derive(Deserialize)]
-struct Header {
-    format: u32,
-}
-
-#[derive(Deserialize)]
-struct PlanFile {
-    #[serde(rename = "format")]
-    _format: u32,
-    title: String,
-    #[serde(default)]
-    about: String,
-    #[serde(default)]
-    author: String,
-    place: PlaceName,
-    days: i64,
-    routines: Vec<PlanRoutine>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum PlaceName {
-    Gym,
-    Dumbbells,
-    None,
-}
-
-#[derive(Deserialize)]
-struct PlanRoutine {
-    name: String,
-    exercises: Vec<PlanExercise>,
-}
-
-#[derive(Deserialize)]
-struct PlanExercise {
-    id: String,
-    #[serde(default)]
-    notes: String,
-    #[serde(default)]
-    swaps: Vec<String>,
-    sets: Vec<PlanSets>,
-}
-
-/// One or more sets that are the same.
-#[derive(Deserialize)]
-struct PlanSets {
-    #[serde(default = "one")]
-    count: usize,
-    #[serde(rename = "type", default)]
-    set_type: SetName,
-    reps: Option<(i64, i64)>,
-    seconds: Option<i64>,
-    metres: Option<i64>,
-    rest: i64,
-}
-
-fn one() -> usize {
-    1
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "kebab-case")]
-enum SetName {
-    #[default]
-    Normal,
-    WarmUp,
-    Drop,
-    Failure,
-}
-
-fn text(value: String, what: &str, longest: usize) -> Result<String> {
-    let value = value.trim().to_string();
-    ensure!(
-        value.chars().count() <= longest,
-        "The {what} is longer than {longest} letters"
-    );
-    Ok(value)
-}
-
-fn needed(value: String, what: &str) -> Result<String> {
-    let value = text(value, what, 80)?;
-    ensure!(!value.is_empty(), "The {what} is missing");
-    Ok(value)
-}
-
-impl PlanSets {
-    fn planned(self, timed: bool) -> Result<PlannedSet> {
-        ensure!((0..=3600).contains(&self.rest), "The rest is not valid");
-        for n in [self.seconds, self.metres].into_iter().flatten() {
-            ensure!(
-                (1..=100_000).contains(&n),
-                "A time or distance is not valid"
-            );
-        }
-        if timed {
-            ensure!(
-                self.reps.is_none() && self.seconds.is_some(),
-                "This exercise needs a time"
-            );
-        } else {
-            let (low, high) = self.reps.context("This exercise needs reps")?;
-            ensure!(
-                1 <= low && low <= high && high <= 1000,
-                "The reps are not valid"
-            );
-            ensure!(
-                self.seconds.is_none() && self.metres.is_none(),
-                "This exercise is counted in reps"
-            );
-        }
-        Ok(PlannedSet {
-            set_type: match self.set_type {
-                SetName::Normal => SetType::Normal,
-                SetName::WarmUp => SetType::WarmUp,
-                SetName::Drop => SetType::Drop,
-                SetName::Failure => SetType::Failure,
-            },
-            target: Values {
-                reps: self.reps.map(|(low, _)| low),
-                duration_s: self.seconds,
-                distance_m: self.metres,
-                ..Default::default()
-            },
-            reps_max: self.reps.filter(|(low, high)| high > low).map(|r| r.1),
-            rest_s: self.rest,
-        })
+/// Whether a shipped exercise is timed. None for people's own.
+fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
+    |id| {
+        let exercise = catalog::get(db, id).ok()?;
+        (!exercise.custom).then(|| exercise.kind.is_timed())
     }
 }
 
 impl Store {
     /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
-    /// The app itself skips them, so that a newer plan with an extra field still opens in it.
-    pub fn check_plan(&self, json: &str) -> Result<Plan> {
-        let plan = self.read_plan(json)?;
-        let mut unknown = Vec::new();
-        let _: PlanFile =
-            serde_ignored::deserialize(&mut serde_json::Deserializer::from_str(json), |path| {
-                unknown.push(path.to_string())
-            })?;
-        ensure!(unknown.is_empty(), "Unknown fields: {}", unknown.join(", "));
-        Ok(plan)
+    pub fn check_plan(&self, json: &str) -> Result<()> {
+        file::read_strictly(json, shipped(&self.db)).map(drop)
     }
 
-    /// Checks a plan file and shows what it holds. Nothing is saved.
-    pub fn read_plan(&self, json: &str) -> Result<Plan> {
-        ensure!(json.len() <= MAX_BYTES, "This plan is too large");
-        let header: Header = serde_json::from_str(json).context("This plan is not valid")?;
-        ensure!(
-            header.format <= FORMAT,
-            "This plan needs a newer version of the app"
-        );
-        let file: PlanFile = serde_json::from_str(json).context("This plan is not valid")?;
-        ensure!(
-            (1..=7).contains(&file.days),
-            "The days a week are not valid"
-        );
-        ensure!(
-            (1..=MAX_ROUTINES).contains(&file.routines.len()),
-            "A plan has 1 to {MAX_ROUTINES} routines"
-        );
-        let routines = file
-            .routines
-            .into_iter()
-            .map(|r| self.plan_routine(r))
-            .collect::<Result<_>>()?;
-        Ok(Plan {
-            title: needed(file.title, "title")?,
-            about: text(file.about, "description", 500)?,
-            author: text(file.author, "author", 80)?,
-            place: match file.place {
-                PlaceName::Gym => Place::Gym,
-                PlaceName::Dumbbells => Place::Dumbbells,
-                PlaceName::None => Place::None,
-            },
-            days: file.days,
-            routines,
-        })
-    }
-
-    fn plan_routine(&self, routine: PlanRoutine) -> Result<Routine> {
-        let name = needed(routine.name, "routine name")?;
-        ensure!(
-            (1..=MAX_EXERCISES).contains(&routine.exercises.len()),
-            "{name} needs 1 to {MAX_EXERCISES} exercises"
-        );
-        let exercises = routine
-            .exercises
-            .into_iter()
-            .map(|e| {
-                let id = e.id.clone();
-                self.plan_exercise(e)
-                    .with_context(|| format!("{name}, {id}"))
-            })
-            .collect::<Result<_>>()?;
-        Ok(Routine {
+    /// Checks a plan file and shows what it holds. Its routines are not saved. Exercises the author
+    /// made are kept hidden, so they can be looked at; saving a routine with one makes it visible.
+    pub fn read_plan(&mut self, json: &str) -> Result<Plan> {
+        let plan = file::read(json, shipped(&self.db))?;
+        let tx = self.db.transaction()?;
+        let mut ids = HashMap::new();
+        for own in plan.exercises {
+            let uid = own.id.trim_start_matches(file::OWN);
+            let known: Option<String> = tx
+                .query_row("SELECT id FROM exercises WHERE uid = ?1", [uid], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            let id = match known {
+                Some(id) => id,
+                None => {
+                    let new = NewExercise {
+                        name: own.name,
+                        kind: kind_from(own.kind),
+                        muscle: own.muscle,
+                        clip_id: own.movement,
+                    };
+                    let id = catalog::create(&tx, new)?.id;
+                    tx.execute(
+                        "UPDATE exercises SET uid = ?1, hidden = 1 WHERE id = ?2",
+                        params![uid, id],
+                    )?;
+                    id
+                }
+            };
+            ids.insert(own.id, id);
+        }
+        tx.commit()?;
+        let here = |id: String| ids.get(&id).cloned().unwrap_or(id);
+        let routines = plan.routines.into_iter().map(|r| Routine {
             id: 0,
-            name,
-            exercises,
-        })
-    }
-
-    fn plan_exercise(&self, exercise: PlanExercise) -> Result<RoutineExercise> {
-        for id in exercise.swaps.iter().chain([&exercise.id]) {
-            // Someone's own exercise means something else, or nothing, on another phone.
-            if id.starts_with("custom:") || catalog::get(&self.db, id).is_err() {
-                bail!("This app has no exercise called {id}");
-            }
-        }
-        let timed = catalog::get(&self.db, &exercise.id)?.kind.is_timed();
-        let count = exercise
-            .sets
-            .iter()
-            .fold(0usize, |total, s| total.saturating_add(s.count));
-        ensure!(
-            (1..=MAX_SETS).contains(&count) && exercise.sets.iter().all(|s| s.count > 0),
-            "An exercise has 1 to {MAX_SETS} sets"
-        );
-        let mut sets = Vec::with_capacity(count);
-        for same in exercise.sets {
-            let times = same.count;
-            sets.extend(std::iter::repeat_n(same.planned(timed)?, times));
-        }
-        Ok(RoutineExercise {
-            exercise_id: exercise.id,
-            notes: text(exercise.notes, "note", 500)?,
-            sets,
-            alternatives: exercise.swaps,
+            name: r.name,
+            exercises: r
+                .exercises
+                .into_iter()
+                .map(|e| RoutineExercise {
+                    exercise_id: here(e.id),
+                    notes: e.notes,
+                    sets: e.sets.iter().flat_map(planned).collect(),
+                    alternatives: e.swaps.into_iter().map(here).collect(),
+                })
+                .collect(),
+        });
+        Ok(Plan {
+            routines: routines.collect(),
+            title: plan.title,
+            about: plan.about,
+            author: plan.author,
+            place: match plan.place {
+                file::Place::Gym => Place::Gym,
+                file::Place::Dumbbells => Place::Dumbbells,
+                file::Place::None => Place::None,
+            },
+            days: plan.days,
         })
     }
 
@@ -252,10 +91,164 @@ impl Store {
         let tx = self.db.transaction()?;
         let ids = routines
             .into_iter()
-            .map(|r| routines::write(&tx, Routine { id: 0, ..r }))
+            .map(|r| {
+                for e in &r.exercises {
+                    for id in e.alternatives.iter().chain([&e.exercise_id]) {
+                        tx.execute("UPDATE exercises SET hidden = 0 WHERE id = ?1", [id])?;
+                    }
+                }
+                routines::write(&tx, Routine { id: 0, ..r })
+            })
             .collect::<Result<_>>()?;
         settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(ids)
+    }
+
+    /// Writes a plan file. Weights stay out of it. The ids and days of `plan` do not have to be
+    /// saved anywhere; empty routines are refused, like anything the file could not hold.
+    pub fn write_plan(&self, plan: Plan) -> Result<String> {
+        let mut own = BTreeMap::new();
+        let mut there = |id: String| -> Result<String> {
+            let exercise = catalog::get(&self.db, &id)?;
+            if !exercise.custom {
+                return Ok(id);
+            }
+            let uid: String =
+                self.db
+                    .query_row("SELECT uid FROM exercises WHERE id = ?1", [&id], |r| {
+                        r.get(0)
+                    })?;
+            let name = format!("{}{uid}", file::OWN);
+            own.insert(
+                name.clone(),
+                file::OwnExercise {
+                    id: name.clone(),
+                    name: exercise.name,
+                    kind: kind_to(exercise.kind),
+                    muscle: exercise
+                        .muscles
+                        .first()
+                        .context("That exercise has no muscle")?
+                        .name
+                        .clone(),
+                    movement: exercise.clip_id,
+                },
+            );
+            Ok(name)
+        };
+        let mut routines = Vec::new();
+        for r in plan.routines {
+            let mut exercises = Vec::new();
+            for e in r.exercises {
+                let timed = catalog::get(&self.db, &e.exercise_id)?.kind.is_timed();
+                exercises.push(file::Exercise {
+                    id: there(e.exercise_id)?,
+                    notes: e.notes,
+                    swaps: e
+                        .alternatives
+                        .into_iter()
+                        .map(&mut there)
+                        .collect::<Result<_>>()?,
+                    sets: joined(&e.sets, timed),
+                });
+            }
+            routines.push(file::Routine {
+                name: r.name,
+                exercises,
+            });
+        }
+        let plan = file::Plan {
+            format: file::FORMAT,
+            title: plan.title,
+            about: plan.about,
+            author: plan.author,
+            place: match plan.place {
+                Place::Gym => file::Place::Gym,
+                Place::Dumbbells => file::Place::Dumbbells,
+                Place::None => file::Place::None,
+            },
+            days: plan.days,
+            exercises: own.into_values().collect(),
+            routines,
+        };
+        file::write(plan, shipped(&self.db))
+    }
+}
+
+fn planned(same: &file::Sets) -> impl Iterator<Item = PlannedSet> {
+    let set = PlannedSet {
+        set_type: match same.set_type {
+            file::SetType::Normal => SetType::Normal,
+            file::SetType::WarmUp => SetType::WarmUp,
+            file::SetType::Drop => SetType::Drop,
+            file::SetType::Failure => SetType::Failure,
+        },
+        target: Values {
+            reps: same.reps.map(|(low, _)| low),
+            duration_s: same.seconds,
+            distance_m: same.metres,
+            ..Default::default()
+        },
+        reps_max: same.reps.filter(|(low, high)| high > low).map(|r| r.1),
+        rest_s: same.rest,
+    };
+    std::iter::repeat_n(set, same.count)
+}
+
+/// Equal neighbours become one entry. A target of zero means nothing was asked for.
+fn joined(sets: &[PlannedSet], timed: bool) -> Vec<file::Sets> {
+    let mut all: Vec<file::Sets> = Vec::new();
+    for set in sets {
+        let some = |n: Option<i64>| n.filter(|&n| n > 0);
+        let next = file::Sets {
+            count: 1,
+            set_type: match set.set_type {
+                SetType::Normal => file::SetType::Normal,
+                SetType::WarmUp => file::SetType::WarmUp,
+                SetType::Drop => file::SetType::Drop,
+                SetType::Failure => file::SetType::Failure,
+            },
+            reps: some(set.target.reps)
+                .filter(|_| !timed)
+                .map(|low| (low, set.reps_max.unwrap_or(low).max(low))),
+            seconds: some(set.target.duration_s).filter(|_| timed),
+            metres: some(set.target.distance_m).filter(|_| timed),
+            rest: set.rest_s,
+        };
+        match all.last_mut() {
+            Some(last)
+                if (file::Sets {
+                    count: 1,
+                    ..last.clone()
+                }) == next =>
+            {
+                last.count += 1
+            }
+            _ => all.push(next),
+        }
+    }
+    all
+}
+
+fn kind_from(kind: file::Kind) -> Kind {
+    match kind {
+        file::Kind::WeightReps => Kind::WeightReps,
+        file::Kind::BodyweightReps => Kind::BodyweightReps,
+        file::Kind::BodyweightAdded => Kind::BodyweightAdded,
+        file::Kind::BodyweightAssisted => Kind::BodyweightAssisted,
+        file::Kind::Duration => Kind::Duration,
+        file::Kind::DistanceDuration => Kind::DistanceDuration,
+    }
+}
+
+fn kind_to(kind: Kind) -> file::Kind {
+    match kind {
+        Kind::WeightReps => file::Kind::WeightReps,
+        Kind::BodyweightReps => file::Kind::BodyweightReps,
+        Kind::BodyweightAdded => file::Kind::BodyweightAdded,
+        Kind::BodyweightAssisted => file::Kind::BodyweightAssisted,
+        Kind::Duration => file::Kind::Duration,
+        Kind::DistanceDuration => file::Kind::DistanceDuration,
     }
 }

@@ -36,16 +36,27 @@ A plan is a set of routines to do in turn. The plans that come with the app, and
 | `about`, `author` | Optional. |
 | `place` | `gym`, `dumbbells` or `none`. |
 | `days` | Days a week, 1 to 7. |
-| `id`, `swaps` | Exercise ids from `assets/catalog.json`. People's own exercises cannot be used, because other phones do not have them. |
+| `id`, `swaps` | Exercise ids from `assets/catalog.json`, or of an exercise described under `exercises`. |
+| `exercises` | Optional. Exercises the author made, at most 50: see below. |
 | `count` | How many sets like this one. 1 if left out. |
 | `type` | `normal`, `warm-up`, `drop` or `failure`. Normal if left out. |
 | `reps` | Lowest and highest, for exercises counted in reps. |
 | `seconds`, `metres` | For exercises done for time. `metres` is optional. |
 | `rest` | Seconds after each set. 0 for none. |
 
+Other phones do not have an exercise its author made, so the plan describes it, next to `routines`:
+
+```json
+"exercises": [
+  { "id": "own:0123456789abcdef0123456789abcdef", "name": "Towel press", "kind": "weight-reps", "muscle": "Chest", "movement": "push-up" }
+]
+```
+
+The `id` is given by the app and is the same in every file, so opening a plan twice does not make the exercise twice. `kind` is `weight-reps`, `bodyweight-reps`, `bodyweight-added`, `bodyweight-assisted`, `duration` or `distance-duration`. `movement` is optional: the exercise from the catalogue whose 3D movement is shown.
+
 A plan never holds weights, history or anything else about the person who made it.
 
-Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `rust/core/src/plans.rs` checks all of this.
+Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `rust/plan` checks all of this, for the app and for the online service.
 
 **How it grows:** a new field that an older app can safely skip is simply added, and older apps ignore it. A change that would make an older app show the plan wrongly raises `format`. When a plan is published, unknown fields are refused, so typos are noticed.
 

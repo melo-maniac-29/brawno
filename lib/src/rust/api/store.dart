@@ -208,5 +208,9 @@ Future<Plan> readPlan({required String json}) =>
     RustLib.instance.api.crateApiStoreReadPlan(json: json);
 
 /// Adds the routines of a plan after the ones already there: all of them or none.
+/// The text of a plan file with these routines, without their weights.
+Future<String> writePlan({required Plan plan}) =>
+    RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
+
 Future<Int64List> savePlan({required List<Routine> routines}) =>
     RustLib.instance.api.crateApiStoreSavePlan(routines: routines);
