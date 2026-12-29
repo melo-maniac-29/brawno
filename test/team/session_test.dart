@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/online/online.dart';
@@ -434,7 +435,7 @@ void main() {
     await _start();
     service.offline = true;
     await session.leave();
-    expect([session.attached, session.notice], [false, youLeft]);
+    expect([session.attached, session.notice], [false, '$youLeft $othersLater']);
     expect(socket.line.closed, true);
     await live.complete(live.benchSets.first.id);
     expect(live.done, 1);
@@ -500,5 +501,316 @@ void main() {
     expect(session.exerciseName(0, 'other'), 'Another exercise');
     socket.line.hear({'type': 'gone', 'id': _other, 'why': 'left'});
     await _until(() => session.others.isEmpty);
+  });
+
+  const leaving = 'DELETE /v1/teams/$_id/members/${FakeService.myId}';
+  int left() => service.requests.where((r) => r == leaving).length;
+
+  Future<void> offline() async {
+    service.offline = true;
+    socket.down = true;
+  }
+
+  void online() {
+    service.offline = false;
+    socket.down = false;
+  }
+
+  /// The app closed and started again, with what it remembers.
+  Future<void> restart() async {
+    session.dispose();
+    live = newModel();
+    await live.load();
+    session = _session();
+    await session.load();
+  }
+
+  test('leaving without a connection is told once there is one, and says so until then', () async {
+    await _start();
+    await offline();
+    await session.leave();
+    expect([session.attached, session.notice], [false, '$youLeft $othersLater']);
+    online();
+    await _until(() => left() == 1, 'the leave');
+    await _until(() => session.notice == youLeft, 'the line to go');
+    await _quiet();
+    expect(left(), 1);
+  });
+
+  test('a leave still owed is remembered when the app closes', () async {
+    await _start();
+    await offline();
+    await live.discard();
+    await _until(() => session.unsent != null, 'owed');
+    await restart();
+    await _quiet();
+    expect(left(), 0);
+    online();
+    await _until(() => left() == 1, 'the leave');
+    await _until(() => ((jsonDecode(memo.text!) as Map)['owed'] as List).isEmpty, 'it to be forgotten');
+  });
+
+  test('after the session’s end nothing is owed any more', () async {
+    await _start();
+    await offline();
+    await session.leave();
+    clock += 7 * 3600 * 1000;
+    online();
+    await _quiet();
+    expect([left(), session.unsent], [0, null]);
+  });
+
+  test('a leave is tried again when the app comes into view', () async {
+    session.dispose();
+    session = TeamSession(phone, memo: memo, dial: socket.dial, wait: (_) => const Duration(hours: 1));
+    await session.load();
+    await live.start(await upper());
+    await session.start();
+    await offline();
+    await session.leave();
+    session.inView = false;
+    online();
+    await _quiet();
+    expect(left(), 0);
+    session.inView = true;
+    await _until(() => left() == 1, 'the leave');
+  });
+
+  test('finishing without a connection is told once there is one', () async {
+    await _start();
+    await _next(() => live.complete(live.benchSets.first.id));
+    await offline();
+    socket.line.drop();
+    await _until(() => !session.connected);
+    await live.complete(live.benchSets[1].id);
+    await _quiet();
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    expect(session.unsent, othersLater);
+    await restart();
+    online();
+    await _until(() => socket.lines.length == 2, 'a socket for the last word');
+    socket.line.hear(_welcome(n: 1, state: {'exercise': 0, 'set': 1, 'of': 3}));
+    await _until(() => socket.line.closed, 'told and closed');
+    final last = socket.line.updates.single;
+    expect([last['n'], (last['state'] as Map)['finished']], [2, true]);
+    // With the set done while cut off.
+    expect((((last['state'] as Map)['exercises'] as List).single as Map)['sets'], hasLength(2));
+    await _quiet();
+    expect([socket.tries, session.unsent, left()], [isPositive, null, 0]);
+  });
+
+  test('what the socket never carried is said again', () async {
+    await _start();
+    await _next(() => live.complete(live.benchSets.first.id));
+    final dead = socket.line..answers = false;
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    await _quiet();
+    expect(dead.closed, false);
+    dead.drop();
+    await _until(() => socket.lines.length == 2, 'another socket');
+    socket.line.hear(_welcome(n: 1));
+    await _until(() => socket.line.closed);
+    expect((socket.line.updates.single['state'] as Map)['finished'], true);
+  });
+
+  test('the last word follows the hide setting of the moment', () async {
+    session.dispose();
+    session = TeamSession(phone, memo: memo, dial: socket.dial, settle: const Duration(seconds: 5));
+    await session.load();
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.isNotEmpty);
+    socket.line.hear(
+      _welcome(
+        n: 3,
+        state: {
+          'exercises': [
+            {
+              'slot': 0,
+              'sets': [
+                {'set': 0, 'weight_g': 22500, 'reps': 10},
+              ],
+            },
+          ],
+        },
+      ),
+    );
+    await _until(() => session.connected);
+    await live.complete(live.benchSets.first.id);
+    session.hideWeights = true;
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    await _until(() => socket.line.closed);
+    final last = socket.line.updates.single['state'] as Map;
+    expect([last['finished'], last['hide_weights']], [true, true]);
+    expect(jsonEncode(last), isNot(contains('weight_g')));
+  });
+
+  test('hiding without a connection says when the others see it', () async {
+    await _start();
+    await _next(() => live.complete(live.benchSets.first.id));
+    final told = socket.line.updates.last;
+    await offline();
+    socket.line.drop();
+    await _until(() => !session.connected);
+    expect(session.unsent, null);
+    session.hideWeights = true;
+    expect(session.unsent, othersLater);
+    online();
+    await _until(() => socket.lines.length == 2);
+    socket.line.hear(_welcome(n: told['n'] as int, state: told['state'] as Map<String, Object?>));
+    await _until(() => socket.line.updates.isNotEmpty);
+    expect(jsonEncode(_state), isNot(contains('weight_g')));
+    expect(session.unsent, null);
+  });
+
+  test('signing out leaves the session first', () async {
+    service.answers['DELETE /v1/sessions/current'] = null;
+    await _start();
+    await phone.signOut();
+    final asked = service.requests;
+    expect(asked.indexOf(leaving), inExclusiveRange(0, asked.indexOf('DELETE /v1/sessions/current')));
+    expect((jsonDecode(memo.text!) as Map)['owed'], isEmpty);
+  });
+
+  test('signed out without a connection, the leave is told at the next sign-in', () async {
+    service.signsIn();
+    await _start();
+    await offline();
+    await phone.signOut();
+    await _quiet();
+    online();
+    await _quiet();
+    expect(left(), 0);
+    await phone.signIn('google');
+    await _until(() => left() == 1, 'the leave');
+  });
+
+  test('a session open on the other phone is not left by signing out here', () async {
+    service.answers['DELETE /v1/sessions/current'] = null;
+    await _start();
+    socket.line.drop(4000);
+    await _until(() => session.elsewhere);
+    await phone.signOut();
+    await _quiet();
+    expect(left(), 0);
+  });
+
+  test('an attempt that has not settled is waited for, and closed if it comes too late', () async {
+    final opening = <Completer<void>>[];
+    session.dispose();
+    session = TeamSession(
+      phone,
+      memo: memo,
+      wait: (_) => const Duration(milliseconds: 10),
+      dial: (url, headers) async {
+        final line = await socket.dial(url, headers);
+        opening.add(Completer<void>());
+        await opening.last.future;
+        return line;
+      },
+    );
+    await session.load();
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.length == 1);
+    session.inView = false;
+    session.inView = true;
+    await _quiet();
+    expect(socket.tries, 1);
+    opening.first.complete();
+    await _until(() => socket.lines.length == 2, 'the next attempt');
+    expect(socket.lines.first.closed, true);
+    opening.last.complete();
+    await _quiet();
+    expect([socket.tries, socket.line.closed, session.elsewhere], [2, false, false]);
+  });
+
+  test('nobody is away for having gone while this phone was not listening', () async {
+    await _start(others: [_member(_other, 'Asha', n: 1)]);
+    socket.line.drop();
+    await _until(() => socket.lines.length == 2);
+    socket.line.hear(
+      _welcome(
+        others: [
+          {..._member(_other, 'Asha', n: 1), 'here': false, 'at': clock - 30 * 60000},
+        ],
+      ),
+    );
+    await _until(() => session.connected);
+    expect(session.away(session.others.single), false);
+    // And stays seen leaving then, over another reconnect.
+    clock += 6 * 60000;
+    socket.line.drop();
+    await _until(() => socket.lines.length == 3);
+    socket.line.hear(
+      _welcome(
+        others: [
+          {..._member(_other, 'Asha', n: 1), 'here': false, 'at': clock - 36 * 60000},
+        ],
+      ),
+    );
+    await _until(() => session.connected);
+    expect(session.away(session.others.single), true);
+  });
+
+  test('an answer nobody expected does not stop the reconnecting', () async {
+    await _start();
+    service.answers['GET /v1/me/team'] = {'team': 'what'};
+    socket.down = true;
+    socket.line.drop();
+    await _until(() => socket.tries > 4, 'it keeps trying');
+    expect(session.attached, true);
+  });
+
+  test('a welcome that cannot be read is asked for again', () async {
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.isNotEmpty);
+    socket.line.hear(_welcome()..['plan'] = 7);
+    await _until(() => socket.lines.length == 2, 'another try');
+    socket.line.hear(_welcome());
+    await _until(() => session.connected);
+  });
+
+  test('one unreadable member or invitation does not hide the others', () async {
+    await _start(others: ['nonsense', _member(_other, 'Asha')]);
+    expect([for (final m in session.others) m.name], ['Asha']);
+    service.answers['GET /v1/me/invites'] = {
+      'items': [
+        {'team': 5},
+        {
+          'team': _id,
+          'from': {'id': _other, 'handle': null, 'name': 'Asha'},
+          'ends_at': clock,
+        },
+      ],
+      'next': null,
+    };
+    expect(await session.invites(), hasLength(1));
+  });
+
+  test('a workout finished while the team workout is starting leaves no empty one behind', () async {
+    final answer = Completer<Object?>();
+    service.answers['POST /v1/teams'] = answer.future;
+    await live.start(await upper());
+    final starting = session.start();
+    await _until(() => service.requests.contains('POST /v1/teams'));
+    await live.complete(live.benchSets.first.id);
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    answer.complete(_info());
+    await starting;
+    expect([session.attached, left()], [false, 1]);
+    expect(socket.tries, 0);
+  });
+
+  test('the others are told the planned reps, not those already done', () async {
+    await live.start(await upper());
+    final planned = live.benchSets.first.values.reps!;
+    await live.setValues(live.benchSets.first.id, (v) => v.change(reps: 3));
+    await live.complete(live.benchSets.first.id);
+    await session.start();
+    final sets = (((_plan['routines'] as List).single as Map)['exercises'] as List).first as Map;
+    expect(jsonEncode(sets['sets']), isNot(contains('3,3')));
+    expect(jsonEncode(sets['sets']), contains('$planned'));
   });
 }

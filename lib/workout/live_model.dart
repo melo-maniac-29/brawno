@@ -181,6 +181,9 @@ class LiveModel extends ChangeNotifier {
 
   Future<bool> start(int? routineId) => _begin(() => store.startWorkout(routineId: routineId, nowMs: now()));
 
+  /// Starts a routine that is not among the saved ones.
+  Future<bool> startUnsaved(Routine routine) => _begin(() => store.startUnsaved(routine: routine, nowMs: now()));
+
   /// Starts the finished workout [workoutId] over.
   Future<bool> startAgain(int workoutId) => _begin(() => store.repeatWorkout(workoutId: workoutId, nowMs: now()));
 

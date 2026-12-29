@@ -2,6 +2,7 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -108,11 +109,7 @@ class DonePage extends StatelessWidget {
             children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), stat('$sets', 'Sets')],
           ),
         ),
-        if (team?.company case final company? when company.workout == workout.id)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-            child: Text('Trained with ${together(company.names)}.', style: dim),
-          ),
+        if (team case final team?) _Team(team, workout.id),
         if (muscles.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -131,4 +128,47 @@ class DonePage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What the team workout it was trained in adds.
+class _Team extends StatelessWidget {
+  const _Team(this.session, this.workout);
+  final TeamSession session;
+  final int workout;
+
+  Future<void> _keep(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await attempt(context, session.keepOffered)) showNote(messenger, 'Kept in your routines.');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final dim = TextStyle(color: context.colors.dim);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (session.company case final company? when company.workout == workout)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text('Trained with ${together(company.names)}.', style: dim),
+              ),
+            if (session.unsent case final line?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(line, style: dim),
+              ),
+            if (session.keepOffer?.workout == workout)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: SlantButton('Keep this routine', () => _keep(context)),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

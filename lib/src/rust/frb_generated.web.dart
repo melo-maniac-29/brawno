@@ -62,6 +62,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Plan dco_decode_box_autoadd_plan(dynamic raw);
 
   @protected
+  PlannedSet dco_decode_box_autoadd_planned_set(dynamic raw);
+
+  @protected
   Rest dco_decode_box_autoadd_rest(dynamic raw);
 
   @protected
@@ -164,6 +167,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NextDay?> dco_decode_list_opt_box_autoadd_next_day(dynamic raw);
 
   @protected
+  List<PlannedSet?> dco_decode_list_opt_box_autoadd_planned_set(dynamic raw);
+
+  @protected
   List<int?> dco_decode_list_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -237,6 +243,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NextDay? dco_decode_opt_box_autoadd_next_day(dynamic raw);
+
+  @protected
+  PlannedSet? dco_decode_opt_box_autoadd_planned_set(dynamic raw);
 
   @protected
   Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
@@ -362,6 +371,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Plan sse_decode_box_autoadd_plan(SseDeserializer deserializer);
 
   @protected
+  PlannedSet sse_decode_box_autoadd_planned_set(SseDeserializer deserializer);
+
+  @protected
   Rest sse_decode_box_autoadd_rest(SseDeserializer deserializer);
 
   @protected
@@ -464,6 +476,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NextDay?> sse_decode_list_opt_box_autoadd_next_day(SseDeserializer deserializer);
 
   @protected
+  List<PlannedSet?> sse_decode_list_opt_box_autoadd_planned_set(SseDeserializer deserializer);
+
+  @protected
   List<int?> sse_decode_list_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -537,6 +552,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NextDay? sse_decode_opt_box_autoadd_next_day(SseDeserializer deserializer);
+
+  @protected
+  PlannedSet? sse_decode_opt_box_autoadd_planned_set(SseDeserializer deserializer);
 
   @protected
   Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
@@ -662,6 +680,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_plan(Plan self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_planned_set(PlannedSet self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_rest(Rest self, SseSerializer serializer);
 
   @protected
@@ -764,6 +785,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_opt_box_autoadd_next_day(List<NextDay?> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_opt_box_autoadd_planned_set(List<PlannedSet?> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_opt_box_autoadd_u_32(List<int?> self, SseSerializer serializer);
 
   @protected
@@ -837,6 +861,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_next_day(NextDay? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_planned_set(PlannedSet? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);

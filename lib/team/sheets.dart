@@ -96,7 +96,7 @@ class _TeamSheet extends StatelessWidget {
             }),
           SwitchRow(
             'Hide my weights',
-            under: 'Others see your reps, not your weights.',
+            under: session.unsent ?? 'Others see your reps, not your weights.',
             value: session.hideWeights,
             onChanged: (on) => session.hideWeights = on,
           ),

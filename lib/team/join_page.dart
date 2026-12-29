@@ -75,7 +75,14 @@ class _JoinPageState extends State<JoinPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(name),
-                                Text(plural(routine.sets[i], 'set'), style: TextStyle(color: c.dim)),
+                                Text(
+                                  [
+                                    plural(routine.sets[i], 'set'),
+                                    if (routine.reps[i] case final reps when reps.isNotEmpty)
+                                      'of $reps ${reps == '1' ? 'rep' : 'reps'}',
+                                  ].join(' '),
+                                  style: TextStyle(color: c.dim),
+                                ),
                               ],
                             ),
                           ),
@@ -86,6 +93,7 @@ class _JoinPageState extends State<JoinPage> {
               ],
             ),
           ),
+          const HideWeightsRow(),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: Column(

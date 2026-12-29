@@ -227,6 +227,8 @@ pub struct RunningRow {
     pub planned: String,
     /// Rows with the same one stand for one exercise: a swap part-way splits it.
     pub slot: i64,
+    /// What was planned for each set, in order; None for one added on the way.
+    pub sets: Vec<Option<PlannedSet>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

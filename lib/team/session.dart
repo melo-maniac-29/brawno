@@ -27,6 +27,15 @@ const removed = 'The host removed you from the team workout. Yours goes on.';
 const timeUp = 'Time is up for the team workout. Yours goes on.';
 const over = 'The team workout is over. Yours goes on.';
 
+/// Said while something could not be told yet.
+const othersLater = 'The others see this as soon as you are online.';
+
+/// Said on signing out here before the leave could be told.
+const leftAtSignOut = 'The others see that you left when you sign in here again, or when the team workout ends.';
+
+/// A leave the service has not heard of yet: of whom, from what, and until when it matters.
+typedef _Owed = ({String team, String account, int endsAt, String writeId});
+
 /// What one is asked into.
 typedef Preview = ({SignIn by, String host, TeamRoutine routine});
 
@@ -87,6 +96,26 @@ class TeamSession extends ChangeNotifier {
   var _endsAt = 0;
   var _hideWeights = false, _cheersOn = true;
 
+  /// Leaves still to be told. They are tried again until each session's end.
+  var _owed = <_Owed>[];
+  Future<void>? _paying;
+  Timer? _payRetry;
+  var _payTries = 0;
+
+  /// Set from finishing until the service has the last word: the state then, or empty when this
+  /// phone did not know it.
+  Map<String, dynamic>? _farewell;
+  var _confirming = false;
+
+  /// The newest state of the workout, told or not.
+  Map<String, dynamic>? _latest;
+
+  /// Weights were hidden while the others could not be told.
+  var _hideUnsent = false;
+
+  /// The routine of a team workout joined without it being one's own: it can be kept afterwards.
+  ({int workout, String plan})? keepOffer;
+
   // Of the session at hand.
   String? _you;
   TeamRoutine? routine;
@@ -122,7 +151,7 @@ class TeamSession extends ChangeNotifier {
   Line? _line;
   StreamSubscription<String>? _listening;
   Timer? _retry, _ping, _settling, _ends, _cheered, _told;
-  var _welcomed = false, _heardSince = true, _dialing = false, _inView = true, _seen = false;
+  var _welcomed = false, _heardSince = true, _dialing = false, _inView = true, _seen = false, _disposed = false;
   var _tries = 0;
 
   /// Goes up whenever the socket in use is given up, so that late answers of it are dropped.
@@ -157,6 +186,7 @@ class TeamSession extends ChangeNotifier {
   bool get hideWeights => _hideWeights;
   set hideWeights(bool hide) {
     _hideWeights = hide;
+    _hideUnsent = hide && attached && !_welcomed;
     unawaited(_keep());
     _publish();
     notifyListeners();
@@ -171,6 +201,15 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether a leave of this account is still to be told.
+  bool owes(String account) => _owed.any((o) => o.account == account);
+
+  /// The line to show while the others could not be told something, else null.
+  String? get unsent {
+    final waiting = !_welcomed && (_farewell != null || (attached && _hideUnsent));
+    return waiting || owes(online.accountId ?? '') ? othersLater : null;
+  }
+
   Future<void> load() async {
     try {
       final text = await _memo.read();
@@ -183,6 +222,18 @@ class TeamSession extends ChangeNotifier {
         _endsAt = json['ends_at'] as int? ?? 0;
         _hideWeights = json['hide_weights'] as bool? ?? false;
         _cheersOn = json['cheers'] as bool? ?? true;
+        _farewell = json['farewell'] as Map<String, dynamic>?;
+        _owed = [
+          for (final o in json['owed'] as List? ?? const [])
+            (
+              team: (o as Map)['team'] as String,
+              account: o['account'] as String,
+              endsAt: o['ends_at'] as int,
+              writeId: o['write_id'] as String,
+            ),
+        ];
+        final offer = json['offer'] as Map<String, dynamic>?;
+        if (offer != null) keepOffer = (workout: offer['workout'] as int, plan: offer['plan'] as String);
       }
     } on Object {
       // Unreadable: as if there were nothing to remember.
@@ -191,6 +242,7 @@ class TeamSession extends ChangeNotifier {
     // Finished while the app was away, or its data is gone.
     if (_workout != null && _live.workout?.id != _workout) _workout = null;
     _by = online.current;
+    online.beforeSignOut = _signingOut;
     _live.addListener(_check);
     online.addListener(_check);
     _check();
@@ -207,6 +259,11 @@ class TeamSession extends ChangeNotifier {
           'ends_at': _endsAt,
           'hide_weights': _hideWeights,
           'cheers': _cheersOn,
+          'farewell': _farewell,
+          'owed': [
+            for (final o in _owed) {'team': o.team, 'account': o.account, 'ends_at': o.endsAt, 'write_id': o.writeId},
+          ],
+          if (keepOffer case final offer?) 'offer': {'workout': offer.workout, 'plan': offer.plan},
         }),
       );
     } on Object {
@@ -218,14 +275,22 @@ class TeamSession extends ChangeNotifier {
   set inView(bool yes) {
     _inView = yes;
     if (yes) {
-      _tries = 0;
+      _tries = _payTries = 0;
       _retry?.cancel();
+      _payRetry?.cancel();
     }
     _check();
   }
 
   /// Brings the socket and what was last said in line with how things are now.
   void _check() {
+    if (_disposed) return;
+    if (_inView &&
+        _paying == null &&
+        !(_payRetry?.isActive ?? false) &&
+        _owed.any((o) => o.account == online.accountId)) {
+      unawaited(_pay());
+    }
     if (!identical(_by, online.current)) {
       final other = _by != null;
       _by = online.current;
@@ -244,19 +309,29 @@ class TeamSession extends ChangeNotifier {
       unawaited(_keep());
       return notifyListeners();
     }
-    if (_workout == null) return _drop();
+    if (_workout == null) {
+      // Finished: only the last word is still to be said.
+      if (_farewell != null && _endsAt != 0 && _live.now() >= _endsAt - _offset) _farewell = null;
+      if (_farewell == null || !_inView || elsewhere) return _drop();
+      return _reach();
+    }
     if (_live.workout?.id != _workout) {
       if (_seen) _ended(discarded: _live.discarding);
       return;
     }
     _seen = true;
     if (_endsAt != 0 && _live.now() >= _endsAt - _offset) return _overWith(timeUp);
-    if (!_inView || elsewhere) return _drop();
-    if (_line == null && !_dialing && !(_retry?.isActive ?? false)) {
-      unawaited(_connect());
+    if (!_inView || elsewhere) {
+      _drop();
     } else {
-      _publish();
+      _reach();
     }
+    _publish();
+  }
+
+  /// Opens a socket, unless there is one, one is on its way, or it is not time yet.
+  void _reach() {
+    if (_line == null && !_dialing && !(_retry?.isActive ?? false)) unawaited(_connect());
   }
 
   /// Lets go of the socket.
@@ -267,7 +342,8 @@ class TeamSession extends ChangeNotifier {
     _settling?.cancel();
     final line = _line;
     _line = null;
-    _welcomed = _dialing = false;
+    // An attempt still under way stays one: the next waits for it to settle.
+    _welcomed = _confirming = false;
     unawaited(_listening?.cancel());
     _listening = null;
     line?.close();
@@ -282,6 +358,9 @@ class TeamSession extends ChangeNotifier {
     _members.clear();
     _gone.clear();
     _you = null;
+    _farewell = null;
+    _latest = null;
+    _hideUnsent = false;
     routine = null;
     info = null;
     _places = const [];
@@ -290,12 +369,13 @@ class TeamSession extends ChangeNotifier {
     heard = null;
     elsewhere = false;
     _sent = null;
-    _n = _tries = _offset = _endsAt = 0;
+    _n = _tries = _offset = 0;
     _seen = false;
   }
 
   void _overWith(String sentence) {
-    notice = sentence;
+    // Nothing is said of the end of one whose workout is finished already.
+    if (_workout != null) notice = sentence;
     _team = _workout = null;
     _clear();
     unawaited(_keep());
@@ -304,27 +384,92 @@ class TeamSession extends ChangeNotifier {
 
   /// The workout that was in the session is over.
   void _ended({required bool discarded}) {
-    final workout = _workout!, id = _team!;
     if (discarded) {
-      _team = _workout = null;
-      _clear();
-      unawaited(_keep());
-      notifyListeners();
-      if (online.current case final by?) unawaited(_quietlyLeave(by, id));
-      return;
+      keepOffer = null;
+      _owe();
+      unawaited(_keep().then((_) => _pay()));
+      return notifyListeners();
     }
     final names = [for (final m in others) m.name];
-    if (names.isNotEmpty) company = (workout: workout, names: names);
-    // The last word: that this one is finished.
-    final said = _sent;
-    if (_welcomed && said != null) {
-      final state = TeamState.fromJson(jsonDecode(said) as Map<String, dynamic>).done();
-      _line?.send(jsonEncode({'type': 'update', 'n': ++_n, 'state': state.toJson()}));
-    }
+    if (names.isNotEmpty) company = (workout: _workout!, names: names);
     _workout = null;
-    _clear();
+    _settling?.cancel();
+    // The last word: that this one is finished. It is kept until the service has it.
+    if (!elsewhere) {
+      _farewell = _latest ?? (_sent == null ? {} : jsonDecode(_sent!) as Map<String, dynamic>);
+    }
+    if (_welcomed) _sayFarewell();
     unawaited(_keep());
+    _check();
     notifyListeners();
+  }
+
+  void _sayFarewell() {
+    final kept = _farewell!;
+    var state = kept.isEmpty ? (_members[_you]?.state ?? const TeamState()) : TeamState.fromJson(kept);
+    state = state.done(hideWeights: _hideWeights);
+    _line!.send(jsonEncode({'type': 'update', 'n': ++_n, 'state': state.toJson()}));
+    // The answer to this comes after the service has the words before it.
+    _confirming = true;
+    _line!.send('ping');
+  }
+
+  /// Moves the session at hand to the leaves still to be told, and lets go of it here.
+  void _owe() {
+    final team = _team!, account = _account!;
+    final endsAt = _endsAt;
+    _owed = [
+      ..._owed.where((o) => o.team != team || o.account != account),
+      (team: team, account: account, endsAt: endsAt - _offset, writeId: _writeId()),
+    ];
+    _team = _workout = null;
+    _clear();
+  }
+
+  /// Tells the leaves that are owed, those of whoever is signed in.
+  Future<void> _pay() => _paying ??= _payAll().whenComplete(() => _paying = null);
+
+  Future<void> _payAll() async {
+    _payRetry?.cancel();
+    final by = online.current;
+    var told = false, failed = false;
+    for (final owed in [..._owed]) {
+      // Past the session's end there is nothing to leave.
+      var done = owed.endsAt > 0 && _live.now() >= owed.endsAt;
+      if (!done) {
+        if (by == null || owed.account != by.accountId) continue;
+        try {
+          await online.act(by, 'DELETE', '/v1/teams/${owed.team}/members/${owed.account}', writeId: owed.writeId);
+          done = true;
+        } on Problem catch (p) {
+          done = !p.waits && p.code != 'signed_out';
+        } on Object {
+          // An answer nobody expected: tried again.
+        }
+      }
+      if (_disposed) return;
+      if (done) {
+        _owed.remove(owed);
+        told = true;
+      } else {
+        failed = true;
+      }
+    }
+    if (failed && _inView) _payRetry = Timer(_wait(_payTries++), _check);
+    if (!failed) _payTries = 0;
+    if (told) {
+      if (unsent == null && notice == '$youLeft $othersLater') notice = youLeft;
+      await _keep();
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _signingOut(SignIn by) async {
+    // Open on another phone, it stays that one's.
+    if (_team == null || elsewhere || _account != by.accountId) return;
+    _owe();
+    await _keep();
+    await _pay();
   }
 
   /// Whether what was begun in [round] is to be dropped: the socket was given up, or its account is
@@ -340,9 +485,12 @@ class TeamSession extends ChangeNotifier {
     final url = base.replace(scheme: base.scheme == 'http' ? 'ws' : 'wss', path: '/v1/teams/$id/socket');
     try {
       final line = await _dial(url, {'Authorization': 'Bearer ${by.token}'});
-      if (_stale(round)) return line.close();
-      _line = line;
       _dialing = false;
+      if (_stale(round)) {
+        line.close();
+        return _check();
+      }
+      _line = line;
       _listening = line.messages.listen(
         (text) => _hear(round, text),
         onError: (Object _) {},
@@ -357,17 +505,20 @@ class TeamSession extends ChangeNotifier {
         line.send('ping');
       });
     } on Object {
-      if (_stale(round)) return;
-      _dialing = false;
       // The socket does not say why it was refused; this does.
-      try {
-        final current = await _current(by);
-        if (_stale(round)) return;
-        if (current?.id != id) return _overWith(_live.now() >= _endsAt - _offset ? timeUp : over);
-      } on Problem {
-        // Not reachable, or signed out, which [_check] hears of.
-        if (_stale(round)) return;
+      TeamInfo? current;
+      var answered = false;
+      if (!_stale(round)) {
+        try {
+          current = await _current(by);
+          answered = true;
+        } on Object {
+          // Not reachable, an answer nobody expected, or signed out, which [_check] hears of.
+        }
       }
+      _dialing = false;
+      if (_stale(round)) return _check();
+      if (answered && current?.id != id) return _overWith(_live.now() >= _endsAt - _offset ? timeUp : over);
       _again();
     }
   }
@@ -404,7 +555,10 @@ class TeamSession extends ChangeNotifier {
 
   void _hear(int round, String text) {
     _heardSince = true;
-    if (text == 'pong') return;
+    if (text == 'pong') {
+      if (_confirming && round == _round) _farewelled();
+      return;
+    }
     // One after another: the first takes a moment to read.
     _last = _last.then((_) async {
       if (_stale(round)) return;
@@ -412,8 +566,20 @@ class TeamSession extends ChangeNotifier {
         await _take(round, jsonDecode(text) as Map<String, dynamic>);
       } on Object catch (e) {
         debugPrint('team: a message was not understood: $e');
+        // Without the welcome nothing works: asked for again.
+        if (!_welcomed && !_stale(round)) {
+          _drop();
+          _again();
+        }
       }
     });
+  }
+
+  void _farewelled() {
+    _drop();
+    _clear();
+    unawaited(_keep());
+    notifyListeners();
   }
 
   Future<void> _take(int round, Map<String, dynamic> m) async {
@@ -428,13 +594,22 @@ class TeamSession extends ChangeNotifier {
         _files = {for (var i = 0; i < _places.length; i++) _places[i]: read.ids[i]};
         _you = m['you'] as String;
         _offset = (m['now'] as int) - _live.now();
+        final now = m['now'] as int;
         _endsAt = m['ends_at'] as int;
         _ends?.cancel();
         _ends = Timer(Duration(milliseconds: max(0, _endsAt - _offset - _live.now())), _check);
         news = null;
+        final members = _each(m['members'], TeamMember.fromJson);
+        // Whoever went while this phone was not listening is seen leaving only now.
+        for (final member in members) {
+          if (member.here) {
+            _gone.remove(member.id);
+          } else if (_members[member.id]?.here ?? false) {
+            _gone[member.id] = now;
+          }
+        }
         _members.clear();
-        for (final each in m['members'] as List) {
-          final member = TeamMember.fromJson(each as Map<String, dynamic>);
+        for (final member in members) {
           _members[member.id] = member;
           await _learn(member.state);
         }
@@ -443,8 +618,13 @@ class TeamSession extends ChangeNotifier {
         _n = max(_n, mine?.n ?? 0);
         _sent = mine == null || mine.n == 0 ? null : jsonEncode(mine.state.toJson());
         _welcomed = true;
+        _hideUnsent = false;
         _tries = 0;
-        _publish();
+        if (_farewell != null) {
+          _sayFarewell();
+        } else {
+          _publish();
+        }
       case 'member':
         final member = TeamMember.fromJson(m['member'] as Map<String, dynamic>);
         await _learn(member.state);
@@ -483,6 +663,22 @@ class TeamSession extends ChangeNotifier {
         return;
     }
     notifyListeners();
+  }
+
+  /// What of [items] can be read, so that one that cannot does not hide the others.
+  static List<T> _each<T>(Object? items, T Function(Map<String, dynamic>) read) {
+    T? one(Object? item) {
+      try {
+        return read(item as Map<String, dynamic>);
+      } on Object {
+        return null;
+      }
+    }
+
+    return [
+      if (items is List)
+        for (final item in items) ?one(item),
+    ];
   }
 
   static int _done(TeamState state) => state.exercises.fold(0, (n, e) => n + e.sets.length);
@@ -541,7 +737,8 @@ class TeamSession extends ChangeNotifier {
   }
 
   void _publish() {
-    if (!_welcomed || !attached) return;
+    // Also noted while cut off, for a finish that happens then.
+    if (routine == null || !attached) return;
     _settling?.cancel();
     _settling = Timer(settle, () {
       final round = _round;
@@ -552,7 +749,7 @@ class TeamSession extends ChangeNotifier {
   Future<void> _say(int round) async {
     final rows = await _rows();
     final workout = _live.workout;
-    if (_stale(round) || !_welcomed || workout == null || workout.id != _workout) return;
+    if (_stale(round) || workout == null || workout.id != _workout) return;
     final state = stateOf(
       workout,
       rows,
@@ -562,8 +759,9 @@ class TeamSession extends ChangeNotifier {
       nowMs: _live.now(),
       offsetMs: _offset,
     );
-    final said = jsonEncode(state.toJson());
-    if (said == _sent) return;
+    _latest = state.toJson();
+    final said = jsonEncode(_latest);
+    if (!_welcomed || said == _sent) return;
     _sent = said;
     _line!.send(jsonEncode({'type': 'update', 'n': ++_n, 'state': state.toJson()}));
   }
@@ -607,23 +805,15 @@ class TeamSession extends ChangeNotifier {
     }
   }
 
-  Future<void> _quietlyLeave(SignIn by, String id) async {
-    try {
-      await _ask(by, 'DELETE', '/v1/teams/$id/members/${by.accountId}');
-    } on Problem {
-      // It runs out by itself.
-    }
-  }
-
   /// Leaves a session this phone finished a workout in. One that still runs elsewhere is not touched.
+  /// Waits for any leave under way, so that it cannot arrive after what comes next.
   Future<void> _leaveFinished() async {
-    final id = _team, by = online.current;
-    if (id == null || attached || by == null || _account != by.accountId) return;
-    await _quietlyLeave(by, id);
-    if (_team == id && identical(by, online.current)) {
-      _team = null;
+    final by = online.current;
+    if (_team != null && !attached && by != null && _account == by.accountId) {
+      _owe();
       await _keep();
     }
+    await _pay();
   }
 
   void _attach(SignIn by, TeamInfo joined) {
@@ -638,18 +828,34 @@ class TeamSession extends ChangeNotifier {
     _host = joined.host;
     _endsAt = joined.endsAt;
     _seen = true;
+    _owed.removeWhere((o) => o.team == joined.id && o.account == by.accountId);
     unawaited(_keep());
     _check();
     notifyListeners();
+  }
+
+  /// Leaves a session that was got into for a workout which is over by now.
+  Future<void> _letGo(SignIn by, TeamInfo joined) async {
+    _still(by);
+    _clear();
+    _team = joined.id;
+    _account = by.accountId;
+    _endsAt = joined.endsAt;
+    _owe();
+    await _keep();
+    await _pay();
   }
 
   /// Starts a team workout from the running workout.
   Future<void> start() async {
     final by = _me;
     await _leaveFinished();
-    final plan = await teamPlan(_live.workout!, await _rows());
-    final json = await _ask(by, 'POST', '/v1/teams', body: plan);
-    _attach(by, TeamInfo.fromJson(json));
+    final workout = _live.workout!;
+    final plan = await teamPlan(workout, await _rows());
+    final joined = TeamInfo.fromJson(await _ask(by, 'POST', '/v1/teams', body: plan));
+    _still(by);
+    if (_live.workout?.id != workout.id) return _letGo(by, joined);
+    _attach(by, joined);
   }
 
   /// What one would join: by a [code], or by the [invited] session.
@@ -664,26 +870,44 @@ class TeamSession extends ChangeNotifier {
     }
   }
 
-  /// Joins. A workout already running comes along as it is; without one, the routine is kept among
-  /// the person's own and started.
+  /// Joins. A workout already running comes along as it is. Without one, the routine is started, and
+  /// only kept among the person's own if they say so afterwards.
   Future<void> join(Preview preview, {String? code, String? invited}) async {
     final by = preview.by;
+    final running = _live.workout?.id;
     // Read first: a plan this version cannot read must not leave the account in a session.
-    final routine = _live.workout == null
+    final routine = running == null
         ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
         : null;
+    await _leaveFinished();
     final joined = TeamInfo.fromJson(await _ask(by, 'POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
     if (routine != null && _live.workout == null) {
-      final id = await store.keepRoutine(routine: routine);
-      dataChanged.value++;
+      final mine = await store.savedRoutine(routine: routine);
       _still(by);
-      await _live.start(id);
+      if (mine != null) {
+        await _live.start(mine);
+      } else if (await _live.startUnsaved(routine)) {
+        keepOffer = (workout: _live.workout!.id, plan: jsonEncode(preview.routine.file));
+      }
     }
-    if (_live.workout == null) {
-      await _quietlyLeave(by, joined.id);
-      throw Problem('bad_answer');
+    _still(by);
+    if (_live.workout == null || (running != null && _live.workout!.id != running)) {
+      await _letGo(by, joined);
+      if (running == null) throw Problem('bad_answer');
+      return;
     }
     _attach(by, joined);
+  }
+
+  /// Keeps the routine of [keepOffer] among one's own.
+  Future<void> keepOffered() async {
+    final offer = keepOffer;
+    if (offer == null) return;
+    await store.keepRoutine(routine: (await store.readPlan(json: offer.plan)).routines.single);
+    keepOffer = null;
+    dataChanged.value++;
+    await _keep();
+    notifyListeners();
   }
 
   /// Leaves whatever session the account is in, here or on another phone.
@@ -695,16 +919,18 @@ class TeamSession extends ChangeNotifier {
     if (_team == current.id) _overWith(youLeft);
   }
 
-  /// Never fails: without the service the phone lets go, and leaves when it next can.
+  /// Never fails: without the service the phone lets go, and tells it when it can.
   Future<void> leave() async {
-    final id = _team;
-    if (id == null) return;
+    if (_team == null) return;
     notice = youLeft;
-    _workout = null;
-    _clear();
+    _owe();
     notifyListeners();
     await _keep();
-    await _leaveFinished();
+    await _pay();
+    if (unsent != null && notice == youLeft) {
+      notice = '$youLeft $othersLater';
+      notifyListeners();
+    }
   }
 
   Future<void> end() async {
@@ -721,17 +947,12 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<Person>> friends() async => [
-    for (final p in (await _ask(_me, 'GET', '/v1/me/friends'))['items'] as List)
-      Person.fromJson(p as Map<String, dynamic>),
-  ];
+  Future<List<Person>> friends() async => _each((await _ask(_me, 'GET', '/v1/me/friends'))['items'], Person.fromJson);
 
   Future<void> invite(String account) async => _ask(_me, 'PUT', '/v1/teams/$_team/invites/$account');
 
-  Future<List<TeamInvite>> invites() async => [
-    for (final i in (await _ask(_me, 'GET', '/v1/me/invites'))['items'] as List)
-      TeamInvite.fromJson(i as Map<String, dynamic>),
-  ];
+  Future<List<TeamInvite>> invites() async =>
+      _each((await _ask(_me, 'GET', '/v1/me/invites'))['items'], TeamInvite.fromJson);
 
   Future<void> decline(String invited) async => _ask(_me, 'DELETE', '/v1/me/invites/$invited');
 
@@ -742,8 +963,11 @@ class TeamSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _live.removeListener(_check);
     online.removeListener(_check);
+    online.beforeSignOut = null;
+    _payRetry?.cancel();
     _clear();
     super.dispose();
   }
@@ -766,8 +990,7 @@ Future<String> teamPlan(Workout workout, List<RunningRow> rows) async {
           alternatives: const [],
           sets: [
             for (final row in group)
-              for (final set in row.sets)
-                PlannedSet(setType: set.setType, target: set.values, restS: set.restS.clamp(0, 3600)),
+              for (final (i, set) in row.sets.indexed) _asPlanned(set, planned[row.id]!.sets.elementAtOrNull(i)),
           ],
         ),
   ];
@@ -783,3 +1006,12 @@ Future<String> teamPlan(Workout workout, List<RunningRow> rows) async {
     ),
   );
 }
+
+/// What was planned for [set], never what was done: one added on the way counts as planned until it is
+/// done, and as nothing afterwards.
+PlannedSet _asPlanned(WorkoutSet set, PlannedSet? planned) => PlannedSet(
+  setType: set.setType,
+  target: planned?.target ?? (set.doneAtMs == null ? set.values : const Values()),
+  repsMax: planned?.repsMax,
+  restS: set.restS.clamp(0, 3600),
+);

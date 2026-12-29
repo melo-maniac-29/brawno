@@ -102,15 +102,22 @@ class TeamState {
   final String? doing;
   final List<TeamDone> exercises;
 
-  /// What finishing the workout says.
-  TeamState done() => TeamState(
+  /// What finishing the workout says, under the hide setting of that moment.
+  TeamState done({required bool hideWeights}) => TeamState(
     exercise: exercise,
     set: set,
     of: of,
     finished: true,
     doing: doing,
     hideWeights: hideWeights,
-    exercises: exercises,
+    exercises: hideWeights
+        ? [
+            for (final e in exercises)
+              TeamDone(e.slot, [
+                for (final s in e.sets) TeamSet(s.set, reps: s.reps, seconds: s.seconds, metres: s.metres),
+              ], swapped: e.swapped),
+          ]
+        : exercises,
   );
 
   Map<String, Object?> toJson() => {
@@ -184,6 +191,14 @@ class TeamRoutine {
       ids = [
         for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List) (e as Map)['id'] as String,
       ],
+      reps = [
+        for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List)
+          {
+            for (final s in (e as Map)['sets'] as List)
+              if ((s as Map)['reps'] case final List<dynamic> range when range.isNotEmpty)
+                range.first == range.last ? '${range.first}' : '${range.first}–${range.last}',
+          }.join(', '),
+      ],
       sets = [
         for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List)
           ((e as Map)['sets'] as List).fold(0, (n, s) => n + ((s as Map)['count'] as int? ?? 1)),
@@ -202,6 +217,9 @@ class TeamRoutine {
   /// The exercise at each place, as the file names it, and how many sets it has.
   final List<String> ids;
   final List<int> sets;
+
+  /// The planned reps at each place, such as "8–12"; empty where none are.
+  final List<String> reps;
 
   /// The exercises the file itself describes.
   final Map<String, OwnNamed> own;

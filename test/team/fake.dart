@@ -14,6 +14,9 @@ class FakeLine implements Line {
   final sent = <String>[];
   var closed = false;
 
+  /// The service answers a ping by itself; false for a connection that has died without saying so.
+  var answers = true;
+
   @override
   int? closeCode;
 
@@ -22,7 +25,9 @@ class FakeLine implements Line {
 
   @override
   void send(String text) {
-    if (!closed) sent.add(text);
+    if (closed) return;
+    sent.add(text);
+    if (text == 'ping' && answers) _messages.add('pong');
   }
 
   @override

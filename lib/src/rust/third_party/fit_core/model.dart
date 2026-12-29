@@ -767,10 +767,13 @@ class RunningRow {
   /// Rows with the same one stand for one exercise: a swap part-way splits it.
   final PlatformInt64 slot;
 
-  const RunningRow({required this.id, required this.planned, required this.slot});
+  /// What was planned for each set, in order; None for one added on the way.
+  final List<PlannedSet?> sets;
+
+  const RunningRow({required this.id, required this.planned, required this.slot, required this.sets});
 
   @override
-  int get hashCode => id.hashCode ^ planned.hashCode ^ slot.hashCode;
+  int get hashCode => id.hashCode ^ planned.hashCode ^ slot.hashCode ^ sets.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -779,7 +782,8 @@ class RunningRow {
           runtimeType == other.runtimeType &&
           id == other.id &&
           planned == other.planned &&
-          slot == other.slot;
+          slot == other.slot &&
+          sets == other.sets;
 }
 
 enum SetType { normal, warmUp, drop, failure }

@@ -49,6 +49,10 @@ Future<void> moveRoutine({required PlatformInt64 id, required int toIndex}) =>
 Future<Workout> startWorkout({PlatformInt64? routineId, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreStartWorkout(routineId: routineId, nowMs: nowMs);
 
+/// A workout of a routine that is not saved.
+Future<Workout> startUnsaved({required Routine routine, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStartUnsaved(routine: routine, nowMs: nowMs);
+
 /// A new workout with the exercises and sets of a finished one.
 Future<Workout> repeatWorkout({required PlatformInt64 workoutId, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreRepeatWorkout(workoutId: workoutId, nowMs: nowMs);
@@ -199,6 +203,10 @@ Future<String> writePlan({required Plan plan}) => RustLib.instance.api.crateApiS
 /// The saved routine with this name, these exercises and sets, added if there is none.
 Future<PlatformInt64> keepRoutine({required Routine routine}) =>
     RustLib.instance.api.crateApiStoreKeepRoutine(routine: routine);
+
+/// The saved routine [`keep_routine`] would give back for this one.
+Future<PlatformInt64?> savedRoutine({required Routine routine}) =>
+    RustLib.instance.api.crateApiStoreSavedRoutine(routine: routine);
 
 /// A week of the saved routines, spread over it. Nothing is saved.
 Future<Week> suggestWeek() => RustLib.instance.api.crateApiStoreSuggestWeek();

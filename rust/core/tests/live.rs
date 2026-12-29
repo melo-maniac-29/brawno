@@ -446,3 +446,45 @@ fn running_rows_say_what_was_planned_and_which_belong_together() {
     let ids: Vec<i64> = shown.exercises.iter().map(|e| e.id).collect();
     assert_eq!(now.iter().map(|r| r.id).collect::<Vec<_>>(), ids);
 }
+
+#[test]
+fn running_rows_keep_the_planned_reps_however_many_were_done() {
+    let mut s = store();
+    let mut range = plan(kg(20, 8));
+    range.reps_max = Some(12);
+    let id = s
+        .save_routine(routine(
+            "Push",
+            vec![item("press", vec![range.clone(), range.clone()])],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let set = w.exercises[0].sets[0].id;
+    s.set_values(set, kg(20, 3)).unwrap();
+    s.complete_set(set, 2).unwrap();
+    s.add_set(w.exercises[0].id).unwrap();
+    let planned = &s.running_rows().unwrap()[0].sets;
+    // The added one was never planned.
+    assert_eq!(planned, &[Some(range.clone()), Some(range), None]);
+}
+
+#[test]
+fn a_routine_can_be_done_without_being_saved() {
+    let mut s = store();
+    let shown = routine("Push", vec![item("press", vec![plan(kg(20, 8))])]);
+    assert_eq!(s.saved_routine(&shown).unwrap(), None);
+    let w = s.start_unsaved(shown.clone(), 1).unwrap();
+    assert_eq!(w.name, "Push");
+    assert_eq!(w.exercises[0].sets[0].values, kg(20, 8));
+    assert_eq!(s.running_rows().unwrap()[0].sets, [Some(plan(kg(20, 8)))]);
+    s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    s.add_set(w.exercises[0].id).unwrap();
+    // There is no routine of one's own to bring up to date.
+    assert!(!s.finish_check().unwrap().routine_changed);
+    s.finish_workout("Push".into(), String::new(), 3, true)
+        .unwrap();
+    assert!(s.routines().unwrap().is_empty());
+    // Kept afterwards, it is found again.
+    let id = s.keep_routine(shown.clone()).unwrap();
+    assert_eq!(s.saved_routine(&shown).unwrap(), Some(id));
+}

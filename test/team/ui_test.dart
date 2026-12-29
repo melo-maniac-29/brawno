@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/invite_page.dart';
@@ -6,6 +7,8 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/team/words.dart';
+import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -111,7 +114,8 @@ void main() {
     await tester.load(const TeamPage(code: 'K7MQ2XPA'));
     expect(find.text('Asha Menon invites you to train.'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
-    expect(find.text('3 sets'), findsOneWidget);
+    expect(find.text('3 sets of 8 reps'), findsOneWidget);
+    expect(find.text('1 set of 12 reps'), findsOneWidget);
     expect(live.workout, null);
     expect(rig.service.requests, isNot(contains('POST /v1/teams/join')));
     await tester.tapOn(find.text('Join').last);
@@ -372,6 +376,113 @@ void main() {
     await tester.tapOn(find.text('Finish'));
     await tester.tapOn(find.text('Save workout'));
     expect(find.text('Trained with Asha Menon, Ravi and Meera Krishnan.'), findsOneWidget);
+    await rig.close(tester);
+  });
+
+  testWidgets('a routine one joined is kept among one’s own only when asked for', (tester) async {
+    final rig = Rig()..hosting = false;
+    await rig.open(tester);
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.tapOn(find.text('Join').last);
+    expect(await tester.core(store.routines), isEmpty);
+    await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
+    await tester.tickFirst();
+    await tester.tapOn(find.text('Finish'));
+    await tester.tapOn(find.text('Save workout'));
+    expect(await tester.core(store.routines), isEmpty);
+    await tester.tapOn(find.text('Keep this routine'));
+    expect((await tester.core(store.routines)).single.name, 'Push together');
+    expect(find.text('Kept in your routines.'), findsOneWidget);
+    expect(find.text('Keep this routine'), findsNothing);
+    await rig.close(tester);
+  });
+
+  testWidgets('a routine that is one’s own already is not offered', (tester) async {
+    final rig = Rig()..hosting = false;
+    await rig.open(tester);
+    await tester.core(() async {
+      final plan = await store.readPlan(json: jsonEncode(Rig.plan));
+      await store.keepRoutine(routine: plan.routines.single);
+    });
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.tapOn(find.text('Join').last);
+    expect(team!.keepOffer, null);
+    expect(await tester.core(store.routines), hasLength(1));
+    await rig.close(tester);
+  });
+
+  testWidgets('weights can be hidden before starting or joining', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await tester.load(const TeamPage());
+    await tester.tapOn(find.text('Hide my weights'));
+    expect(team!.hideWeights, true);
+    expect(rig.memo.text, contains('"hide_weights":true'));
+    await rig.close(tester);
+  });
+
+  testWidgets('without a connection the sheet and the done page say when the others see it', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester);
+    await tester.load(const LivePage());
+    await tester.tickFirst();
+    await tester.runAsync(() async {
+      rig.socket.down = true;
+      rig.socket.line.drop();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    await tester.answer();
+    await tester.tapOn(find.byTooltip('Team workout'));
+    expect(find.text(othersLater), findsNothing);
+    await tester.tapOn(find.text('Hide my weights'));
+    expect(find.text(othersLater), findsOneWidget);
+    Navigator.pop(tester.element(find.text('Hide my weights')));
+    await tester.answer();
+    await tester.tapOn(find.text('Finish'));
+    await tester.tapOn(find.text('Save workout'));
+    expect(find.text(othersLater), findsOneWidget);
+    await rig.close(tester);
+  });
+
+  testWidgets('discarding without a connection says when the others see it', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester);
+    await tester.load(const LivePage());
+    await tester.tickFirst();
+    await tester.runAsync(() async {
+      rig.socket.down = true;
+      rig.service.offline = true;
+      rig.socket.line.drop();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    await tester.answer();
+    await tester.tapOn(find.text('Finish'));
+    await tester.tapOn(find.text('Discard'));
+    await tester.tapOn(find.text('Discard').last);
+    expect(find.text(othersLater), findsOneWidget);
+    await rig.close(tester);
+  });
+
+  testWidgets('signing out without a connection says when the others see it', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester);
+    await tester.load(
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountPage())),
+            child: const Text('Account page'),
+          ),
+        ),
+      ),
+    );
+    await tester.tapOn(find.text('Account page'));
+    rig.service.offline = true;
+    await tester.tapOn(find.text('Sign out'));
+    expect(find.text(leftAtSignOut), findsOneWidget);
     await rig.close(tester);
   });
 

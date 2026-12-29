@@ -96,8 +96,11 @@ you made and do instead of a planned one is shown only as another exercise.
 **How long it is kept:** until the host ends it, the last one leaves, or 6 hours have passed. Then the service
 deletes it: the routine, everyone's sets, who was there, the invitations and whom the host removed (kept as a
 scrambled form of their sign-in). If that fails, a daily job does it. Leaving takes your sets out of it at once.
-The others' phones only show what they received and do not save it. Your own workout is yours as always and stays on
-your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that
+The others' phones show your sets and do not save them. Whoever joins without a workout of their own running does the
+routine as their workout: its exercises (with those you made) and planned sets stay on their phone with that workout
+and its history, and they are asked afterwards whether to keep it among their routines. A phone that could not reach
+the service keeps a note of what it still has to tell (that you left or finished) until the session's end. Your own
+workout is yours as always and stays on your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that
 long deleted data still exists in them.
 
 ### What stays after deleting your account
@@ -129,10 +132,12 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
-The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data,
-and so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and
-weeks you published, the plans you are counted on, which team workout you are in and your two settings for it. Signing out throws away what has not been sent, and so
-does moving to a new phone.
+The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data, and
+so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
+published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
+told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
+you have not said whether to keep. Signing out leaves the team workout first and throws away what has not been sent,
+except a leave the service has not heard of yet, and so does moving to a new phone.
 
 ## Notifications
 

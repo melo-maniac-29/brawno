@@ -24,6 +24,22 @@ import 'package:material_ui/material_ui.dart';
 /// Why signing in is asked for here.
 const _whySignIn = 'Team workouts need an account, so that only people you let in see your sets.';
 
+/// Settled before anyone sees anything, and changed any time in the team workout.
+class HideWeightsRow extends StatelessWidget {
+  const HideWeightsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: team!,
+    builder: (context, _) => SwitchRow(
+      'Hide my weights',
+      under: 'Others see your reps, not your weights.',
+      value: team!.hideWeights,
+      onChanged: (on) => team!.hideWeights = on,
+    ),
+  );
+}
+
 /// The routine a team workout may start from: its name, and where it is, saved if need be.
 typedef Startable = ({String name, Future<int> Function() save});
 
@@ -259,6 +275,7 @@ class _TeamPageState extends State<TeamPage> {
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                 child: Text('To start one, open a routine and tap Train together.', style: TextStyle(color: c.dim)),
               ),
+            const HideWeightsRow(),
             const SectionTitle('Join with a code'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),

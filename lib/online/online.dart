@@ -60,6 +60,9 @@ class Online extends ChangeNotifier {
 
   SignIn? _session;
 
+  /// Run before signing out here, while the sign-in still works. It must not fail.
+  Future<void> Function(SignIn by)? beforeSignOut;
+
   /// Goes up when lists of plans should be asked for again: signing in or out, blocking, publishing.
   var lists = 0;
 
@@ -159,6 +162,7 @@ class Online extends ChangeNotifier {
   /// Forgets the session and whatever was still waiting. Works offline too.
   Future<void> signOut() async {
     final leaving = _session;
+    if (leaving != null) await beforeSignOut?.call(leaving);
     try {
       await api.as(leaving?.token).write('DELETE', '/v1/sessions/current');
     } on Problem {

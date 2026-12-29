@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Routine;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,8 +67,8 @@ class _SlowStart extends LiveModel {
   final Future<void> Function() meanwhile;
 
   @override
-  Future<bool> start(int? routineId) async {
-    final started = await super.start(routineId);
+  Future<bool> startUnsaved(Routine routine) async {
+    final started = await super.startUnsaved(routine);
     await meanwhile();
     return started;
   }
