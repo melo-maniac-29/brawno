@@ -21,6 +21,8 @@ final settings = ValueNotifier(
     keepAwake: true,
     femaleBody: false,
     welcomed: false,
+    pointedOut: false,
+    noAlerts: false,
   ),
 );
 
@@ -55,6 +57,8 @@ extension SettingsChange on core.Settings {
     bool? keepAwake,
     bool? femaleBody,
     bool? welcomed,
+    bool? pointedOut,
+    bool? noAlerts,
   }) => core.Settings(
     theme: theme ?? this.theme,
     pounds: pounds ?? this.pounds,
@@ -63,6 +67,8 @@ extension SettingsChange on core.Settings {
     keepAwake: keepAwake ?? this.keepAwake,
     femaleBody: femaleBody ?? this.femaleBody,
     welcomed: welcomed ?? this.welcomed,
+    pointedOut: pointedOut ?? this.pointedOut,
+    noAlerts: noAlerts ?? this.noAlerts,
   );
 }
 

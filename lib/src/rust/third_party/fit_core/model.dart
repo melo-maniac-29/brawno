@@ -304,6 +304,12 @@ class Settings {
   /// The first time in the app is over: something was saved or a workout was started.
   final bool welcomed;
 
+  /// Swap and Form have been pointed out in a workout.
+  final bool pointedOut;
+
+  /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
+  final bool noAlerts;
+
   const Settings({
     required this.theme,
     required this.pounds,
@@ -312,6 +318,8 @@ class Settings {
     required this.keepAwake,
     required this.femaleBody,
     required this.welcomed,
+    required this.pointedOut,
+    required this.noAlerts,
   });
 
   static Future<Settings> default_() => RustLib.instance.api.fitCoreModelSettingsDefault();
@@ -324,7 +332,9 @@ class Settings {
       restS.hashCode ^
       keepAwake.hashCode ^
       femaleBody.hashCode ^
-      welcomed.hashCode;
+      welcomed.hashCode ^
+      pointedOut.hashCode ^
+      noAlerts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -337,7 +347,9 @@ class Settings {
           restS == other.restS &&
           keepAwake == other.keepAwake &&
           femaleBody == other.femaleBody &&
-          welcomed == other.welcomed;
+          welcomed == other.welcomed &&
+          pointedOut == other.pointedOut &&
+          noAlerts == other.noAlerts;
 }
 
 enum Theme {

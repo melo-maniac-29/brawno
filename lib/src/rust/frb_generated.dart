@@ -1632,7 +1632,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings dco_decode_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return Settings(
       theme: dco_decode_theme(arr[0]),
       pounds: dco_decode_bool(arr[1]),
@@ -1641,6 +1641,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keepAwake: dco_decode_bool(arr[4]),
       femaleBody: dco_decode_bool(arr[5]),
       welcomed: dco_decode_bool(arr[6]),
+      pointedOut: dco_decode_bool(arr[7]),
+      noAlerts: dco_decode_bool(arr[8]),
     );
   }
 
@@ -2219,6 +2221,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_keepAwake = sse_decode_bool(deserializer);
     var var_femaleBody = sse_decode_bool(deserializer);
     var var_welcomed = sse_decode_bool(deserializer);
+    var var_pointedOut = sse_decode_bool(deserializer);
+    var var_noAlerts = sse_decode_bool(deserializer);
     return Settings(
       theme: var_theme,
       pounds: var_pounds,
@@ -2227,6 +2231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keepAwake: var_keepAwake,
       femaleBody: var_femaleBody,
       welcomed: var_welcomed,
+      pointedOut: var_pointedOut,
+      noAlerts: var_noAlerts,
     );
   }
 
@@ -2738,6 +2744,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.keepAwake, serializer);
     sse_encode_bool(self.femaleBody, serializer);
     sse_encode_bool(self.welcomed, serializer);
+    sse_encode_bool(self.pointedOut, serializer);
+    sse_encode_bool(self.noAlerts, serializer);
   }
 
   @protected
