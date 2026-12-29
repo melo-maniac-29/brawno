@@ -1,0 +1,392 @@
+import 'dart:convert';
+
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/team/wire.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../live_support.dart';
+import '../online/fake.dart';
+import 'fake.dart';
+
+const _id = '11111111111111111111111111111111';
+const _other = 'b0000000000000000000000000000000';
+
+late FakeService service;
+late FakeSocket socket;
+late FakeMemo memo;
+late Online phone;
+late TeamSession session;
+
+Map<String, Object?> _info({bool host = true}) => {
+  'id': _id,
+  'host': host,
+  if (host) 'code': 'ABCDEFGH',
+  if (host) 'link': 'https://service.test/t/ABCDEFGH',
+  'ends_at': clock + 6 * 3600 * 1000,
+};
+
+/// The plan the phone started the session with.
+Map<String, Object?> get _plan =>
+    service.asked.firstWhere((a) => a.path == '/v1/teams').body! as Map<String, Object?>;
+
+Map<String, Object?> _member(String id, String name, {int n = 0, Map<String, Object?> state = const {}}) => {
+  'id': id,
+  'name': name,
+  'handle': null,
+  'here': true,
+  'n': n,
+  'state': state,
+};
+
+Map<String, Object?> _welcome({int n = 0, Map<String, Object?> state = const {}, List<Object?> others = const []}) => {
+  'type': 'welcome',
+  'v': 1,
+  'you': FakeService.myId,
+  'host': FakeService.myId,
+  'now': clock,
+  'ends_at': clock + 6 * 3600 * 1000,
+  'plan': _plan,
+  'members': [_member(FakeService.myId, 'Me', n: n, state: state), ...others],
+};
+
+Future<void> _until(bool Function() done, [String what = '']) async {
+  for (var i = 0; i < 400; i++) {
+    if (done()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  fail('Never happened $what');
+}
+
+/// Long enough for anything about to happen.
+Future<void> _quiet() => Future<void>.delayed(const Duration(milliseconds: 80));
+
+TeamSession _session() => TeamSession(
+  phone,
+  memo: memo,
+  dial: socket.dial,
+  wait: (_) => const Duration(milliseconds: 10),
+  settle: const Duration(milliseconds: 2),
+);
+
+/// A workout of the upper body, in a team workout this phone hosts, heard from.
+Future<void> _start({List<Object?> others = const []}) async {
+  await live.start(await upper());
+  await session.start();
+  await _until(() => socket.lines.isNotEmpty, 'a socket');
+  socket.line.hear(_welcome(others: others));
+  await _until(() => socket.line.updates.isNotEmpty, 'the first state');
+}
+
+Map<String, dynamic> get _state => socket.line.updates.last['state'] as Map<String, dynamic>;
+
+Future<void> _next(Future<Object?> Function() change) async {
+  final before = socket.line.updates.length;
+  await change();
+  await _until(() => socket.line.updates.length > before, 'a new state');
+}
+
+void main() {
+  useLiveModel();
+
+  setUp(() async {
+    service = FakeService()
+      ..answers.addAll({
+        'POST /v1/teams': (Asked _) => _info(),
+        'GET /v1/me/team': {'team': _info()},
+        'DELETE /v1/teams/$_id/members/${FakeService.myId}': null,
+      });
+    socket = FakeSocket();
+    memo = FakeMemo();
+    phone = await signedIn(service);
+    session = _session();
+    await session.load();
+    addTearDown(() => session.dispose());
+  });
+
+  test('without a team workout nothing is asked and nothing opened', () async {
+    await live.start(await upper());
+    await live.complete(live.benchSets.first.id);
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    await _quiet();
+    expect(service.asked, isEmpty);
+    expect(socket.tries, 0);
+  });
+
+  test('it starts from the running workout, without weights, and says hello with the token in a header', () async {
+    await _start();
+    final routine = (_plan['routines'] as List).single as Map;
+    expect(routine['name'], 'Upper');
+    expect([for (final e in routine['exercises'] as List) (e as Map)['id']], [bench, pulldown]);
+    expect(jsonEncode(_plan), isNot(contains('22500')));
+    final line = socket.line;
+    expect('${line.url}', 'wss://service.test/v1/teams/$_id/socket');
+    expect(line.headers, {'Authorization': 'Bearer session-token'});
+    expect(line.said.first, {'type': 'hello', 'v': 1});
+    expect([_state['exercise'], _state['set'], _state['of'], _state['exercises']], [0, 0, 3, isEmpty]);
+  });
+
+  test('every done set is told, under a number that only grows', () async {
+    await _start();
+    final first = socket.line.updates.last['n'] as int;
+    await _next(() => live.complete(live.benchSets.first.id));
+    expect(socket.line.updates.last['n'], first + 1);
+    expect(_state['exercises'], [
+      {
+        'slot': 0,
+        'sets': [
+          {'set': 0, 'weight_g': 22500, 'reps': 10},
+        ],
+      },
+    ]);
+    expect([_state['set'], _state['of'], _state['rest_until']], [1, 3, clock + 90000]);
+    // Nothing new to say, nothing said.
+    final said = socket.line.updates.length;
+    session.inView = true;
+    await _quiet();
+    expect(socket.line.updates, hasLength(said));
+  });
+
+  test('a number already used by this phone before is counted past', () async {
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.isNotEmpty);
+    socket.line.hear(_welcome(n: 40, state: {'exercise': 0, 'set': 2}));
+    await _until(() => socket.line.updates.isNotEmpty);
+    expect(socket.line.updates.last['n'], 41);
+  });
+
+  test('hidden weights are never sent', () async {
+    await _start();
+    await _next(() => live.complete(live.benchSets.first.id));
+    await _next(() async => session.hideWeights = true);
+    expect(_state['hide_weights'], true);
+    expect(jsonEncode(_state), isNot(contains('weight_g')));
+    await _next(() => live.complete(live.benchSets[1].id));
+    expect(jsonEncode(socket.line.updates.last), isNot(contains('22500')));
+  });
+
+  test('a swap, an exercise of one’s own and an extra one are told so that others can show them', () async {
+    await _start();
+    final own = await store.createExercise(
+      new_: const NewExercise(name: 'Secret press', kind: Kind.weightReps, muscle: 'Chest'),
+    );
+    await _next(() => live.swap(live.workout!.exercises.first.id, own.id));
+    expect(_state['doing'], 'other');
+    await live.addExercises(['barbell-squat']);
+    await _next(() async {
+      final row = live.workout!.exercises.last;
+      await live.setValues(row.sets.first.id, (v) => v.change(grams: 60000, reps: 5));
+      await live.complete(row.sets.first.id);
+    });
+    expect(_state['exercises'], [
+      {
+        'slot': 2,
+        'swapped': 'barbell-squat',
+        'sets': [
+          {'set': 0, 'weight_g': 60000, 'reps': 5},
+        ],
+      },
+    ]);
+    expect(jsonEncode(socket.line.updates), isNot(contains('Secret')));
+  });
+
+  test('logging goes on while the service cannot be reached, and it is told later', () async {
+    await _start();
+    socket.down = true;
+    service.offline = true;
+    socket.line.drop();
+    await _until(() => !session.connected);
+    await live.complete(live.benchSets.first.id);
+    expect(live.done, 1);
+    await _until(() => socket.tries > 3, 'it keeps trying');
+    socket.down = false;
+    service.offline = false;
+    await _until(() => socket.lines.length == 2);
+    socket.line.hear(_welcome(n: 1, state: {'exercise': 0, 'set': 0, 'of': 3}));
+    await _until(() => socket.line.updates.isNotEmpty);
+    expect(((_state['exercises'] as List).single as Map)['sets'], hasLength(1));
+  });
+
+  test('what the service knows already is not sent again', () async {
+    await _start();
+    await _next(() => live.complete(live.benchSets.first.id));
+    final last = socket.line.updates.last;
+    socket.line.drop();
+    await _until(() => socket.lines.length == 2);
+    socket.line.hear(_welcome(n: last['n'] as int, state: last['state'] as Map<String, Object?>));
+    await _quiet();
+    expect(socket.line.updates, isEmpty);
+  });
+
+  test('waits longer between tries, up to a minute', () async {
+    final waits = <int>[];
+    final real = TeamSession(phone, memo: FakeMemo(), dial: socket.dial);
+    addTearDown(real.dispose);
+    for (var i = 0; i < 9; i++) {
+      waits.add(real.backoff(i).inSeconds);
+    }
+    expect(waits, [1, 2, 4, 8, 16, 32, 60, 60, 60]);
+  });
+
+  test('another phone of the account takes over, and this one leaves it be until asked', () async {
+    await _start();
+    socket.line.drop(4000);
+    await _until(() => session.elsewhere);
+    await live.complete(live.benchSets.first.id);
+    await _quiet();
+    expect(socket.tries, 1);
+    session.comeBack();
+    await _until(() => socket.tries == 2);
+  });
+
+  for (final (name, sentence, happens) in <(String, String, void Function())>[
+    ('the host ending it', youEnded, () => socket.line.hear({'type': 'ended'})),
+    ('being removed', removed, () => socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'removed'})),
+    ('leaving on another phone', youLeft, () => socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'left'})),
+    ('no longer being in it', over, () => socket.line.drop(4001)),
+    (
+      'the time running out',
+      timeUp,
+      () {
+        clock += 7 * 3600 * 1000;
+        socket.line.hear({'type': 'ended'});
+      },
+    ),
+  ]) {
+    test('$name ends it in one sentence, and the workout goes on', () async {
+      await _start();
+      happens();
+      await _until(() => session.notice != null);
+      expect(session.notice, sentence);
+      expect(session.attached, false);
+      await live.complete(live.benchSets.first.id);
+      await _quiet();
+      expect(socket.tries, 1);
+      expect(socket.line.closed, true);
+      expect(live.done, 1);
+    });
+  }
+
+  test('a session gone while away is found out from the service', () async {
+    await _start();
+    service.answers['GET /v1/me/team'] = {'team': null};
+    socket.down = true;
+    socket.line.drop();
+    await _until(() => session.notice != null);
+    expect(session.notice, over);
+    final tries = socket.tries;
+    await _quiet();
+    expect(socket.tries, tries);
+  });
+
+  test('finishing says so, closes the socket and keeps the names for the done page', () async {
+    await _start(others: [_member(_other, 'Asha')]);
+    await _next(() => live.complete(live.benchSets.first.id));
+    final workout = live.workout!.id;
+    final line = socket.line;
+    await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
+    await _until(() => line.closed);
+    final last = line.updates.last['state'] as Map;
+    expect([last['finished'], last['rest_until']], [true, null]);
+    expect((last['exercises'] as List), hasLength(1));
+    expect(session.company?.workout, workout);
+    expect(session.company?.names, ['Asha']);
+    await _quiet();
+    expect(socket.tries, 1);
+    expect(service.requests, isNot(contains('DELETE /v1/teams/$_id/members/${FakeService.myId}')));
+    // The names are not kept on the phone.
+    expect(memo.text, isNot(contains('Asha')));
+    // The next one leaves the finished one first.
+    await live.start(null);
+    await live.addExercises([bench]);
+    await session.start();
+    final asked = service.requests;
+    expect(
+      asked.indexOf('DELETE /v1/teams/$_id/members/${FakeService.myId}'),
+      inExclusiveRange(0, asked.lastIndexOf('POST /v1/teams')),
+    );
+  });
+
+  test('discarding the workout leaves', () async {
+    await _start();
+    await live.discard();
+    await _until(() => service.requests.contains('DELETE /v1/teams/$_id/members/${FakeService.myId}'));
+    expect(socket.line.closed, true);
+  });
+
+  test('leaving works without the service', () async {
+    await _start();
+    service.offline = true;
+    await session.leave();
+    expect([session.attached, session.notice], [false, youLeft]);
+    expect(socket.line.closed, true);
+    await live.complete(live.benchSets.first.id);
+    expect(live.done, 1);
+  });
+
+  test('the app started again comes back into the session', () async {
+    await _start();
+    await _next(() async => session.hideWeights = true);
+    session.dispose();
+    socket = FakeSocket();
+    live = newModel();
+    await live.load();
+    session = _session();
+    await session.load();
+    await _until(() => socket.lines.isNotEmpty);
+    expect(session.attached, true);
+    expect(session.hideWeights, true);
+  });
+
+  test('out of view there is no socket; back in view there is', () async {
+    await _start();
+    session.inView = false;
+    expect(socket.line.closed, true);
+    await live.complete(live.benchSets.first.id);
+    await _quiet();
+    expect(socket.tries, 1);
+    session.inView = true;
+    await _until(() => socket.lines.length == 2);
+  });
+
+  test('signing out closes it and forgets it', () async {
+    await _start();
+    await phone.signOut();
+    await _quiet();
+    expect([socket.line.closed, session.attached], [true, false]);
+    expect((jsonDecode(memo.text!) as Map)['team'], null);
+  });
+
+  test('cheers show quietly, can be switched off, and reach who they are meant for', () async {
+    await _start(others: [_member(_other, 'Asha')]);
+    socket.line.hear({'type': 'cheer', 'from': _other, 'cheer': 'nice'});
+    await _until(() => session.heard != null);
+    expect([session.heard!.from, session.heard!.cheer], ['Asha', Cheer.nice]);
+    session.cheer(Cheer.go, to: _other);
+    expect(socket.line.said.last, {'type': 'cheer', 'n': clock, 'to': _other, 'cheer': 'go'});
+    session.cheersOn = false;
+    expect(session.heard, null);
+    socket.line.hear({'type': 'cheer', 'from': _other, 'cheer': 'go'});
+    await _quiet();
+    expect(session.heard, null);
+  });
+
+  test('what others do is told by name, and what a newer version adds is passed over', () async {
+    await _start(others: [_member(_other, 'Asha')]);
+    socket.line.hear({'type': 'something new'});
+    socket.line.hear({
+      'type': 'member',
+      'member': _member(_other, 'Asha', n: 3, state: {'exercise': 1, 'doing': 'barbell-squat', 'new field': 1}),
+    });
+    await _until(() => session.others.single.n == 3);
+    expect(session.exerciseName(1, session.others.single.state.doing), 'Barbell squat');
+    expect(session.exerciseName(0, null), 'Dumbbell bench press');
+    expect(session.exerciseName(0, 'other'), 'Another exercise');
+    socket.line.hear({'type': 'gone', 'id': _other, 'why': 'left'});
+    await _until(() => session.others.isEmpty);
+  });
+}

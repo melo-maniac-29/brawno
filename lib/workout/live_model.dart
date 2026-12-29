@@ -278,9 +278,17 @@ class LiveModel extends ChangeNotifier {
     required bool updateRoutine,
   }) => _end(() => store.finishWorkout(name: name, notes: notes, endedMs: endedMs, updateRoutine: updateRoutine));
 
-  Future<bool> discard() => _end(store.discardWorkout);
+  /// Whether the workout now ending is thrown away, for those who listen.
+  var discarding = false;
+
+  Future<bool> discard() => _end(() async {
+    discarding = true;
+    await store.discardWorkout();
+    return null;
+  });
 
   Future<bool> _end(Future<Object?> Function() call) async {
+    discarding = false;
     final ended = await _change(() async {
       // A second tap finds nothing left to end.
       if (workout != null) await call();

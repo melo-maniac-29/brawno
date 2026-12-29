@@ -1,0 +1,686 @@
+/// The team workout the running workout is in. The workout itself never waits for this: it is only
+/// listened to, and everything here may fail without touching it.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/line.dart';
+import 'package:fit_app/team/state.dart';
+import 'package:fit_app/team/wire.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:flutter/foundation.dart';
+
+/// Null when the app was built without the online part: then it shows nothing of this.
+TeamSession? team;
+
+const hostEnded = 'The host ended the team workout. Yours goes on.';
+const youEnded = 'You ended the team workout. Yours goes on.';
+const youLeft = 'You left the team workout. Yours goes on.';
+const removed = 'The host removed you from the team workout. Yours goes on.';
+const timeUp = 'The team workout reached its time limit. Yours goes on.';
+const over = 'The team workout is over. Yours goes on.';
+
+/// What one is asked into.
+typedef Preview = ({String host, TeamRoutine routine});
+
+/// 1, 2, 4 … seconds, then every minute.
+Duration _backoff(int tries) => Duration(seconds: min(60, 1 << min(tries, 6)));
+
+class TeamSession extends ChangeNotifier {
+  TeamSession(
+    this.online, {
+    Memo? memo,
+    Dial? dial,
+    Duration Function(int tries)? wait,
+    this.settle = const Duration(milliseconds: 400),
+    this.pingEvery = const Duration(seconds: 30),
+  }) : _memo = memo ?? PhoneMemo(),
+       _dial = dial ?? dialSocket,
+       _wait = wait ?? _backoff;
+
+  final Online online;
+  final Memo _memo;
+  final Dial _dial;
+  final Duration Function(int tries) _wait;
+
+  /// How long to wait before the try after [tries] failed ones.
+  Duration backoff(int tries) => _wait(tries);
+
+  /// Changes this close together are told as one.
+  final Duration settle;
+  final Duration pingEvery;
+
+  // Remembered on the phone.
+  String? _team, _account;
+
+  /// The workout that is in [_team]. Null once it was finished: the session is then only left, at
+  /// the next chance.
+  int? _workout;
+  var _host = false;
+  var _endsAt = 0;
+  var _hideWeights = false, _cheersOn = true, _explained = false;
+
+  // Of the session at hand.
+  String? _you;
+  TeamRoutine? routine;
+
+  /// The routine's exercise at each place, by its id on this phone, and what the others' are called.
+  List<String> _places = const [];
+  Map<String, String> _files = const {};
+  final _shipped = <String, Exercise>{};
+  final _members = <String, TeamMember>{};
+  var _offset = 0;
+
+  /// The code and the link, for the host.
+  TeamInfo? info;
+
+  /// Another phone of the same account took this one's place.
+  var elsewhere = false;
+
+  /// Why the last session ended, until it was read.
+  String? notice;
+
+  /// A cheer just received.
+  ({String from, Cheer cheer})? heard;
+
+  /// Who the finished workout of this id was trained with. Only in memory.
+  ({int workout, List<String> names})? company;
+
+  Line? _line;
+  StreamSubscription<String>? _listening;
+  Timer? _retry, _ping, _settling, _ends, _cheered;
+  var _welcomed = false, _heardSince = true, _dialing = false, _inView = true, _seen = false;
+  var _tries = 0;
+
+  /// Goes up whenever the socket in use is given up, so that late answers of it are dropped.
+  var _round = 0;
+  var _n = 0;
+  String? _sent;
+  Future<void> _last = Future.value();
+
+  /// Whether the running workout is in a team workout.
+  bool get attached => _team != null && _workout != null && live.workout?.id == _workout;
+
+  /// Whether the others are being heard from.
+  bool get connected => _welcomed;
+  bool get hosting => _host;
+
+  /// The others, in the order they came.
+  List<TeamMember> get others => [
+    for (final m in _members.values)
+      if (m.id != _you) m,
+  ];
+
+  bool get hideWeights => _hideWeights;
+  set hideWeights(bool hide) {
+    _hideWeights = hide;
+    _explained = true;
+    unawaited(_keep());
+    _publish();
+    notifyListeners();
+  }
+
+  /// Whether cheers are shown.
+  bool get cheersOn => _cheersOn;
+  set cheersOn(bool on) {
+    _cheersOn = on;
+    if (!on) heard = null;
+    unawaited(_keep());
+    notifyListeners();
+  }
+
+  /// Whether hiding weights was explained already.
+  bool get explained => _explained;
+
+  Future<void> load() async {
+    try {
+      final text = await _memo.read();
+      if (text != null) {
+        final json = jsonDecode(text) as Map<String, dynamic>;
+        _team = json['team'] as String?;
+        _account = json['account'] as String?;
+        _workout = json['workout'] as int?;
+        _host = json['host'] as bool? ?? false;
+        _endsAt = json['ends_at'] as int? ?? 0;
+        _hideWeights = json['hide_weights'] as bool? ?? false;
+        _cheersOn = json['cheers'] as bool? ?? true;
+        _explained = json['explained'] as bool? ?? false;
+      }
+    } on Object {
+      // Unreadable: as if there were nothing to remember.
+      _team = null;
+    }
+    // Finished while the app was away, or its data is gone.
+    if (_workout != null && live.workout?.id != _workout) _workout = null;
+    live.addListener(_check);
+    online.addListener(_check);
+    _check();
+  }
+
+  Future<void> _keep() async {
+    try {
+      await _memo.write(
+        jsonEncode({
+          'team': _team,
+          'account': _account,
+          'workout': _workout,
+          'host': _host,
+          'ends_at': _endsAt,
+          'hide_weights': _hideWeights,
+          'cheers': _cheersOn,
+          'explained': _explained,
+        }),
+      );
+    } on Object {
+      // Then a restart forgets it, and the session runs out by itself.
+    }
+  }
+
+  /// Whether the app is in view. Out of view there is no socket.
+  set inView(bool yes) {
+    _inView = yes;
+    if (yes) {
+      _tries = 0;
+      _retry?.cancel();
+    }
+    _check();
+  }
+
+  /// Brings the socket and what was last said in line with how things are now.
+  void _check() {
+    if (_team == null) return _drop();
+    if (online.accountId != _account) {
+      // Signed out, or someone else: nothing of theirs is kept.
+      _team = _workout = null;
+      _clear();
+      unawaited(_keep());
+      return notifyListeners();
+    }
+    if (_workout == null) return _drop();
+    if (live.workout?.id != _workout) {
+      if (_seen) _ended(discarded: live.discarding);
+      return;
+    }
+    _seen = true;
+    if (_endsAt != 0 && live.now() >= _endsAt - _offset) return _overWith(timeUp);
+    if (!_inView || elsewhere) return _drop();
+    if (_line == null && !_dialing && !(_retry?.isActive ?? false)) {
+      unawaited(_connect());
+    } else {
+      _publish();
+    }
+  }
+
+  /// Lets go of the socket.
+  void _drop() {
+    _round++;
+    _retry?.cancel();
+    _ping?.cancel();
+    _settling?.cancel();
+    final line = _line;
+    _line = null;
+    _welcomed = _dialing = false;
+    unawaited(_listening?.cancel());
+    _listening = null;
+    line?.close();
+  }
+
+  void _clear() {
+    _drop();
+    _ends?.cancel();
+    _cheered?.cancel();
+    _members.clear();
+    _you = null;
+    routine = null;
+    info = null;
+    _places = const [];
+    _files = const {};
+    _shipped.clear();
+    heard = null;
+    elsewhere = false;
+    _sent = null;
+    _n = _tries = _offset = _endsAt = 0;
+    _seen = false;
+  }
+
+  void _overWith(String sentence) {
+    notice = sentence;
+    _team = _workout = null;
+    _clear();
+    unawaited(_keep());
+    notifyListeners();
+  }
+
+  /// The workout that was in the session is over.
+  void _ended({required bool discarded}) {
+    final workout = _workout!, id = _team!;
+    if (discarded) {
+      _team = _workout = null;
+      _clear();
+      unawaited(_keep());
+      notifyListeners();
+      unawaited(_quietlyLeave(id));
+      return;
+    }
+    final names = [for (final m in others) m.name];
+    if (names.isNotEmpty) company = (workout: workout, names: names);
+    // The last word: that this one is finished.
+    final said = _sent;
+    if (_welcomed && said != null) {
+      final state = TeamState.fromJson(jsonDecode(said) as Map<String, dynamic>).done();
+      _line?.send(jsonEncode({'type': 'update', 'n': ++_n, 'state': state.toJson()}));
+    }
+    _workout = null;
+    _clear();
+    unawaited(_keep());
+    notifyListeners();
+  }
+
+  Future<void> _connect() async {
+    final round = _round, id = _team!;
+    final token = online.api.token();
+    if (token == null) return;
+    _dialing = true;
+    final base = online.api.base;
+    final url = base.replace(scheme: base.scheme == 'http' ? 'ws' : 'wss', path: '/v1/teams/$id/socket');
+    try {
+      final line = await _dial(url, {'Authorization': 'Bearer $token'});
+      if (round != _round) return line.close();
+      _line = line;
+      _dialing = false;
+      _listening = line.messages.listen(
+        (text) => _hear(round, text),
+        onError: (Object _) {},
+        onDone: () => _last = _last.then((_) => _closed(round, line.closeCode)),
+      );
+      line.send(jsonEncode({'type': 'hello', 'v': 1}));
+      _heardSince = true;
+      _ping = Timer.periodic(pingEvery, (_) {
+        // Nothing since the last ping: the connection is dead without saying so.
+        if (!_heardSince) return _closed(round, null);
+        _heardSince = false;
+        line.send('ping');
+      });
+    } on Object {
+      if (round != _round) return;
+      _dialing = false;
+      // The socket does not say why it was refused; this does.
+      try {
+        final current = await _current();
+        if (round != _round) return;
+        if (current?.id != id) return _overWith(live.now() >= _endsAt - _offset ? timeUp : over);
+      } on Problem {
+        // Not reachable, or signed out, which [_check] hears of.
+        if (round != _round) return;
+      }
+      _again();
+    }
+  }
+
+  void _again() {
+    _retry?.cancel();
+    _retry = Timer(_wait(_tries++), _check);
+  }
+
+  void _closed(int round, int? code) {
+    if (round != _round) return;
+    _drop();
+    switch (code) {
+      case 4000:
+        elsewhere = true;
+      case 4001:
+        return _overWith(over);
+      case 1003 || 1008 || 1009:
+        // Sent what was not wanted: not to be tried again at once.
+        _tries = max(_tries, 6);
+        _again();
+      default:
+        _again();
+    }
+    notifyListeners();
+  }
+
+  /// Takes this phone back from the other one.
+  void comeBack() {
+    elsewhere = false;
+    _check();
+    notifyListeners();
+  }
+
+  void _hear(int round, String text) {
+    _heardSince = true;
+    if (text == 'pong') return;
+    // One after another: the first takes a moment to read.
+    _last = _last.then((_) async {
+      if (round != _round) return;
+      try {
+        await _take(round, jsonDecode(text) as Map<String, dynamic>);
+      } on Object catch (e) {
+        debugPrint('team: a message was not understood: $e');
+      }
+    });
+  }
+
+  Future<void> _take(int round, Map<String, dynamic> m) async {
+    switch (m['type']) {
+      case 'welcome':
+        final read = TeamRoutine(m['plan'] as Map<String, dynamic>);
+        final plan = (await store.readPlan(json: jsonEncode(read.file))).routines.single;
+        await _lookUp(read.ids.where((id) => !read.own.containsKey(id)));
+        if (round != _round) return;
+        routine = read;
+        _places = [for (final e in plan.exercises) e.exerciseId];
+        _files = {for (var i = 0; i < _places.length; i++) _places[i]: read.ids[i]};
+        _you = m['you'] as String;
+        _offset = (m['now'] as int) - live.now();
+        _endsAt = m['ends_at'] as int;
+        _ends?.cancel();
+        _ends = Timer(Duration(milliseconds: max(0, _endsAt - _offset - live.now())), _check);
+        _members.clear();
+        for (final each in m['members'] as List) {
+          final member = TeamMember.fromJson(each as Map<String, dynamic>);
+          _members[member.id] = member;
+          await _learn(member.state);
+        }
+        if (round != _round) return;
+        final mine = _members[_you];
+        _n = max(_n, mine?.n ?? 0);
+        _sent = mine == null || mine.n == 0 ? null : jsonEncode(mine.state.toJson());
+        _welcomed = true;
+        _tries = 0;
+        _publish();
+      case 'member':
+        final member = TeamMember.fromJson(m['member'] as Map<String, dynamic>);
+        await _learn(member.state);
+        if (round != _round) return;
+        _members[member.id] = member;
+      case 'gone':
+        final id = m['id'] as String;
+        if (id == _you) return _overWith(m['why'] == 'removed' ? removed : youLeft);
+        _members.remove(id);
+      case 'cheer':
+        final from = _members[m['from']]?.name;
+        final cheer = Cheer.values.asNameMap()[m['cheer']];
+        if (!_cheersOn || from == null || cheer == null) return;
+        heard = (from: from, cheer: cheer);
+        _cheered?.cancel();
+        _cheered = Timer(const Duration(seconds: 5), () {
+          heard = null;
+          notifyListeners();
+        });
+      case 'ended':
+        return _overWith(live.now() >= _endsAt - _offset ? timeUp : (_host ? youEnded : hostEnded));
+      default:
+        return;
+    }
+    notifyListeners();
+  }
+
+  /// Looks up the shipped exercises someone else does.
+  Future<void> _learn(TeamState state) async {
+    await _lookUp([
+      ?state.doing,
+      for (final e in state.exercises) ?e.swapped,
+    ].where((id) => !(routine?.own.containsKey(id) ?? false) && id != otherExercise));
+  }
+
+  Future<void> _lookUp(Iterable<String> ids) async {
+    for (final id in ids.toSet()) {
+      if (_shipped.containsKey(id)) continue;
+      try {
+        _shipped[id] = await store.exercise(id: id);
+      } on Object {
+        // One this version does not know.
+      }
+    }
+  }
+
+  /// What [member] does at [place], as they swapped it or as the routine says.
+  String exerciseName(int place, String? swapped) {
+    final id = swapped ?? (place < (routine?.ids.length ?? 0) ? routine!.ids[place] : null);
+    return routine?.own[id]?.name ?? _shipped[id]?.name ?? 'Another exercise';
+  }
+
+  /// How sets of it are written.
+  Kind kindOf(int place, String? swapped, TeamSet set) {
+    final id = swapped ?? (place < (routine?.ids.length ?? 0) ? routine!.ids[place] : null);
+    final known = _shipped[id]?.kind;
+    if (known != null) return known;
+    return set.seconds != null || set.metres != null ? Kind.distanceDuration : Kind.weightReps;
+  }
+
+  /// Seconds left of their rest, or 0.
+  int restLeft(TeamState state) {
+    final until = state.restUntil;
+    return until == null ? 0 : max(0, (until - _offset - live.now() + 999) ~/ 1000);
+  }
+
+  void _publish() {
+    if (!_welcomed || !attached) return;
+    _settling?.cancel();
+    _settling = Timer(settle, () {
+      final round = _round;
+      _last = _last.then((_) => _say(round)).catchError((Object e) => debugPrint('team: not sent: $e'));
+    });
+  }
+
+  Future<void> _say(int round) async {
+    final rows = await store.runningRows();
+    final workout = live.workout;
+    if (round != _round || !_welcomed || workout == null || workout.id != _workout) return;
+    final state = stateOf(
+      workout,
+      rows,
+      _places,
+      (e) => _files[e.id] ?? (e.custom ? otherExercise : e.id),
+      hideWeights: _hideWeights,
+      nowMs: live.now(),
+      offsetMs: _offset,
+    );
+    final said = jsonEncode(state.toJson());
+    if (said == _sent) return;
+    _sent = said;
+    _line!.send(jsonEncode({'type': 'update', 'n': ++_n, 'state': state.toJson()}));
+  }
+
+  void cheer(Cheer cheer, {String? to}) {
+    if (!_welcomed) return;
+    _line!.send(jsonEncode({'type': 'cheer', 'n': live.now(), 'to': ?to, 'cheer': cheer.name}));
+  }
+
+  // What follows asks the service, and throws a Problem when it cannot.
+
+  static String _writeId() {
+    final random = Random.secure();
+    return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  Future<Map<String, dynamic>> _ask(String method, String path, {Object? body}) {
+    final writeId = method == 'GET' || path == '/v1/teams/look' ? null : _writeId();
+    return online.ask((api) => api.request(method, path, body: body, writeId: writeId));
+  }
+
+  Future<TeamInfo?> _current() async {
+    final json = (await _ask('GET', '/v1/me/team'))['team'];
+    return json == null ? null : TeamInfo.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Asks again for the code and the link, which are not kept.
+  Future<void> refresh() async {
+    final current = await _current();
+    if (current != null && current.id == _team) {
+      info = current;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _quietlyLeave(String id) async {
+    try {
+      await _ask('DELETE', '/v1/teams/$id/members/${online.accountId}');
+    } on Problem {
+      // It runs out by itself.
+    }
+  }
+
+  /// Leaves a session this phone finished a workout in. One that still runs elsewhere is not touched.
+  Future<void> _leaveFinished() async {
+    final id = _team;
+    if (id == null || attached || _account != online.accountId) return;
+    await _quietlyLeave(id);
+    if (_team == id) {
+      _team = null;
+      await _keep();
+    }
+  }
+
+  void _attach(TeamInfo joined) {
+    _clear();
+    notice = null;
+    company = null;
+    info = joined;
+    _team = joined.id;
+    _account = online.accountId;
+    _workout = live.workout!.id;
+    _host = joined.host;
+    _endsAt = joined.endsAt;
+    _seen = true;
+    unawaited(_keep());
+    _check();
+    notifyListeners();
+  }
+
+  /// Starts a team workout from the running workout.
+  Future<void> start() async {
+    await _leaveFinished();
+    final plan = await teamPlan(live.workout!, await store.runningRows());
+    final json = await _ask('POST', '/v1/teams', body: plan);
+    _attach(TeamInfo.fromJson(json));
+  }
+
+  /// What one would join: by a [code], or by the [invited] session.
+  Future<Preview> look({String? code, String? invited}) async {
+    await _leaveFinished();
+    final json = await _ask('POST', '/v1/teams/look', body: {'code': ?code, 'team': ?invited});
+    try {
+      return (host: json['host'] as String, routine: TeamRoutine(json['plan'] as Map<String, dynamic>));
+    } on Object {
+      throw Problem('bad_answer');
+    }
+  }
+
+  /// Joins. A workout already running comes along as it is; without one, the routine is kept among
+  /// the person's own and started.
+  Future<void> join(Preview preview, {String? code, String? invited}) async {
+    final joined = TeamInfo.fromJson(await _ask('POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
+    if (live.workout == null) {
+      final plan = await store.readPlan(json: jsonEncode(preview.routine.file));
+      final id = await store.keepRoutine(routine: plan.routines.single);
+      dataChanged.value++;
+      await live.start(id);
+    }
+    if (live.workout == null) {
+      await _quietlyLeave(joined.id);
+      throw Problem('bad_answer');
+    }
+    _attach(joined);
+  }
+
+  /// Leaves whatever session the account is in, here or on another phone.
+  Future<void> leaveCurrent() async {
+    final current = await _current();
+    if (current == null) return;
+    await _ask('DELETE', '/v1/teams/${current.id}/members/${online.accountId}');
+    if (_team == current.id) _overWith(youLeft);
+  }
+
+  /// Never fails: without the service the phone lets go, and leaves when it next can.
+  Future<void> leave() async {
+    final id = _team;
+    if (id == null) return;
+    notice = youLeft;
+    _workout = null;
+    _clear();
+    notifyListeners();
+    await _keep();
+    await _leaveFinished();
+  }
+
+  Future<void> end() async {
+    await _ask('DELETE', '/v1/teams/$_team');
+    _overWith(youEnded);
+  }
+
+  Future<void> remove(String member) async {
+    await _ask('DELETE', '/v1/teams/$_team/members/$member');
+    _members.remove(member);
+    notifyListeners();
+  }
+
+  Future<List<Person>> friends() async => [
+    for (final p in (await _ask('GET', '/v1/me/friends'))['items'] as List) Person.fromJson(p as Map<String, dynamic>),
+  ];
+
+  Future<void> invite(String account) => _ask('PUT', '/v1/teams/$_team/invites/$account');
+
+  Future<List<TeamInvite>> invites() async => [
+    for (final i in (await _ask('GET', '/v1/me/invites'))['items'] as List)
+      TeamInvite.fromJson(i as Map<String, dynamic>),
+  ];
+
+  Future<void> decline(String invited) => _ask('DELETE', '/v1/me/invites/$invited');
+
+  void read() {
+    notice = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    live.removeListener(_check);
+    online.removeListener(_check);
+    _clear();
+    super.dispose();
+  }
+}
+
+/// The running workout as the plan file of a team workout: its exercises and sets as they were
+/// planned, with no weights and no notes.
+Future<String> teamPlan(Workout workout, List<RunningRow> rows) async {
+  final slots = <int, List<WorkoutExercise>>{};
+  final planned = {for (final r in rows) r.id: r};
+  for (final row in workout.exercises) {
+    slots.putIfAbsent(planned[row.id]!.slot, () => []).add(row);
+  }
+  final exercises = <RoutineExercise>[
+    for (final group in slots.values)
+      if (group.any((row) => row.sets.isNotEmpty))
+        RoutineExercise(
+          exerciseId: planned[group.first.id]!.planned,
+          notes: '',
+          alternatives: const [],
+          sets: [
+            for (final row in group)
+              for (final set in row.sets)
+                PlannedSet(setType: set.setType, target: set.values, restS: set.restS.clamp(0, 3600)),
+          ],
+        ),
+  ];
+  return store.writePlan(
+    plan: Plan(
+      title: workout.name,
+      about: '',
+      author: '',
+      place: Place.gym,
+      days: 1,
+      week: const [],
+      routines: [Routine(id: 0, name: workout.name, exercises: exercises)],
+    ),
+  );
+}

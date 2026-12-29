@@ -265,6 +265,10 @@ class Api {
     }
   }
 
+  /// Any request, for the parts that keep their own.
+  Future<Map<String, dynamic>> request(String method, String path, {Object? body, String? writeId}) =>
+      _call(method, path, body: body, writeId: writeId);
+
   /// A change. [writeId] is left out only for signing out and deleting the account.
   Future<void> write(String method, String path, {Object? body, String? writeId}) =>
       _call(method, path, body: body, writeId: writeId);
