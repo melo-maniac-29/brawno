@@ -184,27 +184,44 @@ struct Header {
 
 /// Reads and checks a plan. `is_timed` answers for the shipped exercises, and None for any other id.
 pub fn read(json: &str, is_timed: impl Fn(&str) -> Option<bool>) -> Result<Plan> {
-    ensure!(json.len() <= MAX_BYTES, "This plan is too large");
-    let header: Header = serde_json::from_str(json).context("This plan is not valid")?;
-    ensure!(
-        header.format <= FORMAT,
-        "This plan needs a newer version of the app"
-    );
-    let mut plan: Plan = serde_json::from_str(json).context("This plan is not valid")?;
-    check(&mut plan, is_timed)?;
-    Ok(plan)
+    parse(json, is_timed, |_| {})
 }
 
 /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
 /// The app itself skips them, so that a newer plan with an extra field still opens in it.
 pub fn read_strictly(json: &str, is_timed: impl Fn(&str) -> Option<bool>) -> Result<Plan> {
-    let plan = read(json, is_timed)?;
     let mut unknown = Vec::new();
-    let _: Plan =
-        serde_ignored::deserialize(&mut serde_json::Deserializer::from_str(json), |path| {
-            unknown.push(path.to_string())
-        })?;
+    let plan = parse(json, is_timed, |field| unknown.push(field))?;
     ensure!(unknown.is_empty(), "Unknown fields: {}", unknown.join(", "));
+    Ok(plan)
+}
+
+/// Goes through a good file once: the online service has little processor time for each request.
+fn parse(
+    json: &str,
+    is_timed: impl Fn(&str) -> Option<bool>,
+    mut unknown: impl FnMut(String),
+) -> Result<Plan> {
+    ensure!(json.len() <= MAX_BYTES, "This plan is too large");
+    let mut reader = serde_json::Deserializer::from_str(json);
+    let parsed: serde_json::Result<Plan> =
+        serde_ignored::deserialize(&mut reader, |path| unknown(path.to_string()))
+            .and_then(|plan| reader.end().map(|()| plan));
+    // A newer file may not parse at all, so what it says about itself is read before giving up.
+    let format = match &parsed {
+        Ok(plan) => plan.format,
+        Err(_) => {
+            serde_json::from_str::<Header>(json)
+                .context("This plan is not valid")?
+                .format
+        }
+    };
+    ensure!(
+        format <= FORMAT,
+        "This plan needs a newer version of the app"
+    );
+    let mut plan = parsed.context("This plan is not valid")?;
+    check(&mut plan, is_timed)?;
     Ok(plan)
 }
 
