@@ -8,6 +8,7 @@ use crate::{
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql, Write},
+    team,
     web::{self, Call},
 };
 
@@ -147,6 +148,7 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
 pub async fn delete_me(call: &mut Call) -> Answer {
     let caller = own(call).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    team::quit(call, &caller.id, true).await?;
     // Under 18, deleting and starting again must not give another age.
     let bar = "INSERT INTO barred (key, reason, until, adult_month)
                SELECT s.key, 'deleted_minor',
@@ -155,14 +157,16 @@ pub async fn delete_me(call: &mut Call) -> Answer {
                WHERE s.account_id = ?1 AND a.adult_month > ?2
                ON CONFLICT (key) DO UPDATE SET reason = excluded.reason, until = excluded.until,
                adult_month = excluded.adult_month WHERE barred.until IS NOT NULL";
-    // Nor a new day of writes and sign-ins.
-    let spent = "INSERT INTO spent_writes (key, day, writes, sign_ins)
+    // Nor a new day of writes, sign-ins and team workouts.
+    let spent = "INSERT INTO spent_writes (key, day, writes, sign_ins, teams, joins)
                  SELECT s.key, ?2, CASE WHEN a.write_day = ?2 THEN a.writes_today ELSE 0 END,
-                   CASE WHEN a.signin_day = ?2 THEN a.signins_today ELSE 0 END
+                   CASE WHEN a.signin_day = ?2 THEN a.signins_today ELSE 0 END,
+                   CASE WHEN a.team_day = ?2 THEN a.teams_today ELSE 0 END,
+                   CASE WHEN a.join_day = ?2 THEN a.joins_today ELSE 0 END
                  FROM sign_ins s JOIN accounts a ON a.id = s.account_id
-                 WHERE s.account_id = ?1 AND ?2 IN (a.write_day, a.signin_day)
+                 WHERE s.account_id = ?1 AND ?2 IN (a.write_day, a.signin_day, a.team_day, a.join_day)
                  ON CONFLICT (key) DO UPDATE SET day = excluded.day, writes = excluded.writes,
-                 sign_ins = excluded.sign_ins";
+                 sign_ins = excluded.sign_ins, teams = excluded.teams, joins = excluded.joins";
     let delete = "DELETE FROM accounts WHERE id = ?1";
     let batch = vec![
         sql!(&call.db, bar, caller.id, call.month())?,
@@ -236,9 +240,12 @@ pub async fn follow(call: &mut Call, id: &str) -> Answer {
 
 pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
-        let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, id)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, id)?).await? != 0 {
+            let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, id)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }
@@ -246,11 +253,13 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
 /// Blocking also ends following, both ways. The list keeps the name and handle only as they could be
 /// seen at that moment, and any id can be blocked, so that neither tells anything.
 pub async fn block(call: &mut Call, id: &str) -> Answer {
-    if let (Some(caller), Some(write)) = about_another(call).await? {
-        if !check::id(id) {
-            return Err(Fail::new(Code::NotFound));
-        }
-        let me = caller.id.clone();
+    let caller = session::required(call).await?;
+    let write = call.write(&caller, b"").await?;
+    if !check::id(id) {
+        return Err(Fail::new(Code::NotFound));
+    }
+    let me = caller.id.clone();
+    if !write.done {
         let caller = Some(caller);
         may(who(&caller).as_ref(), Action::Block, itself(id))?;
         let (handle, name) = match seen_id(call, &caller, id).await? {
@@ -268,6 +277,8 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
         ];
         store::once(&call.db, &write, call.now, statements).await?;
     }
+    // Also when sent again: it may have failed here the first time.
+    team::part(call, &me, id).await?;
     reply::done()
 }
 
@@ -287,9 +298,12 @@ async fn seen_id(call: &Call, caller: &Option<Caller>, id: &str) -> Answer<Optio
 
 pub async fn unblock(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
-        let query = "DELETE FROM blocks WHERE account_id = ?1 AND other_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, id)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM blocks WHERE account_id = ?1 AND other_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, id)?).await? != 0 {
+            let query = "DELETE FROM blocks WHERE account_id = ?1 AND other_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, id)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }
@@ -324,6 +338,11 @@ pub async fn following(call: &mut Call) -> Answer {
 /// Without those who followed while under 18.
 pub async fn followers(call: &mut Call) -> Answer {
     list(call, include_str!("queries/followers.sql")).await
+}
+
+/// Those you follow who follow you back, each as the other can see: whom one may invite.
+pub async fn friends(call: &mut Call) -> Answer {
+    list(call, include_str!("queries/friends.sql")).await
 }
 
 pub async fn blocked(call: &mut Call) -> Answer {

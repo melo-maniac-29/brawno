@@ -3,8 +3,8 @@
 This is about the Brawno app. There are two kinds of build:
 
 - **Without online features**, as the first release is: no account, no sign-in and no server of ours.
-- **With online features**, which can publish plans and follow people. You can tell by **Profile and publishing**
-  under **You**. It works without an account too, and everything below holds for it as well as what is under
+- **With online features**, which can publish plans, follow people and train together. You can tell by **Profile
+  and publishing** under **You**. It works without an account too, and everything below holds for it as well as what is under
   [Online features](#online-features).
 
 ## What stays on your phone
@@ -55,7 +55,7 @@ If the service cannot be reached, the plans that come with the app are still the
 
 ### Signing in
 
-Asked for only to publish, follow, report, block or be counted. You sign in with Google. Google learns that you
+Asked for only to publish, follow, report, block, be counted or train together. You sign in with Google. Google learns that you
 signed in to Brawno. The proof of it that Google gives the app, which the app passes to our service, carries your
 email address and name; the service reads neither and keeps neither.
 
@@ -69,13 +69,40 @@ email address and name; the service reads neither and keeps neither.
   never part of them.
 - That you are counted on a plan, only if you say so. Others see the number of people, not who.
 - What you report, and what you wrote about it.
+- While you are in a team workout, what is under [Team workouts](#team-workouts).
 - That you are signed in (for 90 days), which changes have been made so that none is made twice (30 days), and how
-  many you made today.
+  many you made today, including team workouts started and tries at joining one.
 
-Under 13 there is no account. Under 18 no profile is kept, nobody can follow you and you cannot publish.
+Under 13 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
+cannot take part in team workouts.
 
 The service uses your network address to limit how much one address can ask, and does not store it. It keeps no
 log of requests; a fault in the service is logged without what you sent.
+
+### Team workouts
+
+A team workout lets up to 8 adults see each other's workout while they train. Whoever starts it gets a code and a
+link, and can invite people who follow them and whom they follow. It needs a name on your profile. Nothing about your
+workout goes to anyone unless you start or join one.
+
+**What the others in it see:** your name and handle; which exercise and set you are on and how long you still rest;
+the sets you have done, with their reps, weights, times and distances; whether you have finished; whether your phone
+is connected and when it last said something; and your cheers. With **Hide my weights** on they do not see your
+weights, also not those already shown. If you start one, they see the workout's name, its exercises (with the names
+of exercises you made) and the planned sets, reps and rest. Anyone who has the code or link and an account can see
+that and your name before joining. They never see your history, notes, body weight or planned weights. An exercise
+you made and do instead of a planned one is shown only as another exercise.
+
+**How long it is kept:** until the host ends it, the last one leaves, or 6 hours have passed. Then the service
+deletes it: the routine, everyone's sets, who was there, the invitations and whom the host removed (kept as a
+scrambled form of their sign-in). If that fails, a daily job does it. Leaving takes your sets out of it at once.
+The others' phones show your sets and do not save them. Whoever joins without a workout of their own running does the
+routine as their workout: its exercises (with those you made) and planned sets stay on their phone with that workout
+and its history, and they are asked afterwards whether to keep it among their routines. Apart from that, nothing of
+your routine or your exercises stays on their phone. A phone that could not reach the service keeps a note of what it
+still has to tell (that you left or finished) until the session's end. Your own workout is yours as always and stays on
+your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that long
+deleted data still exists in them.
 
 ### What stays after deleting your account
 
@@ -86,11 +113,13 @@ once, with these exceptions:
   end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
-- The same scrambled number with how many changes and sign-ins you made that day, until the next day.
+- The same scrambled number with how many changes, sign-ins, team workouts and tries at joining you made that day,
+  until the next day.
 - A handle you used for 7 days or more, or one a maintainer took away, is held for 90 days so that nobody else
   takes it, and a scrambled form of the id of every plan is kept for good, for the same reason. Neither says whose
   it was.
-- Cloudflare keeps recovery copies of the database for 7 days, so for that long deleted data still exists in them.
+- Cloudflare keeps recovery copies of the database for 7 days, and of the storage a team workout runs in for up to
+  30 days, so for that long deleted data still exists in them.
 - Plans that others saved to their phones stay there.
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
@@ -104,10 +133,12 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
-The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data,
-and so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and
-weeks you published, and the plans you are counted on. Signing out throws away what has not been sent, and so
-does moving to a new phone.
+The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data, and
+so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
+published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
+told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
+you have not said whether to keep. Signing out leaves the team workout first and throws away what has not been sent,
+except a leave the service has not heard of yet, and so does moving to a new phone.
 
 ## Notifications
 

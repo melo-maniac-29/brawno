@@ -7,6 +7,7 @@ use crate::{
     check, google,
     reply::{self, Answer, Fail},
     store::{self, sql},
+    team,
     web::{self, Call},
 };
 
@@ -174,8 +175,10 @@ async fn create(call: &Call, subject: &str, key: &str, born: Option<Born>) -> An
     };
     let id = web::hex(&web::random::<16>()?);
     let account = "INSERT INTO accounts
-                   (id, adult_month, created_at, updated_at, write_day, writes_today, signin_day, signins_today)
-                   SELECT ?1, ?2, ?3, ?3, ?4, coalesce(s.writes, 0), ?4, coalesce(s.sign_ins, 0)
+                   (id, adult_month, created_at, updated_at, write_day, writes_today, signin_day, signins_today,
+                    team_day, teams_today, join_day, joins_today)
+                   SELECT ?1, ?2, ?3, ?3, ?4, coalesce(s.writes, 0), ?4, coalesce(s.sign_ins, 0),
+                     ?4, coalesce(s.teams, 0), ?4, coalesce(s.joins, 0)
                    FROM (SELECT 1) LEFT JOIN spent_writes s ON s.key = ?5 AND s.day = ?4";
     let sign_in =
         "INSERT INTO sign_ins (provider, subject, account_id, key) VALUES (?1, ?2, ?3, ?4)";
@@ -240,6 +243,7 @@ pub async fn sign_out(call: &mut Call) -> Answer {
 
 pub async fn sign_out_everywhere(call: &mut Call) -> Answer {
     let caller = required(call).await?;
+    team::quit(call, &caller.id, false).await?;
     let query = "DELETE FROM sessions WHERE account_id = ?1";
     sql!(&call.db, query, caller.id)?.run().await?;
     reply::done()

@@ -11,6 +11,7 @@ import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
   await live.load();
   online = configuredOnline();
   await online?.load();
+  if (online case final part?) await (team = TeamSession(part)).load();
   runApp(const FitApp());
 }
 
@@ -95,7 +97,11 @@ class _ShellState extends State<Shell> {
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
     if (online case final part?) {
-      _lifecycle = AppLifecycleListener(onResume: part.flush);
+      _lifecycle = AppLifecycleListener(
+        onResume: part.flush,
+        onHide: () => team?.inView = false,
+        onShow: () => team?.inView = true,
+      );
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
       onLinkReceived(_link);

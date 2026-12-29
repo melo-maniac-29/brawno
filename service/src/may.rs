@@ -22,6 +22,12 @@ pub enum Action {
     /// Be counted as training with it.
     Use,
     Report,
+    /// Start or join team workouts.
+    Start,
+    Join,
+    /// End it, remove someone, invite.
+    Run,
+    Invite,
 }
 
 /// What it is done to, as the database has it.
@@ -39,6 +45,19 @@ pub enum About<'a> {
         blocked: bool,
     },
     NewPlan,
+    NewTeam,
+    /// A team workout.
+    Team {
+        member: bool,
+        host: bool,
+        /// Not full, the account was not removed, and nobody in it is blocked with them.
+        open: bool,
+    },
+    /// Someone to invite.
+    Invitee {
+        /// The two follow each other, each as the other can see.
+        mutual: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +129,34 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
             Publish => Err(No::AdultsOnly),
             _ => Err(No::Forbidden),
         },
+        // Under 18 there are no team workouts: nobody follows them, so no invitation from people
+        // followed both ways can exist, and a code alone would let in anyone.
+        About::NewTeam => match action {
+            Start | Join if me()?.adult => Ok(()),
+            Start | Join => Err(No::AdultsOnly),
+            _ => Err(No::Forbidden),
+        },
+        About::Team { member, host, open } => {
+            me()?;
+            match action {
+                Join => seen(member || open),
+                See => seen(member),
+                Run if host && member => Ok(()),
+                // Someone outside learns nothing, not even that it is there.
+                Run => {
+                    seen(member)?;
+                    Err(No::Forbidden)
+                }
+                _ => Err(No::Forbidden),
+            }
+        }
+        About::Invitee { mutual } => {
+            me()?;
+            match action {
+                Invite => seen(mutual),
+                _ => Err(No::Forbidden),
+            }
+        }
     }
 }
 
@@ -245,6 +292,46 @@ mod tests {
         assert_eq!(
             may(Some(&ME), EditProfile, person("other", true, false)),
             Err(No::Forbidden)
+        );
+    }
+
+    #[test]
+    fn team_workouts_are_for_adults_and_their_members() {
+        let team = |member, host, open| About::Team { member, host, open };
+        assert_eq!(may(Some(&ME), Start, About::NewTeam), Ok(()));
+        assert_eq!(
+            may(Some(&CHILD), Start, About::NewTeam),
+            Err(No::AdultsOnly)
+        );
+        assert_eq!(may(Some(&CHILD), Join, About::NewTeam), Err(No::AdultsOnly));
+        assert_eq!(may(None, Start, About::NewTeam), Err(No::SignIn));
+        assert_eq!(may(Some(&ME), Join, team(false, false, true)), Ok(()));
+        assert_eq!(
+            may(Some(&ME), Join, team(false, false, false)),
+            Err(No::NotFound)
+        );
+        assert_eq!(may(Some(&ME), See, team(true, false, false)), Ok(()));
+        assert_eq!(
+            may(Some(&ME), See, team(false, true, true)),
+            Err(No::NotFound)
+        );
+        assert_eq!(may(Some(&ME), Run, team(true, true, false)), Ok(()));
+        assert_eq!(
+            may(Some(&ME), Run, team(true, false, false)),
+            Err(No::Forbidden)
+        );
+        // A host who left runs it no more.
+        assert_eq!(
+            may(Some(&ME), Run, team(false, true, false)),
+            Err(No::NotFound)
+        );
+        assert_eq!(
+            may(Some(&ME), Invite, About::Invitee { mutual: true }),
+            Ok(())
+        );
+        assert_eq!(
+            may(Some(&ME), Invite, About::Invitee { mutual: false }),
+            Err(No::NotFound)
         );
     }
 

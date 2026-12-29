@@ -424,3 +424,67 @@ fn the_first_weight_is_carried_to_later_sets_that_have_none() {
         [Some(10_000), Some(30_000), Some(30_000), Some(50_000), None]
     );
 }
+
+#[test]
+fn running_rows_say_what_was_planned_and_which_belong_together() {
+    let mut s = store();
+    let id = upper(&mut s);
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let rows = |s: &Store| -> Vec<(String, i64)> {
+        let rows = s.running_rows().unwrap();
+        rows.into_iter().map(|r| (r.planned, r.slot)).collect()
+    };
+    assert_eq!(rows(&s), [("press".into(), 0), ("row".into(), 1)]);
+    // A swap part-way splits a row in two, which still stand for one.
+    s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    s.swap_exercise(w.exercises[0].id, "machine".into())
+        .unwrap();
+    let press = ("press".to_string(), 0);
+    assert_eq!(rows(&s), [press.clone(), press, ("row".into(), 1)]);
+    let now = s.running_rows().unwrap();
+    let shown = s.active_workout().unwrap().unwrap();
+    let ids: Vec<i64> = shown.exercises.iter().map(|e| e.id).collect();
+    assert_eq!(now.iter().map(|r| r.id).collect::<Vec<_>>(), ids);
+}
+
+#[test]
+fn running_rows_keep_the_planned_reps_however_many_were_done() {
+    let mut s = store();
+    let mut range = plan(kg(20, 8));
+    range.reps_max = Some(12);
+    let id = s
+        .save_routine(routine(
+            "Push",
+            vec![item("press", vec![range.clone(), range.clone()])],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let set = w.exercises[0].sets[0].id;
+    s.set_values(set, kg(20, 3)).unwrap();
+    s.complete_set(set, 2).unwrap();
+    s.add_set(w.exercises[0].id).unwrap();
+    let planned = &s.running_rows().unwrap()[0].sets;
+    // The added one was never planned.
+    assert_eq!(planned, &[Some(range.clone()), Some(range), None]);
+}
+
+#[test]
+fn a_routine_can_be_done_without_being_saved() {
+    let mut s = store();
+    let shown = routine("Push", vec![item("press", vec![plan(kg(20, 8))])]);
+    assert_eq!(s.saved_routine(&shown).unwrap(), None);
+    let w = s.start_unsaved(shown.clone(), 1).unwrap();
+    assert_eq!(w.name, "Push");
+    assert_eq!(w.exercises[0].sets[0].values, kg(20, 8));
+    assert_eq!(s.running_rows().unwrap()[0].sets, [Some(plan(kg(20, 8)))]);
+    s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    s.add_set(w.exercises[0].id).unwrap();
+    // There is no routine of one's own to bring up to date.
+    assert!(!s.finish_check().unwrap().routine_changed);
+    s.finish_workout("Push".into(), String::new(), 3, true)
+        .unwrap();
+    assert!(s.routines().unwrap().is_empty());
+    // Kept afterwards, it is found again.
+    let id = s.keep_routine(shown.clone()).unwrap();
+    assert_eq!(s.saved_routine(&shown).unwrap(), Some(id));
+}

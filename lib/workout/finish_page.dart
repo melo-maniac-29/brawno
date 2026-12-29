@@ -5,6 +5,7 @@ import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -101,7 +102,11 @@ class _FinishPageState extends State<FinishPage> {
       action: 'Discard',
       cancel: 'Keep it',
     );
-    if (sure) await _end(_model.discard);
+    if (!sure || !mounted) return;
+    final cut = (team?.attached ?? false) && !team!.connected;
+    final messenger = ScaffoldMessenger.of(context);
+    await _end(_model.discard);
+    if (cut) showNote(messenger, othersLater);
   }
 
   /// What was done of one exercise, such as `3 × 25 kg`.

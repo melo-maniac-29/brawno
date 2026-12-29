@@ -219,6 +219,18 @@ pub struct WorkoutExercise {
     pub alternatives: Vec<String>,
 }
 
+/// A row of the running workout as a team sees it: what was planned there, however it was swapped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunningRow {
+    /// [`WorkoutExercise::id`].
+    pub id: i64,
+    pub planned: String,
+    /// Rows with the same one stand for one exercise: a swap part-way splits it.
+    pub slot: i64,
+    /// What was planned for each set, in order; None for one added on the way.
+    pub sets: Vec<Option<PlannedSet>>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rest {
     pub ends_at_ms: i64,

@@ -4,7 +4,8 @@ use rusqlite::Connection;
 
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Kind, Rest, Result, SetType, Store, Values, Workout,
+    catalog, history, routines, settings, Kind, Rest, Result, Routine, RunningRow, SetType, Store,
+    Values, Workout,
 };
 
 pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
@@ -168,16 +169,33 @@ impl Store {
 
     /// Copies what it needs from the routine, so later edits to the routine leave it alone.
     pub fn start_workout(&mut self, routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
+        let routine = match routine_id {
+            Some(id) => Some(routines::find(&self.db, id)?.context("That routine does not exist")?),
+            None => None,
+        };
+        self.begin(routine_id, routine, now_ms)
+    }
+
+    /// A workout of a routine that is not among the saved ones, such as someone else's.
+    pub fn start_unsaved(&mut self, routine: Routine, now_ms: i64) -> Result<Workout> {
+        self.begin(None, Some(routine), now_ms)
+    }
+
+    fn begin(
+        &mut self,
+        routine_id: Option<i64>,
+        routine: Option<Routine>,
+        now_ms: i64,
+    ) -> Result<Workout> {
         let tx = self.db.transaction()?;
         ensure!(
             State::active_id(&tx)?.is_none(),
             "A workout is already running"
         );
         let mut state = State::new("Workout".into(), now_ms);
-        if let Some(id) = routine_id {
-            let routine = routines::find(&tx, id)?.context("That routine does not exist")?;
+        if let Some(routine) = routine {
+            state.routine_id = routine_id;
             state.name = routine.name.clone();
-            state.routine_id = Some(id);
             for (index, item) in routine.exercises.iter().enumerate() {
                 let last = history::last_time(&tx, &item.exercise_id)?;
                 let before = sets_before(&state, state.rows.len(), &item.exercise_id);
@@ -272,6 +290,29 @@ impl Store {
             Some(id) => Ok(Some(State::load(&self.db, id)?.view(&self.db)?)),
             None => Ok(None),
         }
+    }
+
+    /// The rows of the running workout, in order; empty without one.
+    pub fn running_rows(&self) -> Result<Vec<RunningRow>> {
+        let Some(id) = State::active_id(&self.db)? else {
+            return Ok(Vec::new());
+        };
+        let state = State::load(&self.db, id)?;
+        let plan = state.plan.as_ref();
+        Ok(state
+            .rows
+            .into_iter()
+            .map(|r| {
+                let planned = r.plan_index.and_then(|i| plan?.exercises.get(i));
+                let set = |s: &SetRow| planned?.sets.get(s.plan_set?).cloned();
+                RunningRow {
+                    id: r.id,
+                    sets: r.sets.iter().map(set).collect(),
+                    planned: r.planned_exercise_id,
+                    slot: r.slot,
+                }
+            })
+            .collect())
     }
 
     pub fn set_values(&mut self, set_id: i64, values: Values) -> Result<Workout> {

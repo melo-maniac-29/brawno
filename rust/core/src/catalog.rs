@@ -246,6 +246,24 @@ impl Store {
         Ok(exercise)
     }
 
+    /// Drops those of `ids` that were only noted while reading someone's plan: hidden ones of
+    /// someone's making that nothing refers to.
+    pub fn forget_unseen(&mut self, ids: &[String]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        for id in ids {
+            let unseen: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ?1 AND custom = 1 AND hidden = 1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if unseen && !is_used(&tx, id)? {
+                tx.execute("DELETE FROM exercises WHERE id = ?1", [id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Hides rather than deletes an exercise that anything still refers to.
     pub fn delete_exercise(&mut self, id: &str) -> Result<()> {
         let tx = self.db.transaction()?;

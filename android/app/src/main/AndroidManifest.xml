@@ -53,9 +53,9 @@
                 <data android:scheme="content" android:mimeType="application/json"/>
             </intent-filter>
         </activity>
-        <!-- Shared links to published plans. Through the activity below, so that a link tapped
-             inside another app brings Brawno forward instead of starting it again there. Off in a build
-             without the online part. -->
+        <!-- Shared links: to published plans and into team workouts. Through the activity below, so
+             that a link tapped inside another app brings Brawno forward instead of starting it again
+             there. Off in a build without the online part. -->
         <activity-alias
             android:name=".LinkActivity"
             android:targetActivity=".ReceiveActivity"
@@ -66,6 +66,7 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="brawno" android:host="plan"/>
+                <data android:scheme="brawno" android:host="join"/>
             </intent-filter>
         </activity-alias>
         <!-- Hands out the file being shared, to the app it is shared with only. -->

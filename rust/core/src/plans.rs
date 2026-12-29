@@ -50,6 +50,27 @@ pub(crate) fn add_missing(db: &Connection, list: Vec<Routine>) -> Result<Vec<i64
         .collect()
 }
 
+/// The one with this name, or a numbered one of it, with these exercises and these sets.
+fn same_as(all: &[Routine], routine: &Routine) -> Option<i64> {
+    let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
+        r.exercises
+            .iter()
+            .map(|e| (e.exercise_id.clone(), e.sets.clone()))
+            .collect()
+    };
+    let name = routine.name.trim();
+    let numbered = |other: &str| {
+        other == name
+            || other
+                .strip_prefix(name)
+                .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
+                .is_some_and(|number| number.parse::<u32>().is_ok())
+    };
+    all.iter()
+        .find(|r| numbered(&r.name) && work(r) == work(routine))
+        .map(|r| r.id)
+}
+
 impl Store {
     /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
     pub fn check_plan(&self, json: &str) -> Result<()> {
@@ -130,26 +151,10 @@ impl Store {
     /// again is not listed twice, and Start never uses other numbers than the plan's.
     pub fn keep_routine(&mut self, routine: Routine) -> Result<i64> {
         let tx = self.db.transaction()?;
-        let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
-            r.exercises
-                .iter()
-                .map(|e| (e.exercise_id.clone(), e.sets.clone()))
-                .collect()
-        };
         let name = routine.name.trim().to_string();
-        let numbered = |other: &str| {
-            other == name
-                || other
-                    .strip_prefix(name.as_str())
-                    .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
-                    .is_some_and(|number| number.parse::<u32>().is_ok())
-        };
         let all = routines::all(&tx)?;
-        let found = all
-            .iter()
-            .find(|r| numbered(&r.name) && work(r) == work(&routine));
-        let id = match found {
-            Some(found) => found.id,
+        let id = match same_as(&all, &routine) {
+            Some(found) => found,
             None => {
                 let taken = |name: &str| all.iter().any(|r| r.name == name);
                 let free = if name.is_empty() || !taken(&name) {
@@ -172,6 +177,11 @@ impl Store {
         settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// The saved routine [`Self::keep_routine`] would give back for this one, if there is one.
+    pub fn saved_routine(&self, routine: &Routine) -> Result<Option<i64>> {
+        Ok(same_as(&routines::all(&self.db)?, routine))
     }
 
     /// Writes a plan file. Weights stay out of it. The ids and days of `plan` do not have to be

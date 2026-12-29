@@ -181,6 +181,9 @@ class LiveModel extends ChangeNotifier {
 
   Future<bool> start(int? routineId) => _begin(() => store.startWorkout(routineId: routineId, nowMs: now()));
 
+  /// Starts a routine that is not among the saved ones.
+  Future<bool> startUnsaved(Routine routine) => _begin(() => store.startUnsaved(routine: routine, nowMs: now()));
+
   /// Starts the finished workout [workoutId] over.
   Future<bool> startAgain(int workoutId) => _begin(() => store.repeatWorkout(workoutId: workoutId, nowMs: now()));
 
@@ -278,9 +281,17 @@ class LiveModel extends ChangeNotifier {
     required bool updateRoutine,
   }) => _end(() => store.finishWorkout(name: name, notes: notes, endedMs: endedMs, updateRoutine: updateRoutine));
 
-  Future<bool> discard() => _end(store.discardWorkout);
+  /// Whether the workout now ending is thrown away, for those who listen.
+  var discarding = false;
+
+  Future<bool> discard() => _end(() async {
+    discarding = true;
+    await store.discardWorkout();
+    return null;
+  });
 
   Future<bool> _end(Future<Object?> Function() call) async {
+    discarding = false;
     final ended = await _change(() async {
       // A second tap finds nothing left to end.
       if (workout != null) await call();

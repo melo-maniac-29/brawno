@@ -33,6 +33,26 @@ void main() {
     expect(receive, contains('"brawno"'));
   });
 
+  test('a plan link and a team link go the same way into the running app, never a second copy of it', () {
+    final alias = RegExp(r'<activity-alias(.*?)</activity-alias>', dotAll: true).firstMatch(manifest)![1]!;
+    for (final host in ['plan', 'join']) {
+      expect(alias, contains('<data android:scheme="brawno" android:host="$host"/>'), reason: host);
+    }
+    // No other door: a second component taking these links could start the app inside the sender.
+    expect('android:scheme="brawno"'.allMatches(manifest), hasLength(2));
+    expect(manifest, contains('android:launchMode="singleTop"'));
+    final receive = File('android/app/src/main/kotlin/app/brawno/ReceiveActivity.kt').readAsStringSync();
+    expect(receive, contains('startActivity(toApp(Intent.ACTION_VIEW, link))'));
+    // One intent for the app, in its own task and to the screen already there.
+    expect('MainActivity::class.java'.allMatches(receive), hasLength(1));
+    for (final flag in ['NEW_TASK', 'CLEAR_TOP', 'SINGLE_TOP']) {
+      expect(receive, contains('Intent.FLAG_ACTIVITY_$flag'), reason: flag);
+    }
+    final part = File('android/app/src/online/kotlin/app/brawno/OnlinePart.kt').readAsStringSync();
+    expect(part, contains('"plan" ->'));
+    expect(part, contains('"join" ->'));
+  });
+
   test('the release is refused without the fingerprint of its key', () async {
     final workflow = File('.github/workflows/release.yml').readAsStringSync();
     final step = workflow.substring(workflow.indexOf('- name: Check the signature'));
