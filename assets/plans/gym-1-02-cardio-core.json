@@ -10,13 +10,12 @@
    "name": "Cardio and core",
    "exercises": [
     {
-     "id": "cycling-warmup",
+     "id": "treadmill-walk",
      "part": "warm-up",
-     "notes": "Easy. You can still talk in full sentences.",
+     "notes": "Flat and easy. You can still talk in full sentences.",
      "swaps": [
-      "steady-state-rowing-machine",
-      "incline-treadmill-walk",
-      "elliptical"
+      "cycling-warmup",
+      "steady-state-rowing-machine"
      ],
      "sets": [
       {

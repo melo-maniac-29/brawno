@@ -10,9 +10,12 @@
    "name": "Stretch and loosen",
    "exercises": [
     {
-     "id": "shadow-boxing",
+     "id": "marching-on-the-spot",
      "part": "warm-up",
-     "notes": "Easy and relaxed. Or march on the spot.",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
      "sets": [
       {
        "seconds": 180,
@@ -96,37 +99,57 @@
      ]
     },
     {
-     "id": "standing-wall-shoulder-opening-stretch",
-     "part": "stretch",
-     "notes": "At a wall. Each side.",
-     "sets": [
-      {
-       "seconds": 30,
-       "rest": 0
-      }
-     ]
-    },
-    {
-     "id": "adductor-groin-stretch",
-     "part": "stretch",
-     "notes": "Each side. Gentle.",
-     "sets": [
-      {
-       "seconds": 30,
-       "rest": 0
-      }
-     ]
-    },
-    {
-     "id": "half-kneeling-hip-flexor-rock",
-     "part": "stretch",
-     "notes": "Each side. Rock slowly.",
+     "id": "bodyweight-squat-to-stand",
      "sets": [
       {
        "reps": [
-        8,
+        6,
         8
        ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. Sit tall.",
+     "sets": [
+      {
+       "seconds": 30,
        "rest": 0
       }
      ]

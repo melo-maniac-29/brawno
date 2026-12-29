@@ -10,9 +10,12 @@
    "name": "Stand up, wall push and balance",
    "exercises": [
     {
-     "id": "shadow-boxing",
+     "id": "marching-on-the-spot",
      "part": "warm-up",
-     "notes": "Easy and relaxed. Or march on the spot.",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
      "sets": [
       {
        "seconds": 180,
@@ -137,9 +140,9 @@
      ]
     },
     {
-     "id": "adductor-groin-stretch",
+     "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Gentle.",
+     "notes": "Each side. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,
@@ -159,9 +162,9 @@
      ]
     },
     {
-     "id": "pilates-mermaid",
+     "id": "wall-calf-stretch",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Each side. At a wall.",
      "sets": [
       {
        "seconds": 30,
@@ -175,9 +178,12 @@
    "name": "Side steps, hinge and balance",
    "exercises": [
     {
-     "id": "shadow-boxing",
+     "id": "marching-on-the-spot",
      "part": "warm-up",
-     "notes": "Easy and relaxed. Or march on the spot.",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
      "sets": [
       {
        "seconds": 180,
@@ -292,9 +298,9 @@
      ]
     },
     {
-     "id": "worlds-greatest-stretch",
+     "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Each side. Sit tall.",
      "sets": [
       {
        "seconds": 30,
@@ -314,15 +320,12 @@
      ]
     },
     {
-     "id": "half-kneeling-hip-flexor-rock",
+     "id": "standing-quad-stretch",
      "part": "stretch",
-     "notes": "Each side. Rock slowly.",
+     "notes": "Each side. Hold something.",
      "sets": [
       {
-       "reps": [
-        8,
-        8
-       ],
+       "seconds": 30,
        "rest": 0
       }
      ]
@@ -333,9 +336,12 @@
    "name": "Step back, bridge and balance",
    "exercises": [
     {
-     "id": "shadow-boxing",
+     "id": "marching-on-the-spot",
      "part": "warm-up",
-     "notes": "Easy and relaxed. Or march on the spot.",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
      "sets": [
       {
        "seconds": 180,
@@ -464,9 +470,9 @@
      ]
     },
     {
-     "id": "adductor-groin-stretch",
+     "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Gentle.",
+     "notes": "Each side. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,
@@ -489,9 +495,9 @@
      ]
     },
     {
-     "id": "pilates-mermaid",
+     "id": "wall-calf-stretch",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Each side. At a wall.",
      "sets": [
       {
        "seconds": 30,

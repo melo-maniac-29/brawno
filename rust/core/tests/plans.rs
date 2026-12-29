@@ -157,12 +157,14 @@ const NOT_LIFTING: &[&str] = &[
     "cycling-warmup",
     "elliptical",
     "incline-treadmill-walk",
+    "marching-on-the-spot",
     "running-cooldown",
     "shadow-boxing",
     "single-leg-balance",
     "single-leg-balance-reach",
     "steady-state-ride",
     "steady-state-rowing-machine",
+    "treadmill-walk",
 ];
 
 /// Equipment a small neighbourhood gym has beside its machines.

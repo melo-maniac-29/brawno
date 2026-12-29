@@ -10,9 +10,12 @@
    "name": "Quiet circuit",
    "exercises": [
     {
-     "id": "shadow-boxing",
+     "id": "marching-on-the-spot",
      "part": "warm-up",
-     "notes": "Easy and relaxed. Or march on the spot.",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
      "sets": [
       {
        "seconds": 180,
@@ -103,9 +106,9 @@
      ]
     },
     {
-     "id": "adductor-groin-stretch",
+     "id": "standing-quad-stretch",
      "part": "stretch",
-     "notes": "Each side. Gentle.",
+     "notes": "Each side. Hold something.",
      "sets": [
       {
        "seconds": 30,

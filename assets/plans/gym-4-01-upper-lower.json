@@ -10,13 +10,12 @@
    "name": "Upper body, bench first",
    "exercises": [
     {
-     "id": "cycling-warmup",
+     "id": "treadmill-walk",
      "part": "warm-up",
-     "notes": "Easy. You can still talk in full sentences.",
+     "notes": "Flat and easy. You can still talk in full sentences.",
      "swaps": [
-      "steady-state-rowing-machine",
-      "incline-treadmill-walk",
-      "elliptical"
+      "cycling-warmup",
+      "steady-state-rowing-machine"
      ],
      "sets": [
       {
@@ -191,12 +190,37 @@
      ]
     },
     {
+     "id": "childs-pose",
+     "part": "stretch",
+     "notes": "Sit back and reach forward.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
      "id": "pilates-mermaid",
      "part": "stretch",
      "notes": "Each side.",
      "sets": [
       {
        "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "stretch",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
        "rest": 0
       }
      ]
@@ -207,13 +231,12 @@
    "name": "Legs, squat first",
    "exercises": [
     {
-     "id": "cycling-warmup",
+     "id": "treadmill-walk",
      "part": "warm-up",
-     "notes": "Easy. You can still talk in full sentences.",
+     "notes": "Flat and easy. You can still talk in full sentences.",
      "swaps": [
-      "steady-state-rowing-machine",
-      "incline-treadmill-walk",
-      "elliptical"
+      "cycling-warmup",
+      "steady-state-rowing-machine"
      ],
      "sets": [
       {
@@ -374,9 +397,9 @@
      ]
     },
     {
-     "id": "adductor-groin-stretch",
+     "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Gentle.",
+     "notes": "Each side. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,
@@ -385,23 +408,31 @@
      ]
     },
     {
-     "id": "half-kneeling-hip-flexor-rock",
+     "id": "standing-quad-stretch",
      "part": "stretch",
-     "notes": "Each side. Rock slowly.",
+     "notes": "Each side. Hold something.",
      "sets": [
       {
-       "reps": [
-        8,
-        8
-       ],
+       "seconds": 30,
        "rest": 0
       }
      ]
     },
     {
-     "id": "worlds-greatest-stretch",
+     "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Each side. Sit tall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
      "sets": [
       {
        "seconds": 30,
@@ -415,13 +446,12 @@
    "name": "Upper body, pull first",
    "exercises": [
     {
-     "id": "cycling-warmup",
+     "id": "treadmill-walk",
      "part": "warm-up",
-     "notes": "Easy. You can still talk in full sentences.",
+     "notes": "Flat and easy. You can still talk in full sentences.",
      "swaps": [
-      "steady-state-rowing-machine",
-      "incline-treadmill-walk",
-      "elliptical"
+      "cycling-warmup",
+      "steady-state-rowing-machine"
      ],
      "sets": [
       {
@@ -595,9 +625,9 @@
      ]
     },
     {
-     "id": "pilates-mermaid",
+     "id": "childs-pose",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Sit back and reach forward.",
      "sets": [
       {
        "seconds": 30,
@@ -606,15 +636,12 @@
      ]
     },
     {
-     "id": "open-book-rotation",
+     "id": "pilates-mermaid",
      "part": "stretch",
-     "notes": "Each side. Slow.",
+     "notes": "Each side.",
      "sets": [
       {
-       "reps": [
-        6,
-        6
-       ],
+       "seconds": 30,
        "rest": 0
       }
      ]
@@ -636,13 +663,12 @@
    "name": "Legs, hip thrust first",
    "exercises": [
     {
-     "id": "cycling-warmup",
+     "id": "treadmill-walk",
      "part": "warm-up",
-     "notes": "Easy. You can still talk in full sentences.",
+     "notes": "Flat and easy. You can still talk in full sentences.",
      "swaps": [
-      "steady-state-rowing-machine",
-      "incline-treadmill-walk",
-      "elliptical"
+      "cycling-warmup",
+      "steady-state-rowing-machine"
      ],
      "sets": [
       {
@@ -807,9 +833,9 @@
      ]
     },
     {
-     "id": "adductor-groin-stretch",
+     "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Gentle.",
+     "notes": "Each side. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,
@@ -818,23 +844,31 @@
      ]
     },
     {
-     "id": "half-kneeling-hip-flexor-rock",
+     "id": "standing-quad-stretch",
      "part": "stretch",
-     "notes": "Each side. Rock slowly.",
+     "notes": "Each side. Hold something.",
      "sets": [
       {
-       "reps": [
-        8,
-        8
-       ],
+       "seconds": 30,
        "rest": 0
       }
      ]
     },
     {
-     "id": "worlds-greatest-stretch",
+     "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side.",
+     "notes": "Each side. Sit tall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
      "sets": [
       {
        "seconds": 30,
