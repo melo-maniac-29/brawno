@@ -75,7 +75,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 - A block list keeps the name and handle only as they could be seen when blocking. A handle given up is held 90 days
   for its former owner. Handles that pass for the app or its staff are refused.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day (sign-ins included; deleting
-  the account is always possible), 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day. The
+  the account is always possible, and starting again the same day does not reset the count), 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day. The
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
 
@@ -94,7 +94,7 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
 ## What is known to be limited
 
 - **Processor time.** The free plan allows 10 ms a request. Profiled locally on an Apple Silicon Mac, warm: publishing
-  or opening a real plan about 3 ms; a 256 KB plan, the largest there can be, 6 to 8 ms; other requests 1 to 2 ms.
+  or opening a real plan about 4 ms; a 256 KB plan, the largest there can be, 6 to 8 ms; other requests 1 to 2 ms.
   Before the service around it existed, checking a 256 KB plan was also measured as the first request of a new process:
   9 to 11 ms, against 3 to 6 ms warm. Cloudflare's processors are not this Mac's, so **only a deployment can show whether
   the largest plans fit**. Cloudflare allows occasional overruns. If they do not fit: lower the size the service

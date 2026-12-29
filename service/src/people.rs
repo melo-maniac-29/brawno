@@ -154,9 +154,15 @@ pub async fn delete_me(call: &mut Call) -> Answer {
                WHERE s.account_id = ?1 AND a.adult_month > ?2
                ON CONFLICT (key) DO UPDATE SET reason = excluded.reason, until = excluded.until,
                adult_month = excluded.adult_month WHERE barred.until IS NOT NULL";
+    // Nor new writes for the day.
+    let spent = "INSERT INTO spent_writes (key, day, writes)
+                 SELECT s.key, a.write_day, a.writes_today FROM sign_ins s JOIN accounts a ON a.id = s.account_id
+                 WHERE s.account_id = ?1 AND a.write_day = ?2
+                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, writes = excluded.writes";
     let delete = "DELETE FROM accounts WHERE id = ?1";
     let batch = vec![
         sql!(&call.db, bar, caller.id, call.month())?,
+        sql!(&call.db, spent, caller.id, call.day())?,
         sql!(&call.db, delete, caller.id)?,
     ];
     call.db.batch(batch).await?;

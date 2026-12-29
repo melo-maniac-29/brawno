@@ -48,6 +48,15 @@ CREATE TABLE barred (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX barred_until ON barred (until) WHERE until IS NOT NULL;
 
+-- What a deleted account had written that day, under the same keyed hash as `barred`, so that
+-- starting again gives no new writes. Gone the day after. Days since 1970.
+CREATE TABLE spent_writes (
+  key TEXT PRIMARY KEY,
+  day INTEGER NOT NULL,
+  writes INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX spent_writes_day ON spent_writes (day);
+
 -- Nonces that have signed in, until they would have run out anyway.
 CREATE TABLE used_nonces (
   hash TEXT PRIMARY KEY,

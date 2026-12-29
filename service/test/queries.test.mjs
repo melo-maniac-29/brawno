@@ -45,6 +45,7 @@ const values = {
   expired_bars: [0],
   expired_nonces: [0],
   expired_handles: [0],
+  expired_spent_writes: [0],
   to_review: [],
   reported: [],
 }

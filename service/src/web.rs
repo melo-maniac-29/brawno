@@ -38,6 +38,11 @@ impl Call {
         i64::from(date.get_utc_full_year()) * 12 + i64::from(date.get_utc_month())
     }
 
+    /// Days since 1970, as the daily limit counts them.
+    pub fn day(&self) -> i64 {
+        self.now / 86_400_000
+    }
+
     /// A number that orders by time and does not count anything.
     pub fn order_number(&self) -> Answer<i64> {
         let [a, b] = random::<2>()?;
@@ -59,8 +64,7 @@ impl Call {
     pub async fn count_write(&self, account: &str) -> Answer<()> {
         let query = "UPDATE accounts SET writes_today = CASE WHEN write_day = ?2 THEN writes_today + 1 ELSE 1 END,
                      write_day = ?2 WHERE id = ?1 AND (write_day <> ?2 OR writes_today < ?3) RETURNING writes_today AS n";
-        let day = self.now / 86_400_000;
-        if store::number(sql!(&self.db, query, account, day, WRITES_A_DAY)?).await? == 0 {
+        if store::number(sql!(&self.db, query, account, self.day(), WRITES_A_DAY)?).await? == 0 {
             return Err(Fail::new(Code::RateLimited));
         }
         Ok(())

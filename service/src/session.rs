@@ -165,11 +165,21 @@ async fn create(call: &Call, subject: &str, born: Option<Born>) -> Answer<()> {
     };
     let id = web::hex(&web::random::<16>()?);
     let account =
-        "INSERT INTO accounts (id, adult_month, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)";
+        "INSERT INTO accounts (id, adult_month, created_at, updated_at, write_day, writes_today)
+                   VALUES (?1, ?2, ?3, ?3, ?4,
+                     coalesce((SELECT writes FROM spent_writes WHERE key = ?5 AND day = ?4), 0))";
     let sign_in =
         "INSERT INTO sign_ins (provider, subject, account_id, key) VALUES (?1, ?2, ?3, ?4)";
     let batch = vec![
-        sql!(&call.db, account, id, adult_month, call.now)?,
+        sql!(
+            &call.db,
+            account,
+            id,
+            adult_month,
+            call.now,
+            call.day(),
+            key
+        )?,
         sql!(&call.db, sign_in, PROVIDER, subject, id, key)?,
     ];
     match call.db.batch(batch).await {
@@ -194,6 +204,7 @@ pub async fn clean(db: &D1Database, now: i64) -> Answer<()> {
         sql!(db, include_str!("queries/expired_bars.sql"), now)?,
         sql!(db, include_str!("queries/expired_nonces.sql"), now)?,
         sql!(db, include_str!("queries/expired_handles.sql"), now)?,
+        sql!(db, include_str!("queries/expired_spent_writes.sql"), now)?,
     ];
     db.batch(batch).await?;
     Ok(())

@@ -141,3 +141,22 @@ test('20 reports a day at most, also when asked at once', async () => {
   const answers = await Promise.all(others.map(report))
   assert.deepEqual(answers.map((a) => a.status).sort(), [204, 204, 409, 409])
 })
+
+test('deleting an account and starting again does not give new writes for the day', async () => {
+  const { call, ok, account, signIn, daily, db } = await start()
+  const person = await account()
+  const today = Math.floor(Date.now() / 86400_000)
+  await db.prepare('UPDATE accounts SET write_day = ?, writes_today = 200 WHERE id = ?').bind(today, person.id).run()
+  await ok('DELETE', '/v1/me', { token: person.token })
+  await daily()
+  const born = { year: 1990, month: 5 }
+  assert.equal((await signIn(person.sub, { born })).status, 429)
+  // The next day it is forgotten, and nothing is kept of it.
+  await db.prepare('UPDATE spent_writes SET day = ?').bind(today - 1).run()
+  await db.prepare('UPDATE accounts SET write_day = ?').bind(today - 1).run()
+  await daily()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM spent_writes').first('n'), 0)
+  const back = await signIn(person.sub, { born })
+  assert.equal(back.status, 200)
+  assert.equal((await call('PUT', '/v1/me/profile', { token: back.json.token, body: { name: 'A' } })).status, 200)
+})
