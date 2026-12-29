@@ -1,3 +1,4 @@
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -102,7 +103,14 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                 alternatives: e.alternatives,
                 sets: [
                   for (final s in e.sets)
-                    WorkoutSet(id: s.id, setType: s.type, values: s.values, restS: s.restS, doneAtMs: s.doneAtMs),
+                    WorkoutSet(
+                      id: s.id,
+                      setType: s.type,
+                      values: s.values,
+                      restS: s.restS,
+                      doneAtMs: s.doneAtMs,
+                      records: const [],
+                    ),
                 ],
               ),
           ],
@@ -280,7 +288,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
           Row(
             spacing: 16,
             children: [
-              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e.exercise))),
               Expanded(child: Text(name, style: Theme.of(context).textTheme.titleSmall)),
               IconButton(
                 tooltip: 'Remove $name',

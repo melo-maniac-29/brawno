@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/library/wording.dart';
-import 'package:fit_app/first/ready_plans.dart';
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;

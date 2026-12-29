@@ -34,3 +34,4 @@ People's training history must survive every update.
 - After a release, never edit an existing migration in `rust/core/src/db.rs`. Add a new one.
 - A new migration comes with a test that upgrades a file from the previous version with data in it.
 - The app refuses a file made by a newer version instead of damaging it.
+- An exercise that was once shipped keeps its id and stays in `assets/catalog.json`. Backups and shared plans name it.

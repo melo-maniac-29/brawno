@@ -215,7 +215,7 @@ fn history_is_newest_first_and_pages() {
         (one.sets, one.exercise_ids.clone()),
         (5, vec!["press".to_string(), "row".to_string()])
     );
-    let h = s.exercise_history("press", 2).unwrap();
+    let h = s.exercise_history("press", None, 2).unwrap();
     assert_eq!(h.len(), 2);
     assert_eq!(
         (h[0].started_ms, h[0].sets.clone()),

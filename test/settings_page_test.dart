@@ -109,9 +109,7 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-      await tester.pump();
-      await tester.scrollUntilVisible(find.text('Rest between sets'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text('Rest between sets'), -100, scrollable: find.byType(Scrollable).first);
       await tester.tapAndAnswer(find.text('Rest between sets'));
       expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();

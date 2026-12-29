@@ -34,12 +34,17 @@ fn group_of(muscle: &str) -> Option<&'static str> {
     })
 }
 
-/// An exercise is filed under its largest-share muscle; the first one wins a tie.
-fn main_group(muscles: &[MuscleShare]) -> Option<&'static str> {
+/// The one with the largest share; the first one wins a tie.
+pub(crate) fn main_muscle(muscles: &[MuscleShare]) -> Option<&str> {
     let main = muscles
         .iter()
         .reduce(|best, m| if m.share > best.share { m } else { best });
-    main.and_then(|m| group_of(&m.name))
+    main.map(|m| m.name.as_str())
+}
+
+/// An exercise is filed under its main muscle.
+fn main_group(muscles: &[MuscleShare]) -> Option<&'static str> {
+    main_muscle(muscles).and_then(group_of)
 }
 
 type RawExercise = (String, String, String, String, String, Option<String>, bool);

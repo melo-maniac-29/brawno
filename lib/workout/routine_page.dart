@@ -4,6 +4,7 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -131,6 +132,13 @@ class _RoutinePageState extends State<RoutinePage> {
               alignment: WrapAlignment.spaceBetween,
               spacing: 16,
               children: [
+                TextAction(
+                  'Share',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => SharePage(routineId: routine.id)),
+                  ),
+                ),
                 TextAction('Duplicate', _duplicate),
                 TextAction('Delete', () => _delete(routine), danger: true, end: true),
               ],

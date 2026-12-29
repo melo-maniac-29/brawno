@@ -188,10 +188,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await messenger.handlePlatformMessage(
-      'player/$id',
-      const StandardMethodCodec().encodeMethodCall(const MethodCall('ready')),
-      (_) {},
+    await tester.runAsync(
+      () => messenger.handlePlatformMessage(
+        'player/$id',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('ready')),
+        (_) {},
+      ),
     );
     await tester.pumpAndSettle();
     expect(heard, [closeTo(0.48, 0.001), 'ready']);

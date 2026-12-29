@@ -7,7 +7,93 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+
+/// What a backup file holds, to say before it replaces anything.
+class BackupSummary {
+  final PlatformInt64 madeMs;
+
+  /// Exercises the person made and can see.
+  final PlatformInt64 exercises;
+  final PlatformInt64 routines;
+  final PlatformInt64 workouts;
+  final PlatformInt64 bodyWeights;
+  final PlatformInt64? firstWorkoutMs;
+  final PlatformInt64? lastWorkoutMs;
+
+  const BackupSummary({
+    required this.madeMs,
+    required this.exercises,
+    required this.routines,
+    required this.workouts,
+    required this.bodyWeights,
+    this.firstWorkoutMs,
+    this.lastWorkoutMs,
+  });
+
+  @override
+  int get hashCode =>
+      madeMs.hashCode ^
+      exercises.hashCode ^
+      routines.hashCode ^
+      workouts.hashCode ^
+      bodyWeights.hashCode ^
+      firstWorkoutMs.hashCode ^
+      lastWorkoutMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BackupSummary &&
+          runtimeType == other.runtimeType &&
+          madeMs == other.madeMs &&
+          exercises == other.exercises &&
+          routines == other.routines &&
+          workouts == other.workouts &&
+          bodyWeights == other.bodyWeights &&
+          firstWorkoutMs == other.firstWorkoutMs &&
+          lastWorkoutMs == other.lastWorkoutMs;
+}
+
+class BodyWeight {
+  final PlatformInt64 id;
+  final PlatformInt64 grams;
+  final PlatformInt64 atMs;
+
+  const BodyWeight({required this.id, required this.grams, required this.atMs});
+
+  @override
+  int get hashCode => id.hashCode ^ grams.hashCode ^ atMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BodyWeight &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          grams == other.grams &&
+          atMs == other.atMs;
+}
+
+class DoneExercise {
+  final Exercise exercise;
+
+  /// In how many workouts.
+  final PlatformInt64 workouts;
+
+  const DoneExercise({required this.exercise, required this.workouts});
+
+  @override
+  int get hashCode => exercise.hashCode ^ workouts.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DoneExercise &&
+          runtimeType == other.runtimeType &&
+          exercise == other.exercise &&
+          workouts == other.workouts;
+}
 
 class Exercise {
   final String id;
@@ -50,6 +136,45 @@ class Exercise {
           mistakes == other.mistakes &&
           clipId == other.clipId &&
           custom == other.custom;
+}
+
+class ExerciseRecord {
+  final RecordKind kind;
+
+  /// Grams, reps, seconds or metres, as the kind says.
+  final PlatformInt64 value;
+  final PlatformInt64 workoutId;
+  final PlatformInt64 startedMs;
+
+  /// The set that did it.
+  final Values set_;
+
+  const ExerciseRecord({
+    required this.kind,
+    required this.value,
+    required this.workoutId,
+    required this.startedMs,
+    required this.set_,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      value.hashCode ^
+      workoutId.hashCode ^
+      startedMs.hashCode ^
+      set_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExerciseRecord &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          value == other.value &&
+          workoutId == other.workoutId &&
+          startedMs == other.startedMs &&
+          set_ == other.set_;
 }
 
 class ExerciseSession {
@@ -129,6 +254,24 @@ class Mistake {
           runtimeType == other.runtimeType &&
           id == other.id &&
           label == other.label;
+}
+
+class MuscleSets {
+  final String muscle;
+  final PlatformInt64 sets;
+
+  const MuscleSets({required this.muscle, required this.sets});
+
+  @override
+  int get hashCode => muscle.hashCode ^ sets.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MuscleSets &&
+          runtimeType == other.runtimeType &&
+          muscle == other.muscle &&
+          sets == other.sets;
 }
 
 class MuscleShare {
@@ -254,6 +397,73 @@ class PlannedSet {
           target == other.target &&
           repsMax == other.repsMax &&
           restS == other.restS;
+}
+
+/// The best of one workout with an exercise. Only what applies to its kind is filled.
+class ProgressPoint {
+  final PlatformInt64 workoutId;
+  final PlatformInt64 startedMs;
+
+  /// The heaviest set; with assistance, the least assisted one.
+  final PlatformInt64? weightGrams;
+  final PlatformInt64? oneRepMaxGrams;
+
+  /// Weight times reps, all sets together, in grams.
+  final PlatformInt64? volume;
+  final PlatformInt64? reps;
+  final PlatformInt64? durationS;
+  final PlatformInt64? distanceM;
+
+  const ProgressPoint({
+    required this.workoutId,
+    required this.startedMs,
+    this.weightGrams,
+    this.oneRepMaxGrams,
+    this.volume,
+    this.reps,
+    this.durationS,
+    this.distanceM,
+  });
+
+  @override
+  int get hashCode =>
+      workoutId.hashCode ^
+      startedMs.hashCode ^
+      weightGrams.hashCode ^
+      oneRepMaxGrams.hashCode ^
+      volume.hashCode ^
+      reps.hashCode ^
+      durationS.hashCode ^
+      distanceM.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProgressPoint &&
+          runtimeType == other.runtimeType &&
+          workoutId == other.workoutId &&
+          startedMs == other.startedMs &&
+          weightGrams == other.weightGrams &&
+          oneRepMaxGrams == other.oneRepMaxGrams &&
+          volume == other.volume &&
+          reps == other.reps &&
+          durationS == other.durationS &&
+          distanceM == other.distanceM;
+}
+
+/// Something a set can be the best at. Which ones an exercise has depends on its kind.
+enum RecordKind {
+  heaviestWeight,
+
+  /// Estimated, in grams.
+  oneRepMax,
+
+  /// Weight times reps of one set, in grams.
+  setVolume,
+  mostReps,
+  leastAssistance,
+  longestDuration,
+  longestDistance,
 }
 
 class Rest {
@@ -527,6 +737,9 @@ class WorkoutSet {
   final PlatformInt64 restS;
   final PlatformInt64? doneAtMs;
 
+  /// What this set beat when it was done. Worked out from history, never stored.
+  final List<RecordKind> records;
+
   const WorkoutSet({
     required this.id,
     required this.setType,
@@ -534,6 +747,7 @@ class WorkoutSet {
     this.previous,
     required this.restS,
     this.doneAtMs,
+    required this.records,
   });
 
   @override
@@ -543,7 +757,8 @@ class WorkoutSet {
       values.hashCode ^
       previous.hashCode ^
       restS.hashCode ^
-      doneAtMs.hashCode;
+      doneAtMs.hashCode ^
+      records.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -555,7 +770,8 @@ class WorkoutSet {
           values == other.values &&
           previous == other.previous &&
           restS == other.restS &&
-          doneAtMs == other.doneAtMs;
+          doneAtMs == other.doneAtMs &&
+          records == other.records;
 }
 
 class WorkoutSummary {

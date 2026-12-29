@@ -1,3 +1,4 @@
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -104,7 +105,7 @@ class _SwapSheetState extends State<_SwapSheet> {
                       child: Row(
                         spacing: 16,
                         children: [
-                          SizedBox(width: 120, height: 112, child: ExerciseImage(exercise.id)),
+                          SizedBox(width: 120, height: 112, child: ExerciseImage(pictureId(exercise))),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,

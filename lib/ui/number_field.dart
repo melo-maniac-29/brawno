@@ -14,6 +14,7 @@ class NumberField extends StatefulWidget {
     this.keyboard = const TextInputType.numberWithOptions(decimal: true),
     this.textAlign = TextAlign.start,
     this.style,
+    this.autofocus = false,
   });
 
   final int? value;
@@ -24,6 +25,7 @@ class NumberField extends StatefulWidget {
   final TextInputType keyboard;
   final TextAlign textAlign;
   final TextStyle? style;
+  final bool autofocus;
 
   @override
   State<NumberField> createState() => _NumberFieldState();
@@ -68,6 +70,7 @@ class _NumberFieldState extends State<NumberField> {
   Widget build(BuildContext context) => TextField(
     controller: _text,
     focusNode: _focus,
+    autofocus: widget.autofocus,
     keyboardType: widget.keyboard,
     textAlign: widget.textAlign,
     style: widget.style,

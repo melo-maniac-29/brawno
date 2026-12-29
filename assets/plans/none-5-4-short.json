@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "title": "Short sessions",
+  "about": "Two sets of each exercise and short rests.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 5,
+  "routines": [
+    {
+      "name": "Short workout A",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "push-up", "sets": [ { "count": 2, "reps": [5, 15], "rest": 60 } ] },
+        { "id": "supermans", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short workout B",
+      "exercises": [
+        { "id": "bodyweight-reverse-lunge", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "bodyweight-knee-push-ups", "sets": [ { "count": 2, "reps": [6, 15], "rest": 60 } ] },
+        { "id": "glute-bridge", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "bird-dog", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short workout C",
+      "exercises": [
+        { "id": "mountain-climber", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "squat-to-calf-raise", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "push-up-plus", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "bicycle-crunches", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short workout D",
+      "exercises": [
+        { "id": "forward-lunge", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "wide-push-up", "sets": [ { "count": 2, "reps": [5, 15], "rest": 60 } ] },
+        { "id": "bodyweight-deadlift", "sets": [ { "count": 2, "reps": [10, 15], "rest": 60 } ] },
+        { "id": "bear-crawl", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short workout E",
+      "exercises": [
+        { "id": "bodyweight-alternating-lateral-lunge", "sets": [ { "count": 2, "reps": [8, 16], "rest": 60 } ] },
+        { "id": "pike-push-up", "sets": [ { "count": 2, "reps": [4, 10], "rest": 60 } ] },
+        { "id": "frog-pump", "sets": [ { "count": 2, "reps": [12, 20], "rest": 60 } ] },
+        { "id": "crunches", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

@@ -192,13 +192,73 @@ Future<void> editWorkout({required Workout workout}) =>
 Future<void> deleteWorkout({required PlatformInt64 id}) =>
     RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
+/// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<ExerciseSession>> exerciseHistory({
   required String exerciseId,
+  PlatformInt64? beforeMs,
+  PlatformInt64? beforeId,
   required PlatformInt64 limit,
 }) => RustLib.instance.api.crateApiStoreExerciseHistory(
   exerciseId: exerciseId,
+  beforeMs: beforeMs,
+  beforeId: beforeId,
   limit: limit,
 );
+
+/// The best of each kind of record this exercise has.
+Future<List<ExerciseRecord>> exerciseRecords({required String id}) =>
+    RustLib.instance.api.crateApiStoreExerciseRecords(id: id);
+
+/// One point for each workout with this exercise since `from_ms`, oldest first.
+Future<List<ProgressPoint>> exerciseProgress({
+  required String id,
+  required PlatformInt64 fromMs,
+}) =>
+    RustLib.instance.api.crateApiStoreExerciseProgress(id: id, fromMs: fromMs);
+
+/// The exercises done in most workouts since `from_ms`.
+Future<List<DoneExercise>> mostDone({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 limit,
+}) => RustLib.instance.api.crateApiStoreMostDone(fromMs: fromMs, limit: limit);
+
+/// Done sets without warm-ups for each main muscle, in workouts started in `[from_ms, to_ms)`.
+Future<List<MuscleSets>> muscleSets({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
+
+Future<PlatformInt64> addBodyWeight({
+  required PlatformInt64 grams,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiStoreAddBodyWeight(grams: grams, atMs: atMs);
+
+Future<void> changeBodyWeight({required BodyWeight weight}) =>
+    RustLib.instance.api.crateApiStoreChangeBodyWeight(weight: weight);
+
+Future<void> deleteBodyWeight({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreDeleteBodyWeight(id: id);
+
+/// Those measured in `[from_ms, to_ms)`, oldest first.
+Future<List<BodyWeight>> bodyWeights({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiStoreBodyWeights(fromMs: fromMs, toMs: toMs);
+
+/// Everything the person has, as the text of a backup file (docs/backup-format.md).
+Future<String> writeBackup({required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreWriteBackup(nowMs: nowMs);
+
+/// Checks a backup file and says what it holds. Nothing changes.
+Future<BackupSummary> lookAtBackup({required String json}) =>
+    RustLib.instance.api.crateApiStoreLookAtBackup(json: json);
+
+/// Replaces everything with what the backup holds, or changes nothing.
+Future<void> restoreBackup({required String json}) =>
+    RustLib.instance.api.crateApiStoreRestoreBackup(json: json);
+
+/// One row for each done set, for spreadsheets.
+Future<String> writeCsv() => RustLib.instance.api.crateApiStoreWriteCsv();
 
 Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
@@ -220,10 +280,10 @@ Future<void> checkRoutine({required Routine routine}) =>
 Future<Plan> readPlan({required String json}) =>
     RustLib.instance.api.crateApiStoreReadPlan(json: json);
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
 /// The text of a plan file with these routines, without their weights.
 Future<String> writePlan({required Plan plan}) =>
     RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
 
+/// Adds the routines of a plan after the ones already there: all of them or none.
 Future<Int64List> savePlan({required List<Routine> routines}) =>
     RustLib.instance.api.crateApiStoreSavePlan(routines: routines);

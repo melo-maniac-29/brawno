@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Short session",
+  "about": "Two sets of each exercise and short rests.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Short workout",
+      "exercises": [
+        { "id": "dumbbell-squat", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "push-up", "sets": [ { "count": 2, "reps": [5, 15], "rest": 60 } ] },
+        { "id": "dumbbell-row-bilateral", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-curl", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

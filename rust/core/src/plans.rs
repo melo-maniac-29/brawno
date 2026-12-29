@@ -1,9 +1,10 @@
 //! Plans in the app: reading a file into routines, saving them, and writing routines to a file.
 use std::collections::{BTreeMap, HashMap};
 
-use anyhow::Context;
+use anyhow::{ensure, Context};
 use fit_plan as file;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{de::IgnoredAny, Deserialize};
 
 use crate::{
     catalog, routines, settings, Kind, NewExercise, Place, Plan, PlannedSet, Result, Routine,
@@ -27,6 +28,11 @@ impl Store {
     /// Checks a plan file and shows what it holds. Its routines are not saved. Exercises the author
     /// made are kept hidden, so they can be looked at; saving a routine with one makes it visible.
     pub fn read_plan(&mut self, json: &str) -> Result<Plan> {
+        // Asked first: most backups are larger than a plan may be.
+        ensure!(
+            !is_backup(json),
+            "This is a backup, not a plan. Restore it from Settings."
+        );
         let plan = file::read(json, shipped(&self.db))?;
         let tx = self.db.transaction()?;
         let mut ids = HashMap::new();
@@ -176,14 +182,21 @@ impl Store {
     }
 }
 
+/// Whether the text is a backup file (docs/backup-format.md), which is easily picked by mistake.
+fn is_backup(json: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Top {
+        made_ms: Option<IgnoredAny>,
+        workouts: Option<IgnoredAny>,
+    }
+    json.trim_start().starts_with('{')
+        && serde_json::from_str::<Top>(json)
+            .is_ok_and(|top| top.made_ms.is_some() && top.workouts.is_some())
+}
+
 fn planned(same: &file::Sets) -> impl Iterator<Item = PlannedSet> {
     let set = PlannedSet {
-        set_type: match same.set_type {
-            file::SetType::Normal => SetType::Normal,
-            file::SetType::WarmUp => SetType::WarmUp,
-            file::SetType::Drop => SetType::Drop,
-            file::SetType::Failure => SetType::Failure,
-        },
+        set_type: set_type_from(same.set_type),
         target: Values {
             reps: same.reps.map(|(low, _)| low),
             duration_s: same.seconds,
@@ -203,12 +216,7 @@ fn joined(sets: &[PlannedSet], timed: bool) -> Vec<file::Sets> {
         let some = |n: Option<i64>| n.filter(|&n| n > 0);
         let next = file::Sets {
             count: 1,
-            set_type: match set.set_type {
-                SetType::Normal => file::SetType::Normal,
-                SetType::WarmUp => file::SetType::WarmUp,
-                SetType::Drop => file::SetType::Drop,
-                SetType::Failure => file::SetType::Failure,
-            },
+            set_type: set_type_to(set.set_type),
             reps: some(set.target.reps)
                 .filter(|_| !timed)
                 .map(|low| (low, set.reps_max.unwrap_or(low).max(low))),
@@ -231,7 +239,25 @@ fn joined(sets: &[PlannedSet], timed: bool) -> Vec<file::Sets> {
     all
 }
 
-fn kind_from(kind: file::Kind) -> Kind {
+pub(crate) fn set_type_from(set_type: file::SetType) -> SetType {
+    match set_type {
+        file::SetType::Normal => SetType::Normal,
+        file::SetType::WarmUp => SetType::WarmUp,
+        file::SetType::Drop => SetType::Drop,
+        file::SetType::Failure => SetType::Failure,
+    }
+}
+
+pub(crate) fn set_type_to(set_type: SetType) -> file::SetType {
+    match set_type {
+        SetType::Normal => file::SetType::Normal,
+        SetType::WarmUp => file::SetType::WarmUp,
+        SetType::Drop => file::SetType::Drop,
+        SetType::Failure => file::SetType::Failure,
+    }
+}
+
+pub(crate) fn kind_from(kind: file::Kind) -> Kind {
     match kind {
         file::Kind::WeightReps => Kind::WeightReps,
         file::Kind::BodyweightReps => Kind::BodyweightReps,
@@ -242,7 +268,7 @@ fn kind_from(kind: file::Kind) -> Kind {
     }
 }
 
-fn kind_to(kind: Kind) -> file::Kind {
+pub(crate) fn kind_to(kind: Kind) -> file::Kind {
     match kind {
         Kind::WeightReps => file::Kind::WeightReps,
         Kind::BodyweightReps => file::Kind::BodyweightReps,

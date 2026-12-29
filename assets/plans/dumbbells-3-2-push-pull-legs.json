@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "title": "Push, pull and legs",
+  "about": "One day each for pushing, pulling and legs. Add a little weight when every set reaches the top of its reps.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 3,
+  "routines": [
+    {
+      "name": "Push",
+      "exercises": [
+        { "id": "floor-press", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-lateral-raise", "sets": [ { "count": 3, "reps": [12, 15], "rest": 60 } ] },
+        { "id": "dumbbell-tricep-kickback", "sets": [ { "count": 2, "reps": [10, 15], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Pull",
+      "exercises": [
+        { "id": "dumbbell-row-bilateral", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-row-unilateral", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-rear-delt-fly", "sets": [ { "count": 3, "reps": [12, 15], "rest": 60 } ] },
+        { "id": "dumbbell-curl", "sets": [ { "count": 3, "reps": [10, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Legs",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "sets": [ { "count": 4, "reps": [8, 12], "rest": 120 } ] },
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [ { "count": 3, "reps": [8, 12], "rest": 120 } ] },
+        { "id": "dumbbell-reverse-lunge", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-single-leg-calf-raise", "sets": [ { "count": 3, "reps": [10, 15], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

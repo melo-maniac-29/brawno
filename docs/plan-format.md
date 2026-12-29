@@ -1,6 +1,8 @@
 # Plan format
 
-A plan is a set of routines to do in turn. The plans that come with the app, and the ones people share, are the same kind of JSON file. Adding a file to `assets/plans/` adds a plan; no code changes.
+A plan is a set of routines to do in turn. The plans that come with the app, and the ones people share, are the same kind of JSON file. Adding a file to `assets/plans/` adds a plan; no code changes. Lists show the gym first, then by days, then in the order of the file names, so those are `<place>-<days>-<order>-<what>.json`.
+
+The app shares a plan as a `.json` file through Android's share sheet, and opens one chosen with the system's file picker or sent by another app as `application/json`. Either way it shows what is in it first.
 
 ```json
 {
@@ -60,4 +62,4 @@ Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `r
 
 **How it grows:** a new field that an older app can safely skip is simply added, and older apps ignore it. A change that would make an older app show the plan wrongly raises `format`. When a plan is published, unknown fields are refused, so typos are noticed.
 
- `cargo test --manifest-path rust/core/Cargo.toml --test plans` checks every file in `assets/plans/`.
+ `cargo test --manifest-path rust/core/Cargo.toml --test plans` checks every file in `assets/plans/`, and that every place has several different plans for each number of days.

@@ -1,9 +1,12 @@
 //! Workout tracker core. The caller passes the time in; nothing here reads the clock.
+pub mod backup;
+pub mod body;
 pub mod catalog;
 pub mod db;
 pub mod history;
 pub mod model;
 pub mod plans;
+pub mod records;
 pub mod routines;
 pub mod settings;
 mod state;

@@ -1,3 +1,4 @@
+import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -136,6 +137,7 @@ class _FinishPageState extends State<FinishPage> {
                         '${done == 1 ? 'set' : 'sets'} in $minutes min',
                         says: '${plural(done, 'set')} in $minutes min.',
                       ),
+                      NewRecords(_workout),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                         child: SetStripes([

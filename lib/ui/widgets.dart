@@ -72,13 +72,16 @@ class SideButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false});
+  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false, this.center = false});
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
 
   /// At the right edge of the page, so the words line up with it.
   final bool end;
+
+  /// Alone in the middle, under the main button.
+  final bool center;
 
   @override
   Widget build(BuildContext context) {
@@ -89,12 +92,16 @@ class TextAction extends StatelessWidget {
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(),
-        alignment: end ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: center
+            ? Alignment.center
+            : end
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
         foregroundColor: danger ? c.hotText : c.ink,
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
-      child: Text(label),
+      child: Text(label, textAlign: center ? TextAlign.center : null),
     );
   }
 }
@@ -370,6 +377,62 @@ class SlantSwitch extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
         alignment: value ? Alignment.centerRight : Alignment.centerLeft,
         child: block(value ? c.bg : c.dim, 24, 24),
+      ),
+    );
+  }
+}
+
+/// Words side by side to narrow a list by, the chosen one underlined. Scrolls sideways.
+class FilterRow<T> extends StatelessWidget {
+  const FilterRow(this.options, this.chosen, this.onChoose, {super.key});
+  final Map<T, String> options;
+  final T chosen;
+  final ValueChanged<T> onChoose;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Row(children: [for (final o in options.entries) _option(context, o)]),
+  );
+
+  Widget _option(BuildContext context, MapEntry<T, String> option) {
+    final c = context.colors;
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    final selected = option.key == chosen;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: () => onChoose(option.key),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          // As wide as its words, so the underline is too.
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                Text(
+                  option.value,
+                  textAlign: TextAlign.center,
+                  style: selected ? style.copyWith(fontWeight: FontWeight.w700) : style.copyWith(color: c.dim),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  height: 4,
+                  decoration: ShapeDecoration(
+                    color: selected ? c.hot : Colors.transparent,
+                    shape: const SlantBorder(radius: 0, lean: 0.56),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

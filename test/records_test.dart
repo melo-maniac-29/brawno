@@ -1,0 +1,92 @@
+import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/you/past_workout_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'live_support.dart';
+import 'progress_data.dart';
+import 'support.dart';
+
+void main() {
+  useLiveModel();
+
+  /// A first workout at 20 kg, then one running with a heavier first set.
+  Future<void> heavier(WidgetTester tester, {int rest = 90, double textScale = 1}) async {
+    await tester.runAsync(() async {
+      await lifted(DateTime(2026, 12, 1));
+      clock = DateTime(2026, 12, 29).millisecondsSinceEpoch;
+      await live.start(null);
+      await live.addExercises([bench]);
+      await live.addSet(live.workout!.exercises.single.id);
+      await store.changeRest(deltaS: 0, nowMs: clock);
+      final set = live.benchSets.first;
+      await live.setValues(set.id, (_) => const Values(weightGrams: 25000, reps: 10));
+    });
+    await tester.show(const LivePage(), textScale: textScale);
+    if (textScale > 1) tester.view.physicalSize = const Size(320, 700);
+    await tester.pump();
+    await tester.pump(Settle.time);
+  }
+
+  Future<void> act(WidgetTester tester, Future<Object?> Function() change) async {
+    await tester.runAsync(change);
+    await tester.answer();
+  }
+
+  testWidgets('a new record shows on the set and while resting, and goes when the set is undone', (tester) async {
+    final handle = tester.ensureSemantics();
+    await heavier(tester);
+    expect(find.textContaining('yet'), findsNothing);
+    await act(tester, () => live.complete(live.benchSets.first.id));
+    // Under the set and in the rest dock.
+    expect(find.text('Heaviest yet, 25 kg'), findsNWidgets(2));
+    // Said once, by a region that speaks up when it appears.
+    final spoken = find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true);
+    expect(find.descendant(of: spoken, matching: find.text('Heaviest yet, 25 kg')), findsOneWidget);
+    await act(tester, live.skipRest);
+    expect(find.text('Heaviest yet, 25 kg'), findsOneWidget);
+    await act(tester, () => live.undo(live.benchSets.first.id));
+    expect(find.textContaining('yet'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('the finish and the past workout list it, and 200% text fits', (tester) async {
+    await heavier(tester, textScale: 2);
+    await act(tester, () => live.complete(live.benchSets.first.id));
+    expect(tester.takeException(), isNull);
+    await act(tester, live.skipRest);
+    await tester.tap(find.text('Finish'));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final id = await tester.runAsync(() async {
+      await live.finish(name: 'Upper', notes: '', endedMs: clock + 1000, updateRoutine: false);
+      return (await store.workouts(limit: 1)).single.id;
+    });
+    await tester.show(PastWorkoutPage(id: id!), textScale: 2);
+    expect(find.byType(NewRecords), findsOneWidget);
+    expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('several exercises with records are listed, each with its most telling one', (tester) async {
+    final workout = await tester.runAsync(() async {
+      await lifted(DateTime(2026, 12, 1));
+      await lifted(DateTime(2026, 12, 2), exercise: pulldown);
+      await lifted(DateTime(2026, 12, 3), grams: 25000, reps: 8);
+      final id = await lifted(DateTime(2026, 12, 4), exercise: pulldown, reps: 12);
+      final running = await store.workout(id: id);
+      final both = await lifted(DateTime(2026, 12, 5), grams: 30000);
+      return (running, await store.workout(id: both));
+    });
+    expect(newRecords(workout!.$1).single.record, startsWith('Best one rep max yet'));
+    expect(newRecords(workout.$2).single.record, 'Heaviest yet, 30 kg');
+  });
+}

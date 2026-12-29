@@ -145,7 +145,7 @@ class _LivePageState extends State<LivePage> {
                 ),
                 // With very large text the dock may scroll rather than push the page off the screen.
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: size.maxHeight * 0.75),
+                  constraints: BoxConstraints(maxHeight: size.maxHeight * 0.7),
                   child: SingleChildScrollView(reverse: true, child: _dock(current)),
                 ),
               ],

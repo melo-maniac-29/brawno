@@ -2,8 +2,10 @@ import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/library_tab.dart';
+import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -68,7 +70,24 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  var _tab = 0;
+  @override
+  void initState() {
+    super.initState();
+    homeTab.value = 0;
+    // A plan another app sends, whether it started this one or found it running.
+    onFileReceived(_receive);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
+  }
+
+  @override
+  void dispose() {
+    onFileReceived(null);
+    super.dispose();
+  }
+
+  void _receive() {
+    if (mounted) openReceivedPlan(context);
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -79,20 +98,26 @@ class _ShellState extends State<Shell> {
   Widget _tabbed(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
-      child: IndexedStack(
-        index: _tab,
-        sizing: StackFit.expand,
-        children: [
-          // Nothing on a hidden tab should keep moving.
-          for (final (i, page) in _pages.indexed) TickerMode(enabled: i == _tab, child: page),
-        ],
+      child: ValueListenableBuilder(
+        valueListenable: homeTab,
+        builder: (context, tab, _) => IndexedStack(
+          index: tab,
+          sizing: StackFit.expand,
+          children: [
+            // Nothing on a hidden tab should keep moving.
+            for (final (i, page) in _pages.indexed) TickerMode(enabled: i == tab, child: page),
+          ],
+        ),
       ),
     ),
     bottomNavigationBar: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const RunningBar(),
-        TabNav(current: _tab, onSelect: (tab) => setState(() => _tab = tab)),
+        ValueListenableBuilder(
+          valueListenable: homeTab,
+          builder: (context, tab, _) => TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
+        ),
       ],
     ),
   );

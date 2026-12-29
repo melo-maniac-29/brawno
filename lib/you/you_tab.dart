@@ -1,3 +1,4 @@
+import 'package:fit_app/progress/you_sections.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
@@ -107,6 +108,7 @@ class _YouTabState extends State<YouTab> {
                   if (loaded != null) _summary(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now),
                   const SizedBox(height: 16),
                   _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
+                  YouLifts(key: const ValueKey('lifts'), now: widget.now),
                   if (loaded != null && loaded.recent.isEmpty) ...[
                     const SizedBox(height: 24),
                     const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
@@ -129,6 +131,7 @@ class _YouTabState extends State<YouTab> {
                       ),
                     Ruled(child: TextAction('All workouts', () => _open(WorkoutsPage(now: widget.now)))),
                   ],
+                  YouWeek(key: const ValueKey('week'), now: widget.now),
                 ],
               ),
             ),

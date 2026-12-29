@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
@@ -116,6 +118,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         child: Text('${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}', style: dim),
       ),
+      NewRecords(workout),
       ExerciseLine(ids.take(6).toList()),
       if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
       for (final e in workout.exercises)
@@ -125,7 +128,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
           child: Row(
             spacing: 16,
             children: [
-              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e.exercise))),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

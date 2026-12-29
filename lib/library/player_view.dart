@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:fit_app/library/view_fit.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -65,13 +66,13 @@ class _PlayerViewState extends State<PlayerView> {
   Future<void> _fit() async {
     final size = context.size;
     if (size == null || size.isEmpty) return;
-    final fit = viewFit(
-      Directory(widget.folder),
-      widget.exercise,
-      female: widget.female,
-      ratio: size.height / size.width,
-    );
-    if (fit != null) await _send('fit', {'x': fit.x, 'y': fit.y, 'z': fit.z, 'zoom': fit.zoom});
+    final folder = widget.folder, exercise = widget.exercise, female = widget.female;
+    final ratio = size.height / size.width;
+    // Megabytes to read and measure: not where the screen is drawn.
+    final fit = await Isolate.run(() => viewFit(Directory(folder), exercise, female: female, ratio: ratio));
+    if (fit != null && mounted && exercise == widget.exercise) {
+      await _send('fit', {'x': fit.x, 'y': fit.y, 'z': fit.z, 'zoom': fit.zoom});
+    }
   }
 
   @override

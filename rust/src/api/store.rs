@@ -186,8 +186,71 @@ pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }
 
-pub fn exercise_history(exercise_id: String, limit: i64) -> Result<Vec<ExerciseSession>> {
-    with(|s| s.exercise_history(&exercise_id, limit))
+/// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
+pub fn exercise_history(
+    exercise_id: String,
+    before_ms: Option<i64>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<Vec<ExerciseSession>> {
+    with(|s| s.exercise_history(&exercise_id, before_ms.zip(before_id), limit))
+}
+
+/// The best of each kind of record this exercise has.
+pub fn exercise_records(id: String) -> Result<Vec<ExerciseRecord>> {
+    with(|s| s.exercise_records(&id))
+}
+
+/// One point for each workout with this exercise since `from_ms`, oldest first.
+pub fn exercise_progress(id: String, from_ms: i64) -> Result<Vec<ProgressPoint>> {
+    with(|s| s.exercise_progress(&id, from_ms))
+}
+
+/// The exercises done in most workouts since `from_ms`.
+pub fn most_done(from_ms: i64, limit: i64) -> Result<Vec<DoneExercise>> {
+    with(|s| s.most_done(from_ms, limit))
+}
+
+/// Done sets without warm-ups for each main muscle, in workouts started in `[from_ms, to_ms)`.
+pub fn muscle_sets(from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
+    with(|s| s.muscle_sets(from_ms, to_ms))
+}
+
+pub fn add_body_weight(grams: i64, at_ms: i64) -> Result<i64> {
+    with(|s| s.add_body_weight(grams, at_ms))
+}
+
+pub fn change_body_weight(weight: BodyWeight) -> Result<()> {
+    with(|s| s.change_body_weight(weight))
+}
+
+pub fn delete_body_weight(id: i64) -> Result<()> {
+    with(|s| s.delete_body_weight(id))
+}
+
+/// Those measured in `[from_ms, to_ms)`, oldest first.
+pub fn body_weights(from_ms: i64, to_ms: i64) -> Result<Vec<BodyWeight>> {
+    with(|s| s.body_weights(from_ms, to_ms))
+}
+
+/// Everything the person has, as the text of a backup file (docs/backup-format.md).
+pub fn write_backup(now_ms: i64) -> Result<String> {
+    with(|s| s.write_backup(now_ms))
+}
+
+/// Checks a backup file and says what it holds. Nothing changes.
+pub fn look_at_backup(json: String) -> Result<BackupSummary> {
+    with(|s| s.look_at_backup(&json))
+}
+
+/// Replaces everything with what the backup holds, or changes nothing.
+pub fn restore_backup(json: String) -> Result<()> {
+    with(|s| s.restore_backup(&json))
+}
+
+/// One row for each done set, for spreadsheets.
+pub fn write_csv() -> Result<String> {
+    with(|s| s.write_csv())
 }
 
 pub fn settings() -> Result<Settings> {
@@ -213,12 +276,12 @@ pub fn read_plan(json: String) -> Result<Plan> {
     with(|s| s.read_plan(&json))
 }
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
 /// The text of a plan file with these routines, without their weights.
 pub fn write_plan(plan: Plan) -> Result<String> {
     with(|s| s.write_plan(plan))
 }
 
+/// Adds the routines of a plan after the ones already there: all of them or none.
 pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
     with(|s| s.save_plan(routines))
 }
