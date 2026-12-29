@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/first/ready_plans.dart';
 import 'package:fit_app/main.dart';
+import 'package:fit_app/plans/plan_page.dart';
+import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
@@ -51,6 +51,7 @@ extension on WidgetTester {
 
   /// Opens a routine of the plan and goes to the bottom of it, where it can be left out.
   Future<void> openRoutine(String name) async {
+    await seeRoutine(name);
     await hit(find.text(name));
     // The buttons are there before the routine has loaded.
     await until(find.widgetWithText(TextField, name));
@@ -60,12 +61,30 @@ extension on WidgetTester {
 
   Future<void> toSetup() => hit(find.text('Start training'));
 
-  Future<void> toPlan() async {
-    await toSetup();
-    await hit(find.text('Show my plan'));
+  /// From the questions to the list of plans that fit them.
+  Future<void> toChoices() async {
+    await hit(find.text('Show plans'));
+    await until(find.byType(PlanRow));
+  }
+
+  Future<void> openPlan(String title) async {
+    await scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).last);
+    await hit(find.text(title));
     await until(find.text('Use this plan'));
   }
+
+  /// The first plan offered for the gym, three days.
+  Future<void> toPlan() async {
+    await toSetup();
+    await toChoices();
+    await openPlan('Full body');
+  }
+
+  /// The routine names on the plan's page, scrolling to each.
+  Future<void> seeRoutine(String name) => scrollUntilVisible(find.text(name), 200, scrollable: _planList);
 }
+
+Finder get _planList => find.descendant(of: find.byType(PlanPage), matching: find.byType(Scrollable)).first;
 
 MainButton _button(WidgetTester tester, String label) => tester.widget(find.widgetWithText(MainButton, label));
 
@@ -117,8 +136,8 @@ void main() {
   testWidgets('using the plan saves it once and lands on the Workout tab with the first routine next', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    for (final name in ['Full body A', 'Full body B']) {
-      expect(find.text(name), findsOneWidget);
+    for (final name in ['Full body A', 'Full body B', 'Full body C']) {
+      await tester.seeRoutine(name);
     }
     expect(await tester.names(), isEmpty);
 
@@ -138,10 +157,10 @@ void main() {
     await tester.tap(find.text('Start training'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Show my plan'), warnIfMissed: false);
+    await tester.tap(find.text('Show plans'), warnIfMissed: false);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Where do you train?'), findsOneWidget);
-    expect(find.text('Use this plan'), findsNothing);
+    expect(find.text('Make my own'), findsNothing);
   });
 
   testWidgets('routines are changed or left out before anything is saved, and going Back keeps that', (tester) async {
@@ -149,27 +168,30 @@ void main() {
     await tester.toSetup();
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.bySemanticsLabel('2 days a week'));
-    await tester.hit(find.text('Show my plan'));
-    await tester.until(find.text('Full body A'));
+    await tester.toChoices();
+    await tester.openPlan('Full body');
 
+    await tester.seeRoutine('Full body A');
     await tester.hit(find.text('Full body A'));
     await tester.until(find.widgetWithText(TextField, 'Full body A'));
     await tester.enterText(find.widgetWithText(TextField, 'Full body A'), 'Morning');
     await tester.hit(find.text('Done'));
-    expect(find.text('Morning'), findsOneWidget);
+    await tester.seeRoutine('Morning');
 
     await tester.openRoutine('Full body B');
     await tester.hit(find.text('Leave out this routine'));
     expect(find.text('Left out. Tap to put it back.'), findsOneWidget);
     expect(await tester.names(), isEmpty);
 
+    await tester.systemBack(); // to the list of plans
     await tester.systemBack(); // to the questions
     expect(tester.widget<Text>(find.text('No equipment')).style!.fontWeight, FontWeight.w700);
     await tester.systemBack(); // to the welcome
     await tester.toSetup();
-    await tester.hit(find.text('Show my plan'));
-    await tester.until(find.text('Morning'));
-    expect(find.text('Left out. Tap to put it back.'), findsOneWidget);
+    await tester.toChoices();
+    await tester.openPlan('Full body');
+    await tester.seeRoutine('Morning');
+    await tester.seeRoutine('Left out. Tap to put it back.');
 
     await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
@@ -180,11 +202,19 @@ void main() {
     await tester.openApp();
     await tester.toSetup();
     await tester.hit(find.bySemanticsLabel('1 day a week'));
-    await tester.hit(find.text('Show my plan'));
-    await tester.until(find.text('Full body A'));
-    expect(find.text('day a week. Change it any time.'), findsOneWidget);
+    await tester.toChoices();
+    expect(find.text('day a week at the gym. Pick a plan.'), findsOneWidget);
+    await tester.openPlan('Full body');
 
-    await tester.openRoutine('Full body A');
+    // The plan and its only routine have the same name; the row that changes it is the one below.
+    await tester.hit(find.text('Full body').last);
+    await tester.until(find.widgetWithText(TextField, 'Full body'));
+    await tester.scrollUntilVisible(
+      find.text('Leave out this routine'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(seconds: 1));
     await tester.hit(find.text('Leave out this routine'));
     expect(_button(tester, 'Use this plan').onPressed, isNull);
     await tester.hit(find.text('Left out. Tap to put it back.'));
@@ -194,6 +224,7 @@ void main() {
   testWidgets('a changed routine without a name is not accepted', (tester) async {
     await tester.openApp();
     await tester.toPlan();
+    await tester.seeRoutine('Full body A');
     await tester.hit(find.text('Full body A'));
     await tester.until(find.widgetWithText(TextField, 'Full body A'));
     await tester.enterText(find.widgetWithText(TextField, 'Full body A'), ' ');
@@ -291,12 +322,12 @@ void main() {
     await tester.hit(find.text('New routine'));
     expect(find.text('Own routine'), findsOneWidget);
     await tester.hit(find.text('Ready plan'));
-    await tester.until(find.text('Show my plan'));
+    await tester.until(find.text('Show plans'));
     for (final hidden in ['Just start', 'I have my own routine', 'Use lb']) {
       expect(find.text(hidden), findsNothing);
     }
-    await tester.hit(find.text('Show my plan'));
-    await tester.until(find.text('Use this plan'));
+    await tester.toChoices();
+    await tester.openPlan('Full body');
     await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), ['Mine', 'Full body A', 'Full body B', 'Full body C']);
@@ -307,16 +338,25 @@ void main() {
     expect(find.byType(RoutineEditor), findsOneWidget);
   });
 
-  testWidgets('every place and number of days has a ready plan', (tester) async {
-    final choices = SetupChoices();
-    for (final place in core.Place.values) {
-      for (var days = 1; days <= 6; days++) {
-        choices
-          ..place = place
-          ..days = days;
-        expect(await tester.ask(choices.plan), isNotEmpty, reason: '$place $days');
-      }
-    }
+  testWidgets('the plans that fit are a choice, with my own beside them', (tester) async {
+    await tester.openApp();
+    await tester.toSetup();
+    await tester.toChoices();
+    expect(find.text('Full body'), findsOneWidget);
+    expect(find.text('3 days a week, about 40 min'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Push, pull and legs'), 200, scrollable: find.byType(Scrollable).first);
+    expect(await tester.names(), isEmpty);
+
+    // Picking a plan is the main thing here.
+    expect(find.widgetWithText(TextAction, 'Make my own'), findsOneWidget);
+    expect(find.byType(MainButton), findsNothing);
+
+    await tester.hit(find.text('Make my own'));
+    await tester.until(find.text('Save'));
+    await tester.enterText(find.byType(TextField), 'Mine');
+    await tester.hit(find.text('Save'));
+    await tester.until(find.byType(TabNav));
+    expect(await tester.names(), ['Mine']);
   });
 
   testWidgets('with less motion the welcome shows a still picture', (tester) async {
@@ -335,8 +375,9 @@ void main() {
       await tester.pump();
       await tester.toSetup();
       expect(tester.takeException(), isNull);
-      await tester.hit(find.text('Show my plan'));
-      await tester.until(find.text('Use this plan'));
+      await tester.toChoices();
+      expect(tester.takeException(), isNull);
+      await tester.openPlan('Full body');
       expect(tester.takeException(), isNull);
       await tester.hit(find.text('Use this plan'));
       await tester.until(find.byType(TabNav));

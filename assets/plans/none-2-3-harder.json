@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "title": "Harder moves",
+  "about": "Harder moves with fewer reps. Stop each set while the form is still good.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 2,
+  "routines": [
+    {
+      "name": "Harder full body A",
+      "exercises": [
+        { "id": "cossack-squat", "sets": [ { "count": 4, "reps": [5, 8], "rest": 120 } ] },
+        { "id": "archer-push-up", "sets": [ { "count": 4, "reps": [3, 6], "rest": 120 } ] },
+        { "id": "single-leg-glute-bridge", "sets": [ { "count": 4, "reps": [6, 10], "rest": 90 } ] },
+        { "id": "hollow-body-hold", "sets": [ { "count": 3, "seconds": 20, "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Harder full body B",
+      "exercises": [
+        { "id": "single-legged-romanian-deadlifts", "sets": [ { "count": 4, "reps": [6, 8], "rest": 90 } ] },
+        { "id": "pike-push-up", "sets": [ { "count": 4, "reps": [4, 8], "rest": 120 } ] },
+        { "id": "supermans", "sets": [ { "count": 4, "reps": [8, 10], "rest": 60 } ] },
+        { "id": "elbow-side-plank", "sets": [ { "count": 3, "seconds": 20, "rest": 60 } ] }
+      ]
+    }
+  ]
+}

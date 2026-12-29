@@ -1,4 +1,3 @@
-import 'package:fit_app/first/ready_plans.dart';
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/ui/shapes.dart';

@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "title": "Short sessions",
+  "about": "Two sets of each exercise and short rests.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 2,
+  "routines": [
+    {
+      "name": "Short workout A",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "push-up", "sets": [ { "count": 2, "reps": [5, 15], "rest": 60 } ] },
+        { "id": "supermans", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short workout B",
+      "exercises": [
+        { "id": "bodyweight-reverse-lunge", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "bodyweight-knee-push-ups", "sets": [ { "count": 2, "reps": [6, 15], "rest": 60 } ] },
+        { "id": "glute-bridge", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "bird-dog", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

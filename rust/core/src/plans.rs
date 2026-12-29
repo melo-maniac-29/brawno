@@ -1,9 +1,10 @@
 //! Plans in the app: reading a file into routines, saving them, and writing routines to a file.
 use std::collections::{BTreeMap, HashMap};
 
-use anyhow::Context;
+use anyhow::{ensure, Context};
 use fit_plan as file;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{de::IgnoredAny, Deserialize};
 
 use crate::{
     catalog, routines, settings, Kind, NewExercise, Place, Plan, PlannedSet, Result, Routine,
@@ -27,6 +28,11 @@ impl Store {
     /// Checks a plan file and shows what it holds. Its routines are not saved. Exercises the author
     /// made are kept hidden, so they can be looked at; saving a routine with one makes it visible.
     pub fn read_plan(&mut self, json: &str) -> Result<Plan> {
+        // Asked first: most backups are larger than a plan may be.
+        ensure!(
+            !is_backup(json),
+            "This is a backup, not a plan. Restore it from Settings."
+        );
         let plan = file::read(json, shipped(&self.db))?;
         let tx = self.db.transaction()?;
         let mut ids = HashMap::new();
@@ -174,6 +180,18 @@ impl Store {
         };
         file::write(plan, shipped(&self.db))
     }
+}
+
+/// Whether the text is a backup file (docs/backup-format.md), which is easily picked by mistake.
+fn is_backup(json: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Top {
+        made_ms: Option<IgnoredAny>,
+        workouts: Option<IgnoredAny>,
+    }
+    json.trim_start().starts_with('{')
+        && serde_json::from_str::<Top>(json)
+            .is_ok_and(|top| top.made_ms.is_some() && top.workouts.is_some())
 }
 
 fn planned(same: &file::Sets) -> impl Iterator<Item = PlannedSet> {

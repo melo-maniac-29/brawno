@@ -42,7 +42,7 @@ class OtherExercise extends StatelessWidget {
       child: Row(
         spacing: 16,
         children: [
-          SizedBox(width: 80, height: 80, child: ExerciseImage(row.exercise.id)),
+          SizedBox(width: 80, height: 80, child: ExerciseImage(pictureId(row.exercise))),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,

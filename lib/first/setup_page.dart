@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/first/plan_page.dart';
-import 'package:fit_app/first/ready_plans.dart';
+import 'package:fit_app/plans/choose_page.dart';
+import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -14,7 +14,16 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Where and how often, which picks a ready plan.
+/// What was chosen, kept while going back and forth between the steps.
+class SetupChoices {
+  Place place = Place.gym;
+  var days = 3;
+
+  /// The routines of each plan looked at, with the changes made to them.
+  final drafts = <String, List<Draft>>{};
+}
+
+/// Where and how often, which picks the plans to choose from.
 class SetupPage extends StatefulWidget {
   const SetupPage(this.choices, {super.key, this.first = false});
   final SetupChoices choices;
@@ -32,13 +41,19 @@ class _SetupPageState extends State<SetupPage> {
   /// A second tap, before the next page has covered this one.
   bool get _covered => !ModalRoute.of(context)!.isCurrent;
 
-  void _showPlan() {
+  void _showPlans() {
     if (_covered) return;
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PlanPage(_choices)));
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ChoosePage(place: _choices.place, days: _choices.days, drafts: _choices.drafts, onOwn: _ownRoutine),
+      ),
+    );
   }
 
   Future<void> _ownRoutine() async {
-    if (_covered) return;
+    // It is asked for here or on the list of plans, whichever is on top.
     final navigator = Navigator.of(context);
     final saved = await navigator.push<Edited>(MaterialPageRoute(builder: (_) => const RoutineEditor()));
     if (saved != null) await goHome(navigator);
@@ -70,8 +85,9 @@ class _SetupPageState extends State<SetupPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  MainButton('Show my plan', _showPlan),
-                  if (widget.first) Center(child: TextAction('I have my own routine', _ownRoutine)),
+                  MainButton('Show plans', _showPlans),
+                  if (widget.first)
+                    Center(child: TextAction('I have my own routine', () => _covered ? null : _ownRoutine())),
                 ],
               ),
             ),

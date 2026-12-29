@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/progress/records.dart';
@@ -126,7 +127,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
           child: Row(
             spacing: 16,
             children: [
-              SizedBox(width: 64, height: 56, child: ExerciseImage(e.exercise.id)),
+              SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e.exercise))),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
