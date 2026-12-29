@@ -15,6 +15,13 @@ fn syncing_twice_does_not_duplicate() {
     let mut s = store();
     s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
     assert_eq!(s.exercises("", None).unwrap().len(), 6);
+    s.sync_catalog(
+        &CATALOG.replace("[\"Barbell\"]", "[\"Dumbbells\"]"),
+        KINDS,
+        COMMON,
+    )
+    .unwrap();
+    assert_eq!(s.exercise("squat").unwrap().equipment, ["Dumbbells"]);
 }
 
 #[test]

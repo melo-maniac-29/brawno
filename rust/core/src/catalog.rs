@@ -14,11 +14,13 @@ use crate::{routines, Exercise, Kind, Mistake, MuscleShare, NewExercise, Result,
 struct CatalogEntry {
     id: String,
     name: String,
+    #[serde(default)]
+    equipment: Vec<String>,
     muscles: Vec<MuscleShare>,
     mistakes: Vec<Mistake>,
 }
 
-const COLUMNS: &str = "id, name, kind, muscles, mistakes, clip_id, custom";
+const COLUMNS: &str = "id, name, kind, muscles, mistakes, clip_id, custom, equipment";
 
 /// The filter group a muscle is listed under. Neck has none.
 fn group_of(muscle: &str) -> Option<&'static str> {
@@ -47,7 +49,16 @@ fn main_group(muscles: &[MuscleShare]) -> Option<&'static str> {
     main_muscle(muscles).and_then(group_of)
 }
 
-type RawExercise = (String, String, String, String, String, Option<String>, bool);
+type RawExercise = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    bool,
+    String,
+);
 
 fn raw(r: &Row) -> rusqlite::Result<RawExercise> {
     Ok((
@@ -58,14 +69,18 @@ fn raw(r: &Row) -> rusqlite::Result<RawExercise> {
         r.get(4)?,
         r.get(5)?,
         r.get(6)?,
+        r.get(7)?,
     ))
 }
 
-fn parse((id, name, kind, muscles, mistakes, clip_id, custom): RawExercise) -> Result<Exercise> {
+fn parse(
+    (id, name, kind, muscles, mistakes, clip_id, custom, equipment): RawExercise,
+) -> Result<Exercise> {
     Ok(Exercise {
         id,
         name,
         kind: from_json(&kind)?,
+        equipment: from_json(&equipment)?,
         muscles: from_json(&muscles)?,
         mistakes: from_json(&mistakes)?,
         clip_id,
@@ -155,10 +170,10 @@ impl Store {
             }
             let kind = kinds.remove(&e.id).unwrap_or(Kind::WeightReps);
             tx.execute(
-                "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7, 0)
+                "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom, equipment)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7, 0, ?8)
                  ON CONFLICT (id) DO UPDATE SET name = ?2, kind = ?3, muscle_group = ?4,
-                     muscles = ?5, mistakes = ?6, clip_id = ?1, common = ?7",
+                     muscles = ?5, mistakes = ?6, clip_id = ?1, common = ?7, equipment = ?8",
                 params![
                     e.id,
                     e.name,
@@ -167,6 +182,7 @@ impl Store {
                     to_json(&e.muscles)?,
                     to_json(&e.mistakes)?,
                     place.map(|p| p as i64),
+                    to_json(&e.equipment)?,
                 ],
             )?;
         }
@@ -192,7 +208,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         let mut statement = self.db.prepare(&sql)?;
         let mut found = Vec::new();
-        for row in statement.query_map([group], |r| Ok((raw(r)?, r.get::<_, i64>(7)?)))? {
+        for row in statement.query_map([group], |r| Ok((raw(r)?, r.get::<_, i64>(8)?)))? {
             let (row, common) = row?;
             let name = row.1.to_lowercase();
             if words.iter().all(|w| name.contains(w)) {
@@ -202,6 +218,21 @@ impl Store {
         }
         found.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(found.into_iter().map(|(_, exercise)| exercise).collect())
+    }
+
+    /// Visible exercises by latest finished workout, breaking ties by exercise id.
+    pub fn recent_exercise_ids(&self, limit: u32) -> Result<Vec<String>> {
+        let mut query = self.db.prepare(
+            "SELECT e.exercise_id FROM workout_exercises e
+             JOIN workouts w ON w.id = e.workout_id
+             JOIN exercises x ON x.id = e.exercise_id
+             WHERE w.ended_ms IS NOT NULL AND x.hidden = 0
+               AND EXISTS (SELECT 1 FROM workout_sets s
+                           WHERE s.workout_exercise_id = e.id AND s.done_at_ms IS NOT NULL)
+             GROUP BY e.exercise_id ORDER BY max(w.ended_ms) DESC, e.exercise_id LIMIT ?1",
+        )?;
+        let rows = query.query_map([limit], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn exercise(&self, id: &str) -> Result<Exercise> {

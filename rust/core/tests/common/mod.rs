@@ -5,7 +5,7 @@ pub const CATALOG: &str = r#"[
  {"id":"press","name":"Dumbbell Bench Press","muscles":[{"name":"Chest","share":1.0},{"name":"Triceps","share":0.5}],"mistakes":[{"id":"elbows","label":"Elbows flare out","region":"elbows"}]},
  {"id":"machine","name":"Machine Chest Press","muscles":[{"name":"Chest","share":1.0}],"mistakes":[]},
  {"id":"row","name":"Seated Cable Row","muscles":[{"name":"Biceps","share":0.4},{"name":"Upper Back","share":1.0}],"mistakes":[]},
- {"id":"squat","name":"Barbell Squat","muscles":[{"name":"Quads","share":1.0}],"mistakes":[]},
+ {"id":"squat","name":"Barbell Squat","equipment":["Barbell"],"muscles":[{"name":"Quads","share":1.0}],"mistakes":[]},
  {"id":"plank","name":"Plank","muscles":[{"name":"Core","share":1.0}],"mistakes":[]},
  {"id":"dip","name":"Weighted Dip","muscles":[{"name":"Chest","share":1.0}],"mistakes":[]}]"#;
 pub const KINDS: &str = r#"{"plank":"Duration","dip":"BodyweightAdded"}"#;

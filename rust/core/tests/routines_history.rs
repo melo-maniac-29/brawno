@@ -2,6 +2,18 @@ mod common;
 use common::*;
 use fit_core::*;
 
+#[test]
+fn recent_limits_unique_exercises_and_breaks_finish_time_ties_by_id() {
+    let mut s = store();
+    assert!(s.recent_exercise_ids(3).unwrap().is_empty());
+    let id = upper(&mut s);
+    s.start_workout(Some(id), 1).unwrap();
+    finish_all(&mut s, 10);
+    assert_eq!(s.recent_exercise_ids(3).unwrap(), ["press", "row"]);
+    assert_eq!(s.recent_exercise_ids(1).unwrap(), ["press"]);
+    assert!(s.recent_exercise_ids(0).unwrap().is_empty());
+}
+
 fn shape(w: &[RoutineExercise]) -> Vec<(String, usize)> {
     w.iter()
         .map(|e| (e.exercise_id.clone(), e.sets.len()))

@@ -33,6 +33,10 @@ pub fn exercises(search: String, group: Option<String>) -> Result<Vec<Exercise>>
     with(|s| s.exercises(&search, group.as_deref()))
 }
 
+pub fn recent_exercise_ids(limit: u32) -> Result<Vec<String>> {
+    with(|s| s.recent_exercise_ids(limit))
+}
+
 pub fn exercise(id: String) -> Result<Exercise> {
     with(|s| s.exercise(&id))
 }

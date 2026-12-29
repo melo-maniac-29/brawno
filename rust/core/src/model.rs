@@ -34,6 +34,8 @@ pub struct Mistake {
 pub struct Exercise {
     pub id: String,
     pub name: String,
+    /// Filter labels. Empty means unknown; "No equipment" is explicit.
+    pub equipment: Vec<String>,
     pub kind: Kind,
     pub muscles: Vec<MuscleShare>,
     pub mistakes: Vec<Mistake>,

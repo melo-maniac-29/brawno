@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:fit_app/src/rust/api/store.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store show recentExerciseIds;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,43 @@ import 'support.dart';
 
 void main() {
   useRealStore();
+
+  test('equipment describes shipped exercises and stays unknown for custom ones', () async {
+    final all = await exercises(search: '');
+    expect(all.map((e) => e.id).toSet(), hasLength(680));
+    for (final e in all) {
+      expect(e.equipment, isNotEmpty, reason: e.id);
+      expect(e.equipment.toSet(), hasLength(e.equipment.length), reason: e.id);
+      if (e.equipment.contains('No equipment')) expect(e.equipment, hasLength(1), reason: e.id);
+    }
+    expect((await exercise(id: 'dumbbell-bench-press')).equipment, ['Dumbbells', 'Bench']);
+    expect((await exercise(id: 'push-up')).equipment, ['No equipment']);
+    expect((await exercise(id: 'shadow-boxing')).equipment, ['No equipment']);
+    expect((await exercise(id: 'machine-chest-press')).equipment, ['Machine']);
+    expect((await exercise(id: 'dumbbell-leg-curl')).equipment, ['Dumbbells', 'Bench']);
+    expect((await exercise(id: 'machine-seated-cable-row')).equipment, ['Cable']);
+    expect((await exercise(id: 'lat-pulldown')).equipment, ['Machine']);
+    expect((await exercise(id: 'band-assisted-pull-up')).equipment, containsAll(['Bands', 'Pull-up bar']));
+    final own = await createExercise(
+      new_: const NewExercise(name: 'My press', kind: Kind.weightReps, muscle: 'Chest', clipId: 'dumbbell-bench-press'),
+    );
+    expect(own.equipment, isEmpty);
+  });
+
+  test('recent includes finished exercises once', () async {
+    const older = 'barbell-squat', newer = 'dumbbell-bench-press';
+    var time = 1000;
+    for (final id in [older, newer, newer, 'barbell-deadlift']) {
+      await startWorkout(nowMs: time++);
+      final set = (await addExercises(exerciseIds: [id])).exercises.single.sets.first;
+      await setValues(setId: set.id, values: const Values(weightGrams: 20000, reps: 5));
+      await completeSet(setId: set.id, nowMs: time++);
+      if (id != 'barbell-deadlift') {
+        await finishWorkout(name: 'Lift', notes: '', endedMs: time++, updateRoutine: false);
+      }
+    }
+    expect(await store.recentExerciseIds(limit: 3), [newer, older]);
+  });
 
   test('the shipped exercises load, and loading again adds nothing', () async {
     expect(await exercises(search: ''), hasLength(680));

@@ -27,6 +27,9 @@ Future<void> syncCatalog({
 Future<List<Exercise>> exercises({required String search, String? group}) =>
     RustLib.instance.api.crateApiStoreExercises(search: search, group: group);
 
+Future<List<String>> recentExerciseIds({required int limit}) =>
+    RustLib.instance.api.crateApiStoreRecentExerciseIds(limit: limit);
+
 Future<Exercise> exercise({required String id}) =>
     RustLib.instance.api.crateApiStoreExercise(id: id);
 

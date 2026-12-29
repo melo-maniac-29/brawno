@@ -84,6 +84,7 @@ CREATE TABLE body_weights (
 );
 CREATE INDEX body_weights_by_time ON body_weights (at_ms);
 ",
+    "ALTER TABLE exercises ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]';",
 ];
 
 pub struct Store {
@@ -137,6 +138,24 @@ pub(crate) fn from_json<T: DeserializeOwned>(text: &str) -> Result<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_2_keeps_custom_exercises_with_unknown_equipment() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("data.db");
+        let path = path.to_str().unwrap();
+        let mut db = Connection::open(path).unwrap();
+        migrate(&mut db, &MIGRATIONS[..2]).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO exercises (id, name, kind, muscles, mistakes, custom)
+               VALUES ('custom:1', 'My lift', '"WeightReps"', '[]', '[]', 1);"#,
+        )
+        .unwrap();
+        drop(db);
+        let old = Store::open(path).unwrap().exercise("custom:1").unwrap();
+        assert_eq!(old.name, "My lift");
+        assert!(old.equipment.is_empty());
+    }
 
     #[test]
     fn a_version_1_file_with_data_is_upgraded_and_keeps_it() {

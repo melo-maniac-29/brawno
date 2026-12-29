@@ -98,6 +98,9 @@ class DoneExercise {
 class Exercise {
   final String id;
   final String name;
+
+  /// Filter labels. Empty means unknown; "No equipment" is explicit.
+  final List<String> equipment;
   final Kind kind;
   final List<MuscleShare> muscles;
   final List<Mistake> mistakes;
@@ -107,6 +110,7 @@ class Exercise {
   const Exercise({
     required this.id,
     required this.name,
+    required this.equipment,
     required this.kind,
     required this.muscles,
     required this.mistakes,
@@ -118,6 +122,7 @@ class Exercise {
   int get hashCode =>
       id.hashCode ^
       name.hashCode ^
+      equipment.hashCode ^
       kind.hashCode ^
       muscles.hashCode ^
       mistakes.hashCode ^
@@ -131,6 +136,7 @@ class Exercise {
           runtimeType == other.runtimeType &&
           id == other.id &&
           name == other.name &&
+          equipment == other.equipment &&
           kind == other.kind &&
           muscles == other.muscles &&
           mistakes == other.mistakes &&
