@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/running_bar.dart';
@@ -12,6 +14,7 @@ import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -729,5 +732,30 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
+  });
+
+  // Loads the app's own font, which stays loaded: keep this test last.
+  testWidgets('last time and its heading fit on one line in the app font', (tester) async {
+    await tester.runAsync(() async {
+      final font = File('assets/fonts/HankenGrotesk.ttf').readAsBytesSync();
+      await (FontLoader('HankenGrotesk')..addFont(Future.value(ByteData.sublistView(font)))).load();
+      final routine = await saveRoutine([
+        item(bench, [planned(grams: 142500, reps: 12)]),
+      ]);
+      await live.start(routine);
+      await live.complete(live.benchSets.single.id);
+      await store.finishWorkout(name: 'Upper', notes: '', endedMs: clock + 1, updateRoutine: false);
+      await live.start(routine);
+    });
+    await tester.show(const LivePage());
+    for (final width in [360.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 780);
+      await tester.pumpAndSettle();
+      for (final words in ['Last time', '142.5 × 12']) {
+        final box = tester.renderObject<RenderBox>(find.text(words));
+        expect(box.size.height, lessThan(24), reason: '$words wraps at $width');
+        expect(tester.getRect(find.text(words)).width, closeTo(box.size.width, 0.5), reason: '$words shrunk at $width');
+      }
+    }
   });
 }

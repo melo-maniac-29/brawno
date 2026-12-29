@@ -131,6 +131,8 @@ class LiveExercise extends StatelessWidget {
     );
     final record = set == null ? null : recordText(row.exercise, set);
     final large = isBigText(context);
+    // Kept in one piece beside the numbers; only an unusually long one is drawn smaller.
+    final lastInRow = large ? last : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: last);
     Widget control(String label, VoidCallback tap, Widget child, {GestureTapUpCallback? up}) => Semantics(
       button: true,
       label: label,
@@ -188,8 +190,9 @@ class LiveExercise extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (stacked && !large) last,
+            // Beside the numbers every point counts: "Last time" needs the room.
             Row(
-              spacing: 8,
+              spacing: large ? 8 : 0,
               children: [
                 SizedBox(
                   width: 48,
@@ -197,9 +200,12 @@ class LiveExercise extends StatelessWidget {
                       ? heading(mark)
                       : control('Select set $number$kind', () => live.select(set.id), Text(mark)),
                 ),
-                if (!stacked || large) Expanded(child: last),
+                if (large) Expanded(child: last) else if (!stacked) Expanded(flex: 4, child: lastInRow),
                 if (!large)
-                  for (final amount in amounts) Expanded(child: cell(amount)),
+                  for (final (i, amount) in amounts.indexed) ...[
+                    if (i > 0 || !stacked) const SizedBox(width: 4),
+                    Expanded(flex: 3, child: cell(amount)),
+                  ],
                 SizedBox(
                   width: 48,
                   child: set == null
