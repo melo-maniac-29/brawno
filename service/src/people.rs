@@ -248,7 +248,16 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
 /// Blocking also ends following, both ways. The list keeps the name and handle only as they could be
 /// seen at that moment, and any id can be blocked, so that neither tells anything.
 pub async fn block(call: &mut Call, id: &str) -> Answer {
-    if let (Some(caller), Some(write)) = about_another(call).await? {
+    let caller = session::required(call).await?;
+    // Never stopped by the day's limit: it is how someone is got rid of.
+    let write = call.write_to_end(&caller, b"").await?;
+    // Past the limit only what is there to block is written, and only once.
+    let new = !write.done && {
+        let query = "SELECT count(*) AS n FROM accounts WHERE id = ?2
+                     AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)";
+        !write.over || store::number(sql!(&call.db, query, caller.id, id)?).await? != 0
+    };
+    if new {
         if !check::id(id) {
             return Err(Fail::new(Code::NotFound));
         }

@@ -170,8 +170,11 @@ pub fn cursor<const N: usize>(text: Option<&str>) -> Answer<[i64; N]> {
     };
     let mut parts = text.split('.');
     for n in &mut at {
-        let part = parts.next().and_then(|p| p.parse().ok());
-        *n = part.ok_or_else(|| Fail::new(Code::BadRequest))?;
+        let part = parts.next().and_then(|p| p.parse::<i64>().ok());
+        // No larger one has ever been given out, and the database cannot take it.
+        *n = part
+            .ok_or_else(|| Fail::new(Code::BadRequest))?
+            .clamp(0, crate::coach::MOST_EXACT);
     }
     match parts.next() {
         None => Ok(at),

@@ -47,15 +47,15 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
     final keep = await chooseOption<bool>(
       context,
       title: 'End coaching with $name?',
-      about: 'Either way the service deletes its copy of your training.',
+      about: 'Nothing more of your training is shared.',
       options: [
+        (false, Icons.delete_outline, 'End, and erase their copy', endWords(name)),
         (
-          false,
-          Icons.delete_outline,
-          'End, and erase their copy',
-          'Their app erases what it has. We cannot undo screenshots or notes they made.',
+          true,
+          Icons.folder_outlined,
+          'End, and let them keep it',
+          'We delete our copy. $name’s app keeps what it already has.',
         ),
-        (true, Icons.folder_outlined, 'End, and let them keep it', 'What they have stays with them. Nothing new does.'),
       ],
     );
     if (keep == null || !mounted) return;

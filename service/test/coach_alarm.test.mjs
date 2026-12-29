@@ -13,7 +13,7 @@ async function object() {
   const stub = space.get(space.idFromName(name))
   const send = async (op, n) => {
     const head = { n, rev: 1, from_ms: 0, history: false, weight: true, notes: false, trainer: false }
-    const body = JSON.stringify({ week_of: monday(), weights: [{ at_ms: 1, grams: 70_000 }] })
+    const body = JSON.stringify({ relation: String(n), week_of: monday(), weights: [{ at_ms: 1, grams: 70_000 }] })
     const response = await stub.fetch(`http://coach/${op}`, { method: 'POST', headers: { 'x-head': JSON.stringify(head) }, body })
     await response.arrayBuffer()
     return response.status

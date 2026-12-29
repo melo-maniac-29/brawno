@@ -121,24 +121,35 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 
 - One trainer for each client, adults only, at most 200 clients a trainer. The list carries `active`, the number of
   clients.
-- 2,000 workouts a person a day, beside the 200 writes: ten years take two days. The count is kept under the keyed hash
-  of the sign-in, so a new account gets no new one. `daily_limit` with `retry_at` says when to go on.
+- 2,000 items a person a day, beside the 200 writes: a workout, a removed workout, a body weight, a plan change and an
+  ask are one item each, from the client and from the trainer. Ten years of workouts take two days. The count is kept
+  under the keyed hash of the sign-in, so a new account gets no new one. `daily_limit` with `retry_at` says when to go
+  on.
+- What only takes away is never stopped by the day's limit: ending, sharing less, taking back leave to keep, and
+  blocking. The limit per minute holds for them too.
 - What a client shares is in a Durable Object of their own ([`coach_store`](src/coach_store.rs)); D1 has the relation
-  and the list's summary. Ending, blocking or deleting either account stops reading at once and empties the object.
+  and the list's summary. Ending, blocking or deleting either account stops reading at once. The object is emptied in
+  the same request. If that fails, and after `./review remove-account`, a job every five minutes does it (20 objects a
+  run), and tries a failing one again until it works.
+- Cloudflare can restore a SQLite-backed object to any moment of the past 30 days, so what was deleted from one still
+  exists in that recovery log for up to 30 days. The privacy notice says so.
 - The object keeps body weight and notes only while they are shared, and workouts from before the first day only when
   asked for.
 
 ### What a phone must do
 
 - Show in plain words what will be shared before `accept`, and send `from_ms`, the start of today.
+- Send `relation` with every sync, plan change, change of sharing and end. `not_found` means it is not the one there is.
 - After accepting, `sync` the week and coming date changes (`base` 0), then finished workouts: at most 50 and 256 KiB a
   request. With earlier ones, newest first, so that a day's limit never holds back today's.
 - Keep `seq` for `since`, and each slot's `version` for `base`. Start both again when `relation` changes.
-- Give every change its own `id`, and send the same one again after a failure. `lost` names those not applied.
+- Give every change its own `id`, and send the same one again after a failure. `lost` names those not applied, also
+  one sent again so late that the service no longer remembers whether it has seen it.
+- An ask carries the slot's `version`; an older one than the slot's is ignored.
 - Send the same `date` for a workout each time, and `removed` when one is deleted.
 - Show a slot the trainer wrote as changed when `value` differs from `was`; `was_as_week` means the week said it.
 - A trainer's phone, having read every page of `clients`, erases what it holds of any relation in neither `items` nor
-  `kept`. A `workout` of null erases that one.
+  `kept`, both of which run over all the pages. A `workout` of null erases that one.
 - `not_found` on a sync means coaching has ended.
 
 ### What it costs on the free plan
@@ -183,7 +194,8 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
 - **Size.** A free D1 database holds 500 MB (not the 5 GB of the whole account): some 100,000 real plans, or about
   2,000 of the largest.
 - D1 cannot export a database that has a full-text table; drop `plan_search` in a copy first.
-- Deleted data stays in D1's point-in-time recovery for 7 days on the free plan. Say so in the privacy notice.
+- Deleted data stays in D1's point-in-time recovery for 7 days on the free plan, and in a Durable Object's for 30
+  days. Say so in the privacy notice.
 
 ## Deploying, later
 
@@ -194,5 +206,8 @@ Needs the owner's accounts and has not been tried.
 2. Set `GOOGLE_CLIENT_IDS` in `wrangler.jsonc` to the app's sign-in client ids.
 3. `openssl rand -hex 32 | npx wrangler secret put SERVICE_KEY`. Keep it: it is what recognises a barred sign-in.
 4. `npx wrangler d1 migrations apply DB --remote`, then `npx wrangler deploy` (it prints the startup time).
+   **Never deploy coaching before the team workouts.** Their objects are migration `v1` in `wrangler.jsonc` and
+   coaching's `v2`, in one list in that order: a `v1` added after `v2` has run would not be applied. `./check` refuses
+   the other order once both are in the tree.
 5. Publish a 256 KB plan and a normal one, and read their CPU time in the dashboard before anyone else uses it.
 6. Give it a web address of our own before the app points to it, and publish a contact address.

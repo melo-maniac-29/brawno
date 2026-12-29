@@ -1016,11 +1016,13 @@ fn wire__crate__api__store__coach_ask_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <String>::sse_decode(&mut deserializer);
             let api_ask = <bool>::sse_decode(&mut deserializer);
+            let api_version = <i64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::store::coach_ask(api_key, api_ask)?;
+                        let output_ok =
+                            crate::api::store::coach_ask(api_key, api_ask, api_version)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )

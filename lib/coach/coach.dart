@@ -29,6 +29,11 @@ typedef Invited = ({String code, DateTime expires});
 
 const _weekKey = 'week';
 
+/// What ending coaching does with what the trainer has, said before it is done.
+String endWords(String name) =>
+    'We delete our copy. $name’s app is told to delete theirs the next time it connects. '
+    'We can’t undo what they saw or saved elsewhere.';
+
 /// Whose session a piece of work belongs to.
 typedef _Hold = ({Api api, String account, bool Function() still});
 
@@ -151,7 +156,9 @@ class Coaching extends ChangeNotifier {
         await online.ask((api) => api.me()).catchError((Object _) => throw p);
       }
       problem = p;
-      if (p.waits) _retry = Timer(online.retryAfter, sync);
+      final at = p.retryAt;
+      // After a day's limit, the next day.
+      if (p.waits) _retry = Timer(at == null ? online.retryAfter : at.difference(DateTime.now()), sync);
     } on Object catch (e) {
       debugPrint('coaching: $e');
     }
@@ -360,7 +367,7 @@ class Coaching extends ChangeNotifier {
       'What your trainer sees',
       'PUT',
       '/v1/coach/sharing',
-      body: {'history': history, 'weight': weight, 'notes': notes},
+      body: {'relation': here.relation, 'history': history, 'weight': weight, 'notes': notes},
       account: hold.account,
     );
     if (!hold.still()) return sent;
@@ -390,7 +397,7 @@ class Coaching extends ChangeNotifier {
       'End of coaching',
       'POST',
       '/v1/coach/end',
-      body: {'keep': keep},
+      body: {'relation': mine!.relation, 'keep': keep},
       account: hold.account,
     );
     if (!hold.still()) return sent;
@@ -435,7 +442,7 @@ class Coaching extends ChangeNotifier {
   }
 
   Future<void> ask(CoachChange change, bool ask) async {
-    await store.coachAsk(key: change.key, ask: ask);
+    await store.coachAsk(key: change.key, ask: ask, version: change.version);
     await load();
     unawaited(sync());
   }

@@ -130,6 +130,28 @@ impl Call {
     /// Starts a write: limits the account, reads the phone's id for it, and counts it unless it was
     /// done before.
     pub async fn write(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
+        let write = self.started(caller, body).await?;
+        if !write.done {
+            self.count_write(&caller.id).await?;
+        }
+        Ok(write)
+    }
+
+    /// The same for a write that only takes away, such as ending or blocking: it counts while there
+    /// is room in the day, and the day's limit never stops it. So the caller writes nothing when
+    /// there is nothing to take away.
+    pub async fn write_to_end(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
+        let mut write = self.started(caller, body).await?;
+        if !write.done {
+            match self.count_write(&caller.id).await {
+                Err(fail) if fail.code == Code::DailyLimit => write.over = true,
+                other => other?,
+            }
+        }
+        Ok(write)
+    }
+
+    async fn started(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
         self.limit("LIMIT_ACCOUNT", &caller.id).await?;
         let id = self.header(WRITE_ID)?.filter(|id| check::write_id(id));
         let id = id.ok_or_else(|| Fail::new(Code::WriteIdNeeded))?;
@@ -146,11 +168,9 @@ impl Call {
             id,
             request,
             done: false,
+            over: false,
         };
         write.done = store::seen(&self.db, &write).await?;
-        if !write.done {
-            self.count_write(&caller.id).await?;
-        }
         Ok(write)
     }
 }

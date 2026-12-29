@@ -165,6 +165,68 @@ fn earlier_workouts_notes_and_weight_go_only_while_shared() {
 }
 
 #[test]
+fn a_body_weight_is_sent_once() {
+    let (mut s, _) = client();
+    s.coach_mine_set("a", &mine("1", false, true, false))
+        .unwrap();
+    s.add_body_weight(70_000, MONDAY).unwrap();
+    assert_eq!(send(&mut s).weights.len(), 1);
+    s.add_body_weight(71_000, MONDAY + DAY).unwrap();
+    let next = send(&mut s);
+    assert_eq!(next.relation, "1");
+    assert_eq!(
+        next.weights.iter().map(|w| w.grams).collect::<Vec<_>>(),
+        [71_000],
+        "each counts towards the day's limit"
+    );
+    assert!(compose(&mut s).is_none());
+}
+
+#[test]
+fn a_trainers_plan_leaves_the_persons_own_notes() {
+    let (mut s, upper) = client();
+    let mut routine = s
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.id == upper)
+        .unwrap();
+    routine.exercises[0].notes = "seat on 4".into();
+    s.save_routine(routine).unwrap();
+    send(&mut s);
+    let mut after = compose_week(&s);
+    let first = after["routines"][0]["exercises"][0]
+        .as_object_mut()
+        .unwrap();
+    first.remove("notes");
+    first.insert(
+        "sets".into(),
+        json!([{"count": 4, "reps": [6, 6], "rest": 120}]),
+    );
+    let give = |s: &mut Store, version, after: &Value| {
+        let slots = vec![slot("week", version, after.clone(), Value::Null)];
+        s.coach_apply("a", None, &training("1", version, slots, vec![]), TODAY)
+            .unwrap();
+        let id = active(s).days[0].unwrap();
+        let found = s.routines().unwrap().into_iter().find(|r| r.id == id);
+        found.unwrap().exercises[0].notes.clone()
+    };
+    // The trainer is not shown notes, so their plan has none.
+    assert_eq!(give(&mut s, 2, &after), "seat on 4");
+    after["routines"][0]["exercises"][0]["notes"] = json!("elbows in");
+    assert_eq!(give(&mut s, 3, &after), "seat on 4\nelbows in");
+    after["routines"][0]["exercises"][0]["sets"] =
+        json!([{"count": 2, "reps": [6, 6], "rest": 120}]);
+    assert_eq!(give(&mut s, 4, &after), "seat on 4\nelbows in", "once");
+    after["routines"][0]["exercises"][0]["notes"] = json!("slower");
+    assert_eq!(
+        give(&mut s, 5, &after),
+        "seat on 4\nslower",
+        "in place of the trainer's last"
+    );
+}
+
+#[test]
 fn a_deleted_workout_is_taken_back() {
     let (mut s, _) = client();
     let sent = send(&mut s);
@@ -277,11 +339,14 @@ fn a_changed_week_keeps_the_weights_and_shows_old_beside_new() {
     );
     assert!(!changes[0].seen && !changes[0].asked);
     s.coach_seen("week", 2).unwrap();
-    s.coach_ask("week", true).unwrap();
+    s.coach_ask("week", true, 2).unwrap();
     let changes = s.coach_changes("a", TODAY).unwrap();
     assert!(changes[0].seen && changes[0].asked);
     let sent = send(&mut s);
-    assert_eq!((sent.asks.len(), sent.asks[0].ask), (1, true));
+    assert_eq!(
+        (sent.asks.len(), sent.asks[0].ask, sent.asks[0].version),
+        (1, true, 2)
+    );
     assert!(compose(&mut s).is_none());
 
     // The same value again, only to say that it is asked: what the person did since stays.
@@ -425,7 +490,7 @@ fn book(folder: &std::path::Path) -> Book {
         .unwrap();
     let workout = &sent.workouts[0];
     let log = json!({"relation": "1", "after": 1, "more": false, "items":
-        [{"uid": workout.uid, "started_ms": workout.started_ms, "workout": serde_json::to_value(workout).unwrap()}]});
+        [{"uid": workout.uid, "workout": serde_json::to_value(workout).unwrap()}]});
     book.apply_log("t", "1", &log.to_string()).unwrap();
     book
 }
@@ -480,6 +545,7 @@ fn a_trainers_changes_wait_and_show_at_once() {
     let body = book.compose("t", "1").unwrap().unwrap();
     let sent: api::PlanChanges = serde_json::from_str(&body).unwrap();
     assert_eq!((sent.changes.len(), sent.changes[0].base), (1, 1));
+    assert_eq!(sent.relation, "1");
     assert!(
         !sent.changes[0]
             .value

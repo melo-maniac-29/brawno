@@ -57,6 +57,33 @@ fn bare(mut routine: Routine, notes: bool) -> Routine {
     routine
 }
 
+/// The note a plan has on an exercise of one of its routines.
+fn note_of<'a>(plan: Option<&'a fit_plan::Plan>, routine: &str, exercise: &str) -> &'a str {
+    plan.and_then(|p| p.routines.iter().find(|r| r.name.trim() == routine))
+        .and_then(|r| r.exercises.iter().find(|e| e.id == exercise))
+        .map_or("", |e| e.notes.as_str())
+}
+
+/// The person's note with the trainer's under it. `last` is what the trainer's was before, which
+/// goes when theirs changes.
+fn both_notes(here: &str, last: &str, new: &str) -> String {
+    let own = if here == last {
+        ""
+    } else {
+        here.strip_suffix(last)
+            .filter(|_| !last.is_empty())
+            .and_then(|s| s.strip_suffix('\n'))
+            .unwrap_or(here)
+    };
+    if own.is_empty() {
+        new.to_string()
+    } else if new.is_empty() || own.contains(new) {
+        own.to_string()
+    } else {
+        format!("{own}\n{new}")
+    }
+}
+
 struct State {
     relation: String,
     trainer: api::Trainer,
@@ -87,7 +114,13 @@ impl Store {
     /// Forgets everything about a trainer. The weeks stay: they are the person's own.
     pub fn coach_reset(&mut self) -> Result<()> {
         let tx = self.db.transaction()?;
-        for table in ["coach", "coach_slots", "coach_sent", "coach_asks"] {
+        for table in [
+            "coach",
+            "coach_slots",
+            "coach_sent",
+            "coach_asks",
+            "coach_weights",
+        ] {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
         tx.commit()?;
@@ -105,9 +138,9 @@ impl Store {
         match found {
             Some(state) if state.relation == trainer.relation => {
                 let before = state.trainer.sharing;
-                if before != trainer.sharing {
-                    self.db
-                        .execute("UPDATE coach SET weights = NULL WHERE id = 1", [])?;
+                if before.weight && !trainer.sharing.weight {
+                    // The service has deleted them; shared again, they are sent again.
+                    self.db.execute("DELETE FROM coach_weights", [])?;
                 }
                 if before.history && !trainer.sharing.history {
                     // The service has deleted them; shared again, they are sent again.
@@ -404,7 +437,11 @@ impl Store {
     fn weights_to_send(&self) -> Result<Vec<api::Weight>> {
         let mut statement = self
             .db
-            .prepare("SELECT at_ms, grams FROM body_weights ORDER BY at_ms DESC LIMIT 100")?;
+            .prepare(
+            "SELECT at_ms, grams FROM (SELECT at_ms, grams FROM body_weights ORDER BY at_ms DESC LIMIT 100) w
+             WHERE NOT EXISTS (SELECT 1 FROM coach_weights c WHERE c.at_ms = w.at_ms AND c.grams = w.grams)
+             AND at_ms <= unixepoch() * 1000 + 86400000",
+        )?;
         let found = statement.query_map([], |r| {
             Ok(api::Weight {
                 at_ms: r.get(0)?,
@@ -432,24 +469,20 @@ impl Store {
         let sharing = state.trainer.sharing;
         let changes = self.pending_changes(today, sharing.notes)?;
         let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms)?;
-        let mut weights = Vec::new();
-        if sharing.weight {
-            let all = self.weights_to_send()?;
-            let sent: Option<i64> =
-                self.db
-                    .query_row("SELECT weights FROM coach WHERE id = 1", [], |r| r.get(0))?;
-            if !all.is_empty() && sent != Some(digest(&to_json(&all)?)) {
-                weights = all;
-            }
-        }
+        let weights = if sharing.weight {
+            self.weights_to_send()?
+        } else {
+            Vec::new()
+        };
         let mut statement = self
             .db
-            .prepare("SELECT key, ask FROM coach_asks ORDER BY key LIMIT ?1")?;
+            .prepare("SELECT key, ask, version FROM coach_asks ORDER BY key LIMIT ?1")?;
         let asks: Vec<api::Ask> = statement
             .query_map([api::MAX_CHANGES as i64], |r| {
                 Ok(api::Ask {
                     key: r.get(0)?,
                     ask: r.get(1)?,
+                    version: r.get(2)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -463,6 +496,7 @@ impl Store {
         }
         Ok(Some(to_json(&api::Sync {
             v: api::VERSION,
+            relation: state.relation,
             since: state.seq,
             week_of: week_of.to_string(),
             changes,
@@ -541,16 +575,16 @@ impl Store {
                 params![removed.started_ms, removed.uid],
             )?;
         }
-        if !sent.weights.is_empty() {
+        for weight in &sent.weights {
             self.db.execute(
-                "UPDATE coach SET weights = ?1 WHERE id = 1",
-                [digest(&to_json(&sent.weights)?)],
+                "INSERT OR REPLACE INTO coach_weights (at_ms, grams) VALUES (?1, ?2)",
+                [weight.at_ms, weight.grams],
             )?;
         }
         for ask in &sent.asks {
             self.db.execute(
-                "DELETE FROM coach_asks WHERE key = ?1 AND ask = ?2",
-                params![ask.key, ask.ask],
+                "DELETE FROM coach_asks WHERE key = ?1 AND ask = ?2 AND version = ?3",
+                params![ask.key, ask.ask, ask.version],
             )?;
         }
         Ok(())
@@ -586,9 +620,22 @@ impl Store {
         // A new version may only say that the person has asked, or had a no.
         let apply = theirs && server != now;
         if apply {
+            let last: Option<String> = self
+                .db
+                .query_row(
+                    "SELECT theirs FROM coach_slots WHERE key = ?1",
+                    [&slot.key],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .flatten();
+            let last = last.map(|t| from_json::<Theirs>(&t)).transpose()?;
+            let before = last.as_ref().and_then(|t| t.value.as_deref());
             match date {
-                Some(date) => self.coach_put_date(date, slot.as_week, value.as_deref())?,
-                None => self.coach_put_week(value.as_deref(), today)?,
+                Some(date) => {
+                    self.coach_put_date(date, slot.as_week, value.as_deref(), Some(before))?
+                }
+                None => self.coach_put_week(value.as_deref(), today, Some(before))?,
             }
         }
         let agreed = match (apply, date) {
@@ -623,21 +670,20 @@ impl Store {
 
     /// The routines of a plan file among the person's own. One that is there already stays, with
     /// the weights it has; a changed one takes over the weights of the one with its name.
-    pub(crate) fn coach_routines(&mut self, json: &str) -> Result<(Plan, Vec<i64>)> {
+    ///
+    /// With `keep`, the person's own notes stay too, and it holds what the trainer's plan was
+    /// before, if there was one, so that the trainer's own earlier notes are not taken for theirs.
+    pub(crate) fn coach_routines(
+        &mut self,
+        json: &str,
+        keep: Option<Option<&str>>,
+    ) -> Result<(Plan, Vec<i64>)> {
         let plan = self.read_plan(json)?;
+        let before: Option<fit_plan::Plan> = keep.flatten().map(from_json).transpose()?;
         let tx = self.db.transaction()?;
         let have = routines::all(&tx)?;
         let mut ids = Vec::new();
         for mut new in plan.routines.clone() {
-            let notes = new.exercises.iter().any(|e| !e.notes.is_empty());
-            let want = bare(new.clone(), notes);
-            let same = have.iter().find(|r| {
-                r.name == new.name.trim() && bare((*r).clone(), notes).exercises == want.exercises
-            });
-            if let Some(same) = same {
-                ids.push(same.id);
-                continue;
-            }
             if let Some(old) = have.iter().rev().find(|r| r.name == new.name.trim()) {
                 for exercise in &mut new.exercises {
                     let Some(was) = old
@@ -654,20 +700,39 @@ impl Store {
                             .or(was.sets.last())
                             .and_then(|s| s.target.weight_grams);
                     }
+                    if keep.is_some() {
+                        let last = note_of(before.as_ref(), &old.name, &exercise.exercise_id);
+                        exercise.notes = both_notes(&was.notes, last, &exercise.notes);
+                    }
                 }
             }
-            ids.push(plans::add(&tx, vec![new])?[0]);
+            // Without notes in the plan, those here do not make it another routine.
+            let notes = new.exercises.iter().any(|e| !e.notes.is_empty());
+            let want = bare(new.clone(), notes);
+            let same = have.iter().find(|r| {
+                r.name == new.name.trim() && bare((*r).clone(), notes).exercises == want.exercises
+            });
+            ids.push(match same {
+                Some(same) => same.id,
+                None => plans::add(&tx, vec![new])?[0],
+            });
         }
         tx.commit()?;
         Ok((plan, ids))
     }
 
-    fn coach_put_date(&mut self, date: &str, as_week: bool, value: Option<&str>) -> Result<()> {
+    fn coach_put_date(
+        &mut self,
+        date: &str,
+        as_week: bool,
+        value: Option<&str>,
+        keep: Option<Option<&str>>,
+    ) -> Result<()> {
         if as_week {
             return self.clear_date(date.to_string());
         }
         let routine = match value {
-            Some(value) => self.coach_routines(value)?.1.first().copied(),
+            Some(value) => self.coach_routines(value, keep)?.1.first().copied(),
             None => None,
         };
         self.set_date(date.to_string(), routine)
@@ -675,13 +740,18 @@ impl Store {
 
     /// A week of the same name is that week, changed. Another one is taken into use as "Use this
     /// week" does, and the old one stays.
-    pub(crate) fn coach_put_week(&mut self, value: Option<&str>, today: &str) -> Result<()> {
+    pub(crate) fn coach_put_week(
+        &mut self,
+        value: Option<&str>,
+        today: &str,
+        keep: Option<Option<&str>>,
+    ) -> Result<()> {
         let Some(value) = value else {
             self.db
                 .execute("UPDATE weeks SET active_since = NULL", [])?;
             return Ok(());
         };
-        let (plan, ids) = self.coach_routines(value)?;
+        let (plan, ids) = self.coach_routines(value, keep)?;
         let days: Vec<Option<i64>> = plan
             .week
             .iter()
@@ -835,10 +905,10 @@ impl Store {
     }
 
     /// Asks for what was there before, or takes the asking back. It goes with the next sync.
-    pub fn coach_ask(&mut self, key: &str, ask: bool) -> Result<()> {
+    pub fn coach_ask(&mut self, key: &str, ask: bool, version: i64) -> Result<()> {
         self.db.execute(
-            "INSERT OR REPLACE INTO coach_asks (key, ask) VALUES (?1, ?2)",
-            params![key, ask],
+            "INSERT OR REPLACE INTO coach_asks (key, ask, version) VALUES (?1, ?2, ?3)",
+            params![key, ask, version],
         )?;
         Ok(())
     }

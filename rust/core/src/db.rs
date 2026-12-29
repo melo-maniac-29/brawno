@@ -140,9 +140,10 @@ CREATE TABLE coach (
     account TEXT NOT NULL,
     relation TEXT NOT NULL,
     trainer TEXT NOT NULL,
-    seq INTEGER NOT NULL DEFAULT 0,
-    weights INTEGER
+    seq INTEGER NOT NULL DEFAULT 0
 );
+-- The body weights the trainer has, so that each is sent once.
+CREATE TABLE coach_weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL);
 CREATE TABLE coach_slots (
     key TEXT PRIMARY KEY,
     version INTEGER NOT NULL DEFAULT 0,
@@ -161,7 +162,7 @@ CREATE TABLE coach_sent (
     digest INTEGER NOT NULL,
     PRIMARY KEY (started_ms, uid)
 );
-CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL);
+CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL, version INTEGER NOT NULL);
 ",
 ];
 

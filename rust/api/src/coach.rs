@@ -71,6 +71,15 @@ pub struct Sharing {
     pub notes: bool,
 }
 
+/// What is shared from now on.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Share {
+    /// [`Trainer::relation`] it was chosen for.
+    pub relation: String,
+    #[serde(flatten)]
+    pub sharing: Sharing,
+}
+
 /// Sent after the person has read what will be shared.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Accept {
@@ -81,8 +90,10 @@ pub struct Accept {
     pub sharing: Sharing,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct End {
+    /// [`Trainer::relation`] of the one that ends.
+    pub relation: String,
     /// The trainer's phone may keep what it already has. Otherwise it erases it. Either way the
     /// service deletes what it holds.
     #[serde(default)]
@@ -133,7 +144,7 @@ pub struct Client {
 }
 
 /// One page of your clients. A trainer's phone that has read every page erases what it holds of any
-/// relation that is neither here nor in `kept`.
+/// relation that is neither here nor in `kept`. Both are paged by `next`.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Clients {
     pub items: Vec<Client>,
@@ -266,6 +277,8 @@ pub struct Removed {
 pub struct Ask {
     pub key: String,
     pub ask: bool,
+    /// The slot's version this is about. An older one than the slot's is ignored.
+    pub version: i64,
 }
 
 /// Everything the client's phone has to tell, answered with [`Training`].
@@ -273,6 +286,8 @@ pub struct Ask {
 pub struct Sync {
     #[serde(default = "version")]
     pub v: u32,
+    /// The relation this is meant for. Another one is answered `not_found`.
+    pub relation: String,
     #[serde(default)]
     pub since: i64,
     /// The Monday of the phone's current week, `YYYY-MM-DD`.
@@ -295,16 +310,18 @@ pub struct Sync {
 pub struct PlanChanges {
     #[serde(default = "version")]
     pub v: u32,
+    /// The client's [`Client::relation`]. Another one is answered `not_found`.
+    pub relation: String,
     #[serde(default)]
     pub since: i64,
     pub changes: Vec<Change>,
 }
 
-/// A workout in the trainer's copy. `workout` is None once it is removed or no longer shared.
+/// A workout in the trainer's copy. `workout` is None once it is removed or no longer shared, and
+/// then nothing but its id is told.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Logged {
     pub uid: String,
-    pub started_ms: i64,
     pub workout: Option<Workout>,
 }
 

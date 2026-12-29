@@ -78,15 +78,17 @@ Name, short line, town (optional), picture from a set of exercise poses or lette
   mutual follow.
 - From the day of accepting: the week, date changes and finished workouts. Earlier workouts, body weight and notes are
   three separate choices, off unless turned on; turning one off deletes it from the service.
-- Ending always deletes the service's copy. The client chooses whether the trainer's phone keeps what it has; the app
+- Ending always deletes the service's copy (Cloudflare's recovery can restore it for up to 30 days). The client chooses whether the trainer's phone keeps what it has; the app
   can be asked to erase, screenshots cannot be undone. If the trainer ends it, it is erased.
 - "Ask for it back" is a request: the trainer gives it back or says no. The client can also change their own plan once
   they have seen the change.
 - The service: D1 holds the relation and what a trainer's list shows (days done this week, last trained); each
-  client's training is in their own Durable Object. 2,000 workouts a person a day.
+  client's training is in their own Durable Object. 2,000 items a person a day, of any kind. Ending, sharing less and
+  blocking are never stopped by a day's limit.
 
-For the privacy notice, on top of the list above: the relation, the list's summary, the client's shared training, and a
-count of workouts sent that day under the keyed hash of the sign-in until the next day.
+For the privacy notice, on top of the list above: the relation, the list's summary, the client's shared training and
+the 30 days its recovery copies last, and a count of items sent that day under the keyed hash of the sign-in until the
+next day.
 
 ## Order
 

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { change, coachServer, day, hex, tomorrow, week, workout } from './coach_harness.mjs'
 
 const server = await coachServer()
-const { ok, call, db, person, follow, invite, accept, pair, sync, synced, plan, training, logged, clients, stored } = server
+const { ok, call, db, person, follow, invite, accept, pair, end, share, relation, sync, synced, plan, training, logged, clients, stored } = server
 
 const child = { born: { year: new Date().getUTCFullYear() - 15, month: 1 } }
 const kept = async (client) => (await stored(client)) ?? { slots: [], workouts: [], weights: [], log: [] }
@@ -13,7 +13,7 @@ const kept = async (client) => (await stored(client)) ?? { slots: [], workouts: 
 const reaches = (who, client) => [
   call('GET', `/v1/clients/${client.id}/training`, { token: who.token }),
   call('GET', `/v1/clients/${client.id}/workouts`, { token: who.token }),
-  call('PUT', `/v1/clients/${client.id}/plan`, { token: who.token, body: { changes: [change('week', week())] } }),
+  call('PUT', `/v1/clients/${client.id}/plan`, { token: who.token, body: { relation: relation(client), changes: [change('week', week())] } }),
   call('DELETE', `/v1/clients/${client.id}`, { token: who.token }),
 ]
 
@@ -111,7 +111,7 @@ test('a second trainer is refused until the first has ended', async () => {
   const { code } = await invite(second)
   const refused = await accept(client, code)
   assert.equal(refused.code, 'too_many')
-  await ok('POST', '/v1/coach/end', { token: client.token, body: {} })
+  assert.equal((await end(client)).status, 204)
   assert.equal((await accept(client, code)).status, 200)
 })
 
@@ -120,7 +120,7 @@ test('ended by the client, reading stops at once, the store is emptied and the c
     const { trainer, client, relation } = await pair({ weight: true })
     await synced(client, { changes: [change('week', week())], workouts: [workout()], weights: [{ at_ms: Date.now(), grams: 70_000 }] })
     assert.equal((await kept(client)).workouts.length, 1)
-    await ok('POST', '/v1/coach/end', { token: client.token, body: { keep } })
+    assert.equal((await end(client, { keep })).status, 204)
     for (const answer of await Promise.all(reaches(trainer, client))) assert.equal(answer.code, 'not_found')
     assert.equal((await sync(client)).code, 'not_found')
     const left = await kept(client)
@@ -158,7 +158,7 @@ test('blocking ends coaching, from either side, and leaves no copy', async () =>
   }
   // A block also takes back what was let be kept, and invitations.
   const { trainer, client } = await pair()
-  await ok('POST', '/v1/coach/end', { token: client.token, body: { keep: true } })
+  assert.equal((await end(client, { keep: true })).status, 204)
   await follow(trainer, client)
   const { code } = await invite(trainer, { to: client.id })
   await ok('PUT', `/v1/blocks/${trainer.id}`, { token: client.token })
@@ -169,7 +169,7 @@ test('blocking ends coaching, from either side, and leaves no copy', async () =>
 test('deleting the client removes their store, their relation and the trainer’s leave to keep a copy', async () => {
   const { trainer, client } = await pair()
   await synced(client, { changes: [change('week', week())], workouts: [workout()] })
-  await ok('POST', '/v1/coach/end', { token: client.token, body: { keep: true } })
+  assert.equal((await end(client, { keep: true })).status, 204)
   const again = await accept(client, (await invite(trainer)).code)
   assert.equal(again.status, 200)
   assert.deepEqual((await clients(trainer)).kept, [], 'the old leave is over')
@@ -236,7 +236,7 @@ test('nobody else takes back an invitation or a leave to keep', async () => {
   const { code } = await invite(trainer)
   await ok('DELETE', `/v1/coach/invites/${code}`, { token: other.token })
   assert.equal((await ok('GET', '/v1/coach/invites', { token: trainer.token })).length, 1)
-  await ok('POST', '/v1/coach/end', { token: client.token, body: { keep: true } })
+  assert.equal((await end(client, { keep: true })).status, 204)
   await ok('DELETE', `/v1/coach/kept/${trainer.id}`, { token: other.token })
   assert.deepEqual((await clients(trainer)).kept, [relation])
 })
@@ -245,11 +245,11 @@ test('a change of sharing sent again, and ending sent again', async () => {
   const { trainer, client } = await pair({ weight: true })
   const off = { history: false, weight: false, notes: false }
   const writeId = hex()
-  for (let i = 0; i < 2; i++) await ok('PUT', '/v1/coach/sharing', { token: client.token, body: off, writeId })
+  for (let i = 0; i < 2; i++) assert.equal((await share(client, off, { writeId })).status, 200)
   assert.equal(await db.prepare('SELECT rev FROM coaching WHERE client_id = ?').bind(client.id).first('rev'), 2)
-  const end = hex()
-  for (let i = 0; i < 2; i++) await ok('POST', '/v1/coach/end', { token: client.token, body: {}, writeId: end })
-  await ok('POST', '/v1/coach/end', { token: client.token, body: {} })
+  const again = hex()
+  for (let i = 0; i < 2; i++) assert.equal((await end(client, {}, { writeId: again })).status, 204)
+  assert.equal((await end(client)).status, 204)
   const drop = hex()
   const two = await pair()
   for (let i = 0; i < 2; i++) await ok('DELETE', `/v1/clients/${two.client.id}`, { token: two.trainer.token, writeId: drop })
@@ -265,7 +265,7 @@ test('a full list of clients stops invitations, and a trainer no longer adult ta
   assert.equal((await accept(client, code)).code, 'not_found')
 })
 
-test('2,000 workouts a day can be sent, also by a new account, and the rest the next day', async () => {
+test('2,000 items a day can be sent, also by a new account, and the rest the next day', async () => {
   const trainer = await person()
   const client = await person('Many')
   await pair({}, trainer, client)
@@ -278,8 +278,9 @@ test('2,000 workouts a day can be sent, also by a new account, and the rest the 
   assert.equal((await kept(client)).workouts.length, 1999, 'nothing of a refused request is stored')
   await synced(client, { workouts: many(1) })
   assert.equal((await sync(client, { workouts: many(1) })).code, 'daily_limit')
-  // What is not a workout still gets through.
-  await synced(client, { changes: [change('week', week())] })
+  // Anything counts, and what carries nothing still gets through.
+  assert.equal((await sync(client, { changes: [change('week', week())] })).code, 'daily_limit')
+  await synced(client, {})
 
   // Deleting and coming back gives no new day.
   await ok('DELETE', '/v1/me', { token: client.token })

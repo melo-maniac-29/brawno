@@ -14,6 +14,18 @@ export WRANGLER_SEND_METRICS=false CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
   shasum -a 256 --quiet -c ../migrations.sha256
 )
 
+# The team workouts' objects are migration v1 and coaching's v2. Deployed the other way round, v1
+# would never run, so both belong in one list, in that order.
+if [ -e migrations/0002_teams.sql ]; then
+  node -e '
+    const text = require("fs").readFileSync("wrangler.jsonc", "utf8")
+    const tags = [...text.matchAll(/"tag":\s*"(v\d+)"/g)].map((m) => m[1])
+    if (tags.join() !== "v1,v2") {
+      console.error(`wrangler.jsonc: the object migrations must be v1 (team) then v2 (coaching), not ${tags}`)
+      process.exit(1)
+    }'
+fi
+
 for crate in . ../rust/api; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
   cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets --locked -- -D warnings

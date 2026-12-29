@@ -4,7 +4,8 @@
 -- Kept by the triggers below.
 ALTER TABLE accounts ADD COLUMN clients INTEGER NOT NULL DEFAULT 0;
 
--- One trainer for each client. Coaching through a gym would add a column here.
+-- One trainer for each client. A move to another, by a gym or anyone, is a new relation that the
+-- client accepts: what is shared and the client's store both belong to one relation.
 CREATE TABLE coaching (
   client_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
   trainer_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
@@ -57,9 +58,10 @@ CREATE TABLE coach_invites (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX coach_invites_client ON coach_invites (client_id) WHERE client_id IS NOT NULL;
 CREATE INDEX coach_invites_expiry ON coach_invites (expires_at);
--- 20 open at once.
+-- 20 open at once. Renewing the one for a person is not one more.
 CREATE TRIGGER coach_invites_limit BEFORE INSERT ON coach_invites
 WHEN (SELECT count(*) FROM coach_invites WHERE trainer_id = new.trainer_id AND expires_at > unixepoch() * 1000) >= 20
+  AND NOT EXISTS (SELECT 1 FROM coach_invites WHERE trainer_id = new.trainer_id AND client_id = new.client_id)
 BEGIN
   SELECT RAISE(ABORT, 'limit reached');
 END;
@@ -71,13 +73,13 @@ CREATE TABLE coach_kept (
   n INTEGER NOT NULL,
   PRIMARY KEY (client_id, trainer_id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX coach_kept_trainer ON coach_kept (trainer_id);
+CREATE INDEX coach_kept_trainer ON coach_kept (trainer_id, n);
 
--- Workouts sent on a day (days since 1970), under the keyed hash of the sign-in, so that a new
+-- Items sent to a store on a day (days since 1970), under the keyed hash of the sign-in, so that a new
 -- account does not get a new day. Gone the day after.
 CREATE TABLE coach_sent (
   key TEXT PRIMARY KEY,
   day INTEGER NOT NULL,
-  workouts INTEGER NOT NULL
+  items INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX coach_sent_day ON coach_sent (day);

@@ -2,7 +2,11 @@
 //! checked who is asking before anything reaches it.
 //!
 //! All it does between reading a request and answering is synchronous, so nothing comes in between.
-use std::{cell::Cell, time::Duration};
+use std::{
+    cell::Cell,
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 
 use brawno_api::{
     coach::{
@@ -20,7 +24,7 @@ use worker::{
 
 use crate::{
     catalog, check,
-    coach::{Head, Listed},
+    coach::{Head, Listed, MOST_EXACT},
     reply::{Answer, Fail},
 };
 
@@ -37,19 +41,22 @@ const MOST_BYTES: usize = 40 * 1024 * 1024;
 /// store again. Tests set `COACH_FORGET_MS` to see it go.
 const FORGET_MS: u64 = 3_600_000;
 
-const TABLES: [&str; 5] = [
+const TABLES: [&str; 6] = [
+    // forgot: the newest entry of the log that is no longer kept.
     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL,
-       ended INTEGER NOT NULL, week_of TEXT)",
+       ended INTEGER NOT NULL, week_of TEXT, forgot INTEGER NOT NULL DEFAULT 0)",
     // value: NULL is as the week says, 'null' is rest or no week.
     "CREATE TABLE IF NOT EXISTS slots (key TEXT PRIMARY KEY, n INTEGER NOT NULL, trainer INTEGER NOT NULL,
        at INTEGER NOT NULL, value TEXT, was TEXT, asked INTEGER NOT NULL) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY, id TEXT NOT NULL, key TEXT NOT NULL,
        trainer INTEGER NOT NULL, at INTEGER NOT NULL)",
-    // body: NULL once removed.
+    // body: NULL once removed. gone: removed by the client, so never filled again.
     "CREATE TABLE IF NOT EXISTS workouts (started_ms INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL,
-       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT,
+       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT, gone INTEGER NOT NULL DEFAULT 0,
        PRIMARY KEY (started_ms, uid)) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL)",
+    // Fingerprints of the notes the client has shared, so that they can be told from the trainer's.
+    "CREATE TABLE IF NOT EXISTS theirs (hash INTEGER PRIMARY KEY)",
 ];
 const INDEX: &str = "CREATE INDEX IF NOT EXISTS workouts_n ON workouts (n)";
 
@@ -59,6 +66,7 @@ struct Meta {
     rev: i64,
     ended: i64,
     week_of: Option<String>,
+    forgot: i64,
 }
 
 #[derive(Clone, Deserialize)]
@@ -83,7 +91,6 @@ struct LogRow {
 #[derive(Deserialize)]
 struct WorkoutRow {
     n: i64,
-    started_ms: i64,
     uid: String,
     body: Option<String>,
     notes: Option<String>,
@@ -139,41 +146,68 @@ fn raw(value: &Option<String>) -> Answer<Option<Box<RawValue>>> {
     }
 }
 
-/// The plan of a change, checked and written the way it is kept. A date takes one routine.
-fn plan(value: &RawValue, date: bool, notes: bool) -> Answer<String> {
+/// The plan of a change, checked. A date takes one routine.
+fn plan(value: &RawValue, date: bool) -> Answer<fit_plan::Plan> {
     if value.get().len() > MAX_VALUE {
         return Err(Fail::new(Code::TooLarge));
     }
-    let mut plan = fit_plan::read(value.get(), catalog::is_timed).map_err(|e| {
+    let plan = fit_plan::read(value.get(), catalog::is_timed).map_err(|e| {
         let said: String = format!("{e:#}").chars().take(300).collect();
         Fail::saying(Code::BadPlan, said)
     })?;
     if date && plan.routines.len() != 1 {
         return Err(Fail::saying(Code::BadPlan, "A date takes one routine"));
     }
-    if !notes {
-        strip(&mut plan);
-    }
-    serde_json::to_string(&plan).map_err(Fail::internal)
+    Ok(plan)
 }
 
-fn strip(plan: &mut fit_plan::Plan) {
-    for routine in &mut plan.routines {
-        for exercise in &mut routine.exercises {
+/// The same on every version: FNV-1a.
+fn fingerprint(note: &str) -> i64 {
+    let hash = note.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    });
+    // Kept exactly by the database.
+    (hash & MOST_EXACT as u64) as i64
+}
+
+/// Which exercise of a plan a note is on.
+type Place = (String, String);
+
+/// The notes of a stored plan that are not the client's: what the trainer wrote.
+fn trainers(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<HashMap<Place, String>> {
+    let Some(plan) = read(value)? else {
+        return Ok(HashMap::new());
+    };
+    let mut notes = HashMap::new();
+    for routine in plan.routines {
+        for exercise in routine.exercises {
+            if !exercise.notes.is_empty() && !theirs.contains(&fingerprint(&exercise.notes)) {
+                notes.insert((routine.name.clone(), exercise.id), exercise.notes);
+            }
+        }
+    }
+    Ok(notes)
+}
+
+/// A stored value as a plan. None for rest, no week and "as the week says".
+fn read(value: &Option<String>) -> Answer<Option<fit_plan::Plan>> {
+    match value.as_deref() {
+        None | Some("null") => Ok(None),
+        Some(json) => serde_json::from_str(json).map(Some).map_err(Fail::internal),
+    }
+}
+
+/// A stored value without the client's notes. The trainer's stay.
+fn stripped(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<Option<String>> {
+    let Some(mut plan) = read(value)? else {
+        return Ok(value.clone());
+    };
+    for exercise in plan.routines.iter_mut().flat_map(|r| &mut r.exercises) {
+        if theirs.contains(&fingerprint(&exercise.notes)) {
             exercise.notes.clear();
         }
     }
-}
-
-fn stripped(value: &Option<String>) -> Answer<Option<String>> {
-    match value.as_deref() {
-        None | Some("null") => Ok(value.clone()),
-        Some(json) => {
-            let mut plan: fit_plan::Plan = serde_json::from_str(json).map_err(Fail::internal)?;
-            strip(&mut plan);
-            Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
-        }
-    }
+    Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
 }
 
 /// Refuses a workout that cannot be. The limits keep any that can within one request.
@@ -265,7 +299,7 @@ impl Db<'_> {
     }
 
     fn meta(&self) -> Answer<Option<Meta>> {
-        let query = "SELECT n, rev, ended, week_of FROM meta WHERE id = 1";
+        let query = "SELECT n, rev, ended, week_of, forgot FROM meta WHERE id = 1";
         Ok(self.all(query, vec![])?.pop())
     }
 
@@ -276,7 +310,7 @@ impl Db<'_> {
     }
 
     fn wipe(&self) -> Answer<()> {
-        for table in ["meta", "slots", "log", "workouts", "weights"] {
+        for table in ["meta", "slots", "log", "workouts", "weights", "theirs"] {
             self.run(&format!("DELETE FROM {table}"), vec![])?;
         }
         Ok(())
@@ -309,15 +343,30 @@ impl Db<'_> {
         self.number("SELECT max(n) AS v FROM log", vec![])
     }
 
-    /// Adds to the history and gives the change's number, which is its slot's version.
+    fn theirs(&self) -> Answer<HashSet<i64>> {
+        let rows: Vec<Number> = self.all("SELECT hash AS v FROM theirs", vec![])?;
+        Ok(rows.into_iter().filter_map(|r| r.v).collect())
+    }
+
+    /// Adds to the history and gives the change's number, which is its slot's version. An entry with
+    /// no id takes the place of the last such one of the slot, so that asking again and again does
+    /// not push changes out.
     fn note(&self, id: &str, key: &str, trainer: bool) -> Answer<i64> {
         let n = self.seq()? + 1;
+        if id.is_empty() {
+            self.run("DELETE FROM log WHERE id = '' AND key = ?", vec![text(key)])?;
+        }
         let query = "INSERT INTO log (n, id, key, trainer, at) VALUES (?, ?, ?, ?, ?)";
         self.run(
             query,
             vec![int(n), text(id), text(key), int(trainer.into()), int(now())],
         )?;
-        self.run("DELETE FROM log WHERE n <= ?", vec![int(n - LOG)])?;
+        let oldest = "SELECT n AS v FROM log ORDER BY n DESC LIMIT 1 OFFSET ?";
+        let cut = self.number(oldest, vec![int(LOG)])?;
+        if cut != 0 {
+            self.run("DELETE FROM log WHERE n <= ?", vec![int(cut)])?;
+            self.run("UPDATE meta SET forgot = ? WHERE id = 1", vec![int(cut)])?;
+        }
         Ok(n)
     }
 
@@ -342,23 +391,53 @@ impl Db<'_> {
                 return Err(bad("change"));
             }
             let value = match (&change.value, change.as_week) {
-                (_, true) => None,
-                (None, false) => Some("null".to_string()),
-                (Some(value), false) => Some(plan(value, day.is_some(), head.notes)?),
+                (_, true) | (None, _) => None,
+                (Some(value), false) => Some(plan(value, day.is_some())?),
             };
             // A date that has passed, or too far off, is left alone.
             if day.is_some_and(|d| !(today - 1..=today + AHEAD).contains(&d)) {
                 lost.push(change.id);
                 continue;
             }
-            checked.push((change.id, change.key, change.base, value));
+            checked.push((change.id, change.key, change.base, change.as_week, value));
         }
-        for (id, key, base, value) in checked {
+        let forgot = self.meta()?.map_or(0, |m| m.forgot);
+        let mut theirs = self.theirs()?;
+        for (id, key, base, as_week, mut plan) in checked {
             let known = "SELECT count(*) AS v FROM log WHERE id = ?";
             if self.number(known, vec![text(&id)])? != 0 {
                 continue;
             }
             let found = self.slot(&key)?;
+            if let Some(plan) = &mut plan {
+                // What the client has not shared is left out. What the trainer wrote stays, also
+                // through a change of the client's that could not send it back.
+                let before = match &found {
+                    Some(slot) if !head.trainer && !head.notes => trainers(&slot.value, &theirs)?,
+                    _ => HashMap::new(),
+                };
+                for routine in &mut plan.routines {
+                    for exercise in &mut routine.exercises {
+                        if !head.trainer && !head.notes {
+                            let place = (routine.name.clone(), exercise.id.clone());
+                            exercise.notes = before.get(&place).cloned().unwrap_or_default();
+                        } else if !head.notes && theirs.contains(&fingerprint(&exercise.notes)) {
+                            exercise.notes.clear();
+                        } else if !head.trainer && !exercise.notes.is_empty() {
+                            let hash = fingerprint(&exercise.notes);
+                            if theirs.insert(hash) {
+                                let query = "INSERT INTO theirs (hash) VALUES (?)";
+                                self.run(query, vec![int(hash)])?;
+                            }
+                        }
+                    }
+                }
+            }
+            let value = match plan {
+                _ if as_week => None,
+                None => Some("null".to_string()),
+                Some(plan) => Some(serde_json::to_string(&plan).map_err(Fail::internal)?),
+            };
             let mut was = None;
             if let Some(slot) = &found {
                 if slot.value == value {
@@ -371,7 +450,10 @@ impl Db<'_> {
                     }
                     continue;
                 }
-                if !head.trainer && slot.trainer != 0 && base < slot.n {
+                // Sent again so late that the first time has been forgotten, or a trainer's over
+                // the client's: what is there is newer than what the writer saw.
+                let forgotten = slot.n > base && base < forgot;
+                if forgotten || (!head.trainer && slot.trainer != 0 && base < slot.n) {
                     lost.push(id);
                     continue;
                 }
@@ -404,7 +486,8 @@ impl Db<'_> {
             let Some(mut slot) = self.slot(&ask.key)? else {
                 continue;
             };
-            if slot.trainer == 0 || (slot.asked != 0) == ask.ask {
+            // One about an earlier state of the slot is about something else.
+            if slot.trainer == 0 || ask.version < slot.n || (slot.asked != 0) == ask.ask {
                 continue;
             }
             slot.n = self.note("", &ask.key, false)?;
@@ -450,10 +533,13 @@ impl Db<'_> {
             struct There {
                 body: Option<String>,
                 notes: Option<String>,
+                gone: i64,
             }
-            let query = "SELECT body, notes FROM workouts WHERE started_ms = ? AND uid = ?";
+            let query = "SELECT body, notes, gone FROM workouts WHERE started_ms = ? AND uid = ?";
             let there: Option<There> = self.all(query, vec![int(started_ms), text(&uid)])?.pop();
-            if there.is_some_and(|t| t.body.as_deref() == Some(&body) && t.notes == notes) {
+            if there.is_some_and(|t| {
+                t.gone != 0 || (t.body.as_deref() == Some(&body) && t.notes == notes)
+            }) {
                 continue;
             }
             n += 1;
@@ -483,8 +569,18 @@ impl Db<'_> {
         self.run(query, vec![int(n), int(started_ms), text(uid)])
     }
 
+    /// The client's own removal, noted also when the workout has not arrived, so that a sync which
+    /// comes late does not bring it.
+    fn removed(&self, started_ms: i64, uid: &str, n: i64) -> Answer<()> {
+        let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, gone) VALUES (?1, ?2, ?3, ?1, '', 1)
+                     ON CONFLICT (started_ms, uid) DO UPDATE SET n = excluded.n, body = NULL, notes = NULL,
+                     gone = 1 WHERE gone = 0";
+        self.run(query, vec![int(started_ms), text(uid), int(n)])
+    }
+
     fn weights(&self, weights: Vec<Weight>, head: &Head) -> Answer<()> {
-        let ok = |w: &Weight| w.at_ms > 0 && (1..=1_000_000).contains(&w.grams);
+        let latest = now() + DAY_MS;
+        let ok = |w: &Weight| (1..=latest).contains(&w.at_ms) && (1..=1_000_000).contains(&w.grams);
         if weights.len() > 100 || !weights.iter().all(ok) {
             return Err(bad("body weight"));
         }
@@ -529,9 +625,11 @@ impl Db<'_> {
                     "UPDATE workouts SET notes = NULL, n = ? WHERE started_ms = ? AND uid = ?";
                 self.run(query, vec![int(n), int(key.started_ms), text(key.uid)])?;
             }
+            let theirs = self.theirs()?;
             let query = "SELECT key, n, trainer, at, value, was, asked FROM slots";
             for mut slot in self.all::<SlotRow>(query, vec![])? {
-                let (value, was) = (stripped(&slot.value)?, stripped(&slot.was)?);
+                let value = stripped(&slot.value, &theirs)?;
+                let was = stripped(&slot.was, &theirs)?;
                 if value != slot.value || was != slot.was {
                     (slot.value, slot.was) = (value, was);
                     slot.n = self.note("", &slot.key, slot.trainer != 0)?;
@@ -543,6 +641,7 @@ impl Db<'_> {
     }
 
     fn training(&self, since: i64, lost: Vec<String>, head: &Head) -> Answer<Training> {
+        let since = since.clamp(0, MOST_EXACT);
         let query =
             "SELECT key, n, trainer, at, value, was, asked FROM slots WHERE n > ? ORDER BY key";
         let mut slots = Vec::new();
@@ -586,8 +685,8 @@ impl Db<'_> {
     }
 
     fn log(&self, after: i64, head: &Head) -> Answer<Log> {
-        let query =
-            "SELECT n, started_ms, uid, body, notes FROM workouts WHERE n > ? ORDER BY n LIMIT ?";
+        let after = after.clamp(0, MOST_EXACT);
+        let query = "SELECT n, uid, body, notes FROM workouts WHERE n > ? ORDER BY n LIMIT ?";
         let mut rows =
             self.all::<WorkoutRow>(query, vec![int(after), int(MAX_WORKOUTS as i64 + 1)])?;
         let more = rows.len() > MAX_WORKOUTS;
@@ -610,7 +709,6 @@ impl Db<'_> {
             }
             items.push(Logged {
                 uid: row.uid,
-                started_ms: row.started_ms,
                 workout,
             });
         }
@@ -693,9 +791,14 @@ impl Db<'_> {
         self.workouts(sync.workouts, head)?;
         if !sync.removed.is_empty() {
             let mut n = self.workout_n()?;
+            let latest = now() + DAY_MS;
             for removed in sync.removed {
+                let ok = check::id(&removed.uid) && (1..=latest).contains(&removed.started_ms);
+                if !ok {
+                    return Err(bad("removed workout"));
+                }
                 n += 1;
-                self.remove(removed.started_ms, &removed.uid, n)?;
+                self.removed(removed.started_ms, &removed.uid, n)?;
             }
         }
         self.weights(sync.weights, head)?;
@@ -744,6 +847,7 @@ impl Coaching {
         db.setup()?;
         let meta = db.meta()?;
         if url.path() == "/end" {
+            self.test_end(head.n).await?;
             // A late end of an old relation leaves a newer one alone.
             if meta.is_none_or(|m| head.n >= m.n) {
                 db.wipe()?;
@@ -787,11 +891,30 @@ impl Coaching {
                 let training = self.atomically(&db, |db| db.plan(&body, &head))?;
                 with_summary(Response::from_json(&training)?, &db.summary()?)?
             }
-            "/read" => Response::from_json(&db.training(number("since"), Vec::new(), &head)?)?,
+            "/read" => {
+                let training = db.training(number("since"), Vec::new(), &head)?;
+                with_summary(Response::from_json(&training)?, &db.summary()?)?
+            }
             "/workouts" => Response::from_json(&db.log(number("after"), &head)?)?,
             _ => return Err(Fail::new(Code::NotFound)),
         };
         Ok(response)
+    }
+
+    /// Tests set `COACH_TEST` to make the emptying of one store fail, or take its time.
+    async fn test_end(&self, n: i64) -> Answer<()> {
+        let Ok(set) = self.env.var("COACH_TEST") else {
+            return Ok(());
+        };
+        for part in set.to_string().split(',') {
+            if part == format!("fail:{n}") {
+                return Err(Fail::internal("made to fail by a test"));
+            }
+            if part == format!("slow:{n}") {
+                worker::Delay::from(Duration::from_millis(1500)).await;
+            }
+        }
+        Ok(())
     }
 
     /// Everything `work` writes, or nothing of it when it fails.
@@ -839,9 +962,13 @@ impl DurableObject for Coaching {
             read: &read,
             written: &read,
         };
-        let over = db.setup().and_then(|_| db.meta());
+        // Not read is not ended: the error has the alarm tried again.
+        let meta = db
+            .setup()
+            .and_then(|_| db.meta())
+            .map_err(|fail| worker::Error::RustError(format!("coach alarm: {:?}", fail.code)))?;
         // A new relation may have started since.
-        if over.ok().flatten().is_none_or(|m| m.ended >= m.n) {
+        if meta.is_none_or(|m| m.ended >= m.n) {
             self.ctx.storage().delete_all().await?;
         }
         Response::empty()

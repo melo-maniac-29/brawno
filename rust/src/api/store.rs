@@ -473,8 +473,8 @@ pub fn coach_seen(key: String, version: i64) -> Result<()> {
     with(|s| s.coach_seen(&key, version))
 }
 
-pub fn coach_ask(key: String, ask: bool) -> Result<()> {
-    with(|s| s.coach_ask(&key, ask))
+pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<()> {
+    with(|s| s.coach_ask(&key, ask, version))
 }
 
 pub fn book_wipe() -> Result<()> {

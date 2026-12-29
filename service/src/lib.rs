@@ -35,16 +35,20 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
     }
 }
 
-/// The daily job (`triggers` in wrangler.jsonc).
+/// The daily job's time in wrangler.jsonc. The other one there only empties stores.
+const DAILY: &str = "17 3 * * *";
+
+/// The jobs on a clock (`triggers` in wrangler.jsonc).
 #[event(scheduled)]
-async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     match env.d1("DB") {
-        Ok(db) => {
+        Ok(db) if event.cron() == DAILY => {
             let now = web_sys::js_sys::Date::now() as i64;
             session::clean(&db, now).await;
             coach::clean(&env, &db, now).await;
         }
-        Err(e) => Fail::from(e).log("daily job"),
+        Ok(db) => coach::reconcile(&env, &db).await,
+        Err(e) => Fail::from(e).log("job"),
     }
 }
 

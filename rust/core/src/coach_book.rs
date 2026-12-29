@@ -35,7 +35,7 @@ CREATE TABLE workouts (
     started_ms INTEGER NOT NULL,
     uid TEXT NOT NULL,
     data TEXT NOT NULL,
-    PRIMARY KEY (relation, started_ms, uid)
+    PRIMARY KEY (relation, uid)
 );
 CREATE TABLE changes (
     relation TEXT NOT NULL REFERENCES clients (relation) ON DELETE CASCADE,
@@ -242,11 +242,11 @@ impl Book {
             match &item.workout {
                 Some(workout) => tx.execute(
                     "INSERT OR REPLACE INTO workouts (relation, started_ms, uid, data) VALUES (?1, ?2, ?3, ?4)",
-                    params![relation, item.started_ms, item.uid, to_json(workout)?],
+                    params![relation, workout.started_ms, item.uid, to_json(workout)?],
                 )?,
                 None => tx.execute(
-                    "DELETE FROM workouts WHERE relation = ?1 AND started_ms = ?2 AND uid = ?3",
-                    params![relation, item.started_ms, item.uid],
+                    "DELETE FROM workouts WHERE relation = ?1 AND uid = ?2",
+                    params![relation, item.uid],
                 )?,
             };
         }
@@ -363,6 +363,7 @@ impl Book {
         }
         Ok(Some(to_json(&api::PlanChanges {
             v: api::VERSION,
+            relation: relation.to_string(),
             since,
             changes,
         })?))
@@ -411,7 +412,7 @@ impl Book {
             |r| r.get(0),
         )?;
         let week = self.value(relation, api::WEEK)?.and_then(|p| p.value);
-        view.coach_put_week(week.as_deref().filter(|v| *v != "null"), &since)?;
+        view.coach_put_week(week.as_deref().filter(|v| *v != "null"), &since, None)?;
         let mut statement = self.db.prepare(
             "SELECT key FROM slots WHERE relation = ?1 AND key >= 'date:' AND key < 'date;'
              UNION SELECT key FROM changes WHERE relation = ?1 AND key >= 'date:' AND key < 'date;'",
@@ -423,7 +424,7 @@ impl Book {
             };
             let date = key.trim_start_matches("date:").to_string();
             let routine = match slot.value.as_deref().filter(|v| *v != "null") {
-                Some(value) => view.coach_routines(value)?.1.first().copied(),
+                Some(value) => view.coach_routines(value, None)?.1.first().copied(),
                 None => None,
             };
             view.set_date(date, routine)?;
@@ -481,7 +482,7 @@ impl Book {
         let routine = match routine {
             Some(routine) => {
                 let value = own.coach_routine_value(routine, true)?;
-                view.coach_routines(&value)?.1.first().copied()
+                view.coach_routines(&value, None)?.1.first().copied()
             }
             None => None,
         };

@@ -6,8 +6,8 @@
 //! longer shared before anything is read.
 use brawno_api::{
     coach::{
-        Accept, Client, Clients, End, Invitation, Invite, Invited, Kept, MyCoaching, Redeem,
-        Sharing, Summary, Trainer, MAX_SYNC, MAX_WORKOUTS,
+        Accept, Client, Clients, End, Invitation, Invite, Invited, Kept, MyCoaching, Redeem, Share,
+        Sharing, Summary, Trainer, MAX_CHANGES, MAX_SYNC, MAX_WORKOUTS,
     },
     Code, Person,
 };
@@ -29,9 +29,11 @@ use crate::{
 
 /// Clients one trainer may have, the same for every plan while all is free. A trigger holds it too.
 const MOST_CLIENTS: i64 = 200;
-/// Workouts one person may send in a day: ten years of them over two days, and 4% of the rows the
-/// objects may write in a day on the free plan.
-const WORKOUTS_A_DAY: i64 = 2000;
+/// Items one person may send in a day to a store, whatever they are: ten years of workouts over two
+/// days, and 4% of the rows the objects may write in a day on the free plan.
+const ITEMS_A_DAY: i64 = 2000;
+/// The largest number a database here holds without losing part of it.
+pub const MOST_EXACT: i64 = (1 << 53) - 1;
 const INVITE_MS: i64 = 7 * 86_400_000;
 /// No 0, 1, I, L or O, which are read as each other.
 const LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -217,7 +219,7 @@ pub async fn withdraw(call: &mut Call, code: &str) -> Answer {
     if !write.done {
         let query =
             "DELETE FROM coach_invites WHERE code = ?1 AND (trainer_id = ?2 OR client_id = ?2)";
-        let delete = sql!(&call.db, query, code, caller.id)?;
+        let delete = sql!(&call.db, query, code.to_ascii_uppercase(), caller.id)?;
         store::once(&call.db, &write, call.now, vec![delete]).await?;
     }
     reply::done()
@@ -418,25 +420,36 @@ pub async fn mine(call: &mut Call) -> Answer {
     reply::json(&state(call, &caller).await?)
 }
 
-/// The client ends it.
+/// Refuses what was meant for another relation than the one there is.
+fn same(found: &Relation, relation: &str) -> Answer<()> {
+    if found.n.to_string() == relation {
+        Ok(())
+    } else {
+        Err(Fail::new(Code::NotFound))
+    }
+}
+
+/// The client ends it. Like everything that only takes away, the day's limit never stops it.
 pub async fn leave(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let body = call.body(1024).await?;
-    let write = call.write(&caller, &body).await?;
+    let write = call.write_to_end(&caller, &body).await?;
     if !write.done {
         let end: End = web::parse(&body)?;
+        // Without one there is nothing to end, and nothing is written.
         if relation(call, &caller.id).await?.is_some() {
-            allowed(call, &caller, &caller.id, Action::AsClient).await?;
+            let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
+            same(&found, &end.relation)?;
+            let mut statements = Vec::new();
+            if end.keep {
+                let query = "INSERT OR REPLACE INTO coach_kept (client_id, trainer_id, n)
+                             SELECT client_id, trainer_id, n FROM coaching WHERE client_id = ?1 AND n = ?2";
+                statements.push(sql!(&call.db, query, caller.id, found.n)?);
+            }
+            let query = "DELETE FROM coaching WHERE client_id = ?1 AND n = ?2";
+            statements.push(sql!(&call.db, query, caller.id, found.n)?);
+            store::once(&call.db, &write, call.now, statements).await?;
         }
-        let mut statements = Vec::new();
-        if end.keep {
-            let query = "INSERT OR REPLACE INTO coach_kept (client_id, trainer_id, n)
-                         SELECT client_id, trainer_id, n FROM coaching WHERE client_id = ?1";
-            statements.push(sql!(&call.db, query, caller.id)?);
-        }
-        let query = "DELETE FROM coaching WHERE client_id = ?1";
-        statements.push(sql!(&call.db, query, caller.id)?);
-        store::once(&call.db, &write, call.now, statements).await?;
     }
     reconcile(&call.env, &call.db).await;
     reply::done()
@@ -445,11 +458,14 @@ pub async fn leave(call: &mut Call) -> Answer {
 /// A client takes back the leave to keep a copy.
 pub async fn forget(call: &mut Call, trainer: &str) -> Answer {
     let caller = session::required(call).await?;
-    let write = call.write(&caller, b"").await?;
+    let write = call.write_to_end(&caller, b"").await?;
     if !write.done {
-        let query = "DELETE FROM coach_kept WHERE client_id = ?1 AND trainer_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, trainer)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM coach_kept WHERE client_id = ?1 AND trainer_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, trainer)?).await? != 0 {
+            let query = "DELETE FROM coach_kept WHERE client_id = ?1 AND trainer_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, trainer)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }
@@ -457,7 +473,7 @@ pub async fn forget(call: &mut Call, trainer: &str) -> Answer {
 /// The trainer ends it.
 pub async fn drop_client(call: &mut Call, client: &str) -> Answer {
     let caller = session::required(call).await?;
-    let write = call.write(&caller, b"").await?;
+    let write = call.write_to_end(&caller, b"").await?;
     if !write.done {
         let found = allowed(call, &caller, client, Action::AsTrainer).await?;
         let query = "DELETE FROM coaching WHERE client_id = ?1 AND n = ?2";
@@ -471,25 +487,37 @@ pub async fn drop_client(call: &mut Call, client: &str) -> Answer {
 pub async fn share(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let body = call.body(1024).await?;
-    let write = call.write(&caller, &body).await?;
-    allowed(call, &caller, &caller.id, Action::AsClient).await?;
+    let asked: Share = web::parse(&body)?;
+    let before = allowed(call, &caller, &caller.id, Action::AsClient).await?;
+    let (old, new) = (before.sharing(), asked.sharing);
+    // Sharing less is never stopped by the day's limit. Sharing more counts.
+    let more =
+        (new.history && !old.history) || (new.weight && !old.weight) || (new.notes && !old.notes);
+    let write = if more {
+        call.write(&caller, &body).await?
+    } else {
+        call.write_to_end(&caller, &body).await?
+    };
     if !write.done {
-        let sharing: Sharing = web::parse(&body)?;
-        let query = "UPDATE coaching SET history = ?2, weight = ?3, notes = ?4, rev = rev + 1
-                     WHERE client_id = ?1 AND (history <> ?2 OR weight <> ?3 OR notes <> ?4)";
-        let update = sql!(
-            &call.db,
-            query,
-            caller.id,
-            i64::from(sharing.history),
-            i64::from(sharing.weight),
-            i64::from(sharing.notes)
-        )?;
-        store::once(&call.db, &write, call.now, vec![update]).await?;
+        same(&before, &asked.relation)?;
+        if old != new {
+            let query = "UPDATE coaching SET history = ?3, weight = ?4, notes = ?5, rev = rev + 1
+                         WHERE client_id = ?1 AND n = ?2 AND (history <> ?3 OR weight <> ?4 OR notes <> ?5)";
+            let update = sql!(
+                &call.db,
+                query,
+                caller.id,
+                before.n,
+                i64::from(new.history),
+                i64::from(new.weight),
+                i64::from(new.notes)
+            )?;
+            store::once(&call.db, &write, call.now, vec![update]).await?;
+        }
     }
     // What is no longer shared goes now, and also when this is sent again.
     let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
-    ask_object(
+    let response = ask_object(
         call,
         &found.client_id,
         "read?since=0",
@@ -497,6 +525,7 @@ pub async fn share(call: &mut Call) -> Answer {
         None,
     )
     .await?;
+    keep_summary(call, &found, &response).await?;
     reply::json(&state(call, &caller).await?)
 }
 
@@ -556,9 +585,15 @@ async fn write_object(
     body: &[u8],
 ) -> Answer {
     let response = ask_object(call, &found.client_id, op, &found.head(trainer), Some(body)).await?;
+    keep_summary(call, found, &response).await?;
+    from_object(response)
+}
+
+/// The summary the object worked out, into the trainer's list. Written only when it changed. Should
+/// this fail, the phone sends again and it is put right.
+async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Answer<()> {
     let summary = response.headers().get("x-summary")?.unwrap_or_default();
     let summary: Listed = serde_json::from_str(&summary).map_err(Fail::internal)?;
-    // Written only when it changed. Should this fail, the phone sends again and it is put right.
     let query = "UPDATE coaching SET last_ms = ?3, week_of = ?4, planned = ?5, done = ?6
                  WHERE client_id = ?1 AND n = ?2
                  AND (last_ms IS NOT ?3 OR week_of IS NOT ?4 OR planned <> ?5 OR done <> ?6)";
@@ -574,7 +609,7 @@ async fn write_object(
     )?
     .run()
     .await?;
-    from_object(response)
+    Ok(())
 }
 
 /// The object's answer as it is, without its headers for the Worker and without reading it here.
@@ -585,47 +620,72 @@ fn from_object(response: Response) -> Answer {
     Ok(answer)
 }
 
-/// The body of a write to a store, counted against the day.
-async fn counted(call: &mut Call, caller: &Caller) -> Answer<Vec<u8>> {
+/// The body of a write to a store: meant for this relation, and counted against the day.
+async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<Vec<u8>> {
+    type Items = Vec<serde::de::IgnoredAny>;
+    #[derive(Deserialize)]
+    struct Only {
+        relation: String,
+        #[serde(default)]
+        changes: Items,
+        #[serde(default)]
+        workouts: Items,
+        #[serde(default)]
+        removed: Items,
+        #[serde(default)]
+        weights: Items,
+        #[serde(default)]
+        asks: Items,
+    }
     let body = call.body(MAX_SYNC).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    let sent: Only = web::parse(&body)?;
+    same(found, &sent.relation)?;
     call.count_write(&caller.id).await?;
+    let lists = [
+        (&sent.changes, MAX_CHANGES),
+        (&sent.workouts, MAX_WORKOUTS),
+        (&sent.removed, MAX_WORKOUTS),
+        (&sent.weights, 100),
+        (&sent.asks, MAX_CHANGES),
+    ];
+    // What the object will refuse anyway is not counted.
+    if lists.iter().all(|(list, most)| list.len() <= *most) {
+        count_items(
+            call,
+            &caller.id,
+            lists.iter().map(|(list, _)| list.len()).sum(),
+        )
+        .await?;
+    }
     Ok(body)
 }
 
 pub async fn sync(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
-    let body = counted(call, &caller).await?;
-    count_workouts(call, &caller.id, &body).await?;
+    let body = counted(call, &caller, &found).await?;
     write_object(call, &found, "sync", false, &body).await
 }
 
-/// Refuses a request that would take the day past [`WORKOUTS_A_DAY`]. One the object will refuse
-/// anyway is not counted.
-async fn count_workouts(call: &Call, account: &str, body: &[u8]) -> Answer<()> {
-    #[derive(Deserialize)]
-    struct Only {
-        #[serde(default)]
-        workouts: Vec<serde::de::IgnoredAny>,
-    }
-    let sent = serde_json::from_slice::<Only>(body).map_or(0, |only| only.workouts.len());
-    if !(1..=MAX_WORKOUTS).contains(&sent) {
+/// Refuses a request that would take the day past [`ITEMS_A_DAY`].
+async fn count_items(call: &Call, account: &str, items: usize) -> Answer<()> {
+    if items == 0 {
         return Ok(());
     }
-    let query = "INSERT INTO coach_sent (key, day, workouts)
+    let query = "INSERT INTO coach_sent (key, day, items)
                  SELECT key, ?2, ?3 FROM sign_ins WHERE account_id = ?1 LIMIT 1
-                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, workouts = excluded.workouts
-                   + CASE WHEN coach_sent.day = excluded.day THEN coach_sent.workouts ELSE 0 END
-                 WHERE coach_sent.day <> excluded.day OR coach_sent.workouts + excluded.workouts <= ?4
-                 RETURNING workouts AS n";
+                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, items = excluded.items
+                   + CASE WHEN coach_sent.day = excluded.day THEN coach_sent.items ELSE 0 END
+                 WHERE coach_sent.day <> excluded.day OR coach_sent.items + excluded.items <= ?4
+                 RETURNING items AS n";
     let counted = sql!(
         &call.db,
         query,
         account,
         call.day(),
-        sent as i64,
-        WORKOUTS_A_DAY
+        items as i64,
+        ITEMS_A_DAY
     )?;
     if store::number(counted).await? == 0 {
         return Err(Fail::daily_limit((call.day() + 1) * 86_400_000));
@@ -636,7 +696,7 @@ async fn count_workouts(call: &Call, account: &str, body: &[u8]) -> Answer<()> {
 pub async fn plan(call: &mut Call, client: &str) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, client, Action::AsTrainer).await?;
-    let body = counted(call, &caller).await?;
+    let body = counted(call, &caller, &found).await?;
     write_object(call, &found, "plan", true, &body).await
 }
 
@@ -648,7 +708,10 @@ async fn read(call: &Call, found: &Relation, op: &str, trainer: bool) -> Answer 
 fn number(call: &Call, name: &str) -> Answer<i64> {
     match call.query(name)? {
         None => Ok(0),
-        Some(text) => text.parse().map_err(|_| Fail::new(Code::BadRequest)),
+        Some(text) => Ok(text
+            .parse::<i64>()
+            .map_err(|_| Fail::new(Code::BadRequest))?
+            .clamp(0, MOST_EXACT)),
     }
 }
 
@@ -694,11 +757,17 @@ struct Number {
     n: i64,
 }
 
+/// Kept copies told in one page.
+const KEPT: usize = 100;
+
 pub async fn clients(call: &mut Call) -> Answer {
     let caller = people::own(call).await?;
-    let after = number(call, "cursor")?;
+    // Where the clients and the kept copies each are.
+    let cursor = call.query("cursor")?;
+    let [after, kept_after] = check::cursor(cursor.as_deref().or(Some("0.0")))?;
     let query = include_str!("queries/coach_clients.sql");
     let rows: Vec<ClientRow> = store::all(sql!(&call.db, query, caller.id, after)?).await?;
+    let last = rows.last().map_or(after, |r| r.n);
     let page = store::page(
         rows,
         |r| r.n.to_string(),
@@ -724,10 +793,20 @@ pub async fn clients(call: &mut Call) -> Answer {
         },
     );
     let query = include_str!("queries/coach_kept_of.sql");
-    let kept: Vec<Number> = store::all(sql!(&call.db, query, caller.id)?).await?;
+    let mut kept: Vec<Number> = store::all(sql!(&call.db, query, caller.id, kept_after)?).await?;
+    let more_kept = kept.len() > KEPT;
+    kept.truncate(KEPT);
+    let next = (page.next.is_some() || more_kept).then(|| {
+        // A list that has ended gives nothing more.
+        let after = match &page.next {
+            Some(next) => next.clone(),
+            None => last.to_string(),
+        };
+        format!("{after}.{}", kept.last().map_or(kept_after, |k| k.n))
+    });
     reply::json(&Clients {
         items: page.items,
-        next: page.next,
+        next,
         kept: kept.into_iter().map(|k| k.n.to_string()).collect(),
         active: own_row(call, &caller.id).await?.clients,
     })
@@ -761,28 +840,35 @@ struct Over {
 }
 
 async fn wipe(env: &Env, db: &D1Database) -> Answer<()> {
-    // Well under what one request may ask of others on the free plan.
-    let query = "SELECT client_id, n FROM coach_wipe LIMIT 20";
+    // Well under what one request may ask of others on the free plan. In no fixed order, so that
+    // those which fail cannot keep the rest waiting.
+    let query = "SELECT client_id, n FROM coach_wipe ORDER BY random() LIMIT 20";
     let over: Vec<Over> = store::all(sql!(db, query)?).await?;
     for over in over {
-        let head = Head {
-            n: over.n,
-            rev: 0,
-            from_ms: 0,
-            history: false,
-            weight: false,
-            notes: false,
-            trainer: false,
-        };
-        if send(env, &over.client_id, "end", &head, None)
-            .await?
-            .status_code()
-            == 200
-        {
-            let done = "DELETE FROM coach_wipe WHERE client_id = ?1 AND n <= ?2";
-            sql!(db, done, over.client_id, over.n)?.run().await?;
+        if let Err(fail) = empty(env, db, &over).await {
+            fail.log("coach wipe");
         }
     }
+    Ok(())
+}
+
+async fn empty(env: &Env, db: &D1Database, over: &Over) -> Answer<()> {
+    let head = Head {
+        n: over.n,
+        rev: 0,
+        from_ms: 0,
+        history: false,
+        weight: false,
+        notes: false,
+        trainer: false,
+    };
+    let response = send(env, &over.client_id, "end", &head, None).await?;
+    if response.status_code() != 200 {
+        return Err(Fail::internal("the object refused"));
+    }
+    // A later end noted meanwhile stays.
+    let done = "DELETE FROM coach_wipe WHERE client_id = ?1 AND n <= ?2";
+    sql!(db, done, over.client_id, over.n)?.run().await?;
     Ok(())
 }
 
@@ -802,7 +888,7 @@ pub async fn clean(env: &Env, db: &D1Database, now: i64) {
         Ok::<_, Fail>(())
     };
     if let Err(fail) = old.await {
-        fail.log("daily job: workouts sent");
+        fail.log("daily job: items sent");
     }
     reconcile(env, db).await;
 }

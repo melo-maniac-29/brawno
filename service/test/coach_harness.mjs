@@ -47,9 +47,20 @@ export async function coachServer(options) {
     await ok('PUT', `/v1/follows/${a.id}`, { token: b.token })
   }
 
+  // The relation each client has, as their phone and the trainer's would keep it.
+  const relations = new Map()
+  const relation = (client) => relations.get(client.id)
+
   const invite = (trainer, body = {}) => ok('POST', '/v1/coach/invites', { token: trainer.token, body })
-  const accept = (client, code, more = {}) =>
-    call('POST', '/v1/coach/accept', { token: client.token, body: { code, from_ms: Date.now() - 3600_000, ...more } })
+  const accept = async (client, code, more = {}) => {
+    const answer = await call('POST', '/v1/coach/accept', { token: client.token, body: { code, from_ms: Date.now() - 3600_000, ...more } })
+    if (answer.status === 200) relations.set(client.id, answer.json.trainer.relation)
+    return answer
+  }
+  const end = (client, body = {}, more = {}) =>
+    call('POST', '/v1/coach/end', { token: client.token, body: { relation: relation(client), ...body }, ...more })
+  const share = (client, sharing, more = {}) =>
+    call('PUT', '/v1/coach/sharing', { token: client.token, body: { relation: relation(client), history: false, weight: false, notes: false, ...sharing }, ...more })
 
   /** A trainer and a client who accepted. */
   async function pair(sharing = {}, trainer, client) {
@@ -62,14 +73,14 @@ export async function coachServer(options) {
   }
 
   const sync = (client, body = {}) =>
-    call('POST', '/v1/coach/sync', { token: client.token, body: { week_of: monday(), ...body } })
+    call('POST', '/v1/coach/sync', { token: client.token, body: { relation: relation(client), week_of: monday(), ...body } })
   const synced = async (client, body) => {
     const answer = await sync(client, body)
     assert.equal(answer.status, 200, JSON.stringify(answer.json))
     return answer.json
   }
   const plan = (trainer, client, changes, more = {}) =>
-    ok('PUT', `/v1/clients/${client.id}/plan`, { token: trainer.token, body: { changes, ...more } })
+    ok('PUT', `/v1/clients/${client.id}/plan`, { token: trainer.token, body: { relation: relation(client), changes, ...more } })
   const training = (trainer, client, since = 0) =>
     ok('GET', `/v1/clients/${client.id}/training?since=${since}`, { token: trainer.token })
   const logged = (trainer, client, after = 0) =>
@@ -94,5 +105,5 @@ export async function coachServer(options) {
     }
   }
 
-  return { ...server, person, follow, invite, accept, pair, sync, synced, plan, training, logged, clients, stored }
+  return { ...server, person, follow, invite, accept, pair, end, share, relation, sync, synced, plan, training, logged, clients, stored }
 }

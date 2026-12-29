@@ -86,12 +86,13 @@ once, with these exceptions:
   end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
-- The same scrambled number with how many changes, sign-ins and workouts for a trainer you sent that day, until the
-  next day.
+- The same scrambled number with how many changes and sign-ins, and how many things to or from a trainer, you sent
+  that day, until the next day.
 - A handle you used for 7 days or more, or one a maintainer took away, is held for 90 days so that nobody else
   takes it, and a scrambled form of the id of every plan is kept for good, for the same reason. Neither says whose
   it was.
-- Cloudflare keeps recovery copies of the database for 7 days, so for that long deleted data still exists in them.
+- Cloudflare keeps recovery copies of the database for 7 days, and of the store of a client's shared training for
+  30 days, so for that long deleted data still exists in them.
 - Plans that others saved to their phones stay there.
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
@@ -107,14 +108,17 @@ see before you accept. From that day on the service keeps a copy of these, for y
 
 Your trainer can change your week and coming days. You see what they changed. They see your name and profile.
 
-Turning one of the three off deletes it from the service. Ending, which either of you can do at any time, deletes
-everything the service kept of your training for them, at once. Blocking them or deleting either account does too.
+Turning one of the three off deletes it from the service; to keep your notes out afterwards, a fingerprint of each
+note you shared stays until coaching ends. Ending, which either of you can do at any time, stops them reading at once
+and deletes everything the service kept of your training for them, normally at once and otherwise within minutes.
+Blocking them or deleting either account does too. Deleted training can still be restored by Cloudflare's recovery
+for up to 30 days.
 The trainer's app also keeps a copy on their phone, to work without internet. When it ends, their app erases it,
 unless you say they may keep it. We can ask their app to erase; we cannot undo screenshots, notes they made
 themselves or a changed app.
 
 The service also keeps that you are linked, since when, which days of this week had a workout and when you last
-trained, and how many workouts you sent today.
+trained, and how many things you sent today.
 
 ### Who else is involved
 

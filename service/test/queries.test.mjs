@@ -50,7 +50,7 @@ const values = {
   coach_clients: [viewer, 0],
   coach_invites: [viewer, 0],
   coach_invited: [viewer, 0],
-  coach_kept_of: [viewer],
+  coach_kept_of: [viewer, 0],
   coach_kept_by: [viewer],
   coach_expired: [0],
   coach_sent_old: [0],

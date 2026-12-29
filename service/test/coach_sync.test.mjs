@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { change, coachServer, date, day, DAY, hex, monday, tomorrow, week, workout } from './coach_harness.mjs'
 
 const server = await coachServer()
-const { ok, call, db, mf, person, pair, sync, synced, plan, training, logged, clients, stored } = server
+const { ok, call, db, mf, person, pair, share, relation, sync, synced, plan, training, logged, clients, stored } = server
 
 const title = (slot) => slot.value?.title
 const slot = (answer, key) => answer.slots.find((s) => s.key === key)
@@ -29,7 +29,7 @@ test('the trainer sees the week, coming dates and workouts from the first day, a
 })
 
 test('each thing shared is shared, and taking it back deletes it from the store', async () => {
-  const { trainer, client, relation } = await pair({ history: true, weight: true, notes: true })
+  const { trainer, client } = await pair({ history: true, weight: true, notes: true })
   const old = workout(Date.now() - 30 * DAY, { notes: 'long ago' })
   const fresh = workout(Date.now() - 1800_000, { notes: 'my knee', exercises: [{ id: 'x', name: 'X', notes: 'sore', sets: [] }] })
   await synced(client, {
@@ -43,7 +43,7 @@ test('each thing shared is shared, and taking it back deletes it from the store'
   assert.equal(log.items[1].workout.exercises[0].notes, 'sore')
   assert.equal((await training(trainer, client)).weights[0].grams, 70_000)
 
-  await ok('PUT', '/v1/coach/sharing', { token: client.token, body: { history: false, weight: false, notes: false } })
+  assert.equal((await share(client, {})).status, 200)
   const left = JSON.stringify(await stored(client))
   for (const secret of ['my knee', 'sore', 'private', 'long ago', '70000']) assert.ok(!left.includes(secret), secret)
   assert.deepEqual((await training(trainer, client)).weights, [])
@@ -51,7 +51,7 @@ test('each thing shared is shared, and taking it back deletes it from the store'
   const since = await logged(trainer, client, log.after)
   assert.deepEqual(since.items.map((i) => [i.uid, i.workout && 'there']).sort(), [[fresh.uid, 'there'], [old.uid, null]].sort())
   assert.equal(since.items.find((i) => i.uid === fresh.uid).workout.notes, undefined)
-  assert.equal((await ok('GET', '/v1/coach', { token: client.token })).trainer.relation, relation)
+  assert.equal((await ok('GET', '/v1/coach', { token: client.token })).trainer.relation, relation(client))
 
   // Sent after it was taken back, it is not stored again.
   await synced(client, { workouts: [old, { ...fresh, notes: 'my knee' }], weights: [{ at_ms: Date.now(), grams: 70_000 }] })
@@ -136,13 +136,17 @@ test('the client asks for what was before, and the trainer gives it back or says
   await synced(client, { changes: [change('week', week('Mine'))] })
   await plan(trainer, client, [change('week', week('One'))])
   await plan(trainer, client, [change('week', week('Two'))])
-  let asked = await synced(client, { asks: [{ key: 'week', ask: true }] })
+  const askBack = async () => {
+    const { version } = slot(await training(trainer, client), 'week')
+    return synced(client, { asks: [{ key: 'week', ask: true, version }] })
+  }
+  let asked = await askBack()
   assert.equal(slot(asked, 'week').asked, true)
   assert.equal(title({ value: slot(asked, 'week').was }), 'Mine', 'what the client had, not the trainer’s own step between')
   // No.
   let answer = await plan(trainer, client, [change('week', week('Two'))])
   assert.deepEqual([slot(answer, 'week').asked, title(slot(answer, 'week'))], [false, 'Two'])
-  await synced(client, { asks: [{ key: 'week', ask: true }] })
+  await askBack()
   answer = await plan(trainer, client, [change('week', week('Mine'))])
   // Given back: what was and what is are the same, which the phone shows as no change.
   assert.deepEqual([slot(answer, 'week').asked, title(slot(answer, 'week')), slot(answer, 'week').was.title], [false, 'Mine', 'Mine'])
@@ -277,7 +281,7 @@ test('the object refuses a relation that has ended or been replaced, and sharing
   const name = hex()
   const object = space.get(space.idFromName(name))
   const head = (more) => ({ n: 100, rev: 1, from_ms: 0, history: false, weight: true, notes: false, trainer: false, ...more })
-  const body = JSON.stringify({ week_of: monday(), weights: [{ at_ms: 1, grams: 70_000 }] })
+  const body = JSON.stringify({ relation: '100', week_of: monday(), weights: [{ at_ms: 1, grams: 70_000 }] })
   const held = async () => (await stored({ id: name })).weights.length
   const send = async (op, more, sent) => {
     const response = await object.fetch(`http://coach/${op}`, { method: 'POST', headers: { 'x-head': JSON.stringify(head(more)) }, body: sent })
@@ -312,7 +316,7 @@ test('a finished workout writes one row in D1 for the limit, one for the summary
     const response = await object.fetch('http://coach/sync', {
       method: 'POST',
       headers: { 'x-head': JSON.stringify(head) },
-      body: JSON.stringify({ week_of: monday(), since: 1e9, workouts }),
+      body: JSON.stringify({ relation: String(row.n), week_of: monday(), since: 1e9, workouts }),
     })
     const rows = { written: Number(response.headers.get('x-written')), read: Number(response.headers.get('x-read')) }
     const summary = JSON.parse(response.headers.get('x-summary'))

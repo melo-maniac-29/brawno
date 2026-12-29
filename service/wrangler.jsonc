@@ -5,15 +5,17 @@
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
   "build": { "command": "./.tools/bin/worker-build --release" },
-  // Removes what has run out, once a day.
-  "triggers": { "crons": ["17 3 * * *"] },
+  // Once a day, removes what has run out. Every five minutes, empties the stores of ended coaching
+  // that could not be emptied at once (src/lib.rs).
+  "triggers": { "crons": ["17 3 * * *", "*/5 * * * *"] },
   // Also a secret, SERVICE_KEY (README.md).
   // The ids of our Google sign-in clients, comma-separated. Empty refuses every sign-in.
   "vars": { "GOOGLE_CLIENT_IDS": "" },
   // `database_id` is replaced when deploying (README.md). Locally it is only a name.
   "d1_databases": [{ "binding": "DB", "database_name": "brawno", "database_id": "local", "migrations_dir": "migrations" }],
   // One object for each client who has a trainer (src/coach_store.rs). SQLite-backed: the only kind
-  // on the free plan. The team workouts' migration is v1.
+  // on the free plan. The team workouts' migration is v1 and comes first: never deploy coaching
+  // before it (README.md).
   "durable_objects": { "bindings": [{ "name": "COACH", "class_name": "Coaching" }] },
   "migrations": [{ "tag": "v2", "new_sqlite_classes": ["Coaching"] }],
   // Requests a minute. Counted per location and roughly, so the fixed limits in the code matter too.
