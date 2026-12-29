@@ -1,5 +1,7 @@
 -- Newest first, which the search index gives without sorting. ?1: what to look for; ?2: where the
 -- page starts; ?3: who is asking, or null.
+-- A page reads about as many rows as there are newer matches before it: cheap at the start of the
+-- list, not deep in it. So searching has its own limit.
 SELECT p.id, p.title, p.about, p.place, p.days, p.uses, p.version, p.updated_at, p.status, p.owner_id, a.handle, a.name AS author, p.n
 FROM plan_search s
 CROSS JOIN plans p ON p.n = s.rowid

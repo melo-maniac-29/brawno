@@ -234,6 +234,7 @@ pub async fn browse(call: &mut Call) -> Answer {
     }
 
     if !typed.trim().is_empty() {
+        call.limit("LIMIT_SEARCH", &call.address()).await?;
         let [n] = check::cursor(cursor.as_deref())?;
         let rows = match check::search(&typed, place.as_deref(), days) {
             None => Vec::new(),

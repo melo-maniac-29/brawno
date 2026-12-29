@@ -56,7 +56,9 @@ CREATE INDEX blocks_mine ON blocks (account_id, n);
 CREATE INDEX blocks_of_me ON blocks (other_id);
 
 CREATE TABLE plans (
-  n INTEGER PRIMARY KEY,
+  -- Not the row id: SQLite cannot seek an index to (uses, row id), and a page deep among plans with
+  -- as many uses would read them all.
+  n INTEGER NOT NULL UNIQUE,
   id TEXT NOT NULL UNIQUE,
   owner_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   status TEXT NOT NULL CHECK (status IN ('waiting', 'listed', 'hidden', 'rejected')),

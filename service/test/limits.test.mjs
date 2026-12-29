@@ -16,6 +16,14 @@ test('an address is limited, sign-in more tightly', async () => {
   assert.deepEqual([last.status, last.code], [429, 'rate_limited'])
 })
 
+test('text search has a limit of its own', async () => {
+  const { call } = await start({ limits: { search: 2 } })
+  const statuses = []
+  for (let i = 0; i < 3; i++) statuses.push((await call('GET', '/v1/plans?q=legs')).status)
+  assert.deepEqual(statuses, [200, 200, 429])
+  assert.equal((await call('GET', '/v1/plans')).status, 200)
+})
+
 test('the writes of an account are limited, wherever they come from', async () => {
   const { call, account } = await start({ limits: { account: 3 } })
   const person = await account()
