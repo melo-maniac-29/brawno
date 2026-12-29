@@ -1,0 +1,297 @@
+//! Weeks: seven slots from Monday, each a routine or rest, and what happened on their days.
+//!
+//! Local dates are never worked out here. The app passes them as `YYYY-MM-DD`, which sorts as text,
+//! and passes the instants at which local days and weeks start.
+use anyhow::{ensure, Context};
+use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::{plans, routines, settings, DayPlan, Result, Routine, Store, Week};
+
+pub(crate) const DAYS: usize = 7;
+
+pub(crate) fn is_date(date: &str) -> bool {
+    let number = |from: usize, to: usize| -> Option<u32> {
+        let digits = date.get(from..to)?;
+        digits.bytes().all(|b| b.is_ascii_digit()).then_some(())?;
+        digits.parse().ok()
+    };
+    date.len() == 10
+        && date.as_bytes()[4] == b'-'
+        && date.as_bytes()[7] == b'-'
+        && number(0, 4).is_some()
+        && number(5, 7).is_some_and(|month| (1..=12).contains(&month))
+        && number(8, 10).is_some_and(|day| (1..=31).contains(&day))
+}
+
+fn check_date(date: &str) -> Result<()> {
+    ensure!(is_date(date), "That date is not valid");
+    Ok(())
+}
+
+fn increasing<T: PartialOrd>(list: &[T]) -> bool {
+    list.windows(2).all(|pair| pair[0] < pair[1])
+}
+
+pub(crate) fn all(db: &Connection) -> Result<Vec<Week>> {
+    let mut slots =
+        db.prepare("SELECT day, routine_id FROM week_days WHERE week_id = ?1 ORDER BY day")?;
+    let mut statement =
+        db.prepare("SELECT id, name, active_since IS NOT NULL FROM weeks ORDER BY id")?;
+    let weeks = statement.query_map([], |r| {
+        Ok(Week {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            days: vec![None; DAYS],
+            active: r.get(2)?,
+        })
+    })?;
+    weeks
+        .map(|week| {
+            let mut week = week?;
+            let found = slots.query_map([week.id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            for slot in found {
+                let (day, routine): (u8, i64) = slot?;
+                week.days[usize::from(day)] = Some(routine);
+            }
+            Ok(week)
+        })
+        .collect()
+}
+
+/// Inserts (id 0) an inactive week, or changes the name and slots of the one with that id. Run it in
+/// a transaction.
+pub(crate) fn write(db: &Connection, week: &Week) -> Result<i64> {
+    let name = week.name.trim();
+    ensure!(!name.is_empty(), "Give the week a name");
+    ensure!(week.days.len() == DAYS, "A week has {DAYS} days");
+    let id = if week.id == 0 {
+        db.execute("INSERT INTO weeks (name) VALUES (?1)", [name])?;
+        db.last_insert_rowid()
+    } else {
+        let changed = db.execute(
+            "UPDATE weeks SET name = ?1 WHERE id = ?2",
+            params![name, week.id],
+        )?;
+        ensure!(changed == 1, "That week does not exist");
+        week.id
+    };
+    db.execute("DELETE FROM week_days WHERE week_id = ?1", [id])?;
+    for (day, routine) in (0u8..).zip(&week.days) {
+        let Some(routine) = routine else { continue };
+        ensure!(
+            routines::find(db, *routine)?.is_some(),
+            "That routine does not exist"
+        );
+        db.execute(
+            "INSERT INTO week_days (week_id, day, routine_id) VALUES (?1, ?2, ?3)",
+            params![id, day, routine],
+        )?;
+    }
+    Ok(id)
+}
+
+/// Makes a week the active one from `today` on. Changes to single dates from then on were made for
+/// the week it replaces, so they go. Using the active week again changes nothing. Run it in a
+/// transaction.
+fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
+    check_date(today)?;
+    let since: Option<String> = db
+        .query_row("SELECT active_since FROM weeks WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .context("That week does not exist")?;
+    if since.is_none() {
+        db.execute("UPDATE weeks SET active_since = NULL", [])?;
+        db.execute(
+            "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
+            params![today, id],
+        )?;
+        db.execute("DELETE FROM day_changes WHERE date >= ?1", [today])?;
+    }
+    settings::set_welcomed(db)
+}
+
+/// The earliest finished workout that started in `[from_ms, to_ms)`.
+fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT id FROM workouts
+             WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2
+             ORDER BY started_ms, id LIMIT 1",
+        )?
+        .query_row([from_ms, to_ms], |r| r.get(0))
+        .optional()?)
+}
+
+impl Store {
+    pub fn weeks(&self) -> Result<Vec<Week>> {
+        all(&self.db)
+    }
+
+    /// Saves a week without making it active; `week.active` is not looked at.
+    pub fn save_week(&mut self, week: Week) -> Result<i64> {
+        let tx = self.db.transaction()?;
+        let id = write(&tx, &week)?;
+        settings::set_welcomed(&tx)?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn use_week(&mut self, id: i64, today: String) -> Result<()> {
+        let tx = self.db.transaction()?;
+        activate(&tx, id, &today)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Its routines stay. Deleting the active week leaves none active.
+    pub fn delete_week(&mut self, id: i64) -> Result<()> {
+        let changed = self.db.execute("DELETE FROM weeks WHERE id = ?1", [id])?;
+        ensure!(changed == 1, "That week does not exist");
+        Ok(())
+    }
+
+    /// Adds the routines of a plan and makes a week of them, active from `today`: all or nothing.
+    /// Each day is an index into `routines`, or rest.
+    pub fn use_plan_week(
+        &mut self,
+        name: String,
+        routines: Vec<Routine>,
+        days: Vec<Option<u32>>,
+        today: String,
+    ) -> Result<i64> {
+        let tx = self.db.transaction()?;
+        let ids = plans::add(&tx, routines)?;
+        let days = days
+            .into_iter()
+            .map(|day| {
+                day.map(|i| {
+                    let id = ids.get(i as usize);
+                    id.copied().context("That day has no routine in the plan")
+                })
+                .transpose()
+            })
+            .collect::<Result<_>>()?;
+        let week = Week {
+            id: 0,
+            name,
+            days,
+            active: false,
+        };
+        let id = write(&tx, &week)?;
+        activate(&tx, id, &today)?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// One calendar week, Monday first. `day_starts_ms` are the local starts of its seven days and
+    /// of the Monday after, `dates` its seven days, and `today` the index of today among them.
+    pub fn week_view(
+        &self,
+        day_starts_ms: Vec<i64>,
+        dates: Vec<String>,
+        today: u8,
+    ) -> Result<Vec<DayPlan>> {
+        ensure!(
+            day_starts_ms.len() == DAYS + 1 && increasing(&day_starts_ms),
+            "The days of the week are not valid"
+        );
+        ensure!(
+            dates.len() == DAYS && dates.iter().all(|d| is_date(d)) && increasing(&dates),
+            "The dates of the week are not valid"
+        );
+        ensure!(usize::from(today) < DAYS, "Today is not in the week");
+        let active: Option<(String, i64)> = self
+            .db
+            .query_row(
+                "SELECT active_since, id FROM weeks WHERE active_since IS NOT NULL",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let mut slot = self
+            .db
+            .prepare("SELECT routine_id FROM week_days WHERE week_id = ?1 AND day = ?2")?;
+        let mut change = self
+            .db
+            .prepare("SELECT routine_id FROM day_changes WHERE date = ?1")?;
+        let mut days = Vec::with_capacity(DAYS);
+        for (day, date) in (0u8..).zip(dates) {
+            let changed: Option<Option<i64>> =
+                change.query_row([&date], |r| r.get(0)).optional()?;
+            let routine_id = match (changed, &active) {
+                (Some(routine), _) => routine,
+                (None, Some((_, week))) => slot
+                    .query_row(params![week, day], |r| r.get(0))
+                    .optional()?,
+                (None, None) => None,
+            };
+            let start = usize::from(day);
+            let done_workout =
+                first_done(&self.db, day_starts_ms[start], day_starts_ms[start + 1])?;
+            // Days before the week was in use were never planned.
+            let missed = day < today
+                && routine_id.is_some()
+                && done_workout.is_none()
+                && active.as_ref().is_some_and(|(since, _)| date >= *since);
+            days.push(DayPlan {
+                day,
+                date,
+                routine_id,
+                changed: changed.is_some(),
+                done_workout,
+                missed,
+            });
+        }
+        Ok(days)
+    }
+
+    /// What to do on one date instead of what the week says. None is rest.
+    pub fn set_date(&mut self, date: String, routine_id: Option<i64>) -> Result<()> {
+        check_date(&date)?;
+        let tx = self.db.transaction()?;
+        if let Some(id) = routine_id {
+            ensure!(
+                routines::find(&tx, id)?.is_some(),
+                "That routine does not exist"
+            );
+        }
+        tx.execute(
+            "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)
+             ON CONFLICT (date) DO UPDATE SET routine_id = ?2",
+            params![date, routine_id],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Back to what the week says.
+    pub fn clear_date(&mut self, date: String) -> Result<()> {
+        check_date(&date)?;
+        self.db
+            .execute("DELETE FROM day_changes WHERE date = ?1", [date])?;
+        Ok(())
+    }
+
+    /// Calendar weeks in a row with a finished workout, ending this week or last week.
+    /// `week_starts_ms` are the local starts of weeks, this week first; no more are counted than
+    /// are given.
+    pub fn weeks_in_a_row(&self, week_starts_ms: Vec<i64>) -> Result<u32> {
+        ensure!(
+            week_starts_ms.windows(2).all(|pair| pair[0] > pair[1]),
+            "The weeks are not in order"
+        );
+        let mut end = i64::MAX;
+        let mut count = 0;
+        for (i, &start) in week_starts_ms.iter().enumerate() {
+            if first_done(&self.db, start, end)?.is_some() {
+                count += 1;
+            } else if i > 0 {
+                break;
+            }
+            end = start;
+        }
+        Ok(count)
+    }
+}

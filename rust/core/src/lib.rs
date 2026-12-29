@@ -10,6 +10,7 @@ pub mod records;
 pub mod routines;
 pub mod settings;
 mod state;
+pub mod weeks;
 pub mod workout;
 
 pub use db::Store;

@@ -85,6 +85,30 @@ CREATE TABLE body_weights (
 CREATE INDEX body_weights_by_time ON body_weights (at_ms);
 ",
     "ALTER TABLE exercises ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]';",
+    // A week is active from a local date on, and the index allows one. A day without a row is rest,
+    // so deleting a routine turns its days into rest.
+    "
+CREATE TABLE weeks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+    name TEXT NOT NULL,
+    active_since TEXT
+);
+CREATE UNIQUE INDEX one_active_week ON weeks ((active_since IS NOT NULL))
+    WHERE active_since IS NOT NULL;
+CREATE TABLE week_days (
+    week_id INTEGER NOT NULL REFERENCES weeks (id) ON DELETE CASCADE,
+    day INTEGER NOT NULL CHECK (day BETWEEN 0 AND 6),
+    routine_id INTEGER NOT NULL REFERENCES routines (id) ON DELETE CASCADE,
+    PRIMARY KEY (week_id, day)
+);
+CREATE INDEX week_days_by_routine ON week_days (routine_id);
+CREATE TABLE day_changes (
+    date TEXT PRIMARY KEY,
+    routine_id INTEGER REFERENCES routines (id) ON DELETE SET NULL
+);
+CREATE INDEX day_changes_by_routine ON day_changes (routine_id);
+",
 ];
 
 pub struct Store {
@@ -179,5 +203,33 @@ mod tests {
         assert!(store.settings().unwrap().pounds);
         store.add_body_weight(80_000, 3).unwrap();
         assert_eq!(store.body_weights(0, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_version_3_file_with_data_is_upgraded_to_have_no_week() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("data.db");
+        let path = path.to_str().unwrap();
+        let mut db = Connection::open(path).unwrap();
+        migrate(&mut db, &MIGRATIONS[..3]).unwrap();
+        db.execute_batch(
+            "INSERT INTO routines (position, data)
+                 VALUES (0, '{\"id\":0,\"name\":\"Upper\",\"exercises\":[]}');
+             INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('Old', '', 1, 2);",
+        )
+        .unwrap();
+        drop(db);
+
+        let mut store = Store::open(path).unwrap();
+        assert_eq!(store.routines().unwrap()[0].name, "Upper");
+        assert_eq!(store.workouts(None, 10).unwrap()[0].name, "Old");
+        assert!(store.weeks().unwrap().is_empty());
+        let week = crate::Week {
+            id: 0,
+            name: "Mine".into(),
+            days: vec![Some(store.routines().unwrap()[0].id); 7],
+            active: false,
+        };
+        store.save_week(week).unwrap();
     }
 }
