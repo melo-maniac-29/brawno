@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "Five short sessions at the gym",
+  "title": "Short sessions",
   "about": "Two sets of each exercise and short rests.",
   "author": "Brawno",
   "place": "gym",
   "days": 5,
   "routines": [
     {
-      "name": "Short A",
+      "name": "Short workout A",
       "exercises": [
         { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "machine-chest-press", "swaps": ["dumbbell-bench-press", "push-up"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "name": "Short B",
+      "name": "Short workout B",
       "exercises": [
         { "id": "barbell-romanian-deadlift", "swaps": ["dumbbell-stiff-leg-deadlift", "seated-leg-curl"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "dumbbell-seated-overhead-press", "swaps": ["barbell-overhead-press"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "name": "Short C",
+      "name": "Short workout C",
       "exercises": [
         { "id": "machine-hack-squat", "swaps": ["machine-leg-press", "barbell-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "dumbbell-bench-press", "swaps": ["machine-chest-press", "barbell-bench-press"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "name": "Short D",
+      "name": "Short workout D",
       "exercises": [
         { "id": "machine-hip-thrust", "swaps": ["barbell-hip-thrust", "glute-bridge"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "machine-pec-fly", "swaps": ["push-up"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "name": "Short E",
+      "name": "Short workout E",
       "exercises": [
         { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },

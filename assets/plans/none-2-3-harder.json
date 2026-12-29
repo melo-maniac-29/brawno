@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "Harder full body without equipment, 2 days",
+  "title": "Harder moves",
   "about": "Harder moves with fewer reps. Stop each set while the form is still good.",
   "author": "Brawno",
   "place": "none",
   "days": 2,
   "routines": [
     {
-      "name": "Harder A",
+      "name": "Harder full body A",
       "exercises": [
         { "id": "cossack-squat", "sets": [ { "count": 4, "reps": [5, 8], "rest": 120 } ] },
         { "id": "archer-push-up", "sets": [ { "count": 4, "reps": [3, 6], "rest": 120 } ] },
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "name": "Harder B",
+      "name": "Harder full body B",
       "exercises": [
         { "id": "single-legged-romanian-deadlifts", "sets": [ { "count": 4, "reps": [6, 8], "rest": 90 } ] },
         { "id": "pike-push-up", "sets": [ { "count": 4, "reps": [4, 8], "rest": 120 } ] },

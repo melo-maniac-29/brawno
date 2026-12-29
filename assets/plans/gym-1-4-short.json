@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "One short day at the gym",
+  "title": "Short session",
   "about": "Two sets of each exercise and short rests.",
   "author": "Brawno",
   "place": "gym",
   "days": 1,
   "routines": [
     {
-      "name": "Short",
+      "name": "Short workout",
       "exercises": [
         { "id": "machine-hack-squat", "swaps": ["machine-leg-press", "barbell-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
         { "id": "dumbbell-bench-press", "swaps": ["machine-chest-press", "barbell-bench-press"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },

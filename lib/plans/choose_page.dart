@@ -32,7 +32,7 @@ class ChoosePage extends StatelessWidget {
                   builder: (context, found) => _list(context, found.plans, found.days),
                 ),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: MainButton('Make my own', onOwn)),
+              Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: TextAction('Make my own', onOwn)),
             ],
           ),
         ),

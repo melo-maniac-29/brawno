@@ -32,12 +32,14 @@ class PlanCard {
   final Future<Plan> Function() open;
 }
 
-/// One page of results, and whether there are more after it.
-typedef PlanResults = ({List<PlanCard> plans, bool more});
+/// One page of results. [next] asks for the page after it, and is null on the last one.
+typedef PlanResults = ({List<PlanCard> plans, String? next});
 
 /// A list of plans. The one in the app reads its files; an online one can take its place.
 abstract interface class Plans {
-  Future<PlanResults> find(PlanFilter filter, {int from = 0, int limit = 20});
+  /// The first page, or the one after [after]: the [PlanResults.next] of the page before, with the
+  /// same filter. Only the source knows what it says.
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20});
 }
 
 /// The plans in use everywhere.
@@ -48,13 +50,16 @@ class ShippedPlans implements Plans {
   List<PlanCard>? _all;
 
   @override
-  Future<PlanResults> find(PlanFilter filter, {int from = 0, int limit = 20}) async {
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
     final all = _all ??= await _read();
     final found = [
       for (final p in all)
         if ((filter.place == null || p.place == filter.place) && (filter.days == null || p.days == filter.days)) p,
     ];
-    return (plans: found.skip(from).take(limit).toList(), more: found.length > from + limit);
+    // Here the cursor is the last plan of the page before.
+    final from = after == null ? 0 : found.indexWhere((p) => p.id == after) + 1;
+    final page = found.skip(from).take(limit).toList();
+    return (plans: page, next: found.length > from + limit ? page.last.id : null);
   }
 
   Future<List<PlanCard>> _read() async {

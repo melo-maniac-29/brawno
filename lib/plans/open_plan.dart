@@ -8,11 +8,14 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:material_ui/material_ui.dart';
 
+// A backup is easily picked or sent by mistake, and is far larger than a plan. It is read whole, so
+// the core can say what it is; the core refuses a plan that is too large.
+
 /// Lets a file be picked and shows what is in it.
-Future<void> openPlanFile(BuildContext context) => _show(context, openFile);
+Future<void> openPlanFile(BuildContext context) => _show(context, () => openFile(maxBytes: backupBytes));
 
 /// Shows the file another app handed over, if there is one.
-Future<void> openReceivedPlan(BuildContext context) => _show(context, takeReceivedFile);
+Future<void> openReceivedPlan(BuildContext context) => _show(context, () => takeReceivedFile(maxBytes: backupBytes));
 
 /// Nothing is saved here: the plan's page does that. A bad file says why.
 Future<void> _show(BuildContext context, Future<String?> Function() read) async {

@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "One short day without equipment",
+  "title": "Short session",
   "about": "Two sets of each exercise and short rests.",
   "author": "Brawno",
   "place": "none",
   "days": 1,
   "routines": [
     {
-      "name": "Short",
+      "name": "Short workout",
       "exercises": [
         { "id": "mountain-climber", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
         { "id": "squat-to-calf-raise", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },

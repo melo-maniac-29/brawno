@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "Three short sessions without equipment",
+  "title": "Short sessions",
   "about": "Two sets of each exercise and short rests.",
   "author": "Brawno",
   "place": "none",
   "days": 3,
   "routines": [
     {
-      "name": "Short A",
+      "name": "Short workout A",
       "exercises": [
         { "id": "bodyweight-squat", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
         { "id": "push-up", "sets": [ { "count": 2, "reps": [5, 15], "rest": 60 } ] },
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "name": "Short B",
+      "name": "Short workout B",
       "exercises": [
         { "id": "bodyweight-reverse-lunge", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] },
         { "id": "bodyweight-knee-push-ups", "sets": [ { "count": 2, "reps": [6, 15], "rest": 60 } ] },
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "name": "Short C",
+      "name": "Short workout C",
       "exercises": [
         { "id": "mountain-climber", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },
         { "id": "squat-to-calf-raise", "sets": [ { "count": 2, "reps": [10, 20], "rest": 60 } ] },

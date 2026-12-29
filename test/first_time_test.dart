@@ -77,7 +77,7 @@ extension on WidgetTester {
   Future<void> toPlan() async {
     await toSetup();
     await toChoices();
-    await openPlan('Full body three times a week at the gym');
+    await openPlan('Full body');
   }
 
   /// The routine names on the plan's page, scrolling to each.
@@ -169,7 +169,7 @@ void main() {
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.bySemanticsLabel('2 days a week'));
     await tester.toChoices();
-    await tester.openPlan('Full body twice a week without equipment');
+    await tester.openPlan('Full body');
 
     await tester.seeRoutine('Full body A');
     await tester.hit(find.text('Full body A'));
@@ -189,7 +189,7 @@ void main() {
     await tester.systemBack(); // to the welcome
     await tester.toSetup();
     await tester.toChoices();
-    await tester.openPlan('Full body twice a week without equipment');
+    await tester.openPlan('Full body');
     await tester.seeRoutine('Morning');
     await tester.seeRoutine('Left out. Tap to put it back.');
 
@@ -204,9 +204,17 @@ void main() {
     await tester.hit(find.bySemanticsLabel('1 day a week'));
     await tester.toChoices();
     expect(find.text('day a week at the gym. Pick a plan.'), findsOneWidget);
-    await tester.openPlan('One full body day at the gym');
+    await tester.openPlan('Full body');
 
-    await tester.openRoutine('Full body');
+    // The plan and its only routine have the same name; the row that changes it is the one below.
+    await tester.hit(find.text('Full body').last);
+    await tester.until(find.widgetWithText(TextField, 'Full body'));
+    await tester.scrollUntilVisible(
+      find.text('Leave out this routine'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(seconds: 1));
     await tester.hit(find.text('Leave out this routine'));
     expect(_button(tester, 'Use this plan').onPressed, isNull);
     await tester.hit(find.text('Left out. Tap to put it back.'));
@@ -319,7 +327,7 @@ void main() {
       expect(find.text(hidden), findsNothing);
     }
     await tester.toChoices();
-    await tester.openPlan('Full body three times a week at the gym');
+    await tester.openPlan('Full body');
     await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), ['Mine', 'Full body A', 'Full body B', 'Full body C']);
@@ -334,14 +342,14 @@ void main() {
     await tester.openApp();
     await tester.toSetup();
     await tester.toChoices();
-    expect(find.text('Full body three times a week at the gym'), findsOneWidget);
+    expect(find.text('Full body'), findsOneWidget);
     expect(find.text('3 days a week, about 40 min'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Push, pull and legs at the gym, 3 days'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.scrollUntilVisible(find.text('Push, pull and legs'), 200, scrollable: find.byType(Scrollable).first);
     expect(await tester.names(), isEmpty);
+
+    // Picking a plan is the main thing here.
+    expect(find.widgetWithText(TextAction, 'Make my own'), findsOneWidget);
+    expect(find.byType(MainButton), findsNothing);
 
     await tester.hit(find.text('Make my own'));
     await tester.until(find.text('Save'));
@@ -369,7 +377,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.toChoices();
       expect(tester.takeException(), isNull);
-      await tester.openPlan('Full body three times a week at the gym');
+      await tester.openPlan('Full body');
       expect(tester.takeException(), isNull);
       await tester.hit(find.text('Use this plan'));
       await tester.until(find.byType(TabNav));

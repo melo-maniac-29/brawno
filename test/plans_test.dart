@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/app.dart';
@@ -5,6 +6,7 @@ import 'package:fit_app/main.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/plans/plans.dart';
+import 'package:fit_app/plans/plans_browser.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -31,10 +33,14 @@ class _Phone {
   String? received;
   PlatformException? failure;
 
+  /// How large a file the app was ready to take, each time it asked for one.
+  final limits = <Object?>[];
+
   void listen(WidgetTester tester) {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_channel, (call) async {
       if (failure case final e?) throw e;
+      if (call.arguments case {'maxBytes': final limit}) limits.add(limit);
       switch (call.method) {
         case 'share':
           shared.add(call.arguments as Map<Object?, Object?>);
@@ -131,24 +137,70 @@ core.Routine _routine(String name, {String exercise = 'push-up'}) => core.Routin
 class _Some implements Plans {
   _Some(this.days);
   final List<int> days;
+  final asked = <(int?, String?)>[];
 
   @override
-  Future<PlanResults> find(PlanFilter filter, {int from = 0, int limit = 20}) async => (
-    plans: [
-      for (final d in days)
-        if (d == filter.days)
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
+    asked.add((filter.days, after));
+    return (
+      plans: [
+        for (final d in days)
+          if (d == filter.days)
+            PlanCard(
+              id: '$d',
+              title: '$d',
+              place: filter.place!,
+              days: d,
+              minutes: 30,
+              moving: const [],
+              open: () => throw UnimplementedError(),
+            ),
+      ],
+      // More pages, which a short list of choices does not need.
+      next: 'more',
+    );
+  }
+}
+
+/// An online list of 200 plans that answers only when told to. Each page starts with the last plan
+/// of the page before, as happens when a list grows while it is read.
+class _Many implements Plans {
+  final asked = <(PlanFilter, String?)>[];
+  final _waiting = <Completer<void>>[];
+
+  int get unanswered => _waiting.where((c) => !c.isCompleted).length;
+
+  void answer(int request) => _waiting[request].complete();
+  void fail(int request) => _waiting[request].completeError(StateError('No connection'));
+
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
+    asked.add((filter, after));
+    final gate = Completer<void>();
+    _waiting.add(gate);
+    await gate.future;
+    final all = [
+      for (var i = 0; i < 200; i++)
+        if (filter.days == null || i.isOdd) i,
+    ];
+    final from = after == null ? 0 : all.indexOf(int.parse(after));
+    final page = all.skip(from).take(limit).toList();
+    return (
+      plans: [
+        for (final i in page)
           PlanCard(
-            id: '$d',
-            title: '$d',
-            place: filter.place!,
-            days: d,
+            id: '$i',
+            title: 'Plan $i',
+            place: core.Place.gym,
+            days: 3,
             minutes: 30,
             moving: const [],
             open: () => throw UnimplementedError(),
           ),
-    ],
-    more: false,
-  );
+      ],
+      next: from + limit < all.length ? '${page.last}' : null,
+    );
+  }
 }
 
 void main() {
@@ -167,7 +219,10 @@ void main() {
       ([2], 6, 2),
       ([6], 1, 6),
     ]) {
-      final found = await plansFor(_Some(have), core.Place.gym, wanted);
+      final source = _Some(have);
+      final found = await plansFor(source, core.Place.gym, wanted);
+      expect(source.asked.toSet().length, source.asked.length, reason: 'one page for each number of days');
+      expect(source.asked.every((a) => a.$2 == null), isTrue);
       expect((found.days, found.plans.single.days), (shown, shown), reason: '$have, $wanted');
     }
     expect((await plansFor(_Some([]), core.Place.none, 3)).plans, isEmpty);
@@ -197,37 +252,137 @@ void main() {
     }
 
     // Pages do not overlap and together hold everything.
-    final all = (await tester.ask(() => source.find((place: null, days: null), limit: 1000))).plans;
+    const any = (place: null, days: null);
+    final all = (await tester.ask(() => source.find(any, limit: 1000))).plans;
     final pages = <String>[];
-    var more = true;
-    while (more) {
-      final page = await tester.ask(() => source.find((place: null, days: null), from: pages.length, limit: 7));
+    String? after;
+    do {
+      final page = await tester.ask(() => source.find(any, after: after, limit: 7));
       pages.addAll(page.plans.map((p) => p.id));
-      more = page.more;
-    }
+      after = page.next;
+    } while (after != null);
     expect(pages, all.map((p) => p.id));
-    expect(all.first.place, core.Place.gym);
-    expect(all.first.title, 'One full body day at the gym');
+    expect((all.first.place, all.first.days, all.first.title), (core.Place.gym, 1, 'Full body'));
+  });
+
+  testWidgets('200 plans come a page at a time, each once, through slow and failing answers', (tester) async {
+    final source = _Many();
+    final shipped = plans;
+    plans = source;
+    addTearDown(() => plans = shipped);
+    await tester.show(const Scaffold(body: PlansBrowser()));
+
+    ScrollPosition position() => tester.state<ScrollableState>(_page).position;
+    Future<void> toEnd() async {
+      for (var i = 0; i < 4; i++) {
+        position().jumpTo(position().maxScrollExtent);
+        await tester.pump();
+      }
+    }
+
+    // A slow first page is asked for once, however long it takes.
+    await tester.pump(const Duration(seconds: 5));
+    expect(source.asked, [((place: null, days: null), null)]);
+    source.answer(0);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Plan 0'), findsOneWidget);
+
+    await toEnd();
+    await tester.pump(const Duration(seconds: 5));
+    await toEnd();
+    expect(source.asked.length, 2);
+    expect(source.asked[1].$2, '19');
+
+    // It fails: the plans stay, the reason is below them, and nothing is retried unasked.
+    source.fail(1);
+    await tester.pump();
+    await tester.pump();
+    await toEnd();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('No connection'), findsOneWidget);
+    expect(find.text('Plan 19'), findsOneWidget);
+    expect(source.asked.length, 2);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(source.asked[2].$2, '19');
+    final before = position().pixels;
+    source.answer(2);
+    await tester.pump();
+    await tester.pump();
+    expect(position().pixels, before, reason: 'the list stays where it was');
+    expect(find.text('No connection'), findsNothing);
+
+    for (var request = 3; ; request++) {
+      await toEnd();
+      if (request == source.asked.length) break;
+      expect(source.unanswered, 1, reason: 'one at a time');
+      source.answer(request);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    // From the top down: every plan, once, in order.
+    position().jumpTo(0);
+    await tester.pump();
+    final titles = <String>{};
+    while (true) {
+      final shown = tester.widgetList<PlanRow>(find.byType(PlanRow)).map((r) => r.plan.title).toList();
+      expect(shown.toSet().length, shown.length);
+      titles.addAll(shown);
+      if (position().pixels >= position().maxScrollExtent) break;
+      position().jumpTo(position().pixels + 200);
+      await tester.pump();
+    }
+    expect(titles.toList(), [for (var i = 0; i < 200; i++) 'Plan $i']);
+    final delegate = tester.widget<ListView>(find.byType(ListView)).childrenDelegate;
+    expect(delegate.estimatedChildCount, 3 + 200 + 1);
+  });
+
+  testWidgets('an answer to a filter that has changed is thrown away', (tester) async {
+    final source = _Many();
+    final shipped = plans;
+    plans = source;
+    addTearDown(() => plans = shipped);
+    await tester.show(const Scaffold(body: PlansBrowser()));
+
+    await tester.tap(find.text('1 day'));
+    await tester.pump();
+    expect(source.asked.last, ((place: null, days: 1), null));
+    source.answer(0); // late, and for the old filter
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PlanRow), findsNothing);
+    expect(source.asked.length, 2, reason: 'the new one is still the only one waited for');
+
+    source.answer(1);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Plan 1'), findsOneWidget);
+    expect(find.text('Plan 0'), findsNothing);
   });
 
   testWidgets('the Library lists plans, narrows them and adds one, ending on the Workout tab', (tester) async {
     await tester.openApp();
     expect(find.byType(PlanRow), findsNothing);
     await tester.toPlans();
-    expect(find.text('One full body day at the gym'), findsOneWidget);
+    expect(find.text('Short session'), findsOneWidget);
     expect(find.text('Gym, 1 day a week, about 40 min'), findsOneWidget);
 
     // The end of the list is reached, page after page.
-    await tester.reach(find.text('Six short sessions without equipment'), by: 600);
+    await tester.reach(find.text('No equipment, 6 days a week, about 25 min'), by: 600);
     await tester.reach(find.text('No equipment'), by: -600);
 
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.text('2 days'));
-    await tester.until(find.text('Harder full body without equipment, 2 days'));
+    await tester.until(find.text('Harder moves'));
     expect(find.text('2 days a week, about 45 min'), findsOneWidget, reason: 'the chosen place is not repeated');
     expect(find.textContaining('at the gym'), findsNothing);
 
-    await tester.hit(find.text('Harder full body without equipment, 2 days'));
+    await tester.hit(find.text('Harder moves'));
     await tester.until(find.text('Use this plan'));
     expect(find.text('By Brawno'), findsOneWidget);
     expect(find.text('2 days a week without equipment, about 45 min'), findsOneWidget);
@@ -236,8 +391,8 @@ void main() {
     expect(await tester.names(), isEmpty);
 
     await tester.hit(find.text('Use this plan'));
-    await tester.until(find.text('Start Harder A'));
-    expect(await tester.names(), ['Harder A', 'Harder B']);
+    await tester.until(find.text('Start Harder full body A'));
+    expect(await tester.names(), ['Harder full body A', 'Harder full body B']);
     expect(homeTab.value, 0);
   });
 
@@ -284,6 +439,21 @@ void main() {
     await tester.hit(find.text('Open a plan file'));
     expect(find.text('This file is too large'), findsOneWidget);
     expect(await tester.names(), isEmpty);
+  });
+
+  testWidgets('a backup picked or sent as a plan says where it belongs', (tester) async {
+    phone.listen(tester);
+    await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+    final backup = await tester.ask(() => store.writeBackup(nowMs: 1));
+    await tester.openApp();
+    await tester.toPlans();
+    // Most backups are larger than any plan.
+    phone.picked = backup + ' ' * planBytes;
+    await tester.hit(find.text('Open a plan file'));
+    expect(find.text('This is a backup, not a plan. Restore it from Settings.'), findsOneWidget);
+    expect(find.byType(PlanPage), findsNothing);
+    expect(phone.limits, everyElement(backupBytes));
+    expect(await tester.names(), ['Push day']);
   });
 
   testWidgets('a file that starts the app is shown over the welcome, and using it ends the welcome', (tester) async {
@@ -393,8 +563,8 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-      await tester.reach(find.text('One full body day at the gym'));
-      await tester.hit(find.text('One full body day at the gym'));
+      await tester.reach(find.text('Gym, 1 day a week, about 40 min'));
+      await tester.hit(find.text('Gym, 1 day a week, about 40 min'));
       await tester.until(find.text('Use this plan'));
       await tester.drag(_page, const Offset(0, -500));
       await tester.settle();

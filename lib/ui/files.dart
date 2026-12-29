@@ -6,10 +6,11 @@ import 'package:flutter/services.dart';
 
 const _files = MethodChannel('files');
 
-/// The largest plan file.
+/// The largest plan file, and the largest backup.
 const planBytes = 256 * 1024;
+const backupBytes = 64 * 1024 * 1024;
 
-/// Hands [text] to another app as a file called [name].
+/// Hands [text] to another app as a file called [name], whose ending says what it is: .json or .csv.
 Future<void> shareFile(String name, String text) => _call<void>('share', {'name': name, 'text': text});
 
 /// The text of a file the person picks, or null if they pick none. Larger files are refused.

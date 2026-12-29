@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "title": "Upper, lower, push, pull and legs at the gym",
+  "title": "Upper, lower, push, pull and legs",
   "about": "Two bigger days, then three smaller ones. Add a little weight when every set reaches the top of its reps.",
   "author": "Brawno",
   "place": "gym",
   "days": 5,
   "routines": [
     {
-      "name": "Upper A",
+      "name": "Upper",
       "exercises": [
         { "id": "dumbbell-bench-press", "swaps": ["machine-chest-press", "barbell-bench-press"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
         { "id": "lat-pulldown", "swaps": ["neutral-grip-lat-pulldown", "pull-ups"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "name": "Lower A",
+      "name": "Lower",
       "exercises": [
         { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 3, "reps": [10, 12], "rest": 120 } ] },
         { "id": "barbell-romanian-deadlift", "swaps": ["dumbbell-stiff-leg-deadlift", "seated-leg-curl"], "sets": [ { "count": 3, "reps": [8, 10], "rest": 120 } ] },
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "name": "Push A",
+      "name": "Push",
       "exercises": [
         { "id": "barbell-bench-press", "swaps": ["dumbbell-bench-press", "machine-chest-press"], "sets": [ { "count": 3, "reps": [6, 10], "rest": 150 } ] },
         { "id": "dumbbell-seated-overhead-press", "swaps": ["barbell-overhead-press"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
@@ -37,7 +37,7 @@
       ]
     },
     {
-      "name": "Pull A",
+      "name": "Pull",
       "exercises": [
         { "id": "lat-pulldown", "swaps": ["neutral-grip-lat-pulldown", "pull-ups"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
         { "id": "machine-seated-cable-row", "swaps": ["chest-supported-t-bar-row", "dumbbell-single-arm-row"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
@@ -46,7 +46,7 @@
       ]
     },
     {
-      "name": "Legs B",
+      "name": "Legs",
       "exercises": [
         { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 3, "reps": [10, 12], "rest": 120 } ] },
         { "id": "machine-hip-thrust", "swaps": ["barbell-hip-thrust", "glute-bridge"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 120 } ] },

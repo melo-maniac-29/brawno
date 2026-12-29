@@ -124,7 +124,9 @@ fn every_shipped_plan_is_valid_and_every_choice_has_several() {
         s.check_plan(&json)
             .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
         let plan = s.read_plan(&json).unwrap();
-        assert!(titles.insert(plan.title.clone()), "{shown}: title twice");
+        // Lists show the place and days below the title, so it only has to differ among these.
+        let title = format!("{:?} {} {}", plan.place, plan.days, plan.title);
+        assert!(titles.insert(title), "{shown}: title twice");
         for r in &plan.routines {
             assert!(r.exercises.len() >= 4, "{shown} {}", r.name);
             // A rough guard: the place does not have these.
@@ -258,4 +260,21 @@ fn bad_own_exercises_are_refused() {
         let said = refused(&changed);
         assert!(said.contains(reason), "{to}: {said}");
     }
+}
+
+#[test]
+fn a_backup_is_told_apart_from_a_bad_plan() {
+    let mut s = store();
+    upper(&mut s);
+    let backup = s.write_backup(1).unwrap();
+    // Most are larger than a plan may be: the reason is still that it is a backup.
+    let large = format!("{}{}", backup, " ".repeat(300_000));
+    for file in [&backup, &large] {
+        assert_eq!(
+            refused(file),
+            "This is a backup, not a plan. Restore it from Settings."
+        );
+    }
+    assert!(refused(r#"{"workouts":[]}"#).contains("not valid"));
+    assert!(refused("[1,2]").contains("not valid"));
 }
