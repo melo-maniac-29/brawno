@@ -197,7 +197,13 @@ fn every_shipped_plan_is_valid_and_distinct() {
         let mut trained = Vec::new();
         for r in &plan.routines {
             let name = &r.name;
-            assert!(r.exercises.len() >= 4, "{shown} {name}");
+            // Training is judged by the workout: a warm-up or a stretch trains nothing here.
+            let work: Vec<_> = r
+                .exercises
+                .iter()
+                .filter(|e| e.section == Section::Workout)
+                .collect();
+            assert!(work.len() >= 4, "{shown} {name}");
             assert!(names.insert(name), "{shown}: {name} twice");
             let lettered = name.split_whitespace().any(|w| w.len() == 1 && w != "a");
             assert!(
@@ -220,6 +226,9 @@ fn every_shipped_plan_is_valid_and_distinct() {
                         "{shown}: {id} needs {equipment:?}"
                     );
                 }
+                if e.section != Section::Workout {
+                    continue;
+                }
                 let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
                 any.extend(
                     muscles
@@ -238,7 +247,7 @@ fn every_shipped_plan_is_valid_and_distinct() {
                 .filter(|&(group, count)| group != "core" && count >= 4)
                 .map(|(group, _)| group)
                 .collect();
-            trained.push((any, hard, r.exercises.iter().any(heavy_squat_or_hinge)));
+            trained.push((any, hard, work.iter().any(|e| heavy_squat_or_hinge(e))));
         }
         let week = written.week_days();
         if plan.routines.len() > 1 {
