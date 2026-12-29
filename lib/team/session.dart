@@ -39,13 +39,22 @@ class TeamSession extends ChangeNotifier {
     Memo? memo,
     Dial? dial,
     Duration Function(int tries)? wait,
+    LiveModel? workout,
+    Future<List<RunningRow>> Function()? rows,
     this.settle = const Duration(milliseconds: 400),
     this.pingEvery = const Duration(seconds: 30),
   }) : _memo = memo ?? PhoneMemo(),
        _dial = dial ?? dialSocket,
-       _wait = wait ?? _backoff;
+       _wait = wait ?? _backoff,
+       _given = workout,
+       _rows = rows ?? store.runningRows;
 
   final Online online;
+
+  /// The app's own running workout and its rows; the story test stands in more than one phone.
+  final LiveModel? _given;
+  final Future<List<RunningRow>> Function() _rows;
+  LiveModel get _live => _given ?? live;
   final Memo _memo;
   final Dial _dial;
   final Duration Function(int tries) _wait;
@@ -106,7 +115,7 @@ class TeamSession extends ChangeNotifier {
   Future<void> _last = Future.value();
 
   /// Whether the running workout is in a team workout.
-  bool get attached => _team != null && _workout != null && live.workout?.id == _workout;
+  bool get attached => _team != null && _workout != null && _live.workout?.id == _workout;
 
   /// Whether the others are being heard from.
   bool get connected => _welcomed;
@@ -153,8 +162,8 @@ class TeamSession extends ChangeNotifier {
       _team = null;
     }
     // Finished while the app was away, or its data is gone.
-    if (_workout != null && live.workout?.id != _workout) _workout = null;
-    live.addListener(_check);
+    if (_workout != null && _live.workout?.id != _workout) _workout = null;
+    _live.addListener(_check);
     online.addListener(_check);
     _check();
   }
@@ -198,12 +207,12 @@ class TeamSession extends ChangeNotifier {
       return notifyListeners();
     }
     if (_workout == null) return _drop();
-    if (live.workout?.id != _workout) {
-      if (_seen) _ended(discarded: live.discarding);
+    if (_live.workout?.id != _workout) {
+      if (_seen) _ended(discarded: _live.discarding);
       return;
     }
     _seen = true;
-    if (_endsAt != 0 && live.now() >= _endsAt - _offset) return _overWith(timeUp);
+    if (_endsAt != 0 && _live.now() >= _endsAt - _offset) return _overWith(timeUp);
     if (!_inView || elsewhere) return _drop();
     if (_line == null && !_dialing && !(_retry?.isActive ?? false)) {
       unawaited(_connect());
@@ -309,7 +318,7 @@ class TeamSession extends ChangeNotifier {
       try {
         final current = await _current();
         if (round != _round) return;
-        if (current?.id != id) return _overWith(live.now() >= _endsAt - _offset ? timeUp : over);
+        if (current?.id != id) return _overWith(_live.now() >= _endsAt - _offset ? timeUp : over);
       } on Problem {
         // Not reachable, or signed out, which [_check] hears of.
         if (round != _round) return;
@@ -373,10 +382,10 @@ class TeamSession extends ChangeNotifier {
         _places = [for (final e in plan.exercises) e.exerciseId];
         _files = {for (var i = 0; i < _places.length; i++) _places[i]: read.ids[i]};
         _you = m['you'] as String;
-        _offset = (m['now'] as int) - live.now();
+        _offset = (m['now'] as int) - _live.now();
         _endsAt = m['ends_at'] as int;
         _ends?.cancel();
-        _ends = Timer(Duration(milliseconds: max(0, _endsAt - _offset - live.now())), _check);
+        _ends = Timer(Duration(milliseconds: max(0, _endsAt - _offset - _live.now())), _check);
         _members.clear();
         for (final each in m['members'] as List) {
           final member = TeamMember.fromJson(each as Map<String, dynamic>);
@@ -410,7 +419,7 @@ class TeamSession extends ChangeNotifier {
           notifyListeners();
         });
       case 'ended':
-        return _overWith(live.now() >= _endsAt - _offset ? timeUp : (_host ? youEnded : hostEnded));
+        return _overWith(_live.now() >= _endsAt - _offset ? timeUp : (_host ? youEnded : hostEnded));
       default:
         return;
     }
@@ -455,7 +464,7 @@ class TeamSession extends ChangeNotifier {
   /// Seconds left of their rest, or 0.
   int restLeft(TeamState state) {
     final until = state.restUntil;
-    return until == null ? 0 : max(0, (until - _offset - live.now() + 999) ~/ 1000);
+    return until == null ? 0 : max(0, (until - _offset - _live.now() + 999) ~/ 1000);
   }
 
   void _publish() {
@@ -468,8 +477,8 @@ class TeamSession extends ChangeNotifier {
   }
 
   Future<void> _say(int round) async {
-    final rows = await store.runningRows();
-    final workout = live.workout;
+    final rows = await _rows();
+    final workout = _live.workout;
     if (round != _round || !_welcomed || workout == null || workout.id != _workout) return;
     final state = stateOf(
       workout,
@@ -477,7 +486,7 @@ class TeamSession extends ChangeNotifier {
       _places,
       (e) => _files[e.id] ?? (e.custom ? otherExercise : e.id),
       hideWeights: _hideWeights,
-      nowMs: live.now(),
+      nowMs: _live.now(),
       offsetMs: _offset,
     );
     final said = jsonEncode(state.toJson());
@@ -488,7 +497,7 @@ class TeamSession extends ChangeNotifier {
 
   void cheer(Cheer cheer, {String? to}) {
     if (!_welcomed) return;
-    _line!.send(jsonEncode({'type': 'cheer', 'n': live.now(), 'to': ?to, 'cheer': cheer.name}));
+    _line!.send(jsonEncode({'type': 'cheer', 'n': _live.now(), 'to': ?to, 'cheer': cheer.name}));
   }
 
   // What follows asks the service, and throws a Problem when it cannot.
@@ -543,7 +552,7 @@ class TeamSession extends ChangeNotifier {
     info = joined;
     _team = joined.id;
     _account = online.accountId;
-    _workout = live.workout!.id;
+    _workout = _live.workout!.id;
     _host = joined.host;
     _endsAt = joined.endsAt;
     _seen = true;
@@ -555,7 +564,7 @@ class TeamSession extends ChangeNotifier {
   /// Starts a team workout from the running workout.
   Future<void> start() async {
     await _leaveFinished();
-    final plan = await teamPlan(live.workout!, await store.runningRows());
+    final plan = await teamPlan(_live.workout!, await _rows());
     final json = await _ask('POST', '/v1/teams', body: plan);
     _attach(TeamInfo.fromJson(json));
   }
@@ -575,13 +584,13 @@ class TeamSession extends ChangeNotifier {
   /// the person's own and started.
   Future<void> join(Preview preview, {String? code, String? invited}) async {
     final joined = TeamInfo.fromJson(await _ask('POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
-    if (live.workout == null) {
+    if (_live.workout == null) {
       final plan = await store.readPlan(json: jsonEncode(preview.routine.file));
       final id = await store.keepRoutine(routine: plan.routines.single);
       dataChanged.value++;
-      await live.start(id);
+      await _live.start(id);
     }
-    if (live.workout == null) {
+    if (_live.workout == null) {
       await _quietlyLeave(joined.id);
       throw Problem('bad_answer');
     }
@@ -639,7 +648,7 @@ class TeamSession extends ChangeNotifier {
 
   @override
   void dispose() {
-    live.removeListener(_check);
+    _live.removeListener(_check);
     online.removeListener(_check);
     _clear();
     super.dispose();
