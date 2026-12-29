@@ -162,9 +162,9 @@ class Online extends ChangeNotifier {
         attempts: 0,
       ),
     );
-    final refused = await flush();
+    await flush();
     final left = await waiting();
-    if (refused[added.id] case final problem?) {
+    if (_refusals.remove(added.id) case final problem?) {
       await store.outboxRemove(id: added.id);
       notifyListeners();
       throw problem;
@@ -173,25 +173,28 @@ class Online extends ChangeNotifier {
     return left.any((c) => c.id == added.id) ? Sent.later : Sent.now;
   }
 
-  Future<Map<int, Problem>>? _sending;
+  Future<void>? _sending;
+
+  /// What the service refused, until whoever made the change has heard it. Any round of sending may
+  /// be the one that hits it.
+  final _refusals = <int, Problem>{};
   Timer? _retry;
 
-  /// Sends what waits, oldest first, until something has to wait. Gives what was refused.
-  Future<Map<int, Problem>> flush() async {
+  /// Sends what waits, oldest first, until something has to wait.
+  Future<void> flush() async {
     // One after another: a second caller sends what was added meanwhile.
     while (_sending != null) {
       await _sending;
     }
     final sending = _sending = _flush();
     try {
-      return await sending;
+      await sending;
     } finally {
       _sending = null;
     }
   }
 
-  Future<Map<int, Problem>> _flush() async {
-    final refused = <int, Problem>{};
+  Future<void> _flush() async {
     var changed = false;
     var stopped = false;
     for (final change in await waiting()) {
@@ -208,7 +211,7 @@ class Online extends ChangeNotifier {
       } on Problem catch (p) {
         if (p.code == 'signed_out') {
           await _forget();
-          return refused;
+          return;
         }
         if (p.code == 'not_found' && change.method == 'DELETE') {
           // Gone is what was wanted.
@@ -223,7 +226,7 @@ class Online extends ChangeNotifier {
           break;
         }
         await _refused(change, p);
-        refused[change.id] = p;
+        _refusals[change.id] = p;
         changed = true;
       }
     }
@@ -231,7 +234,6 @@ class Online extends ChangeNotifier {
     // While the app is open. It also tries when the app comes back into view.
     if (stopped) _retry = Timer(const Duration(minutes: 1), flush);
     if (changed) notifyListeners();
-    return refused;
   }
 
   /// The id of the plan a change is about.

@@ -129,6 +129,19 @@ void main() {
     online.dispose();
   });
 
+  test('a refusal is told to whoever made the change, even when another round of sending did it', () async {
+    final service = FakeService()
+      ..answers['PUT /v1/follows/x'] = FakeService.error(403, 'adults_only')
+      ..answers['PUT /v1/follows/y'] = FakeService.error(403, 'adults_only');
+    final online = await signedIn(service);
+    final refused = throwsA(isA<Problem>().having((p) => p.code, 'code', 'adults_only'));
+    await Future.wait([
+      expectLater(online.change('Follow X', 'PUT', '/v1/follows/x'), refused),
+      expectLater(online.change('Follow Y', 'PUT', '/v1/follows/y'), refused),
+    ]);
+    expect(await waiting(), isEmpty);
+  });
+
   test('one account never sends what another left', () async {
     await store.outboxAdd(
       change: const Outgoing(
