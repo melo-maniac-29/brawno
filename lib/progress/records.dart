@@ -60,31 +60,6 @@ List<({String name, String record})> newRecords(Workout workout) {
   return [for (final found in best.values) (name: found.exercise.name, record: recordText(found.exercise, found.set)!)];
 }
 
-/// The record of one set, under it. Nothing when it has none, so undoing the set takes it away.
-class RecordLine extends StatelessWidget {
-  const RecordLine(this.exercise, this.set, {super.key, this.padding = EdgeInsets.zero, this.announce = true});
-  final Exercise exercise;
-  final WorkoutSet set;
-  final EdgeInsetsGeometry padding;
-
-  /// Read out by a screen reader when it appears.
-  final bool announce;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = recordText(exercise, set);
-    if (text == null) return const SizedBox.shrink();
-    return Semantics(
-      liveRegion: announce,
-      container: true,
-      child: Padding(
-        padding: padding,
-        child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-      ),
-    );
-  }
-}
-
 /// The new records of a whole workout: a sentence for one, a short list for more.
 class NewRecords extends StatelessWidget {
   const NewRecords(this.workout, {super.key});

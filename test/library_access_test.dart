@@ -93,7 +93,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 700);
       await tester.pump();
       await check(tester, 'picker');
-      await tester.hit(find.byKey(const ValueKey('dead-bug')));
+      await tester.hit(find.byKey(const ValueKey('barbell-bench-press')));
       await check(tester, 'selected');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.enterText(find.byType(TextField), 'bench');

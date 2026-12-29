@@ -98,10 +98,3 @@ bool needsWeight(Exercise e) => e.kind == Kind.weightReps || isLoadedCarry(e);
 
 /// Whether nothing is known from an earlier workout for any set of this exercise.
 bool isFirstTime(WorkoutExercise row) => row.sets.every((s) => s.previous == null);
-
-/// What today's set holds, with a dash for a weight still to be chosen: `– × 10`.
-String describeToday(Exercise e, Values v) {
-  final text = describeValues(e, v);
-  if (!needsWeight(e) || v.weightGrams != null || text == '–') return text;
-  return e.kind == Kind.weightReps ? '– × ${v.reps}' : '–, $text';
-}

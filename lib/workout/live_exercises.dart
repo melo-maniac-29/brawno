@@ -20,7 +20,7 @@ class LiveExercise extends StatelessWidget {
   const LiveExercise(this.row, {super.key, required this.currentKey, required this.toggle});
   final WorkoutExercise row;
   final GlobalKey? currentKey;
-  final void Function(WorkoutExercise, int) toggle;
+  final void Function(WorkoutExercise, int, Offset? at) toggle;
 
   bool get swappable => row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
 
@@ -42,7 +42,7 @@ class LiveExercise extends StatelessWidget {
         ),
       ),
     );
-    final how = TextAction('How to do it', () => openExercise(context, exercise.id));
+    final how = TextAction('How to do it', () => openExercise(context, exercise.id), icon: Icons.play_arrow);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
@@ -77,7 +77,11 @@ class LiveExercise extends StatelessWidget {
                     children: [if (!isBigText(context)) name, how],
                   ),
                 ),
-                IconButton(tooltip: 'More', onPressed: () => _more(context), icon: const Icon(Icons.more_horiz)),
+                IconButton(
+                  tooltip: 'More, ${exercise.name}',
+                  onPressed: () => _more(context),
+                  icon: const Icon(Icons.more_horiz),
+                ),
               ],
             ),
             if (!settings.value.pointedOut && currentKey != null)
@@ -97,8 +101,8 @@ class LiveExercise extends StatelessWidget {
             Wrap(
               spacing: 24,
               children: [
-                TextAction('Add set', () => live.addSet(row.id)),
-                if (swappable) TextAction('Swap', () => showSwapSheet(context, row)),
+                TextAction('Add set', () => live.addSet(row.id), icon: Icons.add),
+                if (swappable) TextAction('Swap', () => showSwapSheet(context, row), icon: Icons.swap_horiz),
               ],
             ),
           ],
@@ -120,6 +124,8 @@ class LiveExercise extends StatelessWidget {
       SetType.failure => ('F', ', to failure'),
     };
     final number = (index ?? 0) + 1;
+    // Every exercise has the same numbers, so a screen reader is told which one.
+    final here = '${row.exercise.name}, ';
     Widget heading(String label) => FittedBox(fit: BoxFit.scaleDown, child: Text(label));
     final last = Text(
       set == null
@@ -131,13 +137,16 @@ class LiveExercise extends StatelessWidget {
     );
     final record = set == null ? null : recordText(row.exercise, set);
     final large = isBigText(context);
-    Widget control(String label, VoidCallback tap, Widget child) => Semantics(
+    // Kept in one piece beside the numbers; only an unusually long one is drawn smaller.
+    final lastInRow = large ? last : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: last);
+    Widget control(String label, VoidCallback tap, Widget child, {GestureTapUpCallback? up}) => Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       onTap: tap,
       child: InkWell(
         onTap: tap,
+        onTapUp: up,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Center(child: child),
@@ -156,7 +165,7 @@ class LiveExercise extends StatelessWidget {
       final label = amount.text(value);
       final numberText = Text(label, style: Theme.of(context).textTheme.titleMedium);
       return control(
-        'Set $number, ${value == null ? 'No' : label} ${amount.unit}, type a number',
+        '${here}set $number, ${value == null ? 'No' : label} ${amount.unit}, type a number',
         () => editNumber(context, row, index!, amount.field),
         Container(
           alignment: Alignment.center,
@@ -187,26 +196,34 @@ class LiveExercise extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (stacked && !large) last,
+            // Beside the numbers every point counts: "Last time" needs the room.
             Row(
-              spacing: 8,
+              spacing: large ? 8 : 0,
               children: [
                 SizedBox(
                   width: 48,
                   child: set == null || current && !done
                       ? heading(mark)
-                      : control('Select set $number$kind', () => live.select(set.id), Text(mark)),
+                      : control('${here}select set $number$kind', () => live.select(set.id), Text(mark)),
                 ),
-                if (!stacked || large) Expanded(child: last),
+                if (large) Expanded(child: last) else if (!stacked) Expanded(flex: 4, child: lastInRow),
                 if (!large)
-                  for (final amount in amounts) Expanded(child: cell(amount)),
+                  for (final (i, amount) in amounts.indexed) ...[
+                    if (i > 0 || !stacked) const SizedBox(width: 4),
+                    Expanded(flex: 3, child: cell(amount)),
+                  ],
                 SizedBox(
                   width: 48,
                   child: set == null
                       ? heading('Done')
-                      : control(
-                          'Set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
-                          () => toggle(row, index!),
-                          SetTick(done: done, current: current),
+                      : _tick(
+                          (at) => toggle(row, index!, at),
+                          (tap, up) => control(
+                            '${here}set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
+                            tap,
+                            SetTick(done: done, current: current),
+                            up: up,
+                          ),
                         ),
                 ),
               ],
@@ -231,6 +248,15 @@ class LiveExercise extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Tells [toggle] where a finger tapped. A screen reader and a keyboard tap nowhere.
+  Widget _tick(void Function(Offset? at) toggle, Widget Function(VoidCallback, GestureTapUpCallback) build) {
+    Offset? at;
+    return build(() {
+      toggle(at);
+      at = null;
+    }, (details) => at = details.globalPosition);
   }
 
   Future<void> _more(BuildContext context) async {

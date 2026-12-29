@@ -62,7 +62,8 @@ class _PlayerViewState extends State<PlayerView> {
     await _channel?.invokeMethod<void>(method, argument).catchError((_) {}, test: (e) => e is MissingPluginException);
   }
 
-  /// Moves the camera back if the machine does not fit the way the files frame it.
+  /// Moves the camera back if the machine does not fit the way the files frame it,
+  /// and tells the player how much to keep in the picture while it turns.
   Future<void> _fit() async {
     final size = context.size;
     if (size == null || size.isEmpty) return;
@@ -71,7 +72,11 @@ class _PlayerViewState extends State<PlayerView> {
     // Megabytes to read and measure: not where the screen is drawn.
     final fit = await Isolate.run(() => viewFit(Directory(folder), exercise, female: female, ratio: ratio));
     if (fit != null && mounted && exercise == widget.exercise) {
-      await _send('fit', {'x': fit.x, 'y': fit.y, 'z': fit.z, 'zoom': fit.zoom});
+      final camera = fit.camera;
+      await _send('fit', {
+        'box': fit.box,
+        if (camera != null) ...{'x': camera.x, 'y': camera.y, 'z': camera.z, 'zoom': camera.zoom},
+      });
     }
   }
 

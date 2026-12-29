@@ -70,9 +70,6 @@ fn ten_years_of_training_stay_fast() {
     time("next routine", &mut || {
         s.next_routine().unwrap();
     });
-    time("last done", &mut || {
-        assert_eq!(s.last_done().unwrap().len(), 6)
-    });
     time("library", &mut || {
         assert_eq!(s.exercises("", None).unwrap().len(), 680)
     });

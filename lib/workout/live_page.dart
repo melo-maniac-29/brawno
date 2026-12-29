@@ -14,6 +14,7 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/rest_dock.dart';
 import 'package:fit_app/workout/set_dock.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LivePage extends StatefulWidget {
@@ -32,7 +33,7 @@ class _LivePageState extends State<LivePage> {
   Size? _size;
   final _currentKey = GlobalKey();
   final _scroll = ScrollController();
-  final _recentTicks = <int, Timer?>{};
+  final _ticks = <_Tick>{};
 
   @override
   void initState() {
@@ -49,8 +50,8 @@ class _LivePageState extends State<LivePage> {
   void dispose() {
     _model.removeListener(_report);
     _scroll.dispose();
-    for (final timer in _recentTicks.values) {
-      timer?.cancel();
+    for (final tick in _ticks) {
+      tick.settle?.cancel();
     }
     if (_awake) _keepAwake(false);
     super.dispose();
@@ -72,14 +73,16 @@ class _LivePageState extends State<LivePage> {
     });
   }
 
-  /// Brings the exercise into view when the workout moves on to another one.
+  /// Brings the current exercise into view when the page opens or resizes and when
+  /// the workout moves on to another one. Within one exercise only the current set.
   void _follow(WorkoutExercise? shown) {
     final exerciseId = shown?.id;
     final id = _model.workout!.currentSet;
     final size = MediaQuery.sizeOf(context);
     if (exerciseId == _shownExercise && id == _shownSet && size == _size) return;
-    _size = size;
     final changed = exerciseId != _shownExercise;
+    final whole = changed || size != _size;
+    _size = size;
     _shownExercise = exerciseId;
     _shownSet = id;
     if (exerciseId == null) return;
@@ -104,6 +107,7 @@ class _LivePageState extends State<LivePage> {
         WidgetsBinding.instance.addPostFrameCallback(reveal);
         return;
       }
+      if (whole && _showWhole(target)) return;
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
@@ -111,19 +115,36 @@ class _LivePageState extends State<LivePage> {
     WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
-  Future<void> _toggle(WorkoutExercise row, int index) async {
+  /// Brings all of the exercise around [row] into view, if the list is tall enough for it.
+  bool _showWhole(BuildContext row) {
+    late Element exercise;
+    row.visitAncestorElements((above) {
+      exercise = above;
+      return above.widget is! LiveExercise;
+    });
+    final box = exercise.findRenderObject()! as RenderBox;
+    final position = _scroll.position;
+    if (box.size.height > position.viewportDimension) return false;
+    final viewport = RenderAbstractViewport.of(box);
+    final top = viewport.getOffsetToReveal(box, 0).offset, bottom = viewport.getOffsetToReveal(box, 1).offset;
+    if (position.pixels > top || position.pixels < bottom) Scrollable.ensureVisible(exercise);
+    return true;
+  }
+
+  /// [at] is where the finger was, or null for a screen reader or a keyboard.
+  Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
-    if (_recentTicks.containsKey(set.id)) return;
-    if (set.doneAtMs != null) {
-      await _model.undo(set.id);
-      return;
-    }
-    _recentTicks[set.id] = null;
-    if (await completeSet(context, row, index) && mounted) {
-      // The same tick becomes Undo when the model rebuilds, even if the row moves.
-      _recentTicks[set.id] = Timer(Settle.time, () => _recentTicks.remove(set.id));
+    // The second tap of a double tap. The same tick then does the opposite, even if its row
+    // moves, and the list may bring another set's tick under the finger.
+    bool again(_Tick tick) => tick.set == set.id || (at != null && tick.at != null && (at - tick.at!).distance < 40);
+    if (_ticks.any(again)) return;
+    final tick = _Tick(set.id, at);
+    _ticks.add(tick);
+    final changed = set.doneAtMs == null ? await completeSet(context, row, index) : await _model.undo(set.id);
+    if (changed && mounted) {
+      tick.settle = Timer(Settle.time, () => _ticks.remove(tick));
     } else {
-      _recentTicks.remove(set.id);
+      _ticks.remove(tick);
     }
   }
 
@@ -176,7 +197,7 @@ class _LivePageState extends State<LivePage> {
                         return Ruled(
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: TextAction('Add exercise', _addExercises),
+                            child: TextAction('Add exercise', _addExercises, icon: Icons.add),
                           ),
                         );
                       }
@@ -277,6 +298,14 @@ class _LivePageState extends State<LivePage> {
     };
     return Settle(key: ValueKey(key), child: dock);
   }
+}
+
+/// A tap on a tick that is still fresh.
+class _Tick {
+  _Tick(this.set, this.at);
+  final int set;
+  final Offset? at;
+  Timer? settle;
 }
 
 /// Why the app would like to post notifications, above the rest it is about.

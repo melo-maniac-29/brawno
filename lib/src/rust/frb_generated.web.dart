@@ -152,11 +152,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProgressPoint> dco_decode_list_progress_point(dynamic raw);
 
   @protected
-  List<(PlatformInt64, PlatformInt64)> dco_decode_list_record_i_64_i_64(
-    dynamic raw,
-  );
-
-  @protected
   List<RecordKind> dco_decode_list_record_kind(dynamic raw);
 
   @protected
@@ -221,9 +216,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProgressPoint dco_decode_progress_point(dynamic raw);
-
-  @protected
-  (PlatformInt64, PlatformInt64) dco_decode_record_i_64_i_64(dynamic raw);
 
   @protected
   RecordKind dco_decode_record_kind(dynamic raw);
@@ -410,11 +402,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  List<(PlatformInt64, PlatformInt64)> sse_decode_list_record_i_64_i_64(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   List<RecordKind> sse_decode_list_record_kind(SseDeserializer deserializer);
 
   @protected
@@ -485,11 +472,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProgressPoint sse_decode_progress_point(SseDeserializer deserializer);
-
-  @protected
-  (PlatformInt64, PlatformInt64) sse_decode_record_i_64_i_64(
-    SseDeserializer deserializer,
-  );
 
   @protected
   RecordKind sse_decode_record_kind(SseDeserializer deserializer);
@@ -720,12 +702,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_record_i_64_i_64(
-    List<(PlatformInt64, PlatformInt64)> self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_list_record_kind(
     List<RecordKind> self,
     SseSerializer serializer,
@@ -814,12 +790,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_progress_point(ProgressPoint self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_record_i_64_i_64(
-    (PlatformInt64, PlatformInt64) self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_record_kind(RecordKind self, SseSerializer serializer);

@@ -69,11 +69,6 @@ pub fn move_routine(id: i64, to_index: u32) -> Result<()> {
     with(|s| s.move_routine(id, to_index as usize))
 }
 
-/// Pairs of a routine and the start of its latest workout.
-pub fn last_done() -> Result<Vec<(i64, i64)>> {
-    with(|s| s.last_done())
-}
-
 pub fn next_routine() -> Result<Option<i64>> {
     with(|s| s.next_routine())
 }

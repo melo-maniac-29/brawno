@@ -49,26 +49,12 @@ Widget _withIcon(IconData? icon, Widget label) => icon == null
 
 /// A smaller control beside the main one: steppers, rest time, swaps.
 class SideButton extends StatelessWidget {
-  const SideButton(
-    this.label,
-    this.onPressed, {
-    super.key,
-    this.semanticLabel,
-    this.large = false,
-    this.icon,
-    this.leading,
-  });
+  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.leading});
   final String label;
   final VoidCallback? onPressed;
 
-  /// Drawn instead of [label], for a sign the app's font does not have.
-  final IconData? icon;
-
   /// Drawn before [label].
   final IconData? leading;
-
-  /// For a sign or a digit that is the whole point of the button.
-  final bool large;
 
   /// What a screen reader says when [label] is only a sign.
   final String? semanticLabel;
@@ -86,19 +72,25 @@ class SideButton extends StatelessWidget {
         foregroundColor: c.ink,
         disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: large ? Theme.of(context).textTheme.headlineMedium : Theme.of(context).textTheme.titleMedium,
+        textStyle: Theme.of(context).textTheme.titleMedium,
         elevation: 0,
       ),
-      child: icon == null
-          ? _withIcon(leading, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center))
-          : Icon(icon, semanticLabel: semanticLabel),
+      child: _withIcon(leading, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
     );
   }
 }
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false, this.center = false});
+  const TextAction(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.danger = false,
+    this.end = false,
+    this.center = false,
+    this.icon,
+  });
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
@@ -108,6 +100,9 @@ class TextAction extends StatelessWidget {
 
   /// Alone in the middle, under the main button.
   final bool center;
+
+  /// Drawn before [label].
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +122,7 @@ class TextAction extends StatelessWidget {
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
-      child: Text(label, textAlign: center ? TextAlign.center : null),
+      child: _withIcon(icon, Text(label, textAlign: center ? TextAlign.center : null)),
     );
   }
 }
