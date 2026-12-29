@@ -367,16 +367,99 @@ pub fn text(value: &mut String, what: &str, longest: usize) -> Result<()> {
         value.chars().count() <= longest,
         "The {what} is longer than {longest} letters"
     );
+    let letters: Vec<char> = value.chars().collect();
+    // Persian, Indian scripts and emoji join or part two visible letters with these.
+    let joiner = |c: char| matches!(c, '\u{200c}' | '\u{200d}');
+    // These only change how the letter before them looks.
+    let selector = |c: char| matches!(c, '\u{fe00}'..='\u{fe0f}');
+    let visible = |c: &char| !c.is_whitespace() && !joiner(*c) && !selector(*c);
+    let misplaced = letters.iter().enumerate().any(|(i, &c)| {
+        joiner(c)
+            && !(i > 0
+                && (visible(&letters[i - 1]) || selector(letters[i - 1]))
+                && letters.get(i + 1).is_some_and(visible))
+    });
     ensure!(
-        !value.chars().any(|c| (c.is_control() && c != '\n')
-            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')),
+        !misplaced
+            && (letters.is_empty() || letters.iter().any(visible))
+            && !letters
+                .iter()
+                .any(|&c| (c.is_control() && c != '\n') || hidden(c)),
         "The {what} has letters that cannot be shown"
     );
     Ok(())
 }
 
+/// Characters that show nothing, or change the direction of the text around them.
+fn hidden(c: char) -> bool {
+    matches!(c,
+        '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+        | '\u{180b}'..='\u{180f}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+        | '\u{fff9}'..='\u{fffb}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e007f}')
+}
+
+/// A name: something to show, on one line.
 fn needed(value: &mut String, what: &str) -> Result<()> {
     text(value, what, 80)?;
     ensure!(!value.is_empty(), "The {what} is missing");
+    ensure!(!value.contains('\n'), "The {what} is more than one line");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn allowed(value: &str) -> bool {
+        text(&mut value.to_string(), "name", 80).is_ok()
+    }
+
+    #[test]
+    fn what_cannot_be_seen_or_turns_text_round_is_refused() {
+        for c in "\u{ad}\u{34f}\u{61c}\u{115f}\u{1160}\u{17b4}\u{180e}\u{200b}\u{200e}\u{200f}\u{2028}\u{2029}\u{202e}\u{2060}\u{2064}\u{2066}\u{206f}\u{2800}\u{3164}\u{feff}\u{ffa0}\u{fff9}\u{1d173}\u{e0041}".chars() {
+            assert!(!allowed(&format!("a{c}b")), "U+{:04X}", u32::from(c));
+        }
+        // Nothing but marks that only change another letter.
+        for only in [
+            "\u{fe0f}",
+            "\u{200d}",
+            "\u{200c} \u{200c}",
+            "\u{fe00}\u{fe0f}",
+        ] {
+            assert!(!allowed(only), "{only:?}");
+        }
+    }
+
+    #[test]
+    fn joiners_stay_between_visible_characters() {
+        // Persian, Hindi and emoji need them.
+        for good in [
+            "می\u{200c}خواهم",
+            "क्\u{200d}ष",
+            "👩\u{200d}🚀",
+            "❤\u{fe0f}\u{200d}🔥",
+            "Legs 🏋\u{fe0f}",
+            "",
+        ] {
+            assert!(allowed(good), "{good:?}");
+        }
+        for bad in [
+            "a\u{200d}",
+            "\u{200c}a",
+            "a \u{200d}b",
+            "a\u{200d} b",
+            "a\u{200c}\u{200d}b",
+        ] {
+            assert!(!allowed(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_is_one_line() {
+        for what in ["title", "routine name"] {
+            assert!(needed(&mut "two\nlines".to_string(), what).is_err());
+        }
+        assert!(allowed("a note\nof two lines"));
+    }
 }
