@@ -59,3 +59,7 @@ target/
 *.p12
 *.pem
 client_secret*.json
+
+# Private working notes, never published
+/notes/
+/.claude/settings.local.json
