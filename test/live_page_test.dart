@@ -38,12 +38,12 @@ extension on WidgetTester {
 
   /// Lets the core finish without letting the guard against double taps run out.
   Future<void> answerQuickly(int done) async {
-    for (var turn = 0; live.done != done && turn < 100; turn++) {
+    // The test's own time stands still meanwhile, however long the core takes.
+    while (live.done != done) {
       await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-      await pump(const Duration(milliseconds: 1));
+      await pump();
     }
     await pump(const Duration(milliseconds: 50));
-    expect(live.done, done);
   }
 
   /// Waits out the moment in which a new dock ignores taps.
@@ -174,10 +174,7 @@ void main() {
   testWidgets('repeat after rebuild cannot undo, another tick and later undo still work', (tester) async {
     await tester.open();
     await tester.tap(_tick());
-    for (var i = 0; i < 30 && live.done == 0; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await tester.answerQuickly(1);
     final undo = find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo');
     expect(undo, findsOneWidget);
     await tester.tap(undo);
@@ -224,11 +221,7 @@ void main() {
         final at = tester.getCenter(current());
         await tester.tapAt(at);
         // The second tap comes as soon as the first has been drawn, well inside the guard.
-        for (var turn = 0; live.done < sets && turn < 100; turn++) {
-          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-          await tester.pump(const Duration(milliseconds: 1));
-        }
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.answerQuickly(sets);
         if (current().evaluate().isNotEmpty && (tester.getCenter(current()) - at).distance > 8) moved++;
         await tester.tapAt(at);
         await tester.answer();
@@ -355,10 +348,7 @@ void main() {
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
     await tester.open();
     await tester.tap(_tick());
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pump(const Duration(milliseconds: 20));
-    }
+    await tester.answerQuickly(1);
     await tester.tap(find.text('Skip'), warnIfMissed: false);
     await tester.answer();
     expect(live.restLeft, isNotNull);

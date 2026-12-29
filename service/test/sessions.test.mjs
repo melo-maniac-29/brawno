@@ -207,7 +207,7 @@ test('errors are one shape, and unknown addresses and large bodies are refused',
   assert.equal(streamed.status, 413)
 })
 
-test('logs hold no token and nothing about a person', async () => {
+test('logs hold no token and nothing about a person', { timeout: 60_000 }, async () => {
   const person = await account({ name: 'Nobody Logged' })
   const id = idToken(person.sub, { nonce: (await ok('POST', '/v1/nonces')).nonce })
   await call('POST', '/v1/sessions', { body: { id_token: id } })
@@ -216,9 +216,9 @@ test('logs hold no token and nothing about a person', async () => {
   await db.prepare('ALTER TABLE accounts RENAME COLUMN moved TO name').run()
   assert.deepEqual([broken.status, broken.code], [500, 'internal'])
   assert.ok(!broken.json.error.message.includes('column'), 'nothing of the database in the answer')
-  await new Promise((r) => setTimeout(r, 200))
+  // The Worker's words arrive on their own, some time after its answer.
+  while (!server.logs.join('').includes('GET me')) await new Promise((r) => setTimeout(r, 5))
   const log = server.logs.join('')
-  assert.match(log, /GET me/)
   for (const secret of [person.token, id, person.sub, 'Nobody Logged']) assert.ok(!log.includes(secret))
 })
 

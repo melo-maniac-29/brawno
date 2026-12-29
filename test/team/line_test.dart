@@ -7,13 +7,16 @@ import 'dart:io';
 import 'package:fit_app/team/line.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../timers.dart';
+
 void main() {
   test('a socket that does not open in time is never left to open later', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
-    final ended = Completer<String>();
+    final (arrived, givenUp, ended) = (Completer<void>(), Completer<void>(), Completer<String>());
     server.listen((request) async {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      arrived.complete();
+      await givenUp.future;
       try {
         final socket = await WebSocketTransformer.upgrade(request);
         socket.listen((_) {}, onDone: () => ended.complete('closed'), onError: (Object _) {});
@@ -21,11 +24,18 @@ void main() {
         ended.complete('never opened');
       }
     });
-    await expectLater(
-      dialSocket(Uri.parse('ws://127.0.0.1:${server.port}/'), {}, patience: const Duration(milliseconds: 50)),
+    const patience = Duration(hours: 1);
+    final timers = HeldTimers(from: patience);
+    final refused = expectLater(
+      timers.run(() => dialSocket(Uri.parse('ws://127.0.0.1:${server.port}/'), {}, patience: patience)),
       throwsA(isA<TimeoutException>()),
     );
-    expect(await ended.future.timeout(const Duration(seconds: 3)), isNotEmpty);
+    // The patience ends while the service has the request and has not answered it.
+    await arrived.future;
+    timers.single.ring();
+    await refused;
+    givenUp.complete();
+    expect(await ended.future, isNotEmpty);
   });
 
   group('what is remembered', () {
