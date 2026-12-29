@@ -136,6 +136,10 @@ Future<void> editWorkout({required Workout workout}) => RustLib.instance.api.cra
 
 Future<void> deleteWorkout({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
+/// The one set that "last time" means: the first working set of the latest workout with one.
+Future<Values?> lastWorkingSet({required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreLastWorkingSet(exerciseId: exerciseId);
+
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<ExerciseSession>> exerciseHistory({
   required String exerciseId,

@@ -196,6 +196,11 @@ pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }
 
+/// The one set that "last time" means: the first working set of the latest workout with one.
+pub fn last_working_set(exercise_id: String) -> Result<Option<Values>> {
+    with(|s| s.last_working_set(&exercise_id))
+}
+
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
 pub fn exercise_history(
     exercise_id: String,
