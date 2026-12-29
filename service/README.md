@@ -4,7 +4,7 @@ Accounts, profiles, following and published plans, as a [Cloudflare Worker](http
 in Rust with a [D1](https://developers.cloudflare.com/d1/) database. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
-It has only ever run on a developer's computer. Nothing here needs a Cloudflare or Google account.
+It is deployed, with sign-in still refused. Running and testing it here needs no Cloudflare or Google account.
 
 ## Run and test it
 

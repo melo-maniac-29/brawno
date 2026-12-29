@@ -107,15 +107,20 @@ class _PublishedAboutState extends State<PublishedAbout> {
       final account = online!.accountId!;
       await store.setCounted(account: account, planId: _plan.id, counted: wanted);
       if (!mounted) return;
+      final path = '/v1/plans/${_plan.id}/use';
       final sent = await send(
         context,
         '${wanted ? 'Count me on' : 'Stop counting me on'} ${_plan.title}',
         'POST',
-        '/v1/plans/${_plan.id}/use',
+        path,
         body: {'consent': wanted},
         account: account,
       );
-      if (!sent) await store.setCounted(account: account, planId: _plan.id, counted: !wanted);
+      // A session that ended on the way keeps the change for signing in again: the switch says what
+      // will be sent.
+      final kept = !sent && (await store.outbox(account: account)).any((c) => c.failed == null && c.path == path);
+      if (!sent && !kept) await store.setCounted(account: account, planId: _plan.id, counted: !wanted);
+      if (kept && mounted) setState(() => _counted = wanted);
       await _read();
     } finally {
       _busy = false;

@@ -17,15 +17,11 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/you_tab.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['Hanken Grotesk'], await rootBundle.loadString('assets/fonts/OFL.txt'));
-  });
   await RustLib.init();
   await startApp();
   await live.load();

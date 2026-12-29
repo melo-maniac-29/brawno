@@ -196,6 +196,83 @@ void main() {
     expect(await _waiting(), isEmpty);
   });
 
+  test('nothing is asked again before a used-up day is over', () async {
+    final service = FakeService();
+    var reset = DateTime.now().add(const Duration(seconds: 1));
+    service.answers['PUT /v1/follows/x'] = (Asked _) => DateTime.now().isBefore(reset)
+        ? FakeService.error(429, 'daily_limit', retryAt: reset.millisecondsSinceEpoch)
+        : null;
+    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
+    final online = Online(
+      Uri.parse('https://service.test'),
+      google: FakeGoogle(),
+      vault: vault,
+      send: service.send,
+      retryAfter: const Duration(milliseconds: 20),
+    );
+    addTearDown(online.dispose);
+    await online.load();
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(service.asked, hasLength(1));
+    for (var i = 0; i < 200 && (await _waiting()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(await _waiting(), isEmpty);
+    expect(service.asked, hasLength(2));
+  });
+
+  test('removing an unsent first publish forgets its id; removing a later change keeps it', () async {
+    final routine = await store.keepRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+    final service = FakeService();
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    Future<String?> id() => store.published(account: _me, week: false, id: routine);
+    Future<void> publish() => online.publish('Publish', '{}', account: _me, week: false, localId: routine);
+    Future<void> remove() async => online.dismiss((await _waiting()).last);
+
+    service.offline = true;
+    await publish();
+    await publish();
+    final made = await id();
+    await remove();
+    expect(await id(), made, reason: 'the other one still publishes it');
+    await remove();
+    expect(await id(), isNull);
+
+    service.offline = false;
+    service.answers['PUT /v1/plans/x'] = null;
+    await publish().then((_) {}, onError: (_) {});
+    // The refusal above took its id; this time it is accepted.
+    for (final change in await _waiting()) {
+      await online.dismiss(change);
+    }
+    service.offline = true;
+    await publish();
+    final sent = (await id())!;
+    service.offline = false;
+    service.answers['PUT /v1/plans/$sent'] = null;
+    await online.flush();
+    expect(await _waiting(), isEmpty);
+    service.offline = true;
+    await publish();
+    await remove();
+    expect(await id(), sent);
+  });
+
+  test('signing out forgets the id of a publish it throws away', () async {
+    final routine = await store.keepRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+    final online = await signedIn(FakeService()..offline = true);
+    await online.publish('Publish', '{}', account: _me, week: false, localId: routine);
+    await online.signOut();
+    expect(await store.published(account: _me, week: false, id: routine), isNull);
+    online.dispose();
+  });
+
   test('why a change waits is said as it is', () async {
     final now = DateTime(2026, 12, 29, 20);
     final service = FakeService()..offline = true;

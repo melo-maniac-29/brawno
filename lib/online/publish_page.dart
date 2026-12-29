@@ -128,13 +128,12 @@ class _PublishPageState extends State<PublishPage> {
       final messenger = ScaffoldMessenger.of(context);
       await attempt(context, () async {
         final json = await store.writePlan(plan: publishable(_plan));
-        final id = await online!.planId(account: account, week: widget.week, localId: widget.localId);
-        final sent = await online!.change(
+        final sent = await online!.publish(
           'Publish ${_plan.title}',
-          'PUT',
-          '/v1/plans/$id',
-          body: json,
+          json,
           account: account,
+          week: widget.week,
+          localId: widget.localId,
         );
         if (sent == Sent.later) return showNote(messenger, sentLater());
         showNote(messenger, 'Sent.');

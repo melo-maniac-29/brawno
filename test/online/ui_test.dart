@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
@@ -405,6 +407,62 @@ void main() {
     await tester.see('You published this before. Check what it says now.');
     expect(typed(tester).first, 'Push for beginners');
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
+  testWidgets('the share page is there at once, and what arrives late leaves alone what was typed', (tester) async {
+    final service = _service();
+    online = await signedIn(service);
+    final (routine, id) = await published(tester);
+    final hanging = Completer<Object?>();
+    service.answers['GET /v1/plans/$id'] = hanging.future;
+    await tester.load(SharePage(routineId: routine));
+    expect(typed(tester), ['Push', '']);
+    expect(find.text('Share plan file'), findsOneWidget);
+    TextButton publish() => tester.widget(find.widgetWithText(TextButton, 'Publish for others to find'));
+    expect(publish().onPressed, isNull, reason: 'what is published is not known yet');
+    await tester.enterText(find.byType(TextField).last, 'My own words');
+    await tester.tapText('No equipment');
+    hanging.complete(detail({...summary(id: id, title: 'Push for beginners'), 'place': 'dumbbells'}));
+    await tester.answer();
+    expect(typed(tester), ['Push for beginners', 'My own words']);
+    expect(tester.widget<Segmented<core.Place>>(find.byType(Segmented<core.Place>)).chosen, core.Place.none);
+    expect(publish().onPressed, isNotNull);
+  });
+
+  testWidgets('a first publish removed before it was sent leaves nothing to connect for', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    final routine = await tester.routine('Push', [entry(bench)]);
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.tapText('Publish');
+    final queued = await tester.core(() => store.outbox(account: FakeService.myId));
+    await tester.core(() => online!.dismiss(queued.single));
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(SharePage(routineId: routine));
+    expect(find.text('Connect to the internet to change what you published.'), findsNothing);
+    expect(find.text('Publish for others to find'), findsOneWidget);
+    online!.dispose();
+  });
+
+  testWidgets('a session that ends on the count switch leaves it showing what will be sent', (tester) async {
+    final service = _service()
+      ..answers['GET /v1/plans'] = {
+        'items': [
+          summary(days: 2, week: [0, null, null, 0, null, null, null]),
+        ],
+        'next': null,
+      }
+      ..answers['POST /v1/plans/$_plan/use'] = FakeService.error(401, 'signed_out');
+    online = await signedIn(service);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.tapText('From people');
+    await tester.tapText('Ten minutes of legs');
+    await tester.tapText('Count me as training with it');
+    expect(online!.signedIn, isFalse);
+    expect(await tester.core(() => store.outbox(account: FakeService.myId)), hasLength(1));
+    expect(await tester.core(() => store.counted(account: FakeService.myId, planId: _plan)), isTrue);
+    expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
   });
 
   testWidgets('the preview names the swap exercises, own ones too', (tester) async {

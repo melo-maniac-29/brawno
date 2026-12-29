@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/online/online.dart';
@@ -15,8 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The routines to share and the days of the week they are done on; empty for a single routine.
-/// [unread] when it is published and what that says could not be read.
-typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises, bool unread});
+typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises});
 
 /// Makes a plan file of one routine or a whole week and hands it to the share sheet.
 class SharePage extends StatefulWidget {
@@ -33,7 +34,12 @@ class _SharePageState extends State<SharePage> {
   final _title = TextEditingController();
   final _about = TextEditingController();
   var _place = Place.gym;
-  var _named = false;
+
+  /// What the person has set themselves, which nothing arriving later replaces.
+  var _named = false, _described = false, _placed = false;
+
+  /// While publishing waits: what is published is being read, or could not be.
+  var _reading = false, _unread = false;
   var _busy = false;
   String? _failed;
 
@@ -47,47 +53,59 @@ class _SharePageState extends State<SharePage> {
     super.dispose();
   }
 
-  /// Fills in what others see now, so that changing it does not wipe it. False if it cannot be read.
-  Future<bool> _fill() async {
+  /// Fills in what others see now, so that changing it does not wipe it. The page does not wait for
+  /// this, only publishing does.
+  Future<void> _fill() async {
     final account = online?.accountId;
-    if (account == null || account == _filled) return true;
+    if (account == null || account == _filled || _reading) return;
+    _reading = true;
+    var unread = false;
+    ({String title, String about, Place place})? words;
+    try {
+      words = await _published(account);
+    } on Problem catch (p) {
+      // Gone: there is nothing to lose.
+      unread = p.code != 'not_found';
+    } on Object {
+      unread = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      _unread = unread;
+      if (words == null) return;
+      _filled = account;
+      if (!_named) _title.text = words.title;
+      if (!_described) _about.text = words.about;
+      if (!_placed) _place = words.place;
+    });
+  }
+
+  /// Null when it is not published.
+  Future<({String title, String about, Place place})?> _published(String account) async {
     final id = await online!.publishedAs(account: account, week: widget.weekId != null, localId: _localId);
-    if (id == null) return true;
-    String? title, about;
-    Place? place;
+    if (id == null) return null;
     // What still waits to be sent is newer than what the service has.
     final queued = (await online!.waiting()).where(
-      (c) => c.failed == null && c.method == 'PUT' && c.path == '/v1/plans/$id',
+      (c) => c.failed == null && c.method != 'DELETE' && c.path == '/v1/plans/$id',
     );
     if (queued.isNotEmpty) {
       final plan = await store.readPlan(json: queued.last.body);
-      (title, about, place) = (plan.title, plan.about, plan.place);
-    } else {
-      try {
-        final plan = (await online!.ask((api) => api.plan(id))).summary;
-        (title, about, place) = (plan.title, plan.about, plan.place);
-      } on Problem catch (p) {
-        // Gone: there is nothing to lose.
-        return p.code == 'not_found';
-      }
+      return (title: plan.title, about: plan.about, place: plan.place);
     }
-    _filled = account;
-    _named = true;
-    _title.text = title;
-    _about.text = about;
-    _place = place;
-    return true;
+    final plan = (await online!.ask((api) => api.plan(id))).summary;
+    return (title: plan.title, about: plan.about, place: plan.place);
   }
 
   int get _localId => (widget.weekId ?? widget.routineId)!;
 
   Future<_Data> _load() async {
-    final unread = !await _fill();
+    unawaited(_fill());
     final all = await loadRoutines();
     if (widget.weekId == null) {
       final routine = all.byId[widget.routineId];
       if (routine == null) throw StateError('That routine does not exist');
-      return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises, unread: unread);
+      return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises);
     }
     final week = (await store.weeks()).firstWhere((w) => w.id == widget.weekId);
     final used = {for (final id in week.days) ?all.byId[id]}.toList();
@@ -96,7 +114,6 @@ class _SharePageState extends State<SharePage> {
       routines: used,
       week: [for (final id in week.days) all.byId[id] == null ? null : used.indexOf(all.byId[id]!)],
       exercises: all.exercises,
-      unread: unread,
     );
   }
 
@@ -145,7 +162,7 @@ class _SharePageState extends State<SharePage> {
   List<Widget> _form(BuildContext context, _Data data) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    if (!_named && _title.text != data.name) _title.text = data.name;
+    if (!_named && _filled == null && _title.text != data.name) _title.text = data.name;
     final moving = [for (final r in data.routines.take(4)) ?routinePicture(r, data.exercises)];
     return [
       Expanded(
@@ -177,6 +194,7 @@ class _SharePageState extends State<SharePage> {
                       controller: _about,
                       textCapitalization: TextCapitalization.sentences,
                       inputFormatters: [LengthLimitingTextInputFormatter(500)],
+                      onChanged: (_) => _described = true,
                       minLines: 2,
                       maxLines: 4,
                     ),
@@ -186,7 +204,10 @@ class _SharePageState extends State<SharePage> {
                     child: Segmented<Place>(
                       {for (final p in Place.values) p: placeName(p)},
                       _place,
-                      (p) => setState(() => _place = p),
+                      (p) => setState(() {
+                        _place = p;
+                        _placed = true;
+                      }),
                     ),
                   ),
                   Padding(
@@ -215,7 +236,7 @@ class _SharePageState extends State<SharePage> {
         child: Column(
           children: [
             MainButton('Share plan file', _busy ? null : () => _share(data)),
-            if (online != null && data.unread)
+            if (online != null && _unread)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
@@ -227,12 +248,14 @@ class _SharePageState extends State<SharePage> {
             else if (online != null)
               TextAction(
                 'Publish for others to find',
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => PublishPage(_plan(data), week: widget.weekId != null, localId: _localId),
-                  ),
-                ),
+                _reading
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => PublishPage(_plan(data), week: widget.weekId != null, localId: _localId),
+                        ),
+                      ),
                 center: true,
               ),
           ],

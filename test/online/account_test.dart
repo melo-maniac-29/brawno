@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support.dart';
@@ -27,6 +28,11 @@ Future<void> _asked(FakeService service, int count) async {
   while (service.asked.length < count) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
+}
+
+class _BrokenVault extends FakeVault {
+  @override
+  Future<void> write(String value) async => throw PlatformException(code: 'phone');
 }
 
 void main() {
@@ -131,6 +137,20 @@ void main() {
     final online = await signedIn(service);
     await expectLater(online.signOutEverywhere(), throwsA(isA<Problem>()));
     expect(online.signedIn, isFalse);
+  });
+
+  test('a phone that cannot write as a session ends still tells the screens and answers the read', () async {
+    final service = FakeService()
+      ..answers['GET /v1/profiles/x'] = (Asked a) => a.headers.containsKey('Authorization')
+          ? FakeService.error(401, 'signed_out')
+          : {'id': _b, 'handle': 'x', 'name': 'X', 'line': '', 'town': '', 'links': <Object>[]};
+    final vault = _BrokenVault()..text = jsonEncode({'token': 't', 'account': _a, 'adult': true});
+    final online = fakeOnline(service, vault: vault);
+    await online.load();
+    var told = 0;
+    online.addListener(() => told++);
+    expect((await online.ask((api) => api.profile('x'))).name, 'X');
+    expect((online.signedIn, told), (false, 1));
   });
 
   test('a change meant for one account is not queued for another', () async {

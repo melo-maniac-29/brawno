@@ -25,6 +25,10 @@ Online? configuredOnline({String url = _serviceUrl, String clientId = _googleCli
 
 enum Sent { now, later }
 
+/// The queued method of a plan the service has never had; it is sent as PUT. It tells that removing
+/// it leaves nothing published, which the phone could not know otherwise.
+const _first = 'NEW';
+
 /// How often a change is tried while the service itself fails, before it is given up.
 const _faultTries = 20;
 
@@ -93,7 +97,11 @@ class Online extends ChangeNotifier {
   Future<void> _end({bool keepQueue = true}) async {
     _session = null;
     _held = null;
-    await (keepQueue ? vault.write('{}') : vault.delete());
+    try {
+      await (keepQueue ? vault.write('{}') : vault.delete());
+    } on Object {
+      // The phone cannot keep it just now. The token is dead, and is found to be at the next start.
+    }
     lists++;
     notifyListeners();
   }
@@ -161,6 +169,12 @@ class Online extends ChangeNotifier {
     // Someone else has signed in meanwhile: theirs is not to be touched.
     if (_session != null && !identical(leaving, _session)) return;
     _retry?.cancel();
+    if (leaving != null) {
+      for (final change in await store.outbox(account: leaving.accountId)) {
+        // Never sent, and about to be thrown away.
+        if (change.method == _first) await store.unpublished(planId: _plan(change)!);
+      }
+    }
     await _end(keepQueue: false);
     await store.outboxClear();
     try {
@@ -188,6 +202,22 @@ class Online extends ChangeNotifier {
     return store.publishId(account: account, week: week, id: localId);
   }
 
+  /// Queues the plan file [body] for a routine or week, and tries to send it.
+  Future<Sent> publish(
+    String label,
+    String body, {
+    required String account,
+    required bool week,
+    required int localId,
+  }) async {
+    final before = await publishedAs(account: account, week: week, localId: localId);
+    final id = await planId(account: account, week: week, localId: localId);
+    final path = '/v1/plans/$id';
+    final first =
+        before == null || (await store.outbox(account: account)).any((c) => c.method == _first && c.path == path);
+    return change(label, first ? _first : 'PUT', path, body: body, account: account);
+  }
+
   /// What last made a change wait.
   Problem? _held;
 
@@ -209,8 +239,13 @@ class Online extends ChangeNotifier {
   /// Takes a change out of the queue, so that it is never sent.
   Future<void> dismiss(Outgoing change) async {
     await store.outboxRemove(id: change.id);
-    // A refused one was undone when it was refused.
     final plan = _plan(change);
+    // Without the only thing that would have published it, there is nothing under its id.
+    if (change.method == _first &&
+        !(await store.outbox(account: change.account)).any((c) => c.failed == null && c.path == change.path)) {
+      await store.unpublished(planId: plan!);
+    }
+    // A refused one was undone when it was refused.
     if (change.failed == null && plan != null && change.path.endsWith('/use')) {
       final wanted = (jsonDecode(change.body) as Map)['consent'] as bool;
       await store.setCounted(account: change.account, planId: plan, counted: !wanted);
@@ -280,7 +315,7 @@ class Online extends ChangeNotifier {
       if (change == null || !identical(mine, _session)) break;
       try {
         await sender.write(
-          change.method,
+          change.method == _first ? 'PUT' : change.method,
           change.path,
           body: change.body.isEmpty ? null : change.body,
           writeId: change.writeId,
@@ -336,7 +371,9 @@ class Online extends ChangeNotifier {
     final plan = _plan(change);
     if (plan == null) return;
     // The id can never be published under again.
-    if (change.method == 'PUT' && problem.code == 'not_found') await store.unpublished(planId: plan);
+    if (change.method != 'DELETE' && !change.path.endsWith('/use') && problem.code == 'not_found') {
+      await store.unpublished(planId: plan);
+    }
     if (change.path.endsWith('/use')) {
       await store.setCounted(account: change.account, planId: plan, counted: false);
     }
