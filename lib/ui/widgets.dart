@@ -139,7 +139,12 @@ class Brand extends StatelessWidget {
           spacing: 8,
           children: [
             const BrandMark(),
-            Text('brawno', style: style),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('brawno', style: style),
+              ),
+            ),
           ],
         ),
       ),

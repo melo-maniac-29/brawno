@@ -3,9 +3,12 @@ import 'dart:math';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/first/ready_plans.dart';
+import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/shapes.dart';
@@ -54,12 +57,19 @@ class _WorkoutTabState extends State<WorkoutTab> {
     if (mounted) setState(() => _reload++);
   }
 
-  void _newRoutine() => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RoutineEditor()));
+  Future<void> _newRoutine() async {
+    final ready = await choose(context, 'New routine', [('Ready plan', true), ('Own routine', false)]);
+    if (ready == null || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ready ? SetupPage(SetupChoices()) : const RoutineEditor()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Loader(
     of: _reload,
-    header: const _Brand(),
+    header: const Brand(),
     load: _load,
     builder: (context, data) {
       final active = data.active;
@@ -79,7 +89,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _Brand(),
+                  const Brand(),
                   active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
                   for (final routine in data.routines)
                     if (active != null || routine.id != next!.id) _row(context, routine, data),
@@ -105,39 +115,30 @@ class _WorkoutTabState extends State<WorkoutTab> {
     },
   );
 
-  Widget _empty(BuildContext context) => LayoutBuilder(
-    builder: (context, size) => SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: size.maxHeight),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Brand(),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl'], height: 240),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _empty(BuildContext context) => FillScroll(
+    children: [
+      const Brand(),
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl'], height: 240),
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Say('No routines yet. Make one, or just start and add exercises as you go.'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            child: Column(
               children: [
-                const Say('No routines yet. Make one, or just start and add exercises as you go.'),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: Column(
-                    children: [
-                      MainButton('Empty workout', _workout),
-                      const SizedBox(height: 8),
-                      TextAction('New routine', _newRoutine),
-                    ],
-                  ),
-                ),
+                MainButton('Empty workout', _workout),
+                const SizedBox(height: 8),
+                TextAction('New routine', _newRoutine),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
+    ],
   );
 
   Widget _next(BuildContext context, Routine next, Map<String, Exercise> exercises, double height) => _hero(
@@ -282,29 +283,6 @@ class _WorkoutTabState extends State<WorkoutTab> {
             ),
             if (!isBigText(context))
               for (final id in pictures) SizedBox(width: 56, height: 88, child: ExerciseImage(id)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The mark and the name, at the top of the first tab.
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22, fontStyle: FontStyle.normal);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-      child: Semantics(
-        header: true,
-        child: Row(
-          spacing: 8,
-          children: [
-            const BrandMark(),
-            Text('brawno', style: style),
           ],
         ),
       ),

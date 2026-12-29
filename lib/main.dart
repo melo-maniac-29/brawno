@@ -1,5 +1,6 @@
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
+import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/shapes.dart';
@@ -68,7 +69,12 @@ class _ShellState extends State<Shell> {
   var _tab = 0;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: settings,
+    builder: (context, saved, _) => saved.welcomed ? _tabbed(context) : const WelcomePage(),
+  );
+
+  Widget _tabbed(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
       child: IndexedStack(

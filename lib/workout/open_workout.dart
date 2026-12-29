@@ -7,7 +7,8 @@ import 'package:fit_app/workout/live_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the live workout. Starts one first if none is running: from [routineId], or empty.
-Future<void> openWorkout(BuildContext context, {int? routineId}) async {
+/// [onRunning] is called once it runs, before its page opens.
+Future<void> openWorkout(BuildContext context, {int? routineId, Future<void> Function()? onRunning}) async {
   final model = live;
   if (model.pageOpen) return;
   model.pageOpen = true;
@@ -23,7 +24,11 @@ Future<void> openWorkout(BuildContext context, {int? routineId}) async {
     }
     if (!context.mounted) return;
     if (wasRunning && routineId != null) model.error = 'A workout is already running. Finish it first.';
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const LivePage()));
+    // Held now, as [onRunning] may take the page of [context] away.
+    final navigator = Navigator.of(context);
+    await onRunning?.call();
+    if (!navigator.mounted) return;
+    await navigator.push(MaterialPageRoute<void>(builder: (_) => const LivePage()));
   } finally {
     model.pageOpen = false;
   }

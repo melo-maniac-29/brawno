@@ -1,8 +1,12 @@
+import 'package:fit_app/app.dart';
 import 'package:fit_app/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  // Past the welcome, which has its own tests.
+  setUp(() => settings.value = settings.value.change(welcomed: true));
+
   testWidgets('three tabs, opening on Workout', (tester) async {
     await tester.pumpWidget(const FitApp());
     final nav = find.byType(TabNav);

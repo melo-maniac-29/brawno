@@ -242,33 +242,35 @@ class _Header extends StatelessWidget {
       final at = e.sets.indexWhere((s) => s.id == workout.currentSet);
       if (at >= 0) current = (i, at);
     }
+    final title = Text.rich(
+      TextSpan(
+        text: workout.name,
+        children: [
+          TextSpan(
+            text: ' ${formatClock(elapsed)}',
+            style: text.titleMedium!.copyWith(fontWeight: FontWeight.w400, color: context.colors.dim),
+          ),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: text.headlineSmall,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: workout.name,
-                    children: [
-                      TextSpan(
-                        text: ' ${formatClock(elapsed)}',
-                        style: text.titleMedium!.copyWith(fontWeight: FontWeight.w400, color: context.colors.dim),
-                      ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.headlineSmall,
+          // Very large text puts the action under a name that would have to break a word.
+          child: isBigText(context)
+              ? Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, children: [title, action])
+              : Row(
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 16),
+                    action,
+                  ],
                 ),
-              ),
-              const SizedBox(width: 16),
-              action,
-            ],
-          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
