@@ -1,4 +1,4 @@
-package dev.fitapp.app
+package app.brawno
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -16,7 +16,7 @@ import java.nio.charset.CharacterCodingException
 import kotlin.concurrent.thread
 
 /** The action under which [ReceiveActivity] passes a file on to the app. */
-const val OPEN_FILE = "dev.fitapp.app.OPEN_FILE"
+const val OPEN_FILE = "app.brawno.OPEN_FILE"
 private const val PICK = 4711
 
 /**

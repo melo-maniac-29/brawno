@@ -16,7 +16,7 @@ if (namedKeyFile != null && !keyFile.isFile) {
 val releaseKey = keyFile.takeIf { it.isFile }?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
-    namespace = "dev.fitapp.app"
+    namespace = "app.brawno"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.fitapp.app"
+        applicationId = "app.brawno"
         minSdk = 31
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

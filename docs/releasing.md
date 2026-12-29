@@ -3,8 +3,8 @@
 Android only installs an update that is signed with the same key as the app already on the phone. That key is the
 most important secret of the project. It is never in the repository.
 
-**Settle the application id before the first release** (`applicationId` in `android/app/build.gradle.kts`).
-Changing it later makes a different app, which cannot update the old one or read its data.
+**Never change the application id**, `app.brawno` (`applicationId` in `android/app/build.gradle.kts`). Another id is
+a different app, which cannot update this one or read its data.
 
 ## Make the key, once
 
