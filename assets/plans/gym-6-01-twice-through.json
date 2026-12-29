@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "title": "Six days, heavy then light",
+  "about": "For experienced lifters with six days: push, pull and legs heavy, then again light.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 6,
+  "routines": [
+    {
+      "name": "Heavy push",
+      "exercises": [
+        { "id": "barbell-bench-press", "swaps": ["smith-machine-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [4, 6], "rest": 180 }] },
+        { "id": "barbell-overhead-press", "swaps": ["seated-barbell-military-press"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 150 }] },
+        { "id": "parallel-bar-dips", "swaps": ["machine-dips"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 90 }] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] },
+        { "id": "jm-press", "swaps": ["barbell-close-grip-bench-press"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 75 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Heavy pull",
+      "exercises": [
+        { "id": "barbell-deadlift", "swaps": ["sumo-deadlift"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [3, 5], "rest": 180 }] },
+        { "id": "barbell-bent-over-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "count": 4, "reps": [5, 8], "rest": 120 }] },
+        { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 4, "reps": [5, 8], "rest": 120 }] },
+        { "id": "barbell-shrug", "swaps": ["dumbbell-shrug"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 60 }] },
+        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
+      ]
+    },
+    {
+      "name": "Heavy legs",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["front-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [4, 6], "rest": 180 }] },
+        { "id": "barbell-romanian-deadlift", "swaps": ["good-mornings"], "sets": [{ "count": 3, "reps": [6, 8], "rest": 150 }] },
+        { "id": "machine-leg-press", "swaps": ["machine-hack-squat"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 120 }] },
+        { "id": "lying-leg-curl", "swaps": ["seated-leg-curl"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 75 }] },
+        { "id": "standing-calf-raise-machine", "swaps": ["machine-seated-calf-raise"], "sets": [{ "count": 4, "reps": [8, 10], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Light push",
+      "exercises": [
+        { "id": "dumbbell-incline-bench-press", "swaps": ["incline-machine-chest-press"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "dumbbell-seated-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 90 }] },
+        { "id": "machine-pec-fly", "swaps": ["cable-pec-fly"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "cable-low-single-arm-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
+        { "id": "cable-rope-pushdown", "swaps": ["machine-tricep-extension"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Light pull",
+      "exercises": [
+        { "id": "lat-pulldown", "swaps": ["neutral-grip-lat-pulldown"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "machine-seated-cable-row", "swaps": ["dumbbell-single-arm-row"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 75 }] },
+        { "id": "cable-rope-face-pulls", "swaps": ["reverse-pec-deck"], "sets": [{ "count": 3, "reps": [15, 20], "rest": 45 }] },
+        { "id": "straight-arm-lat-pulldown", "swaps": ["cable-rope-pullover"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-hammer-curl", "swaps": ["cable-rope-hammer-curl"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Light legs",
+      "exercises": [
+        { "id": "machine-hack-squat", "swaps": ["dumbbell-goblet-squat"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "machine-hip-thrust", "swaps": ["glute-bridge"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "machine-leg-extension", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 2, "reps": [12, 20], "rest": 45 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
+        { "id": "machine-seated-calf-raise", "swaps": ["standing-calf-raise-machine"], "sets": [{ "count": 3, "reps": [15, 20], "rest": 45 }] },
+        { "id": "kneeling-cable-crunch", "swaps": ["machine-crunch"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] }
+      ]
+    }
+  ]
+}

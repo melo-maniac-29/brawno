@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "title": "Heavy and light, top and bottom",
+  "about": "Each half of the body twice a week, once heavy and once light.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 4,
+  "routines": [
+    {
+      "name": "Heavy upper body",
+      "exercises": [
+        { "id": "barbell-bench-press", "swaps": ["dumbbell-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [5, 8], "rest": 150 }] },
+        { "id": "barbell-bent-over-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 8], "rest": 120 }] },
+        { "id": "barbell-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 3, "reps": [6, 8], "rest": 120 }] },
+        { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 120 }] },
+        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 60 }] },
+        { "id": "jm-press", "swaps": ["barbell-close-grip-bench-press"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Heavy legs",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["machine-hack-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [5, 8], "rest": 180 }] },
+        { "id": "barbell-romanian-deadlift", "swaps": ["dumbbell-stiff-leg-deadlift"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 8], "rest": 150 }] },
+        { "id": "machine-leg-press", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 120 }] },
+        { "id": "standing-calf-raise-machine", "swaps": ["machine-seated-calf-raise"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 60 }] },
+        { "id": "kneeling-cable-crunch", "swaps": ["machine-crunch"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Light upper body",
+      "exercises": [
+        { "id": "dumbbell-incline-bench-press", "swaps": ["incline-machine-chest-press"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "lat-pulldown", "swaps": ["neutral-grip-lat-pulldown"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "machine-seated-cable-row", "swaps": ["dumbbell-single-arm-row"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 75 }] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 4, "reps": [12, 20], "rest": 45 }] },
+        { "id": "machine-pec-fly", "swaps": ["cable-pec-fly"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 60 }] },
+        { "id": "cable-rope-pushdown", "swaps": ["machine-tricep-extension"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-hammer-curl", "swaps": ["cable-rope-hammer-curl"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Light legs",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "swaps": ["machine-leg-press"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 90 }] },
+        { "id": "machine-hip-thrust", "swaps": ["glute-bridge"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 90 }] },
+        { "id": "machine-leg-extension", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "machine-seated-calf-raise", "swaps": ["standing-calf-raise-machine"], "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] }
+      ]
+    }
+  ]
+}

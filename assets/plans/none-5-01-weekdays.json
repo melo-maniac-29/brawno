@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "title": "Every weekday, no kit",
+  "about": "For people who want a daily habit without any equipment.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 5,
+  "routines": [
+    {
+      "name": "Chest and triceps",
+      "exercises": [
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 4, "reps": [6, 20], "rest": 90 }] },
+        { "id": "wide-push-up", "sets": [{ "count": 3, "reps": [6, 15], "rest": 75 }] },
+        { "id": "diamond-push-ups", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [4, 12], "rest": 75 }] },
+        { "id": "push-up-plus", "sets": [{ "count": 2, "reps": [8, 15], "rest": 60 }] },
+        { "id": "crunches", "sets": [{ "count": 3, "reps": [10, 20], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Quads and calves",
+      "exercises": [
+        { "id": "squat-to-calf-raise", "sets": [{ "count": 4, "reps": [12, 20], "rest": 60 }] },
+        { "id": "forward-lunge", "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "wall-sit", "sets": [{ "count": 3, "seconds": 30, "rest": 60 }] },
+        { "id": "sissy-squat", "swaps": ["bodyweight-squat"], "sets": [{ "count": 2, "reps": [6, 12], "rest": 75 }] },
+        { "id": "tibialis-raise", "sets": [{ "count": 2, "reps": [15, 25], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Core",
+      "exercises": [
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] },
+        { "id": "reverse-crunch", "sets": [{ "count": 3, "reps": [8, 15], "rest": 45 }] },
+        { "id": "bodyweight-russian-twist", "sets": [{ "count": 3, "reps": [10, 20], "rest": 45 }] },
+        { "id": "elbow-side-plank", "sets": [{ "count": 2, "seconds": 30, "rest": 45 }] },
+        { "id": "rkc-plank", "swaps": ["front-plank-on-elbows"], "sets": [{ "count": 3, "seconds": 15, "rest": 45 }] },
+        { "id": "bear-crawl", "sets": [{ "count": 3, "reps": [10, 16], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Glutes and hamstrings",
+      "exercises": [
+        { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [15, 25], "rest": 60 }] },
+        { "id": "single-legged-romanian-deadlifts", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "bodyweight-alternating-lateral-lunge", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "quadruped-bent-knee-hip-extension", "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
+        { "id": "fire-hydrants", "sets": [{ "count": 2, "reps": [12, 20], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Shoulders and back",
+      "exercises": [
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 2, "reps": [6, 15], "rest": 75 }] },
+        { "id": "pike-push-up", "sets": [{ "count": 4, "reps": [4, 12], "rest": 90 }] },
+        { "id": "supermans", "sets": [{ "count": 4, "reps": [10, 15], "rest": 60 }] },
+        { "id": "arm-circles-front-back", "sets": [{ "count": 3, "reps": [15, 30], "rest": 30 }] },
+        { "id": "bird-dog", "sets": [{ "count": 3, "reps": [8, 10], "rest": 45 }] }
+      ]
+    }
+  ]
+}

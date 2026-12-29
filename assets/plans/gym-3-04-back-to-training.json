@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "title": "Back to training after a break",
+  "about": "For anyone returning after weeks or years away, with light weights and no set taken to the limit.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 3,
+  "routines": [
+    {
+      "name": "Easy legs and chest",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "notes": "Stop with a few reps still in you.", "swaps": ["machine-leg-press"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "machine-chest-press", "swaps": ["dumbbell-bench-press"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 2, "reps": [10, 12], "rest": 75 }] },
+        { "id": "lat-pulldown", "swaps": ["machine-assisted-pull-up"], "sets": [{ "count": 2, "reps": [10, 12], "rest": 75 }] },
+        { "id": "dead-bug", "sets": [{ "count": 2, "reps": [6, 10], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Easy back and hips",
+      "exercises": [
+        { "id": "machine-seated-cable-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 90 }] },
+        { "id": "glute-bridge", "swaps": ["machine-hip-thrust"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dumbbell-stiff-leg-deadlift", "swaps": ["cable-pull-through"], "sets": [{ "count": 2, "reps": [8, 12], "rest": 90 }] },
+        { "id": "cable-rope-face-pulls", "swaps": ["reverse-pec-deck"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 60 }] },
+        { "id": "bird-dog", "sets": [{ "count": 2, "reps": [6, 10], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Easy shoulders and legs",
+      "exercises": [
+        { "id": "dumbbell-seated-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "machine-leg-press", "swaps": ["dumbbell-goblet-squat"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 90 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 2, "reps": [5, 12], "rest": 60 }] },
+        { "id": "machine-seated-calf-raise", "swaps": ["standing-calf-raise-machine"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dumbbell-curl", "swaps": ["machine-preacher-curl"], "sets": [{ "count": 2, "reps": [10, 12], "rest": 60 }] },
+        { "id": "machine-cable-v-bar-push-downs", "swaps": ["cable-rope-pushdown"], "sets": [{ "count": 2, "reps": [10, 12], "rest": 60 }] },
+        { "id": "hand-plank", "sets": [{ "count": 2, "seconds": 20, "rest": 60 }] }
+      ]
+    }
+  ]
+}

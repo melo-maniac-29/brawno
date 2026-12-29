@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "title": "Three days with two dumbbells",
+  "about": "For building muscle at home with a pair of dumbbells.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 3,
+  "routines": [
+    {
+      "name": "Chest and shoulders",
+      "exercises": [
+        { "id": "floor-press", "swaps": ["push-up"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "standing-dumbbell-overhead-press", "swaps": ["arnold-press"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [6, 20], "rest": 75 }] },
+        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 3, "reps": [12, 20], "rest": 60 }] },
+        { "id": "single-arm-tricep-extension", "swaps": ["dumbbell-tricep-kickback"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Back and biceps",
+      "exercises": [
+        { "id": "dumbbell-row-bilateral", "swaps": ["dumbbell-row-unilateral"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-row-unilateral", "sets": [{ "count": 3, "reps": [10, 12], "rest": 75 }] },
+        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "dumbbell-shrug", "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dumbbell-curl", "swaps": ["zottman-curl"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] },
+        { "id": "dumbbell-hammer-curl", "swaps": ["cross-body-hammer-curl"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Legs and core",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [10, 15], "rest": 90 }] },
+        { "id": "dumbbell-stiff-leg-deadlift", "swaps": ["kickstand-dumbbell-romanian-deadlift"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-reverse-lunge", "swaps": ["dumbbell-goblet-split-squat"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "single-leg-glute-bridge", "swaps": ["glute-bridge"], "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] },
+        { "id": "dumbbell-russian-twist", "swaps": ["bodyweight-russian-twist"], "sets": [{ "count": 3, "reps": [10, 20], "rest": 45 }] },
+        { "id": "hollow-body-hold", "swaps": ["front-plank-on-elbows"], "sets": [{ "count": 3, "seconds": 20, "rest": 45 }] }
+      ]
+    }
+  ]
+}

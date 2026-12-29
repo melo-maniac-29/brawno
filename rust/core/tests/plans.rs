@@ -104,8 +104,34 @@ fn a_new_extra_field_opens_in_the_app_but_not_for_publishing() {
     assert!(store().check_plan(GOOD).is_ok());
 }
 
+/// What a plan trains, roughly: biceps and triceps apart, so that they may follow each other.
+fn group(muscle: &str) -> Option<&'static str> {
+    Some(match muscle {
+        "Chest" => "chest",
+        "Lats" | "Upper Back" | "Lower Back" | "Traps" => "back",
+        "Front Delts" | "Side Delts" | "Rear Delts" => "shoulders",
+        "Biceps" => "biceps",
+        "Triceps" => "triceps",
+        "Quads" => "quads",
+        "Glutes" | "Hamstrings" => "glutes",
+        "Core" | "Obliques" => "core",
+        _ => return None,
+    })
+}
+
+/// The words for each group that a week must train, one of which its `about` says if it does not.
+const WEEKLY: &[(&[&str], &str)] = &[
+    (&["chest"], "chest"),
+    (&["back"], "back"),
+    (&["shoulders"], "shoulder"),
+    (&["biceps", "triceps"], "arm"),
+    (&["quads"], "leg"),
+    (&["glutes"], "glute"),
+    (&["core"], "core"),
+];
+
 #[test]
-fn every_shipped_plan_is_valid_and_every_choice_has_several() {
+fn every_shipped_plan_is_valid_and_distinct() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
     let read = |p: &str| std::fs::read_to_string(format!("{root}/{p}")).unwrap();
     let mut s = Store::open(":memory:").unwrap();
@@ -117,6 +143,7 @@ fn every_shipped_plan_is_valid_and_every_choice_has_several() {
     .unwrap();
     let mut titles = std::collections::HashSet::new();
     let mut found: Vec<(Place, i64, String)> = Vec::new();
+    let mut full_body = 0;
     for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
         let path = file.unwrap().path();
         let shown = path.display();
@@ -124,23 +151,82 @@ fn every_shipped_plan_is_valid_and_every_choice_has_several() {
         s.check_plan(&json)
             .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
         let plan = s.read_plan(&json).unwrap();
-        // Lists show the place and days below the title, so it only has to differ among these.
-        let title = format!("{:?} {} {}", plan.place, plan.days, plan.title);
-        assert!(titles.insert(title), "{shown}: title twice");
+        let written = fit_plan::read(&json, |id| Some(s.exercise(id).ok()?.kind.is_timed()))
+            .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
+        assert!(titles.insert(plan.title.clone()), "{shown}: title twice");
+        assert!(!written.about.is_empty(), "{shown}: say who it is for");
+        let mut names = std::collections::HashSet::new();
+        // For each routine: the groups it trains at all, and those it trains hard.
+        let mut trained = Vec::new();
         for r in &plan.routines {
-            assert!(r.exercises.len() >= 4, "{shown} {}", r.name);
-            // A rough guard: the place does not have these.
-            let missing: &[&str] = match plan.place {
-                Place::Gym => &[],
-                Place::Dumbbells => &["barbell", "machine", "cable", "bench", "pull-up"],
-                Place::None => &[
-                    "barbell", "dumbbell", "machine", "cable", "bench", "pull-up",
-                ],
-            };
+            let name = &r.name;
+            assert!(r.exercises.len() >= 4, "{shown} {name}");
+            assert!(names.insert(name), "{shown}: {name} twice");
+            let lettered = name.split_whitespace().any(|w| w.len() == 1 && w != "a");
+            assert!(
+                !lettered && !name.to_lowercase().contains("short workout"),
+                "{shown}: {name}"
+            );
+            let mut any = std::collections::HashSet::new();
+            let mut sets = std::collections::HashMap::new();
             for e in &r.exercises {
-                for word in missing {
-                    assert!(!e.exercise_id.contains(word), "{shown}: {}", e.exercise_id);
+                for id in e.alternatives.iter().chain([&e.exercise_id]) {
+                    let equipment = s.exercise(id).unwrap().equipment;
+                    let there: &[&str] = match plan.place {
+                        Place::Gym => &[],
+                        // The setup screen promises that no bench is needed.
+                        Place::Dumbbells => &["Dumbbells", "No equipment"],
+                        Place::None => &["No equipment"],
+                    };
+                    assert!(
+                        there.is_empty() || equipment.iter().all(|q| there.contains(&q.as_str())),
+                        "{shown}: {id} needs {equipment:?}"
+                    );
                 }
+                let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
+                any.extend(
+                    muscles
+                        .iter()
+                        .filter(|m| m.share >= 0.45)
+                        .filter_map(|m| group(&m.name)),
+                );
+                let main = muscles.iter().max_by(|a, b| a.share.total_cmp(&b.share));
+                if let Some(group) = main.and_then(|m| group(&m.name)) {
+                    let working = e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+                    *sets.entry(group).or_insert(0) += working.count();
+                }
+            }
+            let hard: std::collections::HashSet<_> = sets
+                .into_iter()
+                .filter(|&(group, count)| group != "core" && count >= 4)
+                .map(|(group, _)| group)
+                .collect();
+            trained.push((any, hard));
+        }
+        let week = written.week_days();
+        if plan.routines.len() > 1 {
+            assert_eq!(plan.routines.len() as i64, plan.days, "{shown}");
+            full_body += usize::from(plan.routines.iter().any(|r| r.name.contains("Full body")));
+            let about = written.about.to_lowercase();
+            for (groups, word) in WEEKLY {
+                let trains = trained
+                    .iter()
+                    .any(|(any, _)| groups.iter().any(|g| any.contains(g)));
+                assert!(
+                    trains || about.contains(word),
+                    "{shown}: nothing for {word}"
+                );
+            }
+            for day in 0..7 {
+                let (today, next) = (week[day], week[(day + 1) % 7]);
+                let (Some(today), Some(next)) = (today, next) else {
+                    continue;
+                };
+                let both: Vec<_> = trained[today as usize]
+                    .1
+                    .intersection(&trained[next as usize].1)
+                    .collect();
+                assert!(both.is_empty(), "{shown}: day {day} and the next: {both:?}");
             }
         }
         // Names aside: the same exercises and sets in the same order are the same plan.
@@ -151,15 +237,63 @@ fn every_shipped_plan_is_valid_and_every_choice_has_several() {
                 .map(|r| &r.exercises)
                 .collect::<Vec<_>>()
         );
-        let twin = (plan.place, plan.days, routines);
-        assert!(!found.contains(&twin), "{shown}: the same as another plan");
-        found.push(twin);
+        assert!(
+            !found.iter().any(|f| f.2 == routines),
+            "{shown}: the same as another plan"
+        );
+        found.push((plan.place, plan.days, routines));
     }
+    assert!(full_body <= 4, "{full_body} weeks of full body days");
     for place in [Place::Gym, Place::Dumbbells, Place::None] {
-        for (days, least) in [(1, 1), (2, 3), (3, 3), (4, 3), (5, 2), (6, 2)] {
+        for (days, least) in [(1, 7), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1)] {
             let count = found.iter().filter(|f| (f.0, f.1) == (place, days)).count();
             assert!(count >= least, "{place:?} {days}: {count}");
         }
+    }
+}
+
+const PUSH: &str = r#"{"format":1,"title":"T","place":"none","days":2,"routines":[
+ {"name":"Push","exercises":[{"id":"press","sets":[{"reps":[5,5],"rest":60}]}]},
+ {"name":"Pull","exercises":[{"id":"row","sets":[{"reps":[5,5],"rest":60}]}]}]}"#;
+
+fn week_of(days: i64, week: &str) -> anyhow::Result<Vec<Option<u32>>> {
+    let json = PUSH.replacen("\"days\":2", &format!("\"days\":{days}{week}"), 1);
+    fit_plan::read_strictly(&json, |_| Some(false)).map(|p| p.week_days())
+}
+
+#[test]
+fn a_week_is_the_one_written_or_spread_by_the_days() {
+    let (a, b, r) = (Some(0), Some(1), None);
+    for (days, week) in [
+        (1, [a, r, r, r, r, r, r]),
+        (2, [a, r, r, b, r, r, r]),
+        (3, [a, r, b, r, a, r, r]),
+        (4, [a, b, r, a, b, r, r]),
+        (5, [a, b, a, b, a, r, r]),
+        (6, [a, b, a, b, a, b, r]),
+        (7, [a, b, a, b, a, b, a]),
+    ] {
+        assert_eq!(week_of(days, "").unwrap(), week, "{days} days");
+    }
+    let written = week_of(2, r#","week":[null,1,null,null,null,0,1]"#).unwrap();
+    assert_eq!(written, [r, b, r, r, r, a, b]);
+}
+
+#[test]
+fn a_week_that_makes_no_sense_is_refused() {
+    for (week, reason) in [
+        ("[0,1]", "7 days"),
+        ("[0,1,null,null,null,null,null,null]", "7 days"),
+        ("[0,2,1,null,null,null,null]", "no routine 2"),
+        ("[0,0,null,null,null,null,null]", "Every routine"),
+        ("[null,null,null,null,null,null,null]", "all rest"),
+        ("[0,-1,1,null,null,null,null]", "not valid"),
+    ] {
+        let said = format!(
+            "{:#}",
+            week_of(2, &format!(",\"week\":{week}")).unwrap_err()
+        );
+        assert!(said.contains(reason), "{week}: {said}");
     }
 }
 

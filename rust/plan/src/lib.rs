@@ -50,10 +50,37 @@ pub struct Plan {
     pub author: String,
     pub place: Place,
     pub days: i64,
+    /// Monday to Sunday: which routine each day has, or rest. See [`Plan::week_days`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week: Option<Vec<Option<u32>>>,
     /// Exercises the author made, which other phones do not have.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exercises: Vec<OwnExercise>,
     pub routines: Vec<Routine>,
+}
+
+impl Plan {
+    /// Seven entries, Monday first: the index of that day's routine, or None for rest. Without a
+    /// `week` in the file, `days` spreads the routines over it, taking them in turn.
+    pub fn week_days(&self) -> Vec<Option<u32>> {
+        if let Some(week) = &self.week {
+            return week.clone();
+        }
+        let days: &[usize] = match self.days {
+            1 => &[0],
+            2 => &[0, 3],
+            3 => &[0, 2, 4],
+            4 => &[0, 1, 3, 4],
+            5 => &[0, 1, 2, 3, 4],
+            6 => &[0, 1, 2, 3, 4, 5],
+            _ => &[0, 1, 2, 3, 4, 5, 6],
+        };
+        let mut week = vec![None; 7];
+        for (turn, &day) in days.iter().enumerate() {
+            week[day] = (turn % self.routines.len().max(1)).try_into().ok();
+        }
+        week
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -224,6 +251,24 @@ fn check(plan: &mut Plan, is_timed: impl Fn(&str) -> Option<bool>) -> Result<()>
             check_exercise(exercise, known).with_context(|| format!("{name}, {id}"))?;
         }
     }
+    if let Some(week) = &plan.week {
+        check_week(week, plan.routines.len())?;
+    }
+    Ok(())
+}
+
+fn check_week(week: &[Option<u32>], routines: usize) -> Result<()> {
+    ensure!(week.len() == 7, "A week has 7 days");
+    let mut used = vec![false; routines];
+    for &index in week.iter().flatten() {
+        let routine = used.get_mut(index as usize);
+        *routine.with_context(|| format!("The week has no routine {index}"))? = true;
+    }
+    ensure!(week.iter().any(Option::is_some), "The week is all rest");
+    ensure!(
+        used.iter().all(|&u| u),
+        "Every routine needs a day in the week"
+    );
     Ok(())
 }
 

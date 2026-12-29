@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Glute session, 45 min",
+  "about": "For anyone who wants to work the glutes hard.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Glutes",
+      "exercises": [
+        { "id": "machine-hip-thrust", "swaps": ["barbell-hip-thrust"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 120 }] },
+        { "id": "dumbbell-bulgarian-split-squat", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "cable-pull-through", "swaps": ["back-extension"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 75 }] },
+        { "id": "cable-kickback", "swaps": ["glute-kickback-machine"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] },
+        { "id": "machine-hip-abduction", "swaps": ["cable-hip-abduction"], "sets": [{ "count": 3, "reps": [12, 20], "rest": 60 }] }
+      ]
+    }
+  ]
+}

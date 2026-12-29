@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "title": "Five home days, one job each",
+  "about": "For people who like to train most weekdays with dumbbells.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 5,
+  "routines": [
+    {
+      "name": "Chest and triceps",
+      "exercises": [
+        { "id": "floor-press", "swaps": ["push-up"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [6, 20], "rest": 75 }] },
+        { "id": "wide-push-up", "swaps": ["push-up"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 75 }] },
+        { "id": "dumbbell-close-grip-push-up", "swaps": ["diamond-push-ups"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 75 }] },
+        { "id": "single-arm-tricep-extension", "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Quads",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [8, 15], "rest": 90 }] },
+        { "id": "dumbbell-goblet-split-squat", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-alternating-forward-lunge", "swaps": ["forward-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-squat", "swaps": ["bodyweight-squat"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 75 }] },
+        { "id": "dumbbell-tibialis-raise", "sets": [{ "count": 2, "reps": [12, 20], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Back and biceps",
+      "exercises": [
+        { "id": "dumbbell-row-bilateral", "sets": [{ "count": 3, "reps": [10, 12], "rest": 90 }] },
+        { "id": "dumbbell-row-unilateral", "sets": [{ "count": 4, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "dumbbell-curl", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "alternating-hammer-curl", "swaps": ["dumbbell-hammer-curl"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Glutes and hamstrings",
+      "exercises": [
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [10, 20], "rest": 60 }] },
+        { "id": "dumbbell-goblet-alternating-curtsy-lunge", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-cross-body-romanian-deadlift", "swaps": ["single-leg-dumbbell-romanian-deadlift"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "fire-hydrants", "sets": [{ "count": 2, "reps": [12, 20], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Shoulders and core",
+      "exercises": [
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "swaps": ["arnold-press", "standing-dumbbell-overhead-press"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 4, "reps": [12, 20], "rest": 60 }] },
+        { "id": "dumbbell-upright-row", "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dumbbell-russian-twist", "sets": [{ "count": 3, "reps": [10, 20], "rest": 45 }] },
+        { "id": "hollow-body-hold", "sets": [{ "count": 3, "seconds": 20, "rest": 45 }] },
+        { "id": "dumbbell-side-plank", "sets": [{ "count": 2, "seconds": 20, "rest": 45 }] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Stretch and loosen, 20 min",
+  "about": "For stiff days, rest days and mornings, at an easy pace.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Hips, back and shoulders",
+      "exercises": [
+        { "id": "glute-bridge", "sets": [{ "count": 1, "reps": [8, 12], "rest": 15 }] },
+        { "id": "bird-dog", "sets": [{ "count": 1, "reps": [6, 10], "rest": 15 }] },
+        { "id": "cat-camel", "sets": [{ "count": 1, "reps": [8, 10], "rest": 15 }] },
+        { "id": "worlds-greatest-stretch", "sets": [{ "count": 1, "seconds": 60, "rest": 15 }] },
+        { "id": "quadruped-thoracic-rotation", "sets": [{ "count": 1, "reps": [6, 10], "rest": 15 }] }
+      ]
+    }
+  ]
+}

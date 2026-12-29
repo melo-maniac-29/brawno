@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Dumbbell leg day, 45 min",
+  "about": "For legs that have had enough of sitting.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Legs",
+      "exercises": [
+        { "id": "dumbbell-squat", "swaps": ["dumbbell-goblet-squat"], "sets": [{ "count": 4, "reps": [10, 15], "rest": 90 }] },
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-walking-lunges", "sets": [{ "count": 3, "reps": [10, 16], "rest": 90 }] },
+        { "id": "dumbbell-lateral-lunge", "swaps": ["bodyweight-alternating-lateral-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "single-leg-glute-bridge", "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] }
+      ]
+    }
+  ]
+}
