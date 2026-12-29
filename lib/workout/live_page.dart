@@ -112,7 +112,10 @@ class _LivePageState extends State<LivePage> {
         WidgetsBinding.instance.addPostFrameCallback(reveal);
         return;
       }
-      if (whole && _showWhole(target)) return;
+      if (whole) {
+        if (!_showWhole(target)) _showAround(target);
+        return;
+      }
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
@@ -135,6 +138,21 @@ class _LivePageState extends State<LivePage> {
     if (position.pixels > top || position.pixels < bottom) Scrollable.ensureVisible(exercise);
     return true;
   }
+
+  /// For an exercise too tall for the screen: [row] goes to the middle, so what comes
+  /// next shows, unless it can be seen with room around it already.
+  void _showAround(BuildContext row) {
+    final box = row.findRenderObject()! as RenderBox;
+    final viewport = RenderAbstractViewport.of(box);
+    final top = viewport.getOffsetToReveal(box, 0).offset, bottom = viewport.getOffsetToReveal(box, 1).offset;
+    final room = box.size.height, at = _scroll.position.pixels;
+    if (at >= bottom + room && at <= top - room) return;
+    Scrollable.ensureVisible(row, alignment: 0.5);
+  }
+
+  /// Whether a set was just ticked about [at]. The list may have moved something
+  /// else under the finger since, which a second tap does not mean to press.
+  bool _justTicked(Offset at) => _ticks.any((tick) => tick.at != null && (at - tick.at!).distance < 40);
 
   /// Opens how to do [row], closing any other, or closes it. [picture] stays
   /// where it is on the screen, then the page moves only if the demo is cut off.
@@ -166,10 +184,9 @@ class _LivePageState extends State<LivePage> {
   /// [at] is where the finger was, or null for a screen reader or a keyboard.
   Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
-    // The second tap of a double tap. The same tick then does the opposite, even if its row
-    // moves, and the list may bring another set's tick under the finger.
-    bool again(_Tick tick) => tick.set == set.id || (at != null && tick.at != null && (at - tick.at!).distance < 40);
-    if (_ticks.any(again)) return;
+    // The second tap of a double tap: the same tick would now do the opposite, even if its row
+    // moved. A finger is already stopped by [_justTicked]; a key or a screen reader is not.
+    if (_ticks.any((tick) => tick.set == set.id)) return;
     final tick = _Tick(set.id, at);
     _ticks.add(tick);
     final changed = set.doneAtMs == null ? await completeSet(context, row, index) : await _model.undo(set.id);
@@ -221,30 +238,33 @@ class _LivePageState extends State<LivePage> {
               children: [
                 _Header(workout, _model.elapsed, SlantButton('Finish', _finish)),
                 Expanded(
-                  child: ListView.builder(
-                    controller: _scroll,
-                    itemCount: workout.exercises.length + 1,
-                    itemBuilder: (context, i) {
-                      if (i == workout.exercises.length) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          child: SlantButton('Add exercise', _addExercises, icon: Icons.add, wide: true),
+                  child: _TapGuard(
+                    blocks: _justTicked,
+                    child: ListView.builder(
+                      controller: _scroll,
+                      itemCount: workout.exercises.length + 1,
+                      itemBuilder: (context, i) {
+                        if (i == workout.exercises.length) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            child: SlantButton('Add exercise', _addExercises, icon: Icons.add, wide: true),
+                          );
+                        }
+                        final e = workout.exercises[i];
+                        final open = _demo == (e.id, e.exercise.id);
+                        return LiveExercise(
+                          e,
+                          currentKey: e.id == shown?.id ? _currentKey : null,
+                          toggle: _toggle,
+                          open: open,
+                          mistake: open ? _mistake : null,
+                          demoKey: open ? _demoKey : null,
+                          onDemo: (picture) => _showDemo(e, picture),
+                          onMistake: (mistake) => setState(() => _mistake = mistake),
+                          onLeave: _closeDemo,
                         );
-                      }
-                      final e = workout.exercises[i];
-                      final open = _demo == (e.id, e.exercise.id);
-                      return LiveExercise(
-                        e,
-                        currentKey: e.id == shown?.id ? _currentKey : null,
-                        toggle: _toggle,
-                        open: open,
-                        mistake: open ? _mistake : null,
-                        demoKey: open ? _demoKey : null,
-                        onDemo: (picture) => _showDemo(e, picture),
-                        onMistake: (mistake) => setState(() => _mistake = mistake),
-                        onLeave: _closeDemo,
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
                 // With very large text the dock may scroll rather than push the page off the screen.
@@ -338,6 +358,33 @@ class _LivePageState extends State<LivePage> {
       _ => ('empty', const SizedBox.shrink()),
     };
     return Settle(key: ValueKey(key), child: dock);
+  }
+}
+
+/// Swallows a finger where [blocks] says so. A screen reader acts on the
+/// controls themselves, so nothing is in its way.
+class _TapGuard extends SingleChildRenderObjectWidget {
+  const _TapGuard({required this.blocks, required super.child});
+  final bool Function(Offset global) blocks;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTapGuard(blocks);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTapGuard renderObject) => renderObject.blocks = blocks;
+}
+
+class _RenderTapGuard extends RenderProxyBox {
+  _RenderTapGuard(this.blocks);
+  bool Function(Offset global) blocks;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !blocks(localToGlobal(position))) {
+      return super.hitTest(result, position: position);
+    }
+    result.add(BoxHitTestEntry(this, position));
+    return true;
   }
 }
 

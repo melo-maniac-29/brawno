@@ -254,6 +254,92 @@ void main() {
     expect(live.done, 1);
   });
 
+  testWidgets('just after a tick, a control that moved under the finger is not pressed', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 22500, reps: 10)]),
+        item(pulldown, List.filled(8, planned(grams: 45000, reps: 12))),
+      ]),
+    );
+    final at = tester.getCenter(_tick());
+    await tester.tapAt(at);
+    await tester.answerQuickly(1);
+
+    /// Scrolls until [finder] is level with the finger.
+    Future<void> level(Finder finder) async {
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      list.jumpTo(list.pixels + tester.getCenter(finder).dy - at.dy);
+      await tester.pump();
+    }
+
+    final more = find.byTooltip('More, Lat pulldown');
+    final reps = find.bySemanticsLabel('Lat pulldown, set 1, 12 reps, type a number');
+    await level(more);
+    expect((tester.getCenter(more) - at).distance, lessThan(40));
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(BottomSheet), findsNothing);
+    // The edge of a number beside the ticks is as close.
+    await level(reps);
+    await tester.tapAt(Offset(tester.getRect(reps).right - 2, at.dy));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(NumberPad), findsNothing);
+    // Well away from the finger, everything works at once.
+    await tester.tap(find.bySemanticsLabel('Lat pulldown, set 1, 45 kg, type a number'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(NumberPad), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+
+    // A screen reader taps nowhere, so nothing is in its way.
+    await tester.runAsync(() => live.undo(live.benchSets.single.id));
+    await tester.answer();
+    await tester.ready();
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
+    await tester.tapAt(at);
+    await tester.answerQuickly(1);
+    await level(more);
+    tester.semantics.tap(find.semantics.byPredicate((node) => node.tooltip == 'More, Lat pulldown'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.answer();
+
+    // And a moment later the same tap works.
+    await tester.pump(const Duration(seconds: 1));
+    await level(more);
+    await tester.tapAt(at);
+    await tester.answer();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('an exercise too tall for the screen opens with its current set in the middle', (tester) async {
+    Finder current() => find.byWidgetPredicate((w) => w is SetTick && w.current && !w.done);
+    for (final (set, moves) in [(1, false), (8, true)]) {
+      await tester.runAsync(() async {
+        if (live.workout != null) await live.discard();
+        await live.start(await saveRoutine([item(bench, List.filled(16, planned(grams: 22500, reps: 10)))]));
+        await live.select(live.benchSets[set].id);
+        live = newModel();
+        await live.load();
+      });
+      await tester.pumpWidget(const SizedBox());
+      await tester.show(const LivePage());
+      await tester.pumpAndSettle();
+      final list = tester.getRect(find.byType(ListView));
+      final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      if (moves) {
+        expect(tester.getCenter(current()).dy, closeTo(list.center.dy, 40));
+      } else {
+        expect(position.pixels, 0, reason: 'set ${set + 1} could be seen already');
+      }
+    }
+  });
+
   testWidgets('quick ticks on different rows and ticks by screen reader all count', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.open();

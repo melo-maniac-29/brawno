@@ -122,8 +122,15 @@ private class PlayerPlatformView(context: Context, private val channel: MethodCh
                 listOf(FloatArray(3) { minOf(low[it], box[it]) }, FloatArray(3) { maxOf(high[it], box[it + 3]) }),
             )
         } catch (error: ReflectiveOperationException) {
-            Log.w("PlayerView", "Cannot move the camera", error)
+            keptItsFraming(error)
+        } catch (error: RuntimeException) {
+            // A field of another type than today's. This is the drawing thread: throwing ends the app.
+            keptItsFraming(error)
         }
+    }
+
+    private fun keptItsFraming(error: Exception) {
+        Log.w("PlayerView", "Cannot move the camera", error)
     }
 
     private fun showMistake() {
