@@ -216,6 +216,65 @@ impl Store {
         Ok(workout)
     }
 
+    /// A new workout with the exercises, sets, set types and rests of a finished one, filled in from
+    /// last time. It counts as the same routine, but cannot change it: there is no plan to differ from.
+    pub fn repeat_workout(&mut self, workout_id: i64, now_ms: i64) -> Result<Workout> {
+        let tx = self.db.transaction()?;
+        ensure!(
+            State::active_id(&tx)?.is_none(),
+            "A workout is already running"
+        );
+        let old = State::load(&tx, workout_id)?;
+        ensure!(old.ended_ms.is_some(), "That workout is not finished");
+        let mut state = State::new(old.name, now_ms);
+        state.routine_id = old.routine_id;
+        for done in old.rows {
+            let last = history::last_time(&tx, &done.exercise_id)?;
+            let before = sets_before(&state, state.rows.len(), &done.exercise_id);
+            let sets = done
+                .sets
+                .into_iter()
+                .enumerate()
+                .map(|(i, set)| SetRow {
+                    id: state.new_id(),
+                    set_type: set.set_type,
+                    values: prefill(
+                        last.get(before + i).cloned().unwrap_or_default(),
+                        Some(&set.values),
+                    ),
+                    rest_s: set.rest_s,
+                    done_at_ms: None,
+                    plan_set: None,
+                })
+                .collect();
+            let row = ExerciseRow {
+                id: state.new_id(),
+                slot: state.rows.len() as i64,
+                planned_exercise_id: done.exercise_id.clone(),
+                exercise_id: done.exercise_id,
+                plan_index: None,
+                notes: done.notes,
+                alternatives: done.alternatives,
+                sets,
+            };
+            state.rows.push(row);
+        }
+        state.current_set = next_undone(&state, 0);
+        state.save(&tx)?;
+        settings::set_welcomed(&tx)?;
+        let workout = state.view(&tx)?;
+        tx.commit()?;
+        Ok(workout)
+    }
+
+    /// The routine the running workout came from, if any.
+    pub fn active_routine(&self) -> Result<Option<i64>> {
+        match State::active_id(&self.db)? {
+            Some(id) => Ok(State::load(&self.db, id)?.routine_id),
+            None => Ok(None),
+        }
+    }
+
     pub fn active_workout(&self) -> Result<Option<Workout>> {
         match State::active_id(&self.db)? {
             Some(id) => Ok(Some(State::load(&self.db, id)?.view(&self.db)?)),
