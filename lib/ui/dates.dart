@@ -97,6 +97,9 @@ String minutesText(Duration time) {
   return minutes % 60 == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h ${minutes % 60} min';
 }
 
+/// How long a workout took, from and to in epoch milliseconds.
+String timeBetween(int fromMs, int toMs) => minutesText(Duration(milliseconds: toMs - fromMs));
+
 /// How many workouts [month] has, and whether none of its weeks went without one.
 /// [workoutDays] has one entry per workout and may reach into the neighbouring
 /// months, so that the weeks at both edges are complete.

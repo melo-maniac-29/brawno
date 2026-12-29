@@ -220,4 +220,19 @@ void main() {
     }
     handle.dispose();
   });
+
+  testWidgets('a part of a minute is counted the same way before and after saving', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(await upper());
+      await live.complete(live.benchSets.first.id);
+      await live.skipRest();
+    });
+    clock += 90000;
+    await tester.show(const LivePage());
+    await tester.pump(Settle.time);
+    await tester.hit(find.text('Finish'));
+    expect(find.bySemanticsLabel('1 set in 1 min.'), findsOneWidget);
+    await tester.hit(find.text('Save workout'));
+    expect(find.text('1 min'), findsOneWidget);
+  });
 }

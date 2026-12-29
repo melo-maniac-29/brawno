@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/main.dart';
@@ -20,12 +21,17 @@ import 'package:fit_app/ui/page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:fit_app/plans/choose_page.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/week/week_strip.dart';
+
 import 'live_support.dart';
 import 'support.dart';
 
 const _channel = MethodChannel('files');
 
-const _friends = '''{"format":1,"title":"From Ana","author":"Ana","about":"Short and hard.","place":"none","days":2,
+const _friends = '''{"format":1,"title":"From Ana","author":"Ana","about":"Short and hard.","place":"none","days":1,
  "routines":[{"name":"Floor","exercises":[{"id":"push-up","sets":[{"count":3,"reps":[5,10],"rest":60}]}]}]}''';
 
 const _friendsWeek = '''{"format":1,"title":"Ana twice","author":"Ana","place":"none","days":2,
@@ -188,13 +194,13 @@ class _Some implements Plans {
   @override
   Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
     asked.add((filter.days, after));
+    final shown = filter.near == null ? filter.days : nearestDays(days, filter.near!);
     return (
       plans: [
         for (final d in days)
-          if (d == filter.days) _fake('$d', '$d', place: filter.place!, days: d),
+          if (d == shown) _fake('$d', '$d', place: filter.place!, days: d),
       ],
-      // More pages, which a short list of choices does not need.
-      next: 'more',
+      next: null,
     );
   }
 }
@@ -240,6 +246,7 @@ void main() {
   });
 
   test('with no plan for the days asked, the nearest days are offered, fewer first', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
     for (final (have, wanted, shown) in [
       ([3, 4], 4, 4),
       ([2, 4], 3, 2),
@@ -247,13 +254,9 @@ void main() {
       ([2], 6, 2),
       ([6], 1, 6),
     ]) {
-      final source = _Some(have);
-      final found = await plansFor(source, core.Place.gym, wanted);
-      expect(source.asked.toSet().length, source.asked.length, reason: 'one page for each number of days');
-      expect(source.asked.every((a) => a.$2 == null), isTrue);
-      expect((found.days, found.plans.single.days), (shown, shown), reason: '$have, $wanted');
+      expect(nearestDays(have, wanted), shown, reason: '$have, $wanted');
     }
-    expect((await plansFor(_Some([]), core.Place.none, 3)).plans, isEmpty);
+    expect(nearestDays([], 3), isNull);
   });
 
   test('a file name is readable and safe', () {
@@ -723,4 +726,65 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('the weeks to choose from take one request, and say they are loading', (tester) async {
+    final source = _Some([2]);
+    plans = source;
+    addTearDown(() => plans = ShippedPlans());
+    await tester.show(const Scaffold(body: SizedBox()));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: ChoosePage(place: core.Place.gym, days: 6, onOwn: () {}),
+      ),
+    );
+    expect(find.text('Loading…'), findsOneWidget);
+    await tester.answer();
+    expect(source.asked, [(null, null)]);
+    expect(find.text('There is no week with 6 days here yet. These have 2 days.'), findsOneWidget);
+  });
+
+  testWidgets('a week that repeats one routine is a week, not a one-day workout', (tester) async {
+    final document = File('docs/plan-format.md').readAsStringSync();
+    final first = document.split('```json\n')[1].split('```')[0];
+    final plan = await tester.ask(() => store.readPlan(json: first));
+    expect(plan.routines, hasLength(1));
+    expect(isOneDay(plan), isFalse);
+    await tester.show(PlanPage(plan));
+    await tester.answer();
+    expect(find.text('Use this week'), findsOneWidget);
+    expect(find.text('Start now'), findsNothing);
+  });
+
+  testWidgets('a day is kept by Put on a day, and shows on Today without a week', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.hit(find.text('One day'));
+    await tester.until(find.text('Chest day, 45 min'));
+    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Start now'));
+    await tester.hit(find.text('Put on a day'));
+    await tester.hit(find.text('Saturday'));
+    await tester.until(find.byType(TodayPage));
+    final days = await tester.ask(() => viewWeek(today()));
+    final changed = days.where((d) => d.changed).single;
+    expect((changed.day, changed.routineId != null), (5, true));
+    expect(find.byType(WeekStrip), findsOneWidget);
+  });
+
+  testWidgets('the replace sheet can keep a week for later, and warns of changed dates', (tester) async {
+    await tester.openApp();
+    await tester.ask(() => store.setDate(date: dateText(today()), routineId: null));
+    await tester.toPlans();
+    await tester.until(find.byType(PlanRow));
+    await tester.hit(find.byType(PlanRow).first);
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    expect(find.textContaining('changes to single days'), findsOneWidget);
+    await tester.hit(find.text('Save for later'));
+    expect(find.text('Saved. It is under My weeks.'), findsOneWidget);
+    final weeks = await tester.ask(store.weeks);
+    expect((weeks.length, weeks.single.active), (1, false));
+    expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
+  });
 }

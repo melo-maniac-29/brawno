@@ -8,15 +8,26 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter/services.dart';
 
 /// Which plans are wanted: whole weeks or, with [oneDay], single workouts. Null means any.
-/// [muscle] is one of [muscleGroups], and [minutes] the longest it may take.
-typedef PlanFilter = ({bool oneDay, Place? place, int? days, String? muscle, int? minutes});
+/// [muscle] is one of [muscleGroups], and [minutes] the longest it may take. [near] asks for the
+/// plans whose days a week are nearest to it, as [nearestDays] says.
+typedef PlanFilter = ({bool oneDay, Place? place, int? days, int? near, String? muscle, int? minutes});
 
 /// Whole weeks, or one-day workouts, for [place].
-PlanFilter planFilter({bool oneDay = false, Place? place, int? days, String? muscle, int? minutes}) =>
-    (oneDay: oneDay, place: place, days: days, muscle: muscle, minutes: minutes);
+PlanFilter planFilter({bool oneDay = false, Place? place, int? days, int? near, String? muscle, int? minutes}) =>
+    (oneDay: oneDay, place: place, days: days, near: near, muscle: muscle, minutes: minutes);
 
-/// A plan with one routine is a one-day workout; all others are a whole week.
-bool isOneDay(Plan plan) => plan.routines.length == 1;
+/// The number of days in [there] nearest to [wanted], fewer before more. Null when there are none.
+int? nearestDays(Iterable<int> there, int wanted) {
+  for (var away = 0; away < 7; away++) {
+    for (final near in [wanted - away, wanted + away]) {
+      if (there.contains(near)) return near;
+    }
+  }
+  return null;
+}
+
+/// A plan of one routine on at most one day is a one-day workout; all others are a whole week.
+bool isOneDay(Plan plan) => plan.routines.length == 1 && plan.week.nonNulls.length <= 1;
 
 /// What a list shows of a plan. The plan itself comes with [open].
 class PlanCard {
@@ -85,6 +96,10 @@ class ShippedPlans implements Plans {
             (filter.minutes == null || p.minutes <= filter.minutes!))
           p,
     ];
+    if (filter.near case final wanted?) {
+      final days = nearestDays(found.map((p) => p.days), wanted);
+      found.removeWhere((p) => p.days != days);
+    }
     // Here the cursor is the last plan of the page before.
     final from = after == null ? 0 : found.indexWhere((p) => p.id == after) + 1;
     final page = found.skip(from).take(limit).toList();
@@ -134,7 +149,7 @@ class ShippedPlans implements Plans {
       week: [for (final slot in plan.week) slot != null],
       days: plan.days,
       oneDay: isOneDay(plan),
-      minutes: planMinutes(plan.routines),
+      minutes: planMinutes(plan.routines, exercises),
       muscles: routineMuscles(plan.routines[first], exercises),
       // A quarter of the exercises or more.
       groups: {
@@ -148,19 +163,6 @@ class ShippedPlans implements Plans {
 }
 
 /// The length of one session, on average. To 5 minutes.
-int planMinutes(List<Routine> routines) => routines.isEmpty
+int planMinutes(List<Routine> routines, Map<String, Exercise> exercises) => routines.isEmpty
     ? 0
-    : (routines.fold(0, (total, r) => total + routineMinutes(r)) / routines.length / 5).round() * 5;
-
-/// The whole weeks for [place] and [days] a week. When there are none, those for the nearest number
-/// of days, fewer before more. The answer says which number that is.
-Future<({List<PlanCard> plans, int days})> plansFor(Plans source, Place place, int days) async {
-  for (var away = 0; away < 7; away++) {
-    for (final near in {days - away, days + away}) {
-      if (near < 1 || near > 7) continue;
-      final found = (await source.find(planFilter(place: place, days: near))).plans;
-      if (found.isNotEmpty) return (plans: found, days: near);
-    }
-  }
-  return (plans: <PlanCard>[], days: days);
-}
+    : (routines.fold(0, (total, r) => total + routineMinutes(r, exercises)) / routines.length / 5).round() * 5;

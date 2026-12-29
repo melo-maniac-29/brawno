@@ -1,6 +1,8 @@
 /// How exercises and routines are written.
 library;
 
+import 'dart:math';
+
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/format.dart';
@@ -22,13 +24,36 @@ String muscleName(String stored) => stored.isEmpty ? '' : stored[0] + stored.sub
 String muscleText(List<MuscleShare> muscles) =>
     [for (final (i, m) in muscles.indexed) i == 0 ? muscleName(m.name) : m.name.toLowerCase()].join(', ');
 
-/// A rough length: each set and its rest, plus time to set up each exercise. To 5 minutes.
-int routineMinutes(Routine routine) {
+/// Time to get ready for an exercise, by what it needs.
+int _setUpSeconds(Exercise e) {
+  int of(String equipment) => switch (equipment) {
+    'Barbell' || 'EZ bar' || 'Trap bar' || 'Rack' || 'Landmine' => 150,
+    'Machine' || 'Cable' || 'Smith machine' || 'Sled' => 120,
+    'No equipment' => 30,
+    _ => 60,
+  };
+  return e.equipment.isEmpty ? 60 : e.equipment.map(of).reduce(max);
+}
+
+/// Exercises done one arm or leg at a time, as their names in the catalogue say.
+final _oneSide = RegExp('single-arm|single-leg|unilateral|split-squat|side-plank|pistol|kickstand|suitcase');
+
+/// The work of one set: three seconds a rep, in the middle of its range, or its time.
+int _workSeconds(PlannedSet set) {
+  if (set.target.durationS case final held?) return held;
+  final reps = set.target.reps;
+  if (reps == null) return set.target.distanceM == null ? 30 : 60;
+  return ((reps + (set.repsMax ?? reps)) * 3 / 2).round();
+}
+
+/// A rough length: for each exercise its set-up, its sets on each side and their rests. To 5 minutes.
+int routineMinutes(Routine routine, Map<String, Exercise> exercises) {
   var total = 0;
-  for (final exercise in routine.exercises) {
-    total += 150;
-    for (final set in exercise.sets) {
-      total += 45 + set.restS;
+  for (final entry in routine.exercises) {
+    total += _setUpSeconds(exercises[entry.exerciseId]!);
+    final sides = _oneSide.hasMatch(entry.exerciseId) ? 2 : 1;
+    for (final set in entry.sets) {
+      total += _workSeconds(set) * sides + set.restS;
     }
   }
   return (total / 300).round().clamp(1, 1000) * 5;
@@ -45,6 +70,12 @@ String routineMuscles(Routine routine, Map<String, Exercise> exercises) => {
 String? routinePicture(Routine routine, Map<String, Exercise> exercises) =>
     routine.exercises.isEmpty ? null : pictureId(exercises[routine.exercises.first.exerciseId]!);
 
-String routineSummary(Routine routine) => routine.exercises.isEmpty
+/// [routineMuscles], unless that only says the routine's name again.
+String muscleLine(Routine routine, Map<String, Exercise> exercises) {
+  final muscles = routineMuscles(routine, exercises);
+  return muscles.toLowerCase() == routine.name.toLowerCase() ? '' : muscles;
+}
+
+String routineSummary(Routine routine, Map<String, Exercise> exercises) => routine.exercises.isEmpty
     ? 'No exercises'
-    : '${plural(routine.exercises.length, 'exercise')}, about ${routineMinutes(routine)} min';
+    : '${plural(routine.exercises.length, 'exercise')}, about ${routineMinutes(routine, exercises)} min';

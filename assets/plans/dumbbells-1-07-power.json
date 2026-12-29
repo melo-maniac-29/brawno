@@ -11,8 +11,8 @@
       "exercises": [
         { "id": "dumbbell-goblet-squat", "sets": [{ "count": 2, "reps": [10, 12], "rest": 30 }] },
         { "id": "dumbbell-thruster", "sets": [{ "count": 2, "reps": [8, 12], "rest": 45 }] },
-        { "id": "single-arm-dumbbell-snatch", "swaps": ["dumbbell-deadlift"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 45 }] },
-        { "id": "devil-press", "swaps": ["burpee"], "sets": [{ "count": 1, "reps": [5, 8], "rest": 60 }] }
+        { "id": "single-arm-dumbbell-snatch", "swaps": ["dumbbell-deadlift"], "sets": [{ "count": 4, "reps": [6, 10], "rest": 45 }] },
+        { "id": "devil-press", "swaps": ["burpee"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 60 }] }
       ]
     }
   ]

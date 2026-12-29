@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The plans that fit [filter], a page at a time, after whatever leads the list.
@@ -12,6 +13,7 @@ class PagedPlans extends StatefulWidget {
     required this.filter,
     required this.row,
     this.leading = const [],
+    this.note,
     this.empty,
     this.shrinkWrap = false,
   });
@@ -20,6 +22,9 @@ class PagedPlans extends StatefulWidget {
 
   /// Above the plans, scrolling with them.
   final List<Widget> leading;
+
+  /// Said above the plans once the first one is here.
+  final Widget? Function(PlanCard first)? note;
 
   /// Shown when no plan fits.
   final String? empty;
@@ -89,7 +94,7 @@ class _PagedPlansState extends State<PagedPlans> {
 
   @override
   Widget build(BuildContext context) {
-    final leading = widget.leading;
+    final leading = [...widget.leading, if (_plans.firstOrNull case final first?) ?widget.note?.call(first)];
     return ListView.builder(
       shrinkWrap: widget.shrinkWrap,
       itemCount: leading.length + _plans.length + 1,
@@ -116,6 +121,12 @@ class _PagedPlansState extends State<PagedPlans> {
       );
     }
     if (!_complete && !_loading) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _more() : null);
-    return _complete && _plans.isEmpty && widget.empty != null ? Say(widget.empty!) : const SizedBox(height: 24);
+    if (!_complete) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('Loading…', style: TextStyle(color: context.colors.dim)),
+      );
+    }
+    return _plans.isEmpty && widget.empty != null ? Say(widget.empty!) : const SizedBox(height: 24);
   }
 }

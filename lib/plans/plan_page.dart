@@ -67,9 +67,19 @@ class _PlanPageState extends State<PlanPage> {
         days: _plan.week,
         todayDate: dateText(today()),
       ),
+      later: _saveWeek,
       keepBelow: widget.keepBelow,
     ),
   );
+
+  /// Kept under My weeks, without taking the place of the one in use.
+  Future<void> _saveWeek() async {
+    final messenger = ScaffoldMessenger.of(context);
+    Future<void> save() => store.savePlanWeek(name: _plan.title, routines: _plan.routines, days: _plan.week);
+    if (!await attempt(context, save)) return;
+    dataChanged.value++;
+    showNote(messenger, 'Saved. It is under My weeks.');
+  }
 
   /// The one-day workout among the person's own routines.
   Future<int> _keep() => store.keepRoutine(routine: _plan.routines.single);
@@ -212,7 +222,7 @@ class _PlanPageState extends State<PlanPage> {
         child: DayRow(
           day: weekdayNames[day].substring(0, 3),
           name: routine?.name ?? 'Rest',
-          under: routine == null ? null : routineMuscles(routine, exercises),
+          under: routine == null ? null : muscleLine(routine, exercises),
           picture: routine == null ? null : routinePicture(routine, exercises),
           off: routine == null,
           compact: routine == null,

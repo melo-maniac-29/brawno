@@ -9,10 +9,11 @@
     {
       "name": "Chest and triceps",
       "exercises": [
-        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 30 }] },
-        { "id": "wide-push-up", "sets": [{ "count": 2, "reps": [6, 15], "rest": 30 }] },
-        { "id": "diamond-push-ups", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 1, "reps": [4, 10], "rest": 30 }] },
-        { "id": "push-up-plus", "sets": [{ "count": 1, "reps": [8, 15], "rest": 30 }] }
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 4, "reps": [6, 15], "rest": 30 }] },
+        { "id": "wide-push-up", "sets": [{ "count": 3, "reps": [6, 15], "rest": 30 }] },
+        { "id": "diamond-push-ups", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 2, "reps": [4, 10], "rest": 30 }] },
+        { "id": "push-up-plus", "sets": [{ "count": 3, "reps": [8, 15], "rest": 30 }] },
+        { "id": "pike-push-up", "swaps": ["push-up"], "sets": [{ "count": 3, "reps": [4, 10], "rest": 60 }] }
       ]
     }
   ]

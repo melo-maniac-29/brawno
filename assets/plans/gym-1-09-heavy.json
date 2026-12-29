@@ -12,7 +12,8 @@
         { "id": "barbell-squat", "swaps": ["front-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [3, 3], "rest": 150 }] },
         { "id": "barbell-bench-press", "swaps": ["smith-machine-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [3, 3], "rest": 150 }] },
         { "id": "barbell-deadlift", "swaps": ["sumo-deadlift"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [3, 3], "rest": 180 }] },
-        { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 2, "reps": [5, 8], "rest": 90 }] }
+        { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 90 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] }
       ]
     }
   ]

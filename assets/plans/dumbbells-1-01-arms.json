@@ -9,9 +9,9 @@
     {
       "name": "Arms",
       "exercises": [
-        { "id": "dumbbell-curl", "sets": [{ "count": 3, "reps": [8, 12], "rest": 30 }] },
-        { "id": "single-arm-tricep-extension", "sets": [{ "count": 2, "reps": [10, 15], "rest": 30 }] },
-        { "id": "dumbbell-hammer-curl", "sets": [{ "count": 2, "reps": [10, 15], "rest": 30 }] },
+        { "id": "dumbbell-curl", "sets": [{ "count": 4, "reps": [8, 12], "rest": 30 }] },
+        { "id": "single-arm-tricep-extension", "sets": [{ "count": 3, "reps": [10, 15], "rest": 30 }] },
+        { "id": "dumbbell-hammer-curl", "sets": [{ "count": 3, "reps": [10, 15], "rest": 30 }] },
         { "id": "dumbbell-close-grip-push-up", "swaps": ["diamond-push-ups"], "sets": [{ "count": 2, "reps": [6, 15], "rest": 30 }] }
       ]
     }

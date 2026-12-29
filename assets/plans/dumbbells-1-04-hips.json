@@ -11,8 +11,8 @@
       "exercises": [
         { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
         { "id": "dumbbell-goblet-reverse-lunge", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
-        { "id": "glute-bridge", "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
-        { "id": "kickstand-dumbbell-romanian-deadlift", "sets": [{ "count": 2, "reps": [8, 12], "rest": 60 }] }
+        { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [12, 20], "rest": 45 }] },
+        { "id": "kickstand-dumbbell-romanian-deadlift", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] }
       ]
     }
   ]

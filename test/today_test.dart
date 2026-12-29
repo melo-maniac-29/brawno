@@ -1,3 +1,5 @@
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Week;
@@ -15,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'library_support.dart';
+import 'live_support.dart' show clock;
 import 'support.dart';
 import 'week_support.dart';
 
@@ -24,6 +27,11 @@ Finder _day(String says) => find.bySemanticsLabel(says);
 
 /// The list that scrolls on the page or sheet on top.
 Finder get _list => find.byType(Scrollable).last;
+
+double _contrast(Color a, Color b) {
+  final first = a.computeLuminance() + 0.05, second = b.computeLuminance() + 0.05;
+  return first > second ? first / second : second / first;
+}
 
 void main() {
   useThursday();
@@ -309,5 +317,105 @@ void main() {
     expect(find.byType(RunningBar), findsNothing);
     await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('You')));
     expect(find.byType(RunningBar), findsOneWidget);
+  });
+
+  testWidgets('without a week, a changed date still shows on Today, with a week to pick below', (tester) async {
+    final legs = await tester.workoutOf('Legs', 'barbell-squat');
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: legs));
+    await tester.load(_page);
+    expect(find.byType(WeekStrip), findsOneWidget);
+    expect(find.text('Start Legs'), findsOneWidget);
+    expect(find.text('Edit week'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Make a week from these'), 200, scrollable: _list);
+    expect(find.text('Pick a ready week'), findsOneWidget);
+  });
+
+  testWidgets('something else on Friday changes Friday and leaves today', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.load(_page);
+    await tester.hit(_day('Friday, Push'));
+    await tester.hit(find.text('Something else on Friday'));
+    await tester.hit(find.text('Pull'));
+    await tester.hit(find.text('Put it on Friday'));
+    final days = await tester.core(() => viewWeek(date(3)));
+    expect((days[4].routineId, days[4].changed), (ids.pull, true));
+    expect((days[3].routineId, days[3].changed), (ids.legs, false));
+  });
+
+  testWidgets('a changed date is not offered back once its workout is done', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: ids.pull));
+    await tester.done(ids.pull, 3);
+    await tester.load(_page);
+    expect(find.textContaining('Done today'), findsOneWidget);
+    expect(find.text('Only this date is changed.'), findsNothing);
+  });
+
+  testWidgets('at midnight Today turns to the new day, and an open sheet keeps the date it named', (tester) async {
+    final ids = await tester.usualWeek();
+    clock = DateTime(2026, 12, 31, 23, 59).millisecondsSinceEpoch;
+    await tester.load(_page);
+    expect(find.text('Thursday'), findsOneWidget);
+    await tester.hit(find.text('Something else today'));
+    clock = DateTime(2027, 1, 1, 0, 0, 1).millisecondsSinceEpoch;
+    await tester.pump(const Duration(minutes: 2));
+    await tester.answer();
+    await tester.hit(find.text('Pull'));
+    await tester.hit(find.text('Put it on Thursday'));
+    expect(find.text('Friday'), findsOneWidget);
+    expect(find.text('Start Push'), findsOneWidget);
+    final days = await tester.core(() => viewWeek(date(4)));
+    expect((days[3].routineId, days[4].changed), (ids.pull, false));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('while a workout runs, another day shows its own workout', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.runAsync(() => live.start(ids.pull));
+    await tester.load(_page);
+    expect(find.text('Continue Pull'), findsOneWidget);
+    await tester.hit(_day('Friday, Push'));
+    expect(find.text('Continue Pull'), findsNothing);
+    expect(find.text('What you will do'), findsOneWidget);
+    expect(find.byType(RunningBar), findsOneWidget);
+    expect(find.byType(MainButton), findsNothing);
+    expect(find.text('Something else on Friday'), findsNothing);
+    await tester.hit(_day('Thursday, Legs'));
+    expect(find.text('Continue Pull'), findsOneWidget);
+    expect(find.byType(RunningBar), findsNothing);
+  });
+
+  for (final dark in [true, false]) {
+    testWidgets('on a short phone with large words Start is on the first screen (dark: $dark)', (tester) async {
+      settings.value = settings.value.change(welcomed: true);
+      await tester.usualWeek();
+      await tester.load(const Shell(), textScale: 2, dark: dark);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.answer();
+      final start = tester.getRect(find.widgetWithText(MainButton, 'Start Legs'));
+      expect(start.bottom, lessThanOrEqualTo(tester.getRect(find.byType(TabNav)).top));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('planned and rest days are told apart at a glance (dark: $dark)', (tester) async {
+      await tester.usualWeek();
+      await tester.load(_page, dark: dark);
+      final colors = tester.element(find.byType(WeekStrip)).colors;
+      final blocks = tester.widgetList<DayBlock>(find.byType(DayBlock)).toList();
+      // Friday is planned and filled, Wednesday is rest and hollow.
+      expect(blocks[2].color, isNull);
+      expect(_contrast(blocks[4].color!, colors.bg), greaterThanOrEqualTo(3));
+      // And still quiet: nearer the background than the words are.
+      expect(_contrast(blocks[4].color!, colors.bg), lessThan(_contrast(colors.ink, colors.bg) / 3));
+      // The bars of a plan: training days in ink on the rest days' tile.
+      expect(_contrast(colors.ink, colors.up), greaterThanOrEqualTo(3));
+    });
+  }
+
+  testWidgets('a workout for one muscle does not say the muscle twice', (tester) async {
+    final quads = await tester.workoutOf('Quads', 'barbell-squat');
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: quads));
+    await tester.load(_page);
+    expect(find.text('Quads'), findsOneWidget);
   });
 }

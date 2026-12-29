@@ -140,6 +140,30 @@ const WEEKLY: &[(&[&str], &str)] = &[
     (&["core"], "core"),
 ];
 
+/// Whether the exercise loads the legs and lower back heavily: a squat or a hinge with a barbell,
+/// a barbell row held bent over, or one of those with dumbbells in few enough reps to be heavy.
+fn heavy_squat_or_hinge(e: &RoutineExercise) -> bool {
+    const BARBELL: &[&str] = &[
+        "barbell-squat",
+        "front-squat",
+        "pause-squat",
+        "barbell-deadlift",
+        "sumo-deadlift",
+        "barbell-romanian-deadlift",
+        "good-mornings",
+        "barbell-bent-over-row",
+    ];
+    const DUMBBELL: &[&str] = &["dumbbell-squat", "dumbbell-stiff-leg-deadlift"];
+    let id = e.exercise_id.as_str();
+    let heavy = |s: &&PlannedSet| {
+        let top = s.reps_max.or(s.target.reps);
+        s.set_type != SetType::WarmUp
+            && (BARBELL.contains(&id)
+                || DUMBBELL.contains(&id) && top.is_some_and(|reps| reps <= 10))
+    };
+    e.sets.iter().filter(heavy).count() >= 3
+}
+
 #[test]
 fn every_shipped_plan_is_valid_and_distinct() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
@@ -211,7 +235,7 @@ fn every_shipped_plan_is_valid_and_distinct() {
                 .filter(|&(group, count)| group != "core" && count >= 4)
                 .map(|(group, _)| group)
                 .collect();
-            trained.push((any, hard));
+            trained.push((any, hard, r.exercises.iter().any(heavy_squat_or_hinge)));
         }
         let week = written.week_days();
         if plan.routines.len() > 1 {
@@ -221,7 +245,7 @@ fn every_shipped_plan_is_valid_and_distinct() {
             for (groups, word) in WEEKLY {
                 let trains = trained
                     .iter()
-                    .any(|(any, _)| groups.iter().any(|g| any.contains(g)));
+                    .any(|(any, ..)| groups.iter().any(|g| any.contains(g)));
                 assert!(
                     trains || about.contains(word),
                     "{shown}: nothing for {word}"
@@ -237,6 +261,10 @@ fn every_shipped_plan_is_valid_and_distinct() {
                     .intersection(&trained[next as usize].1)
                     .collect();
                 assert!(both.is_empty(), "{shown}: day {day} and the next: {both:?}");
+                assert!(
+                    !(trained[today as usize].2 && trained[next as usize].2),
+                    "{shown}: heavy squat or hinge work on day {day} and the next"
+                );
             }
         }
         // Names aside: the same exercises and sets in the same order are the same plan.

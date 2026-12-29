@@ -35,6 +35,9 @@ class _WeekPageState extends State<WeekPage> {
   var _busy = false;
   var _deleted = false;
 
+  /// Still shown while the page leaves, once its week is deleted.
+  _Data? _last;
+
   Future<_Data> _load() async {
     final weeks = await store.weeks();
     final week = _draft ?? weeks.where((w) => _id == null ? w.active : w.id == _id).firstOrNull;
@@ -65,7 +68,7 @@ class _WeekPageState extends State<WeekPage> {
     child: Loader(
       of: _draft,
       header: const SafeArea(child: PageTop(title: 'Week', back: true)),
-      load: () => _deleted ? Future<_Data>.error(StateError('')) : _load(),
+      load: () async => _deleted ? _last! : _last = await _load(),
       builder: (context, data) => Scaffold(
         body: SafeArea(
           bottom: false,
@@ -132,7 +135,10 @@ class _WeekPageState extends State<WeekPage> {
   Widget _day(BuildContext context, _Data data, int day) {
     final routine = data.routines.byId[data.week.days[day]];
     final done = data.done.isNotEmpty && data.done[day].doneWorkout != null;
-    final under = [if (routine != null) '${routineMinutes(routine)} min', if (done) 'done'].join(', ');
+    final under = [
+      if (routine != null) '${routineMinutes(routine, data.routines.exercises)} min',
+      if (done) 'done',
+    ].join(', ');
     return DayRow(
       day: weekdayNames[day].substring(0, 3),
       name: routine?.name ?? 'Rest',
@@ -155,7 +161,7 @@ class _WeekPageState extends State<WeekPage> {
     final chosen = await chooseOption<String>(
       context,
       title: weekdayNames[day],
-      about: routine == null ? 'Rest day' : '${routine.name}, ${routineMinutes(routine)} min',
+      about: routine == null ? 'Rest day' : '${routine.name}, ${routineMinutes(routine, data.routines.exercises)} min',
       options: [
         ('put', Icons.swap_horiz, routine == null ? 'Put a workout here' : 'Put another workout here', null),
         if (routine != null) ...[
@@ -293,6 +299,13 @@ class _WeekPageState extends State<WeekPage> {
         final id = week.id != 0 ? week.id : await store.saveWeek(week: week, todayDate: now);
         await store.useWeek(id: id, todayDate: now);
       },
+      // A saved week is kept already.
+      later: week.id != 0
+          ? null
+          : () {
+              _busy = false;
+              return _saveForLater();
+            },
     );
     _busy = false;
   }

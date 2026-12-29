@@ -48,7 +48,7 @@ Future<Choice?> pickWorkout(
         for (final routine in routines.list)
           DayRow(
             name: routine.name,
-            under: routineSummary(routine),
+            under: routineSummary(routine, routines.exercises),
             picture: routinePicture(routine, routines.exercises),
             pictureFirst: true,
             trailing: Icons.chevron_right,
@@ -60,80 +60,114 @@ Future<Choice?> pickWorkout(
   });
 }
 
-/// The old week beside the new one, before anything changes. True to replace it.
-Future<bool> confirmReplace(BuildContext context, List<String?> old, List<String?> next) async =>
-    await openSheet<bool>(context, (context) {
-      final c = context.colors;
-      final style = Theme.of(context).textTheme.titleSmall!;
-      return SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SheetTitle(
-              'Replace your week?',
-              about: 'It starts today. Your old week is kept, so you can go back. Your history stays.',
-            ),
-            for (var i = 0; i < 7; i++)
-              MergeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      SizedBox(
-                        width: 44,
-                        child: FittedBox(
-                          alignment: Alignment.centerLeft,
-                          fit: BoxFit.scaleDown,
-                          child: Text(weekdayNames[i].substring(0, 3), style: style.copyWith(color: c.dim)),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(old[i] ?? 'Rest', style: style.copyWith(color: c.dim)),
-                      ),
-                      Icon(Icons.chevron_right, color: c.dim, semanticLabel: 'becomes'),
-                      Expanded(child: Text(next[i] ?? 'Rest', style: style)),
-                    ],
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+/// What the person chose when asked about a new week.
+enum Take { now, later }
+
+/// What is there now beside the new week, before anything changes. Null to leave it.
+Future<Take?> confirmReplace(
+  BuildContext context,
+  List<String?> old,
+  List<String?> next, {
+  required bool replacing,
+  required bool changes,
+  required bool canSave,
+}) => openSheet<Take>(context, (context) {
+  final c = context.colors;
+  final style = Theme.of(context).textTheme.titleSmall!;
+  return SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetTitle(
+          replacing ? 'Replace your week?' : 'Use this week?',
+          about: [
+            'It starts today.',
+            if (replacing) 'Your old week is kept, so you can go back.',
+            if (changes) 'Your changes to single days from today on are dropped.',
+            'Your history stays.',
+          ].join(' '),
+        ),
+        for (var i = 0; i < 7; i++)
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Row(
                 spacing: 8,
                 children: [
-                  MainButton('Replace my week', () => Navigator.pop(context, true)),
-                  SlantButton('Not now', () => Navigator.pop(context, false)),
+                  SizedBox(
+                    width: 44,
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(weekdayNames[i].substring(0, 3), style: style.copyWith(color: c.dim)),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(old[i] ?? 'Rest', style: style.copyWith(color: c.dim)),
+                  ),
+                  Icon(Icons.chevron_right, color: c.dim, semanticLabel: 'becomes'),
+                  Expanded(child: Text(next[i] ?? 'Rest', style: style)),
                 ],
               ),
             ),
-          ],
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              MainButton(replacing ? 'Replace my week' : 'Start this week', () => Navigator.pop(context, Take.now)),
+              if (canSave) SlantButton('Save for later', () => Navigator.pop(context, Take.later)),
+              SlantButton('Not now', () => Navigator.pop(context)),
+            ],
+          ),
         ),
-      );
-    }) ??
-    false;
+      ],
+    ),
+  );
+});
 
-/// Takes a new week into use. When one is in use, old and new are shown side by side first. It ends
-/// on the Today tab, or with [keepBelow] on what was there before.
+/// Takes a new week into use. When one is in use, or single days from today on were changed, what is
+/// there is shown beside the new one first, and with [later] it can be saved for later instead. It
+/// ends on the Today tab, or with [keepBelow] on what was there before.
 Future<void> takeWeek(
   BuildContext context, {
   required List<String?> next,
   required Future<void> Function() use,
+  Future<void> Function()? later,
   bool keepBelow = false,
 }) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   Week? old;
+  var changes = false;
   var names = <String?>[];
   if (!await attempt(context, () async {
+    final now = today();
     old = await activeWeek();
-    if (old != null) names = weekNames(old!, (await loadRoutines()).byId);
+    changes = await store.hasChangesFrom(todayDate: dateText(now));
+    if (old == null && !changes) return;
+    final routines = (await loadRoutines()).byId;
+    names = old != null
+        ? weekNames(old!, routines)
+        : [for (final day in await viewWeek(now)) routines[day.routineId]?.name];
   })) {
     return;
   }
   if (!context.mounted) return;
-  if (old != null && !await confirmReplace(context, names, next)) return;
+  if (old != null || changes) {
+    final chosen = await confirmReplace(
+      context,
+      names,
+      next,
+      replacing: old != null,
+      changes: changes,
+      canSave: later != null,
+    );
+    if (chosen == Take.later) return later!();
+    if (chosen != Take.now) return;
+  }
   if (!context.mounted || !await attempt(context, use)) return;
   showNote(messenger, old == null ? 'Your new week is on.' : 'Your new week is on. The old one is kept.');
   if (!keepBelow) return goHome(navigator);

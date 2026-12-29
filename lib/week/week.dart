@@ -22,30 +22,42 @@ List<DateTime> daysFrom(DateTime day, int count) => [
   for (var i = 0; i < count; i++) DateTime(day.year, day.month, day.day + i),
 ];
 
-/// What the week of [day] holds, Monday first.
-Future<List<DayPlan>> viewWeek(DateTime day) {
+/// The seven days of the week of [day] as the core asks for them.
+({Int64List dayStartsMs, List<String> dates, int today}) _weekOf(DateTime day) {
   final days = daysFrom(weekStart(day), 8);
-  return store.weekView(
+  return (
     dayStartsMs: Int64List.fromList([for (final d in days) d.millisecondsSinceEpoch]),
     dates: [for (final d in days.take(7)) dateText(d)],
     today: day.weekday - 1,
   );
 }
 
+/// What the week of [day] holds, Monday first.
+Future<List<DayPlan>> viewWeek(DateTime day) {
+  final week = _weekOf(day);
+  return store.weekView(dayStartsMs: week.dayStartsMs, dates: week.dates, today: week.today);
+}
+
+/// The same with everything Today shows of it.
+Future<WeekOverview> viewOverview(DateTime day) {
+  final week = _weekOf(day);
+  return store.weekOverview(dayStartsMs: week.dayStartsMs, dates: week.dates, today: week.today);
+}
+
 /// Every routine, and the exercises they are made of.
 typedef Routines = ({List<Routine> list, Map<int, Routine> byId, Map<String, Exercise> exercises});
 
-Future<Routines> loadRoutines() async {
-  final list = await store.routines();
-  return (
-    list: list,
-    byId: {for (final r in list) r.id: r},
-    exercises: await exercisesById([
-      for (final r in list)
-        for (final e in r.exercises) e.exerciseId,
-    ]),
-  );
-}
+Future<Routines> loadRoutines() async => routinesWith(await store.routines());
+
+/// [list] with its exercises looked up.
+Future<Routines> routinesWith(List<Routine> list) async => (
+  list: list,
+  byId: {for (final r in list) r.id: r},
+  exercises: await exercisesById([
+    for (final r in list)
+      for (final e in r.exercises) e.exerciseId,
+  ]),
+);
 
 /// The names of a week's routines, Monday first; null is rest.
 List<String?> weekNames(Week week, Map<int, Routine> routines) => [for (final id in week.days) routines[id]?.name];
@@ -56,16 +68,11 @@ Future<Week?> activeWeek() async => (await store.weeks()).where((w) => w.active)
 /// A day with a workout still ahead.
 typedef Next = ({int day, Routine routine, bool thisWeek});
 
-/// The first workout after the day [from], in this week or the one after.
-Next? nextWorkout(List<DayPlan> days, Week week, Map<int, Routine> routines, int from) {
-  for (var ahead = 1; ahead <= 7; ahead++) {
-    final day = (from + ahead) % 7;
-    final thisWeek = from + ahead < 7;
-    final routine = routines[thisWeek ? days[day].routineId : week.days[day]];
-    if (routine != null) return (day: day, routine: routine, thisWeek: thisWeek);
-  }
-  return null;
-}
+/// The first workout after the day [from], in this week or the one after, as the core chose it.
+Next? nextWorkout(WeekOverview week, Map<int, Routine> routines, int from) => switch (week.next[from]) {
+  final next? => (day: next.day, routine: routines[next.routineId]!, thisWeek: next.thisWeek),
+  null => null,
+};
 
 /// "Next, Friday" and what it holds.
 class NextWorkout extends StatelessWidget {
@@ -81,7 +88,7 @@ class NextWorkout extends StatelessWidget {
       SectionTitle('Next, ${weekdayNames[next.day]}'),
       DayRow(
         name: next.routine.name,
-        under: routineSummary(next.routine),
+        under: routineSummary(next.routine, exercises),
         picture: routinePicture(next.routine, exercises),
         pictureFirst: true,
         trailing: onTap == null ? null : Icons.chevron_right,

@@ -10,7 +10,7 @@ import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Week = ({Week? week, List<DayPlan> days, Routines routines});
+typedef _Week = ({WeekOverview week, Routines routines});
 
 /// What the saved workout added: the week filling up, what was done and what comes next.
 class DonePage extends StatelessWidget {
@@ -27,7 +27,10 @@ class DonePage extends StatelessWidget {
   /// A day is done by the workouts that started on it.
   DateTime get _day => dayOf(workout.startedMs);
 
-  Future<_Week> _load() async => (week: await activeWeek(), days: await viewWeek(_day), routines: await loadRoutines());
+  Future<_Week> _load() async {
+    final week = await viewOverview(_day);
+    return (week: week, routines: await routinesWith(week.routines));
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -55,16 +58,16 @@ class DonePage extends StatelessWidget {
         if (e.sets.any((s) => s.doneAtMs != null)) e,
     ];
     final sets = done.expand((e) => e.sets).where((s) => s.doneAtMs != null).length;
-    final minutes = ((endedMs - workout.startedMs) / 60000).round().clamp(1, 1000000);
     final muscles = {
       for (final e in done)
         if (mainMuscle(e.exercise).isNotEmpty) mainMuscle(e.exercise).toLowerCase(),
     };
     final records = newRecords(workout);
-    final week = data.week;
-    final next = week == null ? null : nextWorkout(data.days, week, data.routines.byId, today);
-    final left = data.days.where((d) => d.day > today && d.doneWorkout == null && d.routineId != null).length;
-    final whole = data.days.every((d) => d.routineId == null || d.doneWorkout != null || d.madeUp);
+    final week = data.week.week;
+    final days = data.week.days;
+    final next = week == null ? null : nextWorkout(data.week, data.routines.byId, today);
+    final left = days.where((d) => d.day > today && d.doneWorkout == null && d.routineId != null).length;
+    final whole = days.every((d) => d.routineId == null || d.doneWorkout != null || d.madeUp);
     final says = week == null
         ? null
         : left > 0
@@ -94,20 +97,13 @@ class DonePage extends StatelessWidget {
             child: Text(says, style: dim),
           ),
         const SizedBox(height: 16),
-        WeekStrip(
-          data.days,
-          names: [for (final d in data.days) data.routines.byId[d.routineId]?.name],
-          selected: today,
-        ),
+        WeekStrip(days, names: [for (final d in days) data.routines.byId[d.routineId]?.name], selected: today),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
           child: Wrap(
             spacing: 48,
             runSpacing: 16,
-            children: [
-              stat(minutesText(Duration(minutes: minutes)), 'Time'),
-              stat('$sets', 'Sets'),
-            ],
+            children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), stat('$sets', 'Sets')],
           ),
         ),
         if (muscles.isNotEmpty)

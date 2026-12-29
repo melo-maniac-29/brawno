@@ -5,6 +5,7 @@ import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -122,7 +123,7 @@ class _FinishPageState extends State<FinishPage> {
   @override
   Widget build(BuildContext context) {
     final check = widget.check;
-    final minutes = ((widget.endedMs - _workout.startedMs) / 60000).round().clamp(1, 1000000);
+    final time = timeBetween(_workout.startedMs, widget.endedMs);
     final done = check.done;
     final undone = check.undone;
     const side = EdgeInsets.symmetric(horizontal: 24);
@@ -141,7 +142,7 @@ class _FinishPageState extends State<FinishPage> {
                     if (done == 0)
                       const Say('No sets are done yet.')
                     else ...[
-                      Say('${plural(done, 'set')} in $minutes min.'),
+                      Say('${plural(done, 'set')} in $time.'),
                       NewRecords(_workout),
                       if (undone > 0)
                         Padding(

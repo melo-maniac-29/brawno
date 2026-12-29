@@ -1,7 +1,7 @@
 {
   "format": 1,
   "title": "Heavy and light, top and bottom",
-  "about": "Each half of the body twice a week, once heavy and once light.",
+  "about": "Each half of the body twice a week, once heavy and once light. For people who have lifted for some months.",
   "author": "Brawno",
   "place": "gym",
   "days": 4,
@@ -10,7 +10,7 @@
       "name": "Heavy upper body",
       "exercises": [
         { "id": "barbell-bench-press", "swaps": ["dumbbell-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [5, 8], "rest": 150 }] },
-        { "id": "barbell-bent-over-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 8], "rest": 120 }] },
+        { "id": "chest-supported-t-bar-row", "swaps": ["barbell-bent-over-row"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 8], "rest": 120 }] },
         { "id": "barbell-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 3, "reps": [6, 8], "rest": 120 }] },
         { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 120 }] },
         { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 60 }] },

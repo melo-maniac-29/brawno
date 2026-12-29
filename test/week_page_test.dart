@@ -179,11 +179,26 @@ void main() {
     // Monday was missed, Friday is to come: the same block.
     final blocks = tester.widgetList<DayBlock>(find.byType(DayBlock)).toList();
     expect((blocks[0].color, blocks[0].border), (blocks[4].color, blocks[4].border));
-    expect(blocks[0].color, colors.up2);
+    expect(blocks[0].color, colors.planned);
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
       expect(text.style?.color, isNot(anyOf(colors.hot, colors.hotText)), reason: text.data);
     }
+  });
+
+  testWidgets('deleting the week never flashes a failure', (tester) async {
+    await tester.usualWeek();
+    await tester.openWeek();
+    await tester.scrollUntilVisible(find.text('Delete'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.hit(find.text('Delete'));
+    await tester.tap(find.text('Delete').last);
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text('Try again'), findsNothing, reason: 'frame $i');
+    }
+    await tester.answer();
+    expect(await tester.core(store.weeks), isEmpty);
   });
 }

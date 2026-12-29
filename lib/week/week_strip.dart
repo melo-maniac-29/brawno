@@ -28,6 +28,7 @@ class WeekStrip extends StatelessWidget {
     final done = day.doneWorkout != null;
     final name = names[i];
     final style = Theme.of(context).textTheme.labelSmall!;
+    final ahead = !done && !day.madeUp && name != null;
     final says = [weekdayNames[i], name ?? 'rest', if (done) 'done' else if (day.madeUp) 'made up'].join(', ');
     // Seven share the width: larger text than this would run into the next day.
     return Semantics(
@@ -59,8 +60,12 @@ class WeekStrip extends StatelessWidget {
               DayBlock(
                 width: 34,
                 height: 24,
-                color: done ? c.hot : (name != null && !day.madeUp ? c.up2 : null),
-                border: on ? c.ink : (done || day.madeUp ? c.hot : c.up2),
+                color: done ? c.hot : (ahead ? c.planned : null),
+                border: on
+                    ? c.ink
+                    : done || day.madeUp
+                    ? c.hot
+                    : (ahead ? c.planned : c.up2),
                 child: done || day.madeUp ? Icon(Icons.check, size: 16, color: done ? Colors.white : c.hot) : null,
               ),
             ],

@@ -10,10 +10,11 @@
       "name": "Glutes",
       "exercises": [
         { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [15, 25], "rest": 45 }] },
-        { "id": "single-leg-glute-bridge", "sets": [{ "count": 2, "reps": [8, 15], "rest": 30 }] },
+        { "id": "single-leg-glute-bridge", "sets": [{ "count": 3, "reps": [8, 15], "rest": 30 }] },
         { "id": "frog-pump", "sets": [{ "count": 2, "reps": [15, 30], "rest": 30 }] },
         { "id": "fire-hydrants", "sets": [{ "count": 3, "reps": [12, 20], "rest": 30 }] },
-        { "id": "quadruped-bent-knee-hip-extension", "sets": [{ "count": 2, "reps": [12, 20], "rest": 30 }] }
+        { "id": "quadruped-bent-knee-hip-extension", "sets": [{ "count": 2, "reps": [12, 20], "rest": 30 }] },
+        { "id": "bodyweight-hip-abduction", "sets": [{ "count": 3, "reps": [15, 25], "rest": 30 }] }
       ]
     }
   ]

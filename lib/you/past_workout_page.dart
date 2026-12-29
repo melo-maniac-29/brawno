@@ -111,7 +111,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     return [
       Say(
         '${workout.name} $when. ${plural(sets, 'set')} in '
-        '${minutesText(Duration(milliseconds: ended - workout.startedMs))}.',
+        '${timeBetween(workout.startedMs, ended)}.',
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),

@@ -116,7 +116,7 @@ class _RoutinePageState extends State<RoutinePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(routine.name, style: text.headlineLarge),
-              Text(routineSummary(routine), style: TextStyle(color: c.dim)),
+              Text(routineSummary(routine, data.exercises), style: TextStyle(color: c.dim)),
             ],
           ),
         ),

@@ -20,10 +20,9 @@
       "name": "One leg at a time",
       "exercises": [
         { "id": "bodyweight-reverse-lunge", "sets": [{ "count": 4, "reps": [10, 15], "rest": 75 }] },
-        { "id": "pistol-squat", "swaps": ["cossack-squat"], "sets": [{ "count": 3, "reps": [3, 8], "rest": 90 }] },
+        { "id": "bodyweight-squat", "swaps": ["pistol-squat"], "sets": [{ "count": 3, "reps": [10, 20], "rest": 90 }] },
         { "id": "single-legged-romanian-deadlifts", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
-        { "id": "cossack-squat", "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] },
-        { "id": "single-leg-hop", "sets": [{ "count": 2, "reps": [8, 12], "rest": 60 }] }
+        { "id": "cossack-squat", "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
       ]
     },
     {
