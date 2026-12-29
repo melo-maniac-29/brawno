@@ -1,4 +1,5 @@
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +53,7 @@ class _NumberPadState extends State<NumberPad> {
   @override
   Widget build(BuildContext context) {
     final amount = widget.amount;
+    final large = isBigText(context);
     final value = _typed.isEmpty ? amount.text(_stepped ?? widget.old) : _typed;
     final extra = switch (amount.field) {
       Field.duration => [':'],
@@ -72,6 +74,13 @@ class _NumberPadState extends State<NumberPad> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
+            // The row being typed into may be behind this pad.
+            Text(
+              amount.exercise.name,
+              maxLines: large ? null : 1,
+              overflow: large ? null : TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim),
+            ),
             Semantics(
               liveRegion: true,
               child: Text(

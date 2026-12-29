@@ -755,6 +755,20 @@ void main() {
     }
   });
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the number pad says which exercise it is for, at ${scale}x', (tester) async {
+      await tester.open(textScale: scale);
+      await tester.ensureVisible(find.text('22.5').first);
+      await tester.pump();
+      await tester.hit(find.text('22.5').first);
+      final name = find.descendant(of: find.byType(NumberPad), matching: find.text('Dumbbell bench press'));
+      expect(name, findsOneWidget);
+      expect(tester.widget<Text>(name).maxLines, scale == 1 ? 1 : null);
+      expect(tester.widget<Text>(name).overflow, scale == 1 ? TextOverflow.ellipsis : null);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('targets are at least 48 px and labelled', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.open();
