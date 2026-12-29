@@ -46,6 +46,14 @@ private class PlayerPlatformView(context: Context, private val channel: MethodCh
                     showMistake()
                     result.success(null)
                 }
+                "fit" -> {
+                    val to = call.arguments as Map<*, *>
+                    player.queueEvent {
+                        moveCamera(to)
+                        main.post { result.success(null) }
+                    }
+                    player.requestRender()
+                }
                 "paused" -> {
                     player.playing = !(call.arguments as Boolean)
                     result.success(null)
@@ -82,6 +90,29 @@ private class PlayerPlatformView(context: Context, private val channel: MethodCh
             }
         } catch (error: ReflectiveOperationException) {
             Log.w("PlayerView", "Cannot set the background", error)
+        }
+    }
+
+    /**
+     * The player frames each exercise as its files say and has no way to change that, so this writes
+     * into its camera. Runs on the drawing thread, which owns the camera. If a new player version
+     * renames a field, its own framing stays.
+     */
+    private fun moveCamera(to: Map<*, *>) {
+        fun field(of: Any, name: String) = of.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        fun inner(of: Any, name: String) = field(of, name).get(of)
+        try {
+            val camera = inner(inner(inner(player, "stage")!!, "playback")!!, "camera")!!
+            // A mistake that is shown close up is left alone; the views to go back to are not.
+            val close = field(camera, "close").getBoolean(camera)
+            for (name in listOfNotNull("first", "overview", "view".takeUnless { close })) {
+                val view = inner(camera, name) ?: continue
+                for (key in listOf("x", "y", "z", "zoom")) {
+                    field(view, key).setFloat(view, (to[key] as Number).toFloat())
+                }
+            }
+        } catch (error: ReflectiveOperationException) {
+            Log.w("PlayerView", "Cannot move the camera", error)
         }
     }
 

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:fit_app/library/view_fit.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -53,9 +56,22 @@ class _PlayerViewState extends State<PlayerView> {
 
   void _sendMistake() => _send('mistake', widget.mistake);
 
-  void _send(String method, Object? argument) {
+  Future<void> _send(String method, Object? argument) async {
     // Ignored if the native view is not there yet; it is sent again when ready.
-    _channel?.invokeMethod<void>(method, argument).catchError((_) {}, test: (e) => e is MissingPluginException);
+    await _channel?.invokeMethod<void>(method, argument).catchError((_) {}, test: (e) => e is MissingPluginException);
+  }
+
+  /// Moves the camera back if the machine does not fit the way the files frame it.
+  Future<void> _fit() async {
+    final size = context.size;
+    if (size == null || size.isEmpty) return;
+    final fit = viewFit(
+      Directory(widget.folder),
+      widget.exercise,
+      female: widget.female,
+      ratio: size.height / size.width,
+    );
+    if (fit != null) await _send('fit', {'x': fit.x, 'y': fit.y, 'z': fit.z, 'zoom': fit.zoom});
   }
 
   @override
@@ -88,6 +104,9 @@ class _PlayerViewState extends State<PlayerView> {
         ..setMethodCallHandler((call) async {
           if (!mounted) return;
           if (call.method == 'ready') {
+            // Before the mistake, which moves the camera itself.
+            await _fit();
+            if (!mounted) return;
             _sendMistake();
             _send('paused', _paused);
             widget.onReady?.call();
