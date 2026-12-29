@@ -55,11 +55,13 @@ def reach(p, k, target, amount, around=(0, 0, 0)):
 
 # --- 1. hamstrings, standing: one heel out, hips back
 STAND = dict(fw=.048, fo=6, kn=(.08, 0, 1))
-HIPS_ = dict(u=(.804, -.516, -.297), el=(1, 0, -.5), eb=121, tw=40)
+# both hands lie on the bent thigh, the one of its own side higher up
+ON_THIGH = dict(uR=(.42, -.84, -.34), elR=(.73, .50, -.42), ebR=62, twR=143, wrR=-23,
+                uL=(-.26, -.96, -.05), elL=(.95, -.30, .02), ebL=15, twL=116, wrL=-33)
 both_sides('Standing hamstring stretch', 'h ca.45 g.3',
-           dict(**HIPS_, drop=.006),
+           dict(drop=.006),
            # this leg's heel is out in front, toes up; the other knee gives and the hips go back
-           dict(**HIPS_, fzL=.43, fpL=-28, knL=(.02, 0, 1), fzR=-.03, knR=(.12, 0, 1), drop=.054, hip=(0, 0, -.17), lean=46, bend=-6, nod=-14),
+           dict(**ON_THIGH, fzL=.43, fpL=-28, knL=(.02, 0, 1), fzR=-.03, knR=(.12, 0, 1), drop=.054, hip=(0, 0, -.17), lean=46, bend=-6, nod=-14),
            STAND, root='high', rig='palm', camera=(-1, .18, .70))
 
 
@@ -132,7 +134,7 @@ SIT = dict(hip=(0, .115, 0), h=(.25, 0, -.34), el=(.35, 0, -1), hy=-110, ft=(.11
 FOUR_A = dict(lean=-30, bend=6, nod=10, **four('L'))
 FOUR_B = dict(lean=-4, bend=-8, nod=0, **four('L', .10))
 
-both_sides('Seated figure four stretch', 'g ab.7 h.35', FOUR_A, FOUR_B, SIT, root='fix', leg='ik', arm='flat', rig='palm-flat', gear=matf(-.80, .90), camera=(-1, .36, .55))
+both_sides('Seated figure four stretch', 'g ab.7 h.35', FOUR_A, FOUR_B, SIT, root='fix', leg='ik', arm='flat', rig='palm', gear=matf(-.80, .90), camera=(-1, .36, .55))
 
 
 # --- 5. child's pose
@@ -140,46 +142,29 @@ once("Child's pose", 'la lb.8 g.5 ub.4',
      dict(lean=80, bend=4, hf=80, kb=90, nod=-18, h=(.17, 0, .50)),
      dict(lean=93, bend=8, hf=145, kb=141, nod=-6, h=(.15, 0, .74)),
      dict(ap=72, ha=10, hr=0, el=(.55, .25, -.6), hy=4, pin=(0, .058, 0)),
-     seconds=8.0, root='pin', at='kneeR', axes=(0, 1, 1), leg='fk', arm='flat', rig='palm-flat', gear=matf(-.80, 1.05), camera=(-1, .34, .45))
+     seconds=8.0, root='pin', at='kneeR', axes=(0, 1, 1), leg='fk', arm='flat', rig='palm', gear=matf(-.80, 1.05), camera=(-1, .34, .45))
 
 
-# --- 6. one arm across the chest. sw: 1 this arm is stretched, -1 this hand holds the other arm, 0 it hangs
-def steer(p, k, a, elbow, thumb):
-    """Where the point of the elbow looks and where the thumb points, along the way from hanging (a=0) to the end (a=1).
-    A single direction for the whole way would flip the elbow over as the arm rises."""
-    def along(path):
-        n = len(path) - 1; i = min(int(a * n), n - 1); t = a * n - i
-        return tuple(unit(unit(V(*path[i])) * (1 - t) + unit(V(*path[i + 1])) * t))
-    p['el' + k] = along(elbow)
-    return V(*along(thumb)) * V(-1 if k == 'L' else 1, 1, 1)
-
-
-HANG_EL = (.3, 0, -1)
-
-
-def cross_hold(k, sw, p):
-    sd = -1 if k == 'L' else 1; b = p['b']; o = 'R' if k == 'L' else 'L'; a = float(min(1, abs(sw)))
-    across = lambda side: unit(V((-1 if side == 'L' else 1) * -.84, -.12, .53))
-    if sw >= 0:       # straight across the chest
-        th = steer(p, k, a, [HANG_EL, (.4, -.6, -.6), (.2, -1, -.2)], [(0, .1, 1), (0, .7, .7), (0, 1, 0)])
-        target = shoulder(p, k) + across(k) * (b.arm + .088)
-        return reach(p, k, target, a, around=(-.02, -.02, .20)), th
-    th = steer(p, k, a, [HANG_EL, (.4, -.9, -.3), (.15, -1, 0)], [(0, .1, 1), (0, .8, .6), (-.6, .8, 0)])
-    elbow = shoulder(p, o) + across(o) * b.upper
-    target = elbow + V(sd * .0, .10, .115)
-    return reach(p, k, target, a, around=(.07, 0, .14)), th
-
-
-DOWN = dict(u=(.15, -1, .03), el=(.3, 0, -1))
-
-
-def arms(s, el, other):
-    """End pose with arm s stretched and the other hand holding it."""
+# --- 6. one arm across the chest. Both arms are posed joint by joint, so that the holding hand can lie
+# over the top of the upper arm just above the elbow. u: upper arm, el: where the elbow points,
+# eb: elbow bend, tw: forearm turn, wr: wrist
+def arms(s, across, hold):
+    """The pose with arm s stretched across (`across`) and the other arm holding it (`hold`)."""
     o = 'R' if s == 'L' else 'L'
-    return {'sw' + s: 1, 'sw' + o: -1, 'el' + s: el, 'el' + o: other}
+    return {**{n + s: v for n, v in across.items()}, **{n + o: v for n, v in hold.items()}}
 
 
-both_sides('Shoulder across the chest stretch', 'rd ub.5 sd.35', dict(swL=0, swR=0), arms('L', (.2, -1, -.2), (.5, -.8, -.3)), dict(DOWN, fw=.050, fo=7), root='high', arm='on', hold=cross_hold, stiff=True, rig='palm', camera=(-.45, .16, 1))
+HANG = dict(u=(.15, -1, .03), el=(.3, 0, -1), eb=9, tw=85, wr=0)
+# on the way: the stretched arm comes forward first, the holding forearm passes under it
+RAISE = dict(u=(-.30, -.20, .93), el=(.2, -1, -.3), eb=8, tw=85, wr=0)
+UNDER = dict(u=(.20, -.90, .38), el=(.7, -.2, -.7), eb=75, tw=55, wr=10)
+ACROSS = dict(u=(-.83, -.07, .55), el=(-.1, -1, -.3), eb=6, tw=90, wr=0)
+HOLD = dict(u=(.27, -.51, .82), el=(.85, -.1, -.5), eb=112, tw=19, wr=30)
+NONE = arms('L', HANG, HANG)
+ex('Shoulder across the chest stretch', 'rd ub.5 sd.35',
+   [NONE, arms('L', RAISE, UNDER), arms('L', ACROSS, HOLD), arms('R', RAISE, UNDER), arms('R', ACROSS, HOLD)], 11.0,
+   [(0, 0), (.03, 0), (.09, 1), (.17, 2), (.38, 2), (.44, 1), (.49, 0), (.53, 0), (.59, 3), (.67, 4), (.88, 4), (.94, 3), (.99, 0), (1, 0)],
+   dict(fw=.050, fo=7), root='high', rig='palm', camera=(0, .16, 1))
 
 
 # --- 7. knees to chest

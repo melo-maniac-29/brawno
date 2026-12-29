@@ -8,9 +8,26 @@ tool/thumbs renders the pictures from. Run tool/make_manifest.py afterwards.
 import json, os, shutil, struct, subprocess, sys
 from pathlib import Path
 
+import numpy as np
+
 COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "assets" / "3d"
+
+
+
+def rounded(clip):
+    """The same clip with its motion in 12 bits of precision instead of 23, about 0.1 mm, which the
+    app's package can compress far better."""
+    start = struct.unpack("<I", clip[4:8])[0]
+    out = bytearray(clip)
+    for name, (offset, size) in json.loads(clip[8:start])["layout"].items():
+        if name == "faces":     # not numbers with a point
+            continue
+        bits = np.frombuffer(clip, "<u4", size // 4, start + offset)
+        out[start + offset:start + offset + size] = (((bits + 1024) >> 11) << 11).astype("<u4").tobytes()
+    return bytes(out)
+
 
 clone, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 assert not work.exists() or not any(work.iterdir()), f"{work} is not empty"
@@ -47,5 +64,8 @@ for entry in ours:
 shutil.rmtree(OUT, ignore_errors=True)
 for path in sorted(paths):
     (OUT / path).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy(data / path, OUT / path)
+    if path.startswith("clips/"):
+        (OUT / path).write_bytes(rounded((data / path).read_bytes()))
+    else:
+        shutil.copy(data / path, OUT / path)
 print(len(ours), "movements,", len(paths), "files,", round(sum((OUT / p).stat().st_size for p in paths) / 1e6, 1), "MB")

@@ -96,4 +96,7 @@ apply(from = "online.gradle")
 dependencies {
     implementation(files("libs/exercise-player.aar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // The player reads JSON with Android's own org.json, which unit tests do not have.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
