@@ -271,14 +271,17 @@ void main() {
       ),
     );
     await tester.core(() => store.useWeek(id: week, todayDate: monday));
-    for (final width in [320.0, 411.0]) {
+    for (final size in const [Size(320, 640), Size(360, 780), Size(411, 915)]) {
       await tester.pumpWidget(const SizedBox());
       await tester.load(_page);
-      tester.view.physicalSize = Size(width, 915);
+      tester.view.physicalSize = size;
       await tester.answer();
       final picture = tester.getRect(find.byType(ExerciseImage).first);
-      expect(picture.left, greaterThanOrEqualTo(24), reason: '$width');
-      expect(picture.right, lessThanOrEqualTo(width - 24), reason: '$width');
+      expect(picture.left, greaterThanOrEqualTo(24), reason: '$size');
+      expect(picture.right, lessThanOrEqualTo(size.width - 24), reason: '$size');
+      // It moves, so its whole box stays clear of the words.
+      final words = tester.getRect(find.textContaining('exercise, about'));
+      expect(picture.top, greaterThanOrEqualTo(words.bottom), reason: '$size');
     }
   });
 
