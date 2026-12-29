@@ -86,7 +86,8 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   Widget build(BuildContext context) {
     if (_error == null && _data != null) return widget.builder(context, _data!.$1);
-    return ListView(children: [?widget.header, if (_error != null) ErrorNote(_error!, _load)]);
+    // Shrunk to what it holds, so it can also be one part of a longer page.
+    return ListView(shrinkWrap: true, children: [?widget.header, if (_error != null) ErrorNote(_error!, _load)]);
   }
 }
 
@@ -158,9 +159,12 @@ class TopBar extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(title!, style: Theme.of(context).textTheme.headlineSmall),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(title!, style: Theme.of(context).textTheme.headlineSmall),
+                      ),
                     ),
                   ),
                 ),
