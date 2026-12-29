@@ -35,6 +35,16 @@ void main() {
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).exercise, bench);
   });
 
+  testWidgets('says how far the download is, in bytes that have arrived', (tester) async {
+    await tester.show(const ExercisePage(bench), textScale: 2);
+    fake.bytes = (got: 1400000, total: 3500000);
+    clips.received.value++;
+    await tester.pump();
+    expect(find.text('Downloading 3D, 1.4 of 3.5 MB'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.4);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('switches between mistakes and uses the chosen body', (tester) async {
     addTearDown(
       () => settings.value = const Settings(

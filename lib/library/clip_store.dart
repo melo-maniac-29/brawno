@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 /// Keeps the 3D files listed in the manifest in [folder], downloading the missing ones.
 class ClipStore {
@@ -17,6 +18,22 @@ class ClipStore {
   final HttpClient _client;
   final _running = <String, Future<void>>{};
 
+  /// The bytes of each file that are here or on their way.
+  final _have = <String, int>{};
+
+  /// Goes up as bytes arrive, so that [progress] can be asked again.
+  final received = ValueNotifier(0);
+
+  /// How much of this exercise's files is here, and how much they are in all.
+  ({int got, int total}) progress(String exerciseId, {required bool female}) {
+    var got = 0, total = 0;
+    for (final path in manifest['clips'][exerciseId]?[female ? 'female' : 'male'] as List? ?? const []) {
+      got += _have[path] ?? 0;
+      total += manifest['files'][path]['size'] as int;
+    }
+    return (got: got, total: total);
+  }
+
   /// Completes when every file of this exercise is on the phone and checked.
   Future<void> ensure(String exerciseId, {required bool female}) async {
     final paths = manifest['clips'][exerciseId]?[female ? 'female' : 'male'] as List?;
@@ -27,6 +44,7 @@ class ClipStore {
   /// Removes the downloaded files.
   Future<void> clear() async {
     await Future.wait([for (final download in _running.values) download.catchError((_) {})]);
+    _have.clear();
     for (final path in (manifest['files'] as Map).keys) {
       for (final file in [File('${folder.path}/$path'), File('${folder.path}/$path.part')]) {
         if (await file.exists()) await file.delete();
@@ -42,8 +60,25 @@ class ClipStore {
   Future<void> _fetch(String path) async {
     final expected = manifest['files'][path] as Map<String, dynamic>;
     final target = File('${folder.path}/$path');
-    if (await target.exists() && await target.length() == expected['size']) return;
+    if (await target.exists() && await target.length() == expected['size']) {
+      _arrived(path, expected['size'] as int);
+      return;
+    }
+    try {
+      await _download(path, expected, target);
+    } on Object {
+      _have.remove(path);
+      received.value++;
+      rethrow;
+    }
+  }
 
+  void _arrived(String path, int bytes) {
+    _have[path] = bytes;
+    received.value++;
+  }
+
+  Future<void> _download(String path, Map<String, dynamic> expected, File target) async {
     const patience = Duration(seconds: 30);
     final request = await _client.getUrl(Uri.parse('${manifest['base']}$path'));
     final response = await request.close().timeout(patience);
@@ -52,7 +87,10 @@ class ClipStore {
       throw HttpException('$path: status ${response.statusCode}');
     }
     final buffer = BytesBuilder(copy: false);
-    await response.timeout(patience).forEach(buffer.add);
+    await response.timeout(patience).forEach((chunk) {
+      buffer.add(chunk);
+      _arrived(path, buffer.length);
+    });
     final bytes = buffer.takeBytes();
     if (sha256.convert(bytes).toString() != expected['sha256']) {
       throw FormatException('$path: checksum does not match');

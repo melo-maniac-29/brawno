@@ -107,17 +107,28 @@ class _ModelViewState extends State<ModelView> {
                     ),
                   ],
                 )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Downloading 3D', style: TextStyle(color: c.dim)),
-                    const SizedBox(height: 8),
-                    // With less motion asked for, the words are enough.
-                    if (!MediaQuery.disableAnimationsOf(context)) const LinearProgressIndicator(),
-                  ],
-                ),
+              : ValueListenableBuilder(valueListenable: clips.received, builder: _progress),
         ),
       ),
+    );
+  }
+
+  Widget _progress(BuildContext context, int _, Widget? _) {
+    final (:got, :total) = clips.progress(_wanted!.$1, female: _wanted!.$2);
+    String megabytes(int bytes) => (bytes / 1000000).toStringAsFixed(1);
+    // The files are only counted once the download has looked at them.
+    final counted = total > 0 && got > 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          counted ? 'Downloading 3D, ${megabytes(got)} of ${megabytes(total)} MB' : 'Downloading 3D',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.colors.dim),
+        ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: total > 0 ? got / total : 0),
+      ],
     );
   }
 }

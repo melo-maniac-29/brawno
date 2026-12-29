@@ -72,6 +72,32 @@ void main() {
     expect(requests, {'catalog.json': 1, 'clips/a-male.bin': 1});
   });
 
+  test('says how many bytes of an exercise have arrived', () async {
+    final clips = store();
+    expect(clips.progress('a', female: false), (got: 0, total: 7));
+    final seen = <int>[];
+    clips.received.addListener(() => seen.add(clips.progress('a', female: false).got));
+    await clips.ensure('a', female: false);
+    expect(seen.last, 7);
+    expect(seen, orderedEquals([...seen]..sort()));
+    // Files already there count at once.
+    final again = store();
+    await again.ensure('a', female: false);
+    expect(again.progress('a', female: false), (got: 7, total: 7));
+    await again.clear();
+    expect(again.progress('a', female: false).got, 0);
+  });
+
+  test('a download that broke off does not count', () async {
+    final clips = store();
+    broken = true;
+    await expectLater(clips.ensure('a', female: false), throwsA(isA<Exception>()));
+    expect(clips.progress('a', female: false).got, 0);
+    broken = false;
+    await clips.ensure('a', female: false);
+    expect(clips.progress('a', female: false), (got: 7, total: 7));
+  });
+
   test('two calls at the same time download each file once', () async {
     final clips = store();
     await Future.wait([clips.ensure('a', female: false), clips.ensure('a', female: false)]);

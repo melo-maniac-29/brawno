@@ -32,7 +32,14 @@ class FakeClips extends ClipStore {
     return download.future;
   }
 
+  /// What the page is told has arrived.
+  ({int got, int total}) bytes = (got: 0, total: 0);
+
+  @override
+  ({int got, int total}) progress(String exerciseId, {required bool female}) => bytes;
+
   void reset() {
+    bytes = (got: 0, total: 0);
     asked.clear();
     _download = null;
   }
