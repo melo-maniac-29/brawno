@@ -64,11 +64,11 @@ class _MineState extends State<Mine> {
                       header: true,
                       child: const Text('My routines', style: TextStyle(fontWeight: FontWeight.w700)),
                     ),
-                    SideButton(
+                    SlantButton(
                       'New',
                       () => _open(const RoutineEditor()),
                       semanticLabel: 'New routine',
-                      leading: Icons.add,
+                      icon: Icons.add,
                     ),
                   ],
                 ),

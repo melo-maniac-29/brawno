@@ -17,97 +17,6 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A sheet over the lower part of the page.
-Future<T?> openSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-  // The button that opened it was about here; a double tap must not press what took its place.
-  builder: (context) => Settle(child: SafeArea(child: builder(context))),
-);
-
-/// The name of a sheet and a line about it.
-class SheetTitle extends StatelessWidget {
-  const SheetTitle(this.title, {super.key, this.about});
-  final String title;
-  final String? about;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 22)),
-        ),
-        if (about != null) Text(about!, style: TextStyle(color: context.colors.dim)),
-      ],
-    ),
-  );
-}
-
-/// One thing to do, with its sign.
-class SheetOption extends StatelessWidget {
-  const SheetOption(this.icon, this.label, this.onTap, {super.key, this.under});
-  final IconData icon;
-  final String label;
-  final String? under;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: Ruled(
-        line: false,
-        minHeight: 60,
-        onTap: onTap,
-        child: Row(
-          spacing: 16,
-          children: [
-            Icon(icon, size: 22),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: text.titleSmall),
-                  if (under != null) Text(under!, style: text.bodySmall!.copyWith(color: context.colors.dim)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A few things to do, under [title]. The one chosen is the answer.
-Future<T?> chooseOption<T>(
-  BuildContext context, {
-  required String title,
-  String? about,
-  required List<(T, IconData, String, String?)> options,
-}) => openSheet<T>(
-  context,
-  (context) => SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SheetTitle(title, about: about),
-        for (final (value, icon, label, under) in options)
-          SheetOption(icon, label, () => Navigator.pop(context, value), under: under),
-        const SizedBox(height: 16),
-      ],
-    ),
-  ),
-);
-
 /// A workout taken from the list: one of the person's routines, a shipped one-day workout, or an
 /// empty one.
 typedef Choice = ({Routine? routine, PlanCard? plan});
@@ -195,7 +104,7 @@ Future<bool> confirmReplace(BuildContext context, List<String?> old, List<String
                 spacing: 8,
                 children: [
                   MainButton('Replace my week', () => Navigator.pop(context, true)),
-                  SideButton('Not now', () => Navigator.pop(context, false)),
+                  SlantButton('Not now', () => Navigator.pop(context, false)),
                 ],
               ),
             ),

@@ -3,6 +3,7 @@ import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week.dart';
@@ -117,29 +118,10 @@ class DonePage extends StatelessWidget {
         if (records.isNotEmpty) ...[
           const SectionTitle('New best'),
           for (final one in records)
-            MergeSemantics(
-              child: Ruled(
-                minHeight: 76,
-                child: Row(
-                  spacing: 16,
-                  children: [
-                    SizedBox(width: 64, height: 60, child: ExerciseImage(pictureId(one.exercise))),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(one.exercise.name, style: Theme.of(context).textTheme.titleSmall),
-                          Text(
-                            '${one.record}${wasText(one.exercise, one.set, before[one.exercise.id] ?? const [])}',
-                            style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            PictureRow(
+              picture: pictureId(one.exercise),
+              name: one.exercise.name,
+              under: '${one.record}${wasText(one.exercise, one.set, before[one.exercise.id] ?? const [])}',
             ),
         ],
         if (next != null) NextWorkout(next, exercises: data.routines.exercises),

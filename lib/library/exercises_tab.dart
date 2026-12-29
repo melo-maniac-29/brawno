@@ -18,11 +18,11 @@ class ExercisesTab extends StatelessWidget {
         if (!isBigText(context) || size.maxHeight >= 600 || View.of(context).viewInsets.bottom == 0)
           PageTop(
             title: 'Exercises',
-            action: SideButton(
+            action: SlantButton(
               'New',
               () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NewExercisePage())),
               semanticLabel: 'New exercise',
-              leading: Icons.add,
+              icon: Icons.add,
             ),
           ),
         Expanded(child: ExerciseBrowser(onTap: (e) => openExercise(context, e.id))),

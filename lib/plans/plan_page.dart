@@ -151,8 +151,8 @@ class _PlanPageState extends State<PlanPage> {
               Row(
                 spacing: 8,
                 children: [
-                  Expanded(child: SideButton('Put on a day', _putOnDay)),
-                  Expanded(child: SideButton('Save', _save)),
+                  Expanded(child: SlantButton('Put on a day', _putOnDay)),
+                  Expanded(child: SlantButton('Save', _save)),
                 ],
               ),
             ],
@@ -228,7 +228,9 @@ class _PlanPageState extends State<PlanPage> {
   List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) => [
     for (final entry in routine.exercises)
       if (exercises[entry.exerciseId] case final e?)
-        ExerciseRow(
+        PictureRow(
+          line: false,
+          trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
           picture: pictureId(e),
           name: e.name,
           under: workSummary(e, entry),

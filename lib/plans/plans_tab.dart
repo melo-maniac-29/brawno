@@ -10,7 +10,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +63,7 @@ class _PlansTabState extends State<PlansTab> {
       children: [
         PageTop(
           title: 'Plans',
-          action: SideButton('Make one', _makeOne, leading: Icons.add),
+          action: SlantButton('Make one', _makeOne, icon: Icons.add),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -155,7 +154,7 @@ class _PlansTabState extends State<PlansTab> {
     Map<T, String> choices,
     ValueChanged<T?> update, {
     String Function(T)? says,
-  }) => SideButton(chosen == null ? any : choices[chosen]!, () async {
+  }) => SlantButton(chosen == null ? any : choices[chosen]!, () async {
     // Wrapped, so that choosing "any" is told from closing the sheet.
     final picked = await choose<(T?,)>(
       context,

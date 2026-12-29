@@ -14,6 +14,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -358,30 +359,15 @@ class _YouLiftsState extends _Kept<YouLifts> {
                 '${relativeDay(dayOf(lift.points.last.ms), now, inText: true)}';
     }
     final won = gain == null ? null : Text(gain, style: Theme.of(context).textTheme.titleSmall);
-    return MergeSemantics(
-      child: Ruled(
-        minHeight: 76,
-        onTap: () => openExercise(context, e.id),
-        child: Row(
-          spacing: 16,
-          children: [
-            SizedBox(width: 64, height: 60, child: ExerciseImage(pictureId(e))),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.name, style: Theme.of(context).textTheme.titleSmall),
-                  Text(says, style: _dim(context)),
-                  // Large words need the width.
-                  if (isBigText(context)) ?won,
-                ],
-              ),
-            ),
-            if (!isBigText(context)) ?won,
-          ],
-        ),
-      ),
+    final large = isBigText(context);
+    return PictureRow(
+      picture: pictureId(e),
+      name: e.name,
+      under: says,
+      onTap: () => openExercise(context, e.id),
+      // Large words need the width.
+      below: large ? won : null,
+      trailing: large ? null : won,
     );
   }
 }

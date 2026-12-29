@@ -8,7 +8,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -220,35 +220,10 @@ class _FinishPageState extends State<FinishPage> {
     );
   }
 
-  Widget _exercise(BuildContext context, WorkoutExercise row) {
-    final skipped = row.sets.every((s) => s.doneAtMs == null);
-    return MergeSemantics(
-      child: Ruled(
-        minHeight: 76,
-        child: Row(
-          spacing: 16,
-          children: [
-            SizedBox(
-              width: 64,
-              height: 60,
-              child: Opacity(opacity: skipped ? 0.35 : 1, child: ExerciseImage(pictureId(row.exercise))),
-            ),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.exercise.name, style: Theme.of(context).textTheme.titleSmall),
-                  Text(
-                    _summary(row),
-                    style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _exercise(BuildContext context, WorkoutExercise row) => PictureRow(
+    picture: pictureId(row.exercise),
+    name: row.exercise.name,
+    under: _summary(row),
+    faded: row.sets.every((s) => s.doneAtMs == null),
+  );
 }

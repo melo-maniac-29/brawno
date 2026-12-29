@@ -49,48 +49,6 @@ Widget _withIcon(IconData? icon, Widget label, {IconData? after}) => icon == nul
         ],
       );
 
-/// A smaller control beside the main one: steppers, rest time, swaps.
-class SideButton extends StatelessWidget {
-  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.leading, this.trailing});
-  final String label;
-  final VoidCallback? onPressed;
-
-  /// Drawn before [label].
-  final IconData? leading;
-
-  /// Drawn after [label].
-  final IconData? trailing;
-
-  /// What a screen reader says when [label] is only a sign.
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        // Drawn a little smaller than the 48 dp that can be touched.
-        minimumSize: const Size(48, 40),
-        tapTargetSize: MaterialTapTargetSize.padded,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: const SlantBorder(),
-        backgroundColor: c.up2,
-        foregroundColor: c.ink,
-        disabledBackgroundColor: c.up2,
-        disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w700),
-        elevation: 0,
-      ),
-      child: _withIcon(
-        leading,
-        Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
-        after: trailing,
-      ),
-    );
-  }
-}
-
 /// A slanted button on the page: 40 px to the eye, 48 to the finger.
 class SlantButton extends StatelessWidget {
   const SlantButton(
@@ -98,6 +56,7 @@ class SlantButton extends StatelessWidget {
     this.onPressed, {
     super.key,
     this.icon,
+    this.trailing,
     this.semanticLabel,
     this.chosen,
     this.small = false,
@@ -106,8 +65,8 @@ class SlantButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Drawn before [label].
-  final IconData? icon;
+  /// Drawn before [label], and after it.
+  final IconData? icon, trailing;
 
   /// What a screen reader says when [label] is too short on its own.
   final String? semanticLabel;
@@ -138,7 +97,11 @@ class SlantButton extends StatelessWidget {
             .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w700),
         elevation: 0,
       ),
-      child: _withIcon(icon, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
+      child: _withIcon(
+        icon,
+        Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+        after: trailing,
+      ),
     );
     if (chosen == null) return button;
     return Semantics(selected: solid, inMutuallyExclusiveGroup: true, child: button);

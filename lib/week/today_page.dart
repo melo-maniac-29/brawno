@@ -87,7 +87,7 @@ class _TodayPageState extends State<TodayPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageTop(title: weekdayNames[shown], action: SideButton('Edit week', () => _open(const WeekPage()))),
+        PageTop(title: weekdayNames[shown], action: SlantButton('Edit week', () => _open(const WeekPage()))),
         Expanded(
           child: ListView(
             children: [
@@ -153,10 +153,10 @@ class _TodayPageState extends State<TodayPage> {
       // A day gone by is not planned again.
       if (shown >= todays)
         padded(
-          SideButton(
+          SlantButton(
             routine == null && done == null ? 'Train anyway' : 'Something else $other',
             () => _somethingElse(data, shown, date),
-            leading: Icons.swap_horiz,
+            icon: Icons.swap_horiz,
           ),
         ),
       if (day.changed && shown >= todays)
@@ -181,7 +181,7 @@ class _TodayPageState extends State<TodayPage> {
                 '${data.routines.byId[missed.routineId]!.name} on ${weekdayNames[missed.day]} was missed.',
                 style: TextStyle(color: c.dim),
               ),
-              SideButton('Do it today', () => openWorkout(context, routineId: missed.routineId)),
+              SlantButton('Do it today', () => openWorkout(context, routineId: missed.routineId)),
             ],
           ),
         ),
@@ -196,7 +196,9 @@ class _TodayPageState extends State<TodayPage> {
         const SectionTitle('What you will do'),
         for (final entry in routine.exercises)
           if (exercises[entry.exerciseId] case final e?)
-            ExerciseRow(
+            PictureRow(
+              line: false,
+              trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
               picture: pictureId(e),
               name: e.name,
               under: workSummary(e, entry),
@@ -260,7 +262,7 @@ class _TodayPageState extends State<TodayPage> {
       homeTab.value = HomeTab.plans.index;
     }
 
-    final empty = padded(SideButton('Start empty workout', () => openWorkout(context), leading: Icons.add));
+    final empty = padded(SlantButton('Start empty workout', () => openWorkout(context), icon: Icons.add));
     final top = [
       if (running != null) ..._running(context, running),
       if (routines.isEmpty) ...[
@@ -281,7 +283,7 @@ class _TodayPageState extends State<TodayPage> {
       ],
     ];
     final bottom = [
-      if (routines.isNotEmpty) ...[padded(SideButton('Pick a ready week', pickAWeek)), if (running == null) empty],
+      if (routines.isNotEmpty) ...[padded(SlantButton('Pick a ready week', pickAWeek)), if (running == null) empty],
       const SizedBox(height: 24),
     ];
     return Column(

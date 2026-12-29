@@ -1,7 +1,7 @@
 # Exercise pictures
 
-Renders `assets/thumbs/<id>.webp` (680, longest side 320 px) and `assets/hero/<group>.webp`
-(6, longest side 1200 px) with the upstream web player and a studio light.
+Renders `assets/thumbs/<id>.webp` (680, longest side 320 px) with the upstream web player and a
+studio light.
 
 Needs Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
 `/Applications`). Run from the repository root:
@@ -13,7 +13,7 @@ git -C ../upstream checkout bb23e63eb1ffb52d192842584e12abadb783ffe4
 
 npm ci --prefix tool/thumbs
 node tool/thumbs/render.mjs ../upstream                            # everything, about 2 minutes
-node tool/thumbs/render.mjs ../upstream barbell-squat hero:back    # only these
+node tool/thumbs/render.mjs ../upstream barbell-squat              # only these
 
 # assets/catalog.json and assets/manifest.json
 python3 -I tool/make_manifest.py ../upstream

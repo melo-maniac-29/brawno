@@ -99,36 +99,53 @@ class DayRow extends StatelessWidget {
   }
 }
 
-/// One exercise of a workout: its picture, name and sets.
-class ExerciseRow extends StatelessWidget {
-  const ExerciseRow({super.key, required this.picture, required this.name, required this.under, required this.onTap});
+/// A picture of a movement with its name and a line about it.
+class PictureRow extends StatelessWidget {
+  const PictureRow({
+    super.key,
+    required this.picture,
+    required this.name,
+    required this.under,
+    this.trailing,
+    this.below,
+    this.onTap,
+    this.line = true,
+    this.faded = false,
+  });
   final String picture, name, under;
-  final VoidCallback onTap;
+
+  /// At the end of the row, and under the words.
+  final Widget? trailing, below;
+  final VoidCallback? onTap;
+  final bool line;
+
+  /// The picture of what was not done.
+  final bool faded;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final text = Theme.of(context).textTheme;
     return MergeSemantics(
       child: Ruled(
-        line: false,
+        line: line,
         minHeight: 76,
         onTap: onTap,
         child: Row(
           spacing: 16,
           children: [
-            rowPicture(picture),
+            Opacity(opacity: faded ? 0.35 : 1, child: rowPicture(picture)),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, style: text.titleSmall),
-                  Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
+                  Text(under, style: text.bodySmall!.copyWith(color: context.colors.dim)),
+                  ?below,
                 ],
               ),
             ),
-            Icon(Icons.play_arrow_outlined, color: c.dim),
+            ?trailing,
           ],
         ),
       ),

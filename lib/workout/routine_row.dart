@@ -30,7 +30,7 @@ class RoutineRow extends StatelessWidget {
         ),
       ],
     );
-    final start = SideButton(
+    final start = SlantButton(
       'Start',
       () => openWorkout(context, routineId: routine.id),
       semanticLabel: 'Start ${routine.name}',
