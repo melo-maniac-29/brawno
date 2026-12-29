@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// The one big action on a screen.
 class MainButton extends StatelessWidget {
-  const MainButton(this.label, this.onPressed, {super.key});
+  const MainButton(this.label, this.onPressed, {super.key, this.icon});
   final String label;
   final VoidCallback? onPressed;
+
+  /// Drawn before [label].
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -27,19 +30,42 @@ class MainButton extends StatelessWidget {
         textStyle: Theme.of(context).textTheme.titleLarge,
         elevation: 0,
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      child: _withIcon(icon, Text(label, textAlign: TextAlign.center)),
     );
   }
 }
 
+/// [label] with [icon] before it, when there is one.
+Widget _withIcon(IconData? icon, Widget label) => icon == null
+    ? label
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Icon(icon),
+          Flexible(child: label),
+        ],
+      );
+
 /// A smaller control beside the main one: steppers, rest time, swaps.
 class SideButton extends StatelessWidget {
-  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.large = false, this.icon});
+  const SideButton(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.semanticLabel,
+    this.large = false,
+    this.icon,
+    this.leading,
+  });
   final String label;
   final VoidCallback? onPressed;
 
   /// Drawn instead of [label], for a sign the app's font does not have.
   final IconData? icon;
+
+  /// Drawn before [label].
+  final IconData? leading;
 
   /// For a sign or a digit that is the whole point of the button.
   final bool large;
@@ -64,7 +90,7 @@ class SideButton extends StatelessWidget {
         elevation: 0,
       ),
       child: icon == null
-          ? Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)
+          ? _withIcon(leading, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center))
           : Icon(icon, semanticLabel: semanticLabel),
     );
   }

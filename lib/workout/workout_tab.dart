@@ -5,11 +5,9 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_editor.dart';
@@ -23,9 +21,6 @@ typedef _Data = ({
 
   /// The routine the running workout came from.
   int? activeRoutine,
-
-  /// When each routine was last started.
-  Map<int, int> lastDone,
   Map<String, Exercise> exercises,
 });
 
@@ -37,7 +32,6 @@ Future<_Data> _load() async {
     next: routines.where((r) => r.id == nextId).firstOrNull,
     active: await store.activeWorkout(),
     activeRoutine: await store.activeRoutine(),
-    lastDone: {for (final (id, startedMs) in await store.lastDone()) id: startedMs},
     exercises: await exercisesById([
       for (final r in routines)
         for (final e in r.exercises) e.exerciseId,
@@ -96,41 +90,39 @@ class _WorkoutTabState extends State<WorkoutTab> {
         for (final routine in data.routines)
           if (routine.id != shown) routine,
       ];
-      return LayoutBuilder(
-        builder: (context, size) {
-          // Leaves the first of the other routines peeking in from below.
-          final height = (size.maxHeight - 192).clamp(360.0, 520.0);
-          // Long-press to drag; a screen reader gets "Move up" and "Move down".
-          return ReorderableListView.builder(
-            header: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Brand(),
-                active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
-              ],
-            ),
-            itemCount: others.length,
-            itemBuilder: (context, i) =>
-                KeyedSubtree(key: ValueKey(others[i].id), child: _row(context, others[i], data)),
-            onReorderItem: (from, to) => _move(data.routines, others[from], others[to]),
-            proxyDecorator: (child, _, _) => Material(color: context.colors.up, child: child),
-            footer: Ruled(
-              child: SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 16,
-                  children: [
-                    if (active == null) TextAction('Empty workout', _workout),
-                    TextAction('New routine', _newRoutine, end: active == null),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+      // Long-press to drag; a screen reader gets "Move up" and "Move down".
+      return ReorderableListView.builder(
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Brand(),
+            active != null ? _running(context, active) : _next(context, next!, data.exercises),
+            _myRoutines(context),
+          ],
+        ),
+        itemCount: others.length,
+        itemBuilder: (context, i) => KeyedSubtree(key: ValueKey(others[i].id), child: _row(context, others[i], data)),
+        onReorderItem: (from, to) => _move(data.routines, others[from], others[to]),
+        proxyDecorator: (child, _, _) => Material(color: context.colors.up, child: child),
+        footer: const SizedBox(height: 24),
       );
     },
+  );
+
+  Widget _myRoutines(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [
+          Semantics(header: true, child: Text('My routines', style: Theme.of(context).textTheme.titleSmall)),
+          SideButton('New', _newRoutine, semanticLabel: 'New routine', leading: Icons.add),
+        ],
+      ),
+    ),
   );
 
   Widget _empty(BuildContext context) => FillScroll(
@@ -159,145 +151,121 @@ class _WorkoutTabState extends State<WorkoutTab> {
     ],
   );
 
-  Widget _next(BuildContext context, Routine next, Map<String, Exercise> exercises, double height) => _hero(
+  Widget _next(BuildContext context, Routine next, Map<String, Exercise> exercises) => _hero(
     context,
-    height: height,
-    over: 'Next',
+    over: 'Next in your plan',
     name: next.name,
-    detail: next.exercises.isEmpty
-        ? 'No exercises'
-        : '${plural(next.exercises.length, 'exercise')},\nabout ${routineMinutes(next)} min',
+    detail: routineSummary(next),
     exercise: exercises[next.exercises.firstOrNull?.exerciseId],
-    button: MainButton('Start ${next.name}', () => _workout(routineId: next.id)),
+    buttons: [
+      MainButton('Start ${next.name}', () => _workout(routineId: next.id), icon: Icons.play_arrow),
+      const SizedBox(height: 8),
+      SideButton('Start empty workout', _workout, leading: Icons.add),
+    ],
   );
 
-  Widget _running(BuildContext context, Workout active, double height) {
+  Widget _running(BuildContext context, Workout active) {
     final sets = [for (final e in active.exercises) ...e.sets];
     final current =
         active.exercises.where((e) => e.sets.any((s) => s.id == active.currentSet)).firstOrNull ??
         active.exercises.firstOrNull;
     return _hero(
       context,
-      height: height,
       over: 'Running',
       name: active.name,
       detail: '${sets.where((s) => s.doneAtMs != null).length} of ${plural(sets.length, 'set')} done',
       exercise: current?.exercise,
-      button: MainButton('Continue ${active.name}', _workout),
+      buttons: [MainButton('Continue ${active.name}', _workout, icon: Icons.play_arrow)],
     );
   }
 
-  /// The giant name, the big 3D body behind it and the button, over the dim curves of the logo.
+  /// The routine's name beside its first exercise, and the buttons that start it.
   Widget _hero(
     BuildContext context, {
-    required double height,
     required String over,
     required String name,
     required String detail,
     required Exercise? exercise,
-    required Widget button,
+    required List<Widget> buttons,
   }) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    return Stack(
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Positioned(right: -128, top: 56, height: 312, child: Bowls(0)),
-        if (exercise != null)
-          Positioned(
-            top: 40,
-            left: 80,
-            right: 8,
-            bottom: 80,
+        Text(over, style: text.bodyMedium!.copyWith(color: c.dim)),
+        _GiantName(name),
+        const SizedBox(height: 8),
+        Text(detail, style: text.bodyMedium!.copyWith(color: c.dim)),
+      ],
+    );
+    final picture = exercise == null
+        ? null
+        : SizedBox(
+            width: 128,
+            height: 128,
             child: ExcludeSemantics(child: ExerciseImage(pictureId(exercise), large: true)),
-          ),
-        // The figure fades into the floor the button stands on.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 168,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [c.bg.withValues(alpha: 0), c.bg],
-                  stops: const [0, 0.6],
-                ),
-              ),
-            ),
-          ),
-        ),
-        // Text and button set the height, so large text makes the hero taller.
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Large text needs the whole width, so the picture goes under it.
+          if (picture == null)
+            words
+          else if (isBigText(context)) ...[
+            words,
+            Center(child: picture),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 8,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(over, style: text.labelLarge!.copyWith(color: c.dim)),
-                    _GiantName(name),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(160)),
-                      child: Text(detail, style: text.bodyMedium!.copyWith(color: c.dim)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                button,
+                Expanded(child: words),
+                picture,
               ],
             ),
-          ),
-        ),
-      ],
+          const SizedBox(height: 16),
+          ...buttons,
+        ],
+      ),
     );
   }
 
-  /// Another routine: its name, and its figures standing on one floor.
+  /// Another routine: what is in it, and its own start.
   Widget _row(BuildContext context, Routine routine, _Data data) {
-    final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final last = data.lastDone[routine.id];
-    final pictures = [for (final e in routine.exercises.take(3)) pictureId(data.exercises[e.exerciseId]!)];
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(routine.name, style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          routine.exercises.isEmpty
+              ? 'No exercises'
+              : [for (final e in routine.exercises) data.exercises[e.exerciseId]!.name].join(', '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodySmall!.copyWith(color: context.colors.dim),
+        ),
+      ],
+    );
+    final start = SideButton('Start', () => _workout(routineId: routine.id), semanticLabel: 'Start ${routine.name}');
     return Ruled(
-      minHeight: 128,
+      minHeight: 88,
       onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutinePage(routine.id))),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 96),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(routine.name, style: text.headlineSmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      last == null
-                          ? plural(routine.exercises.length, 'exercise')
-                          : 'Last done ${relativeDay(dayOf(last), DateTime.now(), inText: true)}',
-                      style: text.bodySmall!.copyWith(color: c.dim),
-                    ),
-                  ],
-                ),
+        child: isBigText(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [words, start])
+            : Row(
+                spacing: 16,
+                children: [
+                  Expanded(child: words),
+                  start,
+                ],
               ),
-            ),
-            if (!isBigText(context))
-              for (final id in pictures) SizedBox(width: 64, height: 88, child: ExerciseImage(id)),
-          ],
-        ),
       ),
     );
   }
@@ -314,7 +282,7 @@ class _GiantName extends StatelessWidget {
     maxScaleFactor: 1.3,
     child: LayoutBuilder(
       builder: (context, size) {
-        final style = Theme.of(context).textTheme.displaySmall!;
+        final style = Theme.of(context).textTheme.displaySmall!.copyWith(fontSize: 56, letterSpacing: -2.5);
         final scaler = MediaQuery.textScalerOf(context);
         var widest = 0.0;
         for (final word in name.split(' ')) {

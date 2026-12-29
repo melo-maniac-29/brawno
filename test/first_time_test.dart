@@ -147,7 +147,7 @@ void main() {
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), ['Full body A', 'Full body B', 'Full body C']);
     expect(await tester.welcomed(), isTrue);
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Next in your plan'), findsOneWidget);
     expect(find.text('Start Full body A'), findsOneWidget);
     expect(find.text('Use this plan'), findsNothing);
   });
@@ -319,7 +319,7 @@ void main() {
     );
     await tester.ask(reloadSettings);
     await tester.openApp();
-    await tester.hit(find.text('New routine'));
+    await tester.hit(find.bySemanticsLabel('New routine'));
     expect(find.text('Own routine'), findsOneWidget);
     await tester.hit(find.text('Ready plan'));
     await tester.until(find.text('Show plans'));
@@ -333,8 +333,12 @@ void main() {
     expect(await tester.names(), ['Mine', 'Full body A', 'Full body B', 'Full body C']);
     expect(find.text('Start Mine'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('New routine'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.hit(find.text('New routine'));
+    await tester.scrollUntilVisible(
+      find.bySemanticsLabel('New routine'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.hit(find.bySemanticsLabel('New routine'));
     await tester.hit(find.text('Own routine'));
     expect(find.byType(RoutineEditor), findsOneWidget);
   });

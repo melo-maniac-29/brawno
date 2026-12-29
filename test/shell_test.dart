@@ -12,6 +12,8 @@ void main() {
     final nav = find.byType(TabNav);
     final labels = tester.widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)));
     expect(labels.map((t) => t.data), ['Workout', 'Library', 'You']);
+    final icons = tester.widgetList<Icon>(find.descendant(of: nav, matching: find.byType(Icon)));
+    expect(icons.map((i) => i.icon), [Icons.fitness_center, Icons.menu_book_outlined, Icons.person_outline]);
     expect(find.text('Workout'), findsOneWidget); // the tab; the page is headed by the brand
     expect(find.text('brawno'), findsOneWidget);
     expect(find.text('Library'), findsOneWidget);

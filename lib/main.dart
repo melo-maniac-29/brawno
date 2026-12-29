@@ -6,7 +6,6 @@ import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/workout_tab.dart';
@@ -59,7 +58,7 @@ class FitApp extends StatelessWidget {
   }
 }
 
-const _tabs = ['Workout', 'Library', 'You'];
+const _tabs = [('Workout', Icons.fitness_center), ('Library', Icons.menu_book_outlined), ('You', Icons.person_outline)];
 const _pages = [WorkoutTab(), LibraryTab(), YouTab()];
 
 class Shell extends StatefulWidget {
@@ -123,7 +122,7 @@ class _ShellState extends State<Shell> {
   );
 }
 
-/// Text labels with a bar over the current one.
+/// An icon over its name for each tab, the current one in ink.
 class TabNav extends StatelessWidget {
   const TabNav({super.key, required this.current, required this.onSelect});
   final int current;
@@ -132,58 +131,45 @@ class TabNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final label = Theme.of(context).textTheme.bodyMedium!;
-    return ColoredBox(
-      color: c.bg,
+    final label = Theme.of(context).textTheme.labelMedium!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
       child: SafeArea(
         top: false,
         child: Row(
           children: [
-            for (final (i, tab) in _tabs.indexed)
+            for (final (i, (name, icon)) in _tabs.indexed)
               Expanded(
                 child: Semantics(
                   button: true,
                   selected: i == current,
                   child: InkWell(
                     onTap: () => onSelect(i),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        if (i == current)
-                          Positioned(
-                            bottom: 12,
-                            left: 0,
-                            right: 0,
-                            child: FractionallySizedBox(
-                              widthFactor: 0.2,
-                              child: DecoratedBox(
-                                decoration: ShapeDecoration(
-                                  color: c.ink,
-                                  shape: const SlantBorder(radius: 0, lean: 0.56),
-                                ),
-                                child: const SizedBox(height: 3),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 4,
+                          children: [
+                            Icon(icon, color: i == current ? c.ink : c.dim),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                name,
+                                style: i == current
+                                    ? label.copyWith(fontWeight: FontWeight.w700)
+                                    : label.copyWith(color: c.dim),
                               ),
                             ),
-                          ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
-                          child: Center(
-                            heightFactor: 1,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 20),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  tab,
-                                  style: i == current
-                                      ? label.copyWith(fontWeight: FontWeight.w700)
-                                      : label.copyWith(color: c.dim),
-                                ),
-                              ),
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
