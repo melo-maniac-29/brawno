@@ -16,6 +16,7 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
+import 'package:fit_app/workout/routine_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -248,6 +249,16 @@ void main() {
     for (final heading in ['Warm up', 'Workout', 'Stretch']) {
       expect(find.text(heading), findsOneWidget);
     }
+  });
+
+  testWidgets('a routine in a list names what is trained', (tester) async {
+    final id = (await tester.runAsync(full))!;
+    final (routine, exercises) = await tester.core(() async {
+      final routine = (await store.routines()).firstWhere((r) => r.id == id);
+      return (routine, {for (final e in routine.exercises) e.exerciseId: await store.exercise(id: e.exerciseId)});
+    });
+    await tester.show(Material(child: RoutineRow(routine, exercises: exercises)));
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
   });
 
   testWidgets('after the last working set comes the stretch, and skipping it finishes', (tester) async {
