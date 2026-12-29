@@ -1,0 +1,505 @@
+{
+ "format": 1,
+ "title": "Steady start, 3 days",
+ "about": "For older people, or anyone unsure or out of shape. Gentle strength and balance, using a chair, a wall and a kitchen counter. In weeks 1 and 2 do 1 set. Stop each set when you could do 3 more. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 3,
+ "routines": [
+  {
+   "name": "Stand up, wall push and balance",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Easier: stand and push against a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance",
+     "notes": "Each leg. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 20,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Along the counter.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Side steps, hinge and balance",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Easier: push against the kitchen counter.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-hip-abduction",
+     "notes": "Each leg. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "supermans",
+     "notes": "Small and slow.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance",
+     "notes": "Each leg. Hold the counter.",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 20,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "wall-sit",
+     "notes": "Only a little bend. Back on the wall.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 15,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "worlds-greatest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Step back, bridge and balance",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-reverse-lunge",
+     "notes": "Small steps, holding the counter. Reps are for each leg.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 2,
+       "reps": [
+        5,
+        8
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Easier: stand and push against a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "notes": "Hold the top for 2 seconds.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance-reach",
+     "notes": "Each leg. Small reaches. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        4,
+        6
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Along the counter.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "stretch",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

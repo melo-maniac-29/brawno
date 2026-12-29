@@ -1,8 +1,12 @@
 import 'dart:async';
+
+
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/exercise_browser.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plan_row.dart';
@@ -272,32 +276,64 @@ void main() {
     final source = ShippedPlans();
     Future<List<PlanCard>> all(PlanFilter filter) async =>
         (await tester.ask(() => source.find(filter, limit: 1000))).plans;
-    for (final place in core.Place.values) {
-      expect((await all(planFilter(oneDay: true, place: place))).length, greaterThanOrEqualTo(7), reason: '$place');
-      for (var days = 2; days <= 6; days++) {
-        final found = await all(planFilter(place: place, days: days));
-        expect(found, isNotEmpty, reason: '$place $days');
-        for (final card in found) {
-          expect((card.place, card.days, card.oneDay), (place, days, false));
-          expect(card.week.where((on) => on).length, days, reason: card.title);
-          expect(card.picture, isNotNull);
-          expect(card.minutes, greaterThan(0));
-        }
+    // What the first start can ask: where, and 2 to 6 days. Where a place has no week that long, the
+    // nearest is offered; the gentlest comes first, so a new person can take the first.
+    for (final (place, days, offered) in [
+      (core.Place.gym, 2, ['Gym start, 2 days', 'Full body, 2 days']),
+      (core.Place.gym, 3, ['Gym start, 3 days', 'Full body, 3 days', 'Glutes and legs, 3 days']),
+      (core.Place.gym, 4, ['Upper and lower, 4 days']),
+      (core.Place.gym, 5, ['Five day split']),
+      (core.Place.gym, 6, ['Push, pull, legs, 6 days']),
+      (core.Place.dumbbells, 2, ['Dumbbells, 2 days']),
+      (core.Place.dumbbells, 3, ['Dumbbells, 3 days']),
+      (core.Place.dumbbells, 4, ['Dumbbells, upper and lower']),
+      (core.Place.dumbbells, 5, ['Dumbbells, 4 days and an easy day']),
+      (core.Place.dumbbells, 6, ['Dumbbells, 4 days and an easy day']),
+      (core.Place.none, 2, ['No equipment, 2 days']),
+      (core.Place.none, 3, ['No equipment, 3 days', 'Steady start, 3 days']),
+      (core.Place.none, 4, ['No equipment, 3 days and an easy day']),
+      (core.Place.none, 5, ['No equipment, 3 days and an easy day']),
+      (core.Place.none, 6, ['No equipment, 3 days and an easy day']),
+    ]) {
+      final found = await all(planFilter(place: place, near: days));
+      expect(found.map((p) => p.title), offered, reason: '$place $days');
+      for (final card in found) {
+        expect((card.place, card.oneDay), (place, false));
+        expect(card.week.where((on) => on).length, card.days, reason: card.title);
+        expect(card.picture, isNotNull);
+      }
+    }
+
+    // Every session is as long as a visit can be, warm-up and stretch counted.
+    final singles = await all(planFilter(oneDay: true));
+    for (final card in [...await all(planFilter()), ...singles]) {
+      final plan = await tester.ask(card.open);
+      final exercises = await tester.ask(
+        () => exercisesById([
+          for (final r in plan.routines)
+            for (final e in r.exercises) e.exerciseId,
+        ]),
+      );
+      for (final routine in plan.routines) {
+        final most = card.place == core.Place.gym ? 75 : 55;
+        expect(routineMinutes(routine, exercises), inInclusiveRange(15, most), reason: '${card.title} ${routine.name}');
       }
     }
 
     // A title that says how long it takes agrees with the app's estimate.
-    final singles = await all(planFilter(oneDay: true));
     final timed = RegExp(r'(\d+) min$');
     final said = [
       for (final card in singles)
         if (timed.firstMatch(card.title) case final match?) (card.title, int.parse(match[1]!), card.minutes),
     ];
-    expect(said.length, greaterThanOrEqualTo(20));
+    expect(said.length, singles.length);
     for (final (title, words, estimate) in said) {
       expect(estimate, words, reason: title);
     }
-    expect((singles.first.place, singles.first.title), (core.Place.gym, 'Chest day, 45 min'));
+    expect((singles.first.place, singles.first.title), (core.Place.gym, 'Full body, 45 min'));
+    for (final place in core.Place.values) {
+      expect(singles.where((p) => p.place == place), isNotEmpty, reason: '$place');
+    }
 
     // Muscle and time narrow the one-day workouts.
     final chest = await all(planFilter(oneDay: true, muscle: 'Chest'));
@@ -430,24 +466,24 @@ void main() {
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.text('Any days'));
     await tester.hit(find.text('2 days'));
-    await tester.until(find.text('First push-ups'));
+    await tester.until(find.text('No equipment, 2 days'));
     expect(find.text('2 days a week, by Brawno'), findsOneWidget, reason: 'the chosen place is not repeated');
 
-    await tester.hit(find.text('First push-ups'));
+    await tester.hit(find.text('No equipment, 2 days'));
     await tester.until(find.text('Use this week'));
     expect(find.text('By Brawno'), findsOneWidget);
     expect(find.text('No equipment, 2 days a week'), findsOneWidget);
-    expect(find.text('Supermans'), findsNothing);
-    await tester.reach(find.text('Glutes, push-ups and core'));
-    await tester.hit(find.text('Glutes, push-ups and core'));
-    await tester.reach(find.text('Supermans'));
-    expect(find.text('3 sets of 8 to 15'), findsOneWidget);
+    expect(find.text('Pike push-up'), findsNothing);
+    await tester.reach(find.text('Lunge, shoulders and hinge'));
+    await tester.hit(find.text('Lunge, shoulders and hinge'));
+    await tester.reach(find.text('Pike push-up'));
+    expect(find.text('3 sets of 5 to 12'), findsWidgets);
     expect(await tester.names(), isEmpty);
 
     // No week yet, so there is nothing to compare with.
     await tester.hit(find.text('Use this week'));
     await tester.until(find.text('Edit week'));
-    expect(await tester.names(), ['Push-ups and legs', 'Glutes, push-ups and core']);
+    expect(await tester.names(), ['Squat, push-up and bridge', 'Lunge, shoulders and hinge']);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(homeTab.value, HomeTab.today.index);
   });
@@ -491,13 +527,13 @@ void main() {
     await tester.openApp();
     await tester.toPlans();
     await tester.hit(find.text('One day'));
-    await tester.until(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Full body, 45 min'));
     // The name says how long; the line under it does not say it again.
     for (final row in tester.widgetList<DayRow>(find.byType(DayRow))) {
       expect(row.name, endsWith(' min'));
       expect(row.under, isNot(contains(' min')));
     }
-    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.hit(find.text('Full body, 45 min'));
     await tester.until(find.text('Start now'));
     expect(find.textContaining(', about '), findsNothing);
     await tester.reach(find.text('Barbell bench press'));
@@ -505,23 +541,23 @@ void main() {
 
     await tester.hit(find.text('Save'));
     expect(find.text('Saved. It is under Mine.'), findsOneWidget);
-    expect(await tester.names(), ['Chest']);
+    expect(await tester.names(), ['Full body']);
 
     // The note is above the buttons, so the next tap needs no wait.
     await tester.hit(find.text('Put on a day'));
     await tester.hit(find.text('Today'));
     await tester.until(find.byType(TodayPage));
-    expect(await tester.names(), ['Chest'], reason: 'kept once');
+    expect(await tester.names(), ['Full body'], reason: 'kept once');
     expect(find.byType(PlanPage), findsNothing);
 
     await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
-    await tester.until(find.text('Chest day, 45 min'));
-    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Full body, 45 min'));
+    await tester.hit(find.text('Full body, 45 min'));
     await tester.until(find.text('Start now'));
     await tester.hit(find.text('Start now'));
     await tester.until(find.byType(LivePage));
-    expect((await tester.ask(store.activeWorkout))?.name, 'Chest');
-    expect(await tester.names(), ['Chest']);
+    expect((await tester.ask(store.activeWorkout))?.name, 'Full body');
+    expect(await tester.names(), ['Full body']);
   });
 
   testWidgets('a picked plan file is shown first and saved only when asked', (tester) async {
@@ -760,8 +796,8 @@ void main() {
     await tester.openApp();
     await tester.toPlans();
     await tester.hit(find.text('One day'));
-    await tester.until(find.text('Chest day, 45 min'));
-    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Full body, 45 min'));
+    await tester.hit(find.text('Full body, 45 min'));
     await tester.until(find.text('Start now'));
     await tester.hit(find.text('Put on a day'));
     await tester.hit(find.text('Saturday'));

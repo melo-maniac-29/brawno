@@ -1,0 +1,418 @@
+{
+ "format": 1,
+ "title": "No equipment, 2 days",
+ "about": "Two full body days. In the first weeks do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower slowly for 3 seconds and pause at the bottom. Stop each set when you could still do 2 or 3 good reps. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 2,
+ "routines": [
+  {
+   "name": "Squat, push-up and bridge",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 4,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "push-up",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 4,
+       "reps": [
+        5,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "single-leg-glute-bridge",
+     "notes": "Each leg.",
+     "swaps": [
+      "glute-bridge"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "walking-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "supermans",
+     "notes": "Hold the top for 2 seconds.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "squat-to-calf-raise",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lunge, shoulders and hinge",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-reverse-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "pike-push-up",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "single-legged-romanian-deadlifts",
+     "notes": "Each leg. Touch a wall for balance.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "wide-push-up",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side. Pause when stretched out.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "front-plank-on-elbows",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 30,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "worlds-greatest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "format": 1,
+ "title": "Quiet workout, 20 min",
+ "about": "No jumping and no noise, fine for a flat. A short session, not a whole week of work. Your back and arms get less here, because there is nothing to pull on. Stop each set when you could still do 2 or 3 good reps.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Quiet circuit",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "wall-sit",
+     "notes": "Back on a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 30,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "swaps": [
+      "push-up"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "frog-pump",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        10
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

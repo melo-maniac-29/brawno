@@ -1,0 +1,199 @@
+{
+ "format": 1,
+ "title": "No equipment full body, 45 min",
+ "about": "One complete session, a good choice if you train once a week. Beginners do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower slowly for 3 seconds and pause at the bottom. Stop each set when you could still do 2 or 3 good reps. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Full body",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "push-up",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "single-legged-romanian-deadlifts",
+     "notes": "Each leg. Touch a wall for balance.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-reverse-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "pike-push-up",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        5,
+        10
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "supermans",
+     "notes": "Hold the top for 2 seconds.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

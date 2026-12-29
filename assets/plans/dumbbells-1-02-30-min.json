@@ -1,0 +1,141 @@
+{
+ "format": 1,
+ "title": "Dumbbells, 30 min",
+ "about": "A short session for a busy day, with upper and lower body taking turns. Stop each set when you could still do 2 or 3 good reps. Weights too light? Do more reps, up to 25. Then do one arm or leg at a time, pause at the bottom and lower slowly.",
+ "author": "Brawno",
+ "place": "dumbbells",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Half an hour",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-thruster",
+     "notes": "Squat, then press up in one move.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-row-bilateral",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "push-up",
+     "notes": "On your knees if needed.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        6,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-deadlift",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,600 @@
+{
+ "format": 1,
+ "title": "Dumbbells, 3 days",
+ "about": "Three different full body days. In the first weeks do 2 sets. No bench needed. Stop each set when you could still do 2 or 3 good reps. Weights too light? Do more reps, up to 25. Then do one arm or leg at a time, pause at the bottom and lower slowly. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "dumbbells",
+ "days": 3,
+ "routines": [
+  {
+   "name": "Front squat, row and floor press",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-front-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "floor-press",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-row-unilateral",
+     "notes": "Each arm.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "single-leg-glute-bridge",
+     "notes": "Each leg.",
+     "swaps": [
+      "glute-bridge"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-lateral-raise",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        20
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-hammer-curl",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Deadlift, press and lunge",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "leg-swings-front-to-back",
+     "part": "warm-up",
+     "notes": "Each leg. Hold something.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-deadlift",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "standing-dumbbell-overhead-press",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-reverse-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-row-bilateral",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "push-up",
+     "notes": "On your knees if needed.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "single-arm-tricep-extension",
+     "notes": "Each arm.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Holding your dumbbells.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        20,
+        30
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "worlds-greatest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Split squat, one leg hinge and shoulders",
+   "exercises": [
+    {
+     "id": "shadow-boxing",
+     "part": "warm-up",
+     "notes": "Easy and relaxed. Or march on the spot.",
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-alternating-lateral-lunge",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "quadruped-thoracic-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-goblet-split-squat",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "single-leg-dumbbell-romanian-deadlift",
+     "notes": "Each leg.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "wide-push-up",
+     "notes": "On your knees if needed.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        6,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-row-unilateral",
+     "notes": "Each arm.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "arnold-press",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "zottman-curl",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "elbow-side-plank",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 25,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "spiderman-stretch",
+     "part": "stretch",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "stretch",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

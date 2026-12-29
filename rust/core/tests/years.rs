@@ -18,7 +18,7 @@ fn ten_years_of_training_stay_fast() {
     )
     .unwrap();
     let plan = s
-        .read_plan(&read("plans/gym-6-01-twice-through.json"))
+        .read_plan(&read("plans/gym-6-01-push-pull-legs.json"))
         .unwrap();
     let ids: Vec<i64> = plan
         .routines
@@ -96,15 +96,15 @@ fn ten_years_of_training_stay_fast() {
     });
     time("exercise history", &mut || {
         assert!(!s
-            .exercise_history("lat-pulldown", None, 20)
+            .exercise_history("neutral-grip-lat-pulldown", None, 20)
             .unwrap()
             .is_empty())
     });
     time("records", &mut || {
-        assert!(!s.exercise_records("lat-pulldown").unwrap().is_empty())
+        assert!(!s.exercise_records("neutral-grip-lat-pulldown").unwrap().is_empty())
     });
     time("progress", &mut || {
-        assert!(s.exercise_progress("lat-pulldown", 0).unwrap().len() >= 520)
+        assert!(s.exercise_progress("neutral-grip-lat-pulldown", 0).unwrap().len() >= 520)
     });
     time("most done", &mut || {
         assert_eq!(s.most_done(0, 3).unwrap().len(), 3)

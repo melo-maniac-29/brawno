@@ -1,0 +1,445 @@
+{
+ "format": 1,
+ "title": "Gym start, 2 days",
+ "about": "For your first months in a gym. Machines come first because they are easy to learn. In weeks 1 and 2 do 1 or 2 easy sets. After that, stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "gym",
+ "days": 2,
+ "routines": [
+  {
+   "name": "Leg press, chest and row",
+   "exercises": [
+    {
+     "id": "cycling-warmup",
+     "part": "warm-up",
+     "notes": "Easy. You can still talk in full sentences.",
+     "swaps": [
+      "steady-state-rowing-machine",
+      "incline-treadmill-walk",
+      "elliptical"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "machine-leg-press",
+     "swaps": [
+      "dumbbell-goblet-squat",
+      "dumbbell-squat"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "machine-chest-press",
+     "swaps": [
+      "dumbbell-bench-press",
+      "cable-chest-press"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "machine-seated-cable-row",
+     "swaps": [
+      "dumbbell-row-unilateral",
+      "chest-supported-dumbbell-row"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "seated-leg-curl",
+     "swaps": [
+      "dumbbell-leg-curl",
+      "cable-single-leg-laying-leg-curl"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "selectorized-overhead-press-machine",
+     "swaps": [
+      "dumbbell-seated-overhead-press",
+      "standing-dumbbell-overhead-press"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "cable-pallof-press",
+     "notes": "Each side.",
+     "swaps": [
+      "dead-bug"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Squat, pulldown and press",
+   "exercises": [
+    {
+     "id": "cycling-warmup",
+     "part": "warm-up",
+     "notes": "Easy. You can still talk in full sentences.",
+     "swaps": [
+      "steady-state-rowing-machine",
+      "incline-treadmill-walk",
+      "elliptical"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "leg-swings-front-to-back",
+     "part": "warm-up",
+     "notes": "Each leg. Hold something.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-goblet-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "lat-pulldown",
+     "swaps": [
+      "machine-seated-cable-row",
+      "dumbbell-row-unilateral"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-bench-press",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-stiff-leg-deadlift",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "cable-bar-pushdown",
+     "swaps": [
+      "single-arm-tricep-extension"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-curl",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "standing-calf-raise-machine",
+     "swaps": [
+      "dumbbell-single-leg-calf-raise"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "worlds-greatest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "adductor-groin-stretch",
+     "part": "stretch",
+     "notes": "Each side. Gentle.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

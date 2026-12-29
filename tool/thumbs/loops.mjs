@@ -32,7 +32,9 @@ console.log(total, 'to make')
 /** The common exercises and those that open a routine of a ready plan. */
 function large() {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(assets, file)))
-  const first = fs.readdirSync(path.join(assets, 'plans')).flatMap((f) => read(`plans/${f}`).routines.map((r) => r.exercises[0].id))
+  // A routine opens with its workout: the warm-up and the stretch are around it.
+  const opener = (r) => r.exercises.find((e) => !e.part).id
+  const first = fs.readdirSync(path.join(assets, 'plans')).flatMap((f) => read(`plans/${f}`).routines.map(opener))
   return [...new Set([...read('common.json'), ...first])]
 }
 
