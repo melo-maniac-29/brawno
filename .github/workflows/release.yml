@@ -78,6 +78,8 @@ jobs:
         env:
           CERT_SHA256: ${{ vars.BRAWNO_CERT_SHA256 }}
         run: |
+          # The check below passes any key when it is given none.
+          [ -n "$CERT_SHA256" ] || { echo "The variable BRAWNO_CERT_SHA256 is not set."; exit 1; }
           mkdir out
           cp build/app/outputs/flutter-apk/app-release.apk "out/$APK"
           tool/check_release_apk.sh "out/$APK" "$CERT_SHA256"

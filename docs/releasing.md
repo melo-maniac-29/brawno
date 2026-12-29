@@ -59,8 +59,8 @@ signed with the debug key and prints a warning: never share such a file.
    allow only tags matching `v*`.
 2. Add these secrets to that environment: `BRAWNO_KEYSTORE_BASE64` (the output of `base64 -i brawno-release.jks`),
    `BRAWNO_STORE_PASSWORD`, `BRAWNO_KEY_ALIAS` and `BRAWNO_KEY_PASSWORD`.
-3. Add the variable `BRAWNO_CERT_SHA256` with the fingerprint. The release then fails if it is signed with any
-   other key.
+3. Add the variable `BRAWNO_CERT_SHA256` with the fingerprint. The release fails without it, and if the APK is
+   signed with any other key.
 4. Add a rule so that only you can push tags matching `v*`.
 5. Under **Security**, turn on **private vulnerability reporting**, which `SECURITY.md` points people to.
 
