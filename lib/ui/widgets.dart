@@ -415,15 +415,11 @@ class ExerciseLine extends StatelessWidget {
     this.ids, {
     super.key,
     this.height = 168,
-    this.faded = const {},
     this.padding = const EdgeInsets.symmetric(horizontal: 24),
   });
   final List<String> ids;
   final double height;
   final EdgeInsetsGeometry padding;
-
-  /// Those that were not done, drawn faintly.
-  final Set<String> faded;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -440,7 +436,7 @@ class ExerciseLine extends StatelessWidget {
             child: ConstrainedBox(
               // Wide machines in a short line would otherwise be tiny.
               constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: max(height * 0.6, 88)),
-              child: Opacity(opacity: faded.contains(id) ? 0.25 : 1, child: ExerciseImage(id)),
+              child: ExerciseImage(id),
             ),
           ),
       ],
@@ -474,4 +470,45 @@ class SlantSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The name as large as it can be without breaking a word.
+class BigName extends StatelessWidget {
+  const BigName(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // Already huge.
+    maxScaleFactor: 1.3,
+    child: LayoutBuilder(
+      builder: (context, size) {
+        final wanted = name.length > 9 ? 42.0 : 60.0;
+        final style = Theme.of(context).textTheme.displaySmall!
+            .copyWith(fontSize: wanted, letterSpacing: wanted * -0.035);
+        final scaler = MediaQuery.textScalerOf(context);
+        var widest = 0.0;
+        for (final word in name.split(' ')) {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout();
+          widest = max(widest, painter.width);
+          painter.dispose();
+        }
+        // A little room to spare, as the lean reaches past the measured width.
+        final fit = min(1.0, (size.maxWidth - 8) / widest);
+        return Semantics(
+          header: true,
+          child: Text(
+            name,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: style.copyWith(fontSize: wanted * fit, height: 1.05),
+          ),
+        );
+      },
+    ),
+  );
 }

@@ -6,13 +6,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// The seven days of this week: ticked when done, filled when a workout is planned.
 class WeekStrip extends StatelessWidget {
-  const WeekStrip(this.days, {super.key, required this.names, required this.selected, required this.onTap});
+  const WeekStrip(this.days, {super.key, required this.names, required this.selected, this.onTap});
   final List<DayPlan> days;
 
   /// What is planned on each day, or null for rest.
   final List<String?> names;
   final int selected;
-  final ValueChanged<int> onTap;
+
+  /// Null when the days are only to be looked at.
+  final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -29,13 +31,13 @@ class WeekStrip extends StatelessWidget {
     final says = [weekdayNames[i], name ?? 'rest', if (done) 'done' else if (day.madeUp) 'made up'].join(', ');
     // Seven share the width: larger text than this would run into the next day.
     return Semantics(
-      button: true,
+      button: onTap != null,
       selected: on,
       label: says,
       excludeSemantics: true,
-      onTap: () => onTap(i),
+      onTap: onTap == null ? null : () => onTap!(i),
       child: InkWell(
-        onTap: () => onTap(i),
+        onTap: onTap == null ? null : () => onTap!(i),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 68),
           child: Column(

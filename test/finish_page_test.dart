@@ -1,6 +1,8 @@
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week_strip.dart';
+import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'live_support.dart';
 import 'support.dart';
+import 'week_support.dart' show WeekTester, on;
 
 extension on WidgetTester {
   Future<void> hit(Finder finder) async {
@@ -116,5 +119,105 @@ void main() {
     await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -800));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
+  });
+
+  /// Saves from the finish page that is open.
+  Future<void> save(WidgetTester tester) => tester.hit(find.text('Save workout'));
+
+  testWidgets('after saving: what was done, today ticked, and what comes next', (tester) async {
+    on(3);
+    await tester.usualWeek();
+    await tester.finishAfter(2);
+    final handle = tester.ensureSemantics();
+    await save(tester);
+
+    expect(find.text('Upper done'), findsOneWidget);
+    expect(find.text('1 left this week'), findsOneWidget);
+    expect(find.bySemanticsLabel('Thursday, Legs, done'), findsOneWidget);
+    expect(find.bySemanticsLabel('52 min, Time'), findsOneWidget);
+    expect(find.bySemanticsLabel('2, Sets'), findsOneWidget);
+    expect(find.text('Trained: chest.'), findsOneWidget);
+    expect(find.text('Next, Friday'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+
+    await tester.hit(find.text('Done'));
+    expect(find.text('Upper done'), findsNothing);
+    expect(find.text('Save workout'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('the last planned day done: the whole week, and next week comes next', (tester) async {
+    on(4);
+    final week = await tester.usualWeek();
+    for (final (routine, day) in [(week.push, 0), (week.pull, 1), (week.legs, 3)]) {
+      await tester.done(routine, day);
+    }
+    await tester.finishAfter(1);
+    await save(tester);
+    expect(find.text('That is your whole week'), findsOneWidget);
+    expect(find.text('Next, Monday'), findsOneWidget);
+  });
+
+  testWidgets('a missed day is not nagged about after saving', (tester) async {
+    on(4);
+    await tester.usualWeek();
+    await tester.finishAfter(1);
+    await save(tester);
+    expect(find.textContaining('whole week'), findsNothing);
+    expect(find.textContaining('missed'), findsNothing);
+    expect(find.textContaining('left this week'), findsNothing);
+  });
+
+  testWidgets('without a week there is the tick but nothing next', (tester) async {
+    on(3);
+    await tester.finishAfter(1);
+    await save(tester);
+    expect(find.byType(WeekStrip), findsOneWidget);
+    expect(find.textContaining('left this week'), findsNothing);
+    expect(find.textContaining('Next,'), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('a new best says what it was before', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(await upper());
+      await live.complete(live.benchSets[0].id);
+      await live.finish(name: 'Before', notes: '', endedMs: clock + 1000, updateRoutine: false);
+    });
+    clock += 86400000;
+    await tester.finishAfter(
+      1,
+      change: () async {
+        final set = live.benchSets[1];
+        await live.setValues(set.id, (v) => v.change(grams: 25000));
+        await live.complete(set.id);
+      },
+    );
+    await save(tester);
+    expect(find.text('New best'), findsOneWidget);
+    expect(find.text('Heaviest yet, 25 kg, was 22.5 kg'), findsOneWidget);
+  });
+
+  testWidgets('the saved page fits 320 px at 200% in both themes, with 48 px targets', (tester) async {
+    on(3);
+    await tester.usualWeek();
+    await tester.finishAfter(2);
+    await save(tester);
+    final handle = tester.ensureSemantics();
+    final saved = tester.widget(find.byType(DonePage));
+    for (final dark in [true, false]) {
+      await tester.show(const SizedBox());
+      await tester.show(saved, textScale: 2, dark: dark);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.answer();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.text('Done')).bottom, lessThanOrEqualTo(640));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+    handle.dispose();
   });
 }

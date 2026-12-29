@@ -184,7 +184,13 @@ class _TodayPageState extends State<TodayPage> {
             ],
           ),
         ),
-      if (done == null && routine == null) ..._next(context, data, shown),
+      if (done == null && routine == null)
+        if (nextWorkout(data.days, data.week!, data.routines.byId, shown) case final next?)
+          NextWorkout(
+            next,
+            exercises: data.routines.exercises,
+            onTap: () => next.thisWeek ? _show(data, next.day) : _open(RoutinePage(next.routine.id)),
+          ),
       if (done == null && routine != null) ...[
         const SectionTitle('What you will do'),
         for (final entry in routine.exercises)
@@ -197,28 +203,6 @@ class _TodayPageState extends State<TodayPage> {
             ),
       ],
     ];
-  }
-
-  /// The next day with a workout, in this week or the one after.
-  List<Widget> _next(BuildContext context, _Data data, int shown) {
-    for (var ahead = 1; ahead <= 7; ahead++) {
-      final day = (shown + ahead) % 7;
-      final thisWeek = shown + ahead < 7;
-      final routine = data.routines.byId[thisWeek ? data.days[day].routineId : data.week!.days[day]];
-      if (routine == null) continue;
-      return [
-        SectionTitle('Next, ${weekdayNames[day]}'),
-        DayRow(
-          name: routine.name,
-          under: routineSummary(routine),
-          picture: routinePicture(routine, data.routines.exercises),
-          pictureFirst: true,
-          trailing: Icons.chevron_right,
-          onTap: () => thisWeek ? _show(data, day) : _open(RoutinePage(routine.id)),
-        ),
-      ];
-    }
-    return const [];
   }
 
   List<Widget> _running(BuildContext context, Workout running) {
@@ -337,7 +321,7 @@ class _Hero extends StatelessWidget {
     final c = context.colors;
     final screen = MediaQuery.sizeOf(context);
     final words = [
-      _BigName(name),
+      BigName(name),
       const SizedBox(height: 8),
       for (final line in lines)
         if (line.isNotEmpty) Text(line, style: TextStyle(color: c.dim)),
@@ -376,45 +360,4 @@ class _Hero extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The name as large as it can be without breaking a word.
-class _BigName extends StatelessWidget {
-  const _BigName(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    // Already huge.
-    maxScaleFactor: 1.3,
-    child: LayoutBuilder(
-      builder: (context, size) {
-        final wanted = name.length > 9 ? 42.0 : 60.0;
-        final style = Theme.of(context).textTheme.displaySmall!
-            .copyWith(fontSize: wanted, letterSpacing: wanted * -0.035);
-        final scaler = MediaQuery.textScalerOf(context);
-        var widest = 0.0;
-        for (final word in name.split(' ')) {
-          final painter = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-          )..layout();
-          widest = max(widest, painter.width);
-          painter.dispose();
-        }
-        // A little room to spare, as the lean reaches past the measured width.
-        final fit = min(1.0, (size.maxWidth - 8) / widest);
-        return Semantics(
-          header: true,
-          child: Text(
-            name,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(fontSize: wanted * fit, height: 1.05),
-          ),
-        );
-      },
-    ),
-  );
 }

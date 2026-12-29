@@ -3,9 +3,12 @@ library;
 
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
 /// The local day it is now.
@@ -49,3 +52,41 @@ List<String?> weekNames(Week week, Map<int, Routine> routines) => [for (final id
 
 /// The week in use, if any.
 Future<Week?> activeWeek() async => (await store.weeks()).where((w) => w.active).firstOrNull;
+
+/// A day with a workout still ahead.
+typedef Next = ({int day, Routine routine, bool thisWeek});
+
+/// The first workout after the day [from], in this week or the one after.
+Next? nextWorkout(List<DayPlan> days, Week week, Map<int, Routine> routines, int from) {
+  for (var ahead = 1; ahead <= 7; ahead++) {
+    final day = (from + ahead) % 7;
+    final thisWeek = from + ahead < 7;
+    final routine = routines[thisWeek ? days[day].routineId : week.days[day]];
+    if (routine != null) return (day: day, routine: routine, thisWeek: thisWeek);
+  }
+  return null;
+}
+
+/// "Next, Friday" and what it holds.
+class NextWorkout extends StatelessWidget {
+  const NextWorkout(this.next, {super.key, required this.exercises, this.onTap});
+  final Next next;
+  final Map<String, Exercise> exercises;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle('Next, ${weekdayNames[next.day]}'),
+      DayRow(
+        name: next.routine.name,
+        under: routineSummary(next.routine),
+        picture: routinePicture(next.routine, exercises),
+        pictureFirst: true,
+        trailing: onTap == null ? null : Icons.chevron_right,
+        onTap: onTap,
+      ),
+    ],
+  );
+}

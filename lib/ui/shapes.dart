@@ -84,49 +84,6 @@ class SetTick extends StatelessWidget {
   }
 }
 
-/// A workout at a glance: one stripe per set, a gap between exercises.
-class SetStripes extends StatelessWidget {
-  const SetStripes(this.exercises, {super.key});
-
-  /// For every exercise, whether each of its sets is done.
-  final List<List<bool>> exercises;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final all = exercises.expand((sets) => sets);
-    if (all.isEmpty) return const SizedBox.shrink();
-    return Semantics(
-      label: '${all.where((done) => done).length} of ${all.length} sets done',
-      // A long workout gets thinner gaps instead of overflowing.
-      child: Row(
-        spacing: all.length > 30 ? 5 : 11,
-        children: [
-          for (final sets in exercises)
-            if (sets.isNotEmpty)
-              Expanded(
-                flex: sets.length,
-                child: Row(
-                  children: [
-                    for (final done in sets)
-                      Expanded(
-                        child: Container(
-                          height: 8,
-                          decoration: ShapeDecoration(
-                            color: done ? c.hot : c.up2,
-                            shape: const SlantBorder(radius: 0, lean: 32 * pi / 180),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The three nested curves of the logo. They empty from the outside in as [part] goes from 1 to 0.
 class Bowls extends StatelessWidget {
   const Bowls(this.part, {super.key, this.tail = 160});
