@@ -1,5 +1,5 @@
 name: fit_app
-description: "A free, open-source workout log."
+description: "Gives you a plan, shows you every exercise and remembers what you lifted."
 publish_to: none
 
 version: 1.0.0+1

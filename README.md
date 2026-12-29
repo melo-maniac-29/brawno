@@ -1,66 +1,50 @@
 <p align="center">
-  <img src="docs/design/logo/readme.svg" width="104" alt="">
+  <img src="docs/design/logo/readme.svg" width="112" alt="">
 </p>
 
 <h1 align="center">Brawno</h1>
 
 <p align="center">
-  <b>Know what to lift next, and how.</b><br>
-  A free, open-source workout log for Android.
+  <b>Walk in knowing what to do.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml/badge.svg?branch=main" alt="Checks on main"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-555" alt="MIT licence"></a>
+  Brawno gives you a plan, shows you every exercise and remembers what you lifted.<br>
+  At the gym or at home. Free, no account.
 </p>
 
 <p align="center">
-  <img src="assets/hero/welcome.webp" width="300" alt="A 3D figure pulls a bar down, the working back muscles in red">
+  <a href="#get-it">Get it</a> ·
+  <a href="#look-inside-or-help">See the source code</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-## Why this one
+## What you get
 
-- **It shows you how.** More than 600 exercises in 3D, with the working muscles and the common mistakes, also in the
-  middle of a workout.
-- **It asks for nothing.** No account, no ads, no tracking, nothing to pay.
-- **It works without internet.** Only the 3D figures are downloaded, each once. Until then you see a small loop.
-- **Your training is yours.** It stays on your phone. Take it with you as a [backup file](docs/backup-format.md) or a
-  spreadsheet.
+- **A plan for today.** Say where you train and on how many days, and pick a plan. From then on, open Brawno and it
+  shows what to do today. You can also make your own.
+- **Every exercise, shown.** More than 600 of them, done by a moving 3D figure. You see which muscles work, and the
+  mistakes people often make.
+- **Last time's numbers.** Tick off each set, and it times your rest. Is the machine taken? Swap the exercise.
+- **All you have done.** Your best lifts, your body weight, and every workout so far.
+- **No strings.** No account, no ads, nothing to pay. Your training stays on your phone, and you can save it all to one
+  file. It works without internet too: only the 3D figures are downloaded, the first time you look at one.
 
-## What it does
+Brawno is not medical advice, and no coach has checked the plans. If something hurts, stop.
 
-- **Your week.** Open the app and see what to train today.
-- **Ready plans** for a gym, for dumbbells and for no equipment, or your own routines.
-- **Fast logging.** Last time's numbers, a rest timer, and another exercise when the machine is taken.
-- **Progress.** Records, history, body weight, and sets for each muscle.
-- **Sharing.** Send a plan as a [file](docs/plan-format.md).
+## Get it
 
-Brawno is not medical advice, and no coach has checked the ready plans.
+**It is not out yet.** To hear when it is, choose **Watch → Custom → Releases** at the top of this page.
 
-## Install
+It will be a file to download here, under [Releases](../../releases), for phones with Android 12 or newer. There is no
+iPhone version.
 
-**There is no release yet.** To hear of the first one, choose **Watch → Custom → Releases** at the top of this page. It
-will be an `.apk` under [Releases](../../releases), for Android 12 or newer on a 64-bit ARM phone.
+## Look inside, or help
 
-Until then you can build it yourself.
+[![Checks on main](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml?query=branch%3Amain)
 
-## Build
-
-You need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK (API 36) with the NDK.
-
-```sh
-git clone https://github.com/melo-maniac-29/brawno && cd brawno
-flutter build apk --release --target-platform android-arm64
-flutter install
-```
-
-Such a build is signed with your computer's own key, so a later release cannot update it. Make a backup before you
-change over: **You → Settings → Backup**.
-
-## Contribute
-
-Bug reports and ideas are welcome in [Issues](../../issues), and so are changes: start with
-[CONTRIBUTING.md](CONTRIBUTING.md). `./check` runs what GitHub runs for the app.
+Brawno is free. Anyone can read the code, and help. Tell us what is wrong or missing in [Issues](../../issues), or
+change it yourself: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 
 | | |
 |---|---|
@@ -68,13 +52,25 @@ Bug reports and ideas are welcome in [Issues](../../issues), and so are changes:
 | [`rust/`](rust) | The rules and the database, in Rust |
 | [`service/`](service/README.md) | The online part, in Rust on Cloudflare. The first release does not use it |
 
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Releasing](docs/releasing.md)
+To build it you need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK (API 36) with the NDK:
 
-## Credits
+```sh
+git clone https://github.com/melo-maniac-29/brawno && cd brawno
+flutter build apk --release --target-platform android-arm64
+flutter install
+```
 
-- 3D exercises and their player: [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by
-  Mustafa Cihat Aykaş, MIT
-- Gym machines: [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT
-- Font: Hanken Grotesk, [OFL](assets/fonts/OFL.txt)
+Your own build is signed with your computer's key, so a later release cannot update it. Before you change over, make a
+backup under **You → Settings → Backup**.
 
-Everything else is listed in the app under **Settings → Licences**. Brawno itself is under the [MIT licence](LICENSE).
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
+[Backup files](docs/backup-format.md) · [Releasing](docs/releasing.md)
+
+## Thanks
+
+- The 3D exercises and their player are from
+  [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Mustafa Cihat Aykaş, MIT.
+- The gym machines are from [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT.
+- The font is Hanken Grotesk, [OFL](assets/fonts/OFL.txt).
+
+Everything else is listed in the app under **Settings → Licences**. Brawno itself has the [MIT licence](LICENSE).

@@ -44,7 +44,8 @@ change.
 - **What the app sends anywhere is in [PRIVACY.md](PRIVACY.md).** A change to that changes the page in the same commit.
 - **No secrets, addresses of real services or anyone's data** in code, tests, logs or commits. Examples use
   `example.com`.
-- **Plain words** in the app, the documents and commits: short, no jargon, no hype, no emoji. Name no other workout app.
+- **Every word a person reads, plan names too, keeps to [Words](CONTRIBUTING.md#words).** Commits and documents are
+  plain and short as well.
 - **Do not push, tag, deploy or publish** unless the maintainer asked for exactly that.
 - Private working notes go in `notes/`, which git ignores.
 

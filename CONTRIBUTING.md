@@ -10,7 +10,7 @@ Run `./check` before every commit. It checks formatting, lints and all tests. Fo
 - **You answer for all of it**, also for what a tool wrote. Coding agents find their notes in [AGENTS.md](AGENTS.md).
 - **Be kind.** This is one person's spare time, and yours.
 
-[README.md](README.md#build) says what you need to build it.
+[README.md](README.md#look-inside-or-help) says what you need to build it.
 
 ## Tests
 
@@ -39,6 +39,16 @@ Run `./check` before every commit. It checks formatting, lints and all tests. Fo
 - **Add a dependency only when it clearly beats a few lines of our own.**
   Its licence must allow shipping it in an MIT app, and its notice must be on the app's licence page: run
   `python3 tool/notices.py` after a Rust change, and update its list after an Android one.
+
+## Words
+
+Write for someone who has just joined a gym or bought two dumbbells, is 16 or 65, and has never read about training or software. This holds for the app, the plans, the README and release notes.
+
+- **Say what the person gets, not what the product is.** "Remembers what you lifted", not "a workout log".
+- **Name body parts, not gym words.** "Chest, shoulders and triceps", not "Push"; "Legs and glutes", not "Lower". Exercises keep their real names, and a plan's description may say once what it is also called.
+- **A plan's title says who it is for and how often:** "New to the gym, 3 days", "No equipment, 3 days".
+- **Android only where it helps:** where you get the app, and in technical documents.
+- **Short sentences you would say to a friend in the gym.** No hype, no emoji, no promise about results, nothing untrue, no other workout app's name.
 
 ## Saved data
 
