@@ -124,3 +124,36 @@ export async function start({ limits = {}, clients = CLIENT, keys = () => ({ key
 }
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex')
+
+/** A plan file as the phone would send it. */
+export const planFile = (changes = {}) => ({
+  format: 1,
+  title: 'Legs and back',
+  about: 'For anyone starting out.',
+  place: 'gym',
+  days: 2,
+  routines: [{ name: 'Day one', exercises: [{ id: 'bodyweight-squat', sets: [{ count: 3, reps: [8, 12], rest: 90 }] }] }],
+  ...changes,
+})
+
+/** Publishes a plan for this account, and lists it unless `waiting` is wanted. */
+export async function publish(server, person, changes, { listed = true, id = hex() } = {}) {
+  if (listed) await server.db.prepare('UPDATE accounts SET trusted = 1 WHERE id = ?').bind(person.id).run()
+  await server.ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile(changes) })
+  return id
+}
+
+/** Follows `next` until the list ends, and gives every item. */
+export async function everyPage(server, url, options) {
+  const items = []
+  let cursor = null
+  do {
+    const joint = url.includes('?') ? '&' : '?'
+    const page = await server.ok('GET', cursor ? `${url}${joint}cursor=${cursor}` : url, options)
+    assert.ok(page.items.length <= 20)
+    assert.ok(page.items.length === 20 || page.next === null, 'only the last page is short')
+    items.push(...page.items)
+    cursor = page.next
+  } while (cursor)
+  return items
+}

@@ -101,12 +101,14 @@ impl Call {
         self.limit("LIMIT_ACCOUNT", &caller.id).await?;
         let id = self.header(WRITE_ID)?.filter(|id| check::write_id(id));
         let id = id.ok_or_else(|| Fail::new(Code::WriteIdNeeded))?;
-        let request = format!(
+        // Only a hash is kept: a path can name another account, which may be deleted later.
+        let asked = format!(
             "{} {} {}",
             self.req.method().as_ref(),
             self.req.path(),
             sha256(body).await?
         );
+        let request = sha256(asked.as_bytes()).await?;
         Ok(Write {
             account: caller.id.clone(),
             id,

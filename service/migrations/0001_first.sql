@@ -31,7 +31,7 @@ CREATE INDEX sessions_account ON sessions (account_id);
 CREATE TABLE writes (
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   id TEXT NOT NULL,
-  -- Method, path and a hash of the body: the same id cannot mean two things.
+  -- A hash of the method, path and body: the same id cannot mean two things.
   request TEXT NOT NULL,
   at INTEGER NOT NULL,
   PRIMARY KEY (account_id, id)
@@ -112,6 +112,8 @@ CREATE INDEX reports_account ON reports (account_id) WHERE account_id IS NOT NUL
 CREATE VIRTUAL TABLE plan_search USING fts5 (
   title, about, tags, prefix = '2 3', tokenize = "unicode61 categories 'L* N* Co M*'"
 );
+-- Without this, the words of a deleted plan stay in the index's pages until they happen to be merged.
+INSERT INTO plan_search (plan_search, rank) VALUES ('secure-delete', 1);
 CREATE TRIGGER plans_search_add AFTER INSERT ON plans WHEN new.status = 'listed' BEGIN
   INSERT INTO plan_search (rowid, title, about, tags)
   VALUES (new.n, new.title, new.about, 'p' || new.place || ' d' || new.days);
