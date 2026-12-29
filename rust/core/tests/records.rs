@@ -370,5 +370,13 @@ fn sets_for_each_muscle_in_a_span() {
             ("Upper Back".into(), 1),
         ]
     );
+    // Each muscle is listed under the part of the body people call it.
+    let groups: Vec<_> = s
+        .muscle_sets(2000, 5000)
+        .unwrap()
+        .into_iter()
+        .map(|m| m.group)
+        .collect();
+    assert_eq!(groups, ["Chest", "Legs", "Back"]);
     assert_eq!(s.muscle_sets(1000, 1001).unwrap()[0].sets, 2);
 }

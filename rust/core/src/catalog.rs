@@ -23,7 +23,7 @@ struct CatalogEntry {
 const COLUMNS: &str = "id, name, kind, muscles, mistakes, clip_id, custom, equipment";
 
 /// The filter group a muscle is listed under. Neck has none.
-fn group_of(muscle: &str) -> Option<&'static str> {
+pub(crate) fn group_of(muscle: &str) -> Option<&'static str> {
     Some(match muscle {
         "Chest" => "Chest",
         "Lats" | "Upper Back" | "Lower Back" | "Traps" => "Back",

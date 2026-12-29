@@ -254,6 +254,9 @@ pub struct DoneExercise {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MuscleSets {
     pub muscle: String,
+    /// The part of the body it belongs to: Chest, Back, Legs, Shoulders, Arms or Core. A muscle
+    /// in none of them is its own.
+    pub group: String,
     pub sets: i64,
 }
 
@@ -262,6 +265,15 @@ pub struct BodyWeight {
     pub id: i64,
     pub grams: i64,
     pub at_ms: i64,
+}
+
+/// A part of the body the week in use trains, with less done so far than the rest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowGroup {
+    pub group: String,
+    /// The next day from today that trains it, Monday being 0, and the name of its routine.
+    pub day: Option<u8>,
+    pub routine: Option<String>,
 }
 
 /// What a backup file holds, to say before it replaces anything.

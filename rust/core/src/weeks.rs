@@ -2,10 +2,14 @@
 //!
 //! Local dates are never worked out here. The app passes them as `YYYY-MM-DD`, which sorts as text,
 //! and passes the instants at which local days and weeks start.
+use std::collections::{BTreeMap, HashMap};
+
 use anyhow::{ensure, Context};
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::{plans, routines, settings, DayPlan, Result, Routine, Store, Week};
+use crate::{
+    catalog, plans, routines, settings, DayPlan, LowGroup, Result, Routine, SetType, Store, Week,
+};
 
 pub(crate) const DAYS: usize = 7;
 
@@ -297,6 +301,71 @@ impl Store {
         }
         take_off_made_up(&self.db, &day_starts_ms, today, &mut days)?;
         Ok(days)
+    }
+
+    /// Which part of the body is behind this week, if the week in use gives it a fair share of its
+    /// sets (half of the most) and less than half as much has been done of it as of the most
+    /// trained. Takes what `week_view` takes.
+    pub fn low_group(
+        &self,
+        day_starts_ms: Vec<i64>,
+        dates: Vec<String>,
+        today: u8,
+    ) -> Result<Option<LowGroup>> {
+        let days = self.week_view(day_starts_ms.clone(), dates, today)?;
+        if !all(&self.db)?.iter().any(|w| w.active) {
+            return Ok(None);
+        }
+        let mut done: HashMap<String, i64> = HashMap::new();
+        for muscle in self.muscle_sets(day_starts_ms[0], day_starts_ms[DAYS])? {
+            *done.entry(muscle.group).or_default() += muscle.sets;
+        }
+        let most_done = done.values().copied().max().unwrap_or(0);
+        // The sets each day of this week plans for each group.
+        let mut trains = Vec::with_capacity(DAYS);
+        let mut planned: BTreeMap<&str, i64> = BTreeMap::new();
+        for day in &days {
+            let routine = match day.routine_id {
+                Some(id) => routines::find(&self.db, id)?,
+                None => None,
+            };
+            let mut groups = Vec::new();
+            for entry in routine.iter().flat_map(|r| &r.exercises) {
+                let exercise = catalog::get(&self.db, &entry.exercise_id)?;
+                let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
+                let sets = entry
+                    .sets
+                    .iter()
+                    .filter(|s| s.set_type != SetType::WarmUp)
+                    .count() as i64;
+                if let Some(group) = group.filter(|_| sets > 0) {
+                    *planned.entry(group).or_default() += sets;
+                    groups.push(group);
+                }
+            }
+            trains.push((groups, routine.map(|r| r.name)));
+        }
+        let most_planned = planned.values().copied().max().unwrap_or(0);
+        let low = planned
+            .iter()
+            .map(|(&group, &sets)| (done.get(group).copied().unwrap_or(0), -sets, group))
+            .filter(|&(done, sets, _)| -sets * 2 >= most_planned && done * 2 < most_done)
+            .min();
+        let Some((_, _, group)) = low else {
+            return Ok(None);
+        };
+        let next = days.iter().zip(trains).find(|(day, (groups, _))| {
+            day.day >= today && day.done_workout.is_none() && groups.contains(&group)
+        });
+        let (day, routine) = match next {
+            Some((day, (_, name))) => (Some(day.day), name),
+            None => (None, None),
+        };
+        Ok(Some(LowGroup {
+            group: group.to_string(),
+            day,
+            routine,
+        }))
     }
 
     /// What to do on one date instead of what the week says. None is rest.

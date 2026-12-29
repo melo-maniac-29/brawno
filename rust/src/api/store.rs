@@ -321,6 +321,15 @@ pub fn week_view(day_starts_ms: Vec<i64>, dates: Vec<String>, today: u8) -> Resu
     with(|s| s.week_view(day_starts_ms, dates, today))
 }
 
+/// The part of the body this week is behind on, if a week is in use. Takes what `week_view` takes.
+pub fn low_group(
+    day_starts_ms: Vec<i64>,
+    dates: Vec<String>,
+    today: u8,
+) -> Result<Option<LowGroup>> {
+    with(|s| s.low_group(day_starts_ms, dates, today))
+}
+
 /// Changes one date only. No routine is rest.
 pub fn set_date(date: String, routine_id: Option<i64>) -> Result<()> {
     with(|s| s.set_date(date, routine_id))

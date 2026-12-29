@@ -45,6 +45,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LowGroup dco_decode_box_autoadd_low_group(dynamic raw);
+
+  @protected
   NewExercise dco_decode_box_autoadd_new_exercise(dynamic raw);
 
   @protected
@@ -61,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
 
   @protected
   Values dco_decode_box_autoadd_values(dynamic raw);
@@ -174,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WorkoutSummary> dco_decode_list_workout_summary(dynamic raw);
 
   @protected
+  LowGroup dco_decode_low_group(dynamic raw);
+
+  @protected
   Mistake dco_decode_mistake(dynamic raw);
 
   @protected
@@ -192,10 +201,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LowGroup? dco_decode_opt_box_autoadd_low_group(dynamic raw);
+
+  @protected
   Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
 
   @protected
   Values? dco_decode_opt_box_autoadd_values(dynamic raw);
@@ -285,6 +300,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  LowGroup sse_decode_box_autoadd_low_group(SseDeserializer deserializer);
+
+  @protected
   NewExercise sse_decode_box_autoadd_new_exercise(SseDeserializer deserializer);
 
   @protected
@@ -301,6 +319,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   Values sse_decode_box_autoadd_values(SseDeserializer deserializer);
@@ -430,6 +451,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LowGroup sse_decode_low_group(SseDeserializer deserializer);
+
+  @protected
   Mistake sse_decode_mistake(SseDeserializer deserializer);
 
   @protected
@@ -448,10 +472,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  LowGroup? sse_decode_opt_box_autoadd_low_group(SseDeserializer deserializer);
+
+  @protected
   Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   Values? sse_decode_opt_box_autoadd_values(SseDeserializer deserializer);
@@ -550,6 +580,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_low_group(
+    LowGroup self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_new_exercise(
     NewExercise self,
     SseSerializer serializer,
@@ -569,6 +605,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_values(Values self, SseSerializer serializer);
@@ -739,6 +778,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_low_group(LowGroup self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mistake(Mistake self, SseSerializer serializer);
 
   @protected
@@ -760,10 +802,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_low_group(
+    LowGroup? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_values(

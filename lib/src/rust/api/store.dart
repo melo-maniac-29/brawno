@@ -332,6 +332,17 @@ Future<List<DayPlan>> weekView({
   today: today,
 );
 
+/// The part of the body this week is behind on, if a week is in use. Takes what `week_view` takes.
+Future<LowGroup?> lowGroup({
+  required Int64List dayStartsMs,
+  required List<String> dates,
+  required int today,
+}) => RustLib.instance.api.crateApiStoreLowGroup(
+  dayStartsMs: dayStartsMs,
+  dates: dates,
+  today: today,
+);
+
 /// Changes one date only. No routine is rest.
 Future<void> setDate({required String date, PlatformInt64? routineId}) =>
     RustLib.instance.api.crateApiStoreSetDate(date: date, routineId: routineId);

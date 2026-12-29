@@ -513,3 +513,86 @@ fn changing_the_days_of_the_active_week_counts_missed_days_from_today() {
     assert_eq!(s.save_week(mine, DATES[2].into()).unwrap(), id);
     assert_eq!(missed(&s, 3), [2]);
 }
+
+/// A week of `push` on Monday and Thursday and `legs` on Wednesday, three sets each, in use.
+fn with_legs(s: &mut Store, extra: Vec<RoutineExercise>) -> (i64, i64) {
+    let three = |id: &str| item(id, vec![plan(kg(20, 10)); 3]);
+    let push = s
+        .save_routine(routine("Push", vec![three("press")]))
+        .unwrap();
+    let mut exercises = vec![three("squat")];
+    exercises.extend(extra);
+    let legs = s.save_routine(routine("Legs", exercises)).unwrap();
+    let id = s
+        .save_week(
+            week("Mine", &[(0, push), (2, legs), (3, push)]),
+            DATES[0].into(),
+        )
+        .unwrap();
+    s.use_week(id, DATES[0].into()).unwrap();
+    (push, legs)
+}
+
+fn low(s: &Store, today: u8) -> Option<(String, Option<u8>, Option<String>)> {
+    s.low_group(starts(), DATES.map(String::from).to_vec(), today)
+        .unwrap()
+        .map(|l| (l.group, l.day, l.routine))
+}
+
+/// A workout of `sets` done sets of one exercise.
+fn trained(s: &mut Store, started_ms: i64, exercise: &str, sets: usize) {
+    s.start_workout(None, started_ms).unwrap();
+    let mut w = s.add_exercises(vec![exercise.into()]).unwrap();
+    while w.exercises[0].sets.len() < sets {
+        w = s.add_set(w.exercises[0].id).unwrap();
+    }
+    for set in w.exercises[0].sets.iter().take(sets) {
+        s.set_values(set.id, kg(20, 10)).unwrap();
+        s.complete_set(set.id, started_ms).unwrap();
+    }
+    s.finish_workout("Done".into(), String::new(), started_ms + 1, false)
+        .unwrap();
+}
+
+#[test]
+fn what_is_low_is_said_with_the_day_that_trains_it() {
+    let mut s = store();
+    with_legs(&mut s, vec![]);
+    // Nothing done yet: everything is low, which says nothing.
+    assert_eq!(low(&s, 0), None);
+    trained(&mut s, MONDAY, "press", 3);
+    assert_eq!(
+        low(&s, 1),
+        Some(("Legs".into(), Some(2), Some("Legs".into())))
+    );
+    // Its day has passed and no other one trains it.
+    assert_eq!(low(&s, 4), Some(("Legs".into(), None, None)));
+    // Half as much as the most trained is not low.
+    trained(&mut s, MONDAY + DAY, "squat", 2);
+    assert_eq!(low(&s, 1), None);
+}
+
+#[test]
+fn what_the_week_barely_trains_is_never_low() {
+    let mut s = store();
+    with_legs(&mut s, vec![item("row", vec![plan(kg(20, 10))])]);
+    trained(&mut s, MONDAY, "press", 3);
+    trained(&mut s, MONDAY + DAY, "squat", 3);
+    assert_eq!(
+        low(&s, 2),
+        None,
+        "one set of back is not what the week is for"
+    );
+}
+
+#[test]
+fn nothing_is_low_without_a_week_in_use() {
+    let mut s = store();
+    trained(&mut s, MONDAY, "press", 3);
+    assert_eq!(low(&s, 1), None);
+    let (push, _) = with_legs(&mut s, vec![]);
+    s.delete_week(s.weeks().unwrap()[0].id).unwrap();
+    // A single changed day is not a week.
+    s.set_date(DATES[2].into(), Some(push)).unwrap();
+    assert_eq!(low(&s, 1), None);
+}

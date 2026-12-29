@@ -266,7 +266,11 @@ impl Store {
         }
         let mut list: Vec<MuscleSets> = counts
             .into_iter()
-            .map(|(muscle, sets)| MuscleSets { muscle, sets })
+            .map(|(muscle, sets)| MuscleSets {
+                group: catalog::group_of(&muscle).unwrap_or(&muscle).to_string(),
+                muscle,
+                sets,
+            })
             .collect();
         list.sort_by(|a, b| b.sets.cmp(&a.sets).then_with(|| a.muscle.cmp(&b.muscle)));
         Ok(list)
