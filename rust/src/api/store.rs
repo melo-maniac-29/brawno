@@ -317,13 +317,15 @@ pub fn has_changes_from(today_date: String) -> Result<bool> {
     with(|s| s.has_changes_from(today_date))
 }
 
-/// One calendar week with what Today shows of it. Takes what `week_view` takes.
+/// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
+/// of the week after.
 pub fn week_overview(
     day_starts_ms: Vec<i64>,
     dates: Vec<String>,
+    next_dates: Vec<String>,
     today: u8,
 ) -> Result<WeekOverview> {
-    with(|s| s.week_overview(day_starts_ms, dates, today))
+    with(|s| s.week_overview(day_starts_ms, dates, next_dates, today))
 }
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.

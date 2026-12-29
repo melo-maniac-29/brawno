@@ -386,16 +386,28 @@ void main() {
   });
 
   for (final dark in [true, false]) {
-    testWidgets('on a short phone with large words Start is on the first screen (dark: $dark)', (tester) async {
-      settings.value = settings.value.change(welcomed: true);
-      await tester.usualWeek();
-      await tester.load(const Shell(), textScale: 2, dark: dark);
-      tester.view.physicalSize = const Size(320, 640);
-      await tester.answer();
-      final start = tester.getRect(find.widgetWithText(MainButton, 'Start Legs'));
-      expect(start.bottom, lessThanOrEqualTo(tester.getRect(find.byType(TabNav)).top));
-      expect(tester.takeException(), isNull);
-    });
+    for (final size in const [Size(320, 640), Size(360, 780)]) {
+      testWidgets('at $size with large words Start is on the first screen (dark: $dark)', (tester) async {
+        settings.value = settings.value.change(welcomed: true);
+        final long = await tester.workoutOf('Chest and back at home', bench);
+        await tester.usualWeek();
+        await tester.load(const Shell(), textScale: 2, dark: dark);
+        tester.view.physicalSize = size;
+        await tester.answer();
+        void seen(String name) {
+          expect(find.widgetWithText(BigName, name), findsOneWidget);
+          final start = tester.getRect(find.widgetWithText(MainButton, 'Start'));
+          expect(start.bottom, lessThanOrEqualTo(tester.getRect(find.byType(TabNav)).top), reason: name);
+          expect(tester.takeException(), isNull);
+        }
+
+        seen('Legs');
+        await tester.core(() => store.setDate(date: dateText(date(3)), routineId: long));
+        dataChanged.value++;
+        await tester.answer();
+        seen('Chest and back at home');
+      });
+    }
 
     testWidgets('planned and rest days are told apart at a glance (dark: $dark)', (tester) async {
       await tester.usualWeek();
@@ -417,5 +429,61 @@ void main() {
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: quads));
     await tester.load(_page);
     expect(find.text('Quads'), findsOneWidget);
+  });
+
+  for (final withWeek in [true, false]) {
+    testWidgets('on Sunday, a changed Monday is said, is next and can be undone (week: $withWeek)', (tester) async {
+      if (withWeek) {
+        await tester.usualWeek();
+      } else {
+        await tester.workoutOf('Push', bench);
+      }
+      final full = await tester.workoutOf('Full body', 'barbell-squat');
+      Future<void> change() => tester.core(() => store.setDate(date: dateText(date(7)), routineId: full));
+      on(6, 12);
+      await change();
+      await tester.load(_page);
+      const line = 'Monday 4 January: Full body';
+      expect(find.text(line), findsOneWidget);
+      if (withWeek) {
+        await tester.scrollUntilVisible(find.text('Next, Monday'), 200, scrollable: _list);
+        expect(find.text('Full body'), findsOneWidget);
+        expect(find.text('Push'), findsNothing);
+      }
+      await tester.hit(find.text('Undo'));
+      expect(find.text(line), findsNothing);
+      expect((await tester.core(() => viewWeek(date(7))))[0].changed, isFalse);
+      if (withWeek) {
+        await tester.scrollUntilVisible(find.text('Push'), 200, scrollable: _list);
+      }
+
+      // Monday itself offers it.
+      await change();
+      on(7);
+      await tester.pumpWidget(const SizedBox());
+      await tester.load(_page);
+      expect(find.text('Start Full body'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('without a week the routines stay, and a past change alone changes nothing', (tester) async {
+    final legs = await tester.workoutOf('Legs', 'barbell-squat');
+    await tester.workoutOf('Push', bench);
+    await tester.core(() => store.setDate(date: dateText(date(1)), routineId: legs));
+    await tester.load(_page);
+    expect(find.byType(WeekStrip), findsNothing);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.text('Start'), findsNWidgets(2));
+
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: legs));
+    dataChanged.value++;
+    await tester.answer();
+    expect(find.byType(WeekStrip), findsOneWidget);
+    expect(find.text('Start Legs'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('My routines'), 200, scrollable: _list);
+    await tester.scrollUntilVisible(find.text('Start empty workout'), 200, scrollable: _list);
+    expect(find.text('Push'), findsOneWidget);
   });
 }

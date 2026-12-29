@@ -8,8 +8,8 @@ use anyhow::{ensure, Context};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
-    catalog, plans, routines, settings, DayPlan, DoneWorkout, LowGroup, NextDay, Result, Routine,
-    SetType, Store, Week, WeekOverview,
+    catalog, plans, routines, settings, DateChange, DayPlan, DoneWorkout, LowGroup, NextDay,
+    Result, Routine, SetType, Store, Week, WeekOverview,
 };
 
 pub(crate) const DAYS: usize = 7;
@@ -117,15 +117,15 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
     settings::set_welcomed(db)
 }
 
-/// Adds the routines of a plan and an inactive week of them. Each day is an index into `routines`,
-/// or rest. Run it in a transaction.
+/// Adds the routines of a plan and an inactive week of them, unless just these are there already.
+/// Each day is an index into `routines`, or rest. Run it in a transaction.
 fn plan_week(
     db: &Connection,
     name: String,
     routines: Vec<Routine>,
     days: Vec<Option<u32>>,
 ) -> Result<i64> {
-    let ids = plans::add(db, routines)?;
+    let ids = plans::add_missing(db, routines)?;
     let days = days
         .into_iter()
         .map(|day| {
@@ -135,7 +135,13 @@ fn plan_week(
             })
             .transpose()
         })
-        .collect::<Result<_>>()?;
+        .collect::<Result<Vec<_>>>()?;
+    let same = all(db)?
+        .into_iter()
+        .find(|w| w.name == name.trim() && w.days == days);
+    if let Some(same) = same {
+        return Ok(same.id);
+    }
     let week = Week {
         id: 0,
         name,
@@ -290,6 +296,8 @@ impl Store {
     ) -> Result<i64> {
         let tx = self.db.transaction()?;
         let id = plan_week(&tx, name, routines, days)?;
+        // It starts today, also when it is the one in use already.
+        tx.execute("UPDATE weeks SET active_since = NULL", [])?;
         activate(&tx, id, &today)?;
         tx.commit()?;
         Ok(id)
@@ -320,19 +328,41 @@ impl Store {
         )?)
     }
 
-    /// One calendar week with what the Today page needs about it. Takes what `week_view` takes.
+    /// One calendar week with what the Today page needs about it. Takes what `week_view` takes,
+    /// and the seven dates of the week after, whose days can be next.
     pub fn week_overview(
         &self,
         day_starts_ms: Vec<i64>,
         dates: Vec<String>,
+        next_dates: Vec<String>,
         today: u8,
     ) -> Result<WeekOverview> {
         let days = self.week_view(day_starts_ms, dates, today)?;
+        ensure!(
+            next_dates.len() == DAYS
+                && next_dates.iter().all(|d| is_date(d))
+                && increasing(&next_dates)
+                && days[DAYS - 1].date < next_dates[0],
+            "The dates of the week after are not valid"
+        );
+        let coming = self
+            .db
+            .prepare_cached(
+                "SELECT date, routine_id FROM day_changes WHERE date > ?1 ORDER BY date",
+            )?
+            .query_map([&days[usize::from(today)].date], |r| {
+                Ok(DateChange {
+                    date: r.get(0)?,
+                    routine_id: r.get(1)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         let week = all(&self.db)?.into_iter().find(|w| w.active);
         let ids: BTreeSet<i64> = days
             .iter()
             .filter_map(|d| d.routine_id)
             .chain(week.iter().flat_map(|w| w.days.iter().flatten().copied()))
+            .chain(coming.iter().filter_map(|c| c.routine_id))
             .collect();
         let mut used = Vec::with_capacity(ids.len());
         for &id in &ids {
@@ -347,7 +377,10 @@ impl Store {
                     let planned = if this_week {
                         days[day].routine_id
                     } else {
-                        week.as_ref().and_then(|w| w.days[day])
+                        match coming.iter().find(|c| c.date == next_dates[day]) {
+                            Some(change) => change.routine_id,
+                            None => week.as_ref().and_then(|w| w.days[day]),
+                        }
                     };
                     there(planned).map(|routine_id| NextDay {
                         day: day as u8,
@@ -372,6 +405,7 @@ impl Store {
             routines: used,
             next,
             missed,
+            coming,
         })
     }
 

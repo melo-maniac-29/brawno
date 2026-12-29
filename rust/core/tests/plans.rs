@@ -141,7 +141,8 @@ const WEEKLY: &[(&[&str], &str)] = &[
 ];
 
 /// Whether the exercise loads the legs and lower back heavily: a squat or a hinge with a barbell,
-/// a barbell row held bent over, or one of those with dumbbells in few enough reps to be heavy.
+/// a barbell row held bent over, or a dumbbell squat, hinge or row in few enough reps to be heavy.
+/// A row with the chest supported loads neither.
 fn heavy_squat_or_hinge(e: &RoutineExercise) -> bool {
     const BARBELL: &[&str] = &[
         "barbell-squat",
@@ -153,13 +154,15 @@ fn heavy_squat_or_hinge(e: &RoutineExercise) -> bool {
         "good-mornings",
         "barbell-bent-over-row",
     ];
-    const DUMBBELL: &[&str] = &["dumbbell-squat", "dumbbell-stiff-leg-deadlift"];
     let id = e.exercise_id.as_str();
+    let dumbbell = id.contains("dumbbell")
+        && (id.ends_with("squat") || id.contains("deadlift") || id.contains("-row-"))
+        && !id.contains("upright")
+        && !id.contains("chest-supported");
     let heavy = |s: &&PlannedSet| {
         let top = s.reps_max.or(s.target.reps);
         s.set_type != SetType::WarmUp
-            && (BARBELL.contains(&id)
-                || DUMBBELL.contains(&id) && top.is_some_and(|reps| reps <= 10))
+            && (BARBELL.contains(&id) || dumbbell && top.is_some_and(|reps| reps <= 10))
     };
     e.sets.iter().filter(heavy).count() >= 3
 }
@@ -480,4 +483,14 @@ fn a_plan_keeps_its_week_and_a_week_is_written() {
     plan.routines.truncate(1);
     let written = s.write_plan(plan).unwrap();
     assert!(!written.contains("\"week\""), "{written}");
+}
+
+#[test]
+fn a_plan_with_more_routines_than_days_is_written_and_read_again() {
+    let mut s = store();
+    let one_day = PUSH.replacen("\"days\":2", "\"days\":1", 1);
+    let plan = s.read_plan(&one_day).unwrap();
+    assert_eq!(plan.routines.len(), 2);
+    let written = s.write_plan(plan.clone()).unwrap();
+    assert_eq!(s.read_plan(&written).unwrap(), plan);
 }

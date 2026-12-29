@@ -328,14 +328,17 @@ Future<PlatformInt64> savePlanWeek({
 Future<bool> hasChangesFrom({required String todayDate}) =>
     RustLib.instance.api.crateApiStoreHasChangesFrom(todayDate: todayDate);
 
-/// One calendar week with what Today shows of it. Takes what `week_view` takes.
+/// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
+/// of the week after.
 Future<WeekOverview> weekOverview({
   required Int64List dayStartsMs,
   required List<String> dates,
+  required List<String> nextDates,
   required int today,
 }) => RustLib.instance.api.crateApiStoreWeekOverview(
   dayStartsMs: dayStartsMs,
   dates: dates,
+  nextDates: nextDates,
   today: today,
 );
 

@@ -108,41 +108,81 @@ class _TodayPageState extends State<TodayPage> {
     of: today(),
     header: const PageTop(title: 'Today'),
     load: _load,
-    // A changed date is shown with or without a week in use.
+    // Without a week, a date changed today or later in this one shows the week. A past one does not.
     builder: (context, data) =>
-        data.week.week == null && !data.week.days.any((d) => d.changed) ? _noWeek(context, data) : _week(context, data),
+        data.week.week == null && !data.week.days.any((d) => d.changed && d.day >= data.today.weekday - 1)
+        ? _noWeek(context, data)
+        : _week(context, data),
   );
 
   Widget _week(BuildContext context, _Data data) {
     final shown = _shown(data);
     final days = data.week.days;
+    final noWeek = data.week.week == null;
+    final routines = noWeek ? data.routines.list : const <Routine>[];
+    final top = [
+      WeekStrip(
+        days,
+        names: [for (final d in days) data.routines.byId[d.routineId]?.name],
+        selected: shown,
+        onTap: (day) => _show(data, day),
+      ),
+      ..._day(context, data, shown),
+      if (noWeek) ..._offerWeek(data.routines),
+      if (routines.isNotEmpty) const SectionTitle('My routines'),
+    ];
+    final bottom = [if (noWeek && data.running == null) _startEmpty(context), const SizedBox(height: 24)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageTop(
           title: weekdayNames[shown],
-          action: data.week.week == null ? null : SlantButton('Edit week', () => _open(const WeekPage())),
+          action: noWeek ? null : SlantButton('Edit week', () => _open(const WeekPage())),
         ),
-        Expanded(
-          child: ListView(
-            children: [
-              WeekStrip(
-                days,
-                names: [for (final d in days) data.routines.byId[d.routineId]?.name],
-                selected: shown,
-                onTap: (day) => _show(data, day),
-              ),
-              ..._day(context, data, shown),
-              if (data.week.week == null) ..._offerWeek(data.routines),
-              const SizedBox(height: 24),
-            ],
-          ),
-        ),
+        Expanded(child: _list(data, top, routines, bottom)),
         // Another day is being looked at: the way back into the workout stays at hand.
         if (data.running != null && shown != data.today.weekday - 1) const RunningBar(),
       ],
     );
   }
+
+  /// [top], the person's [routines] and [bottom], built as they are reached.
+  Widget _list(_Data data, List<Widget> top, List<Routine> routines, List<Widget> bottom) => ListView.builder(
+    itemCount: top.length + routines.length + bottom.length,
+    itemBuilder: (context, i) {
+      if (i < top.length) return top[i];
+      final at = i - top.length;
+      if (at >= routines.length) return bottom[at - routines.length];
+      return RoutineRow(routines[at], exercises: data.routines.exercises);
+    },
+  );
+
+  Widget _startEmpty(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+    child: SlantButton('Start empty workout', () => openWorkout(context), icon: Icons.add),
+  );
+
+  /// Every changed date still ahead, however far, each with a way back.
+  List<Widget> _coming(_Data data, {String? except}) => [
+    for (final change in data.week.coming)
+      if (change.date != except)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Row(
+            spacing: 16,
+            children: [
+              Expanded(
+                child: Text(
+                  '${fullDay(DateTime.parse(change.date), data.today)}: '
+                  '${data.routines.byId[change.routineId]?.name ?? 'Rest'}',
+                  style: TextStyle(color: context.colors.dim),
+                ),
+              ),
+              TextAction('Undo', () => _change(() => store.clearDate(date: change.date)), end: true),
+            ],
+          ),
+        ),
+  ];
 
   /// A week to make or pick, under a day that was changed without one.
   List<Widget> _offerWeek(Routines routines) {
@@ -170,7 +210,7 @@ class _TodayPageState extends State<TodayPage> {
     final waiting = routine != null && shown == todays && !day.plannedDone;
     final done = waiting ? null : finished;
     final running = data.running;
-    if (running != null && shown == todays) return _running(context, running);
+    if (running != null && shown == todays) return [..._running(context, running), ..._coming(data)];
     // While a workout runs, another day is only looked at.
     final free = running == null;
     final exercises = data.routines.exercises;
@@ -184,7 +224,11 @@ class _TodayPageState extends State<TodayPage> {
         : done != null
         ? MainButton('Do it again', () => openWorkout(context, again: done.id))
         : routine != null
-        ? MainButton('Start ${routine.name}', () => openWorkout(context, routineId: routine.id), icon: Icons.play_arrow)
+        ? MainButton(
+            _with(context, 'Start', routine.name),
+            () => openWorkout(context, routineId: routine.id),
+            icon: Icons.play_arrow,
+          )
         : null;
     return [
       if (done != null)
@@ -225,6 +269,8 @@ class _TodayPageState extends State<TodayPage> {
             ],
           ),
         ),
+      // The day shown has its own line above.
+      ..._coming(data, except: day.changed ? day.date : null),
       if (free && shown == todays && (routine == null || done != null) && missed != null)
         padded(
           top: 24,
@@ -272,7 +318,7 @@ class _TodayPageState extends State<TodayPage> {
         name: running.name,
         lines: ['Running', '${sets.where((s) => s.doneAtMs != null).length} of ${plural(sets.length, 'set')} done'],
         picture: current == null ? null : pictureId(current.exercise),
-        start: MainButton('Continue ${running.name}', () => openWorkout(context), icon: Icons.play_arrow),
+        start: MainButton(_with(context, 'Continue', running.name), () => openWorkout(context), icon: Icons.play_arrow),
       ),
     ];
   }
@@ -308,9 +354,10 @@ class _TodayPageState extends State<TodayPage> {
     final routines = data.routines.list;
     final running = data.running;
     Widget padded(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: child);
-    final empty = padded(SlantButton('Start empty workout', () => openWorkout(context), icon: Icons.add));
+    final empty = _startEmpty(context);
     final top = [
       if (running != null) ..._running(context, running),
+      ..._coming(data),
       if (routines.isEmpty) ...[
         if (running == null)
           const Padding(
@@ -336,17 +383,7 @@ class _TodayPageState extends State<TodayPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageTop(title: weekdayNames[data.today.weekday - 1]),
-        Expanded(
-          child: ListView.builder(
-            itemCount: top.length + routines.length + bottom.length,
-            itemBuilder: (context, i) {
-              if (i < top.length) return top[i];
-              final at = i - top.length;
-              if (at >= routines.length) return bottom[at - routines.length];
-              return RoutineRow(routines[at], exercises: data.routines.exercises);
-            },
-          ),
-        ),
+        Expanded(child: _list(data, top, routines, bottom)),
       ],
     );
   }
@@ -357,6 +394,9 @@ class _TodayPageState extends State<TodayPage> {
     await _open(WeekPage(draft: suggested));
   }
 }
+
+/// "Start Legs". With large words the name stands right above the button and is not said twice.
+String _with(BuildContext context, String does, String name) => isBigText(context) ? does : '$does $name';
 
 /// "12 sets, 45 min"
 String _amount(DoneWorkout w) => '${plural(w.sets, 'set')}, ${timeBetween(w.startedMs, w.endedMs)}';
@@ -374,15 +414,9 @@ class _Hero extends StatelessWidget {
     final c = context.colors;
     final screen = MediaQuery.sizeOf(context);
     final big = isBigText(context);
-    // On a short phone with large words, the start button matters more than the rest.
-    final short = big && screen.height < 700;
     final said = [
       for (final line in lines)
         if (line.isNotEmpty) Text(line, style: TextStyle(color: c.dim)),
-    ];
-    final words = [
-      BigName(name),
-      if (!short) ...[const SizedBox(height: 8), ...said],
     ];
     Widget? image(double? width, double height) => picture == null
         ? null
@@ -392,12 +426,19 @@ class _Hero extends StatelessWidget {
     final button = start == null ? null : Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: start);
     final Widget top;
     if (big) {
-      top = Padding(
-        padding: EdgeInsets.fromLTRB(24, 16, 24, short ? 0 : 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [...words, if (!short) ?image(double.infinity, 200)],
-        ),
+      // With large words the start button matters most, so it comes right under the name.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 0), child: BigName(name)),
+          ?button,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: said),
+          ),
+          // A short phone has no room for it.
+          if (screen.height >= 700) ?image(double.infinity, 200),
+        ],
       );
     } else {
       // A short phone gets a smaller picture, so the start button stays on the screen.
@@ -408,7 +449,9 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...words,
+            BigName(name),
+            const SizedBox(height: 8),
+            ...said,
             // It moves, so it has its own room under the words.
             if (image(min(290, screen.width - 48), max(96.0, height)) case final shown?)
               SizedBox(
@@ -421,17 +464,6 @@ class _Hero extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        top,
-        ?button,
-        if (short)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: said),
-          ),
-      ],
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [top, ?button]);
   }
 }

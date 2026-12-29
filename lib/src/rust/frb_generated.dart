@@ -308,6 +308,7 @@ abstract class RustLibApi extends BaseApi {
   Future<WeekOverview> crateApiStoreWeekOverview({
     required Int64List dayStartsMs,
     required List<String> dates,
+    required List<String> nextDates,
     required int today,
   });
 
@@ -2329,6 +2330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<WeekOverview> crateApiStoreWeekOverview({
     required Int64List dayStartsMs,
     required List<String> dates,
+    required List<String> nextDates,
     required int today,
   }) {
     return handler.executeNormal(
@@ -2337,6 +2339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_i_64_strict(dayStartsMs, serializer);
           sse_encode_list_String(dates, serializer);
+          sse_encode_list_String(nextDates, serializer);
           sse_encode_u_8(today, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -2350,7 +2353,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreWeekOverviewConstMeta,
-        argValues: [dayStartsMs, dates, today],
+        argValues: [dayStartsMs, dates, nextDates, today],
         apiImpl: this,
       ),
     );
@@ -2358,7 +2361,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiStoreWeekOverviewConstMeta => const TaskConstMeta(
     debugName: "week_overview",
-    argNames: ["dayStartsMs", "dates", "today"],
+    argNames: ["dayStartsMs", "dates", "nextDates", "today"],
   );
 
   @override
@@ -2770,6 +2773,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DateChange dco_decode_date_change(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DateChange(
+      date: dco_decode_String(arr[0]),
+      routineId: dco_decode_opt_box_autoadd_i_64(arr[1]),
+    );
+  }
+
+  @protected
   DayPlan dco_decode_day_plan(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2909,6 +2924,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<BodyWeight> dco_decode_list_body_weight(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_body_weight).toList();
+  }
+
+  @protected
+  List<DateChange> dco_decode_list_date_change(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_date_change).toList();
   }
 
   @protected
@@ -3375,8 +3396,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WeekOverview dco_decode_week_overview(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return WeekOverview(
       week: dco_decode_opt_box_autoadd_week(arr[0]),
       days: dco_decode_list_day_plan(arr[1]),
@@ -3384,6 +3405,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       routines: dco_decode_list_routine(arr[3]),
       next: dco_decode_list_opt_box_autoadd_next_day(arr[4]),
       missed: dco_decode_opt_box_autoadd_u_8(arr[5]),
+      coming: dco_decode_list_date_change(arr[6]),
     );
   }
 
@@ -3592,6 +3614,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DateChange sse_decode_date_change(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_date = sse_decode_String(deserializer);
+    var var_routineId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return DateChange(date: var_date, routineId: var_routineId);
+  }
+
+  @protected
   DayPlan sse_decode_day_plan(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_day = sse_decode_u_8(deserializer);
@@ -3754,6 +3784,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <BodyWeight>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_body_weight(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DateChange> sse_decode_list_date_change(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DateChange>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_date_change(deserializer));
     }
     return ans_;
   }
@@ -4426,6 +4468,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_routines = sse_decode_list_routine(deserializer);
     var var_next = sse_decode_list_opt_box_autoadd_next_day(deserializer);
     var var_missed = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_coming = sse_decode_list_date_change(deserializer);
     return WeekOverview(
       week: var_week,
       days: var_days,
@@ -4433,6 +4476,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       routines: var_routines,
       next: var_next,
       missed: var_missed,
+      coming: var_coming,
     );
   }
 
@@ -4658,6 +4702,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_date_change(DateChange self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.date, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.routineId, serializer);
+  }
+
+  @protected
   void sse_encode_day_plan(DayPlan self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_8(self.day, serializer);
@@ -4776,6 +4827,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_body_weight(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_date_change(
+    List<DateChange> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_date_change(item, serializer);
     }
   }
 
@@ -5350,6 +5413,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_routine(self.routines, serializer);
     sse_encode_list_opt_box_autoadd_next_day(self.next, serializer);
     sse_encode_opt_box_autoadd_u_8(self.missed, serializer);
+    sse_encode_list_date_change(self.coming, serializer);
   }
 
   @protected

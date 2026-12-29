@@ -19,6 +19,7 @@ import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
+import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Ten years back is as far as a run is counted.
@@ -34,9 +35,6 @@ abstract class _Kept<T extends StatefulWidget> extends State<T> with AutomaticKe
 }
 
 TextStyle _dim(BuildContext context) => Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
-
-/// "2026-12-29", as the core takes dates.
-String _date(DateTime day) => '${day.year}-${'${day.month}'.padLeft(2, '0')}-${'${day.day}'.padLeft(2, '0')}';
 
 typedef _Training = ({bool trained, int run, List<MuscleSets> muscles, LowGroup? low});
 
@@ -70,7 +68,7 @@ class _YouTrainingState extends _Kept<YouTraining> {
       muscles: await store.muscleSets(fromMs: days.first, toMs: days.last),
       low: await store.lowGroup(
         dayStartsMs: Int64List.fromList(days),
-        dates: [for (var i = 0; i < 7; i++) _date(day(i))],
+        dates: [for (var i = 0; i < 7; i++) dateText(day(i))],
         today: now.weekday - DateTime.monday,
       ),
     );

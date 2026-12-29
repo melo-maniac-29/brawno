@@ -83,6 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout dco_decode_box_autoadd_workout(dynamic raw);
 
   @protected
+  DateChange dco_decode_date_change(dynamic raw);
+
+  @protected
   DayPlan dco_decode_day_plan(dynamic raw);
 
   @protected
@@ -120,6 +123,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BodyWeight> dco_decode_list_body_weight(dynamic raw);
+
+  @protected
+  List<DateChange> dco_decode_list_date_change(dynamic raw);
 
   @protected
   List<DayPlan> dco_decode_list_day_plan(dynamic raw);
@@ -362,6 +368,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout sse_decode_box_autoadd_workout(SseDeserializer deserializer);
 
   @protected
+  DateChange sse_decode_date_change(SseDeserializer deserializer);
+
+  @protected
   DayPlan sse_decode_day_plan(SseDeserializer deserializer);
 
   @protected
@@ -399,6 +408,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BodyWeight> sse_decode_list_body_weight(SseDeserializer deserializer);
+
+  @protected
+  List<DateChange> sse_decode_list_date_change(SseDeserializer deserializer);
 
   @protected
   List<DayPlan> sse_decode_list_day_plan(SseDeserializer deserializer);
@@ -674,6 +686,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_workout(Workout self, SseSerializer serializer);
 
   @protected
+  void sse_encode_date_change(DateChange self, SseSerializer serializer);
+
+  @protected
   void sse_encode_day_plan(DayPlan self, SseSerializer serializer);
 
   @protected
@@ -718,6 +733,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_body_weight(
     List<BodyWeight> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_date_change(
+    List<DateChange> self,
     SseSerializer serializer,
   );
 

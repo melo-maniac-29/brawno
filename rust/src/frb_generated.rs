@@ -2359,6 +2359,7 @@ fn wire__crate__api__store__week_overview_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_day_starts_ms = <Vec<i64>>::sse_decode(&mut deserializer);
             let api_dates = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_next_dates = <Vec<String>>::sse_decode(&mut deserializer);
             let api_today = <u8>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -2367,6 +2368,7 @@ fn wire__crate__api__store__week_overview_impl(
                         let output_ok = crate::api::store::week_overview(
                             api_day_starts_ms,
                             api_dates,
+                            api_next_dates,
                             api_today,
                         )?;
                         std::result::Result::Ok(output_ok)
@@ -2720,6 +2722,11 @@ const _: fn() = || {
         let _: i64 = BodyWeight.at_ms;
     }
     {
+        let DateChange = None::<fit_core::model::DateChange>.unwrap();
+        let _: String = DateChange.date;
+        let _: Option<i64> = DateChange.routine_id;
+    }
+    {
         let DayPlan = None::<fit_core::model::DayPlan>.unwrap();
         let _: u8 = DayPlan.day;
         let _: String = DayPlan.date;
@@ -2891,6 +2898,7 @@ const _: fn() = || {
         let _: Vec<fit_core::model::Routine> = WeekOverview.routines;
         let _: Vec<Option<fit_core::model::NextDay>> = WeekOverview.next;
         let _: Option<u8> = WeekOverview.missed;
+        let _: Vec<fit_core::model::DateChange> = WeekOverview.coming;
     }
     {
         let Workout = None::<fit_core::model::Workout>.unwrap();
@@ -2992,6 +3000,18 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for fit_core::model::DateChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_date = <String>::sse_decode(deserializer);
+        let mut var_routineId = <Option<i64>>::sse_decode(deserializer);
+        return fit_core::model::DateChange {
+            date: var_date,
+            routine_id: var_routineId,
+        };
     }
 }
 
@@ -3179,6 +3199,18 @@ impl SseDecode for Vec<fit_core::model::BodyWeight> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<fit_core::model::BodyWeight>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<fit_core::model::DateChange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::DateChange>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3911,6 +3943,7 @@ impl SseDecode for fit_core::model::WeekOverview {
         let mut var_routines = <Vec<fit_core::model::Routine>>::sse_decode(deserializer);
         let mut var_next = <Vec<Option<fit_core::model::NextDay>>>::sse_decode(deserializer);
         let mut var_missed = <Option<u8>>::sse_decode(deserializer);
+        let mut var_coming = <Vec<fit_core::model::DateChange>>::sse_decode(deserializer);
         return fit_core::model::WeekOverview {
             week: var_week,
             days: var_days,
@@ -3918,6 +3951,7 @@ impl SseDecode for fit_core::model::WeekOverview {
             routines: var_routines,
             next: var_next,
             missed: var_missed,
+            coming: var_coming,
         };
     }
 }
@@ -4153,6 +4187,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::BodyWeight>>
     for fit_core::model::BodyWeight
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::BodyWeight> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::DateChange> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.date.into_into_dart().into_dart(),
+            self.0.routine_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::DateChange>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::DateChange>>
+    for fit_core::model::DateChange
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::DateChange> {
         self.into()
     }
 }
@@ -4800,6 +4855,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::WeekOverview>
             self.0.routines.into_into_dart().into_dart(),
             self.0.next.into_into_dart().into_dart(),
             self.0.missed.into_into_dart().into_dart(),
+            self.0.coming.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4962,6 +5018,14 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for fit_core::model::DateChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.date, serializer);
+        <Option<i64>>::sse_encode(self.routine_id, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::DayPlan {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5097,6 +5161,16 @@ impl SseEncode for Vec<fit_core::model::BodyWeight> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <fit_core::model::BodyWeight>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<fit_core::model::DateChange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::DateChange>::sse_encode(item, serializer);
         }
     }
 }
@@ -5694,6 +5768,7 @@ impl SseEncode for fit_core::model::WeekOverview {
         <Vec<fit_core::model::Routine>>::sse_encode(self.routines, serializer);
         <Vec<Option<fit_core::model::NextDay>>>::sse_encode(self.next, serializer);
         <Option<u8>>::sse_encode(self.missed, serializer);
+        <Vec<fit_core::model::DateChange>>::sse_encode(self.coming, serializer);
     }
 }
 

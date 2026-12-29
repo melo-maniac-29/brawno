@@ -83,8 +83,11 @@ fn ten_years_of_training_stay_fast() {
     // What Today asks for on a week with a workout on every day.
     let starts: Vec<i64> = (0..8).map(|d| (3000 + d) * DAY).collect();
     let dates: Vec<String> = (1..=7).map(|d| format!("2030-01-0{d}")).collect();
+    let next_dates: Vec<String> = (8..=14).map(|d| format!("2030-01-{d:02}")).collect();
     time("today", &mut || {
-        let o = s.week_overview(starts.clone(), dates.clone(), 6).unwrap();
+        let o = s
+            .week_overview(starts.clone(), dates.clone(), next_dates.clone(), 6)
+            .unwrap();
         assert!(o.done.len() >= 5, "{}", o.done.len());
         assert_eq!(o.routines.len(), 6);
     });

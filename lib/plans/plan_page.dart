@@ -207,8 +207,10 @@ class _PlanPageState extends State<PlanPage> {
         ),
         if (isOneDay(_plan))
           ..._exercises(context, _plan.routines.single, exercises)
-        else
+        else ...[
           for (final (day, slot) in _plan.week.indexed) ..._day(context, day, slot, exercises),
+          ..._unused(context, exercises),
+        ],
       ],
     );
   }
@@ -232,6 +234,24 @@ class _PlanPageState extends State<PlanPage> {
         ),
       ),
       if (open && routine != null) ...[..._exercises(context, routine, exercises), const Divider()],
+    ];
+  }
+
+  /// The routines no day of the week uses. They are saved and shared with the rest.
+  List<Widget> _unused(BuildContext context, Map<String, Exercise> exercises) {
+    final unused = [
+      for (final (i, routine) in _plan.routines.indexed)
+        if (!_plan.week.contains(i)) routine,
+    ];
+    return [
+      if (unused.isNotEmpty) const SectionTitle('Also in this plan'),
+      for (final routine in unused) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Text(routine.name, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        ..._exercises(context, routine, exercises),
+      ],
     ];
   }
 

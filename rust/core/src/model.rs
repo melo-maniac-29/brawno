@@ -147,6 +147,14 @@ pub struct NextDay {
     pub this_week: bool,
 }
 
+/// A date on which something else is to be done than the week says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DateChange {
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+}
+
 /// Everything the Today page shows of one calendar week.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeekOverview {
@@ -156,12 +164,14 @@ pub struct WeekOverview {
     pub days: Vec<DayPlan>,
     /// One for each day with a finished workout.
     pub done: Vec<DoneWorkout>,
-    /// Those that the days and the week in use point at.
+    /// Those that the days, the week in use and the coming changes point at.
     pub routines: Vec<Routine>,
     /// For each day, the first one after it with a workout, up to a week ahead.
     pub next: Vec<Option<NextDay>>,
     /// The oldest missed day whose routine is still there.
     pub missed: Option<u8>,
+    /// Every changed date after today, the soonest first.
+    pub coming: Vec<DateChange>,
 }
 
 /// What a plan needs around you.

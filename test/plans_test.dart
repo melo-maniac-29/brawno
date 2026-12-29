@@ -787,4 +787,19 @@ void main() {
     expect((weeks.length, weeks.single.active), (1, false));
     expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
   });
+
+  testWidgets('routines no day uses are shown under the week and saved with it', (tester) async {
+    const file =
+        '{"format":1,"title":"Spare","place":"gym","days":1,"routines":['
+        '{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]},'
+        '{"name":"Pull day","exercises":[{"id":"lat-pulldown","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+    final plan = await tester.ask(() => store.readPlan(json: file));
+    await tester.show(PlanPage(plan));
+    await tester.until(find.text('Use this week'));
+    await tester.reach(find.text('Lat pulldown'));
+    expect(find.text('Also in this plan'), findsOneWidget);
+    expect(find.text('Pull day'), findsOneWidget);
+    await tester.hit(find.text('Use this week'));
+    expect(await tester.names(), ['Press day', 'Pull day']);
+  });
 }

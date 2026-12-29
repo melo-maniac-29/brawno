@@ -41,7 +41,13 @@ Future<List<DayPlan>> viewWeek(DateTime day) {
 /// The same with everything Today shows of it.
 Future<WeekOverview> viewOverview(DateTime day) {
   final week = _weekOf(day);
-  return store.weekOverview(dayStartsMs: week.dayStartsMs, dates: week.dates, today: week.today);
+  final after = daysFrom(weekStart(day), 14).skip(7);
+  return store.weekOverview(
+    dayStartsMs: week.dayStartsMs,
+    dates: week.dates,
+    nextDates: [for (final d in after) dateText(d)],
+    today: week.today,
+  );
 }
 
 /// Every routine, and the exercises they are made of.

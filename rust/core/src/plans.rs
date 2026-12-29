@@ -35,6 +35,21 @@ pub(crate) fn add(db: &Connection, routines: Vec<Routine>) -> Result<Vec<i64>> {
         .collect()
 }
 
+/// The same, but a routine that is there already, alike in everything, is not added again.
+pub(crate) fn add_missing(db: &Connection, list: Vec<Routine>) -> Result<Vec<i64>> {
+    list.into_iter()
+        .map(|r| {
+            let found = routines::all(db)?
+                .into_iter()
+                .find(|x| x.name == r.name.trim() && x.exercises == r.exercises);
+            match found {
+                Some(found) => Ok(found.id),
+                None => Ok(add(db, vec![r])?[0]),
+            }
+        })
+        .collect()
+}
+
 impl Store {
     /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
     pub fn check_plan(&self, json: &str) -> Result<()> {
@@ -212,6 +227,9 @@ impl Store {
                 exercises,
             });
         }
+        // A week that leaves a routine out cannot be written. Such a week was spread from the
+        // days, and reading spreads it the same way.
+        let whole = (0..routines.len() as u32).all(|i| plan.week.contains(&Some(i)));
         let plan = file::Plan {
             format: file::FORMAT,
             title: plan.title,
@@ -223,7 +241,7 @@ impl Store {
                 Place::None => file::Place::None,
             },
             days: plan.days,
-            week: (!plan.week.is_empty()).then_some(plan.week),
+            week: (whole && !plan.week.is_empty()).then_some(plan.week),
             exercises: own.into_values().collect(),
             routines,
         };
