@@ -197,7 +197,7 @@ class _LivePageState extends State<LivePage> {
                         return Ruled(
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: TextAction('Add exercise', _addExercises),
+                            child: TextAction('Add exercise', _addExercises, icon: Icons.add),
                           ),
                         );
                       }

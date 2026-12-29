@@ -42,7 +42,7 @@ class LiveExercise extends StatelessWidget {
         ),
       ),
     );
-    final how = TextAction('How to do it', () => openExercise(context, exercise.id));
+    final how = TextAction('How to do it', () => openExercise(context, exercise.id), icon: Icons.play_arrow);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
@@ -101,8 +101,8 @@ class LiveExercise extends StatelessWidget {
             Wrap(
               spacing: 24,
               children: [
-                TextAction('Add set', () => live.addSet(row.id)),
-                if (swappable) TextAction('Swap', () => showSwapSheet(context, row)),
+                TextAction('Add set', () => live.addSet(row.id), icon: Icons.add),
+                if (swappable) TextAction('Swap', () => showSwapSheet(context, row), icon: Icons.swap_horiz),
               ],
             ),
           ],

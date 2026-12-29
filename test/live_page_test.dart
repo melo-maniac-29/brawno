@@ -737,6 +737,24 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the text buttons of the live workout carry their icons', (tester) async {
+    await tester.open();
+    for (final (label, icon) in [
+      ('Add set', Icons.add),
+      ('Swap', Icons.swap_horiz),
+      ('How to do it', Icons.play_arrow),
+      ('Add exercise', Icons.add),
+    ]) {
+      await tester.scrollUntilVisible(find.text(label).first, 100, scrollable: find.byType(Scrollable).first);
+      final button = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton));
+      expect(
+        find.descendant(of: button, matching: find.byIcon(icon)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+  });
+
   testWidgets('targets are at least 48 px and labelled', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.open();

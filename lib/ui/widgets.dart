@@ -82,7 +82,15 @@ class SideButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false, this.center = false});
+  const TextAction(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.danger = false,
+    this.end = false,
+    this.center = false,
+    this.icon,
+  });
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
@@ -92,6 +100,9 @@ class TextAction extends StatelessWidget {
 
   /// Alone in the middle, under the main button.
   final bool center;
+
+  /// Drawn before [label].
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +122,7 @@ class TextAction extends StatelessWidget {
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
-      child: Text(label, textAlign: center ? TextAlign.center : null),
+      child: _withIcon(icon, Text(label, textAlign: center ? TextAlign.center : null)),
     );
   }
 }
