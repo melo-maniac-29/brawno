@@ -15,7 +15,8 @@ You need Rust with `rustup target add wasm32-unknown-unknown`, and Node 22.19 or
 service/check
 ```
 
-The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
+With Flutter installed it also runs the app's own client against the service, through one whole story
+(`test/online/story_test.dart`). The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
 `.tools/`, which on its first build also downloads `wasm-bindgen` and `wasm-opt` to your user cache. `./check` does
 not call it, so that working on the app needs none of this.
 
@@ -31,6 +32,17 @@ Reading plans works like that. Signing in needs the id of a Google sign-in clien
 (not committed): `GOOGLE_CLIENT_IDS=….apps.googleusercontent.com` and `SERVICE_KEY=` followed by 64 random hex
 digits (`openssl rand -hex 32`). Without them every sign-in is refused. There is no
 way to turn the token check off: the tests make their own key and answer the Worker's request for Google's keys.
+
+## The app with it
+
+```sh
+flutter build apk --dart-define=BRAWNO_SERVICE=https://... --dart-define=BRAWNO_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+```
+
+The client id is the **web** client's, the same as in `GOOGLE_CLIENT_IDS`. Google also needs an Android client with the
+app's package name and the signing key's SHA-1 in the same project. Without both settings the app has no online part
+at all: no words about it, no requests and no Google library (`android/app/online.gradle`). Debug builds also accept
+`http://` to this computer (`localhost`, or `10.0.2.2` from an emulator).
 
 ## The API
 
@@ -56,6 +68,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `PUT`, `DELETE /v1/blocks/{account}` | Block, unblock | yes |
 | `GET /v1/plans?place=&days=&q=` | Browse (most trained with first) or search (newest first) | no |
 | `GET /v1/plans/{plan}` | One plan with its file | no |
+| `GET /p/{plan}` | The page behind a shared link; it opens `brawno://plan/{plan}` in the app | no |
 | `PUT /v1/plans/{plan}` | Publish or change; the body is the plan file, the id is made by the phone | yes |
 | `DELETE /v1/plans/{plan}` | Take down | yes |
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |

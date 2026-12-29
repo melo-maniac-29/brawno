@@ -1,6 +1,8 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/online/api.dart' show Published;
+import 'package:fit_app/online/plan_parts.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -17,12 +19,16 @@ import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
-  const PlanPage(this.plan, {super.key, this.keepBelow = false});
+  const PlanPage(this.plan, {super.key, this.keepBelow = false, this.published});
   final Plan plan;
+
+  /// What the service says of it, when it is a published one.
+  final Published? published;
 
   /// Return to what was being done after using it, instead of going to the Today tab.
   final bool keepBelow;
@@ -57,8 +63,12 @@ class _PlanPageState extends State<PlanPage> {
   Future<void> _share() =>
       attempt(context, () async => shareFile(fileName(_plan.title), await store.writePlan(plan: _plan)));
 
-  Future<void> _useWeek() => _once(
-    () => takeWeek(
+  Future<void> _useWeek() => _once(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    var yours = false;
+    if (!await attempt(context, () async => yours = await _isYourWeek()) || !mounted) return;
+    if (yours) return showNote(messenger, 'This is already your week.');
+    await takeWeek(
       context,
       next: [for (final i in _plan.week) i == null ? null : _plan.routines[i].name],
       use: () => store.usePlanWeek(
@@ -69,8 +79,34 @@ class _PlanPageState extends State<PlanPage> {
       ),
       later: _saveWeek,
       keepBelow: widget.keepBelow,
-    ),
-  );
+    );
+  });
+
+  /// Whether the week in use has this plan's workouts on this plan's days.
+  Future<bool> _isYourWeek() async {
+    final week = await activeWeek();
+    if (week == null) return false;
+    final routines = (await loadRoutines()).byId;
+    return _plan.week.indexed.every((day) {
+      final (i, slot) = day;
+      return _sameWorkout(slot == null ? null : _plan.routines[slot], routines[week.days[i]]);
+    });
+  }
+
+  /// Weights are not part of a plan: those put in since are the person's own.
+  static bool _sameWorkout(Routine? planned, Routine? mine) {
+    if (planned == null || mine == null) return planned == mine;
+    List<Object?> parts(Routine r) => [
+      r.name.trim(),
+      for (final e in r.exercises) ...[
+        e.exerciseId,
+        e.notes,
+        ...e.alternatives,
+        for (final s in e.sets) (s.setType, s.target.reps, s.repsMax, s.target.durationS, s.target.distanceM, s.restS),
+      ],
+    ];
+    return listEquals(parts(planned), parts(mine));
+  }
 
   /// Kept under My weeks, without taking the place of the one in use.
   Future<void> _saveWeek() async {
@@ -121,7 +157,11 @@ class _PlanPageState extends State<PlanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final top = PageTop(back: true, action: SlantButton('Share', _share));
+    final published = widget.published;
+    final top = PageTop(
+      back: true,
+      action: published == null ? SlantButton('Share', _share) : publishedActions(context, published),
+    );
     // The buttons stay at the bottom of the page, where a note lands above them.
     return Material(
       // The button of the step before was about here; a double tap must not press this one.
@@ -190,7 +230,10 @@ class _PlanPageState extends State<PlanPage> {
                   style: text.headlineLarge!.copyWith(fontSize: 40),
                 ),
               ),
-              if (_plan.author.isNotEmpty) Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
+              if (widget.published case final published?)
+                publishedBy(context, published)
+              else if (_plan.author.isNotEmpty)
+                Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
               if (_plan.about.isNotEmpty) Text(_plan.about),
               Text(
                 [
@@ -205,6 +248,7 @@ class _PlanPageState extends State<PlanPage> {
             ],
           ),
         ),
+        if (widget.published case final published?) PublishedAbout(published),
         if (isOneDay(_plan))
           ..._exercises(context, _plan.routines.single, exercises)
         else ...[

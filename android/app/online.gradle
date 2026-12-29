@@ -1,0 +1,23 @@
+// The online part is built in only when the app is given a service and a Google client id:
+//   flutter build apk --dart-define=BRAWNO_SERVICE=https://... --dart-define=BRAWNO_GOOGLE_CLIENT_ID=...
+// Without them there is no Google library in the app, and no way in for its links.
+def defines = (project.findProperty('dart-defines') ?: '').toString().split(',').findAll { it }.collect {
+    new String(it.decodeBase64(), 'UTF-8')
+}
+def given = { name -> defines.any { it.startsWith(name + '=') && it.length() > name.length() + 1 } }
+def online = given('BRAWNO_SERVICE') && given('BRAWNO_GOOGLE_CLIENT_ID')
+
+android.sourceSets.main.kotlin.srcDir(online ? 'src/online/kotlin' : 'src/offline/kotlin')
+android.defaultConfig.manifestPlaceholders.brawnoLinks = online ? 'true' : 'false'
+
+if (online) {
+    dependencies {
+        // Sign in with Google through Android's Credential Manager:
+        // https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation
+        implementation 'androidx.credentials:credentials:1.6.0'
+        // Needed for it below Android 14.
+        implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+        // The Google ID token's own types.
+        implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+    }
+}

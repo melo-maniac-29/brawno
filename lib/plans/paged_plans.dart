@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The plans that fit [filter], a page at a time, after whatever leads the list.
@@ -16,7 +18,15 @@ class PagedPlans extends StatefulWidget {
     this.note,
     this.empty,
     this.shrinkWrap = false,
+    this.source,
+    this.heading = 'Published by people',
   });
+
+  /// Over the first published plan.
+  final String heading;
+
+  /// Where to ask instead of [plans].
+  final Plans? source;
   final PlanFilter filter;
   final Widget Function(PlanCard plan) row;
 
@@ -45,6 +55,9 @@ class _PagedPlansState extends State<PagedPlans> {
   var _loading = false;
   String? _failed;
 
+  /// Why published plans are missing, under the ones that are here. Said quietly.
+  String? _quiet;
+
   /// Goes up when the filter changes, so late answers are thrown away.
   var _asked = 0;
 
@@ -61,7 +74,7 @@ class _PagedPlansState extends State<PagedPlans> {
     _asked++;
     _plans.clear();
     _seen.clear();
-    _next = _failed = null;
+    _next = _failed = _quiet = null;
     _complete = _loading = false;
     _more();
   }
@@ -71,11 +84,13 @@ class _PagedPlansState extends State<PagedPlans> {
     final asked = _asked;
     final after = _next;
     _loading = true;
-    _failed = null;
+    _failed = _quiet = null;
     PlanResults? page;
-    String? failed;
+    String? failed, quiet;
     try {
-      page = await plans.find(widget.filter, after: after);
+      page = await (widget.source ?? plans).find(widget.filter, after: after);
+    } on Problem catch (e) {
+      quiet = 'Published plans are not shown. ${e.sentence}';
     } on Object catch (e) {
       failed = errorText(e);
     }
@@ -83,6 +98,7 @@ class _PagedPlansState extends State<PagedPlans> {
     setState(() {
       _loading = false;
       _failed = failed;
+      _quiet = quiet;
       if (page == null) return;
       // A list that grew meanwhile may send a plan again.
       _plans.addAll(page.plans.where((p) => _seen.add(p.id)));
@@ -95,6 +111,8 @@ class _PagedPlansState extends State<PagedPlans> {
   @override
   Widget build(BuildContext context) {
     final leading = [...widget.leading, if (_plans.firstOrNull case final first?) ?widget.note?.call(first)];
+    // The published plans come after the shipped ones, under their own name.
+    final published = _plans.indexWhere((p) => p.published != null);
     return ListView.builder(
       shrinkWrap: widget.shrinkWrap,
       itemCount: leading.length + _plans.length + 1,
@@ -102,7 +120,13 @@ class _PagedPlansState extends State<PagedPlans> {
         if (i < leading.length) return leading[i];
         if (i - leading.length < _plans.length) {
           final plan = _plans[i - leading.length];
-          return KeyedSubtree(key: ValueKey(plan.id), child: widget.row(plan));
+          final row = widget.row(plan);
+          return KeyedSubtree(
+            key: ValueKey(plan.id),
+            child: i - leading.length != published
+                ? row
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SectionTitle(widget.heading), row]),
+          );
         }
         return _end();
       },
@@ -111,6 +135,18 @@ class _PagedPlansState extends State<PagedPlans> {
 
   /// What follows the last plan. Coming into view, it asks for the next page.
   Widget _end() {
+    if (_quiet case final reason?) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(reason, style: TextStyle(color: context.colors.dim)),
+            TextAction('Try again', () => setState(() => unawaited(_more()))),
+          ],
+        ),
+      );
+    }
     if (_failed case final reason?) {
       // Asking again clears the reason at once; the answer comes later.
       return ErrorNote(

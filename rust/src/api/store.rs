@@ -356,3 +356,47 @@ pub fn clear_date(date: String) -> Result<()> {
 pub fn weeks_in_a_row(week_starts_ms: Vec<i64>) -> Result<u32> {
     with(|s| s.weeks_in_a_row(week_starts_ms))
 }
+
+pub fn outbox_add(change: Outgoing) -> Result<Outgoing> {
+    with(|s| s.outbox_add(change))
+}
+
+pub fn outbox(account: String) -> Result<Vec<Outgoing>> {
+    with(|s| s.outbox(&account))
+}
+
+pub fn outbox_attempt(id: i64) -> Result<()> {
+    with(|s| s.outbox_attempt(id))
+}
+
+pub fn outbox_fail(id: i64, reason: String) -> Result<()> {
+    with(|s| s.outbox_fail(id, &reason))
+}
+
+pub fn outbox_remove(id: i64) -> Result<()> {
+    with(|s| s.outbox_remove(id))
+}
+
+pub fn outbox_clear() -> Result<()> {
+    with(|s| s.outbox_clear())
+}
+
+pub fn published(account: String, week: bool, id: i64) -> Result<Option<String>> {
+    with(|s| s.published(&account, week, id))
+}
+
+pub fn publish_id(account: String, week: bool, id: i64) -> Result<String> {
+    with(|s| s.publish_id(&account, week, id))
+}
+
+pub fn unpublished(plan_id: String) -> Result<()> {
+    with(|s| s.unpublished(&plan_id))
+}
+
+pub fn counted(account: String, plan_id: String) -> Result<bool> {
+    with(|s| s.counted(&account, &plan_id))
+}
+
+pub fn set_counted(account: String, plan_id: String, counted: bool) -> Result<()> {
+    with(|s| s.set_counted(&account, &plan_id, counted))
+}

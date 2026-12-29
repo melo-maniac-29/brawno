@@ -1,4 +1,4 @@
-package dev.fitapp.app
+package app.brawno
 
 import android.content.Context
 import android.os.Handler

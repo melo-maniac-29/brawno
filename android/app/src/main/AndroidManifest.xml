@@ -35,6 +35,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Shared links to published plans. Off in a build without the online part. -->
+        <activity-alias
+            android:name=".LinkActivity"
+            android:targetActivity=".MainActivity"
+            android:enabled="${brawnoLinks}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="brawno" android:host="plan"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Plan files from chats and file managers. -->
         <activity
             android:name=".ReceiveActivity"

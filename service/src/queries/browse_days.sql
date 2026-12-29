@@ -1,5 +1,5 @@
 -- The most trained with first. ?1, ?2: where the page starts; ?3: who is asking, or null.
-SELECT p.id, p.title, p.about, p.place, p.days, p.uses, p.version, p.updated_at, p.status, p.owner_id, a.handle, a.name AS author, p.n
+SELECT p.id, p.title, p.about, p.place, p.days, p.uses, p.version, p.updated_at, p.status, p.owner_id, a.handle, a.name AS author, p.n, p.card
 FROM plans p
 CROSS JOIN accounts a ON a.id = p.owner_id
 WHERE p.status = 'listed' AND (p.uses, p.n) < (?1, ?2)

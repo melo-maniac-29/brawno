@@ -56,6 +56,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NextDay dco_decode_box_autoadd_next_day(dynamic raw);
 
   @protected
+  Outgoing dco_decode_box_autoadd_outgoing(dynamic raw);
+
+  @protected
   Plan dco_decode_box_autoadd_plan(dynamic raw);
 
   @protected
@@ -164,6 +167,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<int?> dco_decode_list_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
+  List<Outgoing> dco_decode_list_outgoing(dynamic raw);
+
+  @protected
   List<PlannedSet> dco_decode_list_planned_set(dynamic raw);
 
   @protected
@@ -246,6 +252,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
+
+  @protected
+  Outgoing dco_decode_outgoing(dynamic raw);
 
   @protected
   Place dco_decode_place(dynamic raw);
@@ -341,6 +350,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NextDay sse_decode_box_autoadd_next_day(SseDeserializer deserializer);
 
   @protected
+  Outgoing sse_decode_box_autoadd_outgoing(SseDeserializer deserializer);
+
+  @protected
   Plan sse_decode_box_autoadd_plan(SseDeserializer deserializer);
 
   @protected
@@ -416,9 +428,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DayPlan> sse_decode_list_day_plan(SseDeserializer deserializer);
 
   @protected
-  List<DoneExercise> sse_decode_list_done_exercise(
-    SseDeserializer deserializer,
-  );
+  List<DoneExercise> sse_decode_list_done_exercise(SseDeserializer deserializer);
 
   @protected
   List<DoneWorkout> sse_decode_list_done_workout(SseDeserializer deserializer);
@@ -427,14 +437,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Exercise> sse_decode_list_exercise(SseDeserializer deserializer);
 
   @protected
-  List<ExerciseRecord> sse_decode_list_exercise_record(
-    SseDeserializer deserializer,
-  );
+  List<ExerciseRecord> sse_decode_list_exercise_record(SseDeserializer deserializer);
 
   @protected
-  List<ExerciseSession> sse_decode_list_exercise_session(
-    SseDeserializer deserializer,
-  );
+  List<ExerciseSession> sse_decode_list_exercise_session(SseDeserializer deserializer);
 
   @protected
   List<Mistake> sse_decode_list_mistake(SseDeserializer deserializer);
@@ -446,17 +452,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MuscleShare> sse_decode_list_muscle_share(SseDeserializer deserializer);
 
   @protected
-  List<PlatformInt64?> sse_decode_list_opt_box_autoadd_i_64(
-    SseDeserializer deserializer,
-  );
+  List<PlatformInt64?> sse_decode_list_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  List<NextDay?> sse_decode_list_opt_box_autoadd_next_day(
-    SseDeserializer deserializer,
-  );
+  List<NextDay?> sse_decode_list_opt_box_autoadd_next_day(SseDeserializer deserializer);
 
   @protected
   List<int?> sse_decode_list_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  List<Outgoing> sse_decode_list_outgoing(SseDeserializer deserializer);
 
   @protected
   List<PlannedSet> sse_decode_list_planned_set(SseDeserializer deserializer);
@@ -468,9 +473,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  List<ProgressPoint> sse_decode_list_progress_point(
-    SseDeserializer deserializer,
-  );
+  List<ProgressPoint> sse_decode_list_progress_point(SseDeserializer deserializer);
 
   @protected
   List<RecordKind> sse_decode_list_record_kind(SseDeserializer deserializer);
@@ -479,9 +482,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Routine> sse_decode_list_routine(SseDeserializer deserializer);
 
   @protected
-  List<RoutineExercise> sse_decode_list_routine_exercise(
-    SseDeserializer deserializer,
-  );
+  List<RoutineExercise> sse_decode_list_routine_exercise(SseDeserializer deserializer);
 
   @protected
   List<Values> sse_decode_list_values(SseDeserializer deserializer);
@@ -490,17 +491,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Week> sse_decode_list_week(SseDeserializer deserializer);
 
   @protected
-  List<WorkoutExercise> sse_decode_list_workout_exercise(
-    SseDeserializer deserializer,
-  );
+  List<WorkoutExercise> sse_decode_list_workout_exercise(SseDeserializer deserializer);
 
   @protected
   List<WorkoutSet> sse_decode_list_workout_set(SseDeserializer deserializer);
 
   @protected
-  List<WorkoutSummary> sse_decode_list_workout_summary(
-    SseDeserializer deserializer,
-  );
+  List<WorkoutSummary> sse_decode_list_workout_summary(SseDeserializer deserializer);
 
   @protected
   LowGroup sse_decode_low_group(SseDeserializer deserializer);
@@ -549,6 +546,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  Outgoing sse_decode_outgoing(SseDeserializer deserializer);
 
   @protected
   Place sse_decode_place(SseDeserializer deserializer);
@@ -614,10 +614,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WorkoutSummary sse_decode_workout_summary(SseDeserializer deserializer);
 
   @protected
-  void sse_encode_AnyhowException(
-    AnyhowException self,
-    SseSerializer serializer,
-  );
+  void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -632,31 +629,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_body_weight(
-    BodyWeight self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_body_weight(BodyWeight self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_low_group(
-    LowGroup self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_low_group(LowGroup self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_new_exercise(
-    NewExercise self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_new_exercise(NewExercise self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_next_day(NextDay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_outgoing(Outgoing self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_plan(Plan self, SseSerializer serializer);
@@ -701,16 +689,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_exercise(Exercise self, SseSerializer serializer);
 
   @protected
-  void sse_encode_exercise_record(
-    ExerciseRecord self,
-    SseSerializer serializer,
-  );
+  void sse_encode_exercise_record(ExerciseRecord self, SseSerializer serializer);
 
   @protected
-  void sse_encode_exercise_session(
-    ExerciseSession self,
-    SseSerializer serializer,
-  );
+  void sse_encode_exercise_session(ExerciseSession self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
@@ -731,118 +713,70 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_body_weight(
-    List<BodyWeight> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_body_weight(List<BodyWeight> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_date_change(
-    List<DateChange> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_date_change(List<DateChange> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_day_plan(List<DayPlan> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_done_exercise(
-    List<DoneExercise> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_done_exercise(List<DoneExercise> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_done_workout(
-    List<DoneWorkout> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_done_workout(List<DoneWorkout> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_exercise(List<Exercise> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_exercise_record(
-    List<ExerciseRecord> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_exercise_record(List<ExerciseRecord> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_exercise_session(
-    List<ExerciseSession> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_exercise_session(List<ExerciseSession> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_mistake(List<Mistake> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_muscle_sets(
-    List<MuscleSets> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_muscle_sets(List<MuscleSets> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_muscle_share(
-    List<MuscleShare> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_muscle_share(List<MuscleShare> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_opt_box_autoadd_i_64(
-    List<PlatformInt64?> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_opt_box_autoadd_i_64(List<PlatformInt64?> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_opt_box_autoadd_next_day(
-    List<NextDay?> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_opt_box_autoadd_next_day(List<NextDay?> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_opt_box_autoadd_u_32(
-    List<int?> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_opt_box_autoadd_u_32(List<int?> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_planned_set(
-    List<PlannedSet> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_outgoing(List<Outgoing> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_i_64_strict(
-    Int64List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_planned_set(List<PlannedSet> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_i_64_strict(Int64List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_progress_point(
-    List<ProgressPoint> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_record_kind(
-    List<RecordKind> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_progress_point(List<ProgressPoint> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_record_kind(List<RecordKind> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_routine(List<Routine> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_routine_exercise(
-    List<RoutineExercise> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_routine_exercise(List<RoutineExercise> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_values(List<Values> self, SseSerializer serializer);
@@ -851,22 +785,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_week(List<Week> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_workout_exercise(
-    List<WorkoutExercise> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_workout_exercise(List<WorkoutExercise> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_workout_set(
-    List<WorkoutSet> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_workout_set(List<WorkoutSet> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_workout_summary(
-    List<WorkoutSummary> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_workout_summary(List<WorkoutSummary> self, SseSerializer serializer);
 
   @protected
   void sse_encode_low_group(LowGroup self, SseSerializer serializer);
@@ -890,22 +815,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_low_group(
-    LowGroup? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_low_group(LowGroup? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_next_day(
-    NextDay? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_next_day(NextDay? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);
@@ -917,19 +833,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_values(
-    Values? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_values(Values? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_week(Week? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_workout(
-    Workout? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_workout(Workout? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_outgoing(Outgoing self, SseSerializer serializer);
 
   @protected
   void sse_encode_place(Place self, SseSerializer serializer);
@@ -953,10 +866,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_routine(Routine self, SseSerializer serializer);
 
   @protected
-  void sse_encode_routine_exercise(
-    RoutineExercise self,
-    SseSerializer serializer,
-  );
+  void sse_encode_routine_exercise(RoutineExercise self, SseSerializer serializer);
 
   @protected
   void sse_encode_set_type(SetType self, SseSerializer serializer);
@@ -989,19 +899,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_workout(Workout self, SseSerializer serializer);
 
   @protected
-  void sse_encode_workout_exercise(
-    WorkoutExercise self,
-    SseSerializer serializer,
-  );
+  void sse_encode_workout_exercise(WorkoutExercise self, SseSerializer serializer);
 
   @protected
   void sse_encode_workout_set(WorkoutSet self, SseSerializer serializer);
 
   @protected
-  void sse_encode_workout_summary(
-    WorkoutSummary self,
-    SseSerializer serializer,
-  );
+  void sse_encode_workout_summary(WorkoutSummary self, SseSerializer serializer);
 }
 
 // Section: wire_class

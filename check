@@ -9,6 +9,8 @@ done
 cargo test --manifest-path rust/core/Cargo.toml --locked
 # The Dart tests load this library and run the real core.
 cargo build --manifest-path rust/Cargo.toml --locked
+# The licence page lists the Rust libraries the app is built with.
+python3 -I tool/notices.py --check
 find lib test -name '*.dart' -not -path 'lib/src/rust/*' -exec dart format --output none --set-exit-if-changed --line-length 120 {} +
 flutter analyze
 flutter test

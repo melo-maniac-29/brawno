@@ -47,14 +47,23 @@ int _workSeconds(PlannedSet set) {
 }
 
 /// A rough length: for each exercise its set-up, its sets on each side and their rests. To 5 minutes.
-int routineMinutes(Routine routine, Map<String, Exercise> exercises) {
+int routineMinutes(Routine routine, Map<String, Exercise> exercises) => sessionMinutes([
+  for (final entry in routine.exercises)
+    (
+      id: entry.exerciseId,
+      exercise: exercises[entry.exerciseId]!,
+      work: entry.sets.fold(0, (total, set) => total + _workSeconds(set)),
+      rest: entry.sets.fold(0, (total, set) => total + set.restS),
+    ),
+]);
+
+/// [routineMinutes] of each exercise's seconds of work and rest. [exercise] is null for one this
+/// phone does not know, such as the author's own.
+int sessionMinutes(Iterable<({String id, Exercise? exercise, int work, int rest})> entries) {
   var total = 0;
-  for (final entry in routine.exercises) {
-    total += _setUpSeconds(exercises[entry.exerciseId]!);
-    final sides = _oneSide.hasMatch(entry.exerciseId) ? 2 : 1;
-    for (final set in entry.sets) {
-      total += _workSeconds(set) * sides + set.restS;
-    }
+  for (final e in entries) {
+    final sides = _oneSide.hasMatch(e.id) ? 2 : 1;
+    total += (e.exercise == null ? 60 : _setUpSeconds(e.exercise!)) + e.work * sides + e.rest;
   }
   return (total / 300).round().clamp(1, 1000) * 5;
 }

@@ -1,0 +1,322 @@
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/plans/plans.dart';
+import 'package:fit_app/plans/plans_tab.dart';
+import 'package:fit_app/plans/share_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/you/you_tab.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library_support.dart';
+import '../support.dart';
+import 'fake.dart';
+import 'plans.dart';
+
+const _author = 'b0000000000000000000000000000000';
+const _plan = 'p0000000000000000000000000000000';
+
+/// A service with one published plan by Asha.
+FakeService _service({bool follows = false}) => FakeService()
+  ..answers.addAll({
+    'GET /v1/plans': {
+      'items': [
+        summary(uses: 1240, days: 2, week: [0, null, null, 0, null, null, null]),
+      ],
+      'next': null,
+    },
+    'GET /v1/plans/$_plan': detail(summary(uses: 1240)),
+    'GET /v1/profiles/asha': {
+      'id': _author,
+      'handle': 'asha',
+      'name': 'Asha Menon',
+      'line': 'Personal trainer',
+      'town': 'Kochi',
+      'links': [
+        {'url': 'https://www.instagram.com/asha.lifts'},
+      ],
+      'follows': follows,
+    },
+    'GET /v1/profiles/asha/plans': {
+      'items': [summary(uses: 1240)],
+      'next': null,
+    },
+    'GET /v1/me/plans': {'items': <Object>[], 'next': null},
+  });
+
+/// Records what Android would be asked to do.
+List<MethodCall> _phone(WidgetTester tester) {
+  final calls = <MethodCall>[];
+  const channel = MethodChannel('online');
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call);
+    return null;
+  });
+  addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+  return calls;
+}
+
+/// The page's own list, not the chips or a text field.
+Finder get _page =>
+    find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first;
+
+extension on WidgetTester {
+  Future<void> tapText(String text) async {
+    final found = find.text(text);
+    if (found.evaluate().isEmpty) {
+      await scrollUntilVisible(found, 200, scrollable: _page);
+    }
+    await ensureVisible(found.first);
+    await pump();
+    await tap(found.first);
+    await answer();
+    await pump(const Duration(seconds: 1));
+  }
+
+  Future<void> see(String text) async {
+    for (var i = 0; i < 20 && find.text(text).evaluate().isEmpty; i++) {
+      await answer();
+    }
+    if (find.text(text).evaluate().isEmpty) {
+      await scrollUntilVisible(find.text(text), 200, scrollable: _page);
+    }
+    expect(find.text(text), findsWidgets);
+  }
+}
+
+class _NoneShipped implements Plans {
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async =>
+      (plans: <PlanCard>[], next: null);
+}
+
+void main() {
+  useRealStore();
+  setUp(() => plans = ShippedPlans());
+  tearDown(() => online = null);
+
+  testWidgets('built without the online part, nothing shows of it', (tester) async {
+    final routine = await tester.routine('Push', [entry(bench)]);
+    for (final page in [
+      const Material(child: PlansTab()),
+      const Material(child: YouTab()),
+      SharePage(routineId: routine),
+    ]) {
+      await tester.load(page);
+      for (final words in [
+        'Search plans',
+        'Published by people',
+        'Profile and publishing',
+        'Publish for others to find',
+      ]) {
+        expect(find.text(words), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('published plans come after the shipped ones, by name', (tester) async {
+    online = fakeOnline(_service());
+    plans = _NoneShipped();
+    await tester.load(const Material(child: PlansTab()));
+    await tester.see('Published by people');
+    await tester.see('Ten minutes of legs');
+    expect(find.textContaining('by Asha, 1,240 people train with it'), findsOneWidget);
+  });
+
+  testWidgets('"From people" shows only the published ones, without scrolling past the rest', (tester) async {
+    online = fakeOnline(_service());
+    await tester.load(const Material(child: PlansTab()));
+    await tester.tapText('From people');
+    expect(find.text('Ten minutes of legs'), findsOneWidget);
+  });
+
+  testWidgets('offline the shipped plans stay, with one quiet line', (tester) async {
+    final service = _service()..offline = true;
+    online = fakeOnline(service);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.see('Published plans are not shown. You are not connected to the internet.');
+    service.offline = false;
+    await tester.tapText('Try again');
+    await tester.see('Ten minutes of legs');
+  });
+
+  testWidgets('searching asks the service for the words and keeps the shipped ones that fit', (tester) async {
+    final service = _service();
+    online = fakeOnline(service);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.enterText(find.byType(TextField), 'legs');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.answer();
+    await tester.see('Ten minutes of legs');
+    expect(service.asked.last.query['q'], 'legs');
+  });
+
+  testWidgets('being counted asks to sign in, with the birth date for a new account', (tester) async {
+    final service = _service()..signsIn();
+    var born = false;
+    service.answers['POST /v1/sessions'] = (Asked a) {
+      if (!(a.body! as Map).containsKey('born')) return FakeService.error(400, 'birth_date_needed');
+      born = true;
+      return {'token': 't', 'expires_at': 0, 'account_id': FakeService.myId};
+    };
+    service.answers['POST /v1/plans/$_plan/use'] = null;
+    final google = FakeGoogle();
+    online = fakeOnline(service, google: google);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.tapText('From people');
+    await tester.tapText('Ten minutes of legs');
+    await tester.see('1,240 people train with it');
+    await tester.tapText('Count me as training with it');
+    await tester.see('Continue with Google');
+    expect(find.textContaining('not your email address'), findsOneWidget);
+    await tester.tapText('Continue with Google');
+    await tester.see('When were you born?');
+    await tester.tapText('Continue');
+    await tester.see('Choose the month, and type the year with four digits.');
+    await tester.tapText('Choose a month');
+    await tester.tapText('March');
+    await tester.enterText(find.byType(TextField).last, '1956');
+    await tester.tapText('Continue');
+    expect(born, isTrue);
+    expect(google.nonces, hasLength(1), reason: 'Google is not asked twice');
+    // What was asked for is done once signed in.
+    final use = service.asked.singleWhere((a) => a.path.endsWith('/use'));
+    expect(use.body, {'consent': true});
+    expect(await tester.core(() => store.counted(account: FakeService.myId, planId: _plan)), isTrue);
+  });
+
+  testWidgets('someone under 13 is told so', (tester) async {
+    final service = _service()..signsIn();
+    service.answers['POST /v1/sessions'] = FakeService.error(403, 'too_young');
+    online = fakeOnline(service);
+    await tester.load(const ProfilePage());
+    await tester.tapText('Sign in');
+    await tester.tapText('Continue with Google');
+    await tester.see('You have to be 13 or older to make an account. The rest of the app works without one.');
+    expect(online!.signedIn, isFalse);
+  });
+
+  testWidgets('a person page shows links by their address, and following offline waits', (tester) async {
+    final service = _service();
+    online = await signedIn(service);
+    final phone = _phone(tester);
+    await tester.load(const PersonPage('asha'));
+    await tester.see('Personal trainer');
+    await tester.tapText('www.instagram.com/asha.lifts');
+    expect(phone.single.arguments, {'url': 'https://www.instagram.com/asha.lifts'});
+    service.offline = true;
+    final button = find.text('Follow');
+    await tester.tapText('Follow');
+    await tester.see('Saved. It will be sent when you are connected.');
+    service
+      ..offline = false
+      ..answers['PUT /v1/follows/$_author'] = null;
+    await tester.runAsync(online!.flush);
+    expect(service.requests.last, 'PUT /v1/follows/$_author');
+    expect(button, findsNothing);
+  });
+
+  testWidgets('reporting and blocking', (tester) async {
+    final service = _service()
+      ..answers['POST /v1/reports'] = null
+      ..answers['PUT /v1/blocks/$_author'] = null;
+    online = await signedIn(service);
+    await tester.load(const PersonPage('asha'));
+    await tester.tap(find.byTooltip('More'));
+    await tester.answer();
+    await tester.tapText('Report');
+    await tester.enterText(find.byType(TextField), 'Selling pills');
+    await tester.tapText('It is spam');
+    expect(service.asked.last.body, {'about': 'profile', 'id': _author, 'reason': 'spam', 'note': 'Selling pills'});
+    await tester.tap(find.byTooltip('More'));
+    await tester.answer();
+    await tester.tapText('Block Asha Menon');
+    expect(service.requests, isNot(contains('PUT /v1/blocks/$_author')), reason: 'asked first');
+    await tester.tapText('Block');
+    expect(service.requests.last, 'PUT /v1/blocks/$_author');
+  });
+
+  testWidgets('publishing sends the week without notes or weights, and says what others see', (tester) async {
+    final service = _service()..signsIn();
+    final routine = await tester.routine('Push', [
+      core.RoutineExercise(
+        exerciseId: bench,
+        notes: 'my bad shoulder',
+        sets: [planned(grams: 42500, reps: 8)],
+        alternatives: const [],
+      ),
+    ]);
+    online = await signedIn(service);
+    String? sent;
+    final id = await tester.core(() => store.publishId(account: FakeService.myId, week: false, id: routine));
+    service.answers['PUT /v1/plans/$id'] = (Asked a) {
+      sent = '${a.body}';
+      return null;
+    };
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.see('Others will see');
+    expect(find.textContaining('Your notes, weights and history are left out'), findsOneWidget);
+    expect(find.textContaining('shoulder'), findsNothing);
+    await tester.tapText('Update what others see');
+    expect(sent, contains(bench));
+    expect(sent, isNot(contains('shoulder')));
+    expect(sent, isNot(contains('42500')));
+    expect(sent, isNot(contains('42.5')));
+  });
+
+  testWidgets('deleting the account asks first and says what goes', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['DELETE /v1/me'] = null;
+    online = await signedIn(service);
+    await tester.load(const ProfilePage());
+    await tester.tapText('Sign out or delete account');
+    await tester.tapText('Delete account');
+    expect(find.textContaining('Your training on this phone is not touched'), findsOneWidget);
+    expect(service.requests, isNot(contains('DELETE /v1/me')));
+    await tester.tap(find.text('Delete account').last);
+    await tester.answer();
+    expect(service.requests, contains('DELETE /v1/me'));
+    expect(online!.signedIn, isFalse);
+  });
+
+  testWidgets('under 18 there is no profile to edit and nothing to publish', (tester) async {
+    final service = _service()..answers['GET /v1/me'] = FakeService.me(adult: false, name: '');
+    online = await signedIn(service, adult: false);
+    await tester.load(const ProfilePage());
+    expect(find.textContaining('You are under 18'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Publish a week or workout'), findsNothing);
+    expect(find.text('Following'), findsOneWidget);
+  });
+
+  testWidgets('every online screen fits 320 px and 200% text, in both themes, with labelled targets', (tester) async {
+    final service = _service()..answers['GET /v1/me'] = FakeService.me();
+    online = await signedIn(service);
+    final routine = await tester.routine('Push', [entry(bench)]);
+    final screens = <String, Widget>{
+      'plans': const Material(child: PlansTab()),
+      'person': const PersonPage('asha'),
+      'profile': const ProfilePage(),
+      'share': SharePage(routineId: routine),
+    };
+    final semantics = tester.ensureSemantics();
+    for (final dark in [true, false]) {
+      for (final MapEntry(:key, :value) in screens.entries) {
+        await tester.load(value, textScale: 2, dark: dark);
+        tester.view.physicalSize = const Size(320, 640);
+        await tester.answer();
+        expect(tester.takeException(), isNull, reason: key);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: key);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: key);
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+    semantics.dispose();
+  });
+}

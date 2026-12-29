@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 // Copied from the exercise data's repository at the pinned commit. Both must ship with the app.
 const _exercises = r'''
@@ -51,12 +52,18 @@ SOFTWARE.
 
 var _added = false;
 
-/// Adds the licences of what is downloaded, which the build does not collect by itself.
+/// Adds what the build does not collect by itself: the 3D exercises that are downloaded, the font,
+/// and the Rust and Android libraries (assets/licences/native.txt, written by tool/notices.py).
 void addLicences() {
   if (_added) return;
   _added = true;
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(['3D exercises and player'], _exercises);
     yield const LicenseEntryWithLineBreaks(['gym3d (exercise equipment)'], _gym3d);
+    yield LicenseEntryWithLineBreaks(['Hanken Grotesk (font)'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    for (final entry in (await rootBundle.loadString('assets/licences/native.txt')).split('\n=====\n')) {
+      final names = entry.indexOf('\n');
+      yield LicenseEntryWithLineBreaks(entry.substring(0, names).split('; '), entry.substring(names + 1));
+    }
   });
 }

@@ -109,6 +109,29 @@ CREATE TABLE day_changes (
 );
 CREATE INDEX day_changes_by_routine ON day_changes (routine_id);
 ",
+    // The online part: changes waiting to be sent, the plan each shared routine or week became,
+    // and the plans a person was counted on. None of it goes into backups.
+    "
+CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    write_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+    account TEXT NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    body TEXT NOT NULL,
+    label TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    failed TEXT
+);
+CREATE TABLE published (
+    account TEXT NOT NULL,
+    week INTEGER NOT NULL,
+    uid TEXT NOT NULL,
+    plan_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+    PRIMARY KEY (account, week, uid)
+);
+CREATE TABLE counted (account TEXT NOT NULL, plan_id TEXT NOT NULL, PRIMARY KEY (account, plan_id));
+",
 ];
 
 pub struct Store {
@@ -226,6 +249,28 @@ mod tests {
         assert!(store.settings().unwrap().pounds);
         store.add_body_weight(80_000, 3).unwrap();
         assert_eq!(store.body_weights(0, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_version_4_file_with_data_is_upgraded_to_have_nothing_waiting() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("data.db");
+        let path = path.to_str().unwrap();
+        let mut db = Connection::open(path).unwrap();
+        migrate(&mut db, &MIGRATIONS[..4]).unwrap();
+        db.execute_batch(
+            "INSERT INTO routines (position, data)
+                 VALUES (0, '{\"id\":0,\"name\":\"Upper\",\"exercises\":[]}');
+             INSERT INTO weeks (name, active_since) VALUES ('Mine', '2026-12-28');",
+        )
+        .unwrap();
+        drop(db);
+
+        let store = Store::open(path).unwrap();
+        assert_eq!(store.routines().unwrap()[0].name, "Upper");
+        assert_eq!(store.weeks().unwrap()[0].name, "Mine");
+        assert!(store.outbox("a").unwrap().is_empty());
+        assert_eq!(store.published("a", true, 1).unwrap(), None);
     }
 
     #[test]

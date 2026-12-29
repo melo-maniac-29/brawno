@@ -385,3 +385,20 @@ impl Default for Settings {
         }
     }
 }
+
+/// A change waiting to be sent to the online service.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Outgoing {
+    pub id: i64,
+    /// Sent with every attempt, so that the service makes the change once.
+    pub write_id: String,
+    pub account: String,
+    pub method: String,
+    pub path: String,
+    pub body: String,
+    /// What the person did, to show while it waits or when it is given up.
+    pub label: String,
+    pub attempts: i64,
+    /// Why it was given up, in words for the person. None while it waits.
+    pub failed: Option<String>,
+}

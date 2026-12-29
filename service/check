@@ -25,3 +25,10 @@ cargo test --locked
 rm -rf build/bundle
 node_modules/.bin/wrangler deploy --dry-run --outdir build/bundle
 node --test --test-concurrency=2 test/*.test.mjs
+
+# The app's own client against this service, through one whole story. It needs Flutter and the
+# app's Rust library.
+if command -v flutter >/dev/null; then
+  cargo build --manifest-path ../rust/Cargo.toml --locked
+  (cd .. && BRAWNO_STORY=1 flutter test test/online/story_test.dart)
+fi

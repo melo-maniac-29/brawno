@@ -8,11 +8,17 @@ const gramsPerPound = 453.59237;
 const metresPerMile = 1609.344;
 const _maxGrams = 1000000;
 
+/// An error that says in [sentence] what happened, ready to be shown.
+abstract interface class Plain implements Exception {
+  String get sentence;
+}
+
 /// The core writes its errors in plain words; only the first line of one is for people.
 String errorText(Object error) => switch (error) {
   AnyhowException() => error.message.split('\n').first,
   StateError() => error.message,
   String() => error,
+  Plain() => error.sentence,
   _ => 'Something went wrong. $error',
 };
 

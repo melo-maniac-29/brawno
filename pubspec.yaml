@@ -39,6 +39,7 @@ flutter:
     - assets/loops_large/
     - assets/hero/
     - assets/fonts/OFL.txt
+    - assets/licences/
   fonts:
     - family: HankenGrotesk
       fonts:

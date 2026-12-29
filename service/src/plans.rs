@@ -2,11 +2,12 @@
 use brawno_api::{About, Code, Person, PlanSummary, Report, Status, Use};
 use fit_plan::Place;
 use serde::Deserialize;
+use serde_json::value::RawValue;
 
 use crate::{
-    catalog, check,
+    card, catalog, check,
     may::{may, About as Thing, Action},
-    people,
+    page, people,
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql},
@@ -33,11 +34,15 @@ struct Row {
     handle: Option<String>,
     author: String,
     n: i64,
+    card: String,
 }
 
 impl Row {
     fn summary(self) -> PlanSummary {
         PlanSummary {
+            // We wrote it. Were it ever unreadable, the list would show the plan without days.
+            card: RawValue::from_string(self.card)
+                .unwrap_or_else(|_| RawValue::from_string("null".into()).expect("null is JSON")),
             author: Person {
                 id: self.owner_id,
                 handle: self.handle,
@@ -62,7 +67,7 @@ async fn find(call: &Call, id: &str) -> Answer<Option<Row>> {
     }
     let query =
         "SELECT p.id, p.title, p.about, p.place, p.days, p.uses, p.version, p.updated_at, p.status,
-                 p.owner_id, a.handle, a.name AS author, p.n
+                 p.owner_id, a.handle, a.name AS author, p.n, p.card
                  FROM plans p JOIN accounts a ON a.id = p.owner_id WHERE p.id = ?1";
     store::one(sql!(&call.db, query, id)?).await
 }
@@ -137,6 +142,7 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
     // The profile says who the author is, not the file.
     plan.author = Default::default();
     let file = serde_json::to_string(&plan).map_err(Fail::internal)?;
+    let card = card::card(&plan).map_err(Fail::internal)?;
     let place = match plan.place {
         Place::Gym => "gym",
         Place::Dumbbells => "dumbbells",
@@ -146,15 +152,15 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
     let status = if trusted { "listed" } else { "waiting" };
     // A plan that was hidden or rejected stays so: changing it does not get it past the person who
     // has to look.
-    let upsert = "INSERT INTO plans (n, id, owner_id, status, title, about, place, days, file, created_at, updated_at)
-                  SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10
+    let upsert = "INSERT INTO plans (n, id, owner_id, status, title, about, place, days, file, created_at, updated_at, card)
+                  SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?12
                   -- Asked again here: the id may have been used meanwhile.
                   WHERE EXISTS (SELECT 1 FROM plans WHERE id = ?2)
                     OR NOT EXISTS (SELECT 1 FROM used_plan_ids WHERE hash = ?11)
                   ON CONFLICT (id) DO UPDATE SET
                     status = CASE WHEN plans.status IN ('hidden', 'rejected') THEN plans.status ELSE excluded.status END,
                     title = excluded.title, about = excluded.about, place = excluded.place, days = excluded.days,
-                    file = excluded.file, version = plans.version + 1, updated_at = excluded.updated_at
+                    file = excluded.file, card = excluded.card, version = plans.version + 1, updated_at = excluded.updated_at
                   WHERE plans.owner_id = excluded.owner_id AND plans.file <> excluded.file";
     let upsert = sql!(
         &call.db,
@@ -169,7 +175,8 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
         plan.days,
         file,
         call.now,
-        hash
+        hash,
+        card
     )?;
     let remember = "INSERT INTO used_plan_ids (hash) VALUES (?1) ON CONFLICT DO NOTHING";
     let remember = sql!(&call.db, remember, hash)?;
@@ -189,6 +196,15 @@ pub async fn take_down(call: &mut Call, id: &str) -> Answer {
     let delete = sql!(&call.db, query, id, owner)?;
     store::once(&call.db, &write, call.now, vec![delete]).await?;
     reply::done()
+}
+
+/// The page behind a shared link, for a browser: it shows what anyone signed out may see.
+pub async fn shared(call: &mut Call, id: &str) -> Answer {
+    match allowed(call, &None, Action::See, id).await {
+        Ok(plan) => reply::page(200, page::plan(id, &plan.title, &plan.author)),
+        Err(fail) if fail.code == Code::NotFound => reply::page(404, page::gone()),
+        Err(fail) => Err(fail),
+    }
 }
 
 /// A plan with its file, which only this needs: it can be 256 KB, and reading it costs processor time.
