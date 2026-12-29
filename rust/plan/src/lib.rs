@@ -361,7 +361,7 @@ fn check_sets(sets: &Sets, timed: bool) -> Result<()> {
 }
 
 /// Trims, and refuses what is too long or would be invisible or misleading on a screen.
-fn text(value: &mut String, what: &str, longest: usize) -> Result<()> {
+pub fn text(value: &mut String, what: &str, longest: usize) -> Result<()> {
     *value = value.trim().to_string();
     ensure!(
         value.chars().count() <= longest,

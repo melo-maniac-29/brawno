@@ -1,0 +1,18 @@
+[package]
+name = "brawno_api"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "What the phone and the online service say to each other"
+publish = false
+
+[dependencies]
+fit_plan = { path = "../plan" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[lints.clippy]
+all = "warn"
+
+# Its own root, like the other crates.
+[workspace]
