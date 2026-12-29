@@ -69,10 +69,6 @@ pub fn move_routine(id: i64, to_index: u32) -> Result<()> {
     with(|s| s.move_routine(id, to_index as usize))
 }
 
-pub fn next_routine() -> Result<Option<i64>> {
-    with(|s| s.next_routine())
-}
-
 pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_workout(routine_id, now_ms))
 }
@@ -80,11 +76,6 @@ pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
 /// A new workout with the exercises and sets of a finished one.
 pub fn repeat_workout(workout_id: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.repeat_workout(workout_id, now_ms))
-}
-
-/// The routine the running workout came from, if any.
-pub fn active_routine() -> Result<Option<i64>> {
-    with(|s| s.active_routine())
 }
 
 pub fn active_workout() -> Result<Option<Workout>> {
@@ -265,11 +256,6 @@ pub fn first_settings(pounds: bool, miles: bool) -> Result<Settings> {
     with(|s| s.first_settings(pounds, miles))
 }
 
-/// Refuses a routine that could not be saved, without saving it.
-pub fn check_routine(routine: Routine) -> Result<()> {
-    with(|s| s.check_routine(&routine))
-}
-
 /// Checks a plan file and shows what it holds. Nothing is saved.
 pub fn read_plan(json: String) -> Result<Plan> {
     with(|s| s.read_plan(&json))
@@ -280,9 +266,14 @@ pub fn write_plan(plan: Plan) -> Result<String> {
     with(|s| s.write_plan(plan))
 }
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
-pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
-    with(|s| s.save_plan(routines))
+/// The saved routine with this name and these exercises, added if there is none.
+pub fn keep_routine(routine: Routine) -> Result<i64> {
+    with(|s| s.keep_routine(routine))
+}
+
+/// A week of the saved routines, spread over it. Nothing is saved.
+pub fn suggest_week() -> Result<Week> {
+    with(|s| s.suggest_week())
 }
 
 /// Every saved week, the active one marked.

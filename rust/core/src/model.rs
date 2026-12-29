@@ -117,6 +117,8 @@ pub struct DayPlan {
     pub done_workout: Option<i64>,
     /// Planned, before today, since the week is in use, not done and not made up later.
     pub missed: bool,
+    /// Missed on its own day, and its routine was finished later that week.
+    pub made_up: bool,
 }
 
 /// What a plan needs around you.
@@ -136,6 +138,9 @@ pub struct Plan {
     pub author: String,
     pub place: Place,
     pub days: i64,
+    /// Seven entries, Monday first: the index of that day's routine, or None for rest. Empty only
+    /// for a plan to be written without a week.
+    pub week: Vec<Option<u32>>,
     pub routines: Vec<Routine>,
 }
 

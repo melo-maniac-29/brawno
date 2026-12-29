@@ -200,7 +200,16 @@ abstract final class AppTheme {
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.ink, linearTrackColor: c.up2),
       textSelectionTheme: TextSelectionThemeData(cursorColor: c.ink, selectionHandleColor: c.ink),
       cardTheme: const CardThemeData(elevation: 0, shape: flat),
-      snackBarTheme: const SnackBarThemeData(elevation: 0),
+      // A note over the page: ink on the background's colour turned round.
+      snackBarTheme: SnackBarThemeData(
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: c.ink,
+        contentTextStyle: style(15, semi).copyWith(color: c.bg),
+        actionTextColor: c.bg,
+        shape: const RoundedRectangleBorder(borderRadius: sharp),
+        insetPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      ),
     );
   }
 }

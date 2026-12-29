@@ -5,6 +5,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Says what went wrong.
@@ -83,3 +84,35 @@ Future<T?> choose<T>(
     ),
   ),
 );
+
+/// A short note at the bottom of the page about what was just done.
+void showNote(ScaffoldMessengerState messenger, String text) => messenger
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text)));
+
+/// Asks for a name, starting with [name]. Null when cancelled.
+Future<String?> askName(BuildContext context, {required String title, required String name}) async {
+  var typed = name;
+  final kept = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: TextFormField(
+        initialValue: name,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        inputFormatters: [LengthLimitingTextInputFormatter(80)],
+        onChanged: (text) => typed = text,
+        onFieldSubmitted: (_) => Navigator.pop(context, true),
+      ),
+      actionsOverflowButtonSpacing: 8,
+      actions: [
+        TextAction('Cancel', () => Navigator.pop(context, false)),
+        const SizedBox(width: 16),
+        TextAction('Save', () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return kept == true ? typed.trim() : null;
+}

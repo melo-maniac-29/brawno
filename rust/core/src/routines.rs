@@ -90,11 +90,6 @@ impl Store {
         Ok(id)
     }
 
-    /// Refuses what could not be saved, without saving.
-    pub fn check_routine(&self, routine: &Routine) -> Result<()> {
-        check(&self.db, routine)
-    }
-
     pub fn duplicate_routine(&mut self, id: i64) -> Result<i64> {
         let tx = self.db.transaction()?;
         let mut copy = get(&tx, id)?;
@@ -130,25 +125,5 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
-    }
-
-    /// The one after the last routine done, wrapping round; otherwise the first.
-    pub fn next_routine(&self) -> Result<Option<i64>> {
-        let ids: Vec<i64> = all(&self.db)?.iter().map(|r| r.id).collect();
-        let last: Option<i64> = self
-            .db
-            .query_row(
-                "SELECT routine_id FROM workouts
-                 WHERE ended_ms IS NOT NULL AND routine_id IS NOT NULL
-                 ORDER BY started_ms DESC, id DESC LIMIT 1",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?;
-        let next = ids
-            .iter()
-            .position(|&id| Some(id) == last)
-            .map_or(0, |i| (i + 1) % ids.len());
-        Ok(ids.get(next).copied())
     }
 }

@@ -93,7 +93,6 @@ void main() {
         ],
       ),
     );
-    expect(await nextRoutine(), routine);
 
     var workout = await startWorkout(routineId: routine, nowMs: 1000);
     final first = workout.exercises.single.sets.first;
@@ -113,7 +112,7 @@ void main() {
     expect((past.id, past.sets), (id, 1));
   });
 
-  test('a finished workout is started again, and the running routine is known', () async {
+  test('a finished workout is started again', () async {
     final routine = await saveRoutine(
       routine: const Routine(
         id: 0,
@@ -131,12 +130,10 @@ void main() {
     final first = await startWorkout(routineId: routine, nowMs: 1000);
     await completeSet(setId: first.exercises.single.sets.single.id, nowMs: 2000);
     final done = await finishWorkout(name: 'Legs', notes: '', endedMs: 3000, updateRoutine: false);
-    expect(await activeRoutine(), isNull);
 
     final again = await repeatWorkout(workoutId: done, nowMs: 4000);
     final set = again.exercises.single.sets.single;
     expect((set.setType, set.restS, set.values.reps, set.doneAtMs), (SetType.warmUp, 60, 5, null));
-    expect(await activeRoutine(), routine);
     await expectLater(repeatWorkout(workoutId: done, nowMs: 5000), throwsA(isA<AnyhowException>()));
   });
 
@@ -154,7 +151,7 @@ void main() {
     final first = await firstSettings(pounds: true, miles: true);
     expect((first.pounds, first.miles, first.welcomed), (true, true, false));
     await expectLater(
-      checkRoutine(
+      saveRoutine(
         routine: const Routine(id: 0, name: ' ', exercises: []),
       ),
       throwsA(isA<AnyhowException>()),
@@ -302,6 +299,32 @@ void main() {
       await clearDate(date: dates[2]);
       days = await view(3);
       expect((days[2].routineId, days[2].changed), (null, false));
+    });
+
+    test('madeUp, suggestWeek and keepRoutine', () async {
+      const arms = Routine(id: 0, name: 'Arms', exercises: []);
+      final id = await keepRoutine(routine: arms);
+      expect(await keepRoutine(routine: arms), id);
+      final suggested = await suggestWeek();
+      expect((suggested.id, suggested.days.first), (0, id));
+      final week = await saveWeek(week: suggested, todayDate: dates[0]);
+      await useWeek(id: week, todayDate: dates[0]);
+      await startWorkout(routineId: id, nowMs: starts[1]);
+      final set = (await addExercises(exerciseIds: ['push-up'])).exercises.single.sets.first;
+      await setValues(setId: set.id, values: const Values(reps: 5));
+      await completeSet(setId: set.id, nowMs: starts[1] + 1);
+      await finishWorkout(name: 'Any', notes: '', endedMs: starts[1] + 2, updateRoutine: false);
+      final monday = (await view(2)).first;
+      expect((monday.madeUp, monday.missed), (true, false));
+    });
+
+    test('a plan keeps its week', () async {
+      const json =
+          '{"format":1,"title":"T","place":"none","days":2,"week":[null,0,null,null,null,0,null],'
+          '"routines":[{"name":"Floor","exercises":[{"id":"push-up","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+      final plan = await readPlan(json: json);
+      expect(plan.week, [null, 0, null, null, null, 0, null]);
+      expect(await writePlan(plan: plan), contains('"week"'));
     });
 
     test('weeksInARow', () async {

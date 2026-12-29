@@ -10,7 +10,8 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _groups = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
+/// What the exercise lists and the workouts can be narrowed to.
+const muscleGroups = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
 
 /// Search and filter the same list in the library and picker.
 class ExerciseBrowser extends StatefulWidget {
@@ -81,7 +82,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
           child: Wrap(
             spacing: 16,
             children: [
-              _filter('Muscle', _group, _groups, (value) => _group = value),
+              _filter('Muscle', _group, ['All', ...muscleGroups], (value) => _group = value),
               _filter('Equipment', _equipment, data.$3, (value) => _equipment = value),
             ],
           ),

@@ -165,6 +165,7 @@ fn take_off_made_up(
         if let Some(i) = found {
             spare.remove(i);
             day.missed = false;
+            day.made_up = true;
         }
     }
     Ok(())
@@ -240,6 +241,24 @@ impl Store {
         Ok(id)
     }
 
+    /// A week of the saved routines, in their order, spread over it as a plan without one is.
+    /// Nothing is saved.
+    pub fn suggest_week(&self) -> Result<Week> {
+        let ids: Vec<i64> = routines::all(&self.db)?.iter().map(|r| r.id).collect();
+        ensure!(!ids.is_empty(), "Make a routine first");
+        let count = ids.len().min(DAYS);
+        let days = fit_plan::spread(count as i64, count)
+            .into_iter()
+            .map(|i| i.map(|i| ids[i as usize]))
+            .collect();
+        Ok(Week {
+            id: 0,
+            name: "My week".into(),
+            days,
+            active: false,
+        })
+    }
+
     /// One calendar week, Monday first. `day_starts_ms` are the local starts of its seven days and
     /// of the Monday after, `dates` its seven days, and `today` the index of today among them.
     pub fn week_view(
@@ -297,6 +316,7 @@ impl Store {
                 changed: changed.is_some(),
                 done_workout,
                 missed,
+                made_up: false,
             });
         }
         take_off_made_up(&self.db, &day_starts_ms, today, &mut days)?;

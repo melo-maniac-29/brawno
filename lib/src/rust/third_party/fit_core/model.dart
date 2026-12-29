@@ -99,6 +99,9 @@ class DayPlan {
   /// Planned, before today, since the week is in use, not done and not made up later.
   final bool missed;
 
+  /// Missed on its own day, and its routine was finished later that week.
+  final bool madeUp;
+
   const DayPlan({
     required this.day,
     required this.date,
@@ -106,6 +109,7 @@ class DayPlan {
     required this.changed,
     this.doneWorkout,
     required this.missed,
+    required this.madeUp,
   });
 
   @override
@@ -115,7 +119,8 @@ class DayPlan {
       routineId.hashCode ^
       changed.hashCode ^
       doneWorkout.hashCode ^
-      missed.hashCode;
+      missed.hashCode ^
+      madeUp.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -127,7 +132,8 @@ class DayPlan {
           routineId == other.routineId &&
           changed == other.changed &&
           doneWorkout == other.doneWorkout &&
-          missed == other.missed;
+          missed == other.missed &&
+          madeUp == other.madeUp;
 }
 
 class DoneExercise {
@@ -429,6 +435,10 @@ class Plan {
   final String author;
   final Place place;
   final PlatformInt64 days;
+
+  /// Seven entries, Monday first: the index of that day's routine, or None for rest. Empty only
+  /// for a plan to be written without a week.
+  final List<int?> week;
   final List<Routine> routines;
 
   const Plan({
@@ -437,6 +447,7 @@ class Plan {
     required this.author,
     required this.place,
     required this.days,
+    required this.week,
     required this.routines,
   });
 
@@ -447,6 +458,7 @@ class Plan {
       author.hashCode ^
       place.hashCode ^
       days.hashCode ^
+      week.hashCode ^
       routines.hashCode;
 
   @override
@@ -459,6 +471,7 @@ class Plan {
           author == other.author &&
           place == other.place &&
           days == other.days &&
+          week == other.week &&
           routines == other.routines;
 }
 

@@ -28,6 +28,14 @@ final settings = ValueNotifier(
 /// Which tab is shown.
 final homeTab = ValueNotifier(0);
 
+/// The tabs, in order.
+enum HomeTab { today, plans, exercises, you }
+
+/// The parts of the Plans tab: shipped weeks, one-day workouts, and the person's own.
+enum PlansPart { week, day, mine }
+
+final plansPart = ValueNotifier(PlansPart.week);
+
 /// Goes up whenever routines, workouts or exercises were changed, so open lists load again.
 final dataChanged = ValueNotifier(0);
 
@@ -42,11 +50,11 @@ Future<void> changeSettings(core.Settings changed) async {
 /// Reads the settings again after the core changed them itself, as it does when the welcome is over.
 Future<void> reloadSettings() async => _use(await store.settings());
 
-/// Ends the first time in the app, or any other set of pages, on the Workout tab.
-Future<void> goHome(NavigatorState navigator) async {
+/// Ends the first time in the app, or any other set of pages, on the Today tab, or on [tab].
+Future<void> goHome(NavigatorState navigator, {HomeTab tab = HomeTab.today}) async {
   dataChanged.value++;
   await reloadSettings();
-  homeTab.value = 0;
+  homeTab.value = tab.index;
   navigator.popUntil((route) => route.isFirst);
 }
 

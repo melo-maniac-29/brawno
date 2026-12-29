@@ -9,6 +9,16 @@ const GOOD: &str = r#"{"format":1,"title":"Two days","author":"Ana","place":"gym
   {"id":"plank","sets":[{"count":2,"seconds":30,"rest":0}]}]},
  {"name":"B","exercises":[{"id":"row","sets":[{"count":2,"reps":[10,10],"rest":60}]}]}]}"#;
 
+/// Takes a plan into use, its routines on the first days of the week.
+fn take(s: &mut Store, routines: Vec<Routine>) -> Result<Vec<i64>> {
+    let days = (0..7u32)
+        .map(|i| ((i as usize) < routines.len()).then_some(i))
+        .collect();
+    let week = s.use_plan_week("Week".into(), routines, days, "2026-12-28".into())?;
+    let week = s.weeks()?.into_iter().find(|w| w.id == week).unwrap();
+    Ok(week.days.into_iter().flatten().collect())
+}
+
 fn refused(json: &str) -> String {
     format!("{:#}", store().read_plan(json).unwrap_err())
 }
@@ -41,7 +51,7 @@ fn a_plan_becomes_normal_routines() {
     );
 
     upper(&mut s);
-    let ids = s.save_plan(plan.routines).unwrap();
+    let ids = take(&mut s, plan.routines).unwrap();
     let names: Vec<_> = s.routines().unwrap().into_iter().map(|r| r.name).collect();
     assert_eq!(names, ["Upper", "A", "B"]);
     assert!(s.start_workout(Some(ids[0]), 1).is_ok());
@@ -52,7 +62,7 @@ fn saving_a_plan_is_all_or_nothing() {
     let mut s = store();
     let mut routines = s.read_plan(GOOD).unwrap().routines;
     routines[1].name = " ".into();
-    assert!(s.save_plan(routines).is_err());
+    assert!(take(&mut s, routines).is_err());
     assert!(s.routines().unwrap().is_empty());
 }
 
@@ -62,7 +72,7 @@ fn a_plan_never_overwrites_a_routine() {
     let mine = upper(&mut s);
     let mut routines = s.read_plan(GOOD).unwrap().routines;
     routines[0].id = mine;
-    s.save_plan(routines).unwrap();
+    take(&mut s, routines).unwrap();
     assert_eq!(s.routines().unwrap()[0].name, "Upper");
     assert_eq!(s.routines().unwrap().len(), 3);
 }
@@ -315,6 +325,7 @@ fn shared(s: &Store) -> String {
         author: String::new(),
         place: Place::Gym,
         days: 2,
+        week: vec![],
         routines: s.routines().unwrap(),
     };
     s.write_plan(plan).unwrap()
@@ -361,7 +372,7 @@ fn own_exercises_travel_with_the_plan() {
     // Looking or saving twice does not make a second one.
     let again = ben.read_plan(&json).unwrap();
     assert_eq!(again, read);
-    ben.save_plan(again.routines).unwrap();
+    take(&mut ben, again.routines).unwrap();
     assert_eq!(ben.exercises("towel", None).unwrap().len(), 1);
     // And it goes back to Ana as her own exercise.
     let back = ana.read_plan(&shared(&ben)).unwrap();
@@ -411,4 +422,26 @@ fn a_backup_is_told_apart_from_a_bad_plan() {
     }
     assert!(refused(r#"{"workouts":[]}"#).contains("not valid"));
     assert!(refused("[1,2]").contains("not valid"));
+}
+
+#[test]
+fn a_plan_keeps_its_week_and_a_week_is_written() {
+    let mut s = store();
+    let spread = s.read_plan(GOOD).unwrap().week;
+    assert_eq!(spread, [Some(0), None, None, Some(1), None, None, None]);
+    let own = GOOD.replacen(
+        "\"days\":2",
+        "\"days\":2,\"week\":[null,1,0,null,null,null,1]",
+        1,
+    );
+    let mut plan = s.read_plan(&own).unwrap();
+    let week = vec![None, Some(1), Some(0), None, None, None, Some(1)];
+    assert_eq!(plan.week, week);
+    let written = s.write_plan(plan.clone()).unwrap();
+    assert_eq!(s.read_plan(&written).unwrap().week, week);
+    // A single routine is shared without one.
+    plan.week = vec![];
+    plan.routines.truncate(1);
+    let written = s.write_plan(plan).unwrap();
+    assert!(!written.contains("\"week\""), "{written}");
 }
