@@ -77,7 +77,11 @@ class LiveExercise extends StatelessWidget {
                     children: [if (!isBigText(context)) name, how],
                   ),
                 ),
-                IconButton(tooltip: 'More', onPressed: () => _more(context), icon: const Icon(Icons.more_horiz)),
+                IconButton(
+                  tooltip: 'More, ${exercise.name}',
+                  onPressed: () => _more(context),
+                  icon: const Icon(Icons.more_horiz),
+                ),
               ],
             ),
             if (!settings.value.pointedOut && currentKey != null)
@@ -120,6 +124,8 @@ class LiveExercise extends StatelessWidget {
       SetType.failure => ('F', ', to failure'),
     };
     final number = (index ?? 0) + 1;
+    // Every exercise has the same numbers, so a screen reader is told which one.
+    final here = '${row.exercise.name}, ';
     Widget heading(String label) => FittedBox(fit: BoxFit.scaleDown, child: Text(label));
     final last = Text(
       set == null
@@ -159,7 +165,7 @@ class LiveExercise extends StatelessWidget {
       final label = amount.text(value);
       final numberText = Text(label, style: Theme.of(context).textTheme.titleMedium);
       return control(
-        'Set $number, ${value == null ? 'No' : label} ${amount.unit}, type a number',
+        '${here}set $number, ${value == null ? 'No' : label} ${amount.unit}, type a number',
         () => editNumber(context, row, index!, amount.field),
         Container(
           alignment: Alignment.center,
@@ -198,7 +204,7 @@ class LiveExercise extends StatelessWidget {
                   width: 48,
                   child: set == null || current && !done
                       ? heading(mark)
-                      : control('Select set $number$kind', () => live.select(set.id), Text(mark)),
+                      : control('${here}select set $number$kind', () => live.select(set.id), Text(mark)),
                 ),
                 if (large) Expanded(child: last) else if (!stacked) Expanded(flex: 4, child: lastInRow),
                 if (!large)
@@ -213,7 +219,7 @@ class LiveExercise extends StatelessWidget {
                       : _tick(
                           (at) => toggle(row, index!, at),
                           (tap, up) => control(
-                            'Set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
+                            '${here}set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
                             tap,
                             SetTick(done: done, current: current),
                             up: up,

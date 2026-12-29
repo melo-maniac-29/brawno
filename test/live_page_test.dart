@@ -22,7 +22,7 @@ import 'live_support.dart';
 import 'support.dart';
 
 Finder _bar() => find.byType(RunningBar);
-Finder _tick([int number = 1]) => find.bySemanticsLabel('Set $number not done').first;
+Finder _tick([int number = 1]) => find.bySemanticsLabel(RegExp(', set $number not done\$')).first;
 
 extension on WidgetTester {
   /// Starts from a routine and shows the live page.
@@ -56,7 +56,7 @@ extension on WidgetTester {
   }
 
   Future<void> step(String field, String direction) async {
-    await hit(find.bySemanticsLabel(RegExp('Set 1, .* $field, type a number')).first);
+    await hit(find.bySemanticsLabel(RegExp(', set 1, .* $field, type a number')).first);
     await hit(find.bySemanticsLabel('$direction $field'));
     await hit(find.text('OK'));
   }
@@ -147,8 +147,8 @@ void main() {
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Set 2 of 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Set 2, 22.5 kg, type a number'), findsOneWidget);
-    expect(find.bySemanticsLabel('Set 2, 10 reps, type a number'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell bench press, set 2, 22.5 kg, type a number'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell bench press, set 2, 10 reps, type a number'), findsOneWidget);
   });
 
   testWidgets('fetches the 3D of the current exercise ahead, and a failure is not a worry', (tester) async {
@@ -178,7 +178,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 10));
     }
-    final undo = find.bySemanticsLabel('Set 1 done, tap to undo');
+    final undo = find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo');
     expect(undo, findsOneWidget);
     await tester.tap(undo);
     await tester.pump(const Duration(milliseconds: 10));
@@ -241,7 +241,7 @@ void main() {
   testWidgets('a double tap on Undo leaves the set undone, and a later tick logs it', (tester) async {
     await tester.open();
     await tester.hit(_tick());
-    final undo = find.bySemanticsLabel('Set 1 done, tap to undo');
+    final undo = find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo');
     final at = tester.getCenter(undo);
     await tester.tapAt(at);
     await tester.answerQuickly(0);
@@ -261,7 +261,7 @@ void main() {
     await tester.answerQuickly(1);
     await tester.tap(_tick(2));
     await tester.answerQuickly(2);
-    tester.semantics.tap(find.semantics.byLabel(RegExp('Set 3 not done')));
+    tester.semantics.tap(find.semantics.byLabel(RegExp(', set 3 not done')));
     await tester.answerQuickly(3);
     semantics.dispose();
   });
@@ -288,7 +288,7 @@ void main() {
     expect(find.text('0:37'), findsOneWidget);
     await tester.hit(find.text('+15'));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.bySemanticsLabel('Set 1 done, tap to undo'));
+    await tester.hit(find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo'));
     expect(live.done, 0);
     expect(find.text('Set 1 of 3'), findsOneWidget);
 
@@ -341,7 +341,9 @@ void main() {
     await tester.open();
     Future<void> type(String keys) async {
       await tester.tap(
-        find.bySemanticsLabel('Set 1, ${live.benchSets[0].values.weightGrams! / 1000} kg, type a number'),
+        find.bySemanticsLabel(
+          'Dumbbell bench press, set 1, ${live.benchSets[0].values.weightGrams! / 1000} kg, type a number',
+        ),
       );
       await tester.pumpAndSettle(
         const Duration(milliseconds: 100),
@@ -401,7 +403,7 @@ void main() {
     expect(find.text('Set 3 of 3'), findsOneWidget);
     await tester.hit(find.text('Add set').first);
     expect(live.benchSets, hasLength(4));
-    await tester.hit(find.byTooltip('More').first);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).first);
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
@@ -415,16 +417,16 @@ void main() {
     await tester.open();
     await tester.hit(_tick());
     await tester.hit(find.text('Skip'));
-    await tester.hit(find.byTooltip('More').first);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).first);
     await tester.hit(find.text('Move down'));
     expect(live.workout!.exercises.first.exercise.id, pulldown);
 
-    await tester.hit(find.byTooltip('More').last);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).last);
     await tester.hit(find.text('Remove exercise'));
     expect(find.text('Its 1 done set is lost.'), findsOneWidget);
     await tester.hit(find.text('Keep it'));
     expect(live.workout!.exercises, hasLength(2));
-    await tester.hit(find.byTooltip('More').last);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).last);
     await tester.hit(find.text('Remove exercise'));
     await tester.hit(find.text('Remove'));
     expect(live.workout!.exercises.single.exercise.id, pulldown);
@@ -436,7 +438,7 @@ void main() {
         item(bench, [planned(grams: 22500, reps: 10)], alternatives: ['barbell-bench-press']),
       ]),
     );
-    await tester.hit(find.byTooltip('More'));
+    await tester.hit(find.byTooltip(RegExp('^More, ')));
     expect(find.text('Swap, machine is busy'), findsOneWidget);
     expect(find.text('Barbell bench press'), findsOneWidget);
     expect(find.text('3D and common mistakes'), findsOneWidget);
@@ -719,6 +721,20 @@ void main() {
     await tester.hit(find.text('142.5'));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  testWidgets('every control of a set says which exercise it belongs to', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open();
+    for (final name in ['Dumbbell bench press', 'Lat pulldown']) {
+      for (final label in [', set 1 not done', ', set 1, 10 reps', ', set 1, 12 reps']) {
+        if (label.contains(name.startsWith('Lat') ? '10 reps' : '12 reps')) continue;
+        expect(find.bySemanticsLabel(RegExp('^$name$label')), findsOneWidget, reason: '$name$label');
+      }
+      expect(find.byTooltip('More, $name'), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Dumbbell bench press, select set 2'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('targets are at least 48 px and labelled', (tester) async {
