@@ -150,7 +150,7 @@ class ShippedPlans implements Plans {
     final counts = <String, int>{};
     var total = 0;
     for (final r in plan.routines) {
-      for (final e in r.exercises) {
+      for (final e in mainPart(r)) {
         total++;
         if (groupOf[e.exerciseId] case final group?) counts[group] = (counts[group] ?? 0) + 1;
       }

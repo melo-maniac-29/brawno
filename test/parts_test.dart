@@ -1,9 +1,15 @@
+import 'dart:convert';
+
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/published.dart';
+import 'package:fit_app/team/join_page.dart';
+import 'package:fit_app/team/session.dart' show TeamSession, team, teamPlan;
+import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
-import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -15,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'library_support.dart' show LibraryTester;
 import 'live_support.dart';
+import 'online/fake.dart';
 import 'support.dart';
 
 const treadmill = 'treadmill-run';
@@ -191,6 +198,56 @@ void main() {
     await tester.touch(find.text('Save'));
     final edited = await tester.core(() => store.workout(id: id));
     expect(edited.exercises.map((e) => e.section), parts);
+  });
+
+  testWidgets('a published plan is pictured and sorted by what is trained', (tester) async {
+    final listed = Published.fromJson({
+      'id': 'p',
+      'title': 'T',
+      'about': '',
+      'place': 'gym',
+      'days': 1,
+      'uses': 0,
+      'version': 1,
+      'status': 'listed',
+      'author': {'id': 'a', 'name': 'A'},
+      'card': {
+        'week': [0, null, null, null, null, null, null],
+        'routines': [
+          [
+            [treadmill, 300, 0],
+            [bench, 30, 90],
+            [stretch, 30, 0],
+          ],
+        ],
+        'around': [
+          [1, 1],
+        ],
+      },
+    });
+    final card = (await tester.core(() => Cards(fakeOnline(FakeService())).of([listed]))).single;
+    expect(card.muscles, 'Chest');
+    expect(card.groups, {'Chest'});
+    final exercise = await tester.core(() => store.exercise(id: bench));
+    expect(card.picture, pictureId(exercise));
+  });
+
+  testWidgets('who is asked into a team sees the parts', (tester) async {
+    final json = (await tester.runAsync(() async {
+      await live.start(await full());
+      return teamPlan(live.workout!, await store.runningRows());
+    }))!;
+    final routine = TeamRoutine(jsonDecode(json) as Map<String, dynamic>);
+    final by = (await tester.core(() async => (await signedIn(FakeService())).current))!;
+    team = TeamSession(fakeOnline(FakeService()));
+    addTearDown(() {
+      team!.dispose();
+      team = null;
+    });
+    await tester.show(JoinPage((by: by, host: 'Asha', routine: routine)));
+    for (final heading in ['Warm up', 'Workout', 'Stretch']) {
+      expect(find.text(heading), findsOneWidget);
+    }
   });
 
   testWidgets('after the last working set comes the stretch, and skipping it finishes', (tester) async {
