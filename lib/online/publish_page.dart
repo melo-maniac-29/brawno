@@ -116,7 +116,8 @@ class _PublishPageState extends State<PublishPage> {
       final account = online!.accountId;
       if (before == null && account != null) {
         final earlier = await online!.publishedAs(account: account, week: widget.week, localId: widget.localId);
-        if (earlier != null && mounted) {
+        if (!mounted) return;
+        if (earlier != null) {
           showNote(ScaffoldMessenger.of(context), 'You published this before. Check what it says now.');
           Navigator.pop(context);
           return;

@@ -393,6 +393,20 @@ void main() {
     online!.dispose();
   });
 
+  testWidgets('signing in to publish what was published before goes back to check the words', (tester) async {
+    final service = _service()..signsIn();
+    online = fakeOnline(service);
+    final (routine, id) = await published(tester);
+    service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Push for beginners'));
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.tapText('Publish');
+    await tester.tapText('Continue with Google');
+    await tester.see('You published this before. Check what it says now.');
+    expect(typed(tester).first, 'Push for beginners');
+    expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
   testWidgets('the preview names the swap exercises, own ones too', (tester) async {
     online = await signedIn(_service());
     final own = await tester.core(
