@@ -247,7 +247,7 @@ impl Store {
     }
 
     /// Done sets of finished workouts started in `[from_ms, to_ms)`, counted for the main muscle
-    /// of each exercise. Most first.
+    /// of each exercise. Only what [`catalog::is_strength`] counts. Most first.
     pub fn muscle_sets(&self, from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
         let mut statement = self.db.prepare(
             "SELECT e.exercise_id, count(*)
@@ -264,8 +264,11 @@ impl Store {
         let mut counts: HashMap<String, i64> = HashMap::new();
         for item in found {
             let (id, sets) = item?;
-            let muscles = catalog::get(&self.db, &id)?.muscles;
-            if let Some(muscle) = catalog::main_muscle(&muscles) {
+            let exercise = catalog::get(&self.db, &id)?;
+            if !catalog::is_strength(&exercise.id, exercise.kind) {
+                continue;
+            }
+            if let Some(muscle) = catalog::main_muscle(&exercise.muscles) {
                 *counts.entry(muscle.to_string()).or_default() += sets;
             }
         }

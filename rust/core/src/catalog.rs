@@ -22,6 +22,53 @@ struct CatalogEntry {
 
 const COLUMNS: &str = "id, name, kind, muscles, mistakes, clip_id, custom, equipment";
 
+/// Cardio that is timed or counted, balance moves and mobility moves. Stretches are told by name.
+const NOT_STRENGTH: &[&str] = &[
+    // Cardio.
+    "battle-ropes",
+    "high-knees-running",
+    "jump-rope",
+    "marching-on-the-spot",
+    "shadow-boxing",
+    "stair-climber",
+    // Balance.
+    "single-leg-balance",
+    "single-leg-balance-reach",
+    // Mobility.
+    "90-90-hip-switches",
+    "arm-circles-front-back",
+    "band-shoulder-dislocates",
+    "bodyweight-squat-to-stand",
+    "broomstick-pass-throughs",
+    "cat-camel",
+    "childs-pose",
+    "frog-rock-backs",
+    "goblet-squat-prying-hold",
+    "half-kneeling-hip-flexor-rock",
+    "hip-circles",
+    "hip-hinge-drill",
+    "knees-to-chest",
+    "leg-swings-front-to-back",
+    "open-book-rotation",
+    "pilates-mermaid",
+    "prone-press-up-spinal-extension",
+    "quadruped-thoracic-rotation",
+    "seated-ankle-circles",
+    "seated-hip-rotation-range-test",
+    "seated-thoracic-extension-chest-opener",
+    "thoracic-extension-over-foam-roller",
+    "walking-knee-hugs",
+];
+
+/// Whether sets of the exercise count towards what a muscle was trained. Cardio over a distance
+/// does not, though carries and sleds do; nor do [`NOT_STRENGTH`] and stretches.
+pub fn is_strength(id: &str, kind: Kind) -> bool {
+    if kind == Kind::DistanceDuration {
+        return id.contains("carry") || id.starts_with("sled");
+    }
+    !id.contains("stretch") && !NOT_STRENGTH.contains(&id)
+}
+
 /// The filter group a muscle is listed under. Neck has none.
 pub(crate) fn group_of(muscle: &str) -> Option<&'static str> {
     Some(match muscle {

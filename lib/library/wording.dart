@@ -36,23 +36,33 @@ int _setUpSeconds(Exercise e) {
 }
 
 /// Exercises done one arm or leg at a time, as their names in the catalogue say.
-final _oneSide = RegExp('single-arm|single-leg|unilateral|split-squat|side-plank|pistol|kickstand|suitcase');
+final _oneSide = RegExp(
+  'single-arm|single-leg|unilateral|split-squat|side-plank|pistol|kickstand|suitcase|'
+  'lunge|cossack|dead-bug|bird-dog|pallof|wood-chop',
+);
 
-/// Warm-ups and stretches that do one side, which their names do not say.
+/// Others done for one side and then the other, which their names do not say.
 const _oneSideToo = {
+  '90-90-hip-switches',
   'adductor-groin-stretch',
   'banded-clamshell',
+  'bicycle-crunches',
+  'bodyweight-hip-abduction',
+  'cable-kickback',
   'fire-hydrants',
   'half-kneeling-hip-flexor-rock',
   'hip-circles',
   'leg-swings-front-to-back',
   'open-book-rotation',
   'pilates-mermaid',
+  'quadruped-bent-knee-hip-extension',
   'quadruped-thoracic-rotation',
   'seated-figure-four-stretch',
   'seated-lateral-neck-flexion-hold',
   'seated-wrist-extensor-stretch',
   'seated-wrist-flexor-stretch',
+  'shoulder-across-the-chest-stretch',
+  'standing-cable-hip-abduction',
   'standing-hamstring-stretch',
   'standing-quad-stretch',
   'standing-wall-shoulder-opening-stretch',

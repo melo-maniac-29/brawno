@@ -531,6 +531,9 @@ impl Store {
             let work = |r: &&RoutineExercise| r.section == Section::Workout;
             for entry in routine.iter().flat_map(|r| &r.exercises).filter(work) {
                 let exercise = catalog::get(&self.db, &entry.exercise_id)?;
+                if !catalog::is_strength(&exercise.id, exercise.kind) {
+                    continue;
+                }
                 let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
                 let sets = entry
                     .sets
