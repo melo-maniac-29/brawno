@@ -18,7 +18,6 @@ class PlayerView extends StatefulWidget {
     required this.female,
     this.mistake,
     this.paused = false,
-    this.interactive = false,
     this.onReady,
     this.onError,
   });
@@ -34,10 +33,6 @@ class PlayerView extends StatefulWidget {
   /// Freezes the movement. It also freezes by itself while scrolled off screen,
   /// while tickers are off, and while another route or sheet covers this one.
   final bool paused;
-
-  /// Whether dragging and pinching turn the model. When false, touches pass to
-  /// what is around, so a scrolling page scrolls.
-  final bool interactive;
 
   final VoidCallback? onReady;
   final ValueChanged<String>? onError;
@@ -75,7 +70,7 @@ class _PlayerViewState extends State<PlayerView> {
         _paused = paused;
         _send('paused', paused);
       }
-      return IgnorePointer(ignoring: !widget.interactive, child: _view());
+      return _view();
     },
   );
 

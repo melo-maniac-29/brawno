@@ -1,4 +1,3 @@
-import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/workout_tab.dart';
@@ -10,7 +9,7 @@ import 'support.dart';
 
 void main() {
   useRealStore();
-  final fake = useFakeClips();
+  useFakeClips();
 
   const tab = Scaffold(body: WorkoutTab());
 
@@ -21,7 +20,7 @@ void main() {
     expect(find.textContaining('Start '), findsNothing);
   });
 
-  testWidgets('shows the next routine, still until its 3D is ready', (tester) async {
+  testWidgets('shows the next routine', (tester) async {
     await tester.routine('Upper', [entry(bench), entry(row)]);
     await tester.routine('Legs', [entry('barbell-squat')]);
     await tester.load(tab);
@@ -31,31 +30,6 @@ void main() {
     expect(find.text('Start Upper'), findsOneWidget);
     expect(find.text('Legs'), findsOneWidget);
     expect(find.byType(ExerciseImage), findsWidgets);
-    expect(find.byType(PlayerView), findsNothing);
-
-    fake.download.complete();
-    await tester.answer();
-    expect(tester.widget<PlayerView>(find.byType(PlayerView)).exercise, bench);
-  });
-
-  testWidgets('offline the still stays', (tester) async {
-    await tester.routine('Upper', [entry(bench)]);
-    await tester.load(tab);
-    fake.download.completeError(Exception('offline'));
-    await tester.answer();
-    expect(find.byType(PlayerView), findsNothing);
-    expect(find.byType(ExerciseImage), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('less motion keeps the still and downloads nothing', (tester) async {
-    await tester.routine('Upper', [entry(bench)]);
-    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    fake.download.complete();
-    await tester.load(tab);
-    expect(fake.asked, isEmpty);
-    expect(find.byType(PlayerView), findsNothing);
   });
 
   testWidgets('a running workout is continued, not started again', (tester) async {

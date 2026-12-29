@@ -1,13 +1,11 @@
-import 'dart:io';
-
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/clip_store.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/rest_alert.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'library_support.dart' show FakeClips;
 import 'support.dart';
 
 const bench = 'dumbbell-bench-press';
@@ -37,14 +35,16 @@ late FakeAlert alert;
 var clock = 1000000;
 final awake = <bool>[];
 
-/// A fresh model on the real core for every test, with no 3D files to fetch.
+/// The 3D files, which never arrive unless a test says so.
+final fakeClips = FakeClips();
+
+/// A fresh model on the real core for every test.
 void useLiveModel() {
   useRealStore();
-  setUpAll(() {
-    clips = ClipStore(Directory.systemTemp, {'clips': <String, Object>{}, 'files': <String, Object>{}});
-  });
+  setUpAll(() => clips = fakeClips);
   final initial = settings.value;
   setUp(() {
+    fakeClips.reset();
     clock = 1000000;
     awake.clear();
     alert = FakeAlert();

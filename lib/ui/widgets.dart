@@ -163,10 +163,13 @@ class Brand extends StatelessWidget {
 /// The still stays when [moving] is false, the phone asks for less motion, or
 /// there is no loop file.
 class ExerciseImage extends StatefulWidget {
-  const ExerciseImage(this.id, {super.key, this.height, this.moving = true});
+  const ExerciseImage(this.id, {super.key, this.height, this.moving = true, this.large = false});
   final String id;
   final double? height;
   final bool moving;
+
+  /// Shown big, so the sharper loop is used if this exercise has one.
+  final bool large;
 
   @override
   State<ExerciseImage> createState() => _ExerciseImageState();
@@ -210,18 +213,30 @@ class _ExerciseImageState extends State<ExerciseImage> {
       builder: (context, onScreen) => TickerMode(
         // Image stops asking for frames while tickers are off.
         enabled: onScreen && (ModalRoute.isCurrentOf(context) ?? true),
-        child: Image.asset(
-          'assets/loops/${widget.id}.webp',
-          fit: BoxFit.contain,
-          alignment: Alignment.bottomCenter,
-          excludeFromSemantics: true,
-          gaplessPlayback: true,
-          frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
-          errorBuilder: (_, _, _) => layers(null, playing: false),
+        child: _loop(
+          widget.large ? 'assets/loops_large' : 'assets/loops',
+          layers,
+          otherwise: widget.large
+              ? _loop('assets/loops', layers, otherwise: layers(null, playing: false))
+              : layers(null, playing: false),
         ),
       ),
     );
   }
+
+  Widget _loop(
+    String folder,
+    Widget Function(Widget? loop, {required bool playing}) layers, {
+    required Widget otherwise,
+  }) => Image.asset(
+    '$folder/${widget.id}.webp',
+    fit: BoxFit.contain,
+    alignment: Alignment.bottomCenter,
+    excludeFromSemantics: true,
+    gaplessPlayback: true,
+    frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
+    errorBuilder: (_, _, _) => otherwise,
+  );
 }
 
 /// Tells [builder] whether any of this widget is on the screen. Scrolling pages
@@ -313,9 +328,10 @@ class ExerciseLine extends StatelessWidget {
     height: height,
     padding: padding,
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      // One or two would stand lost at the far sides.
+      mainAxisAlignment: ids.length < 3 ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 8,
+      spacing: ids.length < 3 ? 32 : 8,
       children: [
         for (final id in ids)
           Flexible(

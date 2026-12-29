@@ -98,7 +98,7 @@ class _ExercisePageState extends State<ExercisePage> {
                 height: stage,
                 child: Semantics(
                   label: '${e.name} in 3D. Drag to turn.',
-                  child: ModelView(clip, mistake: _mistake, interactive: true, paused: _scrolledAway),
+                  child: ModelView(clip, mistake: _mistake, paused: _scrolledAway),
                 ),
               ),
             Padding(

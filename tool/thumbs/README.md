@@ -41,11 +41,16 @@ its longest side, with the thumbnail's angle and one crop box for all frames. It
 ```sh
 node tool/thumbs/loops.mjs ../upstream                   # about 10 minutes, about 40 MB
 node tool/thumbs/loops.mjs ../upstream barbell-squat     # only these
-node tool/thumbs/check_loops.mjs                         # all 680 there, animated and endless
+LARGE=1 node tool/thumbs/loops.mjs ../upstream           # assets/loops_large, about 9 MB
+node tool/thumbs/check_loops.mjs                         # all there, animated and endless
 ```
 
 A file that exists is skipped, so a stopped run can simply be started again. After changing
 `views.json`, the page or the settings, delete the files to be made again.
+
+`assets/loops_large/` holds sharper ones, 480 px at 12 frames a second, for the exercises in
+`assets/common.json` and those that open a routine of a ready plan. The app shows them where the
+figure is big, and the small loop for every other exercise.
 
 The loops run at 10 frames a second (`RATE`). To keep the size down they are at quality 10
 (`QUALITY`), which is hard to tell from 20 at this size, with transparency in 5 levels.

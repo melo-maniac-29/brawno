@@ -1,5 +1,6 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
+import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -63,11 +64,15 @@ class _LivePageState extends State<LivePage> {
   }
 
   /// Brings the exercise into view when the workout moves on to another one.
-  void _follow(int? exerciseId) {
+  void _follow(WorkoutExercise? shown) {
+    final exerciseId = shown?.id;
     if (exerciseId == _shownExercise) return;
     final first = _shownExercise == null;
     _shownExercise = exerciseId;
     if (exerciseId == null) return;
+    // Fetched ahead, so Form opens at once also where the signal is poor. Without it Form tries again.
+    final clip = shown!.exercise.clipId;
+    if (hasClip(clip)) clips.ensure(clip!, female: settings.value.femaleBody).ignore();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _currentKey.currentContext;
       if (target == null) return;
@@ -112,7 +117,7 @@ class _LivePageState extends State<LivePage> {
               workout.exercises.where((e) => e.id == _model.openedExercise).firstOrNull ??
               current?.$1 ??
               workout.exercises.firstOrNull;
-          _follow(shown?.id);
+          _follow(shown);
           return LayoutBuilder(
             builder: (context, size) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

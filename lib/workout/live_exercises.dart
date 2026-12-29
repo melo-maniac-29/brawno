@@ -1,7 +1,6 @@
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -93,9 +92,12 @@ class CurrentExercise extends StatelessWidget {
         child: SizedBox(
           width: 168,
           height: 192,
-          child: hasClip(exercise.clipId)
-              ? ModelView(exercise.clipId!, key: ValueKey(exercise.id), paused: live.restLeft != null)
-              : ExerciseImage(pictureId(exercise), key: ValueKey(exercise.id), moving: live.restLeft == null),
+          child: ExerciseImage(
+            pictureId(exercise),
+            key: ValueKey(exercise.id),
+            large: true,
+            moving: live.restLeft == null,
+          ),
         ),
       ),
     );

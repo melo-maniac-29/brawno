@@ -52,7 +52,8 @@ extension on WidgetTester {
   /// Opens a routine of the plan and goes to the bottom of it, where it can be left out.
   Future<void> openRoutine(String name) async {
     await hit(find.text(name));
-    await until(find.text('Done'));
+    // The buttons are there before the routine has loaded.
+    await until(find.widgetWithText(TextField, name));
     await scrollUntilVisible(find.text('Leave out this routine'), 300, scrollable: find.byType(Scrollable).first);
     await pump(const Duration(seconds: 1));
   }
@@ -152,7 +153,7 @@ void main() {
     await tester.until(find.text('Full body A'));
 
     await tester.hit(find.text('Full body A'));
-    await tester.until(find.text('Done'));
+    await tester.until(find.widgetWithText(TextField, 'Full body A'));
     await tester.enterText(find.widgetWithText(TextField, 'Full body A'), 'Morning');
     await tester.hit(find.text('Done'));
     expect(find.text('Morning'), findsOneWidget);
@@ -194,7 +195,7 @@ void main() {
     await tester.openApp();
     await tester.toPlan();
     await tester.hit(find.text('Full body A'));
-    await tester.until(find.text('Done'));
+    await tester.until(find.widgetWithText(TextField, 'Full body A'));
     await tester.enterText(find.widgetWithText(TextField, 'Full body A'), ' ');
     await tester.hit(find.text('Done'));
     expect(find.text('Give the routine a name'), findsOneWidget);

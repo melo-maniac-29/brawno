@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:fit_app/workout/open_workout.dart';
-import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/first/ready_plans.dart';
 import 'package:fit_app/first/setup_page.dart';
@@ -51,7 +50,6 @@ class WorkoutTab extends StatefulWidget {
 }
 
 class _WorkoutTabState extends State<WorkoutTab> {
-  var _scrolledAway = false;
   var _reload = 0;
 
   Future<void> _workout({int? routineId}) async {
@@ -81,35 +79,28 @@ class _WorkoutTabState extends State<WorkoutTab> {
         builder: (context, size) {
           // Leaves the first of the other routines peeking in from below.
           final height = (size.maxHeight - 192).clamp(360.0, 520.0);
-          return NotificationListener<ScrollUpdateNotification>(
-            onNotification: (scroll) {
-              final away = scroll.metrics.pixels > height * 0.6;
-              if (away != _scrolledAway) setState(() => _scrolledAway = away);
-              return false;
-            },
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Brand(),
-                  active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
-                  for (final routine in data.routines)
-                    if (active != null || routine.id != next!.id) _row(context, routine, data),
-                  Ruled(
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        spacing: 16,
-                        children: [
-                          if (active == null) TextAction('Empty workout', _workout),
-                          TextAction('New routine', _newRoutine, end: active == null),
-                        ],
-                      ),
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Brand(),
+                active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
+                for (final routine in data.routines)
+                  if (active != null || routine.id != next!.id) _row(context, routine, data),
+                Ruled(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 16,
+                      children: [
+                        if (active == null) TextAction('Empty workout', _workout),
+                        TextAction('New routine', _newRoutine, end: active == null),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
@@ -192,11 +183,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
             left: 80,
             right: 8,
             bottom: 80,
-            child: ExcludeSemantics(
-              child: hasClip(exercise.clipId)
-                  ? ModelView(exercise.clipId!, paused: _scrolledAway)
-                  : ExerciseImage(pictureId(exercise)),
-            ),
+            child: ExcludeSemantics(child: ExerciseImage(pictureId(exercise), large: true)),
           ),
         // The figure fades into the floor the button stands on.
         Positioned(

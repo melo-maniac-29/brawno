@@ -157,7 +157,7 @@ Three steps, no account, no paywall, and no personal questions. Every step can b
 3. **Your plan:** the ready routines with their exercises moving. Every one can be changed or left out.
    "Use this plan" saves them as normal routines and lands on the Workout tab with the first one next.
 
-- kg or lb and km or miles come from the phone's region and are shown on step 2, one tap to change.
+- kg or lb and km or miles come from the country of the SIM, or the phone's region without one, and are shown on step 2, one tap to change.
 - The first workout has no last time, so weights start blank with one line of help: pick a weight you
   could lift two more times. Swap and Form are pointed out once, where they are, not in a tour.
 - Notification permission is asked at the first rest, with the reason, never at start.

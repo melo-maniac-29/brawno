@@ -33,7 +33,6 @@ void main() {
     fake.download.complete();
     await tester.answer();
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).exercise, bench);
-    expect(tester.widget<PlayerView>(find.byType(PlayerView)).interactive, isTrue);
   });
 
   testWidgets('switches between mistakes and uses the chosen body', (tester) async {

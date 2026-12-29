@@ -1,4 +1,5 @@
 // Renders assets/loops/<id>.webp: the whole clip as an endless, transparent animated WebP. See README.md.
+// With LARGE=1: assets/loops_large, bigger and smoother, for the exercises people meet first.
 // Finished files are skipped, so a stopped run can be started again. Delete a file to make it anew.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -9,23 +10,31 @@ import { PAGES, assets, launch, open, openPage } from './common.mjs'
 
 const run = promisify(execFile)
 const IMG2WEBP = process.env.IMG2WEBP ?? 'img2webp'
-const RATE = Number(process.env.RATE ?? 10)
+const LARGE = process.env.LARGE === '1'
+const RATE = Number(process.env.RATE ?? (LARGE ? 12 : 10))
 const QUALITY = Number(process.env.QUALITY ?? 10)
-const SIDE = 240
+const SIDE = LARGE ? 480 : 240
 
 const [clone, ...only] = process.argv.slice(2)
 const { address, catalog, chosen, job, close } = await open(clone)
-const out = path.join(assets, 'loops')
+const out = path.join(assets, LARGE ? 'loops_large' : 'loops')
 fs.mkdirSync(out, { recursive: true })
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'loops-'))
 
 for (const key of only) if (!catalog.some((e) => e.id === key)) throw new Error('unknown exercise ' + key)
-const queue = catalog
-  .map((e) => e.id)
+const known = LARGE ? large() : catalog.map((e) => e.id)
+const queue = known
   .filter((id) => (!only.length || only.includes(id)) && !fs.existsSync(path.join(out, `${id}.webp`)))
   .map((id) => job(id, { side: SIDE, quality: 1, ...chosen.thumbs[id] }))
 const total = queue.length
 console.log(total, 'to make')
+
+/** The common exercises and those that open a routine of a ready plan. */
+function large() {
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(assets, file)))
+  const first = fs.readdirSync(path.join(assets, 'plans')).flatMap((f) => read(`plans/${f}`).routines.map((r) => r.exercises[0].id))
+  return [...new Set([...read('common.json'), ...first])]
+}
 
 const failed = []
 let done = 0

@@ -47,6 +47,15 @@ void main() {
     expect(find.textContaining('Next: set 2, 22.5 kg × 10'), findsOneWidget);
   });
 
+  testWidgets('fetches the 3D of the current exercise ahead, and a failure is not a worry', (tester) async {
+    await tester.open();
+    fakeClips.download.completeError(Exception('offline'));
+    await tester.answer();
+    expect(fakeClips.asked, ['dumbbell-bench-press male']);
+    expect(tester.takeException(), isNull);
+    expect(live.error, isNull);
+  });
+
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
     await tester.open();
     await tester.tap(find.text('Done'));

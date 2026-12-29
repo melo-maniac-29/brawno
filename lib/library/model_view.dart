@@ -9,14 +9,12 @@ bool hasClip(String? clipId) => clipId != null && (clips.manifest['clips'] as Ma
 
 /// The 3D player of one movement, with its still picture until that is ready.
 ///
-/// When [interactive] it can be turned by hand, and says when it is downloading
-/// or could not. Otherwise it is decoration: the still simply stays, also when
-/// the phone asks for less motion.
+/// It can be turned by hand, and says when it is downloading or could not. It
+/// paints its own background, so it needs a plain page behind it.
 class ModelView extends StatefulWidget {
-  const ModelView(this.clipId, {super.key, this.mistake, this.interactive = false, this.paused = false});
+  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false});
   final String clipId;
   final String? mistake;
-  final bool interactive;
   final bool paused;
 
   @override
@@ -41,14 +39,9 @@ class _ModelViewState extends State<ModelView> {
     _want();
   }
 
-  bool get _still => !widget.interactive && MediaQuery.disableAnimationsOf(context);
-
   void _want() {
-    if (_still) return;
     final wanted = (widget.clipId, settings.value.femaleBody);
-    // Coming back to a page is another chance after a failure without status.
-    final again = !widget.interactive && _failed != null && TickerMode.valuesOf(context).enabled;
-    if (wanted == _wanted && !again) return;
+    if (wanted == _wanted) return;
     _wanted = wanted;
     _fetch();
   }
@@ -69,7 +62,7 @@ class _ModelViewState extends State<ModelView> {
 
   @override
   Widget build(BuildContext context) {
-    final playing = _downloaded && _failed == null && !_still;
+    final playing = _downloaded && _failed == null;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -80,16 +73,14 @@ class _ModelViewState extends State<ModelView> {
             dark: Theme.of(context).brightness == Brightness.dark,
             female: _wanted!.$2,
             mistake: widget.mistake,
-            interactive: widget.interactive,
             paused: widget.paused || MediaQuery.disableAnimationsOf(context),
             onReady: () => setState(() => _ready = true),
             onError: (_) => setState(() => _failed = 'The 3D could not be shown on this phone.'),
           ),
         if (!playing || !_ready) IgnorePointer(child: ExerciseImage(widget.clipId, moving: !widget.paused)),
         // The figure fades into the page. Under the status, which must stay clear.
-        if (widget.interactive) const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
-        if (widget.interactive && (_failed != null || !_downloaded))
-          Align(alignment: Alignment.bottomCenter, child: _status(context)),
+        const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
+        if (_failed != null || !_downloaded) Align(alignment: Alignment.bottomCenter, child: _status(context)),
       ],
     );
   }

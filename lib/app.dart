@@ -75,6 +75,12 @@ void _use(core.Settings saved) {
   };
 }
 
+/// Where the phone is from. The SIM knows best: many people use English (US) anywhere in the world.
+Future<String?> _country() async {
+  final sim = await const MethodChannel('phone').invokeMethod<String>('simCountry');
+  return sim == null || sim.isEmpty ? PlatformDispatcher.instance.locale.countryCode : sim.toUpperCase();
+}
+
 /// Opens the data file, refreshes the shipped exercises and loads the settings.
 Future<void> startApp() async {
   final folder = (await getApplicationSupportDirectory()).path;
@@ -88,6 +94,6 @@ Future<void> startApp() async {
   await store.syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
   clips = ClipStore(Directory('$folder/clips'), jsonDecode(manifest) as Map<String, dynamic>);
   // The region picks the units only until there are settings to keep.
-  final units = unitsFor(PlatformDispatcher.instance.locale.countryCode);
+  final units = unitsFor(await _country());
   _use(await store.firstSettings(pounds: units.pounds, miles: units.miles));
 }
