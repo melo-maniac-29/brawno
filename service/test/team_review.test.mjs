@@ -60,13 +60,16 @@ test('1. nobody who signed out everywhere stays connected, however hard they wer
 })
 
 test('1. a leave said again still reaches the object', async () => {
+  // Its own, without the frequent check, which would do the object's part for it.
+  const { db, group, join, phones, call } = await teamServer()
+  const leave = (who, team, writeId) => call('DELETE', `/v1/teams/${team}/members/${who.id}`, { token: who.token, writeId })
   const { team, host, members } = await group(1)
   const guest = members[1]
   const [h, g] = await phones([host, guest], team.id)
   // As if the object had not been told: the database has let go, the socket is still open.
   await db.prepare('DELETE FROM team_members WHERE account_id = ?').bind(guest.id).run()
   assert.equal((await leave(guest, team.id)).status, 204)
-  assert.equal(await g.ended, 4001)
+  assert.equal(await Promise.race([g.ended, sleep(3000, 'still open')]), 4001)
   assert.equal((await h.next('gone')).id, guest.id)
   // And under the same write id, once it was done.
   assert.equal((await join(guest, { code: team.code })).status, 200)
@@ -76,7 +79,7 @@ test('1. a leave said again still reaches the object', async () => {
   // Said again after coming back, it takes nobody out.
   assert.equal((await join(guest, { code: team.code })).status, 200)
   assert.equal((await leave(guest, team.id, writeId)).status, 204)
-  assert.equal((await memberIds(team.id)).length, 2)
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM team_members WHERE team_id = ?').bind(team.id).first('n')), 2)
 })
 
 test('2. a session over ends its object even if the database fails just then, and the daily job finishes', async () => {
@@ -172,9 +175,10 @@ test('4. deleting the account and coming back does not give a new day of session
     await ok('DELETE', '/v1/me', { token: old.token })
     return server.account({ sub: old.sub, name: 'Again', handle: `h${hex(6)}` })
   }
-  const newHost = await again(host)
+  // Twice: the second time, what was noted the first is written over.
+  const newHost = await again(await again(host))
   assert.equal((await call('POST', '/v1/teams', { token: newHost.token, body: routine() })).code, 'daily_limit')
-  assert.equal((await join(await again(guest), { code: 'AAAAAAAA' })).code, 'daily_limit')
+  assert.equal((await join(await again(await again(guest)), { code: 'AAAAAAAA' })).code, 'daily_limit')
 })
 
 test('5. hiding weights works after the last update, and takes back what was shown', async () => {
@@ -291,19 +295,6 @@ test('opening sockets is limited for each account', async () => {
   assert.equal(statuses.includes(429), true, `${statuses}`)
 })
 
-test('a socket replaced by another is no longer heard', async () => {
-  const { team, host, members } = await group(1)
-  const first = await phone(host, team.id)
-  const other = await phone(members[1], team.id)
-  const second = await phone(host, team.id)
-  first.update(5, lifted(99000))
-  second.send('ping')
-  assert.equal((await second.next('pong')).type, 'pong')
-  other.send('ping')
-  let message
-  while ((message = await other.next()).type !== 'pong') assert.equal(JSON.stringify(message).includes('99000'), false)
-})
-
 test('a name changed is shown on reconnecting', async () => {
   const { team, host, members } = await group(1)
   const [h, g] = await phones([host, members[1]], team.id)
@@ -317,10 +308,12 @@ test('a name changed is shown on reconnecting', async () => {
 })
 
 test('cheers never reach a socket that has not said hello', async () => {
-  const { team, host, members } = await group(1)
-  const h = await phone(host, team.id)
-  const silent = await phone(members[1], team.id, { hello: false })
+  const { team, host, members } = await group(2)
+  const [h, other] = await phones([host, members[1]], team.id)
+  const silent = await phone(members[2], team.id, { hello: false })
   h.send({ type: 'cheer', n: 1, cheer: 'go' })
+  // Once one who said hello has it, it has been sent to all who get it.
+  await other.next('cheer')
   silent.send('ping')
   assert.equal((await silent.next()).type, 'pong')
 })

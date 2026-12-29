@@ -58,13 +58,15 @@ function migrated() {
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true } = {}) {
+export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true, entry } = {}) {
   const persist = folder('brawno-test-')
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
   const fetched = []
   const options = convertV4MiniflareOptions({
     modules: [
+      // A test's own way in, around the built one: the first module is where requests arrive.
+      ...(entry ? [{ type: 'ESModule', path: path.join(bundle, 'entry.js'), contents: entry }] : []),
       { type: 'ESModule', path: path.join(bundle, 'index.js') },
       { type: 'CompiledWasm', path: path.join(bundle, wasm) },
     ],
