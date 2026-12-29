@@ -63,7 +63,7 @@ impl Call {
 
     /// Counts a write of the account and refuses one more than a day allows, so that no account can
     /// use up what the database may write. Deleting the account does not count.
-    async fn count_write(&self, account: &str) -> Answer<()> {
+    pub async fn count_write(&self, account: &str) -> Answer<()> {
         self.count(account, "write_day", "writes_today", WRITES_A_DAY)
             .await
     }

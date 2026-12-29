@@ -22,6 +22,14 @@ pub enum Action {
     /// Be counted as training with it.
     Use,
     Report,
+    /// Ask someone to be your client.
+    Invite,
+    /// Take someone as your trainer.
+    Accept,
+    /// What only the trainer of a relation does: see, plan and end as the trainer.
+    AsTrainer,
+    /// What only its client does: record, choose what is shared and end as the client.
+    AsClient,
 }
 
 /// What it is done to, as the database has it.
@@ -39,6 +47,21 @@ pub enum About<'a> {
         blocked: bool,
     },
     NewPlan,
+    /// One asking for another client. `most` is what their plan allows.
+    Trainer {
+        clients: i64,
+        most: i64,
+    },
+    /// An invitation, from the side of the one invited.
+    Offer {
+        trainer: &'a str,
+        trainer_adult: bool,
+        blocked: bool,
+    },
+    Coaching {
+        trainer: &'a str,
+        client: &'a str,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +71,8 @@ pub enum No {
     NotFound,
     Forbidden,
     AdultsOnly,
+    /// As many as there may be.
+    Full,
 }
 
 pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
@@ -110,6 +135,32 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
             Publish => Err(No::AdultsOnly),
             _ => Err(No::Forbidden),
         },
+        // Under 18, coaching needs a parent's yes, which we cannot ask for yet.
+        About::Trainer { clients, most } => match action {
+            Invite if !me()?.adult => Err(No::AdultsOnly),
+            Invite if clients >= most => Err(No::Full),
+            Invite => Ok(()),
+            _ => Err(No::Forbidden),
+        },
+        About::Offer {
+            trainer,
+            trainer_adult,
+            blocked,
+        } => match action {
+            Accept if !me()?.adult => Err(No::AdultsOnly),
+            Accept => seen(me()?.id != trainer && trainer_adult && !blocked),
+            _ => Err(No::Forbidden),
+        },
+        // To anyone else there is no such relation.
+        About::Coaching { trainer, client } => {
+            let id = me()?.id;
+            seen(id == trainer || id == client)?;
+            match action {
+                AsTrainer if id == trainer => Ok(()),
+                AsClient if id == client => Ok(()),
+                _ => Err(No::Forbidden),
+            }
+        }
     }
 }
 
@@ -244,6 +295,48 @@ mod tests {
         );
         assert_eq!(
             may(Some(&ME), EditProfile, person("other", true, false)),
+            Err(No::Forbidden)
+        );
+    }
+
+    #[test]
+    fn coaching_is_between_two_adults_and_nobody_else() {
+        let room = |clients| About::Trainer { clients, most: 2 };
+        assert_eq!(may(Some(&ME), Invite, room(1)), Ok(()));
+        assert_eq!(may(Some(&ME), Invite, room(2)), Err(No::Full));
+        assert_eq!(may(Some(&CHILD), Invite, room(0)), Err(No::AdultsOnly));
+
+        let offer = |trainer, trainer_adult, blocked| About::Offer {
+            trainer,
+            trainer_adult,
+            blocked,
+        };
+        assert_eq!(may(Some(&ME), Accept, offer("other", true, false)), Ok(()));
+        for not in [
+            offer("me", true, false),
+            offer("other", false, false),
+            offer("other", true, true),
+        ] {
+            assert_eq!(may(Some(&ME), Accept, not), Err(No::NotFound));
+        }
+        assert_eq!(
+            may(Some(&CHILD), Accept, offer("other", true, false)),
+            Err(No::AdultsOnly)
+        );
+
+        let between = |trainer, client| About::Coaching { trainer, client };
+        for action in [AsTrainer, AsClient] {
+            assert_eq!(may(Some(&ME), action, between("a", "b")), Err(No::NotFound));
+            assert_eq!(may(None, action, between("a", "b")), Err(No::SignIn));
+        }
+        assert_eq!(may(Some(&ME), AsTrainer, between("me", "b")), Ok(()));
+        assert_eq!(may(Some(&ME), AsClient, between("a", "me")), Ok(()));
+        assert_eq!(
+            may(Some(&ME), AsClient, between("me", "b")),
+            Err(No::Forbidden)
+        );
+        assert_eq!(
+            may(Some(&ME), AsTrainer, between("a", "me")),
             Err(No::Forbidden)
         );
     }

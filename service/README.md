@@ -1,6 +1,6 @@
 # Brawno's online service
 
-Accounts, profiles, following and published plans, as a [Cloudflare Worker](https://developers.cloudflare.com/workers/)
+Accounts, profiles, following, published plans and personal trainers, as a [Cloudflare Worker](https://developers.cloudflare.com/workers/)
 in Rust with a [D1](https://developers.cloudflare.com/d1/) database. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
@@ -97,6 +97,62 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
 
+## Personal trainers
+
+Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. A trainer names a client by account id.
+
+| | | Who |
+|---|---|---|
+| `POST /v1/coach/invites` | A single-use code for 7 days, or with `to`, for one mutual follow | trainer |
+| `GET /v1/coach/invites`, `DELETE /v1/coach/invites/{code}` | Open ones; take back or decline | trainer, or the one invited |
+| `POST /v1/coach/preview` | Who a code is from, before accepting | client |
+| `POST /v1/coach/accept` | Accept, saying what is shared | client |
+| `GET /v1/coach` | Your trainer, invitations, and who may keep a copy | client |
+| `PUT /v1/coach/sharing` | Earlier workouts, body weight, notes: on or off | client |
+| `POST /v1/coach/sync` | Week, date changes, finished and removed workouts, weights, asks | client |
+| `GET /v1/coach/training?since=` | The same without sending anything | client |
+| `POST /v1/coach/end` | End it, `{"keep":true}` to let the trainer's phone keep its copy | client |
+| `DELETE /v1/coach/kept/{trainer}` | Take that leave back | client |
+| `GET /v1/clients?cursor=` | Clients, each with last trained and this week's days | trainer |
+| `GET /v1/clients/{id}/training?since=` | Week, date changes, short history, weights | trainer |
+| `GET /v1/clients/{id}/workouts?after=` | Workouts as they arrived, 50 at a time | trainer |
+| `PUT /v1/clients/{id}/plan` | Give a week, change coming days | trainer |
+| `DELETE /v1/clients/{id}` | End it | trainer |
+
+- One trainer for each client, adults only, at most 200 clients a trainer. The list carries `active`, the number of
+  clients.
+- What a client shares is in a Durable Object of their own ([`coach_store`](src/coach_store.rs)); D1 has the relation
+  and the list's summary. Ending, blocking or deleting either account stops reading at once and empties the object.
+- The object keeps body weight and notes only while they are shared, and workouts from before the first day only when
+  asked for.
+
+### What a phone must do
+
+- Show in plain words what will be shared before `accept`, and send `from_ms`, the start of today.
+- After accepting, `sync` the week and coming date changes (`base` 0), then finished workouts: at most 50 and 256 KiB a
+  request. With earlier ones, oldest first, in as many requests as it takes.
+- Keep `seq` for `since`, and each slot's `version` for `base`. Start both again when `relation` changes.
+- Give every change its own `id`, and send the same one again after a failure. `lost` names those not applied.
+- Send the same `date` for a workout each time, and `removed` when one is deleted.
+- Show a slot the trainer wrote as changed when `value` differs from `was`; `was_as_week` means the week said it.
+- A trainer's phone, having read every page of `clients`, erases what it holds of any relation in neither `items` nor
+  `kept`. A `workout` of null erases that one.
+- `not_found` on a sync means coaching has ended.
+
+### What it costs on the free plan
+
+| | Requests | D1 rows written | Object rows written |
+|---|---|---|---|
+| A finished workout | 1 + 1 to the object | 2 | 2 |
+| Sent again | 1 + 1 | 1 | 0 |
+| A plan change | 1 + 1 | 1 or 2 | 2, 3 once the history is full |
+| Ten years of workouts (2,080), once | 42 + 42 | 84 | about 4,160 |
+
+A trainer with 30 clients training 4 times a week (17 workouts a day), if each client opens the app 3 times a day and the
+trainer looks 10 times, comes to about 200 requests, 60 D1 rows written and 70 object rows written a day: each under
+0.3% of the free 100,000. Requests run out first, at about 500 such trainers. Ten years take 3 MB of the 5 GB for
+objects, and 4% of a day's object writes.
+
 ## The maintainer's command
 
 `./review` lists what waits and what was reported, and approves, rejects or removes. It works on the local database;
@@ -104,7 +160,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 
 ## The database
 
-Migrations are numbered files in `migrations/`. **`0001_first.sql` freezes at the first deployment**: until then it is
+Migrations are numbered files in `migrations/`. 0002 is the team workouts'. **`0001_first.sql` freezes at the first deployment**: until then it is
 changed in place. **Never edit one that has run on the real database**; add the next number and add it to
 `migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
 index; browsing is also measured with 100,000 plans (42 rows read a page, at any depth).

@@ -3,7 +3,7 @@ use brawno_api::{Code, Me, Person, Profile, ProfileEdit};
 use serde::Deserialize;
 
 use crate::{
-    check,
+    check, coach,
     may::{may, About, Action, Who},
     reply::{self, Answer, Fail},
     session::{self, Caller},
@@ -170,6 +170,8 @@ pub async fn delete_me(call: &mut Call) -> Answer {
         sql!(&call.db, delete, caller.id)?,
     ];
     call.db.batch(batch).await?;
+    // The stores of everyone who was coached by or through this account.
+    coach::reconcile(&call.env, &call.db).await;
     reply::done()
 }
 
@@ -262,12 +264,15 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
                      ON CONFLICT (account_id, other_id) DO NOTHING";
         let unfollow = "DELETE FROM follows WHERE (account_id = ?1 AND other_id = ?2)
                         OR (account_id = ?2 AND other_id = ?1)";
-        let statements = vec![
+        let mut statements = vec![
             sql!(&call.db, block, me, id, call.order_number()?, handle, name)?,
             sql!(&call.db, unfollow, me, id)?,
         ];
+        statements.extend(coach::part(&call.db, &me, id)?);
         store::once(&call.db, &write, call.now, statements).await?;
     }
+    // Also when sent again: emptying the store may have failed the first time.
+    coach::reconcile(&call.env, &call.db).await;
     reply::done()
 }
 

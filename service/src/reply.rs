@@ -150,6 +150,7 @@ impl From<crate::may::No> for Fail {
             No::NotFound => Code::NotFound,
             No::Forbidden => Code::Forbidden,
             No::AdultsOnly => Code::AdultsOnly,
+            No::Full => Code::TooMany,
         })
     }
 }

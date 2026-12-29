@@ -47,6 +47,12 @@ const values = {
   expired_handles: [0],
   expired_spent_writes: [0],
   to_review: [],
+  coach_clients: [viewer, 0],
+  coach_invites: [viewer, 0],
+  coach_invited: [viewer, 0],
+  coach_kept_of: [viewer],
+  coach_kept_by: [viewer],
+  coach_expired: [0],
   reported: [],
 }
 
