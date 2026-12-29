@@ -74,7 +74,7 @@ is only for your own use. How releases are signed: [docs/releasing.md](docs/rele
 Report a problem or suggest something in [Issues](../../issues). Before you change code, read
 [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem privately: [SECURITY.md](SECURITY.md).
 
-`service/` holds an online service that is not live, and the app does not use it
+`service/` holds an online service for later releases. The first release is built without it and does not use it
 ([service/README.md](service/README.md)).
 
 ## Credits
