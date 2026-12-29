@@ -375,3 +375,56 @@ Future<void> clearDate({required String date}) =>
 /// `week_starts_ms` are local week starts, this week first.
 Future<int> weeksInARow({required Int64List weekStartsMs}) =>
     RustLib.instance.api.crateApiStoreWeeksInARow(weekStartsMs: weekStartsMs);
+
+Future<Outgoing> outboxAdd({required Outgoing change}) =>
+    RustLib.instance.api.crateApiStoreOutboxAdd(change: change);
+
+Future<List<Outgoing>> outbox({required String account}) =>
+    RustLib.instance.api.crateApiStoreOutbox(account: account);
+
+Future<void> outboxAttempt({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreOutboxAttempt(id: id);
+
+Future<void> outboxFail({required PlatformInt64 id, required String reason}) =>
+    RustLib.instance.api.crateApiStoreOutboxFail(id: id, reason: reason);
+
+Future<void> outboxRemove({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreOutboxRemove(id: id);
+
+Future<void> outboxClear() => RustLib.instance.api.crateApiStoreOutboxClear();
+
+Future<String?> published({
+  required String account,
+  required bool week,
+  required PlatformInt64 id,
+}) => RustLib.instance.api.crateApiStorePublished(
+  account: account,
+  week: week,
+  id: id,
+);
+
+Future<String> publishId({
+  required String account,
+  required bool week,
+  required PlatformInt64 id,
+}) => RustLib.instance.api.crateApiStorePublishId(
+  account: account,
+  week: week,
+  id: id,
+);
+
+Future<void> unpublished({required String planId}) =>
+    RustLib.instance.api.crateApiStoreUnpublished(planId: planId);
+
+Future<bool> counted({required String account, required String planId}) =>
+    RustLib.instance.api.crateApiStoreCounted(account: account, planId: planId);
+
+Future<void> setCounted({
+  required String account,
+  required String planId,
+  required bool counted,
+}) => RustLib.instance.api.crateApiStoreSetCounted(
+  account: account,
+  planId: planId,
+  counted: counted,
+);

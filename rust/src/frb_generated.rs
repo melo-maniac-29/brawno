@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1942743815;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1099102952;
 
 // Section: executor
 
@@ -358,6 +358,42 @@ fn wire__crate__api__store__complete_set_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::complete_set(api_set_id, api_now_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__counted_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "counted",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_plan_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::counted(api_account, api_plan_id)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -1369,6 +1405,324 @@ fn wire__crate__api__store__open_store_impl(
         },
     )
 }
+fn wire__crate__api__store__outbox_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox(api_account)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__outbox_add_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox_add",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_change = <fit_core::model::Outgoing>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox_add(api_change)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__outbox_attempt_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox_attempt",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox_attempt(api_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__outbox_clear_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox_clear",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox_clear()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__outbox_fail_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox_fail",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            let api_reason = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox_fail(api_id, api_reason)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__outbox_remove_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outbox_remove",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::outbox_remove(api_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__fit_core__model__outgoing_default_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outgoing_default",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(fit_core::model::Outgoing::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__store__publish_id_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "publish_id",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_week = <bool>::sse_decode(&mut deserializer);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::store::publish_id(api_account, api_week, api_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__published_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "published",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_week = <bool>::sse_decode(&mut deserializer);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::store::published(api_account, api_week, api_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__read_plan_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1834,6 +2188,44 @@ fn wire__crate__api__store__select_set_impl(
         },
     )
 }
+fn wire__crate__api__store__set_counted_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_counted",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_plan_id = <String>::sse_decode(&mut deserializer);
+            let api_counted = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::store::set_counted(api_account, api_plan_id, api_counted)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__set_date_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2217,6 +2609,41 @@ fn wire__crate__api__store__undo_set_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::undo_set(api_set_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__unpublished_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "unpublished",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_plan_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::unpublished(api_plan_id)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -2819,6 +3246,18 @@ const _: fn() = || {
         let _: bool = NextDay.this_week;
     }
     {
+        let Outgoing = None::<fit_core::model::Outgoing>.unwrap();
+        let _: i64 = Outgoing.id;
+        let _: String = Outgoing.write_id;
+        let _: String = Outgoing.account;
+        let _: String = Outgoing.method;
+        let _: String = Outgoing.path;
+        let _: String = Outgoing.body;
+        let _: String = Outgoing.label;
+        let _: i64 = Outgoing.attempts;
+        let _: Option<String> = Outgoing.failed;
+    }
+    {
         let Plan = None::<fit_core::model::Plan>.unwrap();
         let _: String = Plan.title;
         let _: String = Plan.about;
@@ -3360,6 +3799,18 @@ impl SseDecode for Vec<Option<u32>> {
     }
 }
 
+impl SseDecode for Vec<fit_core::model::Outgoing> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::Outgoing>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<fit_core::model::PlannedSet> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3693,6 +4144,32 @@ impl SseDecode for Option<fit_core::model::Workout> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for fit_core::model::Outgoing {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <i64>::sse_decode(deserializer);
+        let mut var_writeId = <String>::sse_decode(deserializer);
+        let mut var_account = <String>::sse_decode(deserializer);
+        let mut var_method = <String>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_body = <String>::sse_decode(deserializer);
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_attempts = <i64>::sse_decode(deserializer);
+        let mut var_failed = <Option<String>>::sse_decode(deserializer);
+        return fit_core::model::Outgoing {
+            id: var_id,
+            write_id: var_writeId,
+            account: var_account,
+            method: var_method,
+            path: var_path,
+            body: var_body,
+            label: var_label,
+            attempts: var_attempts,
+            failed: var_failed,
+        };
     }
 }
 
@@ -4058,71 +4535,83 @@ fn pde_ffi_dispatcher_primary_impl(
         7 => wire__crate__api__store__change_rest_impl(port, ptr, rust_vec_len, data_len),
         8 => wire__crate__api__store__clear_date_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__store__complete_set_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__store__create_exercise_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__store__delete_body_weight_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__store__delete_exercise_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__store__delete_routine_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__store__delete_week_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__store__delete_workout_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__store__discard_workout_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__store__duplicate_routine_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__store__edit_workout_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__store__exercise_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__store__exercise_history_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__store__exercise_progress_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__store__exercise_records_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__store__exercises_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__store__finish_check_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__store__finish_workout_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__store__first_settings_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__store__has_changes_from_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__store__init_app_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__store__keep_routine_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__fit_core__model__kind_is_timed_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__store__look_at_backup_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__store__low_group_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__store__most_done_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__store__move_exercise_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__store__move_routine_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__store__muscle_sets_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__store__open_store_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__store__read_plan_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__store__recent_exercise_ids_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__store__remove_exercise_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__store__remove_set_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__store__repeat_workout_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__store__replace_exercise_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__store__restore_backup_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__store__routines_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__store__save_plan_week_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__store__save_routine_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__store__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__store__save_week_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__store__select_set_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__store__set_date_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__store__set_values_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__store__settings_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__fit_core__model__settings_default_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__store__skip_rest_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__store__start_workout_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__store__counted_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__store__create_exercise_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__store__delete_body_weight_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__store__delete_exercise_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__store__delete_routine_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__store__delete_week_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__store__delete_workout_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__store__discard_workout_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__store__duplicate_routine_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__store__edit_workout_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__store__exercise_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__store__exercise_history_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__store__exercise_progress_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__store__exercise_records_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__store__exercises_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__store__finish_check_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__store__finish_workout_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__store__first_settings_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__store__has_changes_from_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__store__init_app_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__store__keep_routine_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__fit_core__model__kind_is_timed_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__store__look_at_backup_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__store__low_group_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__store__most_done_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__store__move_exercise_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__store__move_routine_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__store__muscle_sets_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__store__open_store_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__store__outbox_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__store__outbox_add_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__store__outbox_attempt_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__store__outbox_clear_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__store__outbox_fail_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__store__outbox_remove_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__fit_core__model__outgoing_default_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__store__publish_id_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__store__published_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__store__read_plan_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__store__recent_exercise_ids_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__store__remove_exercise_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__store__remove_set_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__store__repeat_workout_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__store__replace_exercise_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__store__restore_backup_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__store__routines_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__store__save_plan_week_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__store__save_routine_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__store__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__store__save_week_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__store__select_set_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__store__set_counted_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__store__set_date_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__store__set_values_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__store__settings_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__fit_core__model__settings_default_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__store__skip_rest_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__store__start_workout_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__store__unpublished_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4533,6 +5022,34 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::NextDay>>
     for fit_core::model::NextDay
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::NextDay> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Outgoing> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.write_id.into_into_dart().into_dart(),
+            self.0.account.into_into_dart().into_dart(),
+            self.0.method.into_into_dart().into_dart(),
+            self.0.path.into_into_dart().into_dart(),
+            self.0.body.into_into_dart().into_dart(),
+            self.0.label.into_into_dart().into_dart(),
+            self.0.attempts.into_into_dart().into_dart(),
+            self.0.failed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::Outgoing>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Outgoing>>
+    for fit_core::model::Outgoing
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::Outgoing> {
         self.into()
     }
 }
@@ -5295,6 +5812,16 @@ impl SseEncode for Vec<Option<u32>> {
     }
 }
 
+impl SseEncode for Vec<fit_core::model::Outgoing> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::Outgoing>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<fit_core::model::PlannedSet> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5565,6 +6092,21 @@ impl SseEncode for Option<fit_core::model::Workout> {
         if let Some(value) = self {
             <fit_core::model::Workout>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for fit_core::model::Outgoing {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.write_id, serializer);
+        <String>::sse_encode(self.account, serializer);
+        <String>::sse_encode(self.method, serializer);
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.body, serializer);
+        <String>::sse_encode(self.label, serializer);
+        <i64>::sse_encode(self.attempts, serializer);
+        <Option<String>>::sse_encode(self.failed, serializer);
     }
 }
 
