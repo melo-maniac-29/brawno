@@ -14,9 +14,6 @@ use crate::{
 };
 
 const KEYS: &str = "https://www.googleapis.com/oauth2/v3/certs";
-/// A key id we do not have makes us ask again, but not more often than this.
-const ASK_AGAIN_MS: i64 = 60_000;
-
 #[derive(Clone, Serialize, Deserialize)]
 struct Jwk {
     kid: String,
@@ -38,9 +35,9 @@ thread_local! {
 
 async fn key(kid: &str, now: i64) -> Answer<Option<Jwk>> {
     let kept = KEPT.with_borrow(|kept| {
-        let kept = kept.as_ref().filter(|k| now < k.until)?;
+        let kept = kept.as_ref()?;
         let found = kept.keys.iter().find(|k| k.kid == kid).cloned();
-        (found.is_some() || now < kept.fetched + ASK_AGAIN_MS).then_some(found)
+        check::kept_keys_answer(found.is_some(), kept.fetched, kept.until, now).then_some(found)
     });
     if let Some(found) = kept {
         return Ok(found);

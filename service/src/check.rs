@@ -203,6 +203,12 @@ pub fn max_age(cache_control: &str) -> i64 {
     said.unwrap_or(0).clamp(300, 86_400)
 }
 
+/// Whether the keys we already have settle a question about one, in milliseconds. They do not once
+/// they have run out, and a key id they lack makes us ask again, but not more than once a minute.
+pub fn kept_keys_answer(found: bool, fetched: i64, until: i64, now: i64) -> bool {
+    now < until && (found || now < fetched + 60_000)
+}
+
 /// Base64 as used in web tokens.
 pub fn base64url(text: &str) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(text.len() * 3 / 4);
@@ -396,5 +402,14 @@ mod tests {
         assert_eq!(max_age("max-age=1"), 300);
         assert_eq!(max_age("max-age=999999999"), 86400);
         assert_eq!(max_age(""), 300);
+    }
+
+    #[test]
+    fn kept_keys_run_out_and_unknown_ids_wait_a_minute() {
+        let answers = |found, now| kept_keys_answer(found, 1_000_000, 4_600_000, now);
+        assert!(answers(true, 4_599_999));
+        assert!(!answers(true, 4_600_000));
+        assert!(answers(false, 1_059_999));
+        assert!(!answers(false, 1_060_000));
     }
 }
