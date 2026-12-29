@@ -69,10 +69,18 @@ class TeamStrip extends StatelessWidget {
         ),
       );
     } else {
-      who = SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 8),
-        child: Row(children: [for (final member in others) _Person(session, member)]),
+      // The end fades, so that someone cut off reads as more to scroll to.
+      who = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (box) => LinearGradient(
+          colors: const [Colors.white, Colors.white, Colors.transparent],
+          stops: [0, 1 - 24 / box.width, 1],
+        ).createShader(box),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(left: 8, right: 16),
+          child: Row(children: [for (final member in others) _Person(session, member)]),
+        ),
       );
     }
     final heard = session.heard;

@@ -214,7 +214,7 @@ class _TeamPageState extends State<TeamPage> {
         return ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            const Say('Each on your own phone, seeing each other’s sets.'),
+            const Say('See each other’s sets.'),
             for (final invite in _invites) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),

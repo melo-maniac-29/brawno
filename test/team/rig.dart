@@ -69,13 +69,21 @@ class Rig {
           {
             'id': bench,
             'sets': [
-              {'count': 3, 'reps': [8, 8], 'rest': 90},
+              {
+                'count': 3,
+                'reps': [8, 8],
+                'rest': 90,
+              },
             ],
           },
           {
             'id': pulldown,
             'sets': [
-              {'count': 1, 'reps': [12, 12], 'rest': 90},
+              {
+                'count': 1,
+                'reps': [12, 12],
+                'rest': 90,
+              },
             ],
           },
         ],

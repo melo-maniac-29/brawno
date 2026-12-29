@@ -47,7 +47,7 @@ class _InvitePageState extends State<InvitePage> {
               const Say('Only the one who started it can invite.')
             else ...[
               if (code != null) ...[
-                const Say('They type this code under Train together.'),
+                const Say('Read them this code.'),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: FittedBox(

@@ -361,8 +361,7 @@ class _TodayPageState extends State<TodayPage> {
     Widget padded(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: child);
     final empty = _startEmpty(context);
     final top = [
-      if (running != null) ..._running(context, running),
-      const TeamEntry(),
+      if (running != null) ...[..._running(context, running), const TeamEntry()],
       ..._coming(data),
       if (routines.isEmpty) ...[
         if (running == null)
@@ -383,6 +382,7 @@ class _TodayPageState extends State<TodayPage> {
     ];
     final bottom = [
       if (routines.isNotEmpty) ...[padded(SlantButton('Pick a ready week', _pickAWeek)), if (running == null) empty],
+      if (running == null) const TeamEntry(),
       const SizedBox(height: 24),
     ];
     return Column(
