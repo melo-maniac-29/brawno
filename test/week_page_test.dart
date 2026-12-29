@@ -64,6 +64,11 @@ void main() {
     await tester.hit(find.text('Wed'));
     await tester.hit(find.text('Put a workout here'));
     await tester.until(find.text('One-day workouts'));
+    expect(
+      find.textContaining(RegExp(r'^Chest\. 1 exercise, about \d+ min$')),
+      findsOneWidget,
+      reason: 'a routine of one\'s own says what it trains, as names repeat',
+    );
     await tester.scrollUntilVisible(
       find.text('Gym once a week, 45 min'),
       200,
@@ -71,7 +76,7 @@ void main() {
     );
     await tester.hit(find.text('Gym once a week, 45 min'));
     final added = (await tester.core(store.routines)).last;
-    expect(added.name, 'Full body');
+    expect(added.name, 'Full body at the gym');
     expect((await tester.activeWeek()).days[2], added.id);
   });
 
@@ -124,6 +129,7 @@ void main() {
     await tester.hit(find.text('Use this week'));
     expect(find.text('Replace your week?'), findsOneWidget);
     expect(find.text('Push'), findsNWidgets(2), reason: 'the old week, Monday and Friday');
+    expect(find.text('Mine'), findsOneWidget, reason: 'whose days are on the left');
     await tester.hit(find.text('Not now'));
     expect((await tester.activeWeek()).name, 'Mine');
     await tester.hit(find.text('Use this week'));

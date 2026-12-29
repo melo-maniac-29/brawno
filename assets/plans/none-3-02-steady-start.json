@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "Gentle start, 3 days",
- "about": "For older people, or if you are unsure or out of shape. Gentle strength and balance with a chair, a wall and a kitchen counter. For the first 2 weeks, do 1 set. Stop each set while you could still do 3 more. Hard to get down to the floor? Skip those moves. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
+ "about": "For older people, or if you are unsure or out of shape. Gentle strength and balance with a chair, a wall and a kitchen counter. For the first 2 weeks, do 1 set. Stop each set while you could still do 3 more. Hard to get down to the floor? Skip those moves. Your back, arms, shoulders and the back of your legs get less work here. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
  "author": "Brawno",
  "place": "none",
  "days": 3,
@@ -108,7 +108,7 @@
     },
     {
      "id": "single-leg-balance",
-     "notes": "Each leg. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Hold on to a table or kitchen counter. Let go only when you feel steady.",
      "sets": [
       {
        "count": 3,
@@ -119,7 +119,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Along the counter. Hold something.",
+     "notes": "Walk along the counter and hold on to it.",
      "sets": [
       {
        "count": 2,
@@ -212,8 +212,8 @@
      ]
     },
     {
-     "id": "hip-hinge-drill",
-     "notes": "Push the hips back, keep the back flat.",
+     "id": "bodyweight-deadlift",
+     "notes": "Stand near the counter. Push the hips back, keep the back flat.",
      "sets": [
       {
        "count": 2,
@@ -269,7 +269,7 @@
     },
     {
      "id": "single-leg-balance",
-     "notes": "Each leg. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Hold on to a table or kitchen counter. Let go only when you feel steady.",
      "sets": [
       {
        "count": 3,
@@ -292,7 +292,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee. Or sit on a chair.",
      "sets": [
       {
        "seconds": 30,
@@ -427,7 +427,7 @@
     },
     {
      "id": "single-leg-balance-reach",
-     "notes": "Each leg. Small reaches. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Small reaches. Hold on to a table or kitchen counter.",
      "sets": [
       {
        "count": 2,
@@ -441,7 +441,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Along the counter. Hold something.",
+     "notes": "Walk along the counter and hold on to it.",
      "sets": [
       {
        "count": 2,

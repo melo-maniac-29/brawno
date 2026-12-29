@@ -358,7 +358,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,
@@ -612,6 +612,7 @@
     {
      "id": "bodyweight-alternating-lateral-lunge",
      "part": "warm-up",
+     "notes": "Each leg.",
      "sets": [
       {
        "reps": [
@@ -625,7 +626,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold something if you wobble.",
      "sets": [
       {
        "reps": [
@@ -741,7 +742,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,

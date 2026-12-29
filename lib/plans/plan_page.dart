@@ -77,6 +77,7 @@ class _PlanPageState extends State<PlanPage> {
     if (yours) return showNote(messenger, 'This is already your week.');
     await takeWeek(
       context,
+      name: _plan.title,
       next: [for (final i in _plan.week) i == null ? null : _plan.routines[i].name],
       use: () => store.usePlanWeek(
         name: _plan.title,
