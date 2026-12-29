@@ -31,7 +31,7 @@ void main() {
 
   testWidgets('opens on today with its workout, and Start starts it', (tester) async {
     final semantics = tester.ensureSemantics();
-    final ids = await tester.usualWeek();
+    await tester.usualWeek();
     await tester.load(_page);
     expect(find.text('Thursday'), findsOneWidget);
     expect(find.text('Edit week'), findsOneWidget);
@@ -44,20 +44,20 @@ void main() {
     }
     await tester.hit(find.text('Start Legs'));
     expect(find.byType(LivePage), findsOneWidget);
-    expect(await tester.core(store.activeRoutine), ids.legs);
+    expect((await tester.core(store.activeWorkout))!.name, 'Legs');
     semantics.dispose();
   });
 
   testWidgets('a tap on a day shows it, and starting it asks nothing', (tester) async {
     final semantics = tester.ensureSemantics();
-    final ids = await tester.usualWeek();
+    await tester.usualWeek();
     await tester.load(_page);
     await tester.hit(_day('Friday, Push'));
     expect(find.text('Friday'), findsOneWidget);
     expect(find.text('Something else on Friday'), findsOneWidget);
     await tester.hit(find.text('Start Push'));
     expect(find.byType(LivePage), findsOneWidget);
-    expect(await tester.core(store.activeRoutine), ids.push);
+    expect((await tester.core(store.activeWorkout))!.name, 'Push');
     semantics.dispose();
   });
 
@@ -116,7 +116,7 @@ void main() {
     // Monday's is the oldest.
     expect(find.text('Push on Monday was missed.'), findsOneWidget);
     await tester.hit(find.text('Do it today'));
-    expect(await tester.core(store.activeRoutine), ids.push);
+    expect((await tester.core(store.activeWorkout))!.name, 'Push');
 
     await tester.core(store.discardWorkout);
     await tester.done(ids.push, 3);

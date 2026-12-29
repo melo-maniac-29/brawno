@@ -326,22 +326,3 @@ pub fn clear_date(date: String) -> Result<()> {
 pub fn weeks_in_a_row(week_starts_ms: Vec<i64>) -> Result<u32> {
     with(|s| s.weeks_in_a_row(week_starts_ms))
 }
-
-pub fn next_routine() -> Result<Option<i64>> {
-    with(|s| s.next_routine())
-}
-
-/// The routine the running workout came from, if any.
-pub fn active_routine() -> Result<Option<i64>> {
-    with(|s| s.active_routine())
-}
-
-/// Refuses a routine that could not be saved, without saving it.
-pub fn check_routine(routine: Routine) -> Result<()> {
-    with(|s| s.check_routine(&routine))
-}
-
-/// Adds the routines of a plan after the ones already there: all of them or none.
-pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
-    with(|s| s.save_plan(routines))
-}

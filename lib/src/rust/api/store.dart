@@ -335,18 +335,3 @@ Future<void> clearDate({required String date}) =>
 /// `week_starts_ms` are local week starts, this week first.
 Future<int> weeksInARow({required Int64List weekStartsMs}) =>
     RustLib.instance.api.crateApiStoreWeeksInARow(weekStartsMs: weekStartsMs);
-
-Future<PlatformInt64?> nextRoutine() =>
-    RustLib.instance.api.crateApiStoreNextRoutine();
-
-/// The routine the running workout came from, if any.
-Future<PlatformInt64?> activeRoutine() =>
-    RustLib.instance.api.crateApiStoreActiveRoutine();
-
-/// Refuses a routine that could not be saved, without saving it.
-Future<void> checkRoutine({required Routine routine}) =>
-    RustLib.instance.api.crateApiStoreCheckRoutine(routine: routine);
-
-/// Adds the routines of a plan after the ones already there: all of them or none.
-Future<Int64List> savePlan({required List<Routine> routines}) =>
-    RustLib.instance.api.crateApiStoreSavePlan(routines: routines);

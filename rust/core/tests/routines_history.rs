@@ -28,39 +28,6 @@ fn get(s: &Store, id: i64) -> Routine {
 }
 
 #[test]
-fn next_routine_follows_the_last_one_and_wraps() {
-    let mut s = store();
-    assert_eq!(s.next_routine().unwrap(), None);
-    let a = upper(&mut s);
-    let b = s
-        .save_routine(routine("Legs", vec![item("squat", vec![plan(kg(60, 5))])]))
-        .unwrap();
-    assert_eq!(s.next_routine().unwrap(), Some(a));
-    s.start_workout(Some(a), 1).unwrap();
-    finish_all(&mut s, 10);
-    assert_eq!(s.next_routine().unwrap(), Some(b));
-    s.start_workout(Some(b), 20).unwrap();
-    finish_all(&mut s, 30);
-    assert_eq!(s.next_routine().unwrap(), Some(a));
-    s.delete_routine(b).unwrap();
-    assert_eq!(s.next_routine().unwrap(), Some(a));
-}
-
-#[test]
-fn a_deleted_last_routine_means_the_first_one() {
-    let mut s = store();
-    let a = upper(&mut s);
-    let b = s.duplicate_routine(a).unwrap();
-    let c = s.duplicate_routine(a).unwrap();
-    s.start_workout(Some(b), 1).unwrap();
-    finish_all(&mut s, 10);
-    s.start_workout(Some(c), 20).unwrap();
-    finish_all(&mut s, 30);
-    s.delete_routine(c).unwrap();
-    assert_eq!(s.next_routine().unwrap(), Some(a));
-}
-
-#[test]
 fn routine_names_and_order() {
     let mut s = store();
     assert!(s.save_routine(routine(" ", vec![])).is_err());

@@ -130,15 +130,6 @@ impl Store {
         Ok(id)
     }
 
-    /// Adds the routines of a plan after the ones already there: all of them or none.
-    pub fn save_plan(&mut self, routines: Vec<Routine>) -> Result<Vec<i64>> {
-        let tx = self.db.transaction()?;
-        let ids = add(&tx, routines)?;
-        settings::set_welcomed(&tx)?;
-        tx.commit()?;
-        Ok(ids)
-    }
-
     /// Writes a plan file. Weights stay out of it. The ids and days of `plan` do not have to be
     /// saved anywhere; empty routines are refused, like anything the file could not hold.
     pub fn write_plan(&self, plan: Plan) -> Result<String> {

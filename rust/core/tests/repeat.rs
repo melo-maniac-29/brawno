@@ -73,24 +73,17 @@ fn values_are_those_of_last_time_and_gaps_come_from_the_workout_repeated() {
 }
 
 #[test]
-fn counts_as_the_routine_it_came_from_and_never_rewrites_it() {
+fn never_rewrites_the_routine_it_came_from() {
     let mut s = store();
     let a = upper(&mut s);
-    let b = upper(&mut s);
     s.start_workout(Some(a), 1).unwrap();
     let old = finish_all(&mut s, 100);
-    s.start_workout(Some(b), 200).unwrap();
-    finish_all(&mut s, 300);
-    assert_eq!(s.next_routine().unwrap(), Some(a));
 
     s.repeat_workout(old, 400).unwrap();
-    assert_eq!(s.active_routine().unwrap(), Some(a));
     let w = s.active_workout().unwrap().unwrap();
     s.add_set(w.exercises[0].id).unwrap();
     assert!(!s.finish_check().unwrap().routine_changed);
     finish_all(&mut s, 500);
-    assert_eq!(s.next_routine().unwrap(), Some(b));
-    assert_eq!(s.active_routine().unwrap(), None);
 }
 
 #[test]

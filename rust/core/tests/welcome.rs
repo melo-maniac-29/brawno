@@ -8,14 +8,14 @@ fn welcomed(s: &Store) -> bool {
 }
 
 #[test]
-fn saving_a_routine_or_a_plan_or_starting_a_workout_ends_the_welcome() {
+fn saving_or_keeping_a_routine_or_starting_a_workout_ends_the_welcome() {
     let mut s = store();
     assert!(!welcomed(&s));
     upper(&mut s);
     assert!(welcomed(&s));
 
     let mut s = store();
-    s.save_plan(vec![routine("A", vec![])]).unwrap();
+    s.keep_routine(routine("A", vec![])).unwrap();
     assert!(welcomed(&s));
 
     let mut s = store();
@@ -27,9 +27,7 @@ fn saving_a_routine_or_a_plan_or_starting_a_workout_ends_the_welcome() {
 fn a_refused_save_leaves_the_welcome() {
     let mut s = store();
     assert!(s.save_routine(routine(" ", vec![])).is_err());
-    assert!(s
-        .save_plan(vec![routine("A", vec![]), routine(" ", vec![])])
-        .is_err());
+    assert!(s.keep_routine(routine(" ", vec![])).is_err());
     assert!(s.start_workout(Some(7), 1).is_err());
     assert!(!welcomed(&s));
 }
@@ -61,17 +59,4 @@ fn the_first_units_are_set_once_and_never_change_a_choice() {
     .unwrap();
     let later = s.first_settings(true, true).unwrap();
     assert!(!later.pounds && later.miles && !later.welcomed);
-}
-
-#[test]
-fn a_routine_can_be_checked_without_saving_it() {
-    let s = store();
-    s.check_routine(&routine("A", vec![item("press", vec![])]))
-        .unwrap();
-    let error = s.check_routine(&routine(" ", vec![])).unwrap_err();
-    assert_eq!(error.to_string(), "Give the routine a name");
-    assert!(s
-        .check_routine(&routine("A", vec![item("nope", vec![])]))
-        .is_err());
-    assert!(s.routines().unwrap().is_empty());
 }
