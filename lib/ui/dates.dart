@@ -2,6 +2,11 @@
 library;
 
 import 'package:fit_app/ui/format.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The first day of every week: in the calendar, in date pickers and in what is counted by week.
+const weekStartsOn = DateTime.monday;
 
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', //
@@ -17,11 +22,39 @@ DateTime dayOf(int ms) {
 
 int daysIn(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
 
-/// Empty cells before the 1st in a grid whose weeks start on Monday.
-int leadingBlanks(DateTime month) => DateTime(month.year, month.month).weekday - DateTime.monday;
+/// The headings of a calendar, in the order of its columns.
+final weekdayLetters = [for (var i = 0; i < 7; i++) _weekdays[(weekStartsOn - 1 + i) % 7][0]];
 
-/// The Monday of the week [day] is in. Built from the date, so a clock change does not shift it.
-DateTime weekStart(DateTime day) => DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
+int _column(DateTime day) => (day.weekday - weekStartsOn) % 7;
+
+/// Empty cells before the 1st in a calendar.
+int leadingBlanks(DateTime month) => _column(DateTime(month.year, month.month));
+
+/// The first day of the week [day] is in. Built from the date, so a clock change does not shift it.
+DateTime weekStart(DateTime day) => DateTime(day.year, day.month, day.day - _column(day));
+
+/// Tells Flutter's date pickers the same first day.
+class _Localizations extends DefaultMaterialLocalizations {
+  const _Localizations();
+
+  @override
+  int get firstDayOfWeekIndex => weekStartsOn % 7;
+}
+
+class _Delegate extends LocalizationsDelegate<MaterialLocalizations> {
+  const _Delegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) => SynchronousFuture(const _Localizations());
+
+  @override
+  bool shouldReload(_Delegate old) => false;
+}
+
+const LocalizationsDelegate<MaterialLocalizations> weekStartLocalizations = _Delegate();
 
 /// "December", or "December 2025" when that is not this year.
 String monthName(DateTime month, DateTime now) =>

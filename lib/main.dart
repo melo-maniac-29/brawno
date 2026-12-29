@@ -3,6 +3,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -31,6 +32,7 @@ class FitApp extends StatelessWidget {
     valueListenable: themeMode,
     builder: (context, mode, _) => MaterialApp(
       title: 'Brawno',
+      localizationsDelegates: const [weekStartLocalizations],
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: mode,

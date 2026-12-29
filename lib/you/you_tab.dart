@@ -146,7 +146,7 @@ class _YouTabState extends State<YouTab> {
   }
 }
 
-/// The month as a grid, weeks starting on Monday.
+/// The month as a grid.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.month, required this.now, required this.workouts});
   final DateTime month, now;
@@ -179,7 +179,7 @@ class _Calendar extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: row([
-              for (final letter in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final letter in weekdayLetters)
                 Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
