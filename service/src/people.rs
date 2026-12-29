@@ -38,6 +38,7 @@ impl Account {
             name: self.name,
             line: self.line,
             town: self.town,
+            follows: false,
         })
     }
 }
@@ -174,7 +175,11 @@ pub async fn delete_me(call: &mut Call) -> Answer {
 
 pub async fn profile(call: &mut Call, handle: &str) -> Answer {
     let caller = session::caller(call).await?;
-    let found = seen_by(call, &caller, handle).await?;
+    let mut found = seen_by(call, &caller, handle).await?;
+    if let Some(caller) = &caller {
+        let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
+        found.follows = store::number(sql!(&call.db, query, caller.id, found.id)?).await? != 0;
+    }
     reply::json(&found)
 }
 

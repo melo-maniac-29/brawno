@@ -73,6 +73,9 @@ pub struct Profile {
     pub line: String,
     pub town: String,
     pub links: Vec<Link>,
+    /// Whether the signed-in account asking follows this one. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follows: bool,
 }
 
 /// Your own account.
@@ -127,6 +130,9 @@ pub struct PlanSummary {
     pub updated_at: i64,
     pub status: Status,
     pub author: Person,
+    /// For lists: `{"week": [0, null, …], "routines": [[[exercise id, seconds of work, of rest]]],
+    /// "own": {own exercise id: muscle}}`.
+    pub card: Box<RawValue>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

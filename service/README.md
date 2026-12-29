@@ -55,6 +55,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `PUT`, `DELETE /v1/blocks/{account}` | Block, unblock | yes |
 | `GET /v1/plans?place=&days=&q=` | Browse (most trained with first) or search (newest first) | no |
 | `GET /v1/plans/{plan}` | One plan with its file | no |
+| `GET /p/{plan}` | The page behind a shared link; it opens `brawno://plan/{plan}` in the app | no |
 | `PUT /v1/plans/{plan}` | Publish or change; the body is the plan file, the id is made by the phone | yes |
 | `DELETE /v1/plans/{plan}` | Take down | yes |
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |

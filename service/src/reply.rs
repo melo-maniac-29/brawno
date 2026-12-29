@@ -130,6 +130,14 @@ pub fn text(json: String) -> Answer {
     Ok(response)
 }
 
+pub fn page(status: u16, html: String) -> Answer {
+    let response = Response::from_html(html)?.with_status(status);
+    response
+        .headers()
+        .set("Content-Security-Policy", crate::page::POLICY)?;
+    Ok(response)
+}
+
 pub fn done() -> Answer {
     Ok(Response::empty()?.with_status(204))
 }

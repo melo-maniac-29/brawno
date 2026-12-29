@@ -200,6 +200,8 @@ CREATE TABLE plans (
   place TEXT NOT NULL,
   days INTEGER NOT NULL,
   file TEXT NOT NULL,
+  -- What a list shows: the days and each exercise's seconds, so that lists need not read the file.
+  card TEXT NOT NULL DEFAULT '{"week":[],"routines":[]}',
   uses INTEGER NOT NULL DEFAULT 0,
   version INTEGER NOT NULL DEFAULT 1,
   -- The version a person has looked at and let stand. Reports about it, or before it, hide nothing.

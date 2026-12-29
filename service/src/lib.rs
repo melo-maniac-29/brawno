@@ -2,10 +2,12 @@
 //!
 //! Who may do what is decided in [`may`]. What the phone sends is checked in [`check`].
 
+mod card;
 mod catalog;
 pub mod check;
 mod google;
 pub mod may;
+mod page;
 mod people;
 mod plans;
 mod reply;
@@ -78,6 +80,7 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Delete, ["v1", "follows", id]) => to!("DELETE follow", people::unfollow(&mut call, id)),
         (Put, ["v1", "blocks", id]) => to!("PUT block", people::block(&mut call, id)),
         (Delete, ["v1", "blocks", id]) => to!("DELETE block", people::unblock(&mut call, id)),
+        (Get, ["p", id]) => to!("GET shared", plans::shared(&mut call, id)),
         (Get, ["v1", "plans"]) => to!("GET plans", plans::browse(&mut call)),
         (Get, ["v1", "plans", id]) => to!("GET plan", plans::get(&mut call, id)),
         (Put, ["v1", "plans", id]) => to!("PUT plan", plans::publish(&mut call, id)),
