@@ -58,7 +58,7 @@ test('handles that could pass for the app or its staff are refused', async () =>
   const person = await account()
   const refused = ['brawno_app', 'the_brawno', 'br4wno', 'b_r_a_w_n_o', 'admin', 'admin_sam', 'adm1n', '4dm_in', 'moderator7', 'm0d3r4t0r', 'official', 'off1c1al_x', 'offlclal', 'support', 'supp0rt_desk', '5upport']
   for (const handle of refused) assert.equal((await edit(person, { name: 'A', handle })).code, 'bad_request', handle)
-  for (const handle of [`badminton_${hex(3)}`, `unofficial_${hex(3)}`, `brawn_${hex(3)}`]) assert.equal((await edit(person, { name: 'A', handle })).status, 200, handle)
+  for (const handle of [`badminton_${hex(3)}`, `unofficial_${hex(3)}`, `brawny_${hex(3)}`]) assert.equal((await edit(person, { name: 'A', handle })).status, 200, handle)
 })
 
 test('a freed handle is held 90 days, for the one who had it', async () => {

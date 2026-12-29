@@ -142,7 +142,14 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     return person
   }
 
-  return { mf, db, call, ok, account, signIn, daily, logs, fetched, persist }
+  /** An account a week old, whose reports count towards hiding a plan. */
+  async function old(options) {
+    const person = await account(options)
+    await db.prepare('UPDATE accounts SET created_at = ? WHERE id = ?').bind(Date.now() - 8 * 86400_000, person.id).run()
+    return person
+  }
+
+  return { mf, db, call, ok, account, old, signIn, daily, logs, fetched, persist }
 }
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex')

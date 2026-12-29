@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { hex, planFile, publish, root, start } from './harness.mjs'
 
 const server = await start()
-const { call, ok, account, db } = server
+const { call, ok, account, old, db } = server
 const review = (...args) =>
   execFileSync(path.join(root, 'review'), ['--persist-to', server.persist, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 const author = () => account({ name: 'Author', handle: `h${hex(6)}` })
@@ -39,7 +39,7 @@ test('reports are listed, dismissed or acted on', async () => {
   const person = await author()
   const id = await publish(server, person, { title: 'Disliked' })
   for (let i = 0; i < 3; i++) {
-    await ok('POST', '/v1/reports', { token: (await account()).token, body: { about: 'plan', id, reason: 'spam' } })
+    await ok('POST', '/v1/reports', { token: (await old()).token, body: { about: 'plan', id, reason: 'spam' } })
   }
   assert.match(review('list'), /Disliked/)
   review('approve', id, '1')
@@ -69,10 +69,12 @@ test('reports are listed, dismissed or acted on', async () => {
   assert.deepEqual([back.status, back.code], [403, 'barred'])
 })
 
-test('the same accounts cannot hide an approved plan again, unless it changes', async () => {
+test('an approved version stays up, also against reporters who delete and come back', async () => {
   const person = await author()
   const id = await publish(server, person, { title: 'Looked at' })
-  const reporters = [await account(), await account(), await account()]
+  const subs = [hex(8), hex(8), hex(8)]
+  let reporters = []
+  for (const sub of subs) reporters.push(await old({ sub }))
   const report = async () => {
     for (const who of reporters) await ok('POST', '/v1/reports', { token: who.token, body: { about: 'plan', id, reason: 'spam' } })
     return (await call('GET', `/v1/plans/${id}`)).status
@@ -81,8 +83,28 @@ test('the same accounts cannot hide an approved plan again, unless it changes', 
   review('approve', id, '1')
   assert.equal(await report(), 200)
   assert.doesNotMatch(review('list'), /Looked at/)
+  for (const who of reporters) await ok('DELETE', '/v1/me', { token: who.token })
+  reporters = []
+  for (const sub of subs) reporters.push(await old({ sub }))
+  assert.equal(await report(), 200)
+  // The maintainer still hears of it.
+  assert.match(review('list'), /Looked at/)
+  // A later version is judged anew.
   await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Something else now' }) })
+  assert.equal((await call('GET', `/v1/plans/${id}`)).status, 200, 'reports about the version before do not count')
+  for (const who of reporters) await ok('DELETE', '/v1/me', { token: who.token })
+  reporters = [await old(), await old(), await old()]
   assert.equal(await report(), 404)
+})
+
+test('dismissing the reports is a judgement too', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Dismissed' })
+  const report = async () => ok('POST', '/v1/reports', { token: (await old()).token, body: { about: 'plan', id, reason: 'spam' } })
+  await report()
+  review('dismiss', id)
+  for (let i = 0; i < 3; i++) await report()
+  assert.equal((await call('GET', `/v1/plans/${id}`)).status, 200)
 })
 
 test('only an id and a number ever reach the database', () => {

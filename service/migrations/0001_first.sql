@@ -133,6 +133,8 @@ CREATE TABLE plans (
   file TEXT NOT NULL,
   uses INTEGER NOT NULL DEFAULT 0,
   version INTEGER NOT NULL DEFAULT 1,
+  -- The version a person has looked at and let stand. Reports about it, or before it, hide nothing.
+  judged INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 ) STRICT;
@@ -143,6 +145,12 @@ CREATE INDEX plans_browse_place ON plans (place, uses, n) WHERE status = 'listed
 CREATE INDEX plans_browse_days ON plans (days, uses, n) WHERE status = 'listed';
 CREATE INDEX plans_browse_place_days ON plans (place, days, uses, n) WHERE status = 'listed';
 CREATE INDEX plans_to_review ON plans (n) WHERE status IN ('waiting', 'hidden');
+
+-- A hash of every id a plan has had, so that the id of one that is gone cannot be taken over by
+-- another account: phones that had the plan would take the new one for it. Never removed.
+CREATE TABLE used_plan_ids (
+  hash TEXT PRIMARY KEY
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE plan_uses (
   plan_id TEXT NOT NULL REFERENCES plans (id) ON DELETE CASCADE,
@@ -164,6 +172,8 @@ CREATE TABLE reports (
   account_id TEXT REFERENCES accounts (id) ON DELETE CASCADE,
   reason TEXT NOT NULL,
   note TEXT NOT NULL,
+  -- The plan's version that was reported; 0 for a profile.
+  version INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   -- A person has looked. The report stays, so that the same account cannot report the same again.
   closed INTEGER NOT NULL DEFAULT 0,

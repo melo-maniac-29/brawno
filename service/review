@@ -66,7 +66,7 @@ switch (command) {
     changed(
       run(`UPDATE accounts SET trusted = 1 WHERE id = ${owner} AND ${seen};
         UPDATE reports SET closed = 1 WHERE plan_id = '${id}' AND ${seen};
-        UPDATE plans SET status = 'listed', updated_at = ${now} WHERE id = '${id}' AND version = ${version} RETURNING id`),
+        UPDATE plans SET status = 'listed', judged = version, updated_at = ${now} WHERE id = '${id}' AND version = ${version} RETURNING id`),
     )
     break
   }
@@ -78,7 +78,10 @@ switch (command) {
     )
     break
   case 'dismiss':
-    changed(run(`UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}') RETURNING n`))
+    changed(
+      run(`UPDATE plans SET judged = version WHERE id = '${id}';
+        UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}') RETURNING n`),
+    )
     break
   case 'clear-profile':
     changed(

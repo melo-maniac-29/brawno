@@ -19,6 +19,8 @@ const MOST: i64 = 50;
 const MOST_WAITING: i64 = 3;
 /// Reports from this many accounts take a plan out until a person has looked.
 const HIDE_AFTER: i64 = 3;
+/// A younger account's report reaches the maintainer and hides nothing: new accounts cost little.
+const COUNTS_AFTER_MS: i64 = 7 * 86_400_000;
 const MOST_REPORTS_A_DAY: i64 = 20;
 
 #[derive(Deserialize)]
@@ -83,12 +85,12 @@ async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &str)
     Ok(plan)
 }
 
-/// What the author is told after publishing: the plan as it is now.
-async fn current(call: &Call, id: &str) -> Answer {
+/// What the author is told after publishing: their plan as it is now.
+async fn current(call: &Call, id: &str, owner: &str) -> Answer {
     match find(call, id).await? {
-        Some(plan) => reply::json(&plan.summary()),
+        Some(plan) if plan.owner_id == owner => reply::json(&plan.summary()),
         // Taken down since: sending the publishing again does not bring it back.
-        None => reply::done(),
+        _ => Err(Fail::new(Code::NotFound)),
     }
 }
 
@@ -106,30 +108,39 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
     let owner = caller.id.clone();
     let caller = Some(caller);
     let existing = find(call, id).await?;
+    let hash = web::sha256(id.as_bytes()).await?;
     if call.seen(&write).await? {
-        return current(call, id).await;
+        return current(call, id, &owner).await;
     }
 
     match &existing {
         Some(plan) => {
             allowed(call, &caller, Action::Change, &plan.id).await?;
         }
-        None => may(
-            people::who(&caller).as_ref(),
-            Action::Publish,
-            Thing::NewPlan,
-        )?,
+        None => {
+            let used = "SELECT count(*) AS n FROM used_plan_ids WHERE hash = ?1";
+            if store::number(sql!(&call.db, used, hash)?).await? != 0 {
+                return Err(Fail::new(Code::NotFound));
+            }
+            may(
+                people::who(&caller).as_ref(),
+                Action::Publish,
+                Thing::NewPlan,
+            )?
+        }
     }
     let query = "SELECT name <> '' AS n FROM accounts WHERE id = ?1";
     if store::number(sql!(&call.db, query, owner)?).await? == 0 {
         return Err(Fail::new(Code::NameNeeded));
     }
     let text = std::str::from_utf8(&body).map_err(|_| Fail::new(Code::BadPlan))?;
-    let plan = fit_plan::read_strictly(text, catalog::is_timed).map_err(|e| {
+    let mut plan = fit_plan::read_strictly(text, catalog::is_timed).map_err(|e| {
         // The message can repeat names from the file, so it is kept short.
         let said: String = format!("{e:#}").chars().take(300).collect();
         Fail::saying(Code::BadPlan, said)
     })?;
+    // The profile says who the author is, not the file.
+    plan.author = Default::default();
     let file = serde_json::to_string(&plan).map_err(Fail::internal)?;
     let place = match plan.place {
         Place::Gym => "gym",
@@ -150,7 +161,10 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
     // A plan that was hidden or rejected stays so: changing it does not get it past the person who
     // has to look.
     let upsert = "INSERT INTO plans (n, id, owner_id, status, title, about, place, days, file, created_at, updated_at)
-                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
+                  SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10
+                  -- Asked again here: the id may have been used meanwhile.
+                  WHERE EXISTS (SELECT 1 FROM plans WHERE id = ?2)
+                    OR NOT EXISTS (SELECT 1 FROM used_plan_ids WHERE hash = ?11)
                   ON CONFLICT (id) DO UPDATE SET
                     status = CASE WHEN plans.status IN ('hidden', 'rejected') THEN plans.status ELSE excluded.status END,
                     title = excluded.title, about = excluded.about, place = excluded.place, days = excluded.days,
@@ -168,14 +182,13 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
         place,
         plan.days,
         file,
-        call.now
+        call.now,
+        hash
     )?;
-    // A changed plan may be reported again by those who reported what it was before.
-    let reopen = "DELETE FROM reports WHERE plan_id = ?1 AND closed = 1
-                  AND EXISTS (SELECT 1 FROM plans WHERE id = ?1 AND file <> ?2)";
-    let reopen = sql!(&call.db, reopen, id, file)?;
-    store::once(&call.db, &write, call.now, vec![reopen, upsert]).await?;
-    current(call, id).await
+    let remember = "INSERT INTO used_plan_ids (hash) VALUES (?1) ON CONFLICT DO NOTHING";
+    let remember = sql!(&call.db, remember, hash)?;
+    store::once(&call.db, &write, call.now, vec![upsert, remember]).await?;
+    current(call, id, &owner).await
 }
 
 pub async fn take_down(call: &mut Call, id: &str) -> Answer {
@@ -185,9 +198,7 @@ pub async fn take_down(call: &mut Call, id: &str) -> Answer {
         return reply::done();
     }
     let owner = caller.id.clone();
-    if find(call, id).await?.is_some() {
-        allowed(call, &Some(caller), Action::Change, id).await?;
-    }
+    allowed(call, &Some(caller), Action::Change, id).await?;
     let query = "DELETE FROM plans WHERE id = ?1 AND owner_id = ?2";
     let delete = sql!(&call.db, query, id, owner)?;
     store::once(&call.db, &write, call.now, vec![delete]).await?;
@@ -304,22 +315,28 @@ pub async fn theirs(call: &mut Call, handle: &str) -> Answer {
     by_owner(call, include_str!("queries/their_plans.sql"), &profile.id).await
 }
 
-/// Counts an account once, and only with its consent. Without it nothing is stored.
+/// Counts an account once, and only with its consent. Taking the consent back removes the count.
 pub async fn count_use(call: &mut Call, id: &str) -> Answer {
     let caller = session::required(call).await?;
     let body = call.body(1024).await?;
     let write = call.write(&caller, &body).await?;
     let asked: Use = web::parse(&body)?;
-    if !asked.consent || call.seen(&write).await? {
+    if call.seen(&write).await? {
         return reply::done();
     }
     let me = caller.id.clone();
-    let plan = allowed(call, &Some(caller), Action::Use, id).await?;
-    // Authors do not count for their own plans.
-    let query = "INSERT INTO plan_uses (plan_id, account_id) SELECT ?1, ?2 WHERE ?2 <> ?3
-                 ON CONFLICT (plan_id, account_id) DO NOTHING";
-    let insert = sql!(&call.db, query, id, me, plan.owner_id)?;
-    store::once(&call.db, &write, call.now, vec![insert]).await?;
+    let statement = if asked.consent {
+        let plan = allowed(call, &Some(caller), Action::Use, id).await?;
+        // Authors do not count for their own plans.
+        let query = "INSERT INTO plan_uses (plan_id, account_id) SELECT ?1, ?2 WHERE ?2 <> ?3
+                     ON CONFLICT (plan_id, account_id) DO NOTHING";
+        sql!(&call.db, query, id, me, plan.owner_id)?
+    } else {
+        // Whether or not the plan can still be seen.
+        let query = "DELETE FROM plan_uses WHERE plan_id = ?1 AND account_id = ?2";
+        sql!(&call.db, query, id, me)?
+    };
+    store::once(&call.db, &write, call.now, vec![statement]).await?;
     reply::done()
 }
 
@@ -352,9 +369,14 @@ pub async fn report(call: &mut Call) -> Answer {
     }
     let reason = serde_json::to_value(report.reason).map_err(Fail::internal)?;
     let reason = reason.as_str().unwrap_or("other");
-    // Once for each reporter and thing.
-    let insert = "INSERT INTO reports (reporter_id, plan_id, account_id, reason, note, created_at)
-                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING";
+    // Once for each reporter and thing, and again for a plan changed since a person let it stand.
+    let insert = "INSERT INTO reports (reporter_id, plan_id, account_id, reason, note, created_at, version)
+                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, coalesce((SELECT version FROM plans WHERE id = ?2), 0))
+                  ON CONFLICT (reporter_id, plan_id) DO UPDATE SET reason = excluded.reason, note = excluded.note,
+                    created_at = excluded.created_at, version = excluded.version, closed = 0
+                    WHERE excluded.version > reports.version
+                    AND reports.version <= (SELECT judged FROM plans WHERE id = reports.plan_id)
+                  ON CONFLICT DO NOTHING";
     let mut statements = vec![sql!(
         &call.db,
         insert,
@@ -366,14 +388,22 @@ pub async fn report(call: &mut Call) -> Answer {
         call.now
     )?];
     if let Some(plan) = plan {
+        // Enough accounts of some age, about a version no person has let stand.
+        let enough = "(SELECT count(*) FROM reports r JOIN accounts a ON a.id = r.reporter_id
+                       JOIN plans p ON p.id = r.plan_id WHERE r.plan_id = ?1 AND r.closed = 0
+                       AND r.version > p.judged AND a.created_at <= ?2) >= ?3";
+        let old = call.now - COUNTS_AFTER_MS;
         // The author's next plans wait for review again.
-        let distrust = "UPDATE accounts SET trusted = 0 WHERE id =
-                        (SELECT owner_id FROM plans WHERE id = ?1 AND status IN ('listed', 'waiting'))
-                        AND (SELECT count(*) FROM reports WHERE plan_id = ?1 AND closed = 0) >= ?2";
-        let hide = "UPDATE plans SET status = 'hidden', updated_at = ?3 WHERE id = ?1
-                    AND status IN ('listed', 'waiting') AND (SELECT count(*) FROM reports WHERE plan_id = ?1 AND closed = 0) >= ?2";
-        statements.push(sql!(&call.db, distrust, plan, HIDE_AFTER)?);
-        statements.push(sql!(&call.db, hide, plan, HIDE_AFTER, call.now)?);
+        let distrust = format!(
+            "UPDATE accounts SET trusted = 0 WHERE id =
+             (SELECT owner_id FROM plans WHERE id = ?1 AND status IN ('listed', 'waiting')) AND {enough}"
+        );
+        let hide = format!(
+            "UPDATE plans SET status = 'hidden', updated_at = ?4 WHERE id = ?1
+             AND status IN ('listed', 'waiting') AND {enough}"
+        );
+        statements.push(sql!(&call.db, &distrust, plan, old, HIDE_AFTER)?);
+        statements.push(sql!(&call.db, &hide, plan, old, HIDE_AFTER, call.now)?);
     }
     store::once(&call.db, &write, call.now, statements).await?;
     reply::done()

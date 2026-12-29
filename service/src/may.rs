@@ -90,13 +90,10 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
             // A plan waiting for review opens by its link; it is only not listed.
             let open = !blocked && matches!(status, Status::Listed | Status::Waiting);
             match action {
+                // Another's plan answers a change like one that is not there, hidden or not.
                 Manage | Change => {
                     me()?;
-                    if own {
-                        Ok(())
-                    } else {
-                        Err(No::Forbidden)
-                    }
+                    seen(own)
                 }
                 See => seen(own || open),
                 Use => {
@@ -207,7 +204,7 @@ mod tests {
             assert_eq!(may(Some(&ME), Change, plan("me", status, false)), Ok(()));
             assert_eq!(
                 may(Some(&ME), Change, plan("other", status, false)),
-                Err(No::Forbidden)
+                Err(No::NotFound)
             );
             assert_eq!(
                 may(None, Change, plan("other", status, false)),
