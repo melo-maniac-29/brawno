@@ -589,10 +589,13 @@ class TeamSession extends ChangeNotifier {
   /// Joins. A workout already running comes along as it is; without one, the routine is kept among
   /// the person's own and started.
   Future<void> join(Preview preview, {String? code, String? invited}) async {
+    // Read first: a plan this version cannot read must not leave the account in a session.
+    final routine = _live.workout == null
+        ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
+        : null;
     final joined = TeamInfo.fromJson(await _ask('POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
-    if (_live.workout == null) {
-      final plan = await store.readPlan(json: jsonEncode(preview.routine.file));
-      final id = await store.keepRoutine(routine: plan.routines.single);
+    if (routine != null && _live.workout == null) {
+      final id = await store.keepRoutine(routine: routine);
       dataChanged.value++;
       await _live.start(id);
     }

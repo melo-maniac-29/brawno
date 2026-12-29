@@ -104,6 +104,26 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('a routine this version cannot read does not leave one stuck in the session', (tester) async {
+    final rig = Rig()..hosting = false;
+    final routine = (Rig.plan['routines']! as List).single as Map<String, Object?>;
+    rig.service.answers['POST /v1/teams/look'] = {
+      'id': teamId,
+      'host': 'Asha Menon',
+      'plan': {
+        ...Rig.plan,
+        'format': 99,
+        'routines': [routine],
+      },
+    };
+    await rig.open(tester);
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.tapOn(find.text('Join').last);
+    expect(rig.service.requests, isNot(contains('POST /v1/teams/join')));
+    expect(live.workout, null);
+    await rig.close(tester);
+  });
+
   testWidgets('a running workout is brought along and nothing is thrown away', (tester) async {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
