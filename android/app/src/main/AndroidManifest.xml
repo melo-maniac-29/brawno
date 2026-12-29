@@ -65,6 +65,20 @@
                 <data android:scheme="content" android:mimeType="application/json"/>
             </intent-filter>
         </activity>
+        <!-- Invite links into a team workout, through the same small door. Off in a build without the
+             online part. -->
+        <activity-alias
+            android:name=".JoinLinkActivity"
+            android:targetActivity=".ReceiveActivity"
+            android:enabled="${brawnoLinks}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="brawno" android:host="join"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Hands out the file being shared, to the app it is shared with only. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -5,7 +5,8 @@ in Rust with a [D1](https://developers.cloudflare.com/d1/) database and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
-It has only ever run on a developer's computer. Nothing here needs a Cloudflare or Google account.
+It is deployed. Its address and ids are not in this repository, and running and testing it needs no Cloudflare or
+Google account.
 
 ## Run and test it
 
@@ -182,9 +183,9 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
 - D1 cannot export a database that has a full-text table; drop `plan_search` in a copy first.
 - Deleted data stays in D1's point-in-time recovery for 7 days on the free plan. Say so in the privacy notice.
 
-## Deploying, later
+## Deploying
 
-Needs the owner's accounts and has not been tried.
+Needs the owner's accounts. A first deployment takes all the steps; a later one, the fourth.
 
 1. `npx wrangler login`, then `npx wrangler d1 create brawno`, and put the id it prints in `wrangler.jsonc` as
    `database_id` (keep that change out of the public repo).

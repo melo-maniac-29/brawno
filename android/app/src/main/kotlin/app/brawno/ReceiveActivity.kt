@@ -19,8 +19,27 @@ class ReceiveActivity : Activity() {
             // Extras that cannot be unpacked.
             null
         }
-        if (uri != null && uri.scheme == "content") pass(uri)
+        if (uri != null && uri.scheme == "content") {
+            pass(uri)
+        } else if (uri != null && uri.scheme == "brawno" && intent.action == Intent.ACTION_VIEW) {
+            passLink(uri)
+        }
         finish()
+    }
+
+    /** A link of ours, which the app reads itself. Not again when picked from recent apps. */
+    private fun passLink(uri: Uri) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .setData(uri)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+        )
     }
 
     private fun pass(uri: Uri) {
