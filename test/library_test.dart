@@ -45,7 +45,7 @@ void main() {
     );
     await tester.hit(find.text('open'));
     expect(find.text('Equipment'), findsOneWidget);
-    expect(pictures(tester).take(3), ['dead-bug', 'dumbbell-row-bilateral', 'push-up']);
+    expect(pictures(tester).take(3), ['dead-bug', 'push-up', 'dumbbell-lateral-raise']);
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     await tester.answer();
     await tester.hit(find.text('Dumbbell bench press'));
@@ -65,7 +65,7 @@ void main() {
     expect(find.text('Equipment'), findsOneWidget);
     expect(find.text('You did these lately'), findsNothing);
     expect(find.text('Most common'), findsOneWidget);
-    expect(pictures(tester).take(3), ['dead-bug', 'dumbbell-row-bilateral', 'push-up']);
+    expect(pictures(tester).take(3), ['dead-bug', 'push-up', 'dumbbell-lateral-raise']);
     expect(find.byIcon(Icons.check_box_outline_blank), findsWidgets);
     await tester.hit(find.text('Push up'));
     expect(find.byIcon(Icons.check_box), findsOneWidget);

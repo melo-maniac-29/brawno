@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "title": "Four days at home",
+  "about": "Each half of the body twice a week, for people who have trained a few months.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 4,
+  "routines": [
+    {
+      "name": "Shoulders and chest",
+      "exercises": [
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "swaps": ["standing-dumbbell-overhead-press", "arnold-press"], "sets": [{ "count": 4, "reps": [6, 10], "rest": 90 }] },
+        { "id": "floor-press", "swaps": ["push-up"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-close-grip-push-up", "swaps": ["diamond-push-ups"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 75 }] },
+        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 3, "reps": [12, 20], "rest": 60 }] },
+        { "id": "dumbbell-front-raise", "swaps": ["lateral-raise-to-front-raise"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Quads and glutes",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-walking-lunges", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 90 }] },
+        { "id": "dumbbell-sumo-squat", "swaps": ["dumbbell-squat"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 90 }] },
+        { "id": "single-leg-glute-bridge", "swaps": ["glute-bridge"], "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] },
+        { "id": "dumbbell-tibialis-raise", "swaps": ["tibialis-raise"], "sets": [{ "count": 2, "reps": [12, 20], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Back and arms",
+      "exercises": [
+        { "id": "dumbbell-row-bilateral", "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-row-unilateral", "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "zottman-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "single-arm-tricep-extension", "swaps": ["dumbbell-tricep-kickback"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "cross-body-hammer-curl", "swaps": ["dumbbell-hammer-curl"], "sets": [{ "count": 2, "reps": [10, 12], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Hamstrings and core",
+      "exercises": [
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [8, 10], "rest": 90 }] },
+        { "id": "single-leg-dumbbell-romanian-deadlift", "swaps": ["kickstand-dumbbell-romanian-deadlift"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 75 }] },
+        { "id": "dumbbell-goblet-split-squat", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-situp", "swaps": ["sit-up"], "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] },
+        { "id": "dumbbell-side-bend", "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
+        { "id": "dead-bug-weighted", "swaps": ["dead-bug"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] }
+      ]
+    }
+  ]
+}

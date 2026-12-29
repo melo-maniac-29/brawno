@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Heavy triples, 60 min",
+  "about": "For experienced lifters who want to practise heavy squats, presses and pulls.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Squat, press and deadlift",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["front-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [3, 3], "rest": 150 }] },
+        { "id": "barbell-bench-press", "swaps": ["smith-machine-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [3, 3], "rest": 150 }] },
+        { "id": "barbell-deadlift", "swaps": ["sumo-deadlift"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [3, 3], "rest": 180 }] },
+        { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 2, "reps": [5, 8], "rest": 90 }] }
+      ]
+    }
+  ]
+}

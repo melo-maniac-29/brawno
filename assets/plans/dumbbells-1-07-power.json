@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Lift and press fast, 20 min",
+  "about": "For fit people who want one quick, tiring session with moves that use everything.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Thrusters and snatches",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "sets": [{ "count": 2, "reps": [10, 12], "rest": 30 }] },
+        { "id": "dumbbell-thruster", "sets": [{ "count": 2, "reps": [8, 12], "rest": 45 }] },
+        { "id": "single-arm-dumbbell-snatch", "swaps": ["dumbbell-deadlift"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 45 }] },
+        { "id": "devil-press", "swaps": ["burpee"], "sets": [{ "count": 1, "reps": [5, 8], "rest": 60 }] }
+      ]
+    }
+  ]
+}

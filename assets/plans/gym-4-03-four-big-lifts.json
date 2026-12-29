@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "title": "One big lift each day",
+  "about": "For experienced lifters who like to build a whole session around one heavy lift.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 4,
+  "routines": [
+    {
+      "name": "Squat day",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["front-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 5, "reps": [3, 6], "rest": 180 }] },
+        { "id": "machine-leg-press", "swaps": ["machine-hack-squat"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 120 }] },
+        { "id": "dumbbell-reverse-lunge", "swaps": ["dumbbell-bulgarian-split-squat"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 90 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "kneeling-cable-crunch", "swaps": ["machine-crunch"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Bench day",
+      "exercises": [
+        { "id": "barbell-bench-press", "swaps": ["smith-machine-bench-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 5, "reps": [3, 6], "rest": 180 }] },
+        { "id": "dumbbell-incline-bench-press", "swaps": ["incline-machine-chest-press"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
+        { "id": "machine-seated-cable-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "count": 4, "reps": [8, 10], "rest": 90 }] },
+        { "id": "parallel-bar-dips", "swaps": ["machine-dips"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 90 }] },
+        { "id": "cable-rope-face-pulls", "swaps": ["reverse-pec-deck"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Deadlift day",
+      "exercises": [
+        { "id": "barbell-deadlift", "swaps": ["sumo-deadlift"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 5, "reps": [2, 5], "rest": 180 }] },
+        { "id": "barbell-bent-over-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "count": 3, "reps": [6, 8], "rest": 120 }] },
+        { "id": "lat-pulldown", "swaps": ["pull-ups"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 90 }] },
+        { "id": "back-extension", "swaps": ["machine-back-extension"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 75 }] },
+        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 75 }] }
+      ]
+    },
+    {
+      "name": "Overhead press day",
+      "exercises": [
+        { "id": "barbell-overhead-press", "swaps": ["seated-barbell-military-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 5, "reps": [3, 6], "rest": 150 }] },
+        { "id": "barbell-close-grip-bench-press", "swaps": ["jm-press"], "sets": [{ "count": 3, "reps": [6, 8], "rest": 120 }] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "machine-cable-v-bar-push-downs", "swaps": ["cable-rope-pushdown"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] }
+      ]
+    }
+  ]
+}

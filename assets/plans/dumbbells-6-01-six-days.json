@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "title": "Six days of dumbbells",
+  "about": "For experienced home lifters who want six days, three heavier and three lighter.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 6,
+  "routines": [
+    {
+      "name": "Heavy chest and shoulders",
+      "exercises": [
+        { "id": "floor-press", "sets": [{ "count": 4, "reps": [6, 8], "rest": 120 }] },
+        { "id": "standing-dumbbell-overhead-press", "sets": [{ "count": 4, "reps": [5, 8], "rest": 120 }] },
+        { "id": "dumbbell-push-press", "swaps": ["arnold-press"], "sets": [{ "count": 3, "reps": [5, 8], "rest": 90 }] },
+        { "id": "dumbbell-close-grip-push-up", "swaps": ["diamond-push-ups"], "sets": [{ "count": 3, "reps": [8, 15], "rest": 75 }] },
+        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 2, "reps": [10, 12], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Heavy back",
+      "exercises": [
+        { "id": "dumbbell-row-bilateral", "sets": [{ "count": 4, "reps": [8, 10], "rest": 90 }] },
+        { "id": "dumbbell-row-unilateral", "sets": [{ "count": 4, "reps": [6, 8], "rest": 90 }] },
+        { "id": "dumbbell-superman", "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dumbbell-shrug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "dumbbell-curl", "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
+      ]
+    },
+    {
+      "name": "Heavy legs",
+      "exercises": [
+        { "id": "dumbbell-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
+        { "id": "dumbbell-reverse-lunge", "sets": [{ "count": 3, "reps": [6, 10], "rest": 90 }] },
+        { "id": "dumbbell-tibialis-raise", "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-farmer-carry", "sets": [{ "count": 3, "seconds": 30, "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Light shoulders and triceps",
+      "exercises": [
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "swaps": ["single-arm-dumbbell-overhead-press"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [8, 20], "rest": 60 }] },
+        { "id": "leaning-single-arm-dumbbell-lateral-raise", "swaps": ["dumbbell-lateral-raise"], "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
+        { "id": "single-arm-tricep-extension", "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-tricep-kickback", "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Light back and biceps",
+      "exercises": [
+        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
+        { "id": "dumbbell-row-bilateral", "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "dumbbell-shrug", "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-hammer-curl", "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
+        { "id": "dumbbell-standing-single-arm-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Light legs and core",
+      "exercises": [
+        { "id": "dumbbell-sumo-squat", "sets": [{ "count": 3, "reps": [12, 20], "rest": 75 }] },
+        { "id": "dumbbell-walking-lunges", "sets": [{ "count": 3, "reps": [10, 16], "rest": 75 }] },
+        { "id": "single-leg-glute-bridge", "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
+        { "id": "dumbbell-situp", "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
+        { "id": "dumbbell-side-bend", "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] }
+      ]
+    }
+  ]
+}

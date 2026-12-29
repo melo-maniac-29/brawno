@@ -18,7 +18,7 @@ fn ten_years_of_training_stay_fast() {
     )
     .unwrap();
     let plan = s
-        .read_plan(&read("plans/gym-6-1-push-pull-legs.json"))
+        .read_plan(&read("plans/gym-6-01-twice-through.json"))
         .unwrap();
     let ids = s.save_plan(plan.routines).unwrap();
 

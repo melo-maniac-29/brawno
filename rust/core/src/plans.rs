@@ -175,6 +175,8 @@ impl Store {
                 Place::None => file::Place::None,
             },
             days: plan.days,
+            // The app does not keep weeks in plans yet.
+            week: None,
             exercises: own.into_values().collect(),
             routines,
         };

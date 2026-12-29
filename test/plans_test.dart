@@ -240,7 +240,7 @@ void main() {
   testWidgets('the shipped plans are a choice for every place and number of days', (tester) async {
     final source = ShippedPlans();
     for (final place in core.Place.values) {
-      for (final (days, least) in [(1, 1), (2, 3), (3, 3), (4, 3), (5, 2), (6, 2)]) {
+      for (final (days, least) in [(1, 7), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1)]) {
         final found = await tester.ask(() => source.find((place: place, days: days)));
         expect(found.plans.length, greaterThanOrEqualTo(least), reason: '$place $days');
         for (final card in found.plans) {
@@ -249,6 +249,17 @@ void main() {
           expect(card.minutes, greaterThan(0));
         }
       }
+    }
+
+    // A title that says how long it takes agrees with the app's estimate.
+    final timed = RegExp(r'(\d+) min$');
+    final said = [
+      for (final card in (await tester.ask(() => source.find((place: null, days: 1), limit: 1000))).plans)
+        if (timed.firstMatch(card.title) case final match?) (card.title, int.parse(match[1]!), card.minutes),
+    ];
+    expect(said.length, greaterThanOrEqualTo(20));
+    for (final (title, words, estimate) in said) {
+      expect(estimate, words, reason: title);
     }
 
     // Pages do not overlap and together hold everything.
@@ -262,7 +273,7 @@ void main() {
       after = page.next;
     } while (after != null);
     expect(pages, all.map((p) => p.id));
-    expect((all.first.place, all.first.days, all.first.title), (core.Place.gym, 1, 'Full body'));
+    expect((all.first.place, all.first.days, all.first.title), (core.Place.gym, 1, 'Chest day, 45 min'));
   });
 
   testWidgets('200 plans come a page at a time, each once, through slow and failing answers', (tester) async {
@@ -369,30 +380,30 @@ void main() {
     await tester.openApp();
     expect(find.byType(PlanRow), findsNothing);
     await tester.toPlans();
-    expect(find.text('Short session'), findsOneWidget);
-    expect(find.text('Gym, 1 day a week, about 40 min'), findsOneWidget);
+    final first = find.widgetWithText(PlanRow, 'Chest day, 45 min');
+    expect(find.descendant(of: first, matching: find.text('Gym, 1 day a week, about 45 min')), findsOneWidget);
 
     // The end of the list is reached, page after page.
-    await tester.reach(find.text('No equipment, 6 days a week, about 25 min'), by: 600);
+    await tester.reach(find.text('No equipment, 6 days a week, about 40 min'), by: 600);
     await tester.reach(find.text('No equipment'), by: -600);
 
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.text('2 days'));
-    await tester.until(find.text('Harder moves'));
+    await tester.until(find.text('First push-ups'));
     expect(find.text('2 days a week, about 45 min'), findsOneWidget, reason: 'the chosen place is not repeated');
     expect(find.textContaining('at the gym'), findsNothing);
 
-    await tester.hit(find.text('Harder moves'));
+    await tester.hit(find.text('First push-ups'));
     await tester.until(find.text('Use this plan'));
     expect(find.text('By Brawno'), findsOneWidget);
     expect(find.text('2 days a week without equipment, about 45 min'), findsOneWidget);
-    await tester.reach(find.text('Cossack squat'));
-    expect(find.text('4 sets of 5 to 8'), findsOneWidget);
+    await tester.reach(find.text('Supermans'));
+    expect(find.text('3 sets of 8 to 15'), findsOneWidget);
     expect(await tester.names(), isEmpty);
 
     await tester.hit(find.text('Use this plan'));
-    await tester.until(find.text('Start Harder full body A'));
-    expect(await tester.names(), ['Harder full body A', 'Harder full body B']);
+    await tester.until(find.text('Start Push-ups and legs'));
+    expect(await tester.names(), ['Push-ups and legs', 'Glutes, push-ups and core']);
     expect(homeTab.value, 0);
   });
 
@@ -563,8 +574,8 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-      await tester.reach(find.text('Gym, 1 day a week, about 40 min'));
-      await tester.hit(find.text('Gym, 1 day a week, about 40 min'));
+      await tester.reach(find.text('Chest day, 45 min'));
+      await tester.hit(find.text('Chest day, 45 min'));
       await tester.until(find.text('Use this plan'));
       await tester.drag(_page, const Offset(0, -500));
       await tester.settle();

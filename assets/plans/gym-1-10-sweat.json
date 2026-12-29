@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Lift and get out of breath, 20 min",
+  "about": "For fitness more than muscle: short rests and no time to cool down.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Fast circuit",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "swaps": ["bodyweight-squat"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 30 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 2, "reps": [8, 15], "rest": 30 }] },
+        { "id": "assault-bike", "swaps": ["rowing-intervals"], "sets": [{ "count": 2, "seconds": 30, "rest": 45 }] },
+        { "id": "mountain-climber", "sets": [{ "count": 2, "reps": [20, 30], "rest": 30 }] }
+      ]
+    }
+  ]
+}
