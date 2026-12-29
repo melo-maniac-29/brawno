@@ -21,6 +21,7 @@ class PlayerView extends StatefulWidget {
     required this.dark,
     required this.female,
     this.mistake,
+    this.background,
     this.paused = false,
     this.onReady,
     this.onError,
@@ -33,6 +34,9 @@ class PlayerView extends StatefulWidget {
 
   /// Id of the mistake to show, or null for good form.
   final String? mistake;
+
+  /// Painted behind the figure; the page's colour when null.
+  final Color? background;
 
   /// Freezes the movement. It also freezes by itself while scrolled off screen,
   /// while tickers are off, and while another route or sheet covers this one.
@@ -98,7 +102,7 @@ class _PlayerViewState extends State<PlayerView> {
 
   Widget _view() => PlatformViewLink(
     // A new native view whenever one of these changes.
-    key: ValueKey((widget.folder, widget.exercise, widget.dark, widget.female)),
+    key: ValueKey((widget.folder, widget.exercise, widget.dark, widget.female, widget.background)),
     viewType: 'player',
     surfaceFactory: (context, controller) => AndroidViewSurface(
       controller: controller as AndroidViewController,
@@ -131,7 +135,7 @@ class _PlayerViewState extends State<PlayerView> {
             'dark': widget.dark,
             'female': widget.female,
             'paused': _paused,
-            'background': (widget.dark ? AppColors.dark : AppColors.light).bg.toARGB32(),
+            'background': (widget.background ?? (widget.dark ? AppColors.dark : AppColors.light).bg).toARGB32(),
           },
           creationParamsCodec: const StandardMessageCodec(),
         )

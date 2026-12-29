@@ -1,4 +1,4 @@
-// What is said once: Swap and How to do it in the first workout, and why alerts, at the first rest.
+// What is said once: why alerts, at the first rest.
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/page.dart';
@@ -12,7 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import 'live_support.dart';
 import 'support.dart';
 
-const hint = 'Machine taken? Tap Swap. For a demo, tap How to do it.';
 const question = 'Hear when rest is over, also with the app closed?';
 
 extension on WidgetTester {
@@ -39,29 +38,19 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  testWidgets('Swap and How to do it are pointed out until the first set is done, and never again', (tester) async {
-    await tester.open();
-    expect(find.text(hint), findsOneWidget);
-    await tester.hit('Done');
-    expect(find.text(hint), findsNothing);
-    expect((await tester.runAsync(store.settings))!.pointedOut, isTrue);
-    await tester.runAsync(live.discard);
-    await tester.open();
-    expect(find.text(hint), findsNothing);
-  });
-
-  testWidgets('the hint fits at 200% and does not stop logging', (tester) async {
+  testWidgets('the first workout needs no hint, and More fits at 200%', (tester) async {
+    settings.value = settings.value.change(pointedOut: false);
     tester.view.physicalSize = const Size(320, 640);
     await tester.open(textScale: 2);
     expect(tester.takeException(), isNull);
-    expect(find.text(hint), findsOneWidget);
-    expect(find.text('How to do it'), findsWidgets);
+    // The play mark and the Swap button say it themselves.
+    expect(find.textContaining('Machine taken'), findsNothing);
     await tester.ensureVisible(find.byTooltip(RegExp('^More, ')).first);
     await tester.pump();
     await tester.tap(find.byTooltip(RegExp('^More, ')).first);
     await tester.answer();
     expect(find.text('Choose another exercise for today'), findsOneWidget);
-    expect(find.text('3D and common mistakes'), findsOneWidget);
+    expect(find.text('Exercise details'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await tester.hit('Cancel');

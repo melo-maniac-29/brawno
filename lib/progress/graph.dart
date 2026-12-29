@@ -32,6 +32,7 @@ class LineGraph extends StatefulWidget {
     this.lowerIsBetter = false,
     this.weight = false,
     this.height = 144,
+    this.bare = false,
   });
   final List<Point> points;
 
@@ -46,6 +47,9 @@ class LineGraph extends StatefulWidget {
   /// A body weight, where neither end is the best.
   final bool weight;
   final double height;
+
+  /// The line alone, for a glance: no values, days or picking. A screen reader still hears them.
+  final bool bare;
 
   @override
   State<LineGraph> createState() => _LineGraphState();
@@ -90,6 +94,21 @@ class _LineGraphState extends State<LineGraph> {
     final picked = _picked == null || _picked! >= points.length ? null : points[_picked!];
     final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
     String day(int ms) => dayOf(ms) == today ? 'Today' : shortDay(ms, widget.now);
+
+    if (widget.bare) {
+      return Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: _says(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: CustomPaint(
+            size: Size(double.infinity, widget.height),
+            painter: _Line(points, widget.now, c, lowerIsBetter: widget.lowerIsBetter, bare: true),
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       container: true,
@@ -176,7 +195,15 @@ List<double> _xs(List<Point> points, DateTime now, double width) {
 }
 
 class _Line extends CustomPainter {
-  _Line(this.points, this.now, this.colors, {required this.lowerIsBetter, this.picked, this.full = false});
+  _Line(
+    this.points,
+    this.now,
+    this.colors, {
+    required this.lowerIsBetter,
+    this.picked,
+    this.full = false,
+    this.bare = false,
+  });
   final List<Point> points;
   final DateTime now;
   final AppColors colors;
@@ -184,6 +211,9 @@ class _Line extends CustomPainter {
 
   /// The large graph: grid, a dot for each point and a thick line.
   final bool full;
+
+  /// The thick line without grid or dots.
+  final bool bare;
   final int? picked;
 
   @override
@@ -216,9 +246,9 @@ class _Line extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = full ? 3 : 1.5
+        ..strokeWidth = full || bare ? 3 : 1.5
         ..strokeJoin = StrokeJoin.round
-        ..color = full ? colors.ink : colors.dim,
+        ..color = full || bare ? colors.ink : colors.dim,
     );
     // Each point shows while there is room to tell them apart.
     if (full && points.length <= 40) {
@@ -227,7 +257,8 @@ class _Line extends CustomPainter {
         canvas.drawCircle(spot, 3, dot);
       }
     }
-    canvas.drawCircle(spots.last, full ? 7 : 3, Paint()..color = colors.hot);
+    // Red is for work done, which a bare line says by itself.
+    if (!bare) canvas.drawCircle(spots.last, full ? 7 : 3, Paint()..color = colors.hot);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);

@@ -32,6 +32,11 @@ class _LivePageState extends State<LivePage> {
   int? _shownSet;
   Size? _size;
   final _currentKey = GlobalKey();
+  final _demoKey = GlobalKey();
+
+  /// The one exercise showing how to do it, as its row and movement: a swap closes it.
+  (int, String)? _demo;
+  String? _mistake;
   final _scroll = ScrollController();
   final _ticks = <_Tick>{};
 
@@ -107,7 +112,10 @@ class _LivePageState extends State<LivePage> {
         WidgetsBinding.instance.addPostFrameCallback(reveal);
         return;
       }
-      if (whole && _showWhole(target)) return;
+      if (whole) {
+        if (!_showWhole(target)) _showAround(target);
+        return;
+      }
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
@@ -131,13 +139,54 @@ class _LivePageState extends State<LivePage> {
     return true;
   }
 
+  /// For an exercise too tall for the screen: [row] goes to the middle, so what comes
+  /// next shows, unless it can be seen with room around it already.
+  void _showAround(BuildContext row) {
+    final box = row.findRenderObject()! as RenderBox;
+    final viewport = RenderAbstractViewport.of(box);
+    final top = viewport.getOffsetToReveal(box, 0).offset, bottom = viewport.getOffsetToReveal(box, 1).offset;
+    final room = box.size.height, at = _scroll.position.pixels;
+    if (at >= bottom + room && at <= top - room) return;
+    Scrollable.ensureVisible(row, alignment: 0.5);
+  }
+
+  /// Whether a set was just ticked about [at]. The list may have moved something
+  /// else under the finger since, which a second tap does not mean to press.
+  bool _justTicked(Offset at) => _ticks.any((tick) => tick.at != null && (at - tick.at!).distance < 40);
+
+  /// Opens how to do [row], closing any other, or closes it. [picture] stays
+  /// where it is on the screen, then the page moves only if the demo is cut off.
+  void _showDemo(WorkoutExercise row, BuildContext picture) {
+    final wanted = (row.id, row.exercise.id);
+    double top() => (picture.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
+    final was = top();
+    setState(() {
+      _demo = _demo == wanted ? null : wanted;
+      _mistake = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !picture.mounted || !_scroll.hasClients) return;
+      // One that closed further up has pulled the page along.
+      final moved = top() - was;
+      if (moved.abs() > 0.5) {
+        _scroll.jumpTo((_scroll.offset + moved).clamp(0, _scroll.position.maxScrollExtent));
+      }
+      final demo = _demoKey.currentContext;
+      if (demo == null) return;
+      // The top wins when it cannot all be seen.
+      Scrollable.ensureVisible(demo, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(demo, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
+  }
+
+  void _closeDemo() => setState(() => _demo = null);
+
   /// [at] is where the finger was, or null for a screen reader or a keyboard.
   Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
-    // The second tap of a double tap. The same tick then does the opposite, even if its row
-    // moves, and the list may bring another set's tick under the finger.
-    bool again(_Tick tick) => tick.set == set.id || (at != null && tick.at != null && (at - tick.at!).distance < 40);
-    if (_ticks.any(again)) return;
+    // The second tap of a double tap: the same tick would now do the opposite, even if its row
+    // moved. A finger is already stopped by [_justTicked]; a key or a screen reader is not.
+    if (_ticks.any((tick) => tick.set == set.id)) return;
     final tick = _Tick(set.id, at);
     _ticks.add(tick);
     final changed = set.doneAtMs == null ? await completeSet(context, row, index) : await _model.undo(set.id);
@@ -187,23 +236,35 @@ class _LivePageState extends State<LivePage> {
             builder: (context, size) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(workout, _model.elapsed, TextAction('Finish', _finish, end: true)),
+                _Header(workout, _model.elapsed, SlantButton('Finish', _finish)),
                 Expanded(
-                  child: ListView.builder(
-                    controller: _scroll,
-                    itemCount: workout.exercises.length + 1,
-                    itemBuilder: (context, i) {
-                      if (i == workout.exercises.length) {
-                        return Ruled(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextAction('Add exercise', _addExercises, icon: Icons.add),
-                          ),
+                  child: _TapGuard(
+                    blocks: _justTicked,
+                    child: ListView.builder(
+                      controller: _scroll,
+                      itemCount: workout.exercises.length + 1,
+                      itemBuilder: (context, i) {
+                        if (i == workout.exercises.length) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            child: SlantButton('Add exercise', _addExercises, icon: Icons.add, wide: true),
+                          );
+                        }
+                        final e = workout.exercises[i];
+                        final open = _demo == (e.id, e.exercise.id);
+                        return LiveExercise(
+                          e,
+                          currentKey: e.id == shown?.id ? _currentKey : null,
+                          toggle: _toggle,
+                          open: open,
+                          mistake: open ? _mistake : null,
+                          demoKey: open ? _demoKey : null,
+                          onDemo: (picture) => _showDemo(e, picture),
+                          onMistake: (mistake) => setState(() => _mistake = mistake),
+                          onLeave: _closeDemo,
                         );
-                      }
-                      final e = workout.exercises[i];
-                      return LiveExercise(e, currentKey: e.id == shown?.id ? _currentKey : null, toggle: _toggle);
-                    },
+                      },
+                    ),
                   ),
                 ),
                 // With very large text the dock may scroll rather than push the page off the screen.
@@ -228,7 +289,7 @@ class _LivePageState extends State<LivePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(workout, _model.elapsed, TextAction('Discard', _discardEmpty, end: true)),
+          _Header(workout, _model.elapsed, SlantButton('Discard', _discardEmpty)),
           Expanded(
             child: FillScroll(
               end: true,
@@ -300,6 +361,33 @@ class _LivePageState extends State<LivePage> {
   }
 }
 
+/// Swallows a finger where [blocks] says so. A screen reader acts on the
+/// controls themselves, so nothing is in its way.
+class _TapGuard extends SingleChildRenderObjectWidget {
+  const _TapGuard({required this.blocks, required super.child});
+  final bool Function(Offset global) blocks;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTapGuard(blocks);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTapGuard renderObject) => renderObject.blocks = blocks;
+}
+
+class _RenderTapGuard extends RenderProxyBox {
+  _RenderTapGuard(this.blocks);
+  bool Function(Offset global) blocks;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !blocks(localToGlobal(position))) {
+      return super.hitTest(result, position: position);
+    }
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+}
+
 /// A tap on a tick that is still fresh.
 class _Tick {
   _Tick(this.set, this.at);
@@ -344,43 +432,55 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final sets = workout.exercises.expand((e) => e.sets);
     final current = live.current;
-    final title = Text(workout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final small = text.bodySmall!.copyWith(color: context.colors.dim);
+    final minimize = IconButton(
+      tooltip: 'Minimize workout',
+      color: context.colors.ink,
+      onPressed: () => Navigator.maybePop(context),
+      icon: const Icon(Icons.keyboard_arrow_down),
+    );
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Minimize workout',
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.keyboard_arrow_down),
-              ),
-              Expanded(child: title),
-              const SizedBox(width: 8),
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: action),
-            ],
-          ),
+        Text(
+          workout.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.headlineSmall!.copyWith(fontSize: 24, height: 1.05),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Row(
-            spacing: 8,
-            children: [
-              Text(formatClock(elapsed), style: text.bodySmall),
-              Expanded(
-                child: Text(
-                  '${sets.where((s) => s.doneAtMs != null).length} of ${sets.length} sets',
-                  style: text.bodySmall,
-                ),
-              ),
-              if (current != null && !isBigText(context))
-                Text('Set ${current.$2 + 1} of ${current.$1.sets.length}', style: text.bodySmall),
-            ],
-          ),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 12,
+          children: [
+            Text(
+              '${formatClock(elapsed)}, ${sets.where((s) => s.doneAtMs != null).length} of ${sets.length} sets',
+              style: small,
+            ),
+            if (current != null && !isBigText(context))
+              Text('Set ${current.$2 + 1} of ${current.$1.sets.length}', style: small),
+          ],
         ),
       ],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      // Large words get the whole width, under the buttons.
+      child: isBigText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [minimize, action]),
+                Padding(padding: const EdgeInsets.only(left: 16), child: title),
+              ],
+            )
+          : Row(
+              children: [
+                minimize,
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                action,
+              ],
+            ),
     );
   }
 }

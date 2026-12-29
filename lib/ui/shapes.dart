@@ -60,20 +60,23 @@ class SlantBorder extends OutlinedBorder {
 
 /// The mark for a set: filled with a tick when done, outlined when not.
 class SetTick extends StatelessWidget {
-  const SetTick({super.key, required this.done, this.current = false});
+  const SetTick({super.key, required this.done, this.current = false, this.large = false});
   final bool done, current;
+
+  /// In the live workout, where it is pressed with tired hands.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      width: 28,
-      height: 20,
+      width: large ? 32 : 28,
+      height: large ? 26 : 20,
       decoration: ShapeDecoration(
         color: done ? c.hot : null,
         shape: SlantBorder(
           radius: 2,
-          side: done ? BorderSide.none : BorderSide(color: current ? c.ink : c.dim, width: 1.5),
+          side: done ? BorderSide.none : BorderSide(color: current ? c.ink : c.dim, width: large ? 2 : 1.5),
         ),
       ),
       child: done ? const Icon(Icons.check, size: 16, color: Colors.white) : null,

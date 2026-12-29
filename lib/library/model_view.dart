@@ -10,12 +10,16 @@ bool hasClip(String? clipId) => clipId != null && (clips.manifest['clips'] as Ma
 /// The 3D player of one movement, with its still picture until that is ready.
 ///
 /// It can be turned by hand, and says when it is downloading or could not. It
-/// paints its own background, so it needs a plain page behind it.
+/// paints its own background, so it needs one plain colour behind it: that of
+/// the page, or [background].
 class ModelView extends StatefulWidget {
-  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false});
+  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false, this.background});
   final String clipId;
   final String? mistake;
   final bool paused;
+
+  /// The colour behind the figure when it is not the page's.
+  final Color? background;
 
   @override
   State<ModelView> createState() => _ModelViewState();
@@ -73,13 +77,20 @@ class _ModelViewState extends State<ModelView> {
             dark: Theme.of(context).brightness == Brightness.dark,
             female: _wanted!.$2,
             mistake: widget.mistake,
+            background: widget.background,
             paused: widget.paused || MediaQuery.disableAnimationsOf(context),
             onReady: () => setState(() => _ready = true),
             onError: (_) => setState(() => _failed = 'The 3D could not be shown on this phone.'),
           ),
-        if (!playing || !_ready) IgnorePointer(child: ExerciseImage(widget.clipId, moving: !widget.paused)),
+        if (!playing || !_ready)
+          IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: ExerciseImage(widget.clipId, moving: !widget.paused, large: true),
+            ),
+          ),
         // The figure fades into the page. Under the status, which must stay clear.
-        const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
+        if (widget.background == null) const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
         if (_failed != null || !_downloaded) Align(alignment: Alignment.bottomCenter, child: _status(context)),
       ],
     );
@@ -88,7 +99,7 @@ class _ModelViewState extends State<ModelView> {
   Widget _status(BuildContext context) {
     final c = context.colors;
     return Container(
-      color: c.bg.withValues(alpha: 0.92),
+      color: (widget.background ?? c.bg).withValues(alpha: 0.92),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       width: double.infinity,
       child: SingleChildScrollView(

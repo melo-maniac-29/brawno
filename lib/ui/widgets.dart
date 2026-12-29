@@ -80,6 +80,60 @@ class SideButton extends StatelessWidget {
   }
 }
 
+/// A slanted button on the page: 40 px to the eye, 48 to the finger.
+class SlantButton extends StatelessWidget {
+  const SlantButton(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.icon,
+    this.semanticLabel,
+    this.chosen,
+    this.small = false,
+    this.wide = false,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// Drawn before [label].
+  final IconData? icon;
+
+  /// What a screen reader says when [label] is too short on its own.
+  final String? semanticLabel;
+
+  /// One of several choices: whether it is the one. The chosen one is solid.
+  final bool? chosen;
+
+  /// The smaller words of a row of choices.
+  final bool small;
+
+  /// Across the whole width.
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final solid = chosen ?? false;
+    final button = FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: Size(wide ? double.infinity : 48, 40),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20, vertical: 8),
+        shape: const SlantBorder(),
+        backgroundColor: solid ? c.ink : c.up2,
+        foregroundColor: solid ? c.bg : c.ink,
+        textStyle: Theme.of(context).textTheme.labelLarge!
+            .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w700),
+        elevation: 0,
+      ),
+      child: _withIcon(icon, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
+    );
+    if (chosen == null) return button;
+    return Semantics(selected: solid, inMutuallyExclusiveGroup: true, child: button);
+  }
+}
+
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
   const TextAction(
@@ -271,7 +325,10 @@ class _ExerciseImageState extends State<ExerciseImage> {
 /// Tells [builder] whether any of this widget is on the screen. Scrolling pages
 /// that are not lazy keep their off-screen children alive, so those must be told.
 class OnScreen extends StatefulWidget {
-  const OnScreen({super.key, required this.builder});
+  const OnScreen({super.key, required this.builder, this.initially = true});
+
+  /// The answer until the first look. False for what is costly to make for nothing.
+  final bool initially;
   final Widget Function(BuildContext context, bool onScreen) builder;
 
   @override
@@ -280,7 +337,7 @@ class OnScreen extends StatefulWidget {
 
 class _OnScreenState extends State<OnScreen> {
   final _scrolls = <ScrollableState>[];
-  var _onScreen = true;
+  late var _onScreen = widget.initially;
   var _checking = false;
 
   @override

@@ -196,18 +196,11 @@ class LiveModel extends ChangeNotifier {
     return set == null ? workout : store.setValues(setId: setId, values: edit(set.values));
   });
 
-  Future<bool> complete(int setId) async {
-    final done = await _change(() async {
-      final changed = await store.completeSet(setId: setId, nowMs: now());
-      editing = openedExercise = null;
-      return changed;
-    });
-    // Whoever has logged a set has seen where Swap and Form are.
-    if (done && !settings.value.pointedOut) {
-      await _queue(() => changeSettings(settings.value.change(pointedOut: true)));
-    }
-    return done;
-  }
+  Future<bool> complete(int setId) => _change(() async {
+    final changed = await store.completeSet(setId: setId, nowMs: now());
+    editing = openedExercise = null;
+    return changed;
+  });
 
   Future<bool> undo(int setId) => _change(() async {
     final changed = await store.undoSet(setId: setId);
