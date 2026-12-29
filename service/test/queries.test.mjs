@@ -16,8 +16,8 @@ const TOP = 9_000_000_000_000_000
 const run = (sql) => db.prepare(sql).run()
 // 1,000 authors, 100 plans each; places, days and uses spread over them, so that there are many ties.
 await run(`WITH RECURSIVE i(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM i WHERE x < 999)
-  INSERT INTO accounts (id, google_sub, adult_month, handle, name, created_at, updated_at)
-  SELECT printf('%032x', x), 'sub' || x, 0, 'author' || x, 'Author ' || x, 0, 0 FROM i`)
+  INSERT INTO accounts (id, adult_month, handle, name, created_at, updated_at)
+  SELECT printf('%032x', x), 0, 'author' || x, 'Author ' || x, 0, 0 FROM i`)
 await run(`WITH RECURSIVE i(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM i WHERE x < ${PLANS - 1})
   INSERT INTO plans (n, id, owner_id, status, title, about, place, days, file, uses, created_at, updated_at)
   SELECT x + 1, printf('%032x', x), printf('%032x', x % 1000), CASE WHEN x % 1000 = 999 THEN 'waiting' ELSE 'listed' END,
@@ -38,6 +38,10 @@ const values = {
   following: [viewer, TOP],
   followers: [viewer, TOP, 99999],
   blocked: [viewer, TOP],
+  expired_sessions: [0],
+  expired_writes: [0],
+  expired_bars: [0],
+  expired_nonces: [0],
   to_review: [],
   reported: [],
 }

@@ -135,8 +135,20 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
 pub async fn delete_me(call: &mut Call) -> Answer {
     let caller = own(call).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
-    let query = "DELETE FROM accounts WHERE id = ?1";
-    sql!(&call.db, query, caller.id)?.run().await?;
+    // Under 18, deleting and starting again must not give another age.
+    let bar = "INSERT INTO barred (key, reason, until, adult_month)
+               SELECT s.key, 'deleted_minor',
+                 unixepoch(printf('%04d-%02d-01', a.adult_month / 12, a.adult_month % 12 + 1)) * 1000, a.adult_month
+               FROM sign_ins s JOIN accounts a ON a.id = s.account_id
+               WHERE s.account_id = ?1 AND a.adult_month > ?2
+               ON CONFLICT (key) DO UPDATE SET reason = excluded.reason, until = excluded.until,
+               adult_month = excluded.adult_month WHERE barred.until IS NOT NULL";
+    let delete = "DELETE FROM accounts WHERE id = ?1";
+    let batch = vec![
+        sql!(&call.db, bar, caller.id, call.month())?,
+        sql!(&call.db, delete, caller.id)?,
+    ];
+    call.db.batch(batch).await?;
     reply::done()
 }
 

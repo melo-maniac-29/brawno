@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
   "build": { "command": "./.tools/bin/worker-build --release" },
+  // Removes what has run out, once a day.
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Also a secret, SERVICE_KEY (README.md).
   // The ids of our Google sign-in clients, comma-separated. Empty refuses every sign-in.
   "vars": { "GOOGLE_CLIENT_IDS": "" },
   // `database_id` is replaced when deploying (README.md). Locally it is only a name.

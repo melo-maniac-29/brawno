@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hex, idToken, start } from './harness.mjs'
-
-const born = { year: 1990, month: 5 }
+import { start } from './harness.mjs'
 
 test('an address is limited, sign-in more tightly', async () => {
   const { call } = await start({ limits: { address: 8, signIn: 2 } })
-  const from = (ip) => ({ headers: { 'CF-Connecting-IP': ip }, body: { id_token: idToken(hex(8)), born } })
+  const from = (ip) => ({ headers: { 'CF-Connecting-IP': ip } })
   const codes = []
-  for (let i = 0; i < 3; i++) codes.push((await call('POST', '/v1/sessions', from('192.0.2.1'))).status)
+  for (let i = 0; i < 3; i++) codes.push((await call('POST', '/v1/nonces', from('192.0.2.1'))).status)
   assert.deepEqual(codes, [200, 200, 429])
-  assert.equal((await call('POST', '/v1/sessions', from('192.0.2.2'))).status, 200)
+  assert.equal((await call('POST', '/v1/sessions', { ...from('192.0.2.1'), body: { id_token: 'a.b.c' } })).code, 'rate_limited')
+  assert.equal((await call('POST', '/v1/nonces', from('192.0.2.2'))).status, 200)
   let last
-  for (let i = 0; i < 9; i++) last = await call('GET', '/v1/plans', { headers: { 'CF-Connecting-IP': '192.0.2.3' } })
+  for (let i = 0; i < 9; i++) last = await call('GET', '/v1/plans', from('192.0.2.3'))
   assert.deepEqual([last.status, last.code], [429, 'rate_limited'])
 })
 

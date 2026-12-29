@@ -2,7 +2,7 @@
 use brawno_api::{Code, WRITE_ID};
 use futures_util::StreamExt;
 use web_sys::{
-    js_sys::{Date, Reflect, Uint8Array},
+    js_sys::{self, Date, Reflect, Uint8Array},
     wasm_bindgen::{JsCast, JsValue},
     Crypto,
 };
@@ -145,6 +145,34 @@ pub fn random<const N: usize>() -> Answer<[u8; N]> {
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// HMAC-SHA-256 with the service's own secret. `purpose` keeps one use from standing in for another.
+pub async fn keyed_hash(env: &Env, purpose: &str, data: &str) -> Answer<String> {
+    let secret = env.secret("SERVICE_KEY")?.to_string();
+    if secret.len() < 32 {
+        return Err(Fail::internal("SERVICE_KEY is too short"));
+    }
+    let failed = |_| Fail::internal("hmac failed");
+    let algorithm = js_sys::JSON::parse(r#"{"name":"HMAC","hash":"SHA-256"}"#).map_err(failed)?;
+    let subtle = crypto()?.subtle();
+    let raw = Uint8Array::from(secret.as_bytes());
+    let promise = subtle
+        .import_key_with_object(
+            "raw",
+            raw.unchecked_ref(),
+            algorithm.unchecked_ref(),
+            false,
+            &js_sys::Array::of1(&"sign".into()),
+        )
+        .map_err(failed)?;
+    let key = JsFuture::from(promise).await.map_err(failed)?;
+    let data = format!("{purpose}:{data}");
+    let promise = subtle
+        .sign_with_str_and_u8_array("HMAC", key.unchecked_ref(), data.as_bytes())
+        .map_err(failed)?;
+    let mac = JsFuture::from(promise).await.map_err(failed)?;
+    Ok(hex(&Uint8Array::new(&mac).to_vec()))
 }
 
 pub async fn sha256(data: &[u8]) -> Answer<String> {

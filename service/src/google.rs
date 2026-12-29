@@ -67,8 +67,15 @@ async fn key(kid: &str, now: i64) -> Answer<Option<Jwk>> {
     Ok(found)
 }
 
-/// The Google account id in the token. `clients` are our sign-in client ids, comma-separated.
-pub async fn subject(token: &str, clients: &str, now: i64) -> Answer<String> {
+/// What a token we can believe says.
+pub struct Token {
+    /// The Google account id.
+    pub subject: String,
+    pub nonce: String,
+}
+
+/// Checks the token. `clients` are our sign-in client ids, comma-separated.
+pub async fn verify(token: &str, clients: &str, now: i64) -> Answer<Token> {
     let refused = || Fail::new(Code::BadToken);
     let jwt = check::jwt(token).ok_or_else(refused)?;
     let subject = check::claims(&jwt.claims, clients, now / 1000).ok_or_else(refused)?;
@@ -104,7 +111,10 @@ pub async fn subject(token: &str, clients: &str, now: i64) -> Answer<String> {
         .map_err(|_| refused())?;
     let good = JsFuture::from(promise).await.map_err(|_| refused())?;
     if good.as_bool() == Some(true) {
-        Ok(subject)
+        Ok(Token {
+            subject,
+            nonce: jwt.claims.nonce,
+        })
     } else {
         Err(refused())
     }

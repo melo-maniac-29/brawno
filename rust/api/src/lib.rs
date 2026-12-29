@@ -13,9 +13,16 @@ pub const WRITE_ID: &str = "Write-Id";
 /// Entries in one page of a list.
 pub const PAGE: usize = 20;
 
+/// Asked for before signing in, and handed to Google sign-in (`setNonce`), which puts it into the
+/// token. It can be used for one sign-in, for ten minutes.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Nonce {
+    pub nonce: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SignIn {
-    /// From Google sign-in on the phone.
+    /// From Google sign-in on the phone, holding a [`Nonce`].
     pub id_token: String,
     /// Asked for when the account is new ([`Code::BirthDateNeeded`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,6 +181,8 @@ pub enum Code {
     SignedOut,
     BirthDateNeeded,
     TooYoung,
+    /// The account was removed and cannot be made again.
+    Barred,
     AdultsOnly,
     Forbidden,
     NotFound,

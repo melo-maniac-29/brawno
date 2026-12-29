@@ -57,6 +57,10 @@ test('reports are listed, dismissed or acted on', async () => {
   review('remove-account', person.id)
   assert.equal((await call('GET', '/v1/me', { token: person.token })).code, 'signed_out')
   assert.equal((await call('GET', `/v1/plans/${id}`)).code, 'not_found')
+  // The same Google account cannot start again, and the daily job does not forget it.
+  await server.daily()
+  const back = await server.signIn(person.sub, { born: { year: 1990, month: 1 } })
+  assert.deepEqual([back.status, back.code], [403, 'barred'])
 })
 
 test('the same accounts cannot hide an approved plan again, unless it changes', async () => {

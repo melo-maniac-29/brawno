@@ -24,6 +24,7 @@ impl Fail {
             Code::BirthDateNeeded => "Say when you were born",
             Code::TooYoung => "You need to be 13 to have an account",
             Code::AdultsOnly => "You need to be 18 for this",
+            Code::Barred => "This account was removed",
             Code::Forbidden => "You cannot do this",
             Code::NotFound => "There is nothing here",
             Code::HandleTaken => "Someone else has this handle",
@@ -64,7 +65,7 @@ impl Fail {
         match self.code {
             Code::BadRequest | Code::BadPlan | Code::WriteIdNeeded => 400,
             Code::BadToken | Code::SignedOut => 401,
-            Code::TooYoung | Code::AdultsOnly | Code::Forbidden => 403,
+            Code::TooYoung | Code::Barred | Code::AdultsOnly | Code::Forbidden => 403,
             Code::NotFound => 404,
             Code::BirthDateNeeded | Code::HandleTaken | Code::NameNeeded => 409,
             Code::WriteIdReused | Code::TooMany => 409,
@@ -74,11 +75,15 @@ impl Fail {
         }
     }
 
+    pub fn log(&self, name: &str) {
+        // An error about a row can quote what is in it: only what comes before a quote is logged.
+        let cause = self.cause.split(['"', '`']).next().unwrap_or_default();
+        console_error!("{name}: {cause}");
+    }
+
     pub fn respond(self, name: &str) -> worker::Result<Response> {
         if self.code == Code::Internal {
-            // An error about a row can quote what is in it: only what comes before a quote is logged.
-            let cause = self.cause.split(['"', '`']).next().unwrap_or_default();
-            console_error!("{name}: {cause}");
+            self.log(name);
         }
         let status = self.status();
         let body = Error {

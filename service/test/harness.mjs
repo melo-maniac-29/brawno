@@ -12,6 +12,8 @@ import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare'
 export const root = path.resolve(import.meta.dirname, '..')
 export const CLIENT = 'test-client.apps.googleusercontent.com'
 export const KEYS_URL = 'https://www.googleapis.com/oauth2/v3/certs'
+// The service's own secret, made for this run. Deployed, it is set with `wrangler secret put`.
+const SERVICE_KEY = randomBytes(32).toString('hex')
 
 const bundle = path.join(root, 'build/bundle')
 const wasm = fs.readdirSync(bundle).find((f) => f.endsWith('.wasm'))
@@ -31,25 +33,33 @@ export function idToken(sub, claims = {}, { key = googleKey, header = {} } = {})
   return `${signed}.${sign('sha256', Buffer.from(signed), key.privateKey).toString('base64url')}`
 }
 
+// Every folder made here goes when the process ends, also when a script stops it early.
+const made = new Set()
+process.on('exit', () => made.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })))
+function folder(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), name))
+  made.add(dir)
+  return dir
+}
+
 // The migrations are applied once, by wrangler as when deploying, and each server gets a copy.
 let template
 function migrated() {
   if (template) return template
-  template = fs.mkdtempSync(path.join(os.tmpdir(), 'brawno-db-'))
+  template = folder('brawno-db-')
   execFileSync(path.join(root, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', template], {
     cwd: root,
     stdio: 'pipe',
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' },
   })
-  process.on('exit', () => fs.rmSync(template, { recursive: true, force: true }))
   return template
 }
 
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, inspectorPort } = {}) {
-  const persist = fs.mkdtempSync(path.join(os.tmpdir(), 'brawno-test-'))
+export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort } = {}) {
+  const persist = folder('brawno-test-')
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
   const fetched = []
@@ -60,7 +70,7 @@ export async function start({ limits = {}, clients = CLIENT, inspectorPort } = {
     ],
     modulesRoot: bundle,
     compatibilityDate: '2026-12-01',
-    bindings: { GOOGLE_CLIENT_IDS: clients },
+    bindings: { GOOGLE_CLIENT_IDS: clients, SERVICE_KEY: serviceKey },
     d1Databases: { DB: 'local' },
     // So that a test can say which address it calls from, as Cloudflare does in production.
     stripCfConnectingIp: false,
@@ -113,15 +123,26 @@ export async function start({ limits = {}, clients = CLIENT, inspectorPort } = {
     return answer.json
   }
 
+  /** Signs in as the phone does: a nonce from the service, then Google's token holding it. */
+  async function signIn(sub, { born, claims = {}, how, headers } = {}) {
+    const nonce = (await ok('POST', '/v1/nonces', { headers })).nonce
+    return call('POST', '/v1/sessions', { headers, body: { id_token: idToken(sub, { nonce, ...claims }, how), born } })
+  }
+
+  /** Runs the daily job. */
+  const daily = async () => (await mf.getWorker()).scheduled({ cron: '17 3 * * *' })
+
   /** A signed-in account: an adult unless `born` says otherwise, with a profile if `name` is given. */
   async function account({ sub = hex(8), born = { year: 1990, month: 5 }, name, handle } = {}) {
-    const session = await ok('POST', '/v1/sessions', { body: { id_token: idToken(sub), born } })
+    const answer = await signIn(sub, { born })
+    assert.equal(answer.status, 200, JSON.stringify(answer.json))
+    const session = answer.json
     const person = { sub, token: session.token, id: session.account_id }
     if (name) await ok('PUT', '/v1/me/profile', { token: person.token, body: { name, handle } })
     return person
   }
 
-  return { mf, db, call, ok, account, logs, fetched, persist }
+  return { mf, db, call, ok, account, signIn, daily, logs, fetched, persist }
 }
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex')

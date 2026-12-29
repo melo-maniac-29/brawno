@@ -12,7 +12,7 @@ const USAGE = `usage: ./review [--remote] <command>
   reject <plan>                 take it out; the author's next plan waits again
   dismiss <plan-or-account>     close the reports about it
   clear-profile <account>       empty a profile's name, handle, text and links
-  remove-account <account>      delete an account and everything in it`
+  remove-account <account>      delete an account and everything in it, and bar its sign-in`
 
 const here = import.meta.dirname
 const args = process.argv.slice(2)
@@ -88,7 +88,12 @@ switch (command) {
     )
     break
   case 'remove-account':
-    changed(run(`DELETE FROM accounts WHERE id = '${id}' RETURNING id`))
+    // The sign-in cannot make an account again.
+    changed(
+      run(`INSERT INTO barred (key, reason) SELECT key, 'removed' FROM sign_ins WHERE account_id = '${id}'
+          ON CONFLICT (key) DO UPDATE SET reason = 'removed', until = NULL, adult_month = NULL;
+        DELETE FROM accounts WHERE id = '${id}' RETURNING id`),
+    )
     break
   default:
     stop(USAGE)

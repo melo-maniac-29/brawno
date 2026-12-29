@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { everyPage, hex, idToken, planFile, publish, start } from './harness.mjs'
+import { everyPage, hex, planFile, publish, start } from './harness.mjs'
 
 const server = await start()
 const { call, ok, account, db } = server
@@ -179,6 +179,7 @@ test('deleting an account leaves nothing of it behind', async () => {
   const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%' AND name <> 'd1_migrations'").all()).results.map((r) => r.name)
   assert.ok(tables.includes('accounts') && tables.includes('plan_search_content'), tables.join())
   const traces = [gone.id, gone.sub, handle, mine, 'Zebedee', 'Quokka', 'quokka']
+  assert.ok(tables.includes('sign_ins'))
   for (const table of tables) {
     const rows = (await db.prepare(`SELECT * FROM "${table}"`).all()).results
     const held = JSON.stringify(rows, (_, v) => (Array.isArray(v) && v.every(Number.isInteger) ? Buffer.from(v).toString('latin1') : v))
@@ -186,7 +187,7 @@ test('deleting an account leaves nothing of it behind', async () => {
   }
   assert.equal((await db.prepare('SELECT count(*) AS n FROM plan_search WHERE plan_search MATCH ?').bind('quokka').first()).n, 0)
   // The same Google account starts again from nothing.
-  const back = await ok('POST', '/v1/sessions', { body: { id_token: idToken(gone.sub), born: { year: 1990, month: 1 } } })
+  const back = (await server.signIn(gone.sub, { born: { year: 1990, month: 1 } })).json
   assert.notEqual(back.account_id, gone.id)
 })
 

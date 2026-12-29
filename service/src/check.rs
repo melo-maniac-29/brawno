@@ -148,6 +148,23 @@ pub fn search(typed: &str, place: Option<&str>, days: Option<i64>) -> Option<Str
     Some(asked)
 }
 
+/// A nonce is `expiry.random.mac`. Gives what the mac is over, the mac and the expiry in seconds, if it
+/// has not run out.
+pub fn nonce(nonce: &str, now: i64) -> Option<(&str, &str, i64)> {
+    let (signed, mac) = nonce.rsplit_once('.')?;
+    let expires: i64 = signed.split_once('.')?.0.parse().ok()?;
+    (now < expires).then_some((signed, mac, expires))
+}
+
+/// Compares without telling by its time how much was right.
+pub fn same(one: &str, other: &str) -> bool {
+    let differences = one
+        .bytes()
+        .zip(other.bytes())
+        .fold(0, |d, (a, b)| d | (a ^ b));
+    one.len() == other.len() && differences == 0
+}
+
 /// Seconds Google allows its keys to be kept, within reason.
 pub fn max_age(cache_control: &str) -> i64 {
     let said = cache_control
@@ -184,6 +201,8 @@ pub struct Claims {
     pub iss: String,
     pub aud: String,
     pub sub: String,
+    #[serde(default)]
+    pub nonce: String,
     pub iat: i64,
     pub exp: i64,
 }

@@ -14,7 +14,7 @@ mod store;
 mod web;
 
 use brawno_api::Code;
-use worker::{event, Context, Env, Method, Request, Response};
+use worker::{event, Context, Env, Method, Request, Response, ScheduleContext, ScheduledEvent};
 
 use crate::{
     reply::{Answer, Fail},
@@ -28,6 +28,18 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
     match route(req, env, &mut name).await {
         Ok(response) => Ok(response),
         Err(fail) => fail.respond(name),
+    }
+}
+
+/// The daily job (`triggers` in wrangler.jsonc).
+#[event(scheduled)]
+async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+    let done = match env.d1("DB") {
+        Ok(db) => session::clean(&db, web_sys::js_sys::Date::now() as i64).await,
+        Err(e) => Err(e.into()),
+    };
+    if let Err(fail) = done {
+        fail.log("daily job");
     }
 }
 
@@ -46,6 +58,7 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         }};
     }
     match (method, parts.as_slice()) {
+        (Post, ["v1", "nonces"]) => to!("POST nonces", session::nonce(&mut call)),
         (Post, ["v1", "sessions"]) => to!("POST sessions", session::sign_in(&mut call)),
         (Delete, ["v1", "sessions", "current"]) => {
             to!("DELETE session", session::sign_out(&mut call))

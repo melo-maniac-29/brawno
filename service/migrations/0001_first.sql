@@ -4,7 +4,6 @@
 
 CREATE TABLE accounts (
   id TEXT PRIMARY KEY,
-  google_sub TEXT NOT NULL UNIQUE,
   -- Months since year 0 (year * 12 + month - 1) from which they are surely 18.
   adult_month INTEGER NOT NULL,
   tier TEXT NOT NULL DEFAULT 'free',
@@ -20,12 +19,43 @@ CREATE TABLE accounts (
   updated_at INTEGER NOT NULL
 ) STRICT;
 
+-- Who can sign in to an account. Another provider can be added without changing accounts.
+CREATE TABLE sign_ins (
+  provider TEXT NOT NULL CHECK (provider IN ('google')),
+  subject TEXT NOT NULL,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  -- A keyed hash of provider and subject, to bar them when the account goes.
+  key TEXT NOT NULL,
+  PRIMARY KEY (provider, subject)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX sign_ins_account ON sign_ins (account_id);
+
+-- Who cannot make an account, so that the age rules and a removal cannot be got round by deleting or
+-- trying again. Only a keyed hash of the sign-in: without the secret it names nobody.
+CREATE TABLE barred (
+  key TEXT PRIMARY KEY,
+  reason TEXT NOT NULL CHECK (reason IN ('under_13', 'deleted_minor', 'removed')),
+  -- Milliseconds. Null for ever.
+  until INTEGER,
+  -- For a deleted account under 18: the age it gets back.
+  adult_month INTEGER
+) STRICT, WITHOUT ROWID;
+CREATE INDEX barred_until ON barred (until) WHERE until IS NOT NULL;
+
+-- Nonces that have signed in, until they would have run out anyway.
+CREATE TABLE used_nonces (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX used_nonces_expiry ON used_nonces (expires_at);
+
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   expires_at INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX sessions_account ON sessions (account_id);
+CREATE INDEX sessions_expiry ON sessions (expires_at);
 
 -- Writes already done, so that sending one again does nothing.
 CREATE TABLE writes (
@@ -36,6 +66,7 @@ CREATE TABLE writes (
   at INTEGER NOT NULL,
   PRIMARY KEY (account_id, id)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX writes_at ON writes (at);
 
 CREATE TABLE follows (
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
