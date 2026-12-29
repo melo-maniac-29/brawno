@@ -48,6 +48,7 @@ const values = {
   expired_spent_writes: [0],
   expired_teams: [0],
   my_invites: [viewer, 0],
+  friends: [viewer, TOP],
   to_review: [],
   reported: [],
 }

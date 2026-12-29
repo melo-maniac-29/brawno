@@ -39,6 +39,15 @@ pub struct Team {
     pub ends_at: i64,
 }
 
+/// `POST /v1/teams/look`, with the body of [`Join`]: what one is asked into, before accepting.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Preview {
+    pub id: String,
+    /// The host's name; empty if their account is gone.
+    pub host: String,
+    pub plan: Box<fit_plan::Plan>,
+}
+
 /// `GET /v1/me/team`.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CurrentTeam {
@@ -71,6 +80,10 @@ pub struct State {
     /// When the rest ends, by the service's clock (see `welcome.now`).
     pub rest_until: Option<i64>,
     pub finished: bool,
+    /// How many sets the current exercise has, for "set 2 of 3".
+    pub of: u32,
+    /// What is done at the current place instead, if not what the routine says. As [`Done::swapped`].
+    pub doing: Option<String>,
     /// Weights are then dropped by the service: nobody sees them.
     pub hide_weights: bool,
     /// What was done, one entry for each exercise with a done set.

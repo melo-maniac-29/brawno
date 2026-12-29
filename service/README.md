@@ -75,6 +75,8 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |
 | `POST /v1/reports` | Report a plan or a profile | yes |
 | `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
+| `POST /v1/teams/look` | Who hosts and what is trained, before accepting; same body and refusals as joining | yes |
+| `GET /v1/me/friends` | Those you follow who follow you back | yes |
 | `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
 | `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
 | `GET /v1/me/invites` | Invitations to you | yes |

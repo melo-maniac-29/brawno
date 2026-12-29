@@ -332,6 +332,11 @@ pub async fn followers(call: &mut Call) -> Answer {
     list(call, include_str!("queries/followers.sql")).await
 }
 
+/// Those you follow who follow you back, each as the other can see: whom one may invite.
+pub async fn friends(call: &mut Call) -> Answer {
+    list(call, include_str!("queries/friends.sql")).await
+}
+
 pub async fn blocked(call: &mut Call) -> Answer {
     list(call, include_str!("queries/blocked.sql")).await
 }

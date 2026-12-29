@@ -45,13 +45,13 @@ test('four people train together, from the start to the end', async () => {
   assert.deepEqual(m.welcome.members.map((x) => [x.name, x.here]).sort(), [['Anu', true], ['Host', true], ['Meera', true], ['Vishnu', true]])
 
   const rest = Date.now() + 90_000
-  const state = lifted(60000, 8, { set: 1, rest_until: rest })
+  const state = lifted(60000, 8, { set: 1, of: 3, doing: 'other', rest_until: rest })
   h.update(1, state)
   for (const other of [a, v, m]) {
     const { member } = await other.next('member')
     assert.equal(member.id, host.id)
     assert.deepEqual(member.state.exercises, [{ slot: 0, sets: [{ set: 0, weight_g: 60000, reps: 8 }] }])
-    assert.equal(member.state.rest_until, rest)
+    assert.deepEqual([member.state.rest_until, member.state.of, member.state.doing], [rest, 3, 'other'])
   }
   // Own weights, and a swapped exercise.
   a.update(1, { exercises: [{ slot: 0, swapped: 'barbell-bench-press', sets: [{ set: 0, weight_g: 30000, reps: 10 }] }] })
@@ -171,6 +171,8 @@ test('messages that cannot be are refused: there is no free text to chat with', 
     lifted(1000, 100_000),
     { set: 100 },
     { exercise: 100 },
+    { of: 101 },
+    { doing: 'hello there' },
     { rest_until: Date.now() + 100 * 3600_000 },
     { exercises: [{ slot: 0, sets: Array.from({ length: 201 }, () => ({ set: 0 })) }] },
   ]

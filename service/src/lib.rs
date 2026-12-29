@@ -92,6 +92,8 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Post, ["v1", "reports"]) => to!("POST report", plans::report(&mut call)),
         (Post, ["v1", "teams"]) => to!("POST team", team::start(&mut call)),
         (Post, ["v1", "teams", "join"]) => to!("POST join", team::join(&mut call)),
+        (Post, ["v1", "teams", "look"]) => to!("POST look", team::look(&mut call)),
+        (Get, ["v1", "me", "friends"]) => to!("GET friends", people::friends(&mut call)),
         (Get, ["v1", "me", "team"]) => to!("GET my team", team::current(&mut call)),
         (Get, ["v1", "me", "invites"]) => to!("GET invites", team::invites(&mut call)),
         (Delete, ["v1", "me", "invites", id]) => to!("DELETE invite", team::decline(&mut call, id)),

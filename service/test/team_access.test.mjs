@@ -370,3 +370,40 @@ test('the alarm removes a session when its hours are over', async () => {
   assert.equal(await short.count('team_members'), 0)
   assert.equal((await short.upgrade(host, team.id)).status, 404)
 })
+
+test('looking shows who hosts and what is trained, and lets nobody in', async () => {
+  const { team, host } = await group(0)
+  const name = (await ok('GET', '/v1/me', { token: host.token })).name
+  const guest = await person()
+  const look = (who, body) => call('POST', '/v1/teams/look', { token: who.token, body })
+  const seen = await look(guest, { code: team.code })
+  assert.equal(seen.status, 200, JSON.stringify(seen.json))
+  assert.deepEqual([seen.json.id, seen.json.host, seen.json.plan.routines[0].name], [team.id, name, 'Day one'])
+  assert.deepEqual(await memberIds(team.id), [host.id])
+  // The same refusals as joining.
+  assert.equal((await look(guest, { team: team.id })).code, 'not_found')
+  assert.equal((await look(guest, { code: 'AAAAAAAA' })).code, 'not_found')
+  await block(host, guest)
+  assert.equal((await look(guest, { code: team.code })).code, 'not_found')
+  const child = await account({ born: { year: new Date().getFullYear() - 15, month: 1 } })
+  assert.equal((await look(child, { code: team.code })).code, 'adults_only')
+  assert.equal((await look(await account(), { code: team.code })).code, 'name_needed')
+  assert.equal((await call('POST', '/v1/teams/look', { body: { code: team.code } })).code, 'signed_out')
+  // It counts as a try at a code.
+  const guesser = await person()
+  for (let i = 0; i < 30; i++) await look(guesser, { code: 'AAAAAAAA' })
+  assert.equal((await look(guesser, { code: team.code })).code, 'daily_limit')
+})
+
+test('friends are those followed both ways, each as the other can see', async () => {
+  const [me, friend, fan, idol, hidden] = [await person(), await person('Friend'), await person(), await person(), await person()]
+  await follow(me, friend)
+  await follow(me, hidden)
+  await ok('PUT', `/v1/follows/${me.id}`, { token: fan.token })
+  await ok('PUT', `/v1/follows/${idol.id}`, { token: me.token })
+  await db.prepare('UPDATE follows SET shown = 0 WHERE account_id = ? AND other_id = ?').bind(hidden.id, me.id).run()
+  const friends = async () => (await ok('GET', '/v1/me/friends', { token: me.token })).items.map((p) => p.name)
+  assert.deepEqual(await friends(), ['Friend'])
+  await db.prepare('UPDATE follows SET shown = 0 WHERE account_id = ? AND other_id = ?').bind(me.id, friend.id).run()
+  assert.deepEqual(await friends(), [])
+})

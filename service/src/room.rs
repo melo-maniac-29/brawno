@@ -91,6 +91,8 @@ fn possible(state: &Shared, start: &Start) -> bool {
     let sets = state.exercises.iter().map(|e| e.sets.len()).sum::<usize>();
     state.exercise < 100
         && state.set < 100
+        && state.of <= 100
+        && state.doing.as_deref().is_none_or(known)
         && within(state.rest_until, start.ends_at + 3_600_000)
         && state.exercises.len() <= 40
         && sets <= 200
@@ -382,6 +384,12 @@ impl DurableObject for Team {
                 self.ctx.storage().put("team", &start).await?;
                 let after = std::time::Duration::from_millis((start.ends_at - now()).max(0) as u64);
                 self.ctx.storage().set_alarm(after).await?;
+            }
+            (Method::Get, "/plan") => {
+                return match self.start().await? {
+                    Some(start) => Response::from_json(&start.plan),
+                    None => Response::error("gone", 404),
+                };
             }
             (Method::Post, "/remove") => {
                 if self.start().await?.is_some() {

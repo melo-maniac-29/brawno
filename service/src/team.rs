@@ -4,7 +4,7 @@
 //! Whoever is taken out of a session is taken out of the object first and out of the database after,
 //! so that a failure in between can be retried.
 use brawno_api::{
-    team::{CurrentTeam, Invite, Join, Team, GROUP, MAX_PLAN},
+    team::{CurrentTeam, Invite, Join, Preview, Team, GROUP, MAX_PLAN},
     Code, Page, Person,
 };
 use serde::Deserialize;
@@ -245,17 +245,16 @@ async fn mutual(call: &Call, a: &str, b: &str) -> Answer<bool> {
     Ok(store::number(sql!(&call.db, query, a, b)?).await? == 2)
 }
 
-pub async fn join(call: &mut Call) -> Answer {
-    let caller = session::required(call).await?;
-    let body = call.body(1024).await?;
-    let write = call.write(&caller, &body).await?;
-    let asked: Join = web::parse(&body)?;
-    if write.done {
-        return current_team(call, &caller).await;
-    }
-    may(Some(&who(&caller)), Action::Join, About::NewTeam)?;
+/// The session of a code or an invitation, if it takes the caller. Every refusal answers alike, so
+/// that nobody learns of a block. The second value: the caller is in it already.
+async fn admit(
+    call: &mut Call,
+    caller: &Caller,
+    asked: Join,
+    current: Option<&Row>,
+) -> Answer<(Row, bool)> {
+    may(Some(&who(caller)), Action::Join, About::NewTeam)?;
     has_name(call, &caller.id).await?;
-    // Every refusal below answers alike, so that nobody learns of a block.
     let gone = || Fail::new(Code::NotFound);
     let team = match (asked.code, asked.team) {
         (Some(code), None) => {
@@ -283,22 +282,63 @@ pub async fn join(call: &mut Call) -> Answer {
         }
         _ => return Err(Fail::new(Code::BadRequest)),
     };
-    let current = current_of(call, &caller.id).await?;
-    let member = current.as_ref().is_some_and(|row| row.id == team.id);
+    let member = current.is_some_and(|row| row.id == team.id);
     if !member {
         let about = About::Team {
             member,
             host: false,
             open: open_to(call, &team.id, &caller.id).await?,
         };
-        may(Some(&who(&caller)), Action::Join, about)?;
+        may(Some(&who(caller)), Action::Join, about)?;
+    }
+    Ok((team, member))
+}
+
+/// What one is asked into, before accepting it.
+pub async fn look(call: &mut Call) -> Answer {
+    let caller = session::required(call).await?;
+    call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    let asked: Join = web::parse(&call.body(1024).await?)?;
+    let current = current_of(call, &caller.id).await?;
+    let (team, _) = admit(call, &caller, asked, current.as_ref()).await?;
+    #[derive(Deserialize)]
+    struct Host {
+        name: String,
+    }
+    let query = "SELECT name FROM accounts WHERE id = ?1";
+    let host = store::one::<Host>(sql!(&call.db, query, team.host_id)?).await?;
+    let request = Request::new("http://team/plan", Method::Get)?;
+    let mut response = object(call, &team.id)?.fetch_with_request(request).await?;
+    if response.status_code() != 200 {
+        return Err(Fail::new(Code::NotFound));
+    }
+    reply::json(&Preview {
+        id: team.id,
+        host: host.map(|h| h.name).unwrap_or_default(),
+        plan: Box::new(response.json().await?),
+    })
+}
+
+pub async fn join(call: &mut Call) -> Answer {
+    let caller = session::required(call).await?;
+    let body = call.body(1024).await?;
+    let write = call.write(&caller, &body).await?;
+    let asked: Join = web::parse(&body)?;
+    if write.done {
+        return current_team(call, &caller).await;
+    }
+    let current = current_of(call, &caller.id).await?;
+    let (team, member) = admit(call, &caller, asked, current.as_ref()).await?;
+    if !member {
         if current.is_some() {
             return Err(already_in_one());
         }
         add(call, &write, &team.id, &caller.id).await?;
     }
     let joined = current_of(call, &caller.id).await?;
-    let joined = joined.filter(|row| row.id == team.id).ok_or_else(gone)?;
+    let joined = joined
+        .filter(|row| row.id == team.id)
+        .ok_or_else(|| Fail::new(Code::NotFound))?;
     reply::json(&joined.team(&caller.id, &origin(call)?))
 }
 
