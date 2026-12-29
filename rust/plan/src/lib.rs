@@ -371,7 +371,8 @@ pub fn text(value: &mut String, what: &str, longest: usize) -> Result<()> {
     // Persian, Indian scripts and emoji join or part two visible letters with these.
     let joiner = |c: char| matches!(c, '\u{200c}' | '\u{200d}');
     // These only change how the letter before them looks.
-    let selector = |c: char| matches!(c, '\u{fe00}'..='\u{fe0f}');
+    let supplement = |c: char| matches!(c, '\u{e0100}'..='\u{e01ef}');
+    let selector = |c: char| matches!(c, '\u{fe00}'..='\u{fe0f}') || supplement(c);
     let visible = |c: &char| !c.is_whitespace() && !joiner(*c) && !selector(*c);
     let misplaced = letters.iter().enumerate().any(|(i, &c)| {
         joiner(c)
@@ -379,8 +380,14 @@ pub fn text(value: &mut String, what: &str, longest: usize) -> Result<()> {
                 && (visible(&letters[i - 1]) || selector(letters[i - 1]))
                 && letters.get(i + 1).is_some_and(visible))
     });
+    // Those for ideographs also need something to carry them.
+    let adrift = letters
+        .iter()
+        .enumerate()
+        .any(|(i, &c)| supplement(c) && !(i > 0 && visible(&letters[i - 1])));
     ensure!(
         !misplaced
+            && !adrift
             && (letters.is_empty() || letters.iter().any(visible))
             && !letters
                 .iter()
@@ -396,7 +403,8 @@ fn hidden(c: char) -> bool {
         '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
         | '\u{180b}'..='\u{180f}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}'
         | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
-        | '\u{fff9}'..='\u{fffb}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e007f}')
+        | '\u{fff9}'..='\u{fffb}' | '\u{13430}'..='\u{1343f}' | '\u{1bca0}'..='\u{1bca3}'
+        | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e007f}')
 }
 
 /// A name: something to show, on one line.
@@ -428,6 +436,24 @@ mod tests {
             "\u{fe00}\u{fe0f}",
         ] {
             assert!(!allowed(only), "{only:?}");
+        }
+    }
+
+    #[test]
+    fn more_that_cannot_be_seen_is_refused() {
+        for c in "\u{13430}\u{1343f}\u{1d159}\u{1bca0}\u{1bca3}".chars() {
+            assert!(!allowed(&format!("a{c}b")), "U+{:04X}", u32::from(c));
+        }
+        // These choose the shape of an ideograph, and need one before them.
+        assert!(allowed("葛\u{e0100}"));
+        assert!(allowed("辻\u{e01ef}元"));
+        for alone in [
+            "\u{e0100}",
+            "\u{e0100}a",
+            "a \u{e01ef}b",
+            "a\u{e0100}\u{e0101}",
+        ] {
+            assert!(!allowed(alone), "{alone:?}");
         }
     }
 
