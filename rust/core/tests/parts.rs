@@ -500,3 +500,39 @@ fn a_stretch_is_not_counted_as_planned_work() {
     finish_all(&mut s, MONDAY + 1);
     assert_eq!(s.low_group(starts, dates, 6).unwrap(), None);
 }
+
+#[test]
+fn a_heavier_warm_up_of_a_lift_beats_no_record() {
+    let mut s = store();
+    let work = s
+        .save_routine(routine("Work", vec![item("press", vec![plan(kg(20, 10))])]))
+        .unwrap();
+    s.start_workout(Some(work), 1).unwrap();
+    finish_all(&mut s, 10);
+    s.start_workout(None, 20).unwrap();
+    s.discard_workout().unwrap();
+    let light = s
+        .save_routine(routine("Light", vec![warm("press", plan(kg(20, 10)))]))
+        .unwrap();
+    s.start_workout(Some(light), 30).unwrap();
+    s.set_values(set_of(&running(&s), "press"), kg(90, 10))
+        .unwrap();
+    assert!(tick(&mut s, "press").exercises[0].sets[0]
+        .records
+        .is_empty());
+}
+
+#[test]
+fn picking_a_set_brings_its_part_back_and_a_done_part_is_never_skipped() {
+    let mut s = store();
+    let id = full(&mut s);
+    s.start_workout(Some(id), 1).unwrap();
+    let w = s.skip_part(Section::Stretch, true).unwrap();
+    assert!(w.exercises[3].skipped);
+    let w = s.select_set(set_of(&w, "doorway")).unwrap();
+    assert!(!w.exercises[3].skipped);
+
+    tick(&mut s, "treadmill");
+    let w = s.skip_part(Section::WarmUp, true).unwrap();
+    assert!(!w.exercises[0].skipped, "what was done was not skipped");
+}
