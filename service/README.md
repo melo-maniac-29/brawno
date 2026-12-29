@@ -67,15 +67,20 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
   published plan shows its author). Turning 18 makes nothing public until they save a profile.
 - What is stored about a person, and what outlives deleting the account, is listed for the privacy notice in
   [the design](../docs/superpowers/specs/2026-12-29-people-design.md). `barred` holds an HMAC of the sign-in under
-  `SERVICE_KEY`; changing that secret forgets who is barred.
+  `SERVICE_KEY`. **Changing that secret loses the bars already written**: they are no longer found. Each account takes
+  up the new secret at its next sign-in, so later bars work from then on; a removal or deletion before that is written
+  under the old one and is lost too.
 - An author's first plan **waits** for a person. It opens by its link but is not listed. Three reports from accounts
   at least 7 days old **hide** a plan, and the author's next plan waits again. Every report reaches the maintainer. Once
   a version is approved or its reports dismissed, only reports about a later version can hide it.
 - A changed plan replaces the file and its version number rises. The id of a plan that is gone is never used again.
-- A block list keeps the name and handle only as they could be seen when blocking. A handle given up is held 90 days
-  for its former owner. Handles that pass for the app or its staff are refused.
-- Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day (sign-ins included; deleting
-  the account is always possible, and starting again the same day does not reset the count), 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day. The
+- A block list keeps the name and handle only as they could be seen when blocking. A handle used for 7 days is held
+  90 days for its former owner when given up; one used for less is free at once. One taken away by the maintainer is
+  held however long it was used. Handles that pass for the app or its staff are refused.
+- Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
+  20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
+  neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
+  Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
 
@@ -102,6 +107,8 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
 - **Text search** reads about 60 to 80 rows for a page of a common word among 100,000 plans, at the start of its list
   and deep in it. A word that most plans hold still costs the search index time. Searching is limited to 30 a minute for
   each address.
+- **Deleting a very popular account** also deletes every follow and block of it and every count of its plans' use, in
+  one go. With tens of thousands of followers that may write more rows than a free day allows.
 - **Size.** A free D1 database holds 500 MB (not the 5 GB of the whole account): some 100,000 real plans, or about
   2,000 of the largest.
 - D1 cannot export a database that has a full-text table; drop `plan_search` in a copy first.

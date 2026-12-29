@@ -51,8 +51,8 @@ Name, short line, town (optional), picture from a set of exercise poses or lette
 - Stored about a person: the sign-in provider and its id for them (no email address, no name from Google), the month from which they are an adult (not the birth date), what they typed into a public profile, whom they follow and block, what they publish and report.
 - Deleting the account removes all of it, with these exceptions:
   - A keyed hash of the sign-in, a reason and an end date, in three cases only: someone refused as under 13 (30 days, so that an honest mistake heals), a deleted account under 18 (until the month they turn 18, so that a new account gets the same age), and an account a maintainer removed (no end). Without the service's secret the hash names nobody.
-  - The same hash with the number of changes the account made that day, until the next day, so that starting again does not reset the daily limit.
-  - A handle that was given up is held for 90 days, and a hash of every plan id is kept for good, so that neither can be taken over. Neither says whose it was.
+  - The same hash with the number of changes and sign-ins the account made that day, until the next day, so that starting again does not reset the daily limits.
+  - A handle that was used for 7 days, or taken away by a maintainer, is held for 90 days after it is given up, and a hash of every plan id is kept for good, so that neither can be taken over. Neither says whose it was.
   - Cloudflare's database can be restored to any point of the last 7 days, which still holds deleted data.
 - Sessions, the notes that stop a write happening twice (30 days) and used sign-in codes are removed by a daily job.
 
