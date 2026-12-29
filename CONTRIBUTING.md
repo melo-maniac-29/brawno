@@ -27,6 +27,8 @@ Run `./check` before every commit. It checks formatting, lints and all tests, an
 - **Files in `lib/src/rust` and `rust/src/frb_generated.rs` are generated.** Change `rust/src/api`, then run `flutter_rust_bridge_codegen generate`.
 - **Knowledge goes in the repo**, in code, a test or a document, never only in someone's head.
 - **Add a dependency only when it clearly beats a few lines of our own.**
+  Its licence must allow shipping it in an MIT app, and its notice must be on the app's licence page: run
+  `python3 tool/notices.py` after a Rust change, and update its list after an Android one.
 
 ## Saved data
 
