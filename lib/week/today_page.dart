@@ -350,24 +350,23 @@ class _Hero extends StatelessWidget {
       );
     }
     // A short phone gets a smaller picture, so the start button stays on the screen.
-    final height = picture == null ? 200.0 : (screen.height - 452).clamp(232.0, 328.0);
-    return SizedBox(
-      height: height,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ...words,
-            // It moves, so it has the room under the words to itself.
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: image(min(290, screen.width - 48), double.infinity),
-              ),
-            ),
-          ],
-        ),
+    // A long name takes two lines, so its picture is smaller too.
+    final height = (screen.height - 452).clamp(232.0, 328.0) - (name.length > 12 ? 202 : 136);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...words,
+          // It moves, so it has its own room under the words.
+          if (image(min(290, screen.width - 48), max(96.0, height)) case final shown?)
+            SizedBox(
+              width: double.infinity,
+              child: Align(alignment: Alignment.centerRight, child: shown),
+            )
+          else
+            const SizedBox(height: 64),
+        ],
       ),
     );
   }

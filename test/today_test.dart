@@ -285,6 +285,21 @@ void main() {
     }
   });
 
+  testWidgets('a long name on a small phone still fits above its picture', (tester) async {
+    final day = await tester.workoutOf('Shoulders, upper back and the rest of it', 'machine-leg-press');
+    final week = await tester.core(
+      () => store.saveWeek(
+        week: Week(id: 0, name: 'Mine', days: [null, null, null, day, null, null, null], active: false),
+        todayDate: monday,
+      ),
+    );
+    await tester.core(() => store.useWeek(id: week, todayDate: monday));
+    await tester.load(_page);
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.answer();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a running workout is not shown twice on Today', (tester) async {
     settings.value = settings.value.change(welcomed: true);
     final ids = await tester.usualWeek();
