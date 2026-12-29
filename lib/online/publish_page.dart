@@ -61,7 +61,9 @@ class _PublishPageState extends State<PublishPage> {
 
   Future<_Data> _load() async {
     final account = online!.accountId;
-    final id = account == null ? null : await store.published(account: account, week: widget.week, id: widget.localId);
+    final id = account == null
+        ? null
+        : await online!.publishedAs(account: account, week: widget.week, localId: widget.localId);
     Published? there;
     if (id != null) {
       try {
@@ -74,7 +76,7 @@ class _PublishPageState extends State<PublishPage> {
     return (
       exercises: await exercisesById([
         for (final r in _plan.routines)
-          for (final e in r.exercises) e.exerciseId,
+          for (final e in r.exercises) ...[e.exerciseId, ...e.alternatives],
       ]),
       id: id,
       there: there,
@@ -108,15 +110,32 @@ class _PublishPageState extends State<PublishPage> {
     if (_busy) return;
     _busy = true;
     try {
+      final before = online!.accountId;
       if (!await ensureSignedIn(context, 'Sign in to publish a plan.') || !mounted) return;
+      // Everything from here on is for this account.
+      final account = online!.accountId;
+      if (before == null && account != null) {
+        final earlier = await online!.publishedAs(account: account, week: widget.week, localId: widget.localId);
+        if (!mounted) return;
+        if (earlier != null) {
+          showNote(ScaffoldMessenger.of(context), 'You published this before. Check what it says now.');
+          Navigator.pop(context);
+          return;
+        }
+      }
       var named = false;
-      if (!await attempt(context, () async => named = await _named()) || !named || !mounted) return;
+      if (!await attempt(context, () async => named = await _named()) || !named || !mounted || account == null) return;
       final messenger = ScaffoldMessenger.of(context);
       await attempt(context, () async {
         final json = await store.writePlan(plan: publishable(_plan));
-        final id = await store.publishId(account: online!.accountId!, week: widget.week, id: widget.localId);
-        final sent = await online!.change('Publish ${_plan.title}', 'PUT', '/v1/plans/$id', body: json);
-        if (sent == Sent.later) return showNote(messenger, sentLater);
+        final sent = await online!.publish(
+          'Publish ${_plan.title}',
+          json,
+          account: account,
+          week: widget.week,
+          localId: widget.localId,
+        );
+        if (sent == Sent.later) return showNote(messenger, sentLater());
         showNote(messenger, 'Sent.');
       });
       if (mounted) setState(() => _asked++);
@@ -197,7 +216,17 @@ class _PublishPageState extends State<PublishPage> {
           SectionTitle(routine.name),
           for (final entry in routine.exercises)
             if (data.exercises[entry.exerciseId] case final e?)
-              PictureRow(line: false, picture: pictureId(e), name: e.name, under: workSummary(e, entry)),
+              PictureRow(
+                line: false,
+                picture: pictureId(e),
+                name: e.name,
+                under: [
+                  workSummary(e, entry),
+                  if ([for (final id in entry.alternatives) ?data.exercises[id]?.name] case final swaps
+                      when swaps.isNotEmpty)
+                    'Or ${swaps.join(', ')}',
+                ].join('\n'),
+              ),
         ],
         const SizedBox(height: 24),
       ],

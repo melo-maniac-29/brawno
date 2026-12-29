@@ -2,11 +2,15 @@
 library;
 
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
 
 const gramsPerPound = 453.59237;
 const metresPerMile = 1609.344;
 const _maxGrams = 1000000;
+
+/// Said for what the phone could not do, whatever it had to say about it.
+const phoneFailed = 'The phone could not do that. Try again.';
 
 /// An error that says in [sentence] what happened, ready to be shown.
 abstract interface class Plain implements Exception {
@@ -19,6 +23,9 @@ String errorText(Object error) => switch (error) {
   StateError() => error.message,
   String() => error,
   Plain() => error.sentence,
+  // The codes our Android code gives, with words written for people.
+  PlatformException(code: 'phone' || 'google', :final message?) => message,
+  PlatformException() || MissingPluginException() => phoneFailed,
   _ => 'Something went wrong. $error',
 };
 

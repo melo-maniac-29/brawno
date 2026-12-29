@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/published.dart';
 import 'package:fit_app/plans/plans.dart';
@@ -15,6 +18,7 @@ class _Shipped implements Plans {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   useRealStore();
 
   test('a card says days, length and muscles from what the list sends', () async {
@@ -61,5 +65,17 @@ void main() {
     final source = WithPublished(fakeOnline(FakeService()..offline = true), _Shipped());
     expect((await source.find(planFilter())).next, 'p:');
     await expectLater(source.find(planFilter(), after: 'p:'), throwsA(isA<Problem>()));
+  });
+
+  test('a shipped plan takes as long on a card from the service as it does on the phone', () async {
+    // What the service makes of the same files: see service/src/card.rs.
+    final cards = jsonDecode(File('test/online/shipped_cards.json').readAsStringSync()) as Map<String, dynamic>;
+    final shipped = await (ShippedPlans().find(planFilter(), limit: 100));
+    final days = await (ShippedPlans().find(planFilter(oneDay: true), limit: 100));
+    final all = [...shipped.plans, ...days.plans];
+    expect(all.map((p) => p.id.split('/').last).toSet(), cards.keys.toSet());
+    final made = await Cards(fakeOnline(FakeService()))
+        .of([for (final p in all) Published.fromJson(summary(days: p.days)..['card'] = cards[p.id.split('/').last])]);
+    expect({for (final (i, p) in all.indexed) p.id: made[i].minutes}, {for (final p in all) p.id: p.minutes});
   });
 }

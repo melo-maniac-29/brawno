@@ -2,6 +2,7 @@
 /// file picker and files other apps hand over. No storage permission is needed.
 library;
 
+import 'package:fit_app/ui/format.dart';
 import 'package:flutter/services.dart';
 
 const _files = MethodChannel('files');
@@ -38,8 +39,8 @@ Future<T?> _call<T>(String method, Map<String, Object> arguments) async {
   try {
     return await _files.invokeMethod<T>(method, arguments);
   } on PlatformException catch (e) {
-    // The Android side writes plain words.
-    throw StateError(e.message ?? 'That did not work.');
+    // The Android side writes plain words. `error` is what Flutter itself says of a crash there.
+    throw StateError(e.code == 'error' ? phoneFailed : e.message ?? phoneFailed);
   }
 }
 

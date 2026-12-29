@@ -5,8 +5,8 @@ in Rust with a [D1](https://developers.cloudflare.com/d1/) database and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
-It is deployed, without team workouts until `0002` is applied. Its address and ids are not in this repository, and running and testing it needs no Cloudflare or
-Google account.
+It is deployed, with sign-in still refused, and without team workouts until `0002` is applied. Its address and ids are
+not in this repository, and running and testing it needs no Cloudflare or Google account.
 
 ## Run and test it
 

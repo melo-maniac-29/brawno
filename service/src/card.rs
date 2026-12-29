@@ -54,3 +54,40 @@ pub fn card(plan: &Plan) -> serde_json::Result<String> {
             .collect(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The cards of the shipped plans, which `test/online/published_test.dart` reads with the app's own
+    /// code to hold the two ways of saying how long a plan takes to each other. Written by
+    /// `UPDATE_CARDS=1 cargo test`.
+    #[test]
+    fn the_shipped_plans_have_the_cards_the_app_is_tested_with() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let mut files: Vec<_> = std::fs::read_dir(format!("{root}/assets/plans"))
+            .unwrap()
+            .map(|f| f.unwrap().path())
+            .collect();
+        files.sort();
+        let cards: Vec<String> = files
+            .iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(path).unwrap();
+                let plan = fit_plan::read(&text, crate::catalog::is_timed).unwrap();
+                let name = path.file_name().unwrap().to_str().unwrap();
+                format!("\"{name}\": {}", card(&plan).unwrap())
+            })
+            .collect();
+        let now = format!("{{\n{}\n}}\n", cards.join(",\n"));
+        let kept = format!("{root}/test/online/shipped_cards.json");
+        if std::env::var_os("UPDATE_CARDS").is_some() {
+            std::fs::write(&kept, &now).unwrap();
+        }
+        assert_eq!(
+            std::fs::read_to_string(&kept).unwrap_or_default(),
+            now,
+            "run UPDATE_CARDS=1 cargo test in service/"
+        );
+    }
+}

@@ -18,22 +18,16 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/you_tab.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['Hanken Grotesk'], await rootBundle.loadString('assets/fonts/OFL.txt'));
-  });
   await RustLib.init();
   await startApp();
   await live.load();
   online = configuredOnline();
   await online?.load();
-  // What waited since last time. The app does not wait for it.
-  unawaited(online?.flush());
   if (online case final part?) await (team = TeamSession(part)).load();
   runApp(const FitApp());
 }
@@ -108,6 +102,8 @@ class _ShellState extends State<Shell> {
         onHide: () => team?.inView = false,
         onShow: () => team?.inView = true,
       );
+      // What waited since last time. Nothing waits for it.
+      unawaited(part.flush());
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }

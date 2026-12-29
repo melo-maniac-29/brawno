@@ -54,6 +54,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         'Change your profile',
         'PUT',
         '/v1/me/profile',
+        // Never onto whoever signed in since the page was opened.
+        account: widget.profile.id,
         body: {
           'name': _name.text.trim(),
           'handle': handle.isEmpty ? null : handle,

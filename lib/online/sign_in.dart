@@ -52,19 +52,25 @@ class _SignInState extends State<_SignIn> {
     });
     try {
       await step();
-    } on PlatformException catch (e) {
-      _failed = e.message ?? 'Google sign-in did not work on this phone.';
     } on Object catch (e) {
       _failed = errorText(e);
     }
     if (mounted) setState(() => _busy = false);
   }
 
+  /// The month and year typed, or null if they are not yet a date.
+  ({int year, int month})? get _birth {
+    final year = int.tryParse(_year.text);
+    if (_month == null || year == null || year < 1900 || year > DateTime.now().year) return null;
+    return (year: year, month: _month!);
+  }
+
   Future<void> _google() => _run(() async {
     final token = await online!.askGoogle();
     if (token == null) return;
     try {
-      await online!.signIn(token);
+      // Filled in before, if the first token was spent on the way.
+      await online!.signIn(token, born: _birth);
     } on Problem catch (p) {
       if (p.code != 'birth_date_needed') rethrow;
       _token = token;
@@ -74,12 +80,15 @@ class _SignInState extends State<_SignIn> {
   });
 
   Future<void> _born() => _run(() async {
-    final year = int.tryParse(_year.text);
-    final now = DateTime.now();
-    if (_month == null || year == null || year < 1900 || year > now.year) {
-      throw StateError('Choose the month, and type the year with four digits.');
+    final born = _birth;
+    if (born == null) throw StateError('Choose the month, and type the year with four digits.');
+    try {
+      await online!.signIn(_token!, born: born);
+    } on Problem catch (p) {
+      // Its nonce ran out, or was used by a request whose answer was lost. Only a new token helps.
+      if (p.code == 'bad_token') _token = null;
+      rethrow;
     }
-    await online!.signIn(_token!, born: (year: year, month: _month!));
     if (mounted) Navigator.pop(context, true);
   });
 

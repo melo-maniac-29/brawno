@@ -226,6 +226,9 @@ class Api {
 
   Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time);
 
+  /// The same service, asked with [fixed] whoever is signed in by then.
+  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout);
+
   Future<Map<String, dynamic>> _call(
     String method,
     String path, {
@@ -282,6 +285,15 @@ class Api {
     }
   }
 
+  /// Null for one that cannot be read, say from a newer service: the others are still good.
+  static T? _entry<T>(Object? json, T Function(Map<String, dynamic>) item) {
+    try {
+      return item(json as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<Paged<T>> _page<T>(
     String path,
     T Function(Map<String, dynamic>) item, {
@@ -290,10 +302,7 @@ class Api {
   }) async {
     final json = await _call('GET', path, query: {...query, 'cursor': cursor});
     return _read(
-      () => (
-        items: [for (final each in json['items'] as List) item(each as Map<String, dynamic>)],
-        next: json['next'] as String?,
-      ),
+      () => (items: [for (final each in json['items'] as List) ?_entry(each, item)], next: json['next'] as String?),
     );
   }
 

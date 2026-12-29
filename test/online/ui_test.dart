@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import 'package:fit_app/main.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/edit_profile_page.dart';
+import 'package:fit_app/online/people_page.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -293,6 +300,353 @@ void main() {
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Publish a week or workout'), findsNothing);
     expect(find.text('Following'), findsOneWidget);
+  });
+
+  testWidgets('a spent sign-in brings the Google button back and keeps the birth date', (tester) async {
+    final service = _service()..signsIn();
+    var tries = 0;
+    service.answers['POST /v1/sessions'] = (Asked a) {
+      final born = (a.body! as Map)['born'];
+      return switch (++tries) {
+        1 => FakeService.error(400, 'birth_date_needed'),
+        // The nonce ran out while the form was filled in, or an answer was lost after it was used.
+        2 => FakeService.error(401, 'bad_token'),
+        _ =>
+          born == null
+              ? FakeService.error(400, 'birth_date_needed')
+              : {'token': 't', 'expires_at': 0, 'account_id': FakeService.myId},
+      };
+    };
+    final google = FakeGoogle();
+    online = fakeOnline(service, google: google);
+    await tester.load(const ProfilePage());
+    await tester.tapText('Sign in');
+    await tester.tapText('Continue with Google');
+    await tester.tapText('Choose a month');
+    await tester.tapText('March');
+    await tester.enterText(find.byType(TextField).last, '1956');
+    await tester.tapText('Continue');
+    await tester.see('Signing in with Google did not work. Try again.');
+    await tester.tapText('Continue with Google');
+    expect(google.nonces, hasLength(2));
+    final sent = service.asked.lastWhere((a) => a.path == '/v1/sessions');
+    expect((sent.body! as Map)['born'], {'year': 1956, 'month': 3});
+    expect(online!.signedIn, isTrue);
+  });
+
+  Future<(int, String)> published(WidgetTester tester) async {
+    final routine = await tester.routine('Push', [entry(bench)]);
+    final id = await tester.core(() => store.publishId(account: FakeService.myId, week: false, id: routine));
+    return (routine, id);
+  }
+
+  List<String> typed(WidgetTester tester) => [
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) field.controller!.text,
+  ];
+
+  testWidgets('changing a published plan starts from what is published', (tester) async {
+    final service = _service();
+    online = await signedIn(service);
+    final (routine, id) = await published(tester);
+    service.answers['GET /v1/plans/$id'] = detail({
+      ...summary(id: id, title: 'Push for beginners'),
+      'about': 'For anyone new.',
+      'place': 'dumbbells',
+    });
+    await tester.load(SharePage(routineId: routine));
+    expect(typed(tester), ['Push for beginners', 'For anyone new.']);
+    expect(tester.widget<Segmented<core.Place>>(find.byType(Segmented<core.Place>)).chosen, core.Place.dumbbells);
+  });
+
+  testWidgets('a published plan that cannot be read is not overwritten with blanks', (tester) async {
+    final service = _service();
+    online = await signedIn(service);
+    final (routine, _) = await published(tester);
+    service.offline = true;
+    await tester.load(SharePage(routineId: routine));
+    expect(find.text('Publish for others to find'), findsNothing);
+    expect(find.text('Connect to the internet to change what you published.'), findsOneWidget);
+    expect(find.text('Share plan file'), findsOneWidget);
+  });
+
+  testWidgets('one still waiting to be sent is filled from the queue, offline too', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    final (routine, id) = await published(tester);
+    final file = await tester.core(
+      () => store.writePlan(
+        plan: core.Plan(
+          title: 'Queued title',
+          about: 'Queued words',
+          author: '',
+          place: core.Place.dumbbells,
+          days: 1,
+          week: const [],
+          routines: [
+            core.Routine(id: 0, name: 'Push', exercises: [entry(bench)]),
+          ],
+        ),
+      ),
+    );
+    await tester.core(() => online!.change('Publish', 'PUT', '/v1/plans/$id', body: file));
+    await tester.load(SharePage(routineId: routine));
+    expect(typed(tester), ['Queued title', 'Queued words']);
+    expect(find.text('Publish for others to find'), findsOneWidget);
+    online!.dispose();
+  });
+
+  testWidgets('signing in to publish what was published before goes back to check the words', (tester) async {
+    final service = _service()..signsIn();
+    online = fakeOnline(service);
+    final (routine, id) = await published(tester);
+    service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Push for beginners'));
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.tapText('Publish');
+    await tester.tapText('Continue with Google');
+    await tester.see('You published this before. Check what it says now.');
+    expect(typed(tester).first, 'Push for beginners');
+    expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
+  testWidgets('the share page is there at once, and what arrives late leaves alone what was typed', (tester) async {
+    final service = _service();
+    online = await signedIn(service);
+    final (routine, id) = await published(tester);
+    final hanging = Completer<Object?>();
+    service.answers['GET /v1/plans/$id'] = hanging.future;
+    await tester.load(SharePage(routineId: routine));
+    expect(typed(tester), ['Push', '']);
+    expect(find.text('Share plan file'), findsOneWidget);
+    TextButton publish() => tester.widget(find.widgetWithText(TextButton, 'Publish for others to find'));
+    expect(publish().onPressed, isNull, reason: 'what is published is not known yet');
+    await tester.enterText(find.byType(TextField).last, 'My own words');
+    await tester.tapText('No equipment');
+    hanging.complete(detail({...summary(id: id, title: 'Push for beginners'), 'place': 'dumbbells'}));
+    await tester.answer();
+    expect(typed(tester), ['Push for beginners', 'My own words']);
+    expect(tester.widget<Segmented<core.Place>>(find.byType(Segmented<core.Place>)).chosen, core.Place.none);
+    expect(publish().onPressed, isNotNull);
+  });
+
+  testWidgets('a first publish removed before it was sent leaves nothing to connect for', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    final routine = await tester.routine('Push', [entry(bench)]);
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.tapText('Publish');
+    final queued = await tester.core(() => store.outbox(account: FakeService.myId));
+    await tester.core(() => online!.dismiss(queued.single));
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(SharePage(routineId: routine));
+    expect(find.text('Connect to the internet to change what you published.'), findsNothing);
+    expect(find.text('Publish for others to find'), findsOneWidget);
+    online!.dispose();
+  });
+
+  testWidgets('a session that ends on the count switch leaves it showing what will be sent', (tester) async {
+    final service = _service()
+      ..answers['GET /v1/plans'] = {
+        'items': [
+          summary(days: 2, week: [0, null, null, 0, null, null, null]),
+        ],
+        'next': null,
+      }
+      ..answers['POST /v1/plans/$_plan/use'] = FakeService.error(401, 'signed_out');
+    online = await signedIn(service);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.tapText('From people');
+    await tester.tapText('Ten minutes of legs');
+    await tester.tapText('Count me as training with it');
+    expect(online!.signedIn, isFalse);
+    expect(await tester.core(() => store.outbox(account: FakeService.myId)), hasLength(1));
+    expect(await tester.core(() => store.counted(account: FakeService.myId, planId: _plan)), isTrue);
+    expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
+  });
+
+  testWidgets('the preview names the swap exercises, own ones too', (tester) async {
+    online = await signedIn(_service());
+    final own = await tester.core(
+      () => store.createExercise(
+        new_: const core.NewExercise(name: 'My cable press', kind: core.Kind.weightReps, muscle: 'Chest'),
+      ),
+    );
+    final routine = await tester.routine('Push', [
+      core.RoutineExercise(
+        exerciseId: bench,
+        notes: '',
+        sets: [planned(reps: 8)],
+        alternatives: ['barbell-squat', own.id],
+      ),
+    ]);
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.see('Others will see');
+    expect(find.textContaining('Or Barbell squat, My cable press'), findsOneWidget);
+  });
+
+  testWidgets('a waiting change can be removed', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    await tester.core(() => online!.change('Follow Asha', 'PUT', '/v1/follows/$_author'));
+    await tester.load(const ProfilePage());
+    await tester.tapText('Remove');
+    expect(await tester.core(() => store.outbox(account: FakeService.myId)), isEmpty);
+    online!.dispose();
+  });
+
+  testWidgets('signing out with changes not sent asks first', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    await tester.core(() => online!.change('Follow Asha', 'PUT', '/v1/follows/$_author'));
+    await tester.load(const AccountPage());
+    await tester.tapText('Sign out');
+    expect(find.textContaining('One change has not been sent'), findsOneWidget);
+    await tester.tapText('Cancel');
+    expect(online!.signedIn, isTrue);
+    expect(await tester.core(() => store.outbox(account: FakeService.myId)), hasLength(1));
+    online!.dispose();
+  });
+
+  testWidgets('someone found to be under 18 when publishing publishes nothing', (tester) async {
+    final service = _service()..answers['GET /v1/me'] = FakeService.me(adult: false);
+    online = await signedIn(service);
+    final routine = await tester.routine('Push', [entry(bench)]);
+    await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Publish for others to find');
+    await tester.tapText('Publish');
+    await tester.see('This needs you to be 18 or older.');
+    expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
+  testWidgets('publishing asks for a name and a handle first', (tester) async {
+    for (final me in [FakeService.me(name: ''), FakeService.me(handle: null)]) {
+      final service = _service()..answers['GET /v1/me'] = me;
+      online = await signedIn(service);
+      final routine = await tester.routine('Push', [entry(bench)]);
+      await tester.load(SharePage(routineId: routine));
+      await tester.tapText('Publish for others to find');
+      await tester.tapText('Publish');
+      await tester.see('Others see your name and handle with your plan.');
+      expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('your own plan is never counted, also when signing in shows it is yours', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['GET /v1/plans'] = {
+        'items': [
+          summary(author: FakeService.myId, days: 2, week: [0, null, null, 0, null, null, null]),
+        ],
+        'next': null,
+      };
+    online = fakeOnline(service);
+    await tester.load(const Material(child: PlansTab()));
+    await tester.tapText('From people');
+    await tester.tapText('Ten minutes of legs');
+    await tester.tapText('Count me as training with it');
+    await tester.tapText('Continue with Google');
+    expect(online!.signedIn, isTrue);
+    expect(service.requests.where((r) => r.endsWith('/use')), isEmpty);
+  });
+
+  testWidgets('a profile opened for one account is never saved onto another', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['DELETE /v1/sessions/current'] = null;
+    online = await signedIn(service);
+    await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'A')));
+    service.answers['POST /v1/sessions'] = {'token': 'b', 'expires_at': 0, 'account_id': _author};
+    await tester.core(() async {
+      await online!.signOut();
+      await online!.signIn('google-b');
+    });
+    await tester.tapText('Save');
+    await tester.see('You are signed out. Sign in again.');
+    expect(service.requests, isNot(contains('PUT /v1/me/profile')));
+  });
+
+  testWidgets('the list of people is asked again for another account', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['DELETE /v1/sessions/current'] = null
+      ..answers['GET /v1/me/following'] = {
+        'items': [
+          {'id': 'x', 'handle': 'of_a', 'name': 'Of A'},
+        ],
+        'next': null,
+      };
+    online = await signedIn(service);
+    await tester.load(const PeoplePage(blocked: false));
+    await tester.see('Of A, @of_a');
+    service.answers['GET /v1/me/following'] = {'items': <Object>[], 'next': null};
+    service.answers['POST /v1/sessions'] = {'token': 'b', 'expires_at': 0, 'account_id': _author};
+    await tester.core(() async {
+      await online!.signOut();
+      await online!.signIn('google-b');
+    });
+    await tester.answer();
+    expect(find.text('Of A, @of_a'), findsNothing);
+    await tester.see('You do not follow anyone yet.');
+  });
+
+  testWidgets('what waited is sent when the app starts, and again on coming back', (tester) async {
+    final service = _service()..offline = true;
+    online = await signedIn(service);
+    _phone(tester);
+    Future<void> queue(String who) => tester.core(() => online!.change(who, 'PUT', '/v1/follows/$who'));
+    await queue('x');
+    service
+      ..offline = false
+      ..answers['PUT /v1/follows/x'] = null
+      ..answers['PUT /v1/follows/y'] = null;
+    await tester.load(const Shell());
+    expect(service.requests, contains('PUT /v1/follows/x'));
+    service.offline = true;
+    await queue('y');
+    service.offline = false;
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.answer();
+    expect(service.requests, contains('PUT /v1/follows/y'));
+    await tester.pumpWidget(const SizedBox());
+    online!.dispose();
+  });
+
+  testWidgets('only a plan id opens from a link, also while the app is running', (tester) async {
+    final service = _service();
+    online = fakeOnline(service);
+    final id = 'c' * 32;
+    service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Linked plan'));
+    var link = '../me';
+    const channel = MethodChannel('online');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'takeLink' ? link : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.load(const Shell());
+    for (final bad in [link, 'C' * 32, 'c' * 31]) {
+      link = bad;
+      await messenger.handlePlatformMessage(
+        'online',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('link')),
+        (_) {},
+      );
+      await tester.answer();
+    }
+    expect(service.requests.where((r) => r.contains('/v1/plans/')), isEmpty);
+    link = id;
+    await messenger.handlePlatformMessage(
+      'online',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('link')),
+      (_) {},
+    );
+    await tester.answer();
+    await tester.see('Linked plan');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('every online screen fits 320 px and 200% text, in both themes, with labelled targets', (tester) async {

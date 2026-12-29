@@ -6,12 +6,21 @@ import android.net.Uri
 import android.os.Bundle
 
 /**
- * Takes a file another app sends and passes it to the app, which has no screen of its own here.
- * Without this, the app would open a second time on top of the sender.
+ * Takes a file another app sends, or a shared link, and passes it to the app, which has no screen of
+ * its own here. Without this, the app would open a second time on top of the sender.
  */
 class ReceiveActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val link = intent.data
+        if (intent.action == Intent.ACTION_VIEW && link?.scheme == "brawno") {
+            // The app reads which plan or team workout, as when it was started by the link itself.
+            // Not again when picked from recent apps.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                startActivity(toApp(Intent.ACTION_VIEW, link))
+            }
+            return finish()
+        }
         val uri = try {
             @Suppress("DEPRECATION")
             if (intent.action == Intent.ACTION_SEND) intent.extras?.get(Intent.EXTRA_STREAM) as? Uri else intent.data
@@ -21,36 +30,22 @@ class ReceiveActivity : Activity() {
         }
         if (uri != null && uri.scheme == "content") {
             pass(uri)
-        } else if (uri != null && uri.scheme == "brawno" && intent.action == Intent.ACTION_VIEW) {
-            passLink(uri)
         }
         finish()
     }
 
-    /** A link of ours, which the app reads itself. Not again when picked from recent apps. */
-    private fun passLink(uri: Uri) {
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .setAction(Intent.ACTION_VIEW)
-                .setData(uri)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                ),
+    /** In the app's own task, to the screen already open if there is one. */
+    private fun toApp(action: String, uri: Uri) = Intent(this, MainActivity::class.java)
+        .setAction(action)
+        .setData(uri)
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP,
         )
-    }
 
     private fun pass(uri: Uri) {
-        val open = Intent(this, MainActivity::class.java)
-            .setAction(OPEN_FILE)
-            .setData(uri)
-            .addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
-            )
+        val open = toApp(OPEN_FILE, uri)
         try {
             // Hands our permission to read it on to the app.
             startActivity(Intent(open).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

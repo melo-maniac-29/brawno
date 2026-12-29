@@ -47,7 +47,14 @@ Future<bool> takeDown(BuildContext context, Published plan) async {
     action: 'Take down',
   );
   if (!sure || !context.mounted) return false;
-  final sent = await send(context, 'Take down ${plan.title}', 'DELETE', '/v1/plans/${plan.id}', done: 'Taken down.');
+  final sent = await send(
+    context,
+    'Take down ${plan.title}',
+    'DELETE',
+    '/v1/plans/${plan.id}',
+    done: 'Taken down.',
+    account: plan.author.id,
+  );
   if (sent) navigator.pop();
   return sent;
 }
@@ -88,7 +95,7 @@ class _PublishedAboutState extends State<PublishedAbout> {
     final account = online!.accountId;
     if (account == null) return;
     final counted = await store.counted(account: account, planId: _plan.id);
-    if (mounted) setState(() => _counted = counted);
+    if (mounted && account == online!.accountId) setState(() => _counted = counted);
   }
 
   Future<void> _count(bool wanted) async {
@@ -100,14 +107,20 @@ class _PublishedAboutState extends State<PublishedAbout> {
       final account = online!.accountId!;
       await store.setCounted(account: account, planId: _plan.id, counted: wanted);
       if (!mounted) return;
+      final path = '/v1/plans/${_plan.id}/use';
       final sent = await send(
         context,
         '${wanted ? 'Count me on' : 'Stop counting me on'} ${_plan.title}',
         'POST',
-        '/v1/plans/${_plan.id}/use',
+        path,
         body: {'consent': wanted},
+        account: account,
       );
-      if (!sent) await store.setCounted(account: account, planId: _plan.id, counted: !wanted);
+      // A session that ended on the way keeps the change for signing in again: the switch says what
+      // will be sent.
+      final kept = !sent && (await store.outbox(account: account)).any((c) => c.failed == null && c.path == path);
+      if (!sent && !kept) await store.setCounted(account: account, planId: _plan.id, counted: !wanted);
+      if (kept && mounted) setState(() => _counted = wanted);
       await _read();
     } finally {
       _busy = false;

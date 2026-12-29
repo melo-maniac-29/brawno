@@ -29,18 +29,47 @@ class _PeoplePageState extends State<PeoplePage> {
   var _complete = false;
   var _loading = false;
 
+  /// Whose list this is.
+  var _of = online!.accountId;
+
+  @override
+  void initState() {
+    super.initState();
+    online!.addListener(_check);
+  }
+
+  @override
+  void dispose() {
+    online!.removeListener(_check);
+    super.dispose();
+  }
+
+  /// Another account has another list.
+  void _check() {
+    if (online!.accountId == _of) return;
+    setState(() {
+      _of = online!.accountId;
+      _people.clear();
+      _next = _failed = null;
+      _complete = _loading = false;
+    });
+  }
+
   Future<void> _more() async {
     if (_loading || _complete) return;
     _loading = true;
     _failed = null;
+    final asked = _of;
     try {
       final page = await online!.ask(
         (api) => widget.blocked ? api.blocks(cursor: _next) : api.following(cursor: _next),
       );
+      if (asked != _of) return;
       _people.addAll(page.items);
       _next = page.next;
       _complete = page.next == null;
     } on Object catch (e) {
+      if (asked != _of) return;
       _failed = errorText(e);
     }
     if (mounted) setState(() => _loading = false);
