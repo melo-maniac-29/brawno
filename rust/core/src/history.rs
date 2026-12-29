@@ -2,11 +2,16 @@
 use anyhow::{ensure, Context};
 use rusqlite::{params, Connection};
 
+use crate::db::from_json;
+use crate::offer::{self, LastTime};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
     catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
-    RoutineExercise, Section, Store, Values, Workout, WorkoutSummary,
+    RoutineExercise, Section, SetType, Store, Values, Workout, WorkoutSummary,
 };
+
+/// A session and what kind each of its sets was.
+type Session = (ExerciseSession, Vec<SetType>);
 
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
 /// Only those before `before` in the order of `(started_ms, id)`. With `work`, only what was done
@@ -17,7 +22,7 @@ fn sessions(
     before: (i64, i64),
     limit: i64,
     work: Option<bool>,
-) -> Result<Vec<ExerciseSession>> {
+) -> Result<Vec<Session>> {
     let mut workouts = db.prepare_cached(
         // Walks back from the newest and stops at the limit, so years of history cost nothing.
         "SELECT w.id, w.started_ms FROM workouts w
@@ -28,7 +33,7 @@ fn sessions(
          ORDER BY w.started_ms DESC, w.id DESC LIMIT ?2",
     )?;
     let mut sets = db.prepare_cached(
-        "SELECT s.weight_grams, s.reps, s.duration_s, s.distance_m FROM workout_exercises e
+        "SELECT s.weight_grams, s.reps, s.duration_s, s.distance_m, s.set_type FROM workout_exercises e
          JOIN workout_sets s ON s.workout_exercise_id = e.id
          WHERE e.workout_id = ?1 AND e.exercise_id = ?2 AND s.done_at_ms IS NOT NULL
              AND (?3 IS NULL OR (e.section = '\"Workout\"') = ?3)
@@ -41,29 +46,56 @@ fn sessions(
     found
         .map(|item| {
             let (workout_id, started_ms) = item?;
-            let values = sets.query_map(params![workout_id, exercise_id, work], |r| {
-                Ok(Values {
+            let found = sets.query_map(params![workout_id, exercise_id, work], |r| {
+                let values = Values {
                     weight_grams: r.get(0)?,
                     reps: r.get(1)?,
                     duration_s: r.get(2)?,
                     distance_m: r.get(3)?,
-                })
+                };
+                Ok((values, r.get::<_, String>(4)?))
             })?;
-            Ok(ExerciseSession {
+            let mut session = ExerciseSession {
                 workout_id,
                 started_ms,
-                sets: values.collect::<rusqlite::Result<_>>()?,
-            })
+                sets: Vec::new(),
+            };
+            let mut types = Vec::new();
+            for set in found {
+                let (values, set_type) = set?;
+                session.sets.push(values);
+                types.push(from_json(&set_type)?);
+            }
+            Ok((session, types))
         })
         .collect()
 }
 
 /// The done sets from the latest finished workout with this exercise on the same side of the
 /// line: working sets are not filled from a warm-up, nor the other way round.
-pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Result<Vec<Values>> {
+pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Result<LastTime> {
     let work = Some(part == Section::Workout);
     let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1, work)?.pop();
-    Ok(latest.map(|s| s.sets).unwrap_or_default())
+    let Some((session, types)) = latest else {
+        return Ok(LastTime::default());
+    };
+    let plan: Option<String> = db.query_row(
+        "SELECT plan FROM workouts WHERE id = ?1",
+        [session.workout_id],
+        |r| r.get(0),
+    )?;
+    let plan: Option<Routine> = plan.map(|p| from_json(&p)).transpose()?;
+    let planned = plan
+        .iter()
+        .flat_map(|p| &p.exercises)
+        .filter(|e| e.exercise_id == exercise_id && e.section == Section::Workout)
+        .flat_map(|e| &e.sets)
+        .filter(|s| offer::is_working(s.set_type))
+        .count();
+    Ok(LastTime {
+        sets: types.into_iter().zip(session.sets).collect(),
+        planned,
+    })
 }
 
 /// The routine a workout came from, if it is still exactly as it was at the start.
@@ -357,6 +389,23 @@ impl Store {
         limit: i64,
     ) -> Result<Vec<ExerciseSession>> {
         let before = after.unwrap_or((i64::MAX, i64::MAX));
-        sessions(&self.db, exercise_id, before, limit, None)
+        let found = sessions(&self.db, exercise_id, before, limit, None)?;
+        Ok(found.into_iter().map(|(session, _)| session).collect())
+    }
+
+    /// The first working set of the latest workout that had one: what "last time" means where
+    /// there is room for one set only. Warm-up and drop sets, and the warm-up and stretch parts,
+    /// do not count.
+    pub fn last_working_set(&self, exercise_id: &str) -> Result<Option<Values>> {
+        let mut before = (i64::MAX, i64::MAX);
+        while let Some((session, types)) =
+            sessions(&self.db, exercise_id, before, 1, Some(true))?.pop()
+        {
+            if let Some(i) = types.iter().position(|&t| offer::is_working(t)) {
+                return Ok(session.sets.into_iter().nth(i));
+            }
+            before = (session.started_ms, session.workout_id);
+        }
+        Ok(None)
     }
 }

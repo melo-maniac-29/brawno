@@ -2,10 +2,11 @@
 use anyhow::{bail, ensure, Context};
 use rusqlite::Connection;
 
+use crate::offer::{self, LastTime};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Kind, Rest, Result, Routine, RunningRow, Section,
-    SetType, Store, Values, Workout,
+    catalog, history, routines, settings, Kind, PlannedSet, Rest, Result, Routine, RunningRow,
+    Section, SetType, StepUp, Store, Values, Workout,
 };
 
 pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
@@ -26,17 +27,6 @@ pub(crate) fn check_complete(kind: Kind, v: &Values) -> Result<()> {
         ensure!(v.reps >= Some(1), "Enter the reps first");
     }
     Ok(())
-}
-
-/// The target wins over last time, field by field.
-fn prefill(target: Values, last: Option<&Values>) -> Values {
-    let last = last.cloned().unwrap_or_default();
-    Values {
-        weight_grams: target.weight_grams.or(last.weight_grams),
-        reps: target.reps.or(last.reps),
-        duration_s: target.duration_s.or(last.duration_s),
-        distance_m: target.distance_m.or(last.distance_m),
-    }
 }
 
 /// Where a set is, as (row, set) indexes.
@@ -124,45 +114,90 @@ fn next_slot(state: &State) -> i64 {
     state.rows.iter().map(|r| r.slot + 1).max().unwrap_or(0)
 }
 
-/// How many sets of an exercise come before a row, to line up with "last time".
-fn sets_before(state: &State, row: usize, exercise_id: &str) -> usize {
+/// The kinds of the sets of an exercise in the rows before one, on the same side of the line, to
+/// line up with last time.
+fn sets_before(state: &State, row: usize, exercise_id: &str, part: Section) -> Vec<SetType> {
     state.rows[..row]
         .iter()
         .filter(|r| r.exercise_id == exercise_id)
-        .map(|r| r.sets.len())
-        .sum()
+        .filter(|r| (r.section == Section::Workout) == (part == Section::Workout))
+        .flat_map(|r| r.sets.iter().map(|s| s.set_type))
+        .collect()
 }
 
-/// Fills a row's undone sets for the exercise it now has. For a stand-in, the planned weight never
-/// carries over, because it says nothing about that exercise; planned reps, time and distance do.
-/// Back on the planned exercise, its targets apply again.
-fn refill(db: &Connection, state: &mut State, row: usize) -> Result<()> {
-    let id = state.rows[row].exercise_id.clone();
-    let last = history::last_time(db, &id, state.rows[row].section)?;
-    let before = sets_before(state, row, &id);
-    let as_planned = state.rows[row].planned_exercise_id == id;
-    let planned = state.rows[row]
-        .plan_index
-        .and_then(|i| state.plan.as_ref()?.exercises.get(i));
-    for (position, set) in state.rows[row].sets.iter_mut().enumerate() {
-        if set.done_at_ms.is_some() {
-            continue;
+/// What the plan asked for in this row's place.
+fn planned_sets<'a>(state: &'a State, row: &ExerciseRow) -> &'a [PlannedSet] {
+    row.plan_index
+        .and_then(|i| state.plan.as_ref()?.exercises.get(i))
+        .map_or(&[], |e| &e.sets)
+}
+
+/// Whether this row's exercise is due for more weight, or less help.
+pub(crate) fn step_up(
+    db: &Connection,
+    state: &State,
+    row: &ExerciseRow,
+    kind: Kind,
+    last: &LastTime,
+) -> Result<Option<StepUp>> {
+    if row.section != Section::Workout {
+        return Ok(None);
+    }
+    let planned: Vec<&PlannedSet> = planned_sets(state, row)
+        .iter()
+        .filter(|s| offer::is_working(s.set_type))
+        .collect();
+    let as_planned = row.planned_exercise_id == row.exercise_id;
+    let pounds = settings::get(db)?.pounds;
+    Ok(offer::step_up(kind, &planned, as_planned, last, pounds))
+}
+
+/// The numbers for each set of the row at `at`, from its plan and last time. For a stand-in, the
+/// planned weight never carries over, because it says nothing about that exercise; planned reps,
+/// time and distance do where it has none of its own. Back on the planned exercise, its targets
+/// apply again.
+fn offered(db: &Connection, state: &State, at: usize) -> Result<Vec<Values>> {
+    let row = &state.rows[at];
+    let id = &row.exercise_id;
+    let last = history::last_time(db, id, row.section)?;
+    let step = step_up(db, state, row, catalog::get(db, id)?.kind, &last)?;
+    let as_planned = row.planned_exercise_id == *id;
+    let planned = planned_sets(state, row);
+    let mut before = sets_before(state, at, id, row.section);
+    let values = row.sets.iter().map(|set| {
+        let place = offer::place(&before, set.set_type);
+        let mine = last.for_set(set.set_type, place);
+        before.push(set.set_type);
+        let plan = set.plan_set.and_then(|i| planned.get(i));
+        let reps_max = plan.and_then(|p| p.reps_max);
+        let mut target = plan.map(|p| p.target.clone()).unwrap_or_default();
+        if !as_planned {
+            // What this very set did last time wins over the plan, which wins over another set's.
+            let own = last.same(set.set_type, place).cloned().unwrap_or_default();
+            target.weight_grams = None;
+            if offer::range(&target, reps_max).is_none() {
+                target.reps = own.reps.or(target.reps);
+            }
+            target.duration_s = own.duration_s.or(target.duration_s);
+            target.distance_m = own.distance_m.or(target.distance_m);
         }
-        let target = set
-            .plan_set
-            .and_then(|i| Some(planned?.sets.get(i)?.target.clone()))
-            .unwrap_or_default();
-        if as_planned {
-            set.values = prefill(target, last.get(before + position));
-            continue;
+        match &step {
+            Some(step) if plan.is_some() && offer::is_working(set.set_type) => {
+                offer::stepped(target, step)
+            }
+            _ => offer::offer(target, reps_max, mine),
         }
-        let mine = last.get(before + position).cloned().unwrap_or_default();
-        set.values = Values {
-            weight_grams: mine.weight_grams,
-            reps: mine.reps.or(target.reps),
-            duration_s: mine.duration_s.or(target.duration_s),
-            distance_m: mine.distance_m.or(target.distance_m),
-        };
+    });
+    Ok(values.collect())
+}
+
+/// Fills the undone sets of the row at `at` for the exercise it now has.
+fn refill(db: &Connection, state: &mut State, at: usize) -> Result<()> {
+    let values = offered(db, state, at)?;
+    for (set, values) in state.rows[at].sets.iter_mut().zip(values) {
+        if set.done_at_ms.is_none() {
+            set.values = values;
+        }
     }
     Ok(())
 }
@@ -213,9 +248,8 @@ impl Store {
             routines::in_parts(&mut routine);
             state.routine_id = routine_id;
             state.name = routine.name.clone();
-            for (index, item) in routine.exercises.iter().enumerate() {
-                let last = history::last_time(&tx, &item.exercise_id, item.section)?;
-                let before = sets_before(&state, state.rows.len(), &item.exercise_id);
+            state.plan = Some(routine.clone());
+            for (index, item) in routine.exercises.into_iter().enumerate() {
                 let sets = item
                     .sets
                     .iter()
@@ -223,7 +257,7 @@ impl Store {
                     .map(|(i, planned)| SetRow {
                         id: state.new_id(),
                         set_type: planned.set_type,
-                        values: prefill(planned.target.clone(), last.get(before + i)),
+                        values: Values::default(),
                         rest_s: planned.rest_s,
                         done_at_ms: None,
                         plan_set: Some(i),
@@ -233,17 +267,17 @@ impl Store {
                     id: state.new_id(),
                     slot: index as i64,
                     exercise_id: item.exercise_id.clone(),
-                    planned_exercise_id: item.exercise_id.clone(),
+                    planned_exercise_id: item.exercise_id,
                     plan_index: Some(index),
-                    notes: item.notes.clone(),
-                    alternatives: item.alternatives.clone(),
+                    notes: item.notes,
+                    alternatives: item.alternatives,
                     section: item.section,
                     skipped: false,
                     sets,
                 };
                 state.rows.push(row);
+                refill(&tx, &mut state, index)?;
             }
-            state.plan = Some(routine);
         }
         state.current_set = next_undone(&state, 0);
         state.save(&tx)?;
@@ -267,21 +301,22 @@ impl Store {
         state.routine_id = old.routine_id;
         for done in old.rows {
             let last = history::last_time(&tx, &done.exercise_id, done.section)?;
-            let before = sets_before(&state, state.rows.len(), &done.exercise_id);
+            let mut before = sets_before(&state, state.rows.len(), &done.exercise_id, done.section);
             let sets = done
                 .sets
                 .into_iter()
-                .enumerate()
-                .map(|(i, set)| SetRow {
-                    id: state.new_id(),
-                    set_type: set.set_type,
-                    values: prefill(
-                        last.get(before + i).cloned().unwrap_or_default(),
-                        Some(&set.values),
-                    ),
-                    rest_s: set.rest_s,
-                    done_at_ms: None,
-                    plan_set: None,
+                .map(|set| {
+                    let mine = last.same(set.set_type, offer::place(&before, set.set_type));
+                    before.push(set.set_type);
+                    let mine = mine.cloned().unwrap_or_default();
+                    SetRow {
+                        id: state.new_id(),
+                        set_type: set.set_type,
+                        values: offer::offer(mine, None, Some(&set.values)),
+                        rest_s: set.rest_s,
+                        done_at_ms: None,
+                        plan_set: None,
+                    }
                 })
                 .collect();
             let row = ExerciseRow {
@@ -415,7 +450,9 @@ impl Store {
                 None => {
                     let id = &state.rows[r].exercise_id;
                     let last = history::last_time(db, id, state.rows[r].section)?;
-                    let values = last.get(sets_before(state, r, id)).cloned();
+                    let before = sets_before(state, r, id, state.rows[r].section);
+                    let place = offer::place(&before, SetType::Normal);
+                    let values = last.for_set(SetType::Normal, place).cloned();
                     new_set(state, values.unwrap_or_default(), settings::get(db)?.rest_s)
                 }
             };
@@ -508,9 +545,13 @@ impl Store {
                 let at = start + i;
                 catalog::get(db, &exercise_id)?;
                 let last = history::last_time(db, &exercise_id, Section::Workout)?;
-                let before = sets_before(state, at, &exercise_id);
-                let sets: Vec<SetRow> = (before..before + 3)
-                    .map(|i| new_set(state, last.get(i).cloned().unwrap_or_default(), rest_s))
+                let before = sets_before(state, at, &exercise_id, Section::Workout);
+                let place = offer::place(&before, SetType::Normal);
+                let sets: Vec<SetRow> = (place..place + 3)
+                    .map(|i| {
+                        let values = last.for_set(SetType::Normal, i).cloned();
+                        new_set(state, values.unwrap_or_default(), rest_s)
+                    })
                     .collect();
                 first = first.or(sets.first().map(|s| s.id));
                 let row = ExerciseRow {

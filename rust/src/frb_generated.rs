@@ -3532,6 +3532,12 @@ const _: fn() = || {
         let _: bool = Settings.no_alerts;
     }
     {
+        let StepUp = None::<fit_core::model::StepUp>.unwrap();
+        let _: i64 = StepUp.last_weight_grams;
+        let _: Vec<i64> = StepUp.last_reps;
+        let _: i64 = StepUp.step_grams;
+    }
+    {
         let Values = None::<fit_core::model::Values>.unwrap();
         let _: Option<i64> = Values.weight_grams;
         let _: Option<i64> = Values.reps;
@@ -3575,6 +3581,7 @@ const _: fn() = || {
         let _: String = WorkoutExercise.notes;
         let _: Vec<fit_core::model::WorkoutSet> = WorkoutExercise.sets;
         let _: Vec<String> = WorkoutExercise.alternatives;
+        let _: Option<fit_core::model::StepUp> = WorkoutExercise.step_up;
     }
     {
         let WorkoutSet = None::<fit_core::model::WorkoutSet>.unwrap();
@@ -4347,6 +4354,17 @@ impl SseDecode for Option<fit_core::model::Rest> {
     }
 }
 
+impl SseDecode for Option<fit_core::model::StepUp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<fit_core::model::StepUp>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4633,6 +4651,20 @@ impl SseDecode for fit_core::model::Settings {
     }
 }
 
+impl SseDecode for fit_core::model::StepUp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_lastWeightGrams = <i64>::sse_decode(deserializer);
+        let mut var_lastReps = <Vec<i64>>::sse_decode(deserializer);
+        let mut var_stepGrams = <i64>::sse_decode(deserializer);
+        return fit_core::model::StepUp {
+            last_weight_grams: var_lastWeightGrams,
+            last_reps: var_lastReps,
+            step_grams: var_stepGrams,
+        };
+    }
+}
+
 impl SseDecode for fit_core::model::Theme {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4753,6 +4785,7 @@ impl SseDecode for fit_core::model::WorkoutExercise {
         let mut var_notes = <String>::sse_decode(deserializer);
         let mut var_sets = <Vec<fit_core::model::WorkoutSet>>::sse_decode(deserializer);
         let mut var_alternatives = <Vec<String>>::sse_decode(deserializer);
+        let mut var_stepUp = <Option<fit_core::model::StepUp>>::sse_decode(deserializer);
         return fit_core::model::WorkoutExercise {
             id: var_id,
             exercise: var_exercise,
@@ -4761,6 +4794,7 @@ impl SseDecode for fit_core::model::WorkoutExercise {
             notes: var_notes,
             sets: var_sets,
             alternatives: var_alternatives,
+            step_up: var_stepUp,
         };
     }
 }
@@ -5637,6 +5671,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Settings>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::StepUp> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.last_weight_grams.into_into_dart().into_dart(),
+            self.0.last_reps.into_into_dart().into_dart(),
+            self.0.step_grams.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::StepUp>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::StepUp>>
+    for fit_core::model::StepUp
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::StepUp> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Theme> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -5768,6 +5824,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::WorkoutExerci
             self.0.notes.into_into_dart().into_dart(),
             self.0.sets.into_into_dart().into_dart(),
             self.0.alternatives.into_into_dart().into_dart(),
+            self.0.step_up.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6419,6 +6476,16 @@ impl SseEncode for Option<fit_core::model::Rest> {
     }
 }
 
+impl SseEncode for Option<fit_core::model::StepUp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <fit_core::model::StepUp>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6647,6 +6714,15 @@ impl SseEncode for fit_core::model::Settings {
     }
 }
 
+impl SseEncode for fit_core::model::StepUp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.last_weight_grams, serializer);
+        <Vec<i64>>::sse_encode(self.last_reps, serializer);
+        <i64>::sse_encode(self.step_grams, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::Theme {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6740,6 +6816,7 @@ impl SseEncode for fit_core::model::WorkoutExercise {
         <String>::sse_encode(self.notes, serializer);
         <Vec<fit_core::model::WorkoutSet>>::sse_encode(self.sets, serializer);
         <Vec<String>>::sse_encode(self.alternatives, serializer);
+        <Option<fit_core::model::StepUp>>::sse_encode(self.step_up, serializer);
     }
 }
 

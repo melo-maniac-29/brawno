@@ -7,8 +7,9 @@ use anyhow::Context;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::{from_json, to_json};
+use crate::offer::{self, LastTime};
 use crate::{
-    catalog, history, records, Rest, Result, Routine, Section, SetType, Values, Workout,
+    catalog, history, records, workout, Rest, Result, Routine, Section, SetType, Values, Workout,
     WorkoutExercise, WorkoutSet,
 };
 
@@ -212,46 +213,54 @@ impl State {
 
     /// What the app sees. "Last time" is only looked up while the workout is running.
     pub fn view(&self, db: &Connection) -> Result<Workout> {
-        // Per exercise: last time's sets, and how many of today's sets came before this row.
-        let mut seen: HashMap<(&str, bool), (Vec<Values>, usize)> = HashMap::new();
+        // Per exercise: last time's sets, and the kinds of today's sets before this row.
+        let mut seen: HashMap<(&str, bool), (LastTime, Vec<SetType>)> = HashMap::new();
         let mut exercises = Vec::new();
         for row in &self.rows {
             let key = (row.exercise_id.as_str(), row.section == Section::Workout);
-            let (last, position) = match seen.entry(key) {
+            let (last, before) = match seen.entry(key) {
                 Entry::Occupied(found) => found.into_mut(),
                 Entry::Vacant(empty) => {
                     let last = match self.ended_ms {
                         None => history::last_time(db, &row.exercise_id, row.section)?,
-                        Some(_) => Vec::new(),
+                        Some(_) => LastTime::default(),
                     };
-                    empty.insert((last, 0))
+                    empty.insert((last, Vec::new()))
                 }
             };
-            let sets = row
+            let sets: Vec<WorkoutSet> = row
                 .sets
                 .iter()
                 .map(|set| {
-                    let previous = last.get(*position).cloned();
-                    *position += 1;
+                    let place = offer::place(before, set.set_type);
+                    before.push(set.set_type);
                     WorkoutSet {
                         id: set.id,
                         set_type: set.set_type,
                         values: set.values.clone(),
-                        previous,
+                        previous: last.same(set.set_type, place).cloned(),
                         rest_s: set.rest_s,
                         done_at_ms: set.done_at_ms,
                         records: Vec::new(),
                     }
                 })
                 .collect();
+            let exercise = catalog::get(db, &row.exercise_id)?;
+            // Said only while the next weight is in fact what a set holds.
+            let step_up = workout::step_up(db, self, row, exercise.kind, last)?.filter(|step| {
+                let next = Some(step.last_weight_grams + step.step_grams);
+                sets.iter()
+                    .any(|s| offer::is_working(s.set_type) && s.values.weight_grams == next)
+            });
             exercises.push(WorkoutExercise {
                 id: row.id,
-                exercise: catalog::get(db, &row.exercise_id)?,
+                exercise,
                 section: row.section,
                 skipped: row.skipped,
                 notes: row.notes.clone(),
                 sets,
                 alternatives: row.alternatives.clone(),
+                step_up,
             });
         }
         records::mark(db, self.id, self.started_ms, &mut exercises)?;
