@@ -11,9 +11,6 @@ use crate::{
     web::{self, Call},
 };
 
-/// The most people one account follows or blocks.
-const MOST: i64 = 2000;
-
 #[derive(Deserialize)]
 struct Account {
     id: String,
@@ -205,15 +202,6 @@ async fn about_another(call: &mut Call) -> Answer<(Option<Caller>, Option<Write>
     Ok((Some(caller), new.then_some(write)))
 }
 
-/// Refuses one more row than an account may have. `table` is `follows` or `blocks`.
-async fn room(call: &Call, table: &str, account: &str) -> Answer<()> {
-    let query = format!("SELECT count(*) AS n FROM {table} WHERE account_id = ?1");
-    if store::number(sql!(&call.db, &query, account)?).await? >= MOST {
-        return Err(Fail::new(Code::TooMany));
-    }
-    Ok(())
-}
-
 pub async fn follow(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
         let me = caller.id.clone();
@@ -221,7 +209,6 @@ pub async fn follow(call: &mut Call, id: &str) -> Answer {
         // it is made again.
         let shown = i64::from(caller.adult);
         allowed(call, &Some(caller), Action::Follow, id).await?;
-        room(call, "follows", &me).await?;
         // Asked again in the statement: a block may have arrived meanwhile.
         let query = "INSERT INTO follows (account_id, other_id, n, shown) SELECT ?1, ?2, ?3, ?4
                      WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
@@ -256,7 +243,6 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
             Some(seen) => (seen.handle, seen.name),
             None => (None, String::new()),
         };
-        room(call, "blocks", &me).await?;
         let block =
             "INSERT INTO blocks (account_id, other_id, n, handle, name) VALUES (?1, ?2, ?3, ?4, ?5)
                      ON CONFLICT (account_id, other_id) DO NOTHING";

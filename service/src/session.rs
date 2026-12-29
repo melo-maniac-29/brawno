@@ -103,6 +103,7 @@ pub async fn sign_in(call: &mut Call) -> Answer {
         }
     };
 
+    call.count_write(&account).await?;
     let session = web::hex(&web::random::<32>()?);
     let expires_at = call.now + LASTS_MS;
     let hash = web::sha256(session.as_bytes()).await?;

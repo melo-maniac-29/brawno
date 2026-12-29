@@ -6,14 +6,16 @@ use web_sys::{
     wasm_bindgen::{JsCast, JsValue},
     Crypto,
 };
-use worker::{wasm_bindgen_futures::JsFuture, D1Database, Env, Request};
+use worker::{wasm_bindgen_futures::JsFuture, D1Database, Env, Method, Request};
 
 use crate::{
     check,
     reply::{Answer, Fail},
     session::Caller,
-    store::{self, Write},
+    store::{self, sql, Write},
 };
+
+const WRITES_A_DAY: i64 = 200;
 
 pub struct Call {
     pub req: Request,
@@ -48,10 +50,20 @@ impl Call {
 
     /// Who the request is from, for limits only. Cloudflare sets the header.
     pub fn address(&self) -> String {
-        self.header("CF-Connecting-IP")
-            .ok()
-            .flatten()
-            .unwrap_or_default()
+        let address = self.header("CF-Connecting-IP").ok().flatten();
+        check::network(&address.unwrap_or_default())
+    }
+
+    /// Counts a write of the account and refuses one more than a day allows, so that no account can
+    /// use up what the database may write. Deleting the account is never refused.
+    pub async fn count_write(&self, account: &str) -> Answer<()> {
+        let query = "UPDATE accounts SET writes_today = CASE WHEN write_day = ?2 THEN writes_today + 1 ELSE 1 END,
+                     write_day = ?2 WHERE id = ?1 AND (write_day <> ?2 OR writes_today < ?3) RETURNING writes_today AS n";
+        let day = self.now / 86_400_000;
+        if store::number(sql!(&self.db, query, account, day, WRITES_A_DAY)?).await? == 0 {
+            return Err(Fail::new(Code::RateLimited));
+        }
+        Ok(())
     }
 
     pub async fn limit(&self, limiter: &str, key: &str) -> Answer<()> {
@@ -99,6 +111,10 @@ impl Call {
     /// Starts a write: limits the account and reads the phone's id for it.
     pub async fn write(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
         self.limit("LIMIT_ACCOUNT", &caller.id).await?;
+        // Leaving is always possible.
+        if (self.req.method(), self.req.path().as_str()) != (Method::Delete, "/v1/me") {
+            self.count_write(&caller.id).await?;
+        }
         let id = self.header(WRITE_ID)?.filter(|id| check::write_id(id));
         let id = id.ok_or_else(|| Fail::new(Code::WriteIdNeeded))?;
         // Only a hash is kept: a path can name another account, which may be deleted later.

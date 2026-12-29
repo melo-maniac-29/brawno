@@ -13,15 +13,10 @@ use crate::{
     web::{self, Call},
 };
 
-/// The most plans one account publishes.
-const MOST: i64 = 50;
-/// The most plans of one author that wait for review at once.
-const MOST_WAITING: i64 = 3;
 /// Reports from this many accounts take a plan out until a person has looked.
 const HIDE_AFTER: i64 = 3;
 /// A younger account's report reaches the maintainer and hides nothing: new accounts cost little.
 const COUNTS_AFTER_MS: i64 = 7 * 86_400_000;
-const MOST_REPORTS_A_DAY: i64 = 20;
 
 #[derive(Deserialize)]
 struct Row {
@@ -148,15 +143,6 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
         Place::None => "none",
     };
 
-    if existing.is_none() {
-        let query = "SELECT count(*) AS n FROM plans WHERE owner_id = ?1";
-        let waiting = "SELECT count(*) AS n FROM plans WHERE owner_id = ?1 AND status = 'waiting'";
-        if store::number(sql!(&call.db, query, owner)?).await? >= MOST
-            || (!trusted && store::number(sql!(&call.db, waiting, owner)?).await? >= MOST_WAITING)
-        {
-            return Err(Fail::new(Code::TooMany));
-        }
-    }
     let status = if trusted { "listed" } else { "waiting" };
     // A plan that was hidden or rejected stays so: changing it does not get it past the person who
     // has to look.
@@ -362,11 +348,6 @@ pub async fn report(call: &mut Call) -> Answer {
             (None, Some(report.id.as_str()))
         }
     };
-    let query = "SELECT count(*) AS n FROM reports WHERE reporter_id = ?1 AND created_at > ?2";
-    let today = sql!(&call.db, query, me, call.now - 86_400_000)?;
-    if store::number(today).await? >= MOST_REPORTS_A_DAY {
-        return Err(Fail::new(Code::TooMany));
-    }
     let reason = serde_json::to_value(report.reason).map_err(Fail::internal)?;
     let reason = reason.as_str().unwrap_or("other");
     // Once for each reporter and thing, and again for a plan changed since a person let it stand.

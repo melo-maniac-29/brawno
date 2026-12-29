@@ -9,6 +9,12 @@ CREATE TABLE accounts (
   tier TEXT NOT NULL DEFAULT 'free',
   -- A person has looked at a plan of theirs and listed it.
   trusted INTEGER NOT NULL DEFAULT 0,
+  -- Kept by triggers, so that the limits below cost one row to check.
+  following INTEGER NOT NULL DEFAULT 0,
+  blocking INTEGER NOT NULL DEFAULT 0,
+  -- How often this account wrote on write_day (days since 1970).
+  write_day INTEGER NOT NULL DEFAULT 0,
+  writes_today INTEGER NOT NULL DEFAULT 0,
   handle TEXT UNIQUE,
   name TEXT NOT NULL DEFAULT '',
   line TEXT NOT NULL DEFAULT '',
@@ -92,6 +98,33 @@ CREATE TABLE blocks (
 CREATE INDEX blocks_mine ON blocks (account_id, n);
 CREATE INDEX blocks_of_me ON blocks (other_id);
 
+-- The fixed limits are part of the insert itself, so that requests made at once cannot pass them.
+-- "limit reached" becomes the `too_many` answer. Asking again for what is already there is not one more.
+CREATE TRIGGER follows_limit BEFORE INSERT ON follows
+WHEN (SELECT following FROM accounts WHERE id = new.account_id) >= 2000
+  AND NOT EXISTS (SELECT 1 FROM follows WHERE account_id = new.account_id AND other_id = new.other_id)
+BEGIN
+  SELECT RAISE(ABORT, 'limit reached');
+END;
+CREATE TRIGGER follows_count AFTER INSERT ON follows BEGIN
+  UPDATE accounts SET following = following + 1 WHERE id = new.account_id;
+END;
+CREATE TRIGGER follows_uncount AFTER DELETE ON follows BEGIN
+  UPDATE accounts SET following = following - 1 WHERE id = old.account_id;
+END;
+CREATE TRIGGER blocks_limit BEFORE INSERT ON blocks
+WHEN (SELECT blocking FROM accounts WHERE id = new.account_id) >= 2000
+  AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = new.account_id AND other_id = new.other_id)
+BEGIN
+  SELECT RAISE(ABORT, 'limit reached');
+END;
+CREATE TRIGGER blocks_count AFTER INSERT ON blocks BEGIN
+  UPDATE accounts SET blocking = blocking + 1 WHERE id = new.account_id;
+END;
+CREATE TRIGGER blocks_uncount AFTER DELETE ON blocks BEGIN
+  UPDATE accounts SET blocking = blocking - 1 WHERE id = old.account_id;
+END;
+
 -- A handle that was given up is nobody else's for 90 days.
 CREATE TABLE held_handles (
   handle TEXT PRIMARY KEY,
@@ -139,6 +172,15 @@ CREATE TABLE plans (
   updated_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX plans_owner ON plans (owner_id, n);
+-- 50 plans, of which 3 may wait for a person (a trusted author's are listed at once).
+CREATE TRIGGER plans_limit BEFORE INSERT ON plans
+WHEN NOT EXISTS (SELECT 1 FROM plans WHERE id = new.id)
+  AND ((SELECT count(*) FROM plans WHERE owner_id = new.owner_id) >= 50
+    OR (new.status = 'waiting'
+      AND (SELECT count(*) FROM plans WHERE owner_id = new.owner_id AND status = 'waiting') >= 3))
+BEGIN
+  SELECT RAISE(ABORT, 'limit reached');
+END;
 -- Browsing: the most trained with first, with each choice of filters.
 CREATE INDEX plans_browse ON plans (uses, n) WHERE status = 'listed';
 CREATE INDEX plans_browse_place ON plans (place, uses, n) WHERE status = 'listed';
@@ -182,6 +224,15 @@ CREATE TABLE reports (
   UNIQUE (reporter_id, account_id)
 ) STRICT;
 CREATE INDEX reports_plan ON reports (plan_id);
+CREATE INDEX reports_reporter ON reports (reporter_id, created_at);
+-- 20 reports a day.
+CREATE TRIGGER reports_limit BEFORE INSERT ON reports
+WHEN (SELECT count(*) FROM reports WHERE reporter_id = new.reporter_id AND created_at > new.created_at - 86400000) >= 20
+  AND NOT EXISTS (SELECT 1 FROM reports WHERE reporter_id = new.reporter_id
+    AND (plan_id = new.plan_id OR account_id = new.account_id))
+BEGIN
+  SELECT RAISE(ABORT, 'limit reached');
+END;
 CREATE INDEX reports_account ON reports (account_id) WHERE account_id IS NOT NULL;
 CREATE INDEX reports_open ON reports (n) WHERE closed = 0;
 

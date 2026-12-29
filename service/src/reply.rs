@@ -98,7 +98,12 @@ impl Fail {
 
 impl From<worker::Error> for Fail {
     fn from(e: worker::Error) -> Self {
-        Fail::internal(e)
+        let cause = e.to_string();
+        // Raised by the limit triggers (migrations/).
+        if cause.contains("limit reached") {
+            return Fail::new(Code::TooMany);
+        }
+        Fail::internal(cause)
     }
 }
 

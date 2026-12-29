@@ -14,6 +14,8 @@ const query = (name) => fs.readFileSync(path.join(dir, `${name}.sql`), 'utf8')
 const PLANS = 100_000
 const TOP = 9_000_000_000_000_000
 const run = (sql) => db.prepare(sql).run()
+// More plans an author than anyone may publish, so the limit is lifted for this.
+await run('DROP TRIGGER plans_limit')
 // 1,000 authors, 100 plans each; places, days and uses spread over them, so that there are many ties.
 await run(`WITH RECURSIVE i(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM i WHERE x < 999)
   INSERT INTO accounts (id, adult_month, handle, name, created_at, updated_at)
@@ -79,14 +81,12 @@ test(`a page of ${PLANS} plans is found without reading them all`, async (t) => 
     // Deep in the list costs the same.
     await page(name, [1, 50_000, ...values[name].slice(2)])
   }
-  // Text search is cheap at the start of its list. Deep in it, it reads every newer match on the way
-  // (the README says what follows from that), so here only the first pages are held to the bound.
+  // Text search, at the start of its list and deep in it.
   for (const bound of [['{title about} : ("plan"*)', TOP, viewer], values.search]) {
     const first = await page('search', bound)
     await page('search', [bound[0], first[19].n, viewer])
+    await page('search', [bound[0], 5_000, viewer])
   }
-  const deep = await db.prepare(query('search')).bind('{title about} : ("plan"*)', 500, viewer).all()
-  t.diagnostic(`search deep in its list: ${deep.meta.rows_read} read, ${deep.meta.duration} ms`)
 })
 
 test('walking through ties gives every plan once', async () => {

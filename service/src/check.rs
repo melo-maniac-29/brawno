@@ -1,5 +1,7 @@
 //! What the phone sends is checked here, before anything is done with it. No runtime is needed, so
 //! these rules are also tested on their own.
+use std::net::Ipv6Addr;
+
 use brawno_api::{Born, Code, Link, ProfileEdit};
 use serde::Deserialize;
 use worker::Url;
@@ -177,6 +179,20 @@ pub fn same(one: &str, other: &str) -> bool {
         .zip(other.bytes())
         .fold(0, |d, (a, b)| d | (a ^ b));
     one.len() == other.len() && differences == 0
+}
+
+/// What an address is limited as. An IPv6 user usually has a whole network of 64 bits to pick from.
+pub fn network(address: &str) -> String {
+    match address.parse::<Ipv6Addr>() {
+        Ok(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let [a, b, c, d, ..] = v6.segments();
+                format!("{a:x}:{b:x}:{c:x}:{d:x}::/64")
+            }
+        },
+        Err(_) => address.to_string(),
+    }
 }
 
 /// Seconds Google allows its keys to be kept, within reason.
