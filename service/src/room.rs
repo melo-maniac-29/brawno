@@ -138,6 +138,8 @@ pub struct Team {
     /// Goes up whenever someone is taken out, for whoever waited for the database meanwhile. Only in
     /// memory: an object waiting for an answer is not put to sleep.
     drops: std::cell::Cell<u32>,
+    /// The same for whoever is taken in.
+    takes: std::cell::Cell<u32>,
 }
 
 impl Team {
@@ -232,6 +234,8 @@ impl Team {
         let Some(named) = named else {
             return Ok(Err(Refused::Gone));
         };
+        // Before anything is kept, so that whoever finds them here also sees this.
+        self.takes.set(self.takes.get().wrapping_add(1));
         let kept = self.kept(account).await?;
         let same = |k: &Kept| k.name == named.name && k.handle == named.handle;
         if let Some(kept) = kept.as_ref().filter(|k| same(k)) {
@@ -281,17 +285,17 @@ impl Team {
         let query = "SELECT account_id FROM team_members WHERE team_id = ?1";
         let db = self.env.d1("DB")?;
         let asked = db.prepare(query).bind(&[start.id.as_str().into()])?;
-        let before = self.drops.get();
+        let before = (self.drops.get(), self.takes.get());
         let found = asked.all().await?.results::<In>()?;
-        // Someone went meanwhile: the answer may be of before that. Next time.
-        if self.drops.get() != before {
+        let mut here: Vec<String> = self.members().await?.into_iter().map(|m| m.id).collect();
+        // Someone came or went meanwhile: the answer may be of before that. Next time.
+        if (self.drops.get(), self.takes.get()) != before {
             return Ok(());
         }
         if found.is_empty() {
             self.end().await?;
             return self.forget(&start.id).await;
         }
-        let mut here: Vec<String> = self.members().await?.into_iter().map(|m| m.id).collect();
         here.extend(self.sockets().into_iter().map(|(_, s)| s.account));
         here.sort();
         here.dedup();
@@ -513,6 +517,7 @@ impl DurableObject for Team {
             ctx,
             env,
             drops: Default::default(),
+            takes: Default::default(),
         }
     }
 

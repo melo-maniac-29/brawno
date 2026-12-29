@@ -227,17 +227,17 @@ pub async fn current(call: &mut Call) -> Answer {
 }
 
 /// Whether the session takes this account: not full, not removed by the host, and nobody in it has
-/// blocked them or been blocked by them.
-async fn open_to(call: &Call, team: &str, account: &str) -> Answer<bool> {
+/// blocked them or been blocked by them. With `only`, a block by anyone else in it is passed over.
+async fn open_to(call: &Call, team: &str, account: &str, only: Option<String>) -> Answer<bool> {
     let query = "SELECT (SELECT count(*) FROM team_members WHERE team_id = ?1) < ?3
         AND NOT EXISTS (SELECT 1 FROM team_removed r JOIN sign_ins s ON s.key = r.key
           WHERE r.team_id = ?1 AND s.account_id = ?2)
         AND NOT EXISTS (SELECT 1 FROM team_members m JOIN blocks b ON b.account_id = ?2 AND b.other_id = m.account_id
           WHERE m.team_id = ?1)
         AND NOT EXISTS (SELECT 1 FROM team_members m JOIN blocks b ON b.account_id = m.account_id AND b.other_id = ?2
-          WHERE m.team_id = ?1) AS n";
+          WHERE m.team_id = ?1 AND (?4 IS NULL OR m.account_id = ?4)) AS n";
     let group = GROUP as i64;
-    Ok(store::number(sql!(&call.db, query, team, account, group)?).await? != 0)
+    Ok(store::number(sql!(&call.db, query, team, account, group, only)?).await? != 0)
 }
 
 async fn mutual(call: &Call, a: &str, b: &str) -> Answer<bool> {
@@ -293,10 +293,13 @@ async fn admit(
         if joining && current.is_some() {
             return Err(already_in_one());
         }
+        // Looking is told of no block but the host's: it would name who is in there. Joining is
+        // refused by anyone's.
+        let only = (!joining).then(|| team.host_id.clone().unwrap_or_default());
         let about = About::Team {
             member,
             host: false,
-            open: open_to(call, &team.id, &caller.id).await?,
+            open: open_to(call, &team.id, &caller.id, only).await?,
         };
         may(Some(&who(caller)), Action::Join, about)?;
     }
@@ -430,9 +433,12 @@ pub async fn decline(call: &mut Call, team: &str) -> Answer {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
     if !write.done {
-        let query = "DELETE FROM team_invites WHERE account_id = ?1 AND team_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, team)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM team_invites WHERE account_id = ?1 AND team_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, team)?).await? != 0 {
+            let query = "DELETE FROM team_invites WHERE account_id = ?1 AND team_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, team)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }
@@ -455,13 +461,15 @@ pub async fn end(call: &mut Call, team: &str) -> Answer {
 pub async fn take_out(call: &mut Call, team: &str, account: &str) -> Answer {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
+    let mut removed = true;
     if account == caller.id {
         if !check::id(team) {
             return Err(Fail::new(Code::NotFound));
         }
         // Said again after coming back, it takes nobody out. Otherwise the object is told, even of
         // what was done already: it may not have heard.
-        if write.done && mine(call, team, account).await?.0 {
+        removed = mine(call, team, account).await?.0;
+        if write.done && removed {
             return reply::done();
         }
         leave(call, team, account, false).await?;
@@ -475,7 +483,7 @@ pub async fn take_out(call: &mut Call, team: &str, account: &str) -> Answer {
         }
         remove(call, team, account).await?;
     }
-    if !write.done {
+    if !write.done && removed {
         store::once(&call.db, &write, call.now, Vec::new()).await?;
     }
     reply::done()
@@ -591,16 +599,21 @@ pub async fn sweep(env: &Env, db: &D1Database, now: i64) -> Answer<()> {
     }
     let query = include_str!("queries/expired_teams.sql");
     for over in store::all::<Over>(sql!(db, query, now)?).await? {
-        let request = Request::new("http://team/end", Method::Post)?;
-        let object = env
-            .durable_object("TEAM")?
-            .id_from_name(&over.id)?
-            .get_stub()?;
-        // Kept for tomorrow if the object cannot be told: its row is how it is found.
-        if object.fetch_with_request(request).await?.status_code() < 300 {
-            let delete = "DELETE FROM teams WHERE id = ?1";
-            sql!(db, delete, over.id)?.run().await?;
+        // Each on its own, so that one failing leaves the others.
+        if let Err(fail) = remove_over(env, db, &over.id).await {
+            fail.log("daily job: a team");
         }
+    }
+    Ok(())
+}
+
+/// Kept for tomorrow if the object cannot be told: its row is how it is found.
+async fn remove_over(env: &Env, db: &D1Database, id: &str) -> Answer<()> {
+    let request = Request::new("http://team/end", Method::Post)?;
+    let object = env.durable_object("TEAM")?.id_from_name(id)?.get_stub()?;
+    if object.fetch_with_request(request).await?.status_code() < 300 {
+        let delete = "DELETE FROM teams WHERE id = ?1";
+        sql!(db, delete, id)?.run().await?;
     }
     Ok(())
 }

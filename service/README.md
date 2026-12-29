@@ -103,7 +103,9 @@ of view, so the app says "away" only after 5 minutes without contact, and not be
   one session at a time for each account, adults with a saved name only. It ends when the host ends it, when the last
   member leaves, or after 6 hours.
 - **Under 18: none.** An invitation needs two who follow each other, and nobody can follow someone under 18.
-- A wrong code, a full session, a removal and a block all answer `not_found`. A day allows 10 sessions started and
+- A wrong code, a full session, a removal and a block all answer `not_found`. Looking answers so only for the
+  host's blocks and one's own; a block by another member shows when joining is refused, which cannot be helped, as the
+  two must not meet. A day allows 10 sessions started and
   40 tries at getting into one (looking or joining, by code or invitation); deleting the account and coming back does
   not start these again.
 - Blocking someone in your session: the host's block removes them, anyone else's takes the blocker out.
@@ -159,6 +161,8 @@ until 00:00 UTC, and everyone's own logging goes on.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
+  Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
+  is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.

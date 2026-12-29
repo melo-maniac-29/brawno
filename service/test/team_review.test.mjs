@@ -269,7 +269,9 @@ test('a membership of a session that has run out is cleared on the way into the 
 test('a block said again parts the two again', async () => {
   const { team, host, members } = await group(1)
   const guest = members[1]
-  const block = () => ok('PUT', `/v1/blocks/${guest.id}`, { token: host.token })
+  // As a phone says it again: the same write, under the same id.
+  const writeId = hex()
+  const block = () => ok('PUT', `/v1/blocks/${guest.id}`, { token: host.token, writeId })
   await block()
   assert.deepEqual(await memberIds(team.id), [host.id])
   // As if the first had failed half-way.
@@ -329,4 +331,63 @@ test('removal takes the invitation with it, and no more than 40 exercises are ta
   const h = await phone(host, team.id)
   h.update(1, { exercises: Array.from({ length: 41 }, (_, slot) => ({ slot, sets: [] })) })
   assert.equal((await h.next('error')).code, 'bad_request')
+})
+
+test('looking tells nothing of a block by someone who is not the host; joining still refuses', async () => {
+  const { team, host, members } = await group(1)
+  const member = members[1]
+  const look = (who) => call('POST', '/v1/teams/look', { token: who.token, body: { code: team.code } })
+  const barred = await person()
+  await ok('PUT', `/v1/blocks/${barred.id}`, { token: member.token })
+  assert.equal((await look(barred)).status, 200)
+  assert.equal((await join(barred, { code: team.code })).code, 'not_found')
+  // The host's block is told by looking too, and so is one's own of anyone there.
+  const byHost = await person()
+  await ok('PUT', `/v1/blocks/${byHost.id}`, { token: host.token })
+  assert.equal((await look(byHost)).code, 'not_found')
+  const blocker = await person()
+  await ok('PUT', `/v1/blocks/${member.id}`, { token: blocker.token })
+  assert.equal((await look(blocker)).code, 'not_found')
+})
+
+test('with the day’s writes used up one can still leave, remove, end, take back and sign out', async () => {
+  const used = (...people) =>
+    Promise.all(
+      people.map((who) =>
+        db
+          .prepare('UPDATE accounts SET write_day = ?, writes_today = 200 WHERE id = ?')
+          .bind(Math.floor(Date.now() / 86400_000), who.id)
+          .run(),
+      ),
+    )
+  const { team, host, members } = await group(3)
+  const [, leaver, removed, stays] = members
+  const asked = await person()
+  await follow(host, asked)
+  await ok('PUT', `/v1/teams/${team.id}/invites/${asked.id}`, { token: host.token })
+  const plan = hex()
+  await ok('PUT', `/v1/plans/${plan}`, { token: stays.token, body: routine() })
+  await used(host, leaver, removed, stays, asked)
+  // Anything added is refused.
+  assert.equal((await call('PUT', `/v1/follows/${leaver.id}`, { token: host.token })).code, 'daily_limit')
+  const written = () => db.prepare('SELECT count(*) AS n FROM writes').first('n')
+  const gone = async (method, url, who) => assert.equal((await call(method, url, { token: who.token })).status, 204, url)
+
+  await gone('DELETE', `/v1/me/invites/${team.id}`, asked)
+  await gone('DELETE', `/v1/follows/${asked.id}`, host)
+  await gone('DELETE', `/v1/plans/${plan}`, stays)
+  await gone('DELETE', `/v1/teams/${team.id}/members/${leaver.id}`, leaver)
+  await gone('DELETE', `/v1/teams/${team.id}/members/${removed.id}`, host)
+  // Said again and again, what takes nothing away writes nothing.
+  const before = await written()
+  for (let i = 0; i < 5; i++) {
+    await gone('DELETE', `/v1/me/invites/${team.id}`, asked)
+    await gone('DELETE', `/v1/follows/${asked.id}`, host)
+    await gone('DELETE', `/v1/teams/${team.id}/members/${leaver.id}`, leaver)
+  }
+  assert.equal(await written(), before)
+  await gone('DELETE', `/v1/teams/${team.id}`, host)
+  await gone('DELETE', '/v1/sessions/current', leaver)
+  await gone('DELETE', '/v1/sessions', removed)
+  await gone('DELETE', '/v1/me', stays)
 })

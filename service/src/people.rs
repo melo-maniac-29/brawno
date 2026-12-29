@@ -240,9 +240,12 @@ pub async fn follow(call: &mut Call, id: &str) -> Answer {
 
 pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
-        let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, id)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, id)?).await? != 0 {
+            let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, id)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }
@@ -295,9 +298,12 @@ async fn seen_id(call: &Call, caller: &Option<Caller>, id: &str) -> Answer<Optio
 
 pub async fn unblock(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
-        let query = "DELETE FROM blocks WHERE account_id = ?1 AND other_id = ?2";
-        let delete = sql!(&call.db, query, caller.id, id)?;
-        store::once(&call.db, &write, call.now, vec![delete]).await?;
+        let query = "SELECT count(*) AS n FROM blocks WHERE account_id = ?1 AND other_id = ?2";
+        if store::number(sql!(&call.db, query, caller.id, id)?).await? != 0 {
+            let query = "DELETE FROM blocks WHERE account_id = ?1 AND other_id = ?2";
+            let delete = sql!(&call.db, query, caller.id, id)?;
+            store::once(&call.db, &write, call.now, vec![delete]).await?;
+        }
     }
     reply::done()
 }

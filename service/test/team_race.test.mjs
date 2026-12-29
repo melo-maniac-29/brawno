@@ -6,13 +6,16 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { lifted, teamServer } from './team_harness.mjs'
 
 const SLOW = 500
+const CHECK_SLOW = 1500
 
 /** `arriving`: a socket reaches the object late. `answering`: the database answers it late. `saying`:
- *  a message with the number 777 is handled late. */
+ *  a message with the number 777 is handled late. `checking`: the answer to the object's regular
+ *  question who is in is late. `failing`: the first object told to end fails. */
 const slowed = (what) => `
 import Worker, { Team as Real } from './index.js'
 export default Worker
-const wait = () => new Promise((resolve) => setTimeout(resolve, ${SLOW}))
+const wait = (ms = ${SLOW}) => new Promise((resolve) => setTimeout(resolve, ms))
+let failed = false
 export class Team extends Real {
   constructor(state, env) {
     if ('${what}' === 'answering' && !env.DB.slowed) {
@@ -35,10 +38,34 @@ export class Team extends Real {
         return statement
       }
     }
+    if ('${what}' === 'checking' && !env.DB.slowed) {
+      const prepare = env.DB.prepare.bind(env.DB)
+      env.DB.slowed = true
+      env.DB.prepare = (sql) => {
+        const statement = prepare(sql)
+        if (!sql.startsWith('SELECT account_id FROM team_members WHERE team_id')) return statement
+        const bind = statement.bind.bind(statement)
+        statement.bind = (...values) => {
+          const bound = bind(...values)
+          const all = bound.all.bind(bound)
+          bound.all = async () => {
+            const found = await all()
+            await wait(${CHECK_SLOW})
+            return found
+          }
+          return bound
+        }
+        return statement
+      }
+    }
     super(state, env)
   }
   async fetch(request) {
     if ('${what}' === 'arriving' && new URL(request.url).pathname === '/socket') await wait()
+    if ('${what}' === 'failing' && !failed && new URL(request.url).pathname === '/end') {
+      failed = true
+      throw new Error('this one cannot be told')
+    }
     return super.fetch(request)
   }
   async webSocketMessage(socket, message) {
@@ -93,4 +120,30 @@ test('what a replaced socket still had on the way is not heard', async () => {
   let message
   while ((message = await other.next()).type !== 'pong') assert.equal(JSON.stringify(message).includes('99000'), false)
   second.close()
+})
+
+test('someone who joins while the object asks who is in is not taken out for it', async () => {
+  const server = await teamServer({ entry: slowed('checking'), vars: { TEAM_CHECK_SECONDS: '1' } })
+  const started = Date.now()
+  const { team, host } = await server.group(0)
+  const h = await server.phone(host, team.id)
+  // The first check is under way: asked, and not yet answered.
+  await sleep(started + 1300 - Date.now())
+  const late = await server.person()
+  assert.equal((await server.join(late, { code: team.code })).status, 200)
+  await sleep(started + 3000 - Date.now())
+  h.send('ping')
+  let message
+  while ((message = await h.next()).type !== 'pong') assert.notEqual(message.type, 'gone')
+})
+
+test('one object that fails does not stop the daily job', async () => {
+  const server = await teamServer({ entry: slowed('failing') })
+  const teams = [await server.group(0), await server.group(0)]
+  for (const [i, { team }] of teams.entries()) {
+    await server.db.prepare('UPDATE teams SET ends_at = ? WHERE id = ?').bind(Date.now() - 2000 + i, team.id).run()
+  }
+  await server.daily()
+  // The one that failed stays for tomorrow.
+  assert.equal(await server.count('teams'), 1)
 })

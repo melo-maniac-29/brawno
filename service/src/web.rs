@@ -62,7 +62,7 @@ impl Call {
     }
 
     /// Counts a write of the account and refuses one more than a day allows, so that no account can
-    /// use up what the database may write. Deleting the account does not count.
+    /// use up what the database may write.
     async fn count_write(&self, account: &str) -> Answer<()> {
         self.count(account, "write_day", "writes_today", WRITES_A_DAY)
             .await
@@ -128,7 +128,8 @@ impl Call {
     }
 
     /// Starts a write: limits the account, reads the phone's id for it, and counts it unless it was
-    /// done before.
+    /// done before. Taking something away is never counted, so that the day's writes keep nobody from
+    /// leaving, removing or ending: such a write is to be noted only if it removed something.
     pub async fn write(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
         self.limit("LIMIT_ACCOUNT", &caller.id).await?;
         let id = self.header(WRITE_ID)?.filter(|id| check::write_id(id));
@@ -148,7 +149,7 @@ impl Call {
             done: false,
         };
         write.done = store::seen(&self.db, &write).await?;
-        if !write.done {
+        if !write.done && self.req.method() != worker::Method::Delete {
             self.count_write(&caller.id).await?;
         }
         Ok(write)
