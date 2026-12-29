@@ -96,7 +96,7 @@ class _TeamSheet extends StatelessWidget {
             }),
           SwitchRow(
             'Hide my weights',
-            under: 'The others see your reps, not how heavy.',
+            under: 'Others see your reps, not your weights.',
             value: session.hideWeights,
             onChanged: (on) => session.hideWeights = on,
           ),
@@ -132,7 +132,10 @@ class _PersonSheet extends StatelessWidget {
   Widget build(BuildContext context) => _Live((context, session) {
     final member = session.others.where((m) => m.id == id).firstOrNull;
     if (member == null) {
-      return const Padding(padding: EdgeInsets.fromLTRB(24, 24, 24, 32), child: Text('They are no longer here.'));
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Text('They have left the team workout.'),
+      );
     }
     return SingleChildScrollView(
       child: Column(
@@ -164,7 +167,7 @@ class _PersonSheet extends StatelessWidget {
               final sure = await confirm(
                 context,
                 title: 'Remove ${member.name}?',
-                body: 'They cannot come back into this one.',
+                body: 'They will not be able to join this one again.',
                 action: 'Remove',
               );
               if (!sure || !context.mounted) return;

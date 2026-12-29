@@ -44,10 +44,10 @@ class _InvitePageState extends State<InvitePage> {
             if (!team!.attached)
               const Say('The team workout is over.')
             else if (!team!.hosting)
-              const Say('Only the one who started it can invite.')
+              const Say('Only the person who started it can invite.')
             else ...[
               if (code != null) ...[
-                const Say('Read them this code.'),
+                const Say('Your code'),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: FittedBox(
@@ -70,7 +70,7 @@ class _InvitePageState extends State<InvitePage> {
                   ),
                 ),
               ],
-              const SectionTitle('Ask someone you follow'),
+              const SectionTitle('Invite someone you follow'),
               Loader(
                 load: _load,
                 builder: (context, friends) => Column(
@@ -79,10 +79,7 @@ class _InvitePageState extends State<InvitePage> {
                     if (friends.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          'People you follow who follow you back show up here.',
-                          style: TextStyle(color: c.dim),
-                        ),
+                        child: Text('People appear here when you follow each other.', style: TextStyle(color: c.dim)),
                       ),
                     for (final person in friends)
                       Ruled(
@@ -91,9 +88,9 @@ class _InvitePageState extends State<InvitePage> {
                           children: [
                             Expanded(child: Text(person.name)),
                             SlantButton(
-                              _invited.contains(person.id) ? 'Asked' : 'Invite',
+                              _invited.contains(person.id) ? 'Invited' : 'Invite',
                               _invited.contains(person.id) ? null : () => _invite(person),
-                              semanticLabel: '${_invited.contains(person.id) ? 'Asked' : 'Invite'} ${person.name}',
+                              semanticLabel: '${_invited.contains(person.id) ? 'Invited' : 'Invite'} ${person.name}',
                             ),
                           ],
                         ),

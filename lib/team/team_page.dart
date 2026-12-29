@@ -73,7 +73,8 @@ Future<bool> readyForTeam(BuildContext context) async {
   final saved = await Navigator.push<bool>(
     context,
     MaterialPageRoute(
-      builder: (_) => EditProfilePage(me.profile, why: 'Add your name first, so the others know who they train with.'),
+      builder: (_) =>
+          EditProfilePage(me.profile, why: 'Add your name first, so others know who they are training with.'),
     ),
   );
   if (saved != true) return false;
@@ -183,7 +184,7 @@ class _TeamPageState extends State<TeamPage> {
       preview = await team!.look(code: code, invited: invited);
     } on Problem catch (p) {
       if (p.code != 'not_found') rethrow;
-      throw Problem('bad_plan', message: 'That does not work any more. Ask for a new code.');
+      throw Problem('bad_plan', message: 'You can’t join with that any more. Ask for a new code.');
     }
     if (!mounted) return;
     await Navigator.push(
@@ -227,13 +228,13 @@ class _TeamPageState extends State<TeamPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('${invite.from} asks you to train.'),
+                    Text('${invite.from} invites you to train.'),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 16,
                       children: [
-                        SlantButton('See', () => _look(invited: invite.team)),
-                        TextAction('No thanks', () => _decline(invite)),
+                        SlantButton('Have a look', () => _look(invited: invite.team)),
+                        TextAction('Not now', () => _decline(invite)),
                       ],
                     ),
                   ],
@@ -256,7 +257,7 @@ class _TeamPageState extends State<TeamPage> {
             else
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text('To start one, open a routine and press Train together.', style: TextStyle(color: c.dim)),
+                child: Text('To start one, open a routine and tap Train together.', style: TextStyle(color: c.dim)),
               ),
             const SectionTitle('Join with a code'),
             Padding(
@@ -277,7 +278,7 @@ class _TeamPageState extends State<TeamPage> {
                         LengthLimitingTextInputFormatter(12),
                       ],
                       style: Theme.of(context).textTheme.headlineSmall!.copyWith(letterSpacing: 2),
-                      decoration: const InputDecoration(hintText: '8 letters'),
+                      decoration: const InputDecoration(hintText: '8 letters or numbers'),
                       textInputAction: TextInputAction.go,
                       onSubmitted: (_) => _join(),
                     ),

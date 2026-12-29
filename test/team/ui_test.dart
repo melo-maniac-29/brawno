@@ -87,7 +87,7 @@ void main() {
     final routine = await tester.core(upper);
     await tester.load(TeamPage(routine: (name: 'Upper', save: () async => routine)));
     await tester.tapOn(find.text('Start Upper together'));
-    expect(find.text('Add your name first, so the others know who they train with.'), findsOneWidget);
+    expect(find.text('Add your name first, so others know who they are training with.'), findsOneWidget);
     expect(live.workout, null);
     expect(rig.service.requests, isNot(contains('POST /v1/teams')));
     await rig.close(tester);
@@ -107,7 +107,7 @@ void main() {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
     await tester.load(const TeamPage(code: 'K7MQ2XPA'));
-    expect(find.text('Asha Menon asks you to train.'), findsOneWidget);
+    expect(find.text('Asha Menon invites you to train.'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('3 sets'), findsOneWidget);
     expect(live.workout, null);
@@ -147,7 +147,7 @@ void main() {
     });
     final workout = live.workout!.id;
     await tester.load(const TeamPage(code: 'K7MQ2XPA'));
-    expect(find.textContaining('comes along. Nothing is thrown away.'), findsOneWidget);
+    expect(find.textContaining('comes with you. Nothing is lost.'), findsOneWidget);
     await tester.tapOn(find.text('Join').last);
     expect(live.workout!.id, workout);
     expect(live.workout!.exercises.single.exercise.id, 'barbell-squat');

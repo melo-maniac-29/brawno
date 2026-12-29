@@ -55,7 +55,7 @@ class _JoinPageState extends State<JoinPage> {
           Expanded(
             child: ListView(
               children: [
-                Say('${host.isEmpty ? 'Someone' : host} asks you to train.'),
+                Say('${host.isEmpty ? 'Someone' : host} invites you to train.'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                   child: Semantics(
@@ -93,10 +93,7 @@ class _JoinPageState extends State<JoinPage> {
               spacing: 8,
               children: [
                 if (live.workout != null)
-                  Text(
-                    'The workout you are doing comes along. Nothing is thrown away.',
-                    style: TextStyle(color: c.dim),
-                  ),
+                  Text('Your workout comes with you. Nothing is lost.', style: TextStyle(color: c.dim)),
                 MainButton('Join', _busy ? null : _join),
               ],
             ),

@@ -24,7 +24,7 @@ const hostEnded = 'The host ended the team workout. Yours goes on.';
 const youEnded = 'You ended the team workout. Yours goes on.';
 const youLeft = 'You left the team workout. Yours goes on.';
 const removed = 'The host removed you from the team workout. Yours goes on.';
-const timeUp = 'The team workout reached its time limit. Yours goes on.';
+const timeUp = 'Time is up for the team workout. Yours goes on.';
 const over = 'The team workout is over. Yours goes on.';
 
 /// What one is asked into.
