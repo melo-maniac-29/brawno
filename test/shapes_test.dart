@@ -16,14 +16,11 @@ void main() {
 
   testWidgets('the stripes say how many sets are done', (tester) async {
     await tester.show(
-      const SetStripes(
-        [
-          [true, false],
-          [],
-          [false],
-        ],
-        current: (0, 1),
-      ),
+      const SetStripes([
+        [true, false],
+        [],
+        [false],
+      ]),
     );
     expect(find.bySemanticsLabel('1 of 3 sets done'), findsOneWidget);
     await tester.show(const SetStripes([]));

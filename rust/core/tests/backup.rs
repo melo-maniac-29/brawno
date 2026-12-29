@@ -89,13 +89,6 @@ fn seen(s: &Store) -> Value {
             json!([w.name, full.notes, w.started_ms, w.ended_ms, exercises])
         })
         .collect();
-    let mut done: Vec<_> = s
-        .last_done()
-        .unwrap()
-        .into_iter()
-        .filter_map(|(id, at)| Some((name_of(id)?, at)))
-        .collect();
-    done.sort();
     json!({
         "settings": s.settings().unwrap(),
         "routines": routines.iter().map(|r| {
@@ -105,7 +98,6 @@ fn seen(s: &Store) -> Value {
             json!([r.name, e])
         }).collect::<Vec<_>>(),
         "next": s.next_routine().unwrap().and_then(name_of),
-        "done": done,
         "library": s.exercises("", None).unwrap().iter().map(|e| e.name.clone()).collect::<Vec<_>>(),
         "workouts": workouts,
         "body": s.body_weights(0, i64::MAX).unwrap().iter().map(|w| (w.grams, w.at_ms)).collect::<Vec<_>>(),

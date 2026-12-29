@@ -83,13 +83,10 @@ class SetTick extends StatelessWidget {
 
 /// A workout at a glance: one stripe per set, a gap between exercises.
 class SetStripes extends StatelessWidget {
-  const SetStripes(this.exercises, {super.key, this.current});
+  const SetStripes(this.exercises, {super.key});
 
   /// For every exercise, whether each of its sets is done.
   final List<List<bool>> exercises;
-
-  /// The set being done now, as (exercise, set).
-  final (int, int)? current;
 
   @override
   Widget build(BuildContext context) {
@@ -102,18 +99,18 @@ class SetStripes extends StatelessWidget {
       child: Row(
         spacing: all.length > 30 ? 5 : 11,
         children: [
-          for (final (e, sets) in exercises.indexed)
+          for (final sets in exercises)
             if (sets.isNotEmpty)
               Expanded(
                 flex: sets.length,
                 child: Row(
                   children: [
-                    for (final (s, done) in sets.indexed)
+                    for (final done in sets)
                       Expanded(
                         child: Container(
                           height: 8,
                           decoration: ShapeDecoration(
-                            color: done ? c.hot : (current == (e, s) ? c.ink : c.up2),
+                            color: done ? c.hot : c.up2,
                             shape: const SlantBorder(radius: 0, lean: 32 * pi / 180),
                           ),
                         ),

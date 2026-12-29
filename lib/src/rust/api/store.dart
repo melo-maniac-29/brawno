@@ -54,10 +54,6 @@ Future<void> deleteRoutine({required PlatformInt64 id}) =>
 Future<void> moveRoutine({required PlatformInt64 id, required int toIndex}) =>
     RustLib.instance.api.crateApiStoreMoveRoutine(id: id, toIndex: toIndex);
 
-/// Pairs of a routine and the start of its latest workout.
-Future<List<(PlatformInt64, PlatformInt64)>> lastDone() =>
-    RustLib.instance.api.crateApiStoreLastDone();
-
 Future<PlatformInt64?> nextRoutine() =>
     RustLib.instance.api.crateApiStoreNextRoutine();
 
