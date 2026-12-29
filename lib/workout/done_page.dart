@@ -106,7 +106,7 @@ class DonePage extends StatelessWidget {
           child: Wrap(
             spacing: 48,
             runSpacing: 16,
-            children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), stat('$sets', 'Sets')],
+            children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), if (sets > 0) stat('$sets', 'Sets')],
           ),
         ),
         if (team case final team?) _Team(team, workout.id),

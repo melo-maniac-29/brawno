@@ -92,7 +92,9 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final sets = workout.exercises
         .where((e) => e.section == Section.workout)
         .fold(0, (total, e) => total + e.sets.length);
-    final ids = {for (final e in workout.exercises) e.exercise.id};
+    // Pictured by what was trained.
+    final work = workout.exercises.where((e) => e.section == Section.workout);
+    final ids = {for (final e in work.isEmpty ? workout.exercises : work) e.exercise.id};
     final units = settings.value;
 
     String describe(WorkoutExercise e, WorkoutSet s) {

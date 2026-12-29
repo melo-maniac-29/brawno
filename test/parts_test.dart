@@ -8,6 +8,7 @@ import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:fit_app/workout/done_page.dart';
+import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/widgets.dart';
@@ -259,6 +260,35 @@ void main() {
     });
     await tester.show(Material(child: RoutineRow(routine, exercises: exercises)));
     expect(find.text('Dumbbell bench press'), findsOneWidget);
+  });
+
+  testWidgets('finishing and looking back count the workout, and say how long the warm-up was', (tester) async {
+    await tester.open();
+    await tester.touch(tester.doneOf('Treadmill run'));
+    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
+    final check = (await tester.core(live.finishCheck))!;
+    await tester.show(FinishPage(check, clock + 60000));
+    expect(find.text('1 set in 1 min.'), findsOneWidget);
+    expect(find.text('5 min'), findsOneWidget);
+
+    final id = live.workout!.id;
+    await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.show(PastWorkoutPage(id: id));
+    expect(tester.widget<ExerciseLine>(find.byType(ExerciseLine)).ids, [bench]);
+  });
+
+  testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {
+    await tester.open();
+    await tester.touch(tester.doneOf('Treadmill run'));
+    final check = (await tester.core(live.finishCheck))!;
+    await tester.show(FinishPage(check, clock + 60000));
+    expect(find.text('1 min.'), findsOneWidget);
+    expect(find.text('Save workout'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.show(DonePage(live.workout!, name: 'Full', endedMs: clock + 60000, before: const {}));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Sets'), findsNothing);
   });
 
   testWidgets('after the last working set comes the stretch, and skipping it finishes', (tester) async {
