@@ -1,0 +1,4 @@
+# Copy to service/.dev.vars, which git ignores. Never put real values here.
+GOOGLE_CLIENT_IDS=your-id.apps.googleusercontent.com
+# 64 random hex digits: openssl rand -hex 32
+SERVICE_KEY=
