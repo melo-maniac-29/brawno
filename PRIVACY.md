@@ -25,6 +25,8 @@ The files that draw the 3D figure, and in a build with online features what is u
 - when you open an exercise to see it in 3D,
 - during a workout, for the exercise you are on, so that it is ready.
 
+The files of a few simple stretches and walks come inside the app and are not downloaded.
+
 Each file is downloaded once, checked, and kept until you choose **Clear downloads**. The app sends nothing about
 you with these requests. As with any download, GitHub receives your IP address, the name of the file, which tells
 it which exercise it is, and the time. GitHub's
