@@ -1,4 +1,4 @@
-package dev.fitapp.app
+package app.brawno
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
