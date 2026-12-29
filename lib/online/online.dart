@@ -41,6 +41,9 @@ class Online extends ChangeNotifier {
   String? _token, _accountId;
   var _adult = true;
 
+  /// Goes up when lists of plans should be asked for again: signing in or out, blocking, publishing.
+  var lists = 0;
+
   String? get accountId => _accountId;
   bool get signedIn => _accountId != null;
 
@@ -70,6 +73,7 @@ class Online extends ChangeNotifier {
     _token = _accountId = null;
     _adult = true;
     await vault.delete();
+    lists++;
     notifyListeners();
   }
 
@@ -100,6 +104,7 @@ class Online extends ChangeNotifier {
       _token = _accountId = null;
       rethrow;
     }
+    lists++;
     notifyListeners();
   }
 
@@ -234,6 +239,7 @@ class Online extends ChangeNotifier {
 
   Future<void> _sent(Outgoing change) async {
     await store.outboxRemove(id: change.id);
+    if (change.path.startsWith('/v1/blocks/') || (_plan(change) != null && !change.path.endsWith('/use'))) lists++;
     if (_plan(change) case final plan? when change.method == 'DELETE') await store.unpublished(planId: plan);
   }
 

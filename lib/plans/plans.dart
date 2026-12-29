@@ -3,6 +3,7 @@ library;
 
 import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/online/api.dart' show Published;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter/services.dart';
@@ -10,11 +11,19 @@ import 'package:flutter/services.dart';
 /// Which plans are wanted: whole weeks or, with [oneDay], single workouts. Null means any.
 /// [muscle] is one of [muscleGroups], and [minutes] the longest it may take. [near] asks for the
 /// plans whose days a week are nearest to it, as [nearestDays] says.
-typedef PlanFilter = ({bool oneDay, Place? place, int? days, int? near, String? muscle, int? minutes});
+/// [search] is words of the title.
+typedef PlanFilter = ({bool oneDay, Place? place, int? days, int? near, String? muscle, int? minutes, String? search});
 
 /// Whole weeks, or one-day workouts, for [place].
-PlanFilter planFilter({bool oneDay = false, Place? place, int? days, int? near, String? muscle, int? minutes}) =>
-    (oneDay: oneDay, place: place, days: days, near: near, muscle: muscle, minutes: minutes);
+PlanFilter planFilter({
+  bool oneDay = false,
+  Place? place,
+  int? days,
+  int? near,
+  String? muscle,
+  int? minutes,
+  String? search,
+}) => (oneDay: oneDay, place: place, days: days, near: near, muscle: muscle, minutes: minutes, search: search);
 
 /// The number of days in [there] nearest to [wanted], fewer before more. Null when there are none.
 int? nearestDays(Iterable<int> there, int wanted) {
@@ -44,7 +53,11 @@ class PlanCard {
     required this.groups,
     required this.picture,
     required this.open,
+    this.published,
   });
+
+  /// What the service says of a published plan; null for one that ships with the app.
+  final Published? published;
 
   /// The same for the same plan every time it is found.
   final String id;
@@ -93,7 +106,8 @@ class ShippedPlans implements Plans {
             (filter.place == null || p.place == filter.place) &&
             (filter.days == null || p.days == filter.days) &&
             (filter.muscle == null || p.groups.contains(filter.muscle)) &&
-            (filter.minutes == null || p.minutes <= filter.minutes!))
+            (filter.minutes == null || p.minutes <= filter.minutes!) &&
+            (filter.search == null || p.title.toLowerCase().contains(filter.search!.toLowerCase())))
           p,
     ];
     if (filter.near case final wanted?) {

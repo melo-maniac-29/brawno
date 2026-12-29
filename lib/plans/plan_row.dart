@@ -33,6 +33,7 @@ class PlanRow extends StatelessWidget {
       if (showPlace) placeName(plan.place),
       daysAWeek(plan.days),
       if (plan.author.isNotEmpty) 'by ${plan.author}',
+      if (plan.published case final p? when p.uses > 0) trainWithIt(p.uses),
     ].join(', ');
     return MergeSemantics(
       child: Semantics(
@@ -88,6 +89,7 @@ class WorkoutRow extends StatelessWidget {
       // How long it takes is part of its name.
       if (showPlace) placeName(plan.place),
       if (plan.muscles.isNotEmpty) plan.muscles,
+      if (plan.published != null) 'By ${plan.author}',
     ].join('. '),
     picture: plan.picture,
     pictureFirst: true,

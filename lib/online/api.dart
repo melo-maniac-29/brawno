@@ -233,10 +233,7 @@ class Api {
     Object? body,
     String? writeId,
   }) async {
-    final asked = {
-      for (final MapEntry(:key, :value) in query.entries)
-        if (value != null) key: value,
-    };
+    final asked = {for (final MapEntry(:key, :value) in query.entries) key: ?value};
     final url = base.replace(path: path, queryParameters: asked.isEmpty ? null : asked);
     final signed = token();
     final Answer answer;

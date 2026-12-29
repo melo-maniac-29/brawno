@@ -19,3 +19,6 @@ String placeWords(Place place) => switch (place) {
 };
 
 String daysAWeek(int days) => '${plural(days, 'day')} a week';
+
+/// How many are counted as training with a published plan.
+String trainWithIt(int people) => people == 1 ? '1 person trains with it' : '$people people train with it';
