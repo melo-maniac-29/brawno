@@ -38,8 +38,25 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final all = await store.exercises(search: '');
     final recent = await store.recentExerciseIds(limit: all.length);
     final common = jsonDecode(await rootBundle.loadString('assets/common.json', cache: false)) as List;
-    final labels = all.expand((e) => e.equipment).toSet().toList()..sort();
-    return (all, recent, ['All', ...labels], common.toSet());
+    return (all, recent, ['All', ..._equipmentIn(all)], common.toSet());
+  }
+
+  /// No equipment, then what most exercises use, and Other last.
+  List<String> _equipmentIn(List<Exercise> all) {
+    final uses = <String, int>{};
+    for (final label in all.expand((e) => e.equipment)) {
+      uses[label] = (uses[label] ?? 0) + 1;
+    }
+    int end(String label) => switch (label) {
+      'No equipment' => -1,
+      'Other' => 1,
+      _ => 0,
+    };
+    return uses.keys.toList()..sort((a, b) {
+      var order = end(a).compareTo(end(b));
+      if (order == 0) order = uses[b]!.compareTo(uses[a]!);
+      return order != 0 ? order : a.compareTo(b);
+    });
   }
 
   @override

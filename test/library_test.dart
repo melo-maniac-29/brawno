@@ -121,6 +121,20 @@ void main() {
     expect(tester.getTopLeft(find.text('Archer push-up')).dy, greaterThan(other));
   });
 
+  testWidgets('equipment is offered by how many exercises use it, after All and none', (tester) async {
+    await tester.show(tab());
+    await tester.hit(find.text('Equipment'));
+    double at(String label) => tester.getTopLeft(find.text(label).last).dy;
+    const first = ['All', 'No equipment', 'Dumbbells', 'Bench', 'Barbell', 'Machine', 'Cable'];
+    final places = [
+      for (final label in [...first, 'Suspension trainer', 'Kettlebell', 'Bands', 'Step or box']) at(label),
+    ];
+    expect(places, [...places]..sort());
+    for (final label in ['Backpack', 'Battle ropes', 'Jump rope']) {
+      expect(at('Other'), greaterThan(at(label)));
+    }
+  });
+
   testWidgets('searches all words and filters by group, building lazily', (tester) async {
     await tester.show(tab());
     expect(find.text('Search 680 exercises'), findsOneWidget);
