@@ -52,6 +52,15 @@ class _LivePageState extends State<LivePage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cover = ModalRoute.of(context)?.secondaryAnimation;
+    if (cover == _cover) return;
+    _cover?.removeStatusListener(_covered);
+    _cover = cover?..addStatusListener(_covered);
+  }
+
+  @override
   void dispose() {
     _model.removeListener(_report);
     _scroll.dispose();
@@ -59,6 +68,7 @@ class _LivePageState extends State<LivePage> {
       tick.settle?.cancel();
     }
     if (_awake) _keepAwake(false);
+    _cover?.removeStatusListener(_covered);
     super.dispose();
   }
 
@@ -180,6 +190,14 @@ class _LivePageState extends State<LivePage> {
   }
 
   void _closeDemo() => setState(() => _demo = null);
+
+  /// Runs while another page is laid over this one. Sheets do not move it.
+  Animation<double>? _cover;
+
+  void _covered(AnimationStatus status) {
+    // Its 3D view is costly, and the page above may have one of its own.
+    if (status == AnimationStatus.forward && _demo != null) _closeDemo();
+  }
 
   /// [at] is where the finger was, or null for a screen reader or a keyboard.
   Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {

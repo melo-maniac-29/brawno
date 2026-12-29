@@ -1,4 +1,6 @@
 // How to do an exercise, played inside the live workout.
+import 'dart:async';
+
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -265,4 +267,21 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('a page laid over the workout closes its demo', (tester) async {
+    await tester.page();
+    await tester.hit(open(benchName));
+    expect(_view(), findsOneWidget);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+    await tester.pump(Settle.time);
+    await tester.pump(Settle.time);
+    expect(_view(), findsNothing);
+    navigator.pop();
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump(Settle.time);
+    }
+    expect(open(benchName), findsOneWidget);
+    expect(_view(), findsNothing);
+  });
 }

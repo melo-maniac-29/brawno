@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/first/welcome_page.dart';
@@ -76,6 +78,9 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  /// The tabs visited, which stay as they were left. The others are not built yet.
+  final _seen = <int>{};
+
   @override
   void initState() {
     super.initState();
@@ -107,14 +112,18 @@ class _ShellState extends State<Shell> {
       bottom: false,
       child: ValueListenableBuilder(
         valueListenable: homeTab,
-        builder: (context, tab, _) => IndexedStack(
-          index: tab,
-          sizing: StackFit.expand,
-          children: [
-            // Nothing on a hidden tab should keep moving.
-            for (final (i, page) in _pages.indexed) TickerMode(enabled: i == tab, child: page),
-          ],
-        ),
+        builder: (context, tab, _) {
+          _seen.add(tab);
+          return IndexedStack(
+            index: tab,
+            sizing: StackFit.expand,
+            children: [
+              // Nothing on a hidden tab should keep moving.
+              for (final (i, page) in _pages.indexed)
+                if (_seen.contains(i)) TickerMode(enabled: i == tab, child: page) else const SizedBox(),
+            ],
+          );
+        },
       ),
     ),
     bottomNavigationBar: Column(
@@ -146,6 +155,23 @@ class TabNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final label = Theme.of(context).textTheme.labelMedium!;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Large words shrink to fit, all four alike.
+    double fit(double room) {
+      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w700));
+      var widest = 0.0;
+      for (final (name, _) in _tabs) {
+        final painter = TextPainter(
+          text: TextSpan(text: name, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout();
+        widest = max(widest, painter.width);
+        painter.dispose();
+      }
+      return min(1, room / widest);
+    }
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.bg,
@@ -153,42 +179,48 @@ class TabNav extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            for (final (i, (name, icon)) in _tabs.indexed)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == current,
-                  child: InkWell(
-                    onTap: () => onSelect(i),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: 4,
-                          children: [
-                            Icon(icon, color: i == current ? c.ink : c.dim),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                name,
-                                style: i == current
-                                    ? label.copyWith(fontWeight: FontWeight.w700)
-                                    : label.copyWith(color: c.dim),
-                              ),
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final shrunk = fit(size.maxWidth / _tabs.length - 9);
+            final words = TextScaler.linear(scaler.scale(label.fontSize!) / label.fontSize! * shrunk);
+            return Row(
+              children: [
+                for (final (i, (name, icon)) in _tabs.indexed)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: i == current,
+                      child: InkWell(
+                        onTap: () => onSelect(i),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              spacing: 4,
+                              children: [
+                                Icon(icon, color: i == current ? c.ink : c.dim),
+                                Text(
+                                  name,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  textScaler: words,
+                                  style: i == current
+                                      ? label.copyWith(fontWeight: FontWeight.w700)
+                                      : label.copyWith(color: c.dim),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
