@@ -34,6 +34,11 @@ flutter:
     - assets/common.json
     - assets/manifest.json
     - assets/plans/
+    - assets/3d/
+    - assets/3d/clips/
+    - assets/3d/equipment/
+    - assets/3d/rigs/
+    - assets/3d/skins/
     - assets/thumbs/
     - assets/loops/
     - assets/loops_large/

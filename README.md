@@ -16,7 +16,7 @@ A free, open-source workout log for Android. You need no account, and it works w
 - Shows what to train today, from your week.
 - Has ready plans for a gym, for dumbbells and without equipment, as whole weeks or single workouts.
 - Logs your sets, shows what you did last time, and times your rest.
-- Shows 680 exercises, with a moving 3D figure and common mistakes. You can add your own.
+- Shows 689 exercises, with a moving 3D figure and common mistakes. You can add your own.
 - Shows your history, your records, your body weight and the sets for each muscle.
 - Lets you make routines and weeks, and share a plan as a file.
 - Makes a backup file of everything, and exports your workouts for a spreadsheet.
@@ -54,7 +54,7 @@ Restoring replaces everything on the phone. The app keeps a copy of what was the
 ## Privacy
 
 Your training stays on your phone. There are no ads and no tracking. The only thing the app fetches from the
-internet is the 3D files of exercises, from GitHub. Details, and what Android itself may copy:
+internet is the 3D files of exercises, from GitHub (a few come inside the app). Details, and what Android itself may copy:
 [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
@@ -81,6 +81,7 @@ Report a problem or suggest something in [Issues](../../issues). Before you chan
 
 - 3D exercises and the Android player:
   [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Mustafa Cihat Aykaş, MIT.
+  Nine simple stretches, marching and flat walking are made with its motion tool ([tool/motions](tool/motions)).
 - Gym machines and benches in 3D: [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT.
 - Font: Hanken Grotesk, SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
 - The licences of all libraries are in the app, under **Settings**, **Licences**.

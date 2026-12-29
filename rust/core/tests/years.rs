@@ -92,7 +92,7 @@ fn ten_years_of_training_stay_fast() {
         assert_eq!(o.routines.len(), 6);
     });
     time("library", &mut || {
-        assert_eq!(s.exercises("", None).unwrap().len(), 680)
+        assert_eq!(s.exercises("", None).unwrap().len(), 689)
     });
     time("exercise history", &mut || {
         assert!(!s
