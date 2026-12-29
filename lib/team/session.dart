@@ -47,6 +47,7 @@ class TeamSession extends ChangeNotifier {
     Future<List<RunningRow>> Function()? rows,
     this.settle = const Duration(milliseconds: 400),
     this.pingEvery = const Duration(seconds: 30),
+    this.newsFor = const Duration(seconds: 8),
   }) : _memo = memo ?? PhoneMemo(),
        _dial = dial ?? dialSocket,
        _wait = wait ?? _backoff,
@@ -69,6 +70,9 @@ class TeamSession extends ChangeNotifier {
   /// Changes this close together are told as one.
   final Duration settle;
   final Duration pingEvery;
+
+  /// How long whoever just finished a set says more.
+  final Duration newsFor;
 
   /// The sign-in last seen. What was said to or about another is not shown to the next.
   SignIn? _by;
@@ -106,6 +110,9 @@ class TeamSession extends ChangeNotifier {
   /// Why the last session ended, until it was read.
   String? notice;
 
+  /// Who has just finished a set, for a short while.
+  String? news;
+
   /// A cheer just received.
   ({String id, String from, Cheer cheer})? heard;
 
@@ -114,7 +121,7 @@ class TeamSession extends ChangeNotifier {
 
   Line? _line;
   StreamSubscription<String>? _listening;
-  Timer? _retry, _ping, _settling, _ends, _cheered;
+  Timer? _retry, _ping, _settling, _ends, _cheered, _told;
   var _welcomed = false, _heardSince = true, _dialing = false, _inView = true, _seen = false;
   var _tries = 0;
 
@@ -270,6 +277,8 @@ class TeamSession extends ChangeNotifier {
     _drop();
     _ends?.cancel();
     _cheered?.cancel();
+    _told?.cancel();
+    news = null;
     _members.clear();
     _gone.clear();
     _you = null;
@@ -422,6 +431,7 @@ class TeamSession extends ChangeNotifier {
         _endsAt = m['ends_at'] as int;
         _ends?.cancel();
         _ends = Timer(Duration(milliseconds: max(0, _endsAt - _offset - _live.now())), _check);
+        news = null;
         _members.clear();
         for (final each in m['members'] as List) {
           final member = TeamMember.fromJson(each as Map<String, dynamic>);
@@ -439,6 +449,8 @@ class TeamSession extends ChangeNotifier {
         final member = TeamMember.fromJson(m['member'] as Map<String, dynamic>);
         await _learn(member.state);
         if (_stale(round)) return;
+        final before = _members[member.id];
+        if (before != null && _done(member.state) > _done(before.state)) _tell(member.id);
         if (member.here) {
           _gone.remove(member.id);
         } else if (_members[member.id]?.here ?? false) {
@@ -473,6 +485,17 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  static int _done(TeamState state) => state.exercises.fold(0, (n, e) => n + e.sets.length);
+
+  void _tell(String id) {
+    news = id;
+    _told?.cancel();
+    _told = Timer(newsFor, () {
+      news = null;
+      notifyListeners();
+    });
+  }
+
   /// Looks up the shipped exercises someone else does.
   Future<void> _learn(TeamState state) async {
     await _lookUp(
@@ -499,6 +522,9 @@ class TeamSession extends ChangeNotifier {
     final id = swapped ?? (place < (routine?.ids.length ?? 0) ? routine!.ids[place] : null);
     return routine?.own[id]?.name ?? _shipped[id]?.name ?? 'Another exercise';
   }
+
+  /// Every exercise of the routine, by name.
+  List<String> get exerciseNames => [for (var i = 0; i < (routine?.ids.length ?? 0); i++) exerciseName(i, null)];
 
   /// How sets of it are written.
   Kind kindOf(int place, String? swapped, TeamSet set) {

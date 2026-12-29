@@ -113,6 +113,7 @@ class Rig {
     'handle': null,
     'here': here,
     'n': n,
+    'at': clock,
     'state': state ?? <String, Object?>{},
   };
 

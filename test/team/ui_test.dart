@@ -3,6 +3,7 @@ import 'package:fit_app/team/invite_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/words.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -58,9 +59,10 @@ void main() {
     expect(find.text('Connecting…'), findsOneWidget);
     rig.welcome(others: rig.others);
     await tester.answer();
-    expect(find.text('Resting 0:47'), findsOneWidget);
-    expect(find.text('Finished'), findsOneWidget);
-    expect(find.text('Not started'), findsOneWidget);
+    // Three others: letters and one short state each.
+    expect(find.text('0:47'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Joined'), findsOneWidget);
     // Ticking a set is as ever.
     await tester.tickFirst();
     expect(live.done, 1);
@@ -187,7 +189,7 @@ void main() {
     await rig.open(tester);
     await rig.join(tester);
     await tester.load(const LivePage());
-    await tester.tapOn(find.text('Lat pulldown'));
+    await tester.tapOn(find.byKey(const ValueKey(ravi)));
     expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.text('10 reps'), findsOneWidget);
     await tester.tapOn(find.text('Nice!'));
@@ -240,6 +242,75 @@ void main() {
     await tester.tapOn(find.text('Ravi'));
     expect(find.text('Remove from the team workout'), findsNothing);
     await rig.close(tester);
+  });
+
+  testWidgets('three and more others fit side by side, none cut in half; a set just done says more', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester, withOthers: false);
+    final ids = [for (var i = 1; i <= 6; i++) '$i' * 32];
+    Map<String, Object?> one(int i, {int sets = 0}) => rig.member(
+      ids[i],
+      'Person $i',
+      state: {
+        'of': 3,
+        'exercises': [
+          if (sets > 0)
+            {
+              'slot': 0,
+              'sets': [
+                for (var s = 0; s < sets; s++) {'set': s, 'reps': 8},
+              ],
+            },
+        ],
+      },
+    );
+
+    for (final (count, width, atLeast) in [(3, 360.0, 3), (4, 360.0, 4), (6, 360.0, 3), (3, 320.0, 3), (6, 320.0, 3)]) {
+      rig.welcome(others: [for (var i = 0; i < count; i++) one(i)]);
+      await tester.load(const LivePage());
+      tester.view.physicalSize = Size(width, 780);
+      await tester.answer();
+
+      void whole(String when) {
+        final strip = tester.getRect(find.byType(TeamStrip));
+        final button = tester.getRect(find.byTooltip('Team workout'));
+        final seen = [
+          for (final id in ids.take(count))
+            if (find.byKey(ValueKey(id)).evaluate().isNotEmpty) tester.getRect(find.byKey(ValueKey(id))),
+        ];
+        expect(seen.length, greaterThanOrEqualTo(atLeast == 4 && when != 'quiet' ? 3 : atLeast), reason: when);
+        for (final each in seen) {
+          expect(each.left >= strip.left && each.right <= button.left + 0.1, true, reason: '$when $count $width');
+        }
+        final hidden = count - seen.length;
+        expect(find.text('+$hidden'), hidden > 0 ? findsOneWidget : findsNothing, reason: '$when $count $width');
+        expect(tester.takeException(), isNull);
+      }
+
+      whole('quiet');
+      expect(find.text('Set 1'), findsWidgets);
+      // The last of them finishes a set.
+      rig.socket.line.hear({'type': 'member', 'member': one(count - 1, sets: 1)});
+      await tester.answer();
+      expect(find.byKey(ValueKey(ids[count - 1])), findsOneWidget);
+      // In words, when that leaves three in sight.
+      if (width == 360 || count == 3) expect(find.text('Bench press'), findsOneWidget, reason: '$count $width');
+      whole('news');
+      await tester.pumpWidget(const SizedBox());
+    }
+    await rig.close(tester);
+  });
+
+  test('an equipment word is left out only where the name stays clear', () {
+    const routine = ['Barbell bench press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Barbell row'];
+    expect(shortName('Barbell bench press', routine), 'Bench press');
+    // Two would be called the same.
+    expect(shortName('Dumbbell shoulder press', routine), 'Dumbbell shoulder press');
+    // One word would say too little.
+    expect(shortName('Barbell row', routine), 'Barbell row');
+    expect(shortName('Smith machine incline press', routine), 'Incline press');
+    expect(shortName('Band chest press', routine), 'Band chest press');
   });
 
   testWidgets('the done page says who it was with', (tester) async {

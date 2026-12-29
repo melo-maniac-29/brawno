@@ -69,6 +69,7 @@ TeamSession _session() => TeamSession(
   dial: socket.dial,
   wait: (_) => const Duration(milliseconds: 10),
   settle: const Duration(milliseconds: 2),
+  newsFor: const Duration(milliseconds: 300),
 );
 
 /// A workout of the upper body, in a team workout this phone hosts, heard from.
@@ -349,6 +350,37 @@ void main() {
     expect(await away(other(at: clock - 60 * minute)), false);
     clock += 6 * minute;
     expect(session.away(session.others.single), true);
+  });
+
+  test('whoever has just finished a set is the news, for a short while', () async {
+    await _start(others: [_member(_other, 'Asha', n: 1)]);
+    Future<void> hear(int sets) async {
+      socket.line.hear({
+        'type': 'member',
+        'member': _member(
+          _other,
+          'Asha',
+          n: 2,
+          state: {
+            'exercises': [
+              {
+                'slot': 0,
+                'sets': [
+                  for (var s = 0; s < sets; s++) {'set': s},
+                ],
+              },
+            ],
+          },
+        ),
+      });
+      await _quiet();
+    }
+
+    await hear(0);
+    expect(session.news, null);
+    await hear(1);
+    expect(session.news, _other);
+    await _until(() => session.news == null);
   });
 
   test('a session gone while away is found out from the service', () async {

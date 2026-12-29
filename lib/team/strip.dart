@@ -1,6 +1,8 @@
 /// The others, in a slim strip over the running workout.
 library;
 
+import 'dart:math' show max;
+
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/sheets.dart';
 import 'package:fit_app/team/wire.dart';
@@ -69,19 +71,7 @@ class TeamStrip extends StatelessWidget {
         ),
       );
     } else {
-      // The end fades, so that someone cut off reads as more to scroll to.
-      who = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (box) => LinearGradient(
-          colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: [0, 1 - 24 / box.width, 1],
-        ).createShader(box),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(left: 8, right: 16),
-          child: Row(children: [for (final member in others) _Person(session, member)]),
-        ),
-      );
+      who = _People(session, others);
     }
     final heard = session.heard;
     return DecoratedBox(
@@ -145,50 +135,132 @@ class Letters extends StatelessWidget {
   }
 }
 
+/// The others side by side, each whole: in words while there are one or two, else as letters and one
+/// short state, where whoever just finished a set says a little more.
+class _People extends StatelessWidget {
+  const _People(this.session, this.others);
+  final TeamSession session;
+  final List<TeamMember> others;
+
+  /// The widths of someone in short, of someone in words among those, and of "+2".
+  static const _short = 56.0, _words = 150.0, _more = 44.0;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        if (others.length < 3) {
+          return Row(children: [for (final m in others) Expanded(child: _Person(session, m))]);
+        }
+        final space = box.maxWidth;
+        int fit(double room) => max(0, room ~/ _short);
+        var shown = others.length * _short <= space ? others.length : fit(space - _more);
+        final news = others.where((m) => m.id == session.news).firstOrNull;
+        var inWords = false;
+        if (news != null) {
+          var beside = others.length - 1;
+          if (_words + beside * _short > space) beside = fit(space - _words - _more);
+          // Never so much for one that fewer than three are seen.
+          if (beside >= 2) (shown, inWords) = (beside + 1, true);
+        }
+        final seen = others.take(shown).toList();
+        // Whoever has news is in sight, in words or not.
+        if (news != null && !seen.contains(news)) seen.last = news;
+        final hidden = others.length - seen.length;
+        return Row(
+          children: [
+            for (final m in seen)
+              if (inWords && m == news)
+                Expanded(child: _Person(session, m))
+              else
+                SizedBox(width: _short, child: _Person(session, m, short: true)),
+            if (hidden > 0)
+              SizedBox(
+                width: _more,
+                height: 56,
+                child: TextButton(
+                  onPressed: () => openTeamSheet(context),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: context.colors.ink),
+                  child: Text('+$hidden', semanticsLabel: '$hidden more'),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 class _Person extends StatelessWidget {
-  const _Person(this.session, this.member);
+  _Person(this.session, this.member, {this.short = false}) : super(key: ValueKey(member.id));
   final TeamSession session;
   final TeamMember member;
+  final bool short;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme.bodySmall!;
-    final exercise = member.n == 0 ? member.name : nameOfExercise(session, member.state);
+    final exercise = member.n == 0
+        ? member.name
+        : shortName(nameOfExercise(session, member.state), session.exerciseNames);
     final progress = progressOf(session, member);
+    final away = session.away(member);
+    final full = member.n == 0 ? '' : '${nameOfExercise(session, member.state)}, ';
+    final letters = Letters(member.name, finished: member.state.finished, away: away);
     return Semantics(
       button: true,
-      label: '${member.name}: ${member.n == 0 ? '' : '$exercise, '}$progress${session.away(member) ? ', away' : ''}',
+      label: '${member.name}: $full$progress${away ? ', away' : ''}',
       excludeSemantics: true,
       onTap: () => openPerson(context, member.id),
       child: InkWell(
         onTap: () => openPerson(context, member.id),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                Letters(member.name, finished: member.state.finished, away: session.away(member)),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 132),
+          child: short
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        exercise,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.copyWith(fontWeight: FontWeight.w700),
+                      letters,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(shortOf(session, member), style: text.copyWith(color: c.dim)),
                       ),
-                      Text(progress, maxLines: 1, style: text.copyWith(color: c.dim)),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      letters,
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              exercise,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              away ? 'Away' : progress,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.copyWith(color: c.dim),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );
