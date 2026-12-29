@@ -179,13 +179,41 @@ Future<void> editWorkout({required Workout workout}) =>
 Future<void> deleteWorkout({required PlatformInt64 id}) =>
     RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
+/// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<ExerciseSession>> exerciseHistory({
   required String exerciseId,
+  PlatformInt64? beforeMs,
+  PlatformInt64? beforeId,
   required PlatformInt64 limit,
 }) => RustLib.instance.api.crateApiStoreExerciseHistory(
   exerciseId: exerciseId,
+  beforeMs: beforeMs,
+  beforeId: beforeId,
   limit: limit,
 );
+
+/// The best of each kind of record this exercise has.
+Future<List<ExerciseRecord>> exerciseRecords({required String id}) =>
+    RustLib.instance.api.crateApiStoreExerciseRecords(id: id);
+
+/// One point for each workout with this exercise since `from_ms`, oldest first.
+Future<List<ProgressPoint>> exerciseProgress({
+  required String id,
+  required PlatformInt64 fromMs,
+}) =>
+    RustLib.instance.api.crateApiStoreExerciseProgress(id: id, fromMs: fromMs);
+
+/// The exercises done in most workouts since `from_ms`.
+Future<List<DoneExercise>> mostDone({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 limit,
+}) => RustLib.instance.api.crateApiStoreMostDone(fromMs: fromMs, limit: limit);
+
+/// Done sets without warm-ups for each main muscle, in workouts started in `[from_ms, to_ms)`.
+Future<List<MuscleSets>> muscleSets({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
 
 Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
@@ -207,10 +235,10 @@ Future<void> checkRoutine({required Routine routine}) =>
 Future<Plan> readPlan({required String json}) =>
     RustLib.instance.api.crateApiStoreReadPlan(json: json);
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
 /// The text of a plan file with these routines, without their weights.
 Future<String> writePlan({required Plan plan}) =>
     RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
 
+/// Adds the routines of a plan after the ones already there: all of them or none.
 Future<Int64List> savePlan({required List<Routine> routines}) =>
     RustLib.instance.api.crateApiStoreSavePlan(routines: routines);

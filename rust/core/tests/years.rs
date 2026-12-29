@@ -68,7 +68,10 @@ fn ten_years_of_training_stay_fast() {
         assert_eq!(s.exercises("", None).unwrap().len(), 680)
     });
     time("exercise history", &mut || {
-        assert!(!s.exercise_history("lat-pulldown", 20).unwrap().is_empty())
+        assert!(!s
+            .exercise_history("lat-pulldown", None, 20)
+            .unwrap()
+            .is_empty())
     });
     time("start", &mut || {
         s.start_workout(Some(ids[0]), now).unwrap();

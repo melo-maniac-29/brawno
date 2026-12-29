@@ -4,6 +4,7 @@ pub mod db;
 pub mod history;
 pub mod model;
 pub mod plans;
+pub mod records;
 pub mod routines;
 pub mod settings;
 mod state;

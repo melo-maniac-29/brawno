@@ -118,6 +118,8 @@ pub struct WorkoutSet {
     pub previous: Option<Values>,
     pub rest_s: i64,
     pub done_at_ms: Option<i64>,
+    /// What this set beat when it was done. Worked out from history, never stored.
+    pub records: Vec<RecordKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -170,6 +172,59 @@ pub struct ExerciseSession {
     pub workout_id: i64,
     pub started_ms: i64,
     pub sets: Vec<Values>,
+}
+
+/// Something a set can be the best at. Which ones an exercise has depends on its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RecordKind {
+    HeaviestWeight,
+    /// Estimated, in grams.
+    OneRepMax,
+    /// Weight times reps of one set, in grams.
+    SetVolume,
+    MostReps,
+    LeastAssistance,
+    LongestDuration,
+    LongestDistance,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExerciseRecord {
+    pub kind: RecordKind,
+    /// Grams, reps, seconds or metres, as the kind says.
+    pub value: i64,
+    pub workout_id: i64,
+    pub started_ms: i64,
+    /// The set that did it.
+    pub set: Values,
+}
+
+/// The best of one workout with an exercise. Only what applies to its kind is filled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgressPoint {
+    pub workout_id: i64,
+    pub started_ms: i64,
+    /// The heaviest set; with assistance, the least assisted one.
+    pub weight_grams: Option<i64>,
+    pub one_rep_max_grams: Option<i64>,
+    /// Weight times reps, all sets together, in grams.
+    pub volume: Option<i64>,
+    pub reps: Option<i64>,
+    pub duration_s: Option<i64>,
+    pub distance_m: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DoneExercise {
+    pub exercise: Exercise,
+    /// In how many workouts.
+    pub workouts: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MuscleSets {
+    pub muscle: String,
+    pub sets: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -176,8 +176,34 @@ pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }
 
-pub fn exercise_history(exercise_id: String, limit: i64) -> Result<Vec<ExerciseSession>> {
-    with(|s| s.exercise_history(&exercise_id, limit))
+/// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
+pub fn exercise_history(
+    exercise_id: String,
+    before_ms: Option<i64>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<Vec<ExerciseSession>> {
+    with(|s| s.exercise_history(&exercise_id, before_ms.zip(before_id), limit))
+}
+
+/// The best of each kind of record this exercise has.
+pub fn exercise_records(id: String) -> Result<Vec<ExerciseRecord>> {
+    with(|s| s.exercise_records(&id))
+}
+
+/// One point for each workout with this exercise since `from_ms`, oldest first.
+pub fn exercise_progress(id: String, from_ms: i64) -> Result<Vec<ProgressPoint>> {
+    with(|s| s.exercise_progress(&id, from_ms))
+}
+
+/// The exercises done in most workouts since `from_ms`.
+pub fn most_done(from_ms: i64, limit: i64) -> Result<Vec<DoneExercise>> {
+    with(|s| s.most_done(from_ms, limit))
+}
+
+/// Done sets without warm-ups for each main muscle, in workouts started in `[from_ms, to_ms)`.
+pub fn muscle_sets(from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
+    with(|s| s.muscle_sets(from_ms, to_ms))
 }
 
 pub fn settings() -> Result<Settings> {
@@ -203,12 +229,12 @@ pub fn read_plan(json: String) -> Result<Plan> {
     with(|s| s.read_plan(&json))
 }
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
 /// The text of a plan file with these routines, without their weights.
 pub fn write_plan(plan: Plan) -> Result<String> {
     with(|s| s.write_plan(plan))
 }
 
+/// Adds the routines of a plan after the ones already there: all of them or none.
 pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
     with(|s| s.save_plan(routines))
 }

@@ -7,7 +7,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::{from_json, to_json};
 use crate::{
-    catalog, history, Rest, Result, Routine, SetType, Values, Workout, WorkoutExercise, WorkoutSet,
+    catalog, history, records, Rest, Result, Routine, SetType, Values, Workout, WorkoutExercise,
+    WorkoutSet,
 };
 
 pub(crate) struct State {
@@ -231,6 +232,7 @@ impl State {
                         previous,
                         rest_s: set.rest_s,
                         done_at_ms: set.done_at_ms,
+                        records: Vec::new(),
                     }
                 })
                 .collect();
@@ -242,6 +244,7 @@ impl State {
                 alternatives: row.alternatives.clone(),
             });
         }
+        records::mark(db, self.id, self.started_ms, &mut exercises)?;
         Ok(Workout {
             id: self.id,
             name: self.name.clone(),

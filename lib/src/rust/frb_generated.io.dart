@@ -57,7 +57,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout dco_decode_box_autoadd_workout(dynamic raw);
 
   @protected
+  DoneExercise dco_decode_done_exercise(dynamic raw);
+
+  @protected
   Exercise dco_decode_exercise(dynamic raw);
+
+  @protected
+  ExerciseRecord dco_decode_exercise_record(dynamic raw);
 
   @protected
   ExerciseSession dco_decode_exercise_session(dynamic raw);
@@ -81,13 +87,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<DoneExercise> dco_decode_list_done_exercise(dynamic raw);
+
+  @protected
   List<Exercise> dco_decode_list_exercise(dynamic raw);
+
+  @protected
+  List<ExerciseRecord> dco_decode_list_exercise_record(dynamic raw);
 
   @protected
   List<ExerciseSession> dco_decode_list_exercise_session(dynamic raw);
 
   @protected
   List<Mistake> dco_decode_list_mistake(dynamic raw);
+
+  @protected
+  List<MuscleSets> dco_decode_list_muscle_sets(dynamic raw);
 
   @protected
   List<MuscleShare> dco_decode_list_muscle_share(dynamic raw);
@@ -102,9 +117,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ProgressPoint> dco_decode_list_progress_point(dynamic raw);
+
+  @protected
   List<(PlatformInt64, PlatformInt64)> dco_decode_list_record_i_64_i_64(
     dynamic raw,
   );
+
+  @protected
+  List<RecordKind> dco_decode_list_record_kind(dynamic raw);
 
   @protected
   List<Routine> dco_decode_list_routine(dynamic raw);
@@ -126,6 +147,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Mistake dco_decode_mistake(dynamic raw);
+
+  @protected
+  MuscleSets dco_decode_muscle_sets(dynamic raw);
 
   @protected
   MuscleShare dco_decode_muscle_share(dynamic raw);
@@ -158,7 +182,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlannedSet dco_decode_planned_set(dynamic raw);
 
   @protected
+  ProgressPoint dco_decode_progress_point(dynamic raw);
+
+  @protected
   (PlatformInt64, PlatformInt64) dco_decode_record_i_64_i_64(dynamic raw);
+
+  @protected
+  RecordKind dco_decode_record_kind(dynamic raw);
 
   @protected
   Rest dco_decode_rest(dynamic raw);
@@ -236,7 +266,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout sse_decode_box_autoadd_workout(SseDeserializer deserializer);
 
   @protected
+  DoneExercise sse_decode_done_exercise(SseDeserializer deserializer);
+
+  @protected
   Exercise sse_decode_exercise(SseDeserializer deserializer);
+
+  @protected
+  ExerciseRecord sse_decode_exercise_record(SseDeserializer deserializer);
 
   @protected
   ExerciseSession sse_decode_exercise_session(SseDeserializer deserializer);
@@ -260,7 +296,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<DoneExercise> sse_decode_list_done_exercise(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<Exercise> sse_decode_list_exercise(SseDeserializer deserializer);
+
+  @protected
+  List<ExerciseRecord> sse_decode_list_exercise_record(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ExerciseSession> sse_decode_list_exercise_session(
@@ -269,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Mistake> sse_decode_list_mistake(SseDeserializer deserializer);
+
+  @protected
+  List<MuscleSets> sse_decode_list_muscle_sets(SseDeserializer deserializer);
 
   @protected
   List<MuscleShare> sse_decode_list_muscle_share(SseDeserializer deserializer);
@@ -283,9 +332,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ProgressPoint> sse_decode_list_progress_point(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<(PlatformInt64, PlatformInt64)> sse_decode_list_record_i_64_i_64(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<RecordKind> sse_decode_list_record_kind(SseDeserializer deserializer);
 
   @protected
   List<Routine> sse_decode_list_routine(SseDeserializer deserializer);
@@ -313,6 +370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Mistake sse_decode_mistake(SseDeserializer deserializer);
+
+  @protected
+  MuscleSets sse_decode_muscle_sets(SseDeserializer deserializer);
 
   @protected
   MuscleShare sse_decode_muscle_share(SseDeserializer deserializer);
@@ -345,9 +405,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlannedSet sse_decode_planned_set(SseDeserializer deserializer);
 
   @protected
+  ProgressPoint sse_decode_progress_point(SseDeserializer deserializer);
+
+  @protected
   (PlatformInt64, PlatformInt64) sse_decode_record_i_64_i_64(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RecordKind sse_decode_record_kind(SseDeserializer deserializer);
 
   @protected
   Rest sse_decode_rest(SseDeserializer deserializer);
@@ -434,7 +500,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_workout(Workout self, SseSerializer serializer);
 
   @protected
+  void sse_encode_done_exercise(DoneExercise self, SseSerializer serializer);
+
+  @protected
   void sse_encode_exercise(Exercise self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_exercise_record(
+    ExerciseRecord self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_exercise_session(
@@ -461,7 +536,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_done_exercise(
+    List<DoneExercise> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_exercise(List<Exercise> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_exercise_record(
+    List<ExerciseRecord> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_exercise_session(
@@ -471,6 +558,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_mistake(List<Mistake> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_muscle_sets(
+    List<MuscleSets> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_muscle_share(
@@ -497,8 +590,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_progress_point(
+    List<ProgressPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_record_i_64_i_64(
     List<(PlatformInt64, PlatformInt64)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_record_kind(
+    List<RecordKind> self,
     SseSerializer serializer,
   );
 
@@ -534,6 +639,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_mistake(Mistake self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_muscle_sets(MuscleSets self, SseSerializer serializer);
 
   @protected
   void sse_encode_muscle_share(MuscleShare self, SseSerializer serializer);
@@ -575,10 +683,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_planned_set(PlannedSet self, SseSerializer serializer);
 
   @protected
+  void sse_encode_progress_point(ProgressPoint self, SseSerializer serializer);
+
+  @protected
   void sse_encode_record_i_64_i_64(
     (PlatformInt64, PlatformInt64) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_record_kind(RecordKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_rest(Rest self, SseSerializer serializer);

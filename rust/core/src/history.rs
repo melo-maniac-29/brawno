@@ -9,11 +9,17 @@ use crate::{
 };
 
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
-fn sessions(db: &Connection, exercise_id: &str, limit: i64) -> Result<Vec<ExerciseSession>> {
+/// Only those before `before` in the order of `(started_ms, id)`.
+fn sessions(
+    db: &Connection,
+    exercise_id: &str,
+    before: (i64, i64),
+    limit: i64,
+) -> Result<Vec<ExerciseSession>> {
     let mut workouts = db.prepare_cached(
         // Walks back from the newest and stops at the limit, so years of history cost nothing.
         "SELECT w.id, w.started_ms FROM workouts w
-         WHERE w.ended_ms IS NOT NULL AND EXISTS (
+         WHERE w.ended_ms IS NOT NULL AND (w.started_ms, w.id) < (?3, ?4) AND EXISTS (
              SELECT 1 FROM workout_exercises e JOIN workout_sets s ON s.workout_exercise_id = e.id
              WHERE e.exercise_id = ?1 AND e.workout_id = w.id AND s.done_at_ms IS NOT NULL)
          ORDER BY w.started_ms DESC, w.id DESC LIMIT ?2",
@@ -24,9 +30,10 @@ fn sessions(db: &Connection, exercise_id: &str, limit: i64) -> Result<Vec<Exerci
          WHERE e.workout_id = ?1 AND e.exercise_id = ?2 AND s.done_at_ms IS NOT NULL
          ORDER BY e.position, s.position",
     )?;
-    let found = workouts.query_map(params![exercise_id, limit.max(0)], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get(1)?))
-    })?;
+    let found = workouts.query_map(
+        params![exercise_id, limit.max(0), before.0, before.1],
+        |r| Ok((r.get::<_, i64>(0)?, r.get(1)?)),
+    )?;
     found
         .map(|item| {
             let (workout_id, started_ms) = item?;
@@ -49,7 +56,7 @@ fn sessions(db: &Connection, exercise_id: &str, limit: i64) -> Result<Vec<Exerci
 
 /// The done sets from the latest finished workout with this exercise.
 pub(crate) fn last_time(db: &Connection, exercise_id: &str) -> Result<Vec<Values>> {
-    let latest = sessions(db, exercise_id, 1)?.pop();
+    let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1)?.pop();
     Ok(latest.map(|s| s.sets).unwrap_or_default())
 }
 
@@ -135,7 +142,6 @@ fn tidy_name(name: String) -> String {
     }
 }
 
-/// Finished workouts started in `[from, to)`, newest first.
 /// Those started at or after `from`, and before `to` in the order of `(started_ms, id)`.
 fn summaries(
     db: &Connection,
@@ -325,7 +331,14 @@ impl Store {
         Ok(())
     }
 
-    pub fn exercise_history(&self, exercise_id: &str, limit: i64) -> Result<Vec<ExerciseSession>> {
-        sessions(&self.db, exercise_id, limit)
+    /// Newest first; pass the last one's `(started_ms, workout_id)` to get the next page.
+    pub fn exercise_history(
+        &self,
+        exercise_id: &str,
+        after: Option<(i64, i64)>,
+        limit: i64,
+    ) -> Result<Vec<ExerciseSession>> {
+        let before = after.unwrap_or((i64::MAX, i64::MAX));
+        sessions(&self.db, exercise_id, before, limit)
     }
 }
