@@ -21,10 +21,10 @@ void main() {
     expect(find.byType(ExerciseImage).evaluate().length, lessThan(30));
     await tester.enterText(find.byType(TextField), 'press bench dumbbell');
     await tester.answer();
-    expect(find.text('Dumbbell Bench Press'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
 
     await tester.hit(find.text('Legs'));
-    expect(find.text('Dumbbell Bench Press'), findsNothing);
+    expect(find.text('Dumbbell bench press'), findsNothing);
     expect(find.textContaining('Nothing found'), findsOneWidget);
   });
 
@@ -39,11 +39,11 @@ void main() {
     await tester.hit(find.text('open'));
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     await tester.answer();
-    await tester.hit(find.text('Dumbbell Bench Press'));
+    await tester.hit(find.text('Dumbbell bench press'));
     expect(find.text('Add 1 exercise'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'machine seated cable row');
     await tester.answer();
-    await tester.hit(find.text('Machine Seated Cable Row'));
+    await tester.hit(find.text('Machine seated cable row'));
     await tester.hit(find.text('Add 2 exercises'));
     expect(chosen, [bench, row]);
   });
@@ -63,7 +63,7 @@ void main() {
     await tester.hit(find.text('open'));
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     await tester.answer();
-    await tester.hit(find.text('Dumbbell Bench Press'));
+    await tester.hit(find.text('Dumbbell bench press'));
     expect(chosen, [
       <String>[],
       [bench],
@@ -75,10 +75,10 @@ void main() {
     await tester.hit(find.text('Save'));
     expect(find.text('Give the exercise a name'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Dumbbell Bench Press, slow');
+    await tester.enterText(find.byType(TextField), 'Dumbbell bench press, slow');
     await tester.answer();
     await tester.hit(find.text('Reps only'));
-    await tester.hit(find.bySemanticsLabel('Borrow Dumbbell Bench Press'));
+    await tester.hit(find.bySemanticsLabel('Borrow Dumbbell bench press'));
     await tester.hit(find.text('Save'));
     final saved = (await tester.core(() => store.exercises(search: 'slow'))).single;
     expect(saved.clipId, bench);

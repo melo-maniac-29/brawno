@@ -42,7 +42,7 @@ void main() {
     final id = await tester.routine('Upper', [entry(bench), entry(row)]);
     await open(tester, RoutinePage(id));
     expect(find.text('Start Upper'), findsOneWidget);
-    expect(find.text('Dumbbell Bench Press'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
     await tester.hit(find.text('Duplicate'));
     await tester.answer();
     expect(find.text('Start Upper copy'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
     await tester.hit(find.text('Add').first);
     await tester.enterText(find.byType(TextField), 'machine chest press');
     await tester.answer();
-    await tester.hit(find.text('Machine Chest Press'));
+    await tester.hit(find.text('Machine chest press'));
     await tester.hit(find.text('Remove exercise'));
 
     await tester.hit(find.text('Save'));
@@ -151,7 +151,7 @@ void main() {
     await tester.hit(find.text('Add'));
     await tester.enterText(find.byType(TextField), 'machine chest press');
     await tester.answer();
-    await tester.hit(find.text('Machine Chest Press'));
+    await tester.hit(find.text('Machine chest press'));
     await tester.hit(find.text('Save'));
 
     final saved = (await routines(tester)).single.exercises.single;

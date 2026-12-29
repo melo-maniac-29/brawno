@@ -29,6 +29,16 @@ void main() {
     }
   });
 
+  test('names are written in sentence case, keeping the capitals that belong', () async {
+    Future<String> name(String id) async => (await exercise(id: id)).name;
+    expect(await name('dumbbell-bench-press'), 'Dumbbell bench press');
+    expect(await name('chest-supported-t-bar-row'), 'Chest-supported T-bar row');
+    expect(await name('barbell-romanian-deadlift'), 'Barbell Romanian deadlift');
+    expect(await name('ez-bar-skullcrusher'), 'EZ bar skullcrusher');
+    // Search does not mind.
+    expect((await exercises(search: 'ROMANIAN Deadlift')).map((e) => e.id), contains('barbell-romanian-deadlift'));
+  });
+
   test('a workout survives reopening mid-rest and ends up in history', () async {
     const set = PlannedSet(
       setType: SetType.normal,

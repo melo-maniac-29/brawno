@@ -170,9 +170,9 @@ void main() {
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
-    await tester.ensureVisible(find.text('Lat Pulldown')); // below the dock
+    await tester.ensureVisible(find.text('Lat pulldown')); // below the dock
     await tester.pump();
-    await tester.hit(find.text('Lat Pulldown'));
+    await tester.hit(find.text('Lat pulldown'));
     expect(find.text('Set 1 of 1'), findsOneWidget);
   });
 
@@ -205,10 +205,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Bench taken?'), findsOneWidget);
     expect(find.text('Not done before'), findsOneWidget);
-    final alternative = tester.getTopLeft(find.text('Barbell Bench Press'));
+    final alternative = tester.getTopLeft(find.text('Barbell bench press'));
     expect(alternative.dy, lessThan(tester.getTopLeft(find.text('Choose another exercise')).dy));
 
-    await tester.hit(find.text('Barbell Bench Press'));
+    await tester.hit(find.text('Barbell bench press'));
     expect(live.workout!.exercises.single.exercise.id, 'barbell-bench-press');
   });
 
@@ -382,7 +382,7 @@ void main() {
     clock += 65000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Upper 1:05'), findsOneWidget);
-    expect(find.text('Dumbbell Bench Press'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('Rest 0:25'), findsOneWidget);
     expect(find.text('Discard'), findsNothing);
 

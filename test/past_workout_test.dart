@@ -43,7 +43,7 @@ void main() {
   testWidgets('shows every exercise and set, the time and the notes', (tester) async {
     await open(tester);
     expect(find.text('Pull yesterday. 1 set in 48 min.'), findsOneWidget);
-    expect(find.text('Dumbbell Bench Press'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('22.5 kg × 10'), findsOneWidget);
     expect(find.text('Felt good'), findsOneWidget);
     expect(find.text('18:00 to 18:48'), findsOneWidget);
@@ -156,7 +156,7 @@ void main() {
   testWidgets('sets and exercises can be removed; an empty workout is refused', (tester) async {
     final id = await open(tester);
     await tester.tapAndAnswer(find.text('Edit'));
-    await tester.tapAndAnswer(find.byTooltip('Remove set 1 of Dumbbell Bench Press'));
+    await tester.tapAndAnswer(find.byTooltip('Remove set 1 of Dumbbell bench press'));
     await tester.tapAndAnswer(find.text('Save'));
     expect(find.text('A workout needs at least one set'), findsOneWidget);
     expect((await tester.core(() => workout(id: id))).exercises, hasLength(1));
@@ -169,7 +169,7 @@ void main() {
     await tester.tapAndAnswer(find.text('Add exercises'));
     await tester.enterText(field('weight 1 0'), '40');
     await tester.enterText(field('reps 1 0'), '12');
-    await tester.tapAndAnswer(find.byTooltip('Remove Dumbbell Bench Press'));
+    await tester.tapAndAnswer(find.byTooltip('Remove Dumbbell bench press'));
     await tester.tapAndAnswer(find.text('Save'));
     final saved = await tester.core(() => workout(id: id));
     expect(saved.exercises.single.exercise.id, 'lat-pulldown');

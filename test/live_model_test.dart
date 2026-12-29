@@ -25,7 +25,7 @@ void main() {
     await settle();
     expect(live.done, 1);
     expect(live.workout!.rest!.endsAtMs, 1090500);
-    expect(alert.log, ['1090500 Dumbbell Bench Press, set 2']);
+    expect(alert.log, ['1090500 Dumbbell bench press, set 2']);
   });
 
   test('changes run in order and each sees the one before it', () async {
