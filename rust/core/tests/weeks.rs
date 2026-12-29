@@ -381,6 +381,7 @@ fn a_plan_becomes_the_active_week_with_its_own_exercises() {
             author: String::new(),
             place: Place::Gym,
             days: 2,
+            week: vec![],
             routines: ana.routines().unwrap(),
         })
         .unwrap();
@@ -512,4 +513,57 @@ fn changing_the_days_of_the_active_week_counts_missed_days_from_today() {
     assert_eq!(missed(&s, 3), [0, 1]);
     assert_eq!(s.save_week(mine, DATES[2].into()).unwrap(), id);
     assert_eq!(missed(&s, 3), [2]);
+}
+
+#[test]
+fn a_made_up_day_says_so() {
+    let mut s = store();
+    let push = named(&mut s, "Push");
+    let id = s
+        .save_week(week("Mine", &[(0, push), (2, push)]), DATES[0].into())
+        .unwrap();
+    s.use_week(id, DATES[0].into()).unwrap();
+    s.start_workout(Some(push), MONDAY + DAY).unwrap();
+    let set = s.active_workout().unwrap().unwrap().exercises[0].sets[0].id;
+    s.complete_set(set, MONDAY + DAY + 1).unwrap();
+    s.finish_workout("Push".into(), String::new(), MONDAY + DAY + 2, false)
+        .unwrap();
+    let days = view(&s, 4);
+    let flags = |d: &DayPlan| (d.made_up, d.missed);
+    assert_eq!(flags(&days[0]), (true, false), "made up on Tuesday");
+    assert_eq!(flags(&days[1]), (false, false), "done itself");
+    assert_eq!(flags(&days[2]), (false, true), "one workout, one day");
+}
+
+#[test]
+fn a_suggested_week_spreads_the_routines() {
+    let mut s = store();
+    assert!(s.suggest_week().is_err(), "nothing to spread");
+    let ids: Vec<i64> = ["A", "B", "C"].map(|n| named(&mut s, n)).to_vec();
+    let week = s.suggest_week().unwrap();
+    assert_eq!(
+        (week.id, week.active, week.name.as_str()),
+        (0, false, "My week")
+    );
+    let (a, b, c) = (Some(ids[0]), Some(ids[1]), Some(ids[2]));
+    assert_eq!(week.days, [a, None, b, None, c, None, None]);
+    for n in 4..10 {
+        named(&mut s, &n.to_string());
+    }
+    let days = s.suggest_week().unwrap().days;
+    assert!(days.iter().all(Option::is_some), "a week holds seven");
+}
+
+#[test]
+fn a_routine_is_kept_once() {
+    let mut s = store();
+    let arms = routine("Arms", vec![item("press", vec![plan(kg(20, 10))])]);
+    let id = s.keep_routine(arms.clone()).unwrap();
+    let heavier = routine("Arms", vec![item("press", vec![plan(kg(30, 8))])]);
+    assert_eq!(s.keep_routine(heavier).unwrap(), id, "the saved one stays");
+    assert_eq!(s.routines().unwrap()[0].exercises, arms.exercises);
+    let other = routine("Arms", vec![item("row", vec![plan(kg(20, 10))])]);
+    assert_ne!(s.keep_routine(other).unwrap(), id);
+    assert_eq!(s.routines().unwrap().len(), 2);
+    assert!(s.keep_routine(routine(" ", vec![])).is_err());
 }

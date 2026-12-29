@@ -61,26 +61,31 @@ pub struct Plan {
 
 impl Plan {
     /// Seven entries, Monday first: the index of that day's routine, or None for rest. Without a
-    /// `week` in the file, `days` spreads the routines over it, taking them in turn.
+    /// `week` in the file, `days` spreads the routines over it.
     pub fn week_days(&self) -> Vec<Option<u32>> {
-        if let Some(week) = &self.week {
-            return week.clone();
+        match &self.week {
+            Some(week) => week.clone(),
+            None => spread(self.days, self.routines.len()),
         }
-        let days: &[usize] = match self.days {
-            1 => &[0],
-            2 => &[0, 3],
-            3 => &[0, 2, 4],
-            4 => &[0, 1, 3, 4],
-            5 => &[0, 1, 2, 3, 4],
-            6 => &[0, 1, 2, 3, 4, 5],
-            _ => &[0, 1, 2, 3, 4, 5, 6],
-        };
-        let mut week = vec![None; 7];
-        for (turn, &day) in days.iter().enumerate() {
-            week[day] = (turn % self.routines.len().max(1)).try_into().ok();
-        }
-        week
     }
+}
+
+/// A week for `routines` routines done on `days` days, taking them in turn.
+pub fn spread(days: i64, routines: usize) -> Vec<Option<u32>> {
+    let days: &[usize] = match days {
+        1 => &[0],
+        2 => &[0, 3],
+        3 => &[0, 2, 4],
+        4 => &[0, 1, 3, 4],
+        5 => &[0, 1, 2, 3, 4],
+        6 => &[0, 1, 2, 3, 4, 5],
+        _ => &[0, 1, 2, 3, 4, 5, 6],
+    };
+    let mut week = vec![None; 7];
+    for (turn, &day) in days.iter().enumerate() {
+        week[day] = (turn % routines.max(1)).try_into().ok();
+    }
+    week
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

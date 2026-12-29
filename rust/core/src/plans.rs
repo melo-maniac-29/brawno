@@ -50,6 +50,7 @@ impl Store {
             "This is a backup, not a plan. Restore it from Settings."
         );
         let plan = file::read(json, shipped(&self.db))?;
+        let week = plan.week_days();
         let tx = self.db.transaction()?;
         let mut ids = HashMap::new();
         for own in plan.exercises {
@@ -105,7 +106,28 @@ impl Store {
                 file::Place::None => Place::None,
             },
             days: plan.days,
+            week,
         })
+    }
+
+    /// The id of the saved routine with this name and these exercises, adding it if there is
+    /// none. So a one-day workout done again is not listed twice, and keeps its own numbers.
+    pub fn keep_routine(&mut self, routine: Routine) -> Result<i64> {
+        let tx = self.db.transaction()?;
+        let ids = |r: &Routine| -> Vec<String> {
+            r.exercises.iter().map(|e| e.exercise_id.clone()).collect()
+        };
+        let name = routine.name.trim();
+        let found = routines::all(&tx)?
+            .into_iter()
+            .find(|r| r.name == name && ids(r) == ids(&routine));
+        let id = match found {
+            Some(found) => found.id,
+            None => add(&tx, vec![routine])?[0],
+        };
+        settings::set_welcomed(&tx)?;
+        tx.commit()?;
+        Ok(id)
     }
 
     /// Adds the routines of a plan after the ones already there: all of them or none.
@@ -181,8 +203,7 @@ impl Store {
                 Place::None => file::Place::None,
             },
             days: plan.days,
-            // The app does not keep weeks in plans yet.
-            week: None,
+            week: (!plan.week.is_empty()).then_some(plan.week),
             exercises: own.into_values().collect(),
             routines,
         };

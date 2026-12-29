@@ -74,7 +74,15 @@ class _SharePageState extends State<SharePage> {
     });
     try {
       final json = await store.writePlan(
-        plan: Plan(title: title, about: _about.text, author: '', place: _place, days: days, routines: routines),
+        plan: Plan(
+          title: title,
+          about: _about.text,
+          author: '',
+          place: _place,
+          days: days,
+          week: const [],
+          routines: routines,
+        ),
       );
       await shareFile(fileName(title), json);
     } on Object catch (e) {

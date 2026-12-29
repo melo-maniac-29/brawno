@@ -304,6 +304,32 @@ void main() {
       expect((days[2].routineId, days[2].changed), (null, false));
     });
 
+    test('madeUp, suggestWeek and keepRoutine', () async {
+      const arms = Routine(id: 0, name: 'Arms', exercises: []);
+      final id = await keepRoutine(routine: arms);
+      expect(await keepRoutine(routine: arms), id);
+      final suggested = await suggestWeek();
+      expect((suggested.id, suggested.days.first), (0, id));
+      final week = await saveWeek(week: suggested, todayDate: dates[0]);
+      await useWeek(id: week, todayDate: dates[0]);
+      await startWorkout(routineId: id, nowMs: starts[1]);
+      final set = (await addExercises(exerciseIds: ['push-up'])).exercises.single.sets.first;
+      await setValues(setId: set.id, values: const Values(reps: 5));
+      await completeSet(setId: set.id, nowMs: starts[1] + 1);
+      await finishWorkout(name: 'Any', notes: '', endedMs: starts[1] + 2, updateRoutine: false);
+      final monday = (await view(2)).first;
+      expect((monday.madeUp, monday.missed), (true, false));
+    });
+
+    test('a plan keeps its week', () async {
+      const json =
+          '{"format":1,"title":"T","place":"none","days":2,"week":[null,0,null,null,null,0,null],'
+          '"routines":[{"name":"Floor","exercises":[{"id":"push-up","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+      final plan = await readPlan(json: json);
+      expect(plan.week, [null, 0, null, null, null, 0, null]);
+      expect(await writePlan(plan: plan), contains('"week"'));
+    });
+
     test('weeksInARow', () async {
       final weekStarts = [for (var i = 0; i < 4; i++) DateTime(2026, 12, 28 - 7 * i).millisecondsSinceEpoch];
       Future<int> inARow() => weeksInARow(weekStartsMs: Int64List.fromList(weekStarts));
