@@ -278,7 +278,7 @@ class _TeamPageState extends State<TeamPage> {
                         LengthLimitingTextInputFormatter(12),
                       ],
                       style: Theme.of(context).textTheme.headlineSmall!.copyWith(letterSpacing: 2),
-                      decoration: const InputDecoration(hintText: '8 letters or numbers'),
+                      decoration: const InputDecoration(hintText: '8 characters'),
                       textInputAction: TextInputAction.go,
                       onSubmitted: (_) => _join(),
                     ),
