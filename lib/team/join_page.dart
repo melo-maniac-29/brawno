@@ -47,6 +47,7 @@ class _JoinPageState extends State<JoinPage> {
     final c = context.colors;
     final routine = widget.preview.routine;
     final host = widget.preview.host;
+    final big = isBigText(context);
     return SubPage(
       top: const PageTop(back: true),
       child: Column(
@@ -90,10 +91,12 @@ class _JoinPageState extends State<JoinPage> {
                     ],
                   ),
                 ),
+                // Large words would leave no room for the list above a pinned switch.
+                if (big) const HideWeightsRow(),
               ],
             ),
           ),
-          const HideWeightsRow(),
+          if (!big) const HideWeightsRow(),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: Column(

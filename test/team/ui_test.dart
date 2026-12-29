@@ -488,6 +488,19 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('with large words the switch scrolls with the list, so the list keeps its room', (tester) async {
+    final rig = Rig()..hosting = false;
+    await rig.open(tester);
+    Finder inList() => find.ancestor(of: find.text('Hide my weights'), matching: find.byType(ListView));
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    expect(inList(), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'), textScale: 2);
+    await tester.scrollUntilVisible(find.text('Hide my weights'), 200, scrollable: find.byType(Scrollable).last);
+    expect(inList(), findsOneWidget);
+    await rig.close(tester);
+  });
+
   testWidgets('every team screen fits 320 px and 200% text, in both themes, with labelled targets', (tester) async {
     final rig = Rig();
     rig.service.answers['GET /v1/me/invites'] = {
