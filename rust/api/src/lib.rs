@@ -4,6 +4,8 @@
 //! Every write by a signed-in account, except signing out and deleting the account, carries a
 //! [`WRITE_ID`] header made by the phone: sending the same write again does nothing again.
 
+pub mod coach;
+
 use fit_plan::Place;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
