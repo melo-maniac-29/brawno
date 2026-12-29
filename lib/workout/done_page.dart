@@ -8,6 +8,8 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_strip.dart';
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/team/words.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef _Week = ({WeekOverview week, Routines routines});
@@ -106,6 +108,11 @@ class DonePage extends StatelessWidget {
             children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), stat('$sets', 'Sets')],
           ),
         ),
+        if (team?.company case final company? when company.workout == workout.id)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Text('Trained with ${together(company.names)}.', style: dim),
+          ),
         if (muscles.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),

@@ -4,6 +4,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -255,6 +256,7 @@ class _LivePageState extends State<LivePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(workout, _model.elapsed, SlantButton('Finish', _finish)),
+                TeamStrip(),
                 Expanded(
                   child: _TapGuard(
                     blocks: _justTicked,
@@ -308,6 +310,7 @@ class _LivePageState extends State<LivePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(workout, _model.elapsed, SlantButton('Discard', _discardEmpty)),
+          TeamStrip(),
           Expanded(
             child: FillScroll(
               end: true,

@@ -65,7 +65,7 @@ class TeamSession extends ChangeNotifier {
   int? _workout;
   var _host = false;
   var _endsAt = 0;
-  var _hideWeights = false, _cheersOn = true, _explained = false;
+  var _hideWeights = false, _cheersOn = true;
 
   // Of the session at hand.
   String? _you;
@@ -88,7 +88,7 @@ class TeamSession extends ChangeNotifier {
   String? notice;
 
   /// A cheer just received.
-  ({String from, Cheer cheer})? heard;
+  ({String id, String from, Cheer cheer})? heard;
 
   /// Who the finished workout of this id was trained with. Only in memory.
   ({int workout, List<String> names})? company;
@@ -121,7 +121,6 @@ class TeamSession extends ChangeNotifier {
   bool get hideWeights => _hideWeights;
   set hideWeights(bool hide) {
     _hideWeights = hide;
-    _explained = true;
     unawaited(_keep());
     _publish();
     notifyListeners();
@@ -136,9 +135,6 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether hiding weights was explained already.
-  bool get explained => _explained;
-
   Future<void> load() async {
     try {
       final text = await _memo.read();
@@ -151,7 +147,6 @@ class TeamSession extends ChangeNotifier {
         _endsAt = json['ends_at'] as int? ?? 0;
         _hideWeights = json['hide_weights'] as bool? ?? false;
         _cheersOn = json['cheers'] as bool? ?? true;
-        _explained = json['explained'] as bool? ?? false;
       }
     } on Object {
       // Unreadable: as if there were nothing to remember.
@@ -175,7 +170,6 @@ class TeamSession extends ChangeNotifier {
           'ends_at': _endsAt,
           'hide_weights': _hideWeights,
           'cheers': _cheersOn,
-          'explained': _explained,
         }),
       );
     } on Object {
@@ -409,7 +403,7 @@ class TeamSession extends ChangeNotifier {
         final from = _members[m['from']]?.name;
         final cheer = Cheer.values.asNameMap()[m['cheer']];
         if (!_cheersOn || from == null || cheer == null) return;
-        heard = (from: from, cheer: cheer);
+        heard = (id: m['from'] as String, from: from, cheer: cheer);
         _cheered?.cancel();
         _cheered = Timer(const Duration(seconds: 5), () {
           heard = null;
@@ -425,10 +419,12 @@ class TeamSession extends ChangeNotifier {
 
   /// Looks up the shipped exercises someone else does.
   Future<void> _learn(TeamState state) async {
-    await _lookUp([
-      ?state.doing,
-      for (final e in state.exercises) ?e.swapped,
-    ].where((id) => !(routine?.own.containsKey(id) ?? false) && id != otherExercise));
+    await _lookUp(
+      [
+        ?state.doing,
+        for (final e in state.exercises) ?e.swapped,
+      ].where((id) => !(routine?.own.containsKey(id) ?? false) && id != otherExercise),
+    );
   }
 
   Future<void> _lookUp(Iterable<String> ids) async {

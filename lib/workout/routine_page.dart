@@ -7,6 +7,7 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -86,6 +87,8 @@ class _RoutinePageState extends State<RoutinePage> {
               ),
               Expanded(child: _body(context, data)),
               _start(data),
+              if (data.routine.exercises.isNotEmpty)
+                TeamEntry(routine: (name: data.routine.name, save: () async => widget.id)),
             ],
           ),
         ),

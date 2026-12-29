@@ -1,0 +1,108 @@
+/// What one is asked into, before saying yes.
+library;
+
+import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:material_ui/material_ui.dart';
+
+class JoinPage extends StatefulWidget {
+  const JoinPage(this.preview, {super.key, this.code, this.invited});
+  final Preview preview;
+  final String? code, invited;
+
+  @override
+  State<JoinPage> createState() => _JoinPageState();
+}
+
+class _JoinPageState extends State<JoinPage> {
+  var _busy = false;
+
+  Future<List<String>> _names() async {
+    final routine = widget.preview.routine;
+    final shipped = await exercisesById(routine.ids.where((id) => !routine.own.containsKey(id)));
+    return [for (final id in routine.ids) routine.own[id]?.name ?? shipped[id]!.name];
+  }
+
+  Future<void> _join() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final navigator = Navigator.of(context);
+    final done = await attempt(
+      context,
+      () => leavingTheOther(context, () => team!.join(widget.preview, code: widget.code, invited: widget.invited)),
+    );
+    if (done && team!.attached) return showTeamWorkout(navigator);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final routine = widget.preview.routine;
+    final host = widget.preview.host;
+    return SubPage(
+      top: const PageTop(back: true),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
+              children: [
+                Say('${host.isEmpty ? 'Someone' : host} asks you to train.'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Semantics(
+                    header: true,
+                    child: Text(routine.name, style: Theme.of(context).textTheme.headlineLarge),
+                  ),
+                ),
+                Loader(
+                  load: _names,
+                  builder: (context, names) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, name) in names.indexed)
+                        MergeSemantics(
+                          child: Ruled(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(name),
+                                Text(plural(routine.sets[i], 'set'), style: TextStyle(color: c.dim)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                if (live.workout != null)
+                  Text(
+                    'The workout you are doing comes along. Nothing is thrown away.',
+                    style: TextStyle(color: c.dim),
+                  ),
+                MainButton('Join', _busy ? null : _join),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

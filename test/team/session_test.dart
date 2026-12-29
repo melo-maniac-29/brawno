@@ -30,8 +30,7 @@ Map<String, Object?> _info({bool host = true}) => {
 };
 
 /// The plan the phone started the session with.
-Map<String, Object?> get _plan =>
-    service.asked.firstWhere((a) => a.path == '/v1/teams').body! as Map<String, Object?>;
+Map<String, Object?> get _plan => service.asked.firstWhere((a) => a.path == '/v1/teams').body! as Map<String, Object?>;
 
 Map<String, Object?> _member(String id, String name, {int n = 0, Map<String, Object?> state = const {}}) => {
   'id': id,
@@ -83,7 +82,7 @@ Future<void> _start({List<Object?> others = const []}) async {
 
 Map<String, dynamic> get _state => socket.line.updates.last['state'] as Map<String, dynamic>;
 
-Future<void> _next(Future<Object?> Function() change) async {
+Future<void> _next(Future<void> Function() change) async {
   final before = socket.line.updates.length;
   await change();
   await _until(() => socket.line.updates.length > before, 'a new state');
@@ -246,7 +245,11 @@ void main() {
   for (final (name, sentence, happens) in <(String, String, void Function())>[
     ('the host ending it', youEnded, () => socket.line.hear({'type': 'ended'})),
     ('being removed', removed, () => socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'removed'})),
-    ('leaving on another phone', youLeft, () => socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'left'})),
+    (
+      'leaving on another phone',
+      youLeft,
+      () => socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'left'}),
+    ),
     ('no longer being in it', over, () => socket.line.drop(4001)),
     (
       'the time running out',
