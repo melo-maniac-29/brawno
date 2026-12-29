@@ -4,7 +4,8 @@ use rusqlite::Connection;
 
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Kind, Rest, Result, SetType, Store, Values, Workout,
+    catalog, history, routines, settings, Kind, Rest, Result, RunningRow, SetType, Store, Values,
+    Workout,
 };
 
 pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
@@ -272,6 +273,21 @@ impl Store {
             Some(id) => Ok(Some(State::load(&self.db, id)?.view(&self.db)?)),
             None => Ok(None),
         }
+    }
+
+    /// The rows of the running workout, in order; empty without one.
+    pub fn running_rows(&self) -> Result<Vec<RunningRow>> {
+        let Some(id) = State::active_id(&self.db)? else {
+            return Ok(Vec::new());
+        };
+        let rows = State::load(&self.db, id)?.rows.into_iter();
+        Ok(rows
+            .map(|r| RunningRow {
+                id: r.id,
+                planned: r.planned_exercise_id,
+                slot: r.slot,
+            })
+            .collect())
     }
 
     pub fn set_values(&mut self, set_id: i64, values: Values) -> Result<Workout> {

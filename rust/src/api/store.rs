@@ -82,6 +82,11 @@ pub fn active_workout() -> Result<Option<Workout>> {
     with(|s| s.active_workout())
 }
 
+/// What was planned in each row of the running workout.
+pub fn running_rows() -> Result<Vec<RunningRow>> {
+    with(|s| s.running_rows())
+}
+
 pub fn set_values(set_id: i64, values: Values) -> Result<Workout> {
     with(|s| s.set_values(set_id, values))
 }

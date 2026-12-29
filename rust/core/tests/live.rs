@@ -424,3 +424,25 @@ fn the_first_weight_is_carried_to_later_sets_that_have_none() {
         [Some(10_000), Some(30_000), Some(30_000), Some(50_000), None]
     );
 }
+
+#[test]
+fn running_rows_say_what_was_planned_and_which_belong_together() {
+    let mut s = store();
+    let id = upper(&mut s);
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let rows = |s: &Store| -> Vec<(String, i64)> {
+        let rows = s.running_rows().unwrap();
+        rows.into_iter().map(|r| (r.planned, r.slot)).collect()
+    };
+    assert_eq!(rows(&s), [("press".into(), 0), ("row".into(), 1)]);
+    // A swap part-way splits a row in two, which still stand for one.
+    s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    s.swap_exercise(w.exercises[0].id, "machine".into())
+        .unwrap();
+    let press = ("press".to_string(), 0);
+    assert_eq!(rows(&s), [press.clone(), press, ("row".into(), 1)]);
+    let now = s.running_rows().unwrap();
+    let shown = s.active_workout().unwrap().unwrap();
+    let ids: Vec<i64> = shown.exercises.iter().map(|e| e.id).collect();
+    assert_eq!(now.iter().map(|r| r.id).collect::<Vec<_>>(), ids);
+}
