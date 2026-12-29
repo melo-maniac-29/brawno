@@ -17,7 +17,8 @@ const row = 'machine-seated-cable-row';
 /// Stands in for the downloads: nothing goes near a network. A download ends
 /// when the test says so.
 class FakeClips extends ClipStore {
-  FakeClips() : super(Directory.systemTemp, {'clips': _All()});
+  // A folder that is not there, so that nothing counts as downloaded.
+  FakeClips() : super(Directory('${Directory.systemTemp.path}/no-downloads'), {'clips': _All()});
 
   final asked = <String>[];
   Completer<void>? _download;

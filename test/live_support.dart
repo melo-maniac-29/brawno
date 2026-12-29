@@ -16,6 +16,20 @@ class FakeAlert implements RestAlert {
   final log = <String>[];
   int? at;
 
+  /// Whether Android lets the app post notifications, and what it answers when asked.
+  var permitted = true;
+  var grants = true;
+  var asked = 0;
+
+  @override
+  Future<bool> allowed() async => permitted;
+
+  @override
+  Future<bool> ask() async {
+    asked++;
+    return permitted = grants;
+  }
+
   @override
   Future<void> schedule(int atMs, String body) async {
     at = atMs;
@@ -48,7 +62,8 @@ void useLiveModel() {
     clock = 1000000;
     awake.clear();
     alert = FakeAlert();
-    settings.value = initial;
+    // Not the first workout any more: the hint for it has its own tests.
+    settings.value = initial.change(pointedOut: true);
     live = newModel();
   });
 }

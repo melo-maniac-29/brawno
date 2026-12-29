@@ -1,3 +1,4 @@
+import 'package:fit_app/app.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
@@ -141,6 +142,14 @@ class CurrentExercise extends StatelessWidget {
                       ),
                     ),
             ),
+            if (!settings.value.pointedOut)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                child: Text(
+                  '${swappable ? 'Machine taken? Tap Swap. ' : ''}Form shows how to do it.',
+                  style: text.bodySmall!.copyWith(color: c.dim),
+                ),
+              ),
             if (row.notes.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),

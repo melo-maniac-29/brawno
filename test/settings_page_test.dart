@@ -76,6 +76,7 @@ void main() {
       await file.writeAsBytes(List.filled(2500000, 0));
     });
     await tester.show(const SettingsPage());
+    await tester.scrollUntilVisible(find.text('Clear downloads'), 100, scrollable: find.byType(Scrollable).first);
     expect(find.text('2.5 MB on this phone'), findsOneWidget);
     await tester.tapAndAnswer(find.text('Clear downloads'));
     await tester.tapAndAnswer(find.text('Keep them'));
@@ -108,6 +109,9 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
       await tester.pump();
       expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Rest between sets'), 100, scrollable: find.byType(Scrollable).first);
       await tester.tapAndAnswer(find.text('Rest between sets'));
       expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();

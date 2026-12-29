@@ -23,8 +23,9 @@ Future<void> openWorkout(BuildContext context, {int? routineId, int? again, Futu
       }
     }
     if (!context.mounted) return;
-    if (wasRunning && (routineId != null || again != null))
+    if (wasRunning && (routineId != null || again != null)) {
       model.error = 'A workout is already running. Finish it first.';
+    }
     // Held now, as [onRunning] may take the page of [context] away.
     final navigator = Navigator.of(context);
     await onRunning?.call();

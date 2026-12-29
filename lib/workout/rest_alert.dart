@@ -3,7 +3,14 @@ import 'package:timezone/timezone.dart' show TZDateTime, UTC;
 
 /// The notification at the end of a rest. There is only ever one.
 abstract class RestAlert {
-  /// Sets or moves the alert.
+  /// Whether the phone lets the app post it.
+  Future<bool> allowed();
+
+  /// Has Android ask the person, and says what they answered. Android only asks
+  /// a couple of times; after that this is false at once.
+  Future<bool> ask();
+
+  /// Sets or moves the alert. It is not shown unless [allowed].
   Future<void> schedule(int atMs, String body);
 
   /// Removes it, whether it is still waiting or already showing.
@@ -24,13 +31,23 @@ class NotificationRestAlert implements RestAlert {
   );
 
   @override
+  Future<bool> allowed() async {
+    await _init();
+    return await _android.areNotificationsEnabled() ?? false;
+  }
+
+  @override
+  Future<bool> ask() async {
+    await _init();
+    return await _android.requestNotificationsPermission() ?? false;
+  }
+
+  @override
   Future<void> schedule(int atMs, String body) async {
     await _init();
-    // Asks the first time only; a refusal leaves the timer working inside the app.
-    await _android.requestNotificationsPermission();
     // Without this Android may ring some minutes late. Android 12 lets people turn it off.
     final exact = await _android.canScheduleExactNotifications() ?? false;
-    // The question above may have taken longer than the rest.
+    // The rest may be over by now.
     if (atMs <= DateTime.now().millisecondsSinceEpoch) return;
     await _plugin.zonedSchedule(
       id: _id,

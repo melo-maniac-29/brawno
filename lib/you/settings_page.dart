@@ -7,6 +7,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/licences.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,39 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late var _downloaded = _size();
+  var _alerts = false;
+
+  /// They can be turned off in the phone's settings while this page waits.
+  late final _lifecycle = AppLifecycleListener(onResume: _readAlerts);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    _readAlerts();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _readAlerts() async {
+    try {
+      final on = await live.alertsOn();
+      if (mounted) setState(() => _alerts = on);
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+
+  Future<void> _setAlerts(bool on) async {
+    final allowed = await live.setAlerts(on);
+    if (!mounted) return;
+    setState(() => _alerts = allowed);
+    if (on && !allowed) showError(context, "Allow notifications for Brawno in the phone settings first.");
+  }
 
   /// Bytes in the download folder. It holds a few hundred files at most.
   static int _size() {
@@ -126,6 +160,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             const SectionTitle('Training'),
             row('Rest between sets', value: restText(now.restS), onTap: _chooseRest),
+            SwitchRow('Alert when rest is over', value: _alerts, onChanged: _setAlerts),
             SwitchRow(
               'Keep screen on',
               value: now.keepAwake,

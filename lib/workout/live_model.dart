@@ -39,6 +39,9 @@ class LiveModel extends ChangeNotifier {
   /// What was typed on the finish page, kept while the workout runs.
   String? draftName, draftNotes;
 
+  /// Whether a rest is running and the person has not yet said if they want to hear it end.
+  var askAlerts = false;
+
   /// Whether the live page is showing, so it cannot be opened twice.
   var pageOpen = false;
 
@@ -121,7 +124,10 @@ class LiveModel extends ChangeNotifier {
   /// Makes the phone's alert match the rest in [workout].
   void _syncAlert() {
     final rest = workout?.rest;
-    final wanted = rest == null || rest.endsAtMs <= now() ? null : (rest.endsAtMs.toInt(), _nextUp());
+    final wanted = rest == null || rest.endsAtMs <= now() || settings.value.noAlerts
+        ? null
+        : (rest.endsAtMs.toInt(), _nextUp());
+    if (wanted == null) askAlerts = false;
     if (_synced && wanted == _wanted) return;
     _synced = true;
     _wanted = wanted;
@@ -130,11 +136,39 @@ class LiveModel extends ChangeNotifier {
     _alerts = () async {
       if (before != null) await before;
       try {
-        wanted == null ? await _alert.cancel() : await _alert.schedule(wanted.$1, wanted.$2);
+        if (wanted == null) {
+          await _alert.cancel();
+        } else if (await _alert.allowed()) {
+          await _alert.schedule(wanted.$1, wanted.$2);
+        } else if (wanted == _wanted) {
+          // Not asked out of the blue: the page says what it is for first.
+          askAlerts = true;
+          notifyListeners();
+        }
       } catch (e) {
         _report('The rest alert could not be set: ${errorText(e)}');
       }
     }();
+  }
+
+  /// Whether the alert at the end of a rest is on.
+  Future<bool> alertsOn() async => !settings.value.noAlerts && await _alert.allowed();
+
+  /// The person wants the alert, or not. Android is asked when they do; a no from
+  /// either is kept until it is turned on in Settings. False if it stays off.
+  Future<bool> setAlerts(bool on) async {
+    askAlerts = false;
+    notifyListeners();
+    var allowed = false;
+    try {
+      allowed = on && (await _alert.allowed() || await _alert.ask());
+      await changeSettings(settings.value.change(noAlerts: !allowed));
+    } catch (e) {
+      _report('The rest alert could not be set: ${errorText(e)}');
+    }
+    _synced = false;
+    _syncAlert();
+    return allowed;
   }
 
   String _nextUp() {
@@ -162,10 +196,17 @@ class LiveModel extends ChangeNotifier {
     return set == null ? workout : store.setValues(setId: setId, values: edit(set.values));
   });
 
-  Future<bool> complete(int setId) => _change(() {
-    editing = null;
-    return store.completeSet(setId: setId, nowMs: now());
-  });
+  Future<bool> complete(int setId) async {
+    final done = await _change(() {
+      editing = null;
+      return store.completeSet(setId: setId, nowMs: now());
+    });
+    // Whoever has logged a set has seen where Swap and Form are.
+    if (done && !settings.value.pointedOut) {
+      await _queue(() => changeSettings(settings.value.change(pointedOut: true)));
+    }
+    return done;
+  }
 
   Future<bool> undo(int setId) => _change(() {
     editing = null;

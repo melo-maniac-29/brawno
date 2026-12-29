@@ -203,7 +203,14 @@ class _LivePageState extends State<LivePage> {
         workout.exercises.every((e) => e.sets.every((s) => s.doneAtMs != null));
 
     final (Object key, Widget dock) = switch (current) {
-      _ when rest != null && left != null => ('rest', RestDock(rest, left)),
+      _ when rest != null && left != null => (
+        'rest',
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (_model.askAlerts) const _AlertQuestion(), RestDock(rest, left)],
+        ),
+      ),
       _ when allDone && (current == null || _model.editing != workout.currentSet) => (
         'finish',
         DockPanel(
@@ -228,6 +235,28 @@ class _LivePageState extends State<LivePage> {
     };
     return Settle(key: ValueKey(key), child: dock);
   }
+}
+
+/// Why the app would like to post notifications, above the rest it is about.
+class _AlertQuestion extends StatelessWidget {
+  const _AlertQuestion();
+
+  @override
+  Widget build(BuildContext context) => DockPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Hear when rest is over, also with the app closed?', style: Theme.of(context).textTheme.titleSmall),
+        Wrap(
+          spacing: 24,
+          children: [
+            TextAction('Alert me', () => live.setAlerts(true)),
+            TextAction('No thanks', () => live.setAlerts(false)),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
