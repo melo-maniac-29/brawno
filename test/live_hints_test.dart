@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'live_support.dart';
 import 'support.dart';
 
-const hint = 'Machine taken? Tap Swap. Form shows how to do it.';
+const hint = 'Machine taken? Tap Swap. Form shows how.';
 const question = 'Hear when rest is over, also with the app closed?';
 
 extension on WidgetTester {

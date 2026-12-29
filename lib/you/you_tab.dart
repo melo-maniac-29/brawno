@@ -154,7 +154,7 @@ class _Calendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final small = Theme.of(context).textTheme.labelMedium!.copyWith(color: context.colors.dim);
+    final small = Theme.of(context).textTheme.bodyLarge!.copyWith(color: context.colors.dim);
 
     final names = <int, List<String>>{};
     for (final workout in workouts.reversed) {

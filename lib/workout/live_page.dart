@@ -242,7 +242,10 @@ class _AlertQuestion extends StatelessWidget {
   const _AlertQuestion();
 
   @override
-  Widget build(BuildContext context) => DockPanel(
+  Widget build(BuildContext context) => Container(
+    color: context.colors.up,
+    // The rest below brings its own space.
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

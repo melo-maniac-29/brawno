@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -336,7 +337,8 @@ class ExerciseLine extends StatelessWidget {
         for (final id in ids)
           Flexible(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: height * 0.6),
+              // Wide machines in a short line would otherwise be tiny.
+              constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: max(height * 0.6, 88)),
               child: Opacity(opacity: faded.contains(id) ? 0.25 : 1, child: ExerciseImage(id)),
             ),
           ),

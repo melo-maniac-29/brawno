@@ -39,7 +39,7 @@ class WorkoutBlock extends StatelessWidget {
                   ],
                 ),
               ),
-              ExerciseLine(summary.exerciseIds.take(6).toList(), height: 88),
+              ExerciseLine(summary.exerciseIds.take(6).toList(), height: 96),
             ],
           ),
         ),

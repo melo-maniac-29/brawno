@@ -146,7 +146,7 @@ class CurrentExercise extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                 child: Text(
-                  '${swappable ? 'Machine taken? Tap Swap. ' : ''}Form shows how to do it.',
+                  swappable ? 'Machine taken? Tap Swap. Form shows how.' : 'Form shows how to do it.',
                   style: text.bodySmall!.copyWith(color: c.dim),
                 ),
               ),
