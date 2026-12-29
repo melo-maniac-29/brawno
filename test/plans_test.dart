@@ -282,7 +282,7 @@ void main() {
     for (final (place, days, offered) in [
       (core.Place.gym, 2, ['Gym start, 2 days', 'Full body, 2 days']),
       (core.Place.gym, 3, ['Gym start, 3 days', 'Full body, 3 days', 'Glutes and legs, 3 days']),
-      (core.Place.gym, 4, ['Upper and lower, 4 days']),
+      (core.Place.gym, 4, ['Gym start, 4 days', 'Upper and lower, 4 days']),
       (core.Place.gym, 5, ['Five day split']),
       (core.Place.gym, 6, ['Push, pull, legs, 6 days']),
       (core.Place.dumbbells, 2, ['Dumbbells, 2 days']),
@@ -315,6 +315,14 @@ void main() {
             for (final e in r.exercises) e.exerciseId,
         ]),
       );
+      // A move whose note says to do it on each side counts both in the minutes.
+      for (final r in plan.routines) {
+        for (final e in r.exercises.where(
+          (e) => RegExp('each (side|leg|arm)', caseSensitive: false).hasMatch(e.notes),
+        )) {
+          expect(isOneSided(e.exerciseId), isTrue, reason: '${card.title}: ${e.exerciseId}');
+        }
+      }
       for (final routine in plan.routines) {
         final most = card.place == core.Place.gym ? 75 : 55;
         expect(routineMinutes(routine, exercises), inInclusiveRange(15, most), reason: '${card.title} ${routine.name}');
@@ -763,6 +771,28 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('a gentler week with another number of days is offered under the list', (tester) async {
+    for (final (place, days, title) in [
+      (core.Place.gym, 2, null),
+      (core.Place.gym, 3, null),
+      (core.Place.gym, 4, null),
+      (core.Place.gym, 5, 'Gym start, 4 days'),
+      (core.Place.gym, 6, 'Gym start, 4 days'),
+      (core.Place.dumbbells, 4, null),
+      (core.Place.none, 2, 'Steady start, 3 days'),
+      (core.Place.none, 3, null),
+      (core.Place.none, 6, 'Steady start, 3 days'),
+    ]) {
+      final found = await tester.ask(() => gentlerWeek(place, days));
+      expect(found?.title, title, reason: '$place $days');
+    }
+    await tester.show(ChoosePage(place: core.Place.none, days: 2, onOwn: () {}));
+    await tester.until(find.text('Older or unsteady?'));
+    await tester.hit(find.text('Older or unsteady?'));
+    await tester.until(find.text('Use this week'));
+    expect(find.textContaining('Stop if something hurts'), findsOneWidget);
+  });
 
   testWidgets('the weeks to choose from take one request, and say they are loading', (tester) async {
     final source = _Some([2]);

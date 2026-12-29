@@ -24,6 +24,11 @@ import 'package:fit_app/workout/sections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Said on every plan's page, whoever made it.
+const _safety =
+    'Stop if something hurts, or if you feel chest pain or feel faint. '
+    'Ask a doctor first if you have a health problem.';
+
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
   const PlanPage(this.plan, {super.key, this.keepBelow = false, this.published});
@@ -238,6 +243,7 @@ class _PlanPageState extends State<PlanPage> {
               else if (_plan.author.isNotEmpty)
                 Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
               if (_plan.about.isNotEmpty) Text(_plan.about),
+              Text(_safety, style: TextStyle(color: c.dim)),
               Text(
                 [
                   placeName(_plan.place),
