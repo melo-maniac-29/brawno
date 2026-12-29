@@ -645,7 +645,8 @@ impl Store {
     /// Everything the person has, except a running workout.
     pub fn write_backup(&self, now_ms: i64) -> Result<String> {
         let json = serde_json::to_string(&collect(&self.db, now_ms)?)?;
-        ensure!(json.len() <= MAX_BYTES, "This backup is too large");
+        // Better to hear it now than when the old phone is gone.
+        read(&self.db, &json).context("This backup could not be restored, so it was not made")?;
         Ok(json)
     }
 

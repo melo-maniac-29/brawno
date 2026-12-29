@@ -410,3 +410,12 @@ fn csv_has_one_row_for_each_done_set_and_no_formulas() {
         ]
     );
 }
+
+#[test]
+fn a_backup_that_could_not_be_restored_is_not_made() {
+    let mut s = store();
+    s.add_body_weight(80_000, 1).unwrap();
+    assert!(s.write_backup(2).is_ok());
+    let said = format!("{:#}", s.write_backup(-1).unwrap_err());
+    assert!(said.contains("could not be restored"), "{said}");
+}
