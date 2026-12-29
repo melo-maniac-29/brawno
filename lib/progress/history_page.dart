@@ -1,7 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
-import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -25,8 +25,9 @@ typedef _Data = ({
 });
 
 class ExerciseHistoryPage extends StatefulWidget {
-  const ExerciseHistoryPage(this.id, {super.key, this.now = DateTime.now});
+  const ExerciseHistoryPage(this.id, {super.key, this.now = DateTime.now, this.source = const Source()});
   final String id;
+  final Source source;
   final DateTime Function() now;
 
   @override
@@ -45,10 +46,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   var _generation = 0;
 
   Future<_Data> _load() async {
-    final exercise = store.exercise(id: widget.id);
-    final progress = store.exerciseProgress(id: widget.id, fromMs: 0);
-    final records = store.exerciseRecords(id: widget.id);
-    final latest = store.exerciseHistory(exerciseId: widget.id, limit: _page);
+    final exercise = widget.source.exercise(widget.id);
+    final progress = widget.source.progress(widget.id);
+    final records = widget.source.records(widget.id);
+    final latest = widget.source.history(widget.id, limit: _page);
     final data = (exercise: await exercise, progress: await progress, records: await records, latest: await latest);
     _generation++;
     _older = [];
@@ -62,8 +63,8 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     _fetching = true;
     final generation = _generation;
     try {
-      final found = await store.exerciseHistory(
-        exerciseId: widget.id,
+      final found = await widget.source.history(
+        widget.id,
         beforeMs: last.startedMs,
         beforeId: last.workoutId,
         limit: _page,
@@ -102,7 +103,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   Widget _body(BuildContext context, _Data data) {
     final e = data.exercise;
-    if (data.latest.isEmpty) return ListView(children: [Say('You have not done ${e.name} yet.')]);
+    if (data.latest.isEmpty) {
+      final said = widget.source.own ? 'You have not done ${e.name} yet.' : '${e.name} has not been done yet.';
+      return ListView(children: [Say(said)]);
+    }
 
     final now = widget.now();
     final dim = TextStyle(color: context.colors.dim);
@@ -200,7 +204,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       label,
       under: shortDay(record.startedMs, now),
       value: Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
-      onTap: () => openPastWorkout(context, record.workoutId, now: widget.now),
+      onTap: () => openPastWorkout(context, record.workoutId, now: widget.now, source: widget.source),
     );
   }
 
@@ -216,7 +220,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       ),
       style: TextStyle(color: context.colors.dim),
     ),
-    onTap: () => openPastWorkout(context, session.workoutId, now: widget.now),
+    onTap: () => openPastWorkout(context, session.workoutId, now: widget.now, source: widget.source),
   );
 }
 

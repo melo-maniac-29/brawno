@@ -253,7 +253,9 @@ class Api {
     }
     try {
       final json = answer.body.isEmpty ? null : jsonDecode(answer.body);
-      if (answer.status >= 200 && answer.status < 300) return json as Map<String, dynamic>? ?? const {};
+      if (answer.status >= 200 && answer.status < 300) {
+        return json is List ? {'items': json} : json as Map<String, dynamic>? ?? const {};
+      }
       final error = (json as Map)['error'] as Map;
       final retry = error['retry_at'] as int?;
       throw Problem(
@@ -267,6 +269,15 @@ class Api {
       throw Problem('bad_answer');
     }
   }
+
+  /// A request whose answer is read by whoever asked. Lists and nothing come as an empty map.
+  Future<Map<String, dynamic>> call(
+    String method,
+    String path, {
+    Object? body,
+    String? writeId,
+    Map<String, String?> query = const {},
+  }) => _call(method, path, body: body, writeId: writeId, query: query);
 
   /// A change. [writeId] is left out only for signing out and deleting the account.
   Future<void> write(String method, String path, {Object? body, String? writeId}) =>

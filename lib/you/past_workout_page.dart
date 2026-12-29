@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
@@ -17,17 +19,22 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> openPastWorkout(BuildContext context, int id, {DateTime Function() now = DateTime.now}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PastWorkoutPage(id: id, now: now),
-      ),
-    );
+Future<void> openPastWorkout(
+  BuildContext context,
+  int id, {
+  DateTime Function() now = DateTime.now,
+  Source source = const Source(),
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => PastWorkoutPage(id: id, now: now, source: source),
+  ),
+);
 
 /// One finished workout.
 class PastWorkoutPage extends StatefulWidget {
-  const PastWorkoutPage({super.key, required this.id, this.now = DateTime.now});
+  const PastWorkoutPage({super.key, required this.id, this.now = DateTime.now, this.source = const Source()});
   final int id;
+  final Source source;
   final DateTime Function() now;
 
   @override
@@ -59,17 +66,18 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         child: Loader(
           header: const PageTop(back: true),
           // A deleted workout is gone; do not look for it while leaving.
-          load: () => _deleted ? Completer<Workout>().future : store.workout(id: widget.id),
+          load: () => _deleted ? Completer<Workout>().future : widget.source.workout(widget.id),
           builder: (context, workout) => Column(
             children: [
               PageTop(
                 back: true,
-                action: SlantButton(
-                  'Edit',
-                  () =>
-                      Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
-                ),
+                action: !widget.source.own
+                    ? null
+                    : SlantButton(
+                        'Edit',
+                        () => Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
+                      ),
               ),
               Expanded(
                 child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
@@ -126,20 +134,27 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
           name: e.exercise.name,
           under: e.sets.map((s) => describe(e, s)).join(', '),
           below: e.notes.isEmpty ? null : Text(e.notes, style: small),
-          onTap: () => openExercise(context, e.exercise.id),
+          onTap: () => widget.source.own
+              ? openExercise(context, e.exercise.id)
+              : Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExerciseHistoryPage(e.exercise.id, now: widget.now, source: widget.source),
+                  ),
+                ),
         ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            SlantButton('Do it again', () => openWorkout(context, again: widget.id)),
-            SlantButton('Delete', _delete),
-          ],
+      if (widget.source.own)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              SlantButton('Do it again', () => openWorkout(context, again: widget.id)),
+              SlantButton('Delete', _delete),
+            ],
+          ),
         ),
-      ),
     ];
   }
 }

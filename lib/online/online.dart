@@ -123,6 +123,17 @@ class Online extends ChangeNotifier {
     }
   }
 
+  /// The service as whoever is signed in now, and whether they still are: for work of several
+  /// steps, none of which may pass to someone else. Null when signed out.
+  ({Api api, String account, bool Function() still})? hold() {
+    final mine = _session;
+    if (mine == null) return null;
+    return (api: api.as(mine.token), account: mine.accountId, still: () => identical(mine, _session));
+  }
+
+  /// Told when someone signs out or deletes their account, to erase what was kept for them.
+  final onLeave = <Future<void> Function()>[];
+
   /// A Google token for signing in, or null if the person closed the picker.
   Future<String?> askGoogle() async => google.idToken(await api.nonce());
 
@@ -177,6 +188,9 @@ class Online extends ChangeNotifier {
     }
     await _end(keepQueue: false);
     await store.outboxClear();
+    for (final leave in onLeave) {
+      await leave();
+    }
     try {
       await google.forget();
     } on Object {

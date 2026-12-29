@@ -1,0 +1,449 @@
+/// Personal training: what is read from the service and sent to it, for the person as a client and
+/// as a trainer. The rules are in the core; this carries the texts both ways.
+///
+/// Every await belongs to one session: after it, nothing goes on for someone else.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:flutter/foundation.dart';
+
+/// Null without the online part: then nothing of coaching is shown, kept or asked.
+Coaching? coaching;
+
+/// One who is, or asks to be, your trainer.
+typedef Invitation = ({String code, String trainerId, String name});
+
+/// An open invitation of one's own.
+typedef Invited = ({String code, DateTime expires});
+
+const _weekKey = 'week';
+
+/// Whose session a piece of work belongs to.
+typedef _Hold = ({Api api, String account, bool Function() still});
+
+class Coaching extends ChangeNotifier {
+  Coaching(this.online);
+  final Online online;
+
+  /// Opens the file of clients under [folder] and starts following the session.
+  Future<void> start(String folder) async {
+    await Directory('$folder/coach').create(recursive: true);
+    await store.openBook(path: '$folder/coach/clients.db');
+    online.onLeave.add(_leave);
+    online.addListener(_session);
+    dataChanged.addListener(_data);
+    _account = online.accountId;
+    await load();
+  }
+
+  String? _account;
+
+  CoachMine? mine;
+  var changes = const <CoachChange>[];
+  var clients = const <CoachClient>[];
+  var invitations = const <Invitation>[];
+  var invited = const <Invited>[];
+
+  /// The end of coaching is waiting to be sent.
+  var ending = false;
+
+  /// Shown under You.
+  bool get hasTrainer => mine != null || invitations.isNotEmpty || ending;
+  bool get isTrainer => clients.isNotEmpty || invited.isNotEmpty;
+
+  /// Whether anything that was changed is not sent yet.
+  bool get waiting => clients.any((c) => c.waiting > 0) || ending;
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    online.removeListener(_session);
+    online.onLeave.remove(_leave);
+    dataChanged.removeListener(_data);
+    super.dispose();
+  }
+
+  /// Reads what the phone holds. No request.
+  Future<void> load() async {
+    final account = online.accountId;
+    final day = dateText(today());
+    final found = account == null ? null : await store.coachMine(account: account);
+    final changed = account == null ? <CoachChange>[] : await store.coachChanges(account: account, today: day);
+    final held = account == null ? <CoachClient>[] : await store.bookClients(account: account);
+    final queued = account == null ? false : await _queued('/v1/coach/end');
+    if (account != online.accountId) return;
+    mine = found;
+    changes = changed;
+    clients = held;
+    ending = queued;
+    notifyListeners();
+  }
+
+  Future<bool> _queued(String path) async => (await online.waiting()).any((c) => c.failed == null && c.path == path);
+
+  void _session() {
+    if (online.accountId == _account) return;
+    _account = online.accountId;
+    // What the service told of another session is not this one's.
+    invitations = const [];
+    invited = const [];
+    unawaited(load().then((_) => sync(pull: true)));
+  }
+
+  void _data() => unawaited(sync());
+
+  Future<void> _leave() async {
+    await store.coachReset();
+    await store.bookWipe();
+    await load();
+  }
+
+  Future<void>? _running;
+  var _again = false;
+  var _pullAgain = false;
+  Timer? _retry;
+
+  /// Why the last sync stopped, or null.
+  Problem? problem;
+
+  /// Sends what waits, and with [pull] first asks what is new. Nothing is asked of the service by
+  /// someone who has neither a trainer nor clients here.
+  Future<void> sync({bool pull = false}) {
+    if (_running != null) {
+      _again = true;
+      _pullAgain |= pull;
+      return _running!;
+    }
+    return _running = () async {
+      var asked = pull;
+      do {
+        _again = false;
+        _pullAgain = false;
+        await _sync(asked);
+        asked = _pullAgain;
+      } while (_again);
+      _running = null;
+    }();
+  }
+
+  Future<void> _sync(bool pull) async {
+    final hold = online.adult ? online.hold() : null;
+    if (hold == null) return load();
+    _retry?.cancel();
+    problem = null;
+    try {
+      await _client(hold, pull);
+      if (hold.still()) await _trainer(hold, pull);
+    } on Problem catch (p) {
+      if (!hold.still()) return;
+      if (p.code == 'signed_out') {
+        await online.ask((api) => api.me()).catchError((Object _) => throw p);
+      }
+      problem = p;
+      if (p.waits) _retry = Timer(online.retryAfter, sync);
+    } on Object catch (e) {
+      debugPrint('coaching: $e');
+    }
+    if (hold.still()) await load();
+  }
+
+  Future<void> _client(_Hold hold, bool pull) async {
+    final account = hold.account;
+    var here = await store.coachMine(account: account);
+    if (!hold.still() || here == null) return;
+    // A change of what is shared, or the end, goes first.
+    await online.flush();
+    if (!hold.still()) return;
+    final waits = (await online.waiting()).any((c) => c.failed == null && c.path.startsWith('/v1/coach/'));
+    if (!hold.still() || waits) return;
+    try {
+      if (pull) {
+        await _mine(hold);
+        if (!hold.still()) return;
+        here = await store.coachMine(account: account);
+        if (!hold.still() || here == null) return;
+        final answer = await hold.api.call('GET', '/v1/coach/training', query: {'since': '${here.seq}'});
+        if (!hold.still()) return;
+        await _apply(hold, null, answer);
+      }
+      // Each round takes a part; what cannot be sent does not come again for ever.
+      for (var round = 0; round < 100 && hold.still(); round++) {
+        final day = today();
+        final request = await store.coachCompose(
+          account: account,
+          today: dateText(day),
+          weekOf: dateText(weekStart(day)),
+        );
+        if (!hold.still() || request == null) return;
+        final answer = await hold.api.call('POST', '/v1/coach/sync', body: request);
+        if (!hold.still()) return;
+        await _apply(hold, request, answer);
+      }
+    } on Problem catch (p) {
+      // It has ended.
+      if (p.code != 'not_found' || !hold.still()) rethrow;
+      await _mine(hold);
+    }
+  }
+
+  Future<void> _apply(_Hold hold, String? request, Map<String, dynamic> answer) async {
+    final changed = await store.coachApply(
+      account: hold.account,
+      request: request,
+      answer: jsonEncode(answer),
+      today: dateText(today()),
+    );
+    if (changed && hold.still()) dataChanged.value++;
+  }
+
+  /// Asks who the trainer is and who has invited.
+  Future<void> _mine(_Hold hold) async {
+    final answer = await hold.api.call('GET', '/v1/coach');
+    if (!hold.still()) return;
+    invitations = [
+      for (final i in answer['invites'] as List)
+        (
+          code: i['code'] as String,
+          trainerId: (i['from'] as Map)['id'] as String,
+          name: (i['from'] as Map)['name'] as String,
+        ),
+    ];
+    await store.coachMineSet(account: hold.account, mine: jsonEncode(answer));
+    if (hold.still()) await load();
+  }
+
+  Future<void> _trainer(_Hold hold, bool pull) async {
+    final held = await store.bookClients(account: hold.account);
+    if (!hold.still()) return;
+    if (pull && held.isNotEmpty) await _list(hold);
+    if (!hold.still()) return;
+    for (final client in await store.bookClients(account: hold.account)) {
+      if (client.waiting > 0 && hold.still()) await _send(hold, client.relation, client.account);
+    }
+  }
+
+  /// Sends the changes of one client's plan.
+  Future<void> _send(_Hold hold, String relation, String client) async {
+    for (var round = 0; round < 10 && hold.still(); round++) {
+      final request = await store.bookCompose(account: hold.account, relation: relation);
+      if (!hold.still() || request == null) return;
+      final Map<String, dynamic> answer;
+      try {
+        answer = await hold.api.call('PUT', '/v1/clients/$client/plan', body: request);
+      } on Problem catch (p) {
+        if (p.code != 'not_found' || !hold.still()) rethrow;
+        return _list(hold);
+      }
+      if (!hold.still()) return;
+      await store.bookApplyTraining(
+        account: hold.account,
+        relation: relation,
+        request: request,
+        answer: jsonEncode(answer),
+      );
+    }
+  }
+
+  /// Every page of the clients, and the invitations still open.
+  Future<void> _list(_Hold hold) async {
+    final pages = <String>[];
+    String? cursor;
+    do {
+      final page = await hold.api.call('GET', '/v1/clients', query: {'cursor': cursor});
+      if (!hold.still()) return;
+      pages.add(jsonEncode(page));
+      cursor = page['next'] as String?;
+    } while (cursor != null);
+    await store.bookSaveClients(account: hold.account, pages: pages);
+    if (!hold.still()) return;
+    final open = await hold.api.call('GET', '/v1/coach/invites');
+    if (!hold.still()) return;
+    invited = [
+      for (final i in open['items'] as List)
+        (code: i['code'] as String, expires: DateTime.fromMillisecondsSinceEpoch(i['expires_at'] as int)),
+    ];
+    await load();
+  }
+
+  /// What the pages ask for when they are opened: the person's trainer and invitations, and the
+  /// clients. Throws the [Problem].
+  Future<void> refresh() async {
+    final hold = online.hold();
+    if (hold == null) return load();
+    if (!online.adult) return;
+    await _mine(hold);
+    if (hold.still()) await _list(hold);
+    if (hold.still()) await sync(pull: true);
+  }
+
+  /// A client's page: what waits is sent, then their training is read. Throws the [Problem].
+  Future<void> open(CoachClient client) async {
+    final hold = online.hold();
+    if (hold == null || client.kept) return;
+    await _send(hold, client.relation, client.account);
+    if (!hold.still()) return;
+    final (since, after) = await store.bookCursors(account: hold.account, relation: client.relation);
+    if (!hold.still()) return;
+    final path = '/v1/clients/${client.account}';
+    final training = await hold.api.call('GET', '$path/training', query: {'since': '$since'});
+    if (!hold.still()) return;
+    await store.bookApplyTraining(account: hold.account, relation: client.relation, answer: jsonEncode(training));
+    var from = after;
+    while (hold.still()) {
+      final log = await hold.api.call('GET', '$path/workouts', query: {'after': '$from'});
+      if (!hold.still()) return;
+      final more = await store.bookApplyLog(account: hold.account, relation: client.relation, answer: jsonEncode(log));
+      from = log['after'] as int;
+      if (!more) break;
+    }
+    if (hold.still()) await load();
+  }
+
+  _Hold _need() => online.hold() ?? (throw Problem('signed_out'));
+
+  /// Who a code is from, before anything is accepted.
+  Future<Invitation> preview(String code) async {
+    final hold = _need();
+    final answer = await hold.api.call('POST', '/v1/coach/preview', body: {'code': code}, writeId: newWriteId());
+    final from = answer['from'] as Map;
+    return (code: answer['code'] as String, trainerId: from['id'] as String, name: from['name'] as String);
+  }
+
+  Future<void> accept(String code, {required bool history, required bool weight, required bool notes}) async {
+    final hold = _need();
+    final answer = await hold.api.call(
+      'POST',
+      '/v1/coach/accept',
+      writeId: newWriteId(),
+      body: {
+        'code': code,
+        'from_ms': today().millisecondsSinceEpoch,
+        'history': history,
+        'weight': weight,
+        'notes': notes,
+      },
+    );
+    if (!hold.still()) return;
+    invitations = [...invitations.where((i) => i.code != code)];
+    await store.coachMineSet(account: hold.account, mine: jsonEncode(answer));
+    if (!hold.still()) return;
+    await load();
+    unawaited(sync());
+  }
+
+  Future<void> decline(String code) async {
+    final hold = _need();
+    await hold.api.call('DELETE', '/v1/coach/invites/$code', writeId: newWriteId());
+    if (!hold.still()) return;
+    invitations = [...invitations.where((i) => i.code != code)];
+    invited = [...invited.where((i) => i.code != code)];
+    notifyListeners();
+  }
+
+  /// Changes what is shared. Without internet it waits, and nothing is sent to the trainer until it
+  /// has gone.
+  Future<Sent> share({required bool history, required bool weight, required bool notes}) async {
+    final hold = _need();
+    final here = mine!;
+    final sent = await online.change(
+      'What your trainer sees',
+      'PUT',
+      '/v1/coach/sharing',
+      body: {'history': history, 'weight': weight, 'notes': notes},
+      account: hold.account,
+    );
+    if (!hold.still()) return sent;
+    await store.coachMineSet(
+      account: hold.account,
+      mine: jsonEncode({
+        'trainer': {
+          'relation': here.relation,
+          'person': {'id': here.trainerId, 'name': here.name},
+          'from_ms': here.fromMs,
+          'sharing': {'history': history, 'weight': weight, 'notes': notes},
+        },
+        'invites': <Object>[],
+        'kept': <Object>[],
+      }),
+    );
+    if (!hold.still()) return sent;
+    await load();
+    unawaited(sync());
+    return sent;
+  }
+
+  /// Ends coaching. It holds on this phone at once, and reaches the service when it can.
+  Future<Sent> end({required bool keep}) async {
+    final hold = _need();
+    final sent = await online.change(
+      'End of coaching',
+      'POST',
+      '/v1/coach/end',
+      body: {'keep': keep},
+      account: hold.account,
+    );
+    if (!hold.still()) return sent;
+    await store.coachReset();
+    await load();
+    return sent;
+  }
+
+  /// A code for one person, 7 days long.
+  Future<Invited> invite() async {
+    final hold = _need();
+    final answer = await hold.api.call('POST', '/v1/coach/invites', body: <String, Object>{}, writeId: newWriteId());
+    final made = (
+      code: answer['code'] as String,
+      expires: DateTime.fromMillisecondsSinceEpoch(answer['expires_at'] as int),
+    );
+    if (hold.still()) {
+      invited = [made, ...invited.where((i) => i.code != made.code)];
+      notifyListeners();
+    }
+    return made;
+  }
+
+  /// The trainer ends it. The copy here goes too.
+  Future<void> drop(CoachClient client) async {
+    final hold = _need();
+    if (!client.kept) await hold.api.call('DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
+    if (!hold.still()) return;
+    await store.bookForget(account: hold.account, relation: client.relation);
+    await load();
+  }
+
+  /// Sends a change of a client's plan that was just made on this phone.
+  Future<void> changed() async {
+    await load();
+    unawaited(sync());
+  }
+
+  Future<void> seen(CoachChange change) async {
+    await store.coachSeen(key: change.key, version: change.version);
+    await load();
+  }
+
+  Future<void> ask(CoachChange change, bool ask) async {
+    await store.coachAsk(key: change.key, ask: ask);
+    await load();
+    unawaited(sync());
+  }
+
+  static String newWriteId() {
+    final random = Random.secure();
+    return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  static bool isWeek(CoachChange change) => change.key == _weekKey;
+}

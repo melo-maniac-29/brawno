@@ -20,7 +20,9 @@ class RoutineExerciseEditor extends StatelessWidget {
     required this.onChange,
     required this.onToggle,
     required this.onRemove,
+    this.weights = true,
   });
+  final bool weights;
   final ExerciseDraft entry;
 
   /// Its place in the list, for dragging.
@@ -240,7 +242,7 @@ class RoutineExerciseEditor extends StatelessWidget {
                 }, () => _setOptions(context, set, name)),
               ),
             ),
-            if (fields.contains(Field.weight))
+            if (weights && fields.contains(Field.weight))
               field(
                 switch (kind) {
                   Kind.bodyweightAdded => 'added weight in ${weightUnit(pounds: s.pounds)}',

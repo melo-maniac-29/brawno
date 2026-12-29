@@ -13,8 +13,15 @@ import 'package:material_ui/material_ui.dart';
 /// Makes a new routine, or changes the one with [id]. It comes back with the id of the saved
 /// routine, or with nothing when cancelled.
 class RoutineEditor extends StatefulWidget {
-  const RoutineEditor({super.key, this.id});
+  const RoutineEditor({super.key, this.id}) : draft = null, lookUp = null;
+
+  /// The same editor for a routine that is not saved here, a client's: it comes back with the
+  /// changed routine, or nothing. [lookUp] finds its exercises.
+  const RoutineEditor.of(Routine this.draft, {super.key, required Future<Exercise> Function(String id) this.lookUp})
+    : id = null;
   final int? id;
+  final Routine? draft;
+  final Future<Exercise> Function(String id)? lookUp;
 
   @override
   State<RoutineEditor> createState() => _RoutineEditorState();
@@ -43,7 +50,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
   Future<void> _load() async {
     final id = widget.id;
     try {
-      Routine? routine;
+      var routine = widget.draft;
+      Future<Exercise> find(String id) => widget.lookUp?.call(id) ?? store.exercise(id: id);
       if (id != null) {
         routine = (await store.routines()).firstWhere(
           (r) => r.id == id,
@@ -55,10 +63,10 @@ class _RoutineEditorState extends State<RoutineEditor> {
         for (final e in routine.exercises) {
           _entries.add(
             ExerciseDraft(
-              await store.exercise(id: e.exerciseId),
+              await find(e.exerciseId),
               [for (final s in e.sets) SetDraft.of(s)],
               notes: e.notes,
-              alternatives: [for (final a in e.alternatives) await store.exercise(id: a)],
+              alternatives: [for (final a in e.alternatives) await find(a)],
             ),
           );
         }
@@ -87,7 +95,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
     if (_saving) return;
     _saving = true;
     final routine = Routine(
-      id: widget.id ?? 0,
+      id: widget.draft?.id ?? widget.id ?? 0,
       name: _name.text.trim(),
       exercises: [
         for (final e in _entries)
@@ -99,6 +107,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           ),
       ],
     );
+    if (widget.draft != null) return Navigator.pop(context, routine);
     var id = 0;
     final saved = await attempt(context, () async => id = await store.saveRoutine(routine: routine));
     _saving = false;
@@ -182,6 +191,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
           onChange: _change,
           onToggle: () => setState(() => entry.open = !entry.open),
           onRemove: () => _change(() => _entries.remove(entry)),
+          // What a trainer sends has no weights: they are the client's own.
+          weights: widget.draft == null,
         );
       },
     );
