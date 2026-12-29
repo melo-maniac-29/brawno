@@ -1,4 +1,5 @@
 // The You tab: weeks in a row, sets for each muscle, getting stronger, then the month and the rest.
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -46,7 +47,13 @@ void main() {
       id: 0,
       name: name,
       exercises: [
-        core.RoutineExercise(exerciseId: exercise, notes: '', sets: [set(), set(), set()], alternatives: const []),
+        core.RoutineExercise(
+          section: Section.workout,
+          exerciseId: exercise,
+          notes: '',
+          sets: [set(), set(), set()],
+          alternatives: const [],
+        ),
       ],
     );
     await store.usePlanWeek(

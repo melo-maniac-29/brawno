@@ -8,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 Future<bool> completeSet(BuildContext context, WorkoutExercise row, int index) async {
   final set = row.sets[index];
   // A step just pressed may not have reached this page yet. Zero is a valid weight.
-  if (needsWeight(row.exercise) &&
+  if (row.section == Section.workout &&
+      needsWeight(row.exercise) &&
       set.values.weightGrams == null &&
       (await live.settledSet(set.id))?.values.weightGrams == null) {
     if (context.mounted) await editNumber(context, row, index, Field.weight);

@@ -13,6 +13,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Names and saves the workout, or throws it away.
@@ -169,7 +170,13 @@ class _FinishPageState extends State<FinishPage> {
                             ),
                           ),
                         ),
-                      for (final row in _workout.exercises) _exercise(context, row),
+                      ...inSections(
+                        _workout.exercises.where(
+                          (e) => e.section == Section.workout || e.sets.any((s) => s.doneAtMs != null),
+                        ),
+                        (e) => e.section,
+                        (row) => _exercise(context, row),
+                      ),
                       Padding(
                         padding: side,
                         child: Labelled(

@@ -21,6 +21,7 @@ import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/workout/routine_row.dart';
 import 'package:fit_app/workout/running_bar.dart';
@@ -299,22 +300,28 @@ class _TodayPageState extends State<TodayPage> {
           ),
       if (done == null && routine != null) ...[
         const SectionTitle('What you will do'),
-        for (final entry in routine.exercises)
-          if (exercises[entry.exerciseId] case final e?)
-            PictureRow(
-              line: false,
-              trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
-              picture: pictureId(e),
-              name: e.name,
-              under: workSummary(e, entry),
-              onTap: () => openExercise(context, e.id),
-            ),
+        ...inSections(routine.exercises, (e) => e.section, (entry) {
+          final e = exercises[entry.exerciseId];
+          return e == null
+              ? null
+              : PictureRow(
+                  line: false,
+                  trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
+                  picture: pictureId(e),
+                  name: e.name,
+                  under: workSummary(e, entry),
+                  onTap: () => openExercise(context, e.id),
+                );
+        }),
       ],
     ];
   }
 
   List<Widget> _running(BuildContext context, Workout running) {
-    final sets = [for (final e in running.exercises) ...e.sets];
+    final sets = [
+      for (final e in running.exercises)
+        if (e.section == Section.workout) ...e.sets,
+    ];
     final current =
         running.exercises.where((e) => e.sets.any((s) => s.id == running.currentSet)).firstOrNull ??
         running.exercises.firstOrNull;

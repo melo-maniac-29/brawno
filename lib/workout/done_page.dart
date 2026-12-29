@@ -58,7 +58,7 @@ class DonePage extends StatelessWidget {
     final today = _day.weekday - 1;
     final done = [
       for (final e in workout.exercises)
-        if (e.sets.any((s) => s.doneAtMs != null)) e,
+        if (e.section == Section.workout && e.sets.any((s) => s.doneAtMs != null)) e,
     ];
     final sets = done.expand((e) => e.sets).where((s) => s.doneAtMs != null).length;
     final muscles = {

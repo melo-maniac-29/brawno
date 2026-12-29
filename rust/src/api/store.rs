@@ -137,6 +137,11 @@ pub fn remove_exercise(workout_exercise_id: i64) -> Result<Workout> {
     with(|s| s.remove_exercise(workout_exercise_id))
 }
 
+/// Leaves the warm-up or the stretch out for today, or brings it back.
+pub fn skip_part(section: Section, skipped: bool) -> Result<Workout> {
+    with(|s| s.skip_part(section, skipped))
+}
+
 pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout> {
     with(|s| s.move_exercise(workout_exercise_id, to_index as usize))
 }

@@ -117,6 +117,7 @@ void main() {
           name: 'Legs',
           exercises: [
             RoutineExercise(
+              section: Section.workout,
               exerciseId: 'bodyweight-squat',
               notes: 'mind my knee',
               sets: [PlannedSet(setType: SetType.normal, target: Values(reps: 10), restS: 90)],

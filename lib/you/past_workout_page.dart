@@ -15,6 +15,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> openPastWorkout(BuildContext context, int id, {DateTime Function() now = DateTime.now}) =>
@@ -88,7 +89,9 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final ended = workout.endedMs ?? workout.startedMs;
     final day = relativeDay(dayOf(workout.startedMs), now);
     final when = day == 'Today' || day == 'Yesterday' ? day.toLowerCase() : 'on $day';
-    final sets = workout.exercises.fold(0, (total, e) => total + e.sets.length);
+    final sets = workout.exercises
+        .where((e) => e.section == Section.workout)
+        .fold(0, (total, e) => total + e.sets.length);
     final ids = {for (final e in workout.exercises) e.exercise.id};
     final units = settings.value;
 
@@ -120,14 +123,17 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       NewRecords(workout),
       ExerciseLine(ids.take(6).toList()),
       if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
-      for (final e in workout.exercises)
-        PictureRow(
+      ...inSections(
+        workout.exercises,
+        (e) => e.section,
+        (e) => PictureRow(
           picture: pictureId(e.exercise),
           name: e.exercise.name,
           under: e.sets.map((s) => describe(e, s)).join(', '),
           below: e.notes.isEmpty ? null : Text(e.notes, style: small),
           onTap: () => openExercise(context, e.exercise.id),
         ),
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
         child: Wrap(

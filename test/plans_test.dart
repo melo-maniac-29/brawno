@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
 
 import 'dart:convert';
 import 'dart:io';
@@ -152,6 +153,7 @@ core.Routine _routine(String name, {String exercise = 'push-up'}) => core.Routin
   name: name,
   exercises: [
     core.RoutineExercise(
+      section: Section.workout,
       exerciseId: exercise,
       notes: '',
       sets: [planned(reps: 8, grams: 20000)],
@@ -859,7 +861,13 @@ void main() {
           id: mine.id,
           name: mine.name,
           exercises: [
-            core.RoutineExercise(exerciseId: entry.exerciseId, notes: '', sets: [heavier], alternatives: const []),
+            core.RoutineExercise(
+              section: Section.workout,
+              exerciseId: entry.exerciseId,
+              notes: '',
+              sets: [heavier],
+              alternatives: const [],
+            ),
           ],
         ),
       );

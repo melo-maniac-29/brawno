@@ -89,7 +89,13 @@ void main() {
         id: 0,
         name: 'Push',
         exercises: [
-          RoutineExercise(exerciseId: 'dumbbell-bench-press', notes: '', sets: [set, set], alternatives: []),
+          RoutineExercise(
+            section: Section.workout,
+            exerciseId: 'dumbbell-bench-press',
+            notes: '',
+            sets: [set, set],
+            alternatives: [],
+          ),
         ],
       ),
     );
@@ -119,6 +125,7 @@ void main() {
         name: 'Legs',
         exercises: [
           RoutineExercise(
+            section: Section.workout,
             exerciseId: 'barbell-squat',
             notes: '',
             alternatives: [],
