@@ -35,7 +35,7 @@ extension on WidgetTester {
 
   /// Lets the core finish without letting the guard against double taps run out.
   Future<void> answerQuickly(int done) async {
-    for (var turn = 0; live.done < done && turn < 100; turn++) {
+    for (var turn = 0; live.done != done && turn < 100; turn++) {
       await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
       await pump(const Duration(milliseconds: 1));
     }
@@ -233,6 +233,22 @@ void main() {
       }
     }
     expect(moved, greaterThan(0));
+  });
+
+  testWidgets('a double tap on Undo leaves the set undone, and a later tick logs it', (tester) async {
+    await tester.open();
+    await tester.hit(_tick());
+    final undo = find.bySemanticsLabel('Set 1 done, tap to undo');
+    final at = tester.getCenter(undo);
+    await tester.tapAt(at);
+    await tester.answerQuickly(0);
+    await tester.tapAt(at);
+    await tester.answer();
+    expect(live.done, 0);
+    expect(live.workout!.rest, isNull);
+    await tester.ready();
+    await tester.hit(_tick());
+    expect(live.done, 1);
   });
 
   testWidgets('quick ticks on different rows and ticks by screen reader all count', (tester) async {

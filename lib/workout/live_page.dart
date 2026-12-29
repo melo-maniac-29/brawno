@@ -134,17 +134,14 @@ class _LivePageState extends State<LivePage> {
   /// [at] is where the finger was, or null for a screen reader or a keyboard.
   Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
-    // The second tap of a double tap. The same tick becomes Undo, even if its row moves,
-    // and the list may bring another set's tick under the finger.
+    // The second tap of a double tap. The same tick then does the opposite, even if its row
+    // moves, and the list may bring another set's tick under the finger.
     bool again(_Tick tick) => tick.set == set.id || (at != null && tick.at != null && (at - tick.at!).distance < 40);
     if (_ticks.any(again)) return;
-    if (set.doneAtMs != null) {
-      await _model.undo(set.id);
-      return;
-    }
     final tick = _Tick(set.id, at);
     _ticks.add(tick);
-    if (await completeSet(context, row, index) && mounted) {
+    final changed = set.doneAtMs == null ? await completeSet(context, row, index) : await _model.undo(set.id);
+    if (changed && mounted) {
       tick.settle = Timer(Settle.time, () => _ticks.remove(tick));
     } else {
       _ticks.remove(tick);
