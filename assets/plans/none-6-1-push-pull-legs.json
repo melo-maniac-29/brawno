@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "title": "Push, pull and legs without equipment, 6 days",
+  "about": "Each of the three twice a week. When every set reaches the top of its reps, do it slower.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 6,
+  "routines": [
+    {
+      "name": "Push A",
+      "exercises": [
+        { "id": "push-up", "sets": [ { "count": 3, "reps": [5, 15], "rest": 90 } ] },
+        { "id": "pike-push-up", "sets": [ { "count": 3, "reps": [4, 10], "rest": 90 } ] },
+        { "id": "diamond-push-ups", "sets": [ { "count": 2, "reps": [4, 10], "rest": 90 } ] },
+        { "id": "push-up-plus", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Pull A",
+      "exercises": [
+        { "id": "supermans", "sets": [ { "count": 3, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "bird-dog", "sets": [ { "count": 3, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "single-legged-romanian-deadlifts", "sets": [ { "count": 3, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Legs A",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [ { "count": 3, "reps": [10, 20], "rest": 90 } ] },
+        { "id": "bodyweight-reverse-lunge", "sets": [ { "count": 3, "reps": [8, 15], "rest": 90 } ] },
+        { "id": "glute-bridge", "sets": [ { "count": 3, "reps": [10, 20], "rest": 60 } ] },
+        { "id": "wall-sit", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Push B",
+      "exercises": [
+        { "id": "wide-push-up", "sets": [ { "count": 3, "reps": [5, 15], "rest": 90 } ] },
+        { "id": "bodyweight-knee-push-ups", "sets": [ { "count": 3, "reps": [6, 15], "rest": 90 } ] },
+        { "id": "push-up-plus", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 3, "seconds": 30, "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Pull B",
+      "exercises": [
+        { "id": "supermans", "sets": [ { "count": 4, "reps": [8, 15], "rest": 60 } ] },
+        { "id": "bodyweight-deadlift", "sets": [ { "count": 3, "reps": [10, 15], "rest": 60 } ] },
+        { "id": "bird-dog", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "reverse-crunch", "sets": [ { "count": 2, "reps": [8, 15], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Legs B",
+      "exercises": [
+        { "id": "squat-to-calf-raise", "sets": [ { "count": 3, "reps": [10, 20], "rest": 90 } ] },
+        { "id": "bodyweight-alternating-lateral-lunge", "sets": [ { "count": 3, "reps": [8, 16], "rest": 90 } ] },
+        { "id": "single-leg-glute-bridge", "sets": [ { "count": 3, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "frog-pump", "sets": [ { "count": 2, "reps": [12, 20], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

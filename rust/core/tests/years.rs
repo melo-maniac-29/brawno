@@ -17,7 +17,9 @@ fn ten_years_of_training_stay_fast() {
         &read("common.json"),
     )
     .unwrap();
-    let plan = s.read_plan(&read("plans/gym-6.json")).unwrap();
+    let plan = s
+        .read_plan(&read("plans/gym-6-1-push-pull-legs.json"))
+        .unwrap();
     let ids = s.save_plan(plan.routines).unwrap();
 
     // One real workout of each routine, copied in bulk: doing 3,120 by hand would test the disk.

@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "title": "Two short sessions with dumbbells",
+  "about": "Two sets of each exercise and short rests.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 2,
+  "routines": [
+    {
+      "name": "Short A",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "floor-press", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-row-bilateral", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short B",
+      "exercises": [
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-row-unilateral", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-reverse-lunge", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

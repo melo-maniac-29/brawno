@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "One full body day at the gym",
+  "about": "Everything once a week. Add a little weight when every set reaches the top of its reps.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Full body",
+      "exercises": [
+        { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 3, "reps": [10, 12], "rest": 120 } ] },
+        { "id": "machine-chest-press", "swaps": ["dumbbell-bench-press", "push-up"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "machine-seated-cable-row", "swaps": ["chest-supported-t-bar-row", "dumbbell-single-arm-row"], "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [ { "count": 2, "reps": [12, 15], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    }
+  ]
+}

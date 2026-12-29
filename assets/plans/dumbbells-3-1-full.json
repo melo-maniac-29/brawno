@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "title": "Full body three times a week with dumbbells",
+  "about": "A good first plan. Add a little weight when every set reaches the top of its reps.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 3,
+  "routines": [
+    {
+      "name": "Full body A",
+      "exercises": [
+        { "id": "dumbbell-goblet-squat", "sets": [ { "count": 3, "reps": [8, 12], "rest": 120 } ] },
+        { "id": "floor-press", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-row-bilateral", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-lateral-raise", "sets": [ { "count": 2, "reps": [12, 15], "rest": 60 } ] },
+        { "id": "dead-bug", "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Full body B",
+      "exercises": [
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [ { "count": 3, "reps": [8, 12], "rest": 120 } ] },
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-row-unilateral", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-reverse-lunge", "sets": [ { "count": 2, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-curl", "sets": [ { "count": 2, "reps": [10, 15], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Full body C",
+      "exercises": [
+        { "id": "dumbbell-squat", "sets": [ { "count": 3, "reps": [8, 12], "rest": 120 } ] },
+        { "id": "push-up", "sets": [ { "count": 3, "reps": [5, 15], "rest": 90 } ] },
+        { "id": "dumbbell-row-bilateral", "sets": [ { "count": 3, "reps": [8, 12], "rest": 90 } ] },
+        { "id": "dumbbell-tricep-kickback", "sets": [ { "count": 2, "reps": [10, 15], "rest": 60 } ] },
+        { "id": "hand-plank", "sets": [ { "count": 2, "seconds": 30, "rest": 60 } ] }
+      ]
+    }
+  ]
+}

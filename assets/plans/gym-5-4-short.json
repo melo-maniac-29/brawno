@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "title": "Five short sessions at the gym",
+  "about": "Two sets of each exercise and short rests.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 5,
+  "routines": [
+    {
+      "name": "Short A",
+      "exercises": [
+        { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-chest-press", "swaps": ["dumbbell-bench-press", "push-up"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "lat-pulldown", "swaps": ["neutral-grip-lat-pulldown", "pull-ups"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-crunch", "swaps": ["crunches", "dead-bug"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short B",
+      "exercises": [
+        { "id": "barbell-romanian-deadlift", "swaps": ["dumbbell-stiff-leg-deadlift", "seated-leg-curl"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-seated-overhead-press", "swaps": ["barbell-overhead-press"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-seated-cable-row", "swaps": ["chest-supported-t-bar-row", "dumbbell-single-arm-row"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-goblet-squat", "swaps": ["machine-leg-press", "dumbbell-reverse-lunge"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short C",
+      "exercises": [
+        { "id": "machine-hack-squat", "swaps": ["machine-leg-press", "barbell-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-bench-press", "swaps": ["machine-chest-press", "barbell-bench-press"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "chest-supported-t-bar-row", "swaps": ["machine-seated-cable-row", "dumbbell-single-arm-row"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short D",
+      "exercises": [
+        { "id": "machine-hip-thrust", "swaps": ["barbell-hip-thrust", "glute-bridge"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-pec-fly", "swaps": ["push-up"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "neutral-grip-lat-pulldown", "swaps": ["lat-pulldown", "chin-ups"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-leg-extension", "swaps": ["dumbbell-reverse-lunge"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    },
+    {
+      "name": "Short E",
+      "exercises": [
+        { "id": "machine-leg-press", "swaps": ["machine-hack-squat", "dumbbell-goblet-squat"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "cable-rope-face-pulls", "swaps": ["dumbbell-rear-delt-fly"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "dumbbell-curl", "swaps": ["barbell-curl", "dumbbell-hammer-curl"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] },
+        { "id": "machine-tricep-extension", "swaps": ["machine-cable-v-bar-push-downs"], "sets": [ { "count": 2, "reps": [8, 12], "rest": 60 } ] }
+      ]
+    }
+  ]
+}

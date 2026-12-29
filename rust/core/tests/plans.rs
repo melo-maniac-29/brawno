@@ -105,7 +105,7 @@ fn a_new_extra_field_opens_in_the_app_but_not_for_publishing() {
 }
 
 #[test]
-fn every_shipped_plan_is_valid_and_every_choice_has_one() {
+fn every_shipped_plan_is_valid_and_every_choice_has_several() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
     let read = |p: &str| std::fs::read_to_string(format!("{root}/{p}")).unwrap();
     let mut s = Store::open(":memory:").unwrap();
@@ -115,21 +115,48 @@ fn every_shipped_plan_is_valid_and_every_choice_has_one() {
         &read("common.json"),
     )
     .unwrap();
-    let mut found = Vec::new();
+    let mut titles = std::collections::HashSet::new();
+    let mut found: Vec<(Place, i64, String)> = Vec::new();
     for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
         let path = file.unwrap().path();
+        let shown = path.display();
         let json = std::fs::read_to_string(&path).unwrap();
         s.check_plan(&json)
-            .unwrap_or_else(|e| panic!("{}: {e:#}", path.display()));
+            .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
         let plan = s.read_plan(&json).unwrap();
+        assert!(titles.insert(plan.title.clone()), "{shown}: title twice");
         for r in &plan.routines {
-            assert!(r.exercises.len() >= 4, "{} {}", path.display(), r.name);
+            assert!(r.exercises.len() >= 4, "{shown} {}", r.name);
+            // A rough guard: the place does not have these.
+            let missing: &[&str] = match plan.place {
+                Place::Gym => &[],
+                Place::Dumbbells => &["barbell", "machine", "cable", "bench", "pull-up"],
+                Place::None => &[
+                    "barbell", "dumbbell", "machine", "cable", "bench", "pull-up",
+                ],
+            };
+            for e in &r.exercises {
+                for word in missing {
+                    assert!(!e.exercise_id.contains(word), "{shown}: {}", e.exercise_id);
+                }
+            }
         }
-        found.push((plan.place, plan.days));
+        // Names aside: the same exercises and sets in the same order are the same plan.
+        let routines = format!(
+            "{:?}",
+            plan.routines
+                .iter()
+                .map(|r| &r.exercises)
+                .collect::<Vec<_>>()
+        );
+        let twin = (plan.place, plan.days, routines);
+        assert!(!found.contains(&twin), "{shown}: the same as another plan");
+        found.push(twin);
     }
     for place in [Place::Gym, Place::Dumbbells, Place::None] {
-        for days in 1..=6 {
-            assert!(found.contains(&(place, days)), "{place:?} {days}");
+        for (days, least) in [(1, 1), (2, 3), (3, 3), (4, 3), (5, 2), (6, 2)] {
+            let count = found.iter().filter(|f| (f.0, f.1) == (place, days)).count();
+            assert!(count >= least, "{place:?} {days}: {count}");
         }
     }
 }
