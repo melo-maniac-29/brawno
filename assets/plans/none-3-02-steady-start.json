@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "Steady start, 3 days",
- "about": "For older people, or anyone unsure or out of shape. Gentle strength and balance, using a chair, a wall and a kitchen counter. In weeks 1 and 2 do 1 set. Stop each set when you could do 3 more. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
+ "about": "For older people, or anyone unsure or out of shape. Gentle strength and balance, using a chair, a wall and a kitchen counter. In weeks 1 and 2 do 1 set. Stop each set when you could do 3 more. Hard to get down to the floor? Skip those moves. Your back and arms get less here, because there is nothing to pull on. So do your shoulders and the back of your legs. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
  "author": "Brawno",
  "place": "none",
  "days": 3,
@@ -40,7 +40,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold the counter.",
      "sets": [
       {
        "reps": [
@@ -56,14 +56,6 @@
      "notes": "Sit down to a chair behind you and stand up again.",
      "sets": [
       {
-       "type": "warm-up",
-       "reps": [
-        8,
-        8
-       ],
-       "rest": 60
-      },
-      {
        "count": 2,
        "reps": [
         6,
@@ -75,7 +67,7 @@
     },
     {
      "id": "bodyweight-knee-push-ups",
-     "notes": "Easier: stand and push against a wall.",
+     "notes": "Start standing: push against a wall or the counter. Go to the floor when that is easy.",
      "sets": [
       {
        "count": 2,
@@ -116,7 +108,7 @@
     },
     {
      "id": "single-leg-balance",
-     "notes": "Each leg. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
      "sets": [
       {
        "count": 3,
@@ -127,7 +119,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Along the counter.",
+     "notes": "Along the counter. Hold something.",
      "sets": [
       {
        "count": 2,
@@ -142,7 +134,7 @@
     {
      "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Keep your back flat.",
+     "notes": "Each side. Hold something. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,
@@ -175,7 +167,7 @@
    ]
   },
   {
-   "name": "Side steps, hinge and balance",
+   "name": "Hinge, stand up and balance",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -194,7 +186,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold the counter.",
      "sets": [
       {
        "reps": [
@@ -235,7 +227,7 @@
     },
     {
      "id": "bodyweight-knee-push-ups",
-     "notes": "Easier: push against the kitchen counter.",
+     "notes": "Start standing: push against a wall or the counter. Go to the floor when that is easy.",
      "sets": [
       {
        "count": 2,
@@ -249,7 +241,7 @@
     },
     {
      "id": "bodyweight-hip-abduction",
-     "notes": "Each leg. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Lie on your side as shown, or stand and hold the counter.",
      "sets": [
       {
        "count": 2,
@@ -262,8 +254,8 @@
      ]
     },
     {
-     "id": "supermans",
-     "notes": "Small and slow.",
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again.",
      "sets": [
       {
        "count": 2,
@@ -271,13 +263,13 @@
         6,
         10
        ],
-       "rest": 45
+       "rest": 60
       }
      ]
     },
     {
      "id": "single-leg-balance",
-     "notes": "Each leg. Hold the counter.",
+     "notes": "Each leg. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
      "sets": [
       {
        "count": 3,
@@ -333,7 +325,7 @@
    ]
   },
   {
-   "name": "Step back, bridge and balance",
+   "name": "Stand up, bridge and balance",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -352,7 +344,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold the counter.",
      "sets": [
       {
        "reps": [
@@ -378,22 +370,14 @@
      ]
     },
     {
-     "id": "bodyweight-reverse-lunge",
-     "notes": "Small steps, holding the counter. Reps are for each leg.",
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again.",
      "sets": [
-      {
-       "type": "warm-up",
-       "reps": [
-        8,
-        8
-       ],
-       "rest": 60
-      },
       {
        "count": 2,
        "reps": [
-        5,
-        8
+        6,
+        10
        ],
        "rest": 60
       }
@@ -401,7 +385,7 @@
     },
     {
      "id": "bodyweight-knee-push-ups",
-     "notes": "Easier: stand and push against a wall.",
+     "notes": "Start standing: push against a wall or the counter. Go to the floor when that is easy.",
      "sets": [
       {
        "count": 2,
@@ -443,7 +427,7 @@
     },
     {
      "id": "single-leg-balance-reach",
-     "notes": "Each leg. Small reaches. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
+     "notes": "Each leg. Small reaches. Hold something. Stand next to a table or kitchen counter and hold on. Let go only when you feel steady.",
      "sets": [
       {
        "count": 2,
@@ -457,7 +441,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Along the counter.",
+     "notes": "Along the counter. Hold something.",
      "sets": [
       {
        "count": 2,
@@ -472,7 +456,7 @@
     {
      "id": "standing-hamstring-stretch",
      "part": "stretch",
-     "notes": "Each side. Keep your back flat.",
+     "notes": "Each side. Hold something. Keep your back flat.",
      "sets": [
       {
        "seconds": 30,

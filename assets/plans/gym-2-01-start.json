@@ -81,7 +81,7 @@
        "rest": 60
       },
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12
@@ -98,7 +98,7 @@
      ],
      "sets": [
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12
@@ -115,7 +115,7 @@
      ],
      "sets": [
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12
@@ -127,6 +127,7 @@
     {
      "id": "seated-leg-curl",
      "swaps": [
+      "dumbbell-stiff-leg-deadlift",
       "dumbbell-leg-curl",
       "cable-single-leg-laying-leg-curl"
      ],
@@ -293,7 +294,7 @@
        "rest": 60
       },
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12
@@ -310,7 +311,7 @@
      ],
      "sets": [
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12
@@ -323,7 +324,7 @@
      "id": "dumbbell-bench-press",
      "sets": [
       {
-       "count": 3,
+       "count": 2,
        "reps": [
         10,
         12

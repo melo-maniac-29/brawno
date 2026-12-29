@@ -2,7 +2,9 @@ mod common;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use common::*;
+use fit_core::catalog::is_strength;
 use fit_core::*;
+use serde_json::{json, Value};
 
 const GOOD: &str = r#"{"format":1,"title":"Two days","author":"Ana","place":"gym","days":2,"routines":[
  {"name":"A","exercises":[
@@ -151,22 +153,6 @@ const GROUPS: &[(&str, [f64; 5], &[&str])] = &[
 /// More than this a week is more than the research asks of anyone.
 const MOST_SETS: f64 = 24.;
 
-/// Cardio and balance move muscles without being sets of work for them.
-const NOT_LIFTING: &[&str] = &[
-    "arc-trainer",
-    "cycling-warmup",
-    "elliptical",
-    "incline-treadmill-walk",
-    "marching-on-the-spot",
-    "running-cooldown",
-    "shadow-boxing",
-    "single-leg-balance",
-    "single-leg-balance-reach",
-    "steady-state-ride",
-    "steady-state-rowing-machine",
-    "treadmill-walk",
-];
-
 /// Equipment a small neighbourhood gym has beside its machines.
 const SMALL_GYM: &[&str] = &[
     "Bench",
@@ -177,11 +163,16 @@ const SMALL_GYM: &[&str] = &[
     "Step or box",
 ];
 
+/// Whether the app counts its sets for a muscle.
+fn strong(s: &Store, id: &str) -> bool {
+    is_strength(id, s.exercise(id).unwrap().kind)
+}
+
 /// The working sets a session gives each group: a whole one to a main muscle, half to a helper.
 fn lifted(s: &Store, r: &Routine) -> HashMap<&'static str, f64> {
     let mut sets = HashMap::new();
     for e in &r.exercises {
-        if e.section != Section::Workout || NOT_LIFTING.contains(&e.exercise_id.as_str()) {
+        if e.section != Section::Workout || !strong(s, &e.exercise_id) {
             continue;
         }
         let working = e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
@@ -208,9 +199,10 @@ fn lifted(s: &Store, r: &Routine) -> HashMap<&'static str, f64> {
 /// The groups a workout gives four sets or more as the main muscle, core aside.
 fn hard(s: &Store, r: &Routine) -> HashSet<&'static str> {
     let mut sets = HashMap::new();
-    let lifts = r.exercises.iter().filter(|e| {
-        e.section == Section::Workout && !NOT_LIFTING.contains(&e.exercise_id.as_str())
-    });
+    let lifts = r
+        .exercises
+        .iter()
+        .filter(|e| e.section == Section::Workout && strong(s, &e.exercise_id));
     for e in lifts {
         let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
         let main = muscles.iter().max_by(|a, b| a.share.total_cmp(&b.share));
@@ -354,6 +346,207 @@ fn heavy_squat_or_hinge(e: &RoutineExercise) -> bool {
     e.sets.iter().filter(heavy).count() >= 3
 }
 
+/// What a start week may have in it, swaps too: nothing else is for someone new.
+const GYM_START: &[&str] = &[
+    "90-90-hip-switches",
+    "arm-circles-front-back",
+    "bird-dog",
+    "bodyweight-alternating-lateral-lunge",
+    "bodyweight-squat-to-stand",
+    "cable-bar-curl",
+    "cable-bar-pushdown",
+    "cable-chest-press",
+    "cable-crossover-rear-delt-fly",
+    "cable-pallof-press",
+    "cable-pec-fly",
+    "cable-rope-pushdown",
+    "cable-single-leg-laying-leg-curl",
+    "cat-camel",
+    "chest-supported-dumbbell-row",
+    "childs-pose",
+    "cycling-warmup",
+    "dead-bug",
+    "dumbbell-bench-press",
+    "dumbbell-chest-fly",
+    "dumbbell-curl",
+    "dumbbell-goblet-split-squat",
+    "dumbbell-goblet-squat",
+    "dumbbell-incline-bench-press",
+    "dumbbell-lateral-raise",
+    "dumbbell-leg-curl",
+    "dumbbell-rear-delt-fly",
+    "dumbbell-row-unilateral",
+    "dumbbell-seated-overhead-press",
+    "dumbbell-single-leg-calf-raise",
+    "dumbbell-squat",
+    "dumbbell-stiff-leg-deadlift",
+    "dumbbell-tricep-kickback",
+    "elliptical",
+    "front-plank-on-elbows",
+    "glute-bridge",
+    "hip-circles",
+    "hip-hinge-drill",
+    "incline-machine-chest-press",
+    "knees-to-chest",
+    "lat-pulldown",
+    "leg-swings-front-to-back",
+    "lying-leg-curl",
+    "machine-chest-press",
+    "machine-horizontal-leg-press",
+    "machine-leg-extension",
+    "machine-leg-press",
+    "machine-pec-fly",
+    "machine-seated-cable-row",
+    "neutral-grip-lat-pulldown",
+    "open-book-rotation",
+    "pilates-mermaid",
+    "quadruped-thoracic-rotation",
+    "reverse-pec-deck",
+    "seated-figure-four-stretch",
+    "seated-leg-curl",
+    "selectorized-overhead-press-machine",
+    "single-arm-tricep-extension",
+    "standing-calf-raise-machine",
+    "standing-dumbbell-overhead-press",
+    "standing-hamstring-stretch",
+    "standing-quad-stretch",
+    "standing-wall-shoulder-opening-stretch",
+    "steady-state-ride",
+    "steady-state-rowing-machine",
+    "treadmill-walk",
+    "wall-calf-stretch",
+];
+const STEADY_START: &[&str] = &[
+    "arm-circles-front-back",
+    "bird-dog",
+    "bodyweight-hip-abduction",
+    "bodyweight-knee-push-ups",
+    "bodyweight-squat",
+    "dead-bug",
+    "glute-bridge",
+    "heel-and-toe-walks",
+    "hip-circles",
+    "hip-hinge-drill",
+    "marching-on-the-spot",
+    "open-book-rotation",
+    "seated-figure-four-stretch",
+    "shadow-boxing",
+    "single-leg-balance",
+    "single-leg-balance-reach",
+    "standing-hamstring-stretch",
+    "standing-quad-stretch",
+    "standing-wall-shoulder-opening-stretch",
+    "wall-calf-stretch",
+    "wall-sit",
+];
+
+/// Lifts that are done while fresh: first or second in the session.
+const EARLY: &[&str] = &[
+    "barbell-squat",
+    "barbell-deadlift",
+    "barbell-romanian-deadlift",
+];
+
+/// Moves on a small base, where one should have something to hold.
+const BALANCE: &[&str] = &[
+    "heel-and-toe-walks",
+    "single-leg-balance",
+    "single-leg-balance-reach",
+];
+
+/// What is unsafe or unfit in how a plan is dosed. Nothing, when it is sound.
+fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let approved = match plan.place {
+        _ if !file.ends_with("-start") => None,
+        Place::Gym => Some(GYM_START),
+        _ => Some(STEADY_START),
+    };
+    if file.ends_with("steady-start") && !about.to_lowercase().contains("doctor") {
+        found.push("no word of a doctor".to_string());
+    }
+    for r in &plan.routines {
+        let mut place_in_workout = 0;
+        for e in &r.exercises {
+            let id = e.exercise_id.as_str();
+            let mut fault = |what: &str| found.push(format!("{}, {id}: {what}", r.name));
+            let own = s.exercise(id).unwrap();
+            let working = || e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+            if let Some(approved) = approved {
+                for one in e.alternatives.iter().map(String::as_str).chain([id]) {
+                    if !approved.contains(&one) {
+                        fault(&format!("{one} is not approved for a start"));
+                    }
+                }
+            }
+            if e.sets.iter().any(|s| s.set_type == SetType::Failure) {
+                fault("a set to failure");
+            }
+            let lowest = working().filter_map(|s| s.target.reps).min();
+            let practice = e.sets.iter().filter(|s| s.set_type == SetType::WarmUp);
+            if practice
+                .filter_map(|s| s.target.reps)
+                .any(|reps| lowest.is_some_and(|lowest| reps > lowest))
+            {
+                fault("practice with more reps than the work");
+            }
+            if BALANCE.contains(&id) && !e.notes.to_lowercase().contains("hold") {
+                fault("a balance move with nothing to hold");
+            }
+            if e.section == Section::Workout {
+                if EARLY.contains(&id) && place_in_workout > 1 {
+                    fault("too late in the session");
+                }
+                place_in_workout += 1;
+            }
+            let lifting = e.section == Section::Workout && is_strength(id, own.kind);
+            if lifting {
+                if working().any(|s| !(30..=180).contains(&s.rest_s)) {
+                    fault("rest outside 30 to 180 s");
+                }
+                let reps = working().flat_map(|s| [s.target.reps, s.reps_max]);
+                if reps.flatten().any(|reps| !(4..=30).contains(&reps)) {
+                    fault("reps outside 4 to 30");
+                }
+            }
+            let main = own
+                .muscles
+                .iter()
+                .max_by(|a, b| a.share.total_cmp(&b.share));
+            let main = main.and_then(|m| group(&m.name));
+            for other in &e.alternatives {
+                let swap = s.exercise(other).unwrap();
+                if swap.kind.is_timed() != own.kind.is_timed() {
+                    fault(&format!("{other} is not counted the same way"));
+                }
+                let trains = swap
+                    .muscles
+                    .iter()
+                    .any(|m| m.share >= 0.5 && group(&m.name) == main);
+                if is_strength(id, own.kind) && main.is_some() && !trains {
+                    fault(&format!("{other} trains something else"));
+                }
+            }
+        }
+    }
+    found
+}
+
+const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+
+/// A store with the whole catalogue.
+fn shipped_store() -> Store {
+    let read = |p: &str| std::fs::read_to_string(format!("{ASSETS}/{p}")).unwrap();
+    let mut s = Store::open(":memory:").unwrap();
+    s.sync_catalog(
+        &read("catalog.json"),
+        &read("kinds.json"),
+        &read("common.json"),
+    )
+    .unwrap();
+    s
+}
+
 struct Shipped {
     file: String,
     plan: Plan,
@@ -370,15 +563,8 @@ fn alike(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
 
 #[test]
 fn every_shipped_plan_is_complete_balanced_and_distinct() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
-    let read = |p: &str| std::fs::read_to_string(format!("{root}/{p}")).unwrap();
-    let mut s = Store::open(":memory:").unwrap();
-    s.sync_catalog(
-        &read("catalog.json"),
-        &read("kinds.json"),
-        &read("common.json"),
-    )
-    .unwrap();
+    let root = ASSETS;
+    let mut s = shipped_store();
     let mut files: Vec<_> = std::fs::read_dir(format!("{root}/plans"))
         .unwrap()
         .map(|f| f.unwrap().path())
@@ -401,6 +587,7 @@ fn every_shipped_plan_is_complete_balanced_and_distinct() {
         assert!(titles.insert(plan.title.clone()), "{file}: title twice");
         assert!(!written.about.is_empty(), "{file}: say who it is for");
         let about = written.about.to_lowercase();
+        assert_eq!(faults(&s, &file, &plan, &about), [""; 0], "{file}");
         let mut names = HashSet::new();
         for (r, in_file) in plan.routines.iter().zip(&written.routines) {
             let name = &r.name;
@@ -545,6 +732,93 @@ fn every_shipped_plan_is_complete_balanced_and_distinct() {
             Place::None => 4,
         };
         assert_eq!(days, (1..=most).collect(), "{place:?}");
+    }
+}
+
+/// The first exercise of this id in the plan.
+fn entry<'a>(plan: &'a mut Value, id: &str) -> &'a mut Value {
+    plan["routines"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .flat_map(|r| r["exercises"].as_array_mut().unwrap())
+        .find(|e| e["id"] == id)
+        .unwrap_or_else(|| panic!("no {id}"))
+}
+
+/// Moves the first routine's exercise behind the rest of its workout.
+fn last(plan: &mut Value, id: &str) {
+    let list = plan["routines"][0]["exercises"].as_array_mut().unwrap();
+    let from = list.iter().position(|e| e["id"] == id).unwrap();
+    let moved = list.remove(from);
+    let to = list.iter().position(|e| e["part"] == "stretch").unwrap();
+    list.insert(to, moved);
+}
+
+#[test]
+fn a_broken_plan_is_caught() {
+    const STEADY: &str = "none-3-02-steady-start";
+    const GYM: &str = "gym-2-01-start";
+    const FULL: &str = "gym-2-02-full-body";
+    type Break = fn(&mut Value);
+    let broken: &[(&str, Break, &str)] = &[
+        (
+            STEADY,
+            |p| entry(p, "bird-dog")["id"] = json!("burpee"),
+            "burpee is not approved",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["id"] = json!("barbell-deadlift"),
+            "barbell-deadlift is not approved",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["rest"] = json!(0),
+            "rest outside",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["reps"] = json!([40, 40]),
+            "reps outside",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][0]["reps"] = json!([12, 12]),
+            "practice with more reps",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["type"] = json!("failure"),
+            "failure",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["swaps"] = json!(["dumbbell-curl"]),
+            "dumbbell-curl trains something else",
+        ),
+        (
+            GYM,
+            |p| entry(p, "seated-leg-curl")["swaps"] = json!(["front-plank-on-elbows"]),
+            "not counted the same way",
+        ),
+        (FULL, |p| last(p, "barbell-squat"), "too late"),
+        (
+            STEADY,
+            |p| entry(p, "single-leg-balance")["notes"] = json!("Each leg."),
+            "nothing to hold",
+        ),
+        (STEADY, |p| p["about"] = json!("Gentle."), "doctor"),
+    ];
+    let mut s = shipped_store();
+    for (file, spoil, said) in broken {
+        let json = std::fs::read_to_string(format!("{ASSETS}/plans/{file}.json")).unwrap();
+        let mut value: Value = serde_json::from_str(&json).unwrap();
+        spoil(&mut value);
+        let about = value["about"].as_str().unwrap().to_string();
+        let plan = s.read_plan(&value.to_string()).unwrap();
+        let found = faults(&s, file, &plan, &about);
+        assert!(found.iter().any(|f| f.contains(said)), "{said}: {found:?}");
     }
 }
 
@@ -783,4 +1057,26 @@ fn exercises_noted_unseen_from_a_plan_go_again_unless_something_uses_them() {
     s.delete_routine(routine).unwrap();
     s.forget_unseen(std::slice::from_ref(&id)).unwrap();
     assert!(s.exercise(&id).is_ok());
+}
+
+#[test]
+fn only_strength_work_counts_for_a_muscle() {
+    let s = shipped_store();
+    for (id, counts) in [
+        ("barbell-squat", true),
+        ("front-plank-on-elbows", true),
+        ("dumbbell-farmer-carry", true),
+        ("sled-push-pull", true),
+        ("treadmill-walk", false),
+        ("elliptical", false),
+        ("shadow-boxing", false),
+        ("marching-on-the-spot", false),
+        ("jump-rope", false),
+        ("single-leg-balance", false),
+        ("cat-camel", false),
+        ("standing-quad-stretch", false),
+    ] {
+        let kind = s.exercise(id).unwrap().kind;
+        assert_eq!(is_strength(id, kind), counts, "{id}");
+    }
 }

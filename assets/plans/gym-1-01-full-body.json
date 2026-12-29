@@ -78,6 +78,7 @@
     },
     {
      "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-bench-press",
       "machine-chest-press"
@@ -86,8 +87,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },

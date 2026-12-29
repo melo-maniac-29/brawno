@@ -536,6 +536,7 @@
     },
     {
      "id": "barbell-squat",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-goblet-squat",
       "smith-machine-squat"
@@ -544,8 +545,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -602,24 +603,8 @@
      ]
     },
     {
-     "id": "cable-kickback",
-     "notes": "Each leg.",
-     "swaps": [
-      "quadruped-bent-knee-hip-extension"
-     ],
-     "sets": [
-      {
-       "count": 2,
-       "reps": [
-        12,
-        15
-       ],
-       "rest": 45
-      }
-     ]
-    },
-    {
      "id": "barbell-incline-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-incline-bench-press"
      ],

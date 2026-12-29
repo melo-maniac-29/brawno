@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "No equipment, 3 days",
- "about": "Three different full body days. In the first weeks do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower slowly for 3 seconds and pause at the bottom. Stop each set when you could still do 2 or 3 good reps. Missed a day? Just do the next one.",
+ "about": "Three different full body days. In the first weeks do 2 sets. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower slowly for 3 seconds and pause at the bottom. Stop each set when you could still do 2 or 3 good reps. Have a backpack? Fill it with books, bend forward with a flat back and pull it to your stomach, 3 sets of 10 to 15. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "none",
  "days": 3,
@@ -287,6 +287,7 @@
     },
     {
      "id": "pike-push-up",
+     "notes": "Hips high, head towards the floor. Too hard? Use the swap.",
      "swaps": [
       "bodyweight-knee-push-ups"
      ],
@@ -304,6 +305,9 @@
     {
      "id": "single-legged-romanian-deadlifts",
      "notes": "Each leg. Touch a wall for balance.",
+     "swaps": [
+      "bodyweight-deadlift"
+     ],
      "sets": [
       {
        "count": 3,
@@ -476,14 +480,6 @@
      "notes": "Reps are for each leg.",
      "sets": [
       {
-       "type": "warm-up",
-       "reps": [
-        8,
-        8
-       ],
-       "rest": 60
-      },
-      {
        "count": 2,
        "reps": [
         8,
@@ -556,6 +552,7 @@
     },
     {
      "id": "heel-and-toe-walks",
+     "notes": "Hold something if you wobble.",
      "sets": [
       {
        "count": 3,
@@ -569,6 +566,7 @@
     },
     {
      "id": "bicycle-crunches",
+     "notes": "Each side.",
      "sets": [
       {
        "count": 3,

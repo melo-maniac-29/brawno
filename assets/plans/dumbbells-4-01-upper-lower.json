@@ -71,8 +71,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -310,6 +310,7 @@
     },
     {
      "id": "squat-to-calf-raise",
+     "notes": "Hold your dumbbells.",
      "sets": [
       {
        "count": 3,

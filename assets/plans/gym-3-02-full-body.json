@@ -67,6 +67,7 @@
     },
     {
      "id": "barbell-squat",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-goblet-squat",
       "smith-machine-squat"
@@ -75,8 +76,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -302,8 +303,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -334,8 +335,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -511,6 +512,7 @@
     },
     {
      "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-bench-press",
       "machine-chest-press"
@@ -519,8 +521,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -552,8 +554,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },

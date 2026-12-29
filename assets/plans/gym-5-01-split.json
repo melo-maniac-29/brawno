@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "Five day split",
- "about": "For people who already lift and like short days: upper body, legs, then push, pull and legs. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "about": "For people who already lift: upper body, legs, then push, pull and legs, one focus each day. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 5,
@@ -77,6 +77,7 @@
     },
     {
      "id": "barbell-incline-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-incline-bench-press"
      ],
@@ -84,8 +85,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -315,8 +316,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -523,6 +524,7 @@
     },
     {
      "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-bench-press",
       "machine-chest-press"
@@ -531,8 +533,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        5,
+        5
        ],
        "rest": 60
       },
@@ -625,6 +627,17 @@
      ]
     },
     {
+     "id": "shoulder-across-the-chest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
      "id": "open-book-rotation",
      "part": "stretch",
      "notes": "Each side. Slow.",
@@ -696,8 +709,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -714,8 +727,8 @@
     {
      "id": "lat-pulldown",
      "swaps": [
-      "machine-seated-cable-row",
-      "dumbbell-row-unilateral"
+      "dumbbell-row-unilateral",
+      "machine-seated-cable-row"
      ],
      "sets": [
       {
@@ -790,9 +803,9 @@
      ]
     },
     {
-     "id": "standing-wall-shoulder-opening-stretch",
+     "id": "shoulder-across-the-chest-stretch",
      "part": "stretch",
-     "notes": "At a wall. Each side.",
+     "notes": "Each side.",
      "sets": [
       {
        "seconds": 30,
@@ -862,6 +875,7 @@
     },
     {
      "id": "barbell-squat",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-goblet-squat",
       "smith-machine-squat"
@@ -870,8 +884,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        5,
+        5
        ],
        "rest": 60
       },

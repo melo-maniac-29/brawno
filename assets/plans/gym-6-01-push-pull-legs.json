@@ -1,7 +1,7 @@
 {
  "format": 1,
  "title": "Push, pull, legs, 6 days",
- "about": "For lifters with about a year or more behind them. Six short days, each muscle twice a week. Sleep and eat well. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
+ "about": "For people who already lift, with about a year behind them. One focus each day, each muscle twice a week. Sleep and eat well. Stop each set when you could still do 2 or 3 good reps. When every set reaches the top number, add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 6,
@@ -54,6 +54,7 @@
     },
     {
      "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-bench-press",
       "machine-chest-press"
@@ -62,8 +63,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        5,
+        5
        ],
        "rest": 60
       },
@@ -143,6 +144,17 @@
      ]
     },
     {
+     "id": "shoulder-across-the-chest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
      "id": "open-book-rotation",
      "part": "stretch",
      "notes": "Each side. Slow.",
@@ -214,8 +226,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -302,9 +314,9 @@
      ]
     },
     {
-     "id": "standing-wall-shoulder-opening-stretch",
+     "id": "shoulder-across-the-chest-stretch",
      "part": "stretch",
-     "notes": "At a wall. Each side.",
+     "notes": "Each side.",
      "sets": [
       {
        "seconds": 30,
@@ -374,6 +386,7 @@
     },
     {
      "id": "barbell-squat",
+     "notes": "Set the safety bars, or ask someone to watch.",
      "swaps": [
       "dumbbell-goblet-squat",
       "smith-machine-squat"
@@ -382,8 +395,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        5,
+        5
        ],
        "rest": 60
       },
@@ -625,6 +638,17 @@
      ]
     },
     {
+     "id": "shoulder-across-the-chest-stretch",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
      "id": "open-book-rotation",
      "part": "stretch",
      "notes": "Each side. Slow.",
@@ -696,8 +720,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
@@ -780,9 +804,9 @@
      ]
     },
     {
-     "id": "standing-wall-shoulder-opening-stretch",
+     "id": "shoulder-across-the-chest-stretch",
      "part": "stretch",
-     "notes": "At a wall. Each side.",
+     "notes": "Each side.",
      "sets": [
       {
        "seconds": 30,
@@ -860,8 +884,8 @@
       {
        "type": "warm-up",
        "reps": [
-        8,
-        8
+        6,
+        6
        ],
        "rest": 60
       },
