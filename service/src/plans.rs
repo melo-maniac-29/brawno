@@ -104,7 +104,7 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
     let caller = Some(caller);
     let existing = find(call, id).await?;
     let hash = web::sha256(id.as_bytes()).await?;
-    if call.seen(&write).await? {
+    if write.done {
         return current(call, id, &owner).await;
     }
 
@@ -180,7 +180,7 @@ pub async fn publish(call: &mut Call, id: &str) -> Answer {
 pub async fn take_down(call: &mut Call, id: &str) -> Answer {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
-    if call.seen(&write).await? {
+    if write.done {
         return reply::done();
     }
     let owner = caller.id.clone();
@@ -307,7 +307,7 @@ pub async fn count_use(call: &mut Call, id: &str) -> Answer {
     let body = call.body(1024).await?;
     let write = call.write(&caller, &body).await?;
     let asked: Use = web::parse(&body)?;
-    if call.seen(&write).await? {
+    if write.done {
         return reply::done();
     }
     let me = caller.id.clone();
@@ -330,7 +330,7 @@ pub async fn report(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let body = call.body(8 * 1024).await?;
     let write = call.write(&caller, &body).await?;
-    if call.seen(&write).await? {
+    if write.done {
         return reply::done();
     }
     let mut report: Report = web::parse(&body)?;

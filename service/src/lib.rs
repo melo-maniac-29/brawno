@@ -34,12 +34,9 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
 /// The daily job (`triggers` in wrangler.jsonc).
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
-    let done = match env.d1("DB") {
+    match env.d1("DB") {
         Ok(db) => session::clean(&db, web_sys::js_sys::Date::now() as i64).await,
-        Err(e) => Err(e.into()),
-    };
-    if let Err(fail) = done {
-        fail.log("daily job");
+        Err(e) => Fail::from(e).log("daily job"),
     }
 }
 

@@ -112,7 +112,7 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
     may(Some(&me), Action::EditProfile, itself(&caller.id))?;
     let body = call.body(8 * 1024).await?;
     let write = call.write(&caller, &body).await?;
-    if !call.seen(&write).await? {
+    if !write.done {
         let edit = check::profile(web::parse::<ProfileEdit>(&body)?)?;
         let links = serde_json::to_string(&edit.links).map_err(Fail::internal)?;
         let query = "UPDATE accounts SET handle = ?2, name = ?3, line = ?4, town = ?5, links = ?6,
@@ -154,11 +154,14 @@ pub async fn delete_me(call: &mut Call) -> Answer {
                WHERE s.account_id = ?1 AND a.adult_month > ?2
                ON CONFLICT (key) DO UPDATE SET reason = excluded.reason, until = excluded.until,
                adult_month = excluded.adult_month WHERE barred.until IS NOT NULL";
-    // Nor new writes for the day.
-    let spent = "INSERT INTO spent_writes (key, day, writes)
-                 SELECT s.key, a.write_day, a.writes_today FROM sign_ins s JOIN accounts a ON a.id = s.account_id
-                 WHERE s.account_id = ?1 AND a.write_day = ?2
-                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, writes = excluded.writes";
+    // Nor a new day of writes and sign-ins.
+    let spent = "INSERT INTO spent_writes (key, day, writes, sign_ins)
+                 SELECT s.key, ?2, CASE WHEN a.write_day = ?2 THEN a.writes_today ELSE 0 END,
+                   CASE WHEN a.signin_day = ?2 THEN a.signins_today ELSE 0 END
+                 FROM sign_ins s JOIN accounts a ON a.id = s.account_id
+                 WHERE s.account_id = ?1 AND ?2 IN (a.write_day, a.signin_day)
+                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, writes = excluded.writes,
+                 sign_ins = excluded.sign_ins";
     let delete = "DELETE FROM accounts WHERE id = ?1";
     let batch = vec![
         sql!(&call.db, bar, caller.id, call.month())?,
@@ -204,7 +207,7 @@ pub async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &
 async fn about_another(call: &mut Call) -> Answer<(Option<Caller>, Option<Write>)> {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
-    let new = !call.seen(&write).await?;
+    let new = !write.done;
     Ok((Some(caller), new.then_some(write)))
 }
 

@@ -9,6 +9,7 @@ pub type Answer<T = Response> = Result<T, Fail>;
 pub struct Fail {
     pub code: Code,
     message: String,
+    retry_at: Option<i64>,
     /// For the log only. Never holds anything a caller sent.
     cause: String,
 }
@@ -33,11 +34,13 @@ impl Fail {
             Code::WriteIdReused => "This Write-Id was used for something else",
             Code::TooMany => "You have reached the most there can be",
             Code::RateLimited => "Too fast. Try again in a minute",
+            Code::DailyLimit => "That is all for today",
             Code::Internal => "Something went wrong",
         };
         Fail {
             code,
             message: message.to_string(),
+            retry_at: None,
             cause: String::new(),
         }
     }
@@ -46,6 +49,14 @@ impl Fail {
         Fail {
             message: message.into(),
             ..Fail::new(code)
+        }
+    }
+
+    /// Today's allowance is used up; `retry_at` is when it starts again.
+    pub fn daily_limit(retry_at: i64) -> Self {
+        Fail {
+            retry_at: Some(retry_at),
+            ..Fail::new(Code::DailyLimit)
         }
     }
 
@@ -70,7 +81,7 @@ impl Fail {
             Code::BirthDateNeeded | Code::HandleTaken | Code::NameNeeded => 409,
             Code::WriteIdReused | Code::TooMany => 409,
             Code::TooLarge => 413,
-            Code::RateLimited => 429,
+            Code::RateLimited | Code::DailyLimit => 429,
             Code::Internal => 500,
         }
     }
@@ -90,6 +101,7 @@ impl Fail {
             error: Problem {
                 code: self.code,
                 message: self.message,
+                retry_at: self.retry_at,
             },
         };
         Ok(Response::from_json(&body)?.with_status(status))

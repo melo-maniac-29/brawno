@@ -60,7 +60,8 @@ const UNDER_13_BARRED_MS: i64 = 30 * 86_400_000;
 
 /// Costs no database write: the service knows its own nonces by their mac.
 pub async fn nonce(call: &mut Call) -> Answer {
-    call.limit("LIMIT_SIGN_IN", &call.address()).await?;
+    // Higher than for signing in: many phones may share an address.
+    call.limit("LIMIT_NONCE", &call.address()).await?;
     let random = web::hex(&web::random::<16>()?);
     let signed = format!("{}.{random}", call.now / 1000 + NONCE_LASTS_S);
     let mac = web::keyed_hash(&call.env, "nonce", &signed).await?;
@@ -93,26 +94,35 @@ pub async fn sign_in(call: &mut Call) -> Answer {
 
     let find = "SELECT account_id FROM sign_ins WHERE provider = ?1 AND subject = ?2";
     let find = || sql!(&call.db, find, PROVIDER, token.subject);
+    let key = web::keyed_hash(
+        &call.env,
+        "sign-in",
+        &format!("{PROVIDER}:{}", token.subject),
+    )
+    .await?;
     let account = match store::one::<SignedUp>(find()?).await? {
         Some(row) => row.account_id,
         None => {
-            create(call, &token.subject, asked.born).await?;
+            create(call, &token.subject, &key, asked.born).await?;
             let row = store::one::<SignedUp>(find()?).await?;
             row.ok_or_else(|| Fail::internal("a new account is not there"))?
                 .account_id
         }
     };
 
-    call.count_write(&account).await?;
+    call.count_sign_in(&account).await?;
     let session = web::hex(&web::random::<32>()?);
     let expires_at = call.now + LASTS_MS;
     let hash = web::sha256(session.as_bytes()).await?;
     let used = "INSERT INTO used_nonces (hash, expires_at) VALUES (?1, ?2)";
     let insert = "INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?1, ?2, ?3)";
+    // Under the secret of today, so that a bar written later is found.
+    let rekey = "UPDATE sign_ins SET key = ?3 WHERE provider = ?1 AND subject = ?2 AND key <> ?3";
     let batch = vec![
         // Fails for a nonce already used, and with it the session.
         sql!(&call.db, used, nonce, expires * 1000)?,
         sql!(&call.db, insert, hash, account, expires_at)?,
+        sql!(&call.db, rekey, PROVIDER, token.subject, key)?,
     ];
     call.db.batch(batch).await.map_err(|e| {
         let fail = Fail::from(e);
@@ -130,8 +140,7 @@ pub async fn sign_in(call: &mut Call) -> Answer {
 }
 
 /// A new account, unless this sign-in is barred or too young.
-async fn create(call: &Call, subject: &str, born: Option<Born>) -> Answer<()> {
-    let key = web::keyed_hash(&call.env, "sign-in", &format!("{PROVIDER}:{subject}")).await?;
+async fn create(call: &Call, subject: &str, key: &str, born: Option<Born>) -> Answer<()> {
     #[derive(Deserialize)]
     struct Bar {
         reason: String,
@@ -164,10 +173,10 @@ async fn create(call: &Call, subject: &str, born: Option<Born>) -> Answer<()> {
         }
     };
     let id = web::hex(&web::random::<16>()?);
-    let account =
-        "INSERT INTO accounts (id, adult_month, created_at, updated_at, write_day, writes_today)
-                   VALUES (?1, ?2, ?3, ?3, ?4,
-                     coalesce((SELECT writes FROM spent_writes WHERE key = ?5 AND day = ?4), 0))";
+    let account = "INSERT INTO accounts
+                   (id, adult_month, created_at, updated_at, write_day, writes_today, signin_day, signins_today)
+                   SELECT ?1, ?2, ?3, ?3, ?4, coalesce(s.writes, 0), ?4, coalesce(s.sign_ins, 0)
+                   FROM (SELECT 1) LEFT JOIN spent_writes s ON s.key = ?5 AND s.day = ?4";
     let sign_in =
         "INSERT INTO sign_ins (provider, subject, account_id, key) VALUES (?1, ?2, ?3, ?4)";
     let batch = vec![
@@ -196,17 +205,29 @@ async fn create(call: &Call, subject: &str, born: Option<Born>) -> Answer<()> {
     }
 }
 
-/// Removes what has run out. Run daily.
-pub async fn clean(db: &D1Database, now: i64) -> Answer<()> {
-    let batch = vec![
-        sql!(db, include_str!("queries/expired_sessions.sql"), now)?,
-        sql!(db, include_str!("queries/expired_writes.sql"), now)?,
-        sql!(db, include_str!("queries/expired_bars.sql"), now)?,
-        sql!(db, include_str!("queries/expired_nonces.sql"), now)?,
-        sql!(db, include_str!("queries/expired_handles.sql"), now)?,
-        sql!(db, include_str!("queries/expired_spent_writes.sql"), now)?,
-    ];
-    db.batch(batch).await?;
+/// Removes what has run out. Run daily. Each removal is apart, so that one failing leaves the others.
+pub async fn clean(db: &D1Database, now: i64) {
+    macro_rules! queries {
+        ($($name:literal),*) => {
+            [$(($name, include_str!(concat!("queries/", $name, ".sql")))),*]
+        };
+    }
+    for (name, query) in queries![
+        "expired_sessions",
+        "expired_writes",
+        "expired_bars",
+        "expired_nonces",
+        "expired_handles",
+        "expired_spent_writes"
+    ] {
+        if let Err(fail) = run(db, query, now).await {
+            fail.log(&format!("daily job: {name}"));
+        }
+    }
+}
+
+async fn run(db: &D1Database, query: &str, now: i64) -> Answer<()> {
+    sql!(db, query, now)?.run().await?;
     Ok(())
 }
 

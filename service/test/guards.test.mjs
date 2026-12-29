@@ -2,7 +2,7 @@
 // fails when the check it names is taken out.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KEYS_URL, everyPage, hex, makeKey, planFile, publish, start } from './harness.mjs'
+import { KEYS_URL, everyPage, hex, makeKey, planFile, publish, sha256, start } from './harness.mjs'
 
 const server = await start()
 const { call, ok, account, db } = server
@@ -66,6 +66,15 @@ test('a hidden or rejected plan is in no list of the profile', async () => {
     await db.prepare('UPDATE plans SET status = ? WHERE id = ?').bind(status, id).run()
     assert.deepEqual(await listed(), [], status)
   }
+})
+
+test('an id used while publishing is not taken over', async () => {
+  const me = await account({ name: 'Me' })
+  const id = hex()
+  await meanwhile(`INSERT INTO used_plan_ids (hash) VALUES ('${sha256(id)}')`, async () => {
+    assert.equal((await call('PUT', `/v1/plans/${id}`, { token: me.token, body: planFile() })).code, 'not_found')
+  })
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM plans WHERE id = ?').bind(id).first('n'), 0)
 })
 
 const keyFetches = (server) => server.fetched.filter((url) => url === KEYS_URL).length

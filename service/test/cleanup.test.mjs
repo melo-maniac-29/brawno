@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { hex, start } from './harness.mjs'
 
 const server = await start()
-const { ok, account, db, daily } = server
+const { ok, account, db, daily, logs } = server
 
 test('old sessions, writes, bars and nonces go; current ones stay', async () => {
   const [old, current] = [await account({ name: 'Old' }), await account({ name: 'Current' })]
@@ -29,4 +29,19 @@ test('old sessions, writes, bars and nonces go; current ones stay', async () => 
   assert.deepEqual(bars.map((b) => b.reason), ['removed', 'under_13'])
   assert.equal(await nonces(), 2)
   await ok('GET', '/v1/me', { token: current.token })
+})
+
+test('one removal failing does not stop the others, and is logged without personal data', async () => {
+  const person = await account({ name: 'Quokka' })
+  const past = Date.now() - 31 * 86400_000
+  await db.prepare('UPDATE sessions SET expires_at = ? WHERE account_id = ?').bind(past, person.id).run()
+  await db.prepare('UPDATE writes SET at = ? WHERE account_id = ?').bind(past, person.id).run()
+  await db.prepare('CREATE TRIGGER broken BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, \'broken "Quokka"\'); END').run()
+  logs.length = 0
+  await daily()
+  await db.prepare('DROP TRIGGER broken').run()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM writes WHERE account_id = ?').bind(person.id).first('n'), 0)
+  const said = logs.join('\n')
+  assert.match(said, /daily job: expired_sessions/)
+  assert.ok(!said.includes('Quokka') && !said.includes(person.id), said)
 })

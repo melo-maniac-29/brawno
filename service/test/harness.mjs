@@ -78,6 +78,7 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
       LIMIT_ADDRESS: { namespace_id: '1001', simple: { limit: limits.address ?? 100_000, period: 60 } },
       LIMIT_SIGN_IN: { namespace_id: '1002', simple: { limit: limits.signIn ?? 100_000, period: 60 } },
       LIMIT_ACCOUNT: { namespace_id: '1003', simple: { limit: limits.account ?? 100_000, period: 60 } },
+      LIMIT_NONCE: { namespace_id: '1005', simple: { limit: limits.nonce ?? 100_000, period: 60 } },
       LIMIT_SEARCH: { namespace_id: '1004', simple: { limit: limits.search ?? 100_000, period: 60 } },
     },
     // Everything the Worker prints, for the test that nothing personal is in it.

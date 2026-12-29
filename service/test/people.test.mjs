@@ -61,11 +61,15 @@ test('handles that could pass for the app or its staff are refused', async () =>
   for (const handle of [`badminton_${hex(3)}`, `unofficial_${hex(3)}`, `brawny_${hex(3)}`]) assert.equal((await edit(person, { name: 'A', handle })).status, 200, handle)
 })
 
+/** As if the account had taken its handle 8 days ago. */
+const settle = (person) => db.prepare('UPDATE accounts SET handle_since = handle_since - ? WHERE id = ?').bind(8 * 86400_000, person.id).run()
+
 test('a freed handle is held 90 days, for the one who had it', async () => {
   const [owner, other] = [await account(), await account()]
   const handle = `h${hex(6)}`
   const take = (person, name = 'A') => edit(person, { name, handle })
   await take(owner)
+  await settle(owner)
   await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'A', handle: `h${hex(6)}` } })
   assert.equal((await take(other)).code, 'handle_taken')
   const held = await db.prepare('SELECT until FROM held_handles WHERE handle = ?').bind(handle).first('until')
@@ -78,9 +82,48 @@ test('a freed handle is held 90 days, for the one who had it', async () => {
   assert.equal(await db.prepare('SELECT count(*) AS n FROM held_handles WHERE handle = ?').bind(handle).first('n'), 0)
   assert.equal((await take(other)).status, 200)
   // Deleting the account holds it too, without saying whose it was.
+  await settle(other)
   await ok('DELETE', '/v1/me', { token: other.token })
-  assert.equal((await take(owner)).code, 'handle_taken')
+  assert.equal((await take(await account())).code, 'handle_taken')
   assert.equal(await db.prepare('SELECT account_id FROM held_handles WHERE handle = ?').bind(handle).first('account_id'), null)
+})
+
+test('a handle is held only when it was used for 7 days, so nobody can lock many', async () => {
+  const [owner, other] = [await account(), await account()]
+  const [short, kept, gone] = [`h${hex(6)}`, `h${hex(6)}`, `h${hex(6)}`]
+  const take = (person, handle) => edit(person, { name: 'A', handle })
+  await take(owner, short)
+  // Saving the profile again does not start the 7 days over, nor does it shorten them.
+  await db.prepare('UPDATE accounts SET handle_since = ? WHERE id = ?').bind(Date.now() - 6 * 86400_000, owner.id).run()
+  await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'B', handle: short } })
+  await take(owner, kept)
+  assert.equal((await take(other, short)).status, 200, 'free at once')
+  await settle(owner)
+  await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'A' } })
+  assert.equal((await take(other, kept)).code, 'handle_taken')
+  // Taken back and given up again at once, it stays held: it was used long enough before.
+  assert.equal((await take(owner, kept)).status, 200)
+  await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'A' } })
+  assert.equal((await take(other, kept)).code, 'handle_taken')
+  // The same when the account goes.
+  const leaver = await account()
+  await take(leaver, gone)
+  await ok('DELETE', '/v1/me', { token: leaver.token })
+  assert.equal((await take(other, gone)).status, 200)
+})
+
+test('a handle can be changed 3 times a month', async () => {
+  const person = await account()
+  const take = async (handle) => (await edit(person, { name: 'A', handle })).code ?? 'ok'
+  const mine = `h${hex(6)}`
+  assert.deepEqual([await take(`h${hex(6)}`), await take(`h${hex(6)}`), await take(mine), await take(`h${hex(6)}`)], ['ok', 'ok', 'ok', 'too_many'])
+  // Everything else can still be changed, and the handle given up.
+  assert.equal(await take(mine), 'ok')
+  assert.equal((await edit(person, { name: 'Other', handle: mine })).status, 200)
+  assert.equal((await edit(person, { name: 'A' })).status, 200)
+  assert.equal(await take(`h${hex(6)}`), 'too_many')
+  await db.prepare('UPDATE accounts SET handle_month = handle_month - 1 WHERE id = ?').bind(person.id).run()
+  assert.equal(await take(`h${hex(6)}`), 'ok')
 })
 
 test('a handle belongs to one account', async () => {
@@ -263,6 +306,7 @@ test('deleting an account leaves nothing of it behind', async () => {
   await ok('POST', '/v1/reports', { token: stays.token, body: { about: 'plan', id: mine, reason: 'spam' } })
   await ok('POST', '/v1/reports', { token: stays.token, body: { about: 'profile', id: gone.id, reason: 'abuse', note: 'note' } })
 
+  await settle(gone)
   await ok('DELETE', '/v1/me', { token: gone.token })
 
   assert.equal((await call('GET', '/v1/me', { token: gone.token })).code, 'signed_out')

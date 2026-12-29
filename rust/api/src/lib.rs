@@ -194,6 +194,9 @@ pub enum Code {
     TooMany,
     /// Too fast. Try again in a minute.
     RateLimited,
+    /// Today's allowance of writes or sign-ins is used up. [`Problem::retry_at`] says when the next
+    /// one starts.
+    DailyLimit,
     Internal,
 }
 
@@ -207,4 +210,7 @@ pub struct Problem {
     pub code: Code,
     /// For people; may change.
     pub message: String,
+    /// Milliseconds since 1970, with [`Code::DailyLimit`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at: Option<i64>,
 }

@@ -15,7 +15,14 @@ CREATE TABLE accounts (
   -- How often this account wrote on write_day (days since 1970).
   write_day INTEGER NOT NULL DEFAULT 0,
   writes_today INTEGER NOT NULL DEFAULT 0,
+  -- The same for signing in, which has an allowance of its own.
+  signin_day INTEGER NOT NULL DEFAULT 0,
+  signins_today INTEGER NOT NULL DEFAULT 0,
   handle TEXT UNIQUE,
+  -- When the handle was taken, and how often one was taken in handle_month (year * 100 + month).
+  handle_since INTEGER NOT NULL DEFAULT 0,
+  handle_month INTEGER NOT NULL DEFAULT 0,
+  handle_changes INTEGER NOT NULL DEFAULT 0,
   name TEXT NOT NULL DEFAULT '',
   line TEXT NOT NULL DEFAULT '',
   town TEXT NOT NULL DEFAULT '',
@@ -48,12 +55,13 @@ CREATE TABLE barred (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX barred_until ON barred (until) WHERE until IS NOT NULL;
 
--- What a deleted account had written that day, under the same keyed hash as `barred`, so that
--- starting again gives no new writes. Gone the day after. Days since 1970.
+-- What a deleted account had used of that day's writes and sign-ins, under the same keyed hash as
+-- `barred`, so that starting again gives no new ones. Gone the day after. Days since 1970.
 CREATE TABLE spent_writes (
   key TEXT PRIMARY KEY,
   day INTEGER NOT NULL,
-  writes INTEGER NOT NULL
+  writes INTEGER NOT NULL,
+  sign_ins INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX spent_writes_day ON spent_writes (day);
 
@@ -134,7 +142,8 @@ CREATE TRIGGER blocks_uncount AFTER DELETE ON blocks BEGIN
   UPDATE accounts SET blocking = blocking - 1 WHERE id = old.account_id;
 END;
 
--- A handle that was given up is nobody else's for 90 days.
+-- A handle that was used for 7 days is nobody else's for 90 days after it is given up. One used for
+-- less is free at once, so that changing it again and again locks none.
 CREATE TABLE held_handles (
   handle TEXT PRIMARY KEY,
   -- Who may take it back. Null when that account is gone.
@@ -149,16 +158,34 @@ WHEN EXISTS (SELECT 1 FROM held_handles WHERE handle = new.handle AND account_id
 BEGIN
   SELECT RAISE(ABORT, 'UNIQUE constraint failed: accounts.handle');
 END;
+-- A handle can be taken 3 times a month.
+CREATE TRIGGER handle_often BEFORE UPDATE OF handle ON accounts
+WHEN new.handle IS NOT NULL AND new.handle IS NOT old.handle AND old.handle_changes >= 3
+  AND old.handle_month = CAST(strftime('%Y%m', 'now') AS INTEGER)
+BEGIN
+  SELECT RAISE(ABORT, 'limit reached');
+END;
 CREATE TRIGGER handle_freed AFTER UPDATE OF handle ON accounts WHEN old.handle IS NOT new.handle BEGIN
+  UPDATE accounts SET
+    -- One taken back was used long enough before.
+    handle_since = (unixepoch() - CASE WHEN EXISTS (SELECT 1 FROM held_handles
+      WHERE handle = new.handle AND account_id = new.id AND until > unixepoch() * 1000)
+      THEN 7 * 86400 ELSE 0 END) * 1000,
+    handle_changes = CASE WHEN new.handle IS NULL THEN handle_changes
+      WHEN handle_month = CAST(strftime('%Y%m', 'now') AS INTEGER) THEN handle_changes + 1 ELSE 1 END,
+    handle_month = CASE WHEN new.handle IS NULL THEN handle_month ELSE CAST(strftime('%Y%m', 'now') AS INTEGER) END
+  WHERE id = new.id;
   DELETE FROM held_handles WHERE handle = new.handle;
   INSERT OR REPLACE INTO held_handles (handle, account_id, until)
-  SELECT old.handle, old.id, (unixepoch() + 90 * 86400) * 1000 WHERE old.handle IS NOT NULL;
+  SELECT old.handle, old.id, (unixepoch() + 90 * 86400) * 1000
+  WHERE old.handle IS NOT NULL AND old.handle_since <= (unixepoch() - 7 * 86400) * 1000;
 END;
 CREATE TRIGGER account_gone AFTER DELETE ON accounts BEGIN
   DELETE FROM blocks WHERE other_id = old.id;
   UPDATE held_handles SET account_id = NULL WHERE account_id = old.id;
   INSERT OR REPLACE INTO held_handles (handle, account_id, until)
-  SELECT old.handle, NULL, (unixepoch() + 90 * 86400) * 1000 WHERE old.handle IS NOT NULL;
+  SELECT old.handle, NULL, (unixepoch() + 90 * 86400) * 1000
+  WHERE old.handle IS NOT NULL AND old.handle_since <= (unixepoch() - 7 * 86400) * 1000;
 END;
 
 CREATE TABLE plans (

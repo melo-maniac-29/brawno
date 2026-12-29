@@ -10,14 +10,15 @@ const sameMinute = async () => {
 }
 
 test('an address is limited, sign-in more tightly', async () => {
-  const { call } = await start({ limits: { address: 8, signIn: 2 } })
+  const { call } = await start({ limits: { address: 8, signIn: 2, nonce: 3 } })
   await sameMinute()
   const from = (ip) => ({ headers: { 'CF-Connecting-IP': ip } })
-  const codes = []
-  for (let i = 0; i < 3; i++) codes.push((await call('POST', '/v1/nonces', from('192.0.2.1'))).status)
-  assert.deepEqual(codes, [200, 200, 429])
-  assert.equal((await call('POST', '/v1/sessions', { ...from('192.0.2.1'), body: { id_token: 'a.b.c' } })).code, 'rate_limited')
-  assert.equal((await call('POST', '/v1/nonces', from('192.0.2.2'))).status, 200)
+  const nonce = async (ip) => (await call('POST', '/v1/nonces', from(ip))).status
+  const signIn = async (ip) => (await call('POST', '/v1/sessions', { ...from(ip), body: { id_token: 'a.b.c' } })).code
+  assert.deepEqual([await nonce('192.0.2.1'), await nonce('192.0.2.1'), await nonce('192.0.2.1'), await nonce('192.0.2.1')], [200, 200, 200, 429])
+  // Asking for nonces leaves sign-ins to be had, and these run out on their own.
+  assert.deepEqual([await signIn('192.0.2.1'), await signIn('192.0.2.1'), await signIn('192.0.2.1')], ['bad_token', 'bad_token', 'rate_limited'])
+  assert.equal(await nonce('192.0.2.2'), 200)
   let last
   for (let i = 0; i < 9; i++) last = await call('GET', '/v1/plans', from('192.0.2.3'))
   assert.deepEqual([last.status, last.code], [429, 'rate_limited'])
@@ -44,7 +45,7 @@ test('the writes of an account are limited, wherever they come from', async () =
 })
 
 test('an IPv6 network of 64 bits shares one limit', async () => {
-  const { call } = await start({ limits: { signIn: 2 } })
+  const { call } = await start({ limits: { nonce: 2 } })
   await sameMinute()
   const ask = async (ip) => (await call('POST', '/v1/nonces', { headers: { 'CF-Connecting-IP': ip } })).status
   assert.deepEqual([await ask('2001:db8:1:2::1'), await ask('2001:db8:1:2:ffff:ffff:ffff:ffff'), await ask('2001:0DB8:0001:0002::7')], [200, 200, 429])
@@ -52,21 +53,55 @@ test('an IPv6 network of 64 bits shares one limit', async () => {
   assert.deepEqual([await ask('::ffff:192.0.2.1'), await ask('::ffff:192.0.2.1'), await ask('::ffff:192.0.2.2')], [200, 200, 200])
 })
 
-test('an account writes so often a day, signing in included', async () => {
+const born = { year: 1990, month: 5 }
+const DAY = 86400_000
+const dayNow = () => Math.floor(Date.now() / DAY)
+
+test('an account writes 200 times a day, and can still sign in, sign out and leave', async () => {
   const { call, account, signIn, db } = await start()
   const person = await account()
-  const today = Math.floor(Date.now() / 86400_000)
   const set = (day, n) => db.prepare('UPDATE accounts SET write_day = ?, writes_today = ? WHERE id = ?').bind(day, n, person.id).run()
-  const write = async () => (await call('PUT', '/v1/me/profile', { token: person.token, body: { name: 'A' } })).status
-  await set(today, 199)
-  assert.deepEqual([await write(), await write()], [200, 429])
-  assert.equal((await signIn(person.sub)).status, 429)
-  // Reading, signing out and leaving stay possible.
+  const writeId = hex()
+  const write = (id) => call('PUT', '/v1/me/profile', { token: person.token, writeId: id, body: { name: 'A' } })
+  const count = () => db.prepare('SELECT writes_today AS n FROM accounts WHERE id = ?').bind(person.id).first('n')
+  await set(dayNow(), 199)
+  assert.equal((await write(writeId)).status, 200)
+  const refused = await write()
+  assert.deepEqual([refused.status, refused.code], [429, 'daily_limit'])
+  assert.equal(refused.json.error.retry_at, (dayNow() + 1) * DAY)
+  // What was done is answered again, and not counted.
+  assert.equal((await write(writeId)).status, 200)
+  await set(dayNow(), 10)
+  assert.equal((await write(writeId)).status, 200)
+  assert.equal(await count(), 10)
+
+  await set(dayNow(), 200)
+  const second = await signIn(person.sub)
+  assert.equal(second.status, 200)
   assert.equal((await call('GET', '/v1/me', { token: person.token })).status, 200)
-  await set(today - 1, 200)
-  assert.equal(await write(), 200)
+  assert.equal((await call('DELETE', '/v1/sessions/current', { token: second.json.token })).status, 204)
+  await set(dayNow() - 1, 200)
+  assert.equal((await write()).status, 200)
+  assert.equal(await count(), 1)
+  await set(dayNow(), 200)
+  assert.equal((await call('DELETE', '/v1/sessions', { token: person.token })).status, 204)
+  const third = (await signIn(person.sub)).json.token
+  assert.equal((await call('DELETE', '/v1/me', { token: third })).status, 204)
+})
+
+test('an account signs in 20 times a day, by itself', async () => {
+  const { call, account, signIn, db } = await start()
+  const person = await account()
+  const set = (day, n) => db.prepare('UPDATE accounts SET signin_day = ?, signins_today = ? WHERE id = ?').bind(day, n, person.id).run()
+  await set(dayNow(), 19)
+  assert.equal((await signIn(person.sub)).status, 200)
+  const refused = await signIn(person.sub)
+  assert.deepEqual([refused.status, refused.code, refused.json.error.retry_at], [429, 'daily_limit', (dayNow() + 1) * DAY])
+  // Signing in takes nothing from the writes, and leaving is still possible.
+  assert.equal((await call('PUT', '/v1/me/profile', { token: person.token, body: { name: 'A' } })).status, 200)
   assert.equal(await db.prepare('SELECT writes_today AS n FROM accounts WHERE id = ?').bind(person.id).first('n'), 1)
-  await set(today, 200)
+  await set(dayNow() - 1, 20)
+  assert.equal((await signIn(person.sub)).status, 200)
   assert.equal((await call('DELETE', '/v1/me', { token: person.token })).status, 204)
 })
 
@@ -142,21 +177,30 @@ test('20 reports a day at most, also when asked at once', async () => {
   assert.deepEqual(answers.map((a) => a.status).sort(), [204, 204, 409, 409])
 })
 
-test('deleting an account and starting again does not give new writes for the day', async () => {
+test('deleting an account and starting again does not give a new day', async () => {
   const { call, ok, account, signIn, daily, db } = await start()
   const person = await account()
-  const today = Math.floor(Date.now() / 86400_000)
-  await db.prepare('UPDATE accounts SET write_day = ?, writes_today = 200 WHERE id = ?').bind(today, person.id).run()
+  await db.prepare('UPDATE accounts SET write_day = ?1, writes_today = 200, signin_day = ?1, signins_today = 19 WHERE id = ?2').bind(dayNow(), person.id).run()
   await ok('DELETE', '/v1/me', { token: person.token })
   await daily()
-  const born = { year: 1990, month: 5 }
-  assert.equal((await signIn(person.sub, { born })).status, 429)
-  // The next day it is forgotten, and nothing is kept of it.
-  await db.prepare('UPDATE spent_writes SET day = ?').bind(today - 1).run()
-  await db.prepare('UPDATE accounts SET write_day = ?').bind(today - 1).run()
-  await daily()
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM spent_writes').first('n'), 0)
   const back = await signIn(person.sub, { born })
   assert.equal(back.status, 200)
-  assert.equal((await call('PUT', '/v1/me/profile', { token: back.json.token, body: { name: 'A' } })).status, 200)
+  assert.equal((await call('PUT', '/v1/me/profile', { token: back.json.token, body: { name: 'A' } })).code, 'daily_limit')
+  assert.equal((await signIn(person.sub)).code, 'daily_limit')
+  // The next day it is forgotten, and nothing is kept of it.
+  await ok('DELETE', '/v1/me', { token: back.json.token })
+  await db.prepare('UPDATE spent_writes SET day = ?').bind(dayNow() - 1).run()
+  await daily()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM spent_writes').first('n'), 0)
+  assert.equal((await signIn(person.sub, { born })).status, 200)
+})
+
+test('yesterday is not carried over', async () => {
+  const { ok, account, signIn, db } = await start()
+  const person = await account()
+  // Only signed in today; the writes are from yesterday.
+  await db.prepare('UPDATE accounts SET write_day = ?, writes_today = 200 WHERE id = ?').bind(dayNow() - 1, person.id).run()
+  await ok('DELETE', '/v1/me', { token: person.token })
+  const back = (await signIn(person.sub, { born })).json
+  await ok('PUT', '/v1/me/profile', { token: back.token, body: { name: 'A' } })
 })

@@ -6,7 +6,7 @@ use web_sys::{
     wasm_bindgen::{JsCast, JsValue},
     Crypto,
 };
-use worker::{wasm_bindgen_futures::JsFuture, D1Database, Env, Method, Request};
+use worker::{wasm_bindgen_futures::JsFuture, D1Database, Env, Request};
 
 use crate::{
     check,
@@ -16,6 +16,8 @@ use crate::{
 };
 
 const WRITES_A_DAY: i64 = 200;
+const SIGN_INS_A_DAY: i64 = 20;
+const DAY_MS: i64 = 86_400_000;
 
 pub struct Call {
     pub req: Request,
@@ -40,7 +42,7 @@ impl Call {
 
     /// Days since 1970, as the daily limit counts them.
     pub fn day(&self) -> i64 {
-        self.now / 86_400_000
+        self.now / DAY_MS
     }
 
     /// A number that orders by time and does not count anything.
@@ -60,12 +62,25 @@ impl Call {
     }
 
     /// Counts a write of the account and refuses one more than a day allows, so that no account can
-    /// use up what the database may write. Deleting the account is never refused.
-    pub async fn count_write(&self, account: &str) -> Answer<()> {
-        let query = "UPDATE accounts SET writes_today = CASE WHEN write_day = ?2 THEN writes_today + 1 ELSE 1 END,
-                     write_day = ?2 WHERE id = ?1 AND (write_day <> ?2 OR writes_today < ?3) RETURNING writes_today AS n";
-        if store::number(sql!(&self.db, query, account, self.day(), WRITES_A_DAY)?).await? == 0 {
-            return Err(Fail::new(Code::RateLimited));
+    /// use up what the database may write. Deleting the account does not count.
+    async fn count_write(&self, account: &str) -> Answer<()> {
+        self.count(account, "write_day", "writes_today", WRITES_A_DAY)
+            .await
+    }
+
+    /// The same for signing in, apart, so that a day's writes never keep anyone out.
+    pub async fn count_sign_in(&self, account: &str) -> Answer<()> {
+        self.count(account, "signin_day", "signins_today", SIGN_INS_A_DAY)
+            .await
+    }
+
+    async fn count(&self, account: &str, day: &str, count: &str, most: i64) -> Answer<()> {
+        let query = format!(
+            "UPDATE accounts SET {count} = CASE WHEN {day} = ?2 THEN {count} + 1 ELSE 1 END,
+             {day} = ?2 WHERE id = ?1 AND ({day} <> ?2 OR {count} < ?3) RETURNING {count} AS n"
+        );
+        if store::number(sql!(&self.db, &query, account, self.day(), most)?).await? == 0 {
+            return Err(Fail::daily_limit((self.day() + 1) * DAY_MS));
         }
         Ok(())
     }
@@ -112,13 +127,10 @@ impl Call {
         Ok(body)
     }
 
-    /// Starts a write: limits the account and reads the phone's id for it.
+    /// Starts a write: limits the account, reads the phone's id for it, and counts it unless it was
+    /// done before.
     pub async fn write(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
         self.limit("LIMIT_ACCOUNT", &caller.id).await?;
-        // Leaving is always possible.
-        if (self.req.method(), self.req.path().as_str()) != (Method::Delete, "/v1/me") {
-            self.count_write(&caller.id).await?;
-        }
         let id = self.header(WRITE_ID)?.filter(|id| check::write_id(id));
         let id = id.ok_or_else(|| Fail::new(Code::WriteIdNeeded))?;
         // Only a hash is kept: a path can name another account, which may be deleted later.
@@ -129,16 +141,17 @@ impl Call {
             sha256(body).await?
         );
         let request = sha256(asked.as_bytes()).await?;
-        Ok(Write {
+        let mut write = Write {
             account: caller.id.clone(),
             id,
             request,
-        })
-    }
-
-    /// Whether this very write was done before.
-    pub async fn seen(&self, write: &Write) -> Answer<bool> {
-        store::seen(&self.db, write).await
+            done: false,
+        };
+        write.done = store::seen(&self.db, &write).await?;
+        if !write.done {
+            self.count_write(&caller.id).await?;
+        }
+        Ok(write)
     }
 }
 

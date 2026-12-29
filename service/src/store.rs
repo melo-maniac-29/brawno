@@ -78,6 +78,8 @@ pub struct Write {
     pub id: String,
     /// What was asked, so that one id cannot mean two things.
     pub request: String,
+    /// Done before: answer as then, and do nothing.
+    pub done: bool,
 }
 
 pub async fn seen(db: &D1Database, write: &Write) -> Answer<bool> {

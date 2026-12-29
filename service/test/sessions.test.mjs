@@ -221,3 +221,27 @@ test('logs hold no token and nothing about a person', async () => {
   assert.match(log, /GET me/)
   for (const secret of [person.token, id, person.sub, 'Nobody Logged']) assert.ok(!log.includes(secret))
 })
+
+test('a changed secret is taken up at the next sign-in, so that later bars are found', async () => {
+  const sub = hex(8)
+  const first = await account({ sub, born: { year: teenYear(), month: 3 } })
+  const key = () => db.prepare('SELECT key FROM sign_ins WHERE account_id = ?').bind(first.id).first('key')
+  const current = await key()
+  // As written under the secret before.
+  await db.prepare('UPDATE sign_ins SET key = ? WHERE account_id = ?').bind(hex(32), first.id).run()
+  const again = (await signIn(sub)).json
+  assert.equal(await key(), current)
+  await ok('DELETE', '/v1/me', { token: again.token })
+  assert.equal((await ok('GET', '/v1/me', { token: (await signIn(sub, { born })).json.token })).adult, false)
+  await db.prepare('DELETE FROM barred').run()
+})
+
+test('a removal is not overwritten when the account deletes itself at the same moment', async () => {
+  const sub = hex(8)
+  const young = await account({ sub, born: { year: teenYear(), month: 3 } })
+  // What the maintainer writes, as it lands while the account is still there.
+  await db.prepare("INSERT INTO barred (key, reason) SELECT key, 'removed' FROM sign_ins WHERE account_id = ?").bind(young.id).run()
+  await ok('DELETE', '/v1/me', { token: young.token })
+  assert.equal((await signIn(sub, { born })).code, 'barred')
+  await db.prepare('DELETE FROM barred').run()
+})

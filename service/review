@@ -10,7 +10,8 @@ const USAGE = `usage: ./review [--remote] <command>
   show <plan>                   the plan file
   approve <plan> <version>      list it (the version you looked at) and trust its author
   reject <plan>                 take it out; the author's next plan waits again
-  dismiss <plan-or-account>     close the reports about it
+  dismiss <plan-or-account> <version>
+                                close the reports about the version you looked at
   clear-profile <account>       empty a profile's name, handle, text and links
   remove-account <account>      delete an account and everything in it, and bar its sign-in`
 
@@ -40,17 +41,20 @@ const queries = (name) => fs.readFileSync(path.join(here, `src/queries/${name}.s
 // JSON, so that nothing a stranger typed can steer the terminal.
 const print = (rows) => rows.forEach((row) => console.log(JSON.stringify(row)))
 const changed = (results) => {
-  if (!results.at(-1).length) stop('Nothing was changed: no such id, or the plan has a newer version.')
+  if (!results.at(-1).length) stop('Nothing was changed: no such id, or it has changed since that version.')
   console.log('done')
 }
 
 // Everything put into a statement below is checked here to be an id or a number.
 const needsId = !['list'].includes(command)
 if (needsId && !/^[0-9a-f]{32}$/.test(id ?? '')) stop(USAGE)
-if (command === 'approve' && !/^[0-9]{1,9}$/.test(version ?? '')) stop(USAGE)
+if (['approve', 'dismiss'].includes(command) && !/^[0-9]{1,9}$/.test(version ?? '')) stop(USAGE)
 
 const now = Date.now()
 const owner = `(SELECT owner_id FROM plans WHERE id = '${id}')`
+// A handle a person takes away is held however short a time it was used.
+const holdHandle = `INSERT OR REPLACE INTO held_handles (handle, account_id, until)
+  SELECT handle, NULL, (unixepoch() + 90 * 86400) * 1000 FROM accounts WHERE id = '${id}' AND handle IS NOT NULL;`
 switch (command) {
   case 'list':
     console.log('Waiting or hidden:')
@@ -77,15 +81,20 @@ switch (command) {
         UPDATE plans SET status = 'rejected', updated_at = ${now} WHERE id = '${id}' RETURNING id`),
     )
     break
-  case 'dismiss':
+  case 'dismiss': {
+    const seen = `id = '${id}' AND version = ${version}`
     changed(
-      run(`UPDATE plans SET judged = version WHERE id = '${id}';
-        UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}') RETURNING n`),
+      run(`UPDATE plans SET judged = version WHERE ${seen};
+        UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}')
+          AND (EXISTS (SELECT 1 FROM plans WHERE ${seen}) OR EXISTS (SELECT 1 FROM accounts WHERE ${seen}))
+          RETURNING n`),
     )
     break
+  }
   case 'clear-profile':
     changed(
-      run(`UPDATE reports SET closed = 1 WHERE account_id = '${id}';
+      run(`${holdHandle}
+        UPDATE reports SET closed = 1 WHERE account_id = '${id}';
         UPDATE blocks SET handle = NULL, name = '' WHERE other_id = '${id}';
         UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', trusted = 0, version = version + 1, updated_at = ${now}
         WHERE id = '${id}';
@@ -96,7 +105,8 @@ switch (command) {
   case 'remove-account':
     // The sign-in cannot make an account again.
     changed(
-      run(`INSERT INTO barred (key, reason) SELECT key, 'removed' FROM sign_ins WHERE account_id = '${id}'
+      run(`${holdHandle}
+        INSERT INTO barred (key, reason) SELECT key, 'removed' FROM sign_ins WHERE account_id = '${id}'
           ON CONFLICT (key) DO UPDATE SET reason = 'removed', until = NULL, adult_month = NULL;
         DELETE FROM accounts WHERE id = '${id}' RETURNING id`),
     )
