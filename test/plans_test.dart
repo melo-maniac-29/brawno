@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/plans/plan_page.dart';

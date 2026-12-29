@@ -49,12 +49,16 @@ const _oneSideToo = {
   'open-book-rotation',
   'pilates-mermaid',
   'quadruped-thoracic-rotation',
+  'seated-figure-four-stretch',
   'seated-lateral-neck-flexion-hold',
   'seated-wrist-extensor-stretch',
   'seated-wrist-flexor-stretch',
+  'standing-hamstring-stretch',
+  'standing-quad-stretch',
   'standing-wall-shoulder-opening-stretch',
   'suspension-half-kneeling-hip-flexor-stretch',
   'suspension-hamstring-stretch',
+  'wall-calf-stretch',
   'worlds-greatest-stretch',
 };
 
