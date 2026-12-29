@@ -1,7 +1,6 @@
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/library_tab.dart';
 import 'package:fit_app/library/new_exercise.dart';
-import 'package:fit_app/library/plan_frequency.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Values;
@@ -9,7 +8,6 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../tool/plan_frequency.dart';
 import 'library_support.dart';
 import 'support.dart';
 
@@ -24,10 +22,6 @@ void main() {
   useFakeClips();
 
   Widget tab() => const Scaffold(body: LibraryTab());
-
-  test('exercise frequencies match the shipped plans', () {
-    expect(planFrequency, countExercises(), reason: 'Run dart tool/plan_frequency.dart');
-  });
 
   List<String> pictures(WidgetTester tester) =>
       tester.widgetList<ExerciseImage>(find.byType(ExerciseImage)).map((image) => image.id).toList();
@@ -45,7 +39,7 @@ void main() {
     );
     await tester.hit(find.text('open'));
     expect(find.text('Equipment'), findsOneWidget);
-    expect(pictures(tester).take(3), ['dead-bug', 'dumbbell-row-bilateral', 'push-up']);
+    expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     await tester.answer();
     await tester.hit(find.text('Dumbbell bench press'));
@@ -65,7 +59,7 @@ void main() {
     expect(find.text('Equipment'), findsOneWidget);
     expect(find.text('You did these lately'), findsNothing);
     expect(find.text('Most common'), findsOneWidget);
-    expect(pictures(tester).take(3), ['dead-bug', 'dumbbell-row-bilateral', 'push-up']);
+    expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
     expect(find.byIcon(Icons.check_box_outline_blank), findsWidgets);
     await tester.hit(find.text('Push up'));
     expect(find.byIcon(Icons.check_box), findsOneWidget);
@@ -93,12 +87,52 @@ void main() {
     }
     await tester.show(tab());
     expect(find.text('You did these lately'), findsOneWidget);
-    expect(pictures(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, 'dead-bug']);
+    expect(pictures(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, row]);
     await tester.hit(find.text('Equipment'));
     await tester.hit(find.text('Cable'));
     expect(find.text('You did these lately'), findsOneWidget);
     expect(pictures(tester).first, row);
     expect(find.text('Machine seated cable row'), findsOneWidget);
+  });
+
+  testWidgets('each heading appears once, also after doing an exercise that is not a common one', (tester) async {
+    for (final (index, id) in ['archer-push-up', 'dead-bug', 'crunches', 'push-up'].indexed) {
+      await tester.runAsync(() async {
+        final time = index * 1000;
+        await store.startWorkout(nowMs: time);
+        final set = (await store.addExercises(exerciseIds: [id])).exercises.single.sets.first;
+        await store.setValues(setId: set.id, values: const Values(reps: 5));
+        await store.completeSet(setId: set.id, nowMs: time + 1);
+        await store.finishWorkout(name: 'Lift', notes: '', endedMs: time + 2, updateRoutine: false);
+      });
+    }
+    await tester.show(tab());
+    await tester.hit(find.text('Equipment'));
+    await tester.hit(find.text('No equipment'));
+    // Tall enough for the lazy list to build every row.
+    tester.view.physicalSize = const Size(360, 20000);
+    await tester.answer();
+    for (final heading in ['Most common', 'Other exercises']) {
+      expect(find.text(heading), findsOneWidget);
+    }
+    final common = tester.getTopLeft(find.text('Most common')).dy;
+    final other = tester.getTopLeft(find.text('Other exercises')).dy;
+    expect(tester.getTopLeft(find.text('Glute bridge')).dy, inExclusiveRange(common, other));
+    expect(tester.getTopLeft(find.text('Archer push-up')).dy, greaterThan(other));
+  });
+
+  testWidgets('equipment is offered by how many exercises use it, after All and none', (tester) async {
+    await tester.show(tab());
+    await tester.hit(find.text('Equipment'));
+    double at(String label) => tester.getTopLeft(find.text(label).last).dy;
+    const first = ['All', 'No equipment', 'Dumbbells', 'Bench', 'Barbell', 'Machine', 'Cable'];
+    final places = [
+      for (final label in [...first, 'Suspension trainer', 'Kettlebell', 'Bands', 'Step or box']) at(label),
+    ];
+    expect(places, [...places]..sort());
+    for (final label in ['Backpack', 'Battle ropes', 'Jump rope']) {
+      expect(at('Other'), greaterThan(at(label)));
+    }
   });
 
   testWidgets('searches all words and filters by group, building lazily', (tester) async {

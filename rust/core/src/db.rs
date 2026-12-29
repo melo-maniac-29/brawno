@@ -148,13 +148,36 @@ mod tests {
         migrate(&mut db, &MIGRATIONS[..2]).unwrap();
         db.execute_batch(
             r#"INSERT INTO exercises (id, name, kind, muscles, mistakes, custom)
-               VALUES ('custom:1', 'My lift', '"WeightReps"', '[]', '[]', 1);"#,
+               VALUES ('custom:1', 'My lift', '"WeightReps"', '[]', '[]', 1);
+               INSERT INTO routines (position, data) VALUES (0, '{"id":0,"name":"Mine","exercises":[
+                   {"exercise_id":"custom:1","notes":"","sets":[{"set_type":"Normal",
+                    "target":{"weight_grams":20000,"reps":5,"duration_s":null,"distance_m":null},
+                    "rest_s":90}],"alternatives":[]}]}');
+               INSERT INTO workouts (routine_id, name, notes, started_ms, ended_ms)
+               VALUES (1, 'Mine', '', 1, 2);
+               INSERT INTO workout_exercises
+                   (workout_id, position, slot, exercise_id, planned_exercise_id, notes, alternatives)
+               VALUES (1, 0, 0, 'custom:1', 'custom:1', '', '[]');
+               INSERT INTO workout_sets
+                   (workout_exercise_id, position, set_type, weight_grams, reps, rest_s, done_at_ms)
+               VALUES (1, 0, '"Normal"', 20000, 5, 90, 2);"#,
         )
         .unwrap();
         drop(db);
-        let old = Store::open(path).unwrap().exercise("custom:1").unwrap();
+        let store = Store::open(path).unwrap();
+        let old = store.exercise("custom:1").unwrap();
         assert_eq!(old.name, "My lift");
         assert!(old.equipment.is_empty());
+        let routine = store.routines().unwrap().remove(0);
+        assert_eq!(routine.name, "Mine");
+        assert_eq!(routine.exercises[0].exercise_id, "custom:1");
+        assert_eq!(routine.exercises[0].sets[0].target.reps, Some(5));
+        let workout = store.workout(1).unwrap();
+        assert_eq!(workout.ended_ms, Some(2));
+        assert_eq!(workout.exercises[0].exercise.name, "My lift");
+        let set = &workout.exercises[0].sets[0];
+        assert_eq!(set.values.weight_grams, Some(20000));
+        assert_eq!(set.done_at_ms, Some(2));
     }
 
     #[test]

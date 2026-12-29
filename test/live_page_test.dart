@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/running_bar.dart';
@@ -6,9 +8,13 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +22,7 @@ import 'live_support.dart';
 import 'support.dart';
 
 Finder _bar() => find.byType(RunningBar);
-Finder _tick([int number = 1]) => find.bySemanticsLabel('Set $number not done').first;
+Finder _tick([int number = 1]) => find.bySemanticsLabel(RegExp(', set $number not done\$')).first;
 
 extension on WidgetTester {
   /// Starts from a routine and shows the live page.
@@ -30,6 +36,16 @@ extension on WidgetTester {
     await ready();
   }
 
+  /// Lets the core finish without letting the guard against double taps run out.
+  Future<void> answerQuickly(int done) async {
+    for (var turn = 0; live.done != done && turn < 100; turn++) {
+      await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await pump(const Duration(milliseconds: 1));
+    }
+    await pump(const Duration(milliseconds: 50));
+    expect(live.done, done);
+  }
+
   /// Waits out the moment in which a new dock ignores taps.
   Future<void> ready() => pump(Settle.time);
 
@@ -40,7 +56,7 @@ extension on WidgetTester {
   }
 
   Future<void> step(String field, String direction) async {
-    await hit(find.bySemanticsLabel(RegExp('Set 1, .* $field, type a number')).first);
+    await hit(find.bySemanticsLabel(RegExp(', set 1, .* $field, type a number')).first);
     await hit(find.bySemanticsLabel('$direction $field'));
     await hit(find.text('OK'));
   }
@@ -83,6 +99,34 @@ void main() {
     expect(find.text('Last time').evaluate().length, lessThan(13));
   });
 
+  testWidgets('resume shows the whole current exercise, and ticking inside it does not move the page', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(
+        await saveRoutine([
+          item(bench, List.filled(5, planned(grams: 22500, reps: 10))),
+          item(pulldown, List.filled(5, planned(grams: 45000, reps: 12))),
+        ]),
+      );
+      await live.select(live.workout!.exercises.last.sets.first.id);
+      live = newModel();
+      await live.load();
+    });
+    await tester.show(const LivePage());
+    await tester.pumpAndSettle();
+    final list = tester.getRect(find.byType(ListView));
+    final exercise = tester.getRect(find.byType(LiveExercise).last);
+    expect(exercise.height, lessThanOrEqualTo(list.height));
+    expect(exercise.top, greaterThanOrEqualTo(list.top));
+    expect(exercise.bottom, lessThanOrEqualTo(list.bottom));
+
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final before = position.pixels;
+    await tester.ready();
+    await tester.hit(find.byWidgetPredicate((w) => w is SetTick && w.current));
+    expect(live.done, 1);
+    expect(position.pixels, before);
+  });
+
   testWidgets('editing a completed set leaves the next set and rest running', (tester) async {
     await tester.open();
     await tester.hit(_tick());
@@ -103,8 +147,8 @@ void main() {
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Set 2 of 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Set 2, 22.5 kg, type a number'), findsOneWidget);
-    expect(find.bySemanticsLabel('Set 2, 10 reps, type a number'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell bench press, set 2, 22.5 kg, type a number'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell bench press, set 2, 10 reps, type a number'), findsOneWidget);
   });
 
   testWidgets('fetches the 3D of the current exercise ahead, and a failure is not a worry', (tester) async {
@@ -134,7 +178,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 10));
     }
-    final undo = find.bySemanticsLabel('Set 1 done, tap to undo');
+    final undo = find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo');
     expect(undo, findsOneWidget);
     await tester.tap(undo);
     await tester.pump(const Duration(milliseconds: 10));
@@ -156,6 +200,70 @@ void main() {
     await tester.answer();
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
+  });
+
+  testWidgets('a double tap on Done logs one set, also when the list moves under the finger', (tester) async {
+    Finder current() => find.byWidgetPredicate((w) => w is SetTick && w.current && !w.done);
+    var moved = 0;
+    for (var height = 600.0; height <= 840; height += 40) {
+      await tester.runAsync(() async {
+        if (live.workout != null) await live.discard();
+        await live.start(
+          await saveRoutine([
+            item(bench, List.filled(4, planned(grams: 22500, reps: 10))),
+            item(pulldown, List.filled(4, planned(grams: 45000, reps: 12))),
+            item('dumbbell-curl', List.filled(4, planned(grams: 10000, reps: 10))),
+          ]),
+        );
+      });
+      await tester.show(const SizedBox());
+      tester.view.physicalSize = Size(360, height);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const LivePage()));
+      await tester.answer();
+      for (var sets = 1; sets <= 8; sets++) {
+        final at = tester.getCenter(current());
+        await tester.tapAt(at);
+        // The second tap comes as soon as the first has been drawn, well inside the guard.
+        for (var turn = 0; live.done < sets && turn < 100; turn++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        await tester.pump(const Duration(milliseconds: 50));
+        if (current().evaluate().isNotEmpty && (tester.getCenter(current()) - at).distance > 8) moved++;
+        await tester.tapAt(at);
+        await tester.answer();
+        expect(live.done, sets, reason: '$height px, set $sets');
+      }
+    }
+    expect(moved, greaterThan(0));
+  });
+
+  testWidgets('a double tap on Undo leaves the set undone, and a later tick logs it', (tester) async {
+    await tester.open();
+    await tester.hit(_tick());
+    final undo = find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo');
+    final at = tester.getCenter(undo);
+    await tester.tapAt(at);
+    await tester.answerQuickly(0);
+    await tester.tapAt(at);
+    await tester.answer();
+    expect(live.done, 0);
+    expect(live.workout!.rest, isNull);
+    await tester.ready();
+    await tester.hit(_tick());
+    expect(live.done, 1);
+  });
+
+  testWidgets('quick ticks on different rows and ticks by screen reader all count', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open();
+    await tester.tap(_tick(1));
+    await tester.answerQuickly(1);
+    await tester.tap(_tick(2));
+    await tester.answerQuickly(2);
+    tester.semantics.tap(find.semantics.byLabel(RegExp(', set 3 not done')));
+    await tester.answerQuickly(3);
+    semantics.dispose();
   });
 
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
@@ -180,7 +288,7 @@ void main() {
     expect(find.text('0:37'), findsOneWidget);
     await tester.hit(find.text('+15'));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.bySemanticsLabel('Set 1 done, tap to undo'));
+    await tester.hit(find.bySemanticsLabel('Dumbbell bench press, set 1 done, tap to undo'));
     expect(live.done, 0);
     expect(find.text('Set 1 of 3'), findsOneWidget);
 
@@ -233,7 +341,9 @@ void main() {
     await tester.open();
     Future<void> type(String keys) async {
       await tester.tap(
-        find.bySemanticsLabel('Set 1, ${live.benchSets[0].values.weightGrams! / 1000} kg, type a number'),
+        find.bySemanticsLabel(
+          'Dumbbell bench press, set 1, ${live.benchSets[0].values.weightGrams! / 1000} kg, type a number',
+        ),
       );
       await tester.pumpAndSettle(
         const Duration(milliseconds: 100),
@@ -293,7 +403,7 @@ void main() {
     expect(find.text('Set 3 of 3'), findsOneWidget);
     await tester.hit(find.text('Add set').first);
     expect(live.benchSets, hasLength(4));
-    await tester.hit(find.byTooltip('More').first);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).first);
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
@@ -307,16 +417,16 @@ void main() {
     await tester.open();
     await tester.hit(_tick());
     await tester.hit(find.text('Skip'));
-    await tester.hit(find.byTooltip('More').first);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).first);
     await tester.hit(find.text('Move down'));
     expect(live.workout!.exercises.first.exercise.id, pulldown);
 
-    await tester.hit(find.byTooltip('More').last);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).last);
     await tester.hit(find.text('Remove exercise'));
     expect(find.text('Its 1 done set is lost.'), findsOneWidget);
     await tester.hit(find.text('Keep it'));
     expect(live.workout!.exercises, hasLength(2));
-    await tester.hit(find.byTooltip('More').last);
+    await tester.hit(find.byTooltip(RegExp('^More, ')).last);
     await tester.hit(find.text('Remove exercise'));
     await tester.hit(find.text('Remove'));
     expect(live.workout!.exercises.single.exercise.id, pulldown);
@@ -328,7 +438,7 @@ void main() {
         item(bench, [planned(grams: 22500, reps: 10)], alternatives: ['barbell-bench-press']),
       ]),
     );
-    await tester.hit(find.byTooltip('More'));
+    await tester.hit(find.byTooltip(RegExp('^More, ')));
     expect(find.text('Swap, machine is busy'), findsOneWidget);
     expect(find.text('Barbell bench press'), findsOneWidget);
     expect(find.text('3D and common mistakes'), findsOneWidget);
@@ -613,6 +723,52 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
+  testWidgets('every control of a set says which exercise it belongs to', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open();
+    for (final name in ['Dumbbell bench press', 'Lat pulldown']) {
+      for (final label in [', set 1 not done', ', set 1, 10 reps', ', set 1, 12 reps']) {
+        if (label.contains(name.startsWith('Lat') ? '10 reps' : '12 reps')) continue;
+        expect(find.bySemanticsLabel(RegExp('^$name$label')), findsOneWidget, reason: '$name$label');
+      }
+      expect(find.byTooltip('More, $name'), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Dumbbell bench press, select set 2'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the text buttons of the live workout carry their icons', (tester) async {
+    await tester.open();
+    for (final (label, icon) in [
+      ('Add set', Icons.add),
+      ('Swap', Icons.swap_horiz),
+      ('How to do it', Icons.play_arrow),
+      ('Add exercise', Icons.add),
+    ]) {
+      await tester.scrollUntilVisible(find.text(label).first, 100, scrollable: find.byType(Scrollable).first);
+      final button = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton));
+      expect(
+        find.descendant(of: button, matching: find.byIcon(icon)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the number pad says which exercise it is for, at ${scale}x', (tester) async {
+      await tester.open(textScale: scale);
+      await tester.ensureVisible(find.text('22.5').first);
+      await tester.pump();
+      await tester.hit(find.text('22.5').first);
+      final name = find.descendant(of: find.byType(NumberPad), matching: find.text('Dumbbell bench press'));
+      expect(name, findsOneWidget);
+      expect(tester.widget<Text>(name).maxLines, scale == 1 ? 1 : null);
+      expect(tester.widget<Text>(name).overflow, scale == 1 ? TextOverflow.ellipsis : null);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('targets are at least 48 px and labelled', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.open();
@@ -624,5 +780,30 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
+  });
+
+  // Loads the app's own font, which stays loaded: keep this test last.
+  testWidgets('last time and its heading fit on one line in the app font', (tester) async {
+    await tester.runAsync(() async {
+      final font = File('assets/fonts/HankenGrotesk.ttf').readAsBytesSync();
+      await (FontLoader('HankenGrotesk')..addFont(Future.value(ByteData.sublistView(font)))).load();
+      final routine = await saveRoutine([
+        item(bench, [planned(grams: 142500, reps: 12)]),
+      ]);
+      await live.start(routine);
+      await live.complete(live.benchSets.single.id);
+      await store.finishWorkout(name: 'Upper', notes: '', endedMs: clock + 1, updateRoutine: false);
+      await live.start(routine);
+    });
+    await tester.show(const LivePage());
+    for (final width in [360.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 780);
+      await tester.pumpAndSettle();
+      for (final words in ['Last time', '142.5 × 12']) {
+        final box = tester.renderObject<RenderBox>(find.text(words));
+        expect(box.size.height, lessThan(24), reason: '$words wraps at $width');
+        expect(tester.getRect(find.text(words)).width, closeTo(box.size.width, 0.5), reason: '$words shrunk at $width');
+      }
+    }
   });
 }

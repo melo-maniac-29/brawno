@@ -25,7 +25,7 @@ extension on WidgetTester {
 
   Future<void> hit(String text) async {
     final target = text == 'Done'
-        ? find.bySemanticsLabel('Set ${live.current!.$2 + 1} not done').first
+        ? find.bySemanticsLabel(RegExp(', set ${live.current!.$2 + 1} not done\$')).first
         : find.text(text);
     await ensureVisible(target);
     await pump();
@@ -56,9 +56,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(hint), findsOneWidget);
     expect(find.text('How to do it'), findsWidgets);
-    await tester.ensureVisible(find.byTooltip('More').first);
+    await tester.ensureVisible(find.byTooltip(RegExp('^More, ')).first);
     await tester.pump();
-    await tester.tap(find.byTooltip('More').first);
+    await tester.tap(find.byTooltip(RegExp('^More, ')).first);
     await tester.answer();
     expect(find.text('Choose another exercise for today'), findsOneWidget);
     expect(find.text('3D and common mistakes'), findsOneWidget);

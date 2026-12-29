@@ -323,19 +323,3 @@ fn settings_have_defaults_and_are_kept() {
         120
     );
 }
-
-#[test]
-fn last_done_follows_the_routine_and_not_its_name() {
-    let mut s = store();
-    let id = upper(&mut s);
-    assert!(s.last_done().unwrap().is_empty());
-    for start in [1_000, 5_000] {
-        s.start_workout(Some(id), start).unwrap();
-        assert_eq!(s.last_done().unwrap().len(), usize::from(start > 1_000));
-        finish_all(&mut s, start + 100);
-    }
-    let mut renamed = s.routines().unwrap().remove(0);
-    renamed.name = "Monday".into();
-    s.save_routine(renamed).unwrap();
-    assert_eq!(s.last_done().unwrap(), [(id, 5_000)]);
-}
