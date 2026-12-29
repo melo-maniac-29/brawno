@@ -20,9 +20,9 @@
     {
       "name": "Heavy pull",
       "exercises": [
-        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
-        { "id": "chest-supported-t-bar-row", "swaps": ["barbell-bent-over-row"], "sets": [{ "count": 4, "reps": [5, 8], "rest": 120 }] },
+        { "id": "chest-supported-t-bar-row", "swaps": ["barbell-bent-over-row"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [5, 8], "rest": 120 }] },
         { "id": "chin-ups", "swaps": ["lat-pulldown"], "sets": [{ "count": 4, "reps": [5, 8], "rest": 120 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 90 }] },
         { "id": "barbell-shrug", "swaps": ["dumbbell-shrug"], "sets": [{ "count": 2, "reps": [8, 10], "rest": 60 }] },
         { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
       ]

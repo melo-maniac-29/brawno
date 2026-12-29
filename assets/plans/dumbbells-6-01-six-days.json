@@ -7,6 +7,16 @@
   "days": 6,
   "routines": [
     {
+      "name": "Heavy legs",
+      "exercises": [
+        { "id": "dumbbell-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
+        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
+        { "id": "dumbbell-reverse-lunge", "sets": [{ "count": 3, "reps": [6, 10], "rest": 90 }] },
+        { "id": "dumbbell-tibialis-raise", "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-farmer-carry", "sets": [{ "count": 3, "seconds": 30, "rest": 60 }] }
+      ]
+    },
+    {
       "name": "Heavy chest and shoulders",
       "exercises": [
         { "id": "floor-press", "sets": [{ "count": 4, "reps": [6, 8], "rest": 120 }] },
@@ -24,16 +34,6 @@
         { "id": "dumbbell-superman", "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] },
         { "id": "dumbbell-shrug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
         { "id": "dumbbell-curl", "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
-      ]
-    },
-    {
-      "name": "Heavy legs",
-      "exercises": [
-        { "id": "dumbbell-squat", "swaps": ["dumbbell-front-squat"], "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
-        { "id": "dumbbell-stiff-leg-deadlift", "sets": [{ "count": 4, "reps": [6, 10], "rest": 120 }] },
-        { "id": "dumbbell-reverse-lunge", "sets": [{ "count": 3, "reps": [6, 10], "rest": 90 }] },
-        { "id": "dumbbell-tibialis-raise", "sets": [{ "count": 2, "reps": [12, 15], "rest": 45 }] },
-        { "id": "dumbbell-farmer-carry", "sets": [{ "count": 3, "seconds": 30, "rest": 60 }] }
       ]
     },
     {
