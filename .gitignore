@@ -52,6 +52,7 @@ app.*.map.json
 # Rust build output
 target/
 /android/build/
+/android/.kotlin/
 
 # Secrets. Only examples are committed.
 .env*
