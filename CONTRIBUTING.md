@@ -1,6 +1,16 @@
 # How we work on Brawno
 
-Run `./check` before every commit. It checks formatting, lints and all tests, and GitHub runs the same script on every pull request.
+Run `./check` before every commit. It checks formatting, lints and all tests. For the online service, run `service/check`. GitHub runs the same scripts on every pull request, for the parts it touches.
+
+## Sending a change
+
+- **A small fix:** just send it.
+- **Anything a person would notice in the app, or a new dependency:** open an [issue](../../issues) first, so that you do no work in vain.
+- **One change in one pull request.** Say what it changes for the person using the app, and how you know it works.
+- **You answer for all of it**, also for what a tool wrote. Coding agents find their notes in [AGENTS.md](AGENTS.md).
+- **Be kind.** This is one person's spare time, and yours.
+
+[README.md](README.md#build) says what you need to build it.
 
 ## Tests
 
