@@ -93,8 +93,11 @@ class DayPlan {
   /// This date was changed, apart from the week.
   final bool changed;
 
-  /// A finished workout that started on this day, whatever it was.
+  /// A finished workout that started on this day: the planned one if it was done, else any.
   final PlatformInt64? doneWorkout;
+
+  /// The workout planned for this day was finished on it.
+  final bool plannedDone;
 
   /// Planned, before today, since the week is in use, not done and not made up later.
   final bool missed;
@@ -108,6 +111,7 @@ class DayPlan {
     this.routineId,
     required this.changed,
     this.doneWorkout,
+    required this.plannedDone,
     required this.missed,
     required this.madeUp,
   });
@@ -119,6 +123,7 @@ class DayPlan {
       routineId.hashCode ^
       changed.hashCode ^
       doneWorkout.hashCode ^
+      plannedDone.hashCode ^
       missed.hashCode ^
       madeUp.hashCode;
 
@@ -132,6 +137,7 @@ class DayPlan {
           routineId == other.routineId &&
           changed == other.changed &&
           doneWorkout == other.doneWorkout &&
+          plannedDone == other.plannedDone &&
           missed == other.missed &&
           madeUp == other.madeUp;
 }

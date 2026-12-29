@@ -113,8 +113,10 @@ pub struct DayPlan {
     pub routine_id: Option<i64>,
     /// This date was changed, apart from the week.
     pub changed: bool,
-    /// A finished workout that started on this day, whatever it was.
+    /// A finished workout that started on this day: the planned one if it was done, else any.
     pub done_workout: Option<i64>,
+    /// The workout planned for this day was finished on it.
+    pub planned_done: bool,
     /// Planned, before today, since the week is in use, not done and not made up later.
     pub missed: bool,
     /// Missed on its own day, and its routine was finished later that week.

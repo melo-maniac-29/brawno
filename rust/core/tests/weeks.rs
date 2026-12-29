@@ -650,3 +650,28 @@ fn a_routine_is_kept_once() {
     assert_eq!(s.routines().unwrap().len(), 2);
     assert!(s.keep_routine(routine(" ", vec![])).is_err());
 }
+
+#[test]
+fn the_done_workout_of_a_day_is_the_planned_one_when_there_is_one() {
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    done_at(&mut s, MONDAY);
+    let other = view(&s, 0)[0].done_workout;
+    assert!(other.is_some() && !view(&s, 0)[0].planned_done);
+    done_as(&mut s, push, MONDAY + 1);
+    let day = view(&s, 0)[0].clone();
+    assert!(day.planned_done);
+    assert_ne!(day.done_workout, other);
+}
+
+#[test]
+fn a_date_changed_after_its_workout_still_has_its_new_one_to_do() {
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    done_as(&mut s, push, MONDAY);
+    assert!(view(&s, 0)[0].planned_done);
+    let other = named(&mut s, "Chest");
+    s.set_date(DATES[0].into(), Some(other)).unwrap();
+    let day = view(&s, 0)[0].clone();
+    assert!(!day.planned_done && day.done_workout.is_some());
+}

@@ -2650,16 +2650,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DayPlan dco_decode_day_plan(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return DayPlan(
       day: dco_decode_u_8(arr[0]),
       date: dco_decode_String(arr[1]),
       routineId: dco_decode_opt_box_autoadd_i_64(arr[2]),
       changed: dco_decode_bool(arr[3]),
       doneWorkout: dco_decode_opt_box_autoadd_i_64(arr[4]),
-      missed: dco_decode_bool(arr[5]),
-      madeUp: dco_decode_bool(arr[6]),
+      plannedDone: dco_decode_bool(arr[5]),
+      missed: dco_decode_bool(arr[6]),
+      madeUp: dco_decode_bool(arr[7]),
     );
   }
 
@@ -3397,6 +3398,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_routineId = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_changed = sse_decode_bool(deserializer);
     var var_doneWorkout = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_plannedDone = sse_decode_bool(deserializer);
     var var_missed = sse_decode_bool(deserializer);
     var var_madeUp = sse_decode_bool(deserializer);
     return DayPlan(
@@ -3405,6 +3407,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       routineId: var_routineId,
       changed: var_changed,
       doneWorkout: var_doneWorkout,
+      plannedDone: var_plannedDone,
       missed: var_missed,
       madeUp: var_madeUp,
     );
@@ -4354,6 +4357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_64(self.routineId, serializer);
     sse_encode_bool(self.changed, serializer);
     sse_encode_opt_box_autoadd_i_64(self.doneWorkout, serializer);
+    sse_encode_bool(self.plannedDone, serializer);
     sse_encode_bool(self.missed, serializer);
     sse_encode_bool(self.madeUp, serializer);
   }

@@ -2612,6 +2612,7 @@ const _: fn() = || {
         let _: Option<i64> = DayPlan.routine_id;
         let _: bool = DayPlan.changed;
         let _: Option<i64> = DayPlan.done_workout;
+        let _: bool = DayPlan.planned_done;
         let _: bool = DayPlan.missed;
         let _: bool = DayPlan.made_up;
     }
@@ -2863,6 +2864,7 @@ impl SseDecode for fit_core::model::DayPlan {
         let mut var_routineId = <Option<i64>>::sse_decode(deserializer);
         let mut var_changed = <bool>::sse_decode(deserializer);
         let mut var_doneWorkout = <Option<i64>>::sse_decode(deserializer);
+        let mut var_plannedDone = <bool>::sse_decode(deserializer);
         let mut var_missed = <bool>::sse_decode(deserializer);
         let mut var_madeUp = <bool>::sse_decode(deserializer);
         return fit_core::model::DayPlan {
@@ -2871,6 +2873,7 @@ impl SseDecode for fit_core::model::DayPlan {
             routine_id: var_routineId,
             changed: var_changed,
             done_workout: var_doneWorkout,
+            planned_done: var_plannedDone,
             missed: var_missed,
             made_up: var_madeUp,
         };
@@ -3918,6 +3921,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::DayPlan> {
             self.0.routine_id.into_into_dart().into_dart(),
             self.0.changed.into_into_dart().into_dart(),
             self.0.done_workout.into_into_dart().into_dart(),
+            self.0.planned_done.into_into_dart().into_dart(),
             self.0.missed.into_into_dart().into_dart(),
             self.0.made_up.into_into_dart().into_dart(),
         ]
@@ -4649,6 +4653,7 @@ impl SseEncode for fit_core::model::DayPlan {
         <Option<i64>>::sse_encode(self.routine_id, serializer);
         <bool>::sse_encode(self.changed, serializer);
         <Option<i64>>::sse_encode(self.done_workout, serializer);
+        <bool>::sse_encode(self.planned_done, serializer);
         <bool>::sse_encode(self.missed, serializer);
         <bool>::sse_encode(self.made_up, serializer);
     }

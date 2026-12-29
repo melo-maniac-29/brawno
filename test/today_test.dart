@@ -1,4 +1,7 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/main.dart';
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Week;
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/week/today_page.dart';
@@ -6,6 +9,7 @@ import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/running_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,4 +231,65 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('another workout done first leaves the day\'s own one to start', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    await tester.done(ids.push, 3);
+    await tester.load(_page);
+    expect(find.text('Start Legs'), findsOneWidget);
+    expect(find.text('Done today: Push, 2 sets, 45 min.'), findsOneWidget);
+    expect(find.text('Do it again'), findsNothing);
+    expect(find.textContaining('was missed'), findsNothing);
+    expect(_day('Thursday, Legs, done'), findsOneWidget, reason: 'the day still counts');
+
+    await tester.done(ids.legs, 3);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(_page);
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('Legs'), findsOneWidget);
+    expect(find.text('Start Legs'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a date changed after a workout has the new one to start', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.done(ids.legs, 3);
+    await tester.core(() => store.setDate(date: '2026-12-31', routineId: ids.pull));
+    await tester.load(_page);
+    expect(find.text('Done today: Legs, 2 sets, 45 min.'), findsOneWidget);
+    await tester.hit(find.text('Start Pull'));
+    expect((await tester.core(store.activeWorkout))!.name, 'Pull');
+  });
+
+  testWidgets('a wide machine stands whole inside the margins', (tester) async {
+    final press = await tester.workoutOf('Legs', 'machine-leg-press');
+    final week = await tester.core(
+      () => store.saveWeek(
+        week: Week(id: 0, name: 'Mine', days: [null, null, null, press, null, null, null], active: false),
+        todayDate: monday,
+      ),
+    );
+    await tester.core(() => store.useWeek(id: week, todayDate: monday));
+    for (final width in [320.0, 411.0]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.load(_page);
+      tester.view.physicalSize = Size(width, 915);
+      await tester.answer();
+      final picture = tester.getRect(find.byType(ExerciseImage).first);
+      expect(picture.left, greaterThanOrEqualTo(24), reason: '$width');
+      expect(picture.right, lessThanOrEqualTo(width - 24), reason: '$width');
+    }
+  });
+
+  testWidgets('a running workout is not shown twice on Today', (tester) async {
+    settings.value = settings.value.change(welcomed: true);
+    final ids = await tester.usualWeek();
+    await tester.runAsync(() => live.start(ids.pull));
+    await tester.load(const Shell());
+    expect(find.text('Continue Pull'), findsOneWidget);
+    expect(find.byType(RunningBar), findsNothing);
+    await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('You')));
+    expect(find.byType(RunningBar), findsOneWidget);
+  });
 }

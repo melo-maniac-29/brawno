@@ -120,10 +120,16 @@ class _ShellState extends State<Shell> {
     bottomNavigationBar: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const RunningBar(),
         ValueListenableBuilder(
           valueListenable: homeTab,
-          builder: (context, tab, _) => TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
+          builder: (context, tab, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Today has its own, larger way back into a running workout.
+              if (tab != HomeTab.today.index) const RunningBar(),
+              TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
+            ],
+          ),
         ),
       ],
     ),

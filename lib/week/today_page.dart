@@ -111,7 +111,10 @@ class _TodayPageState extends State<TodayPage> {
     final todays = data.today.weekday - 1;
     final date = daysFrom(weekStart(data.today), 7)[shown];
     final routine = data.routines.byId[day.routineId];
-    final done = data.done[shown];
+    final finished = data.done[shown];
+    // Today's own workout stays until it is done itself, whatever else was.
+    final waiting = routine != null && shown == todays && !day.plannedDone;
+    final done = waiting ? null : finished;
     final running = data.running;
     if (running != null) return _running(context, running);
     final exercises = data.routines.exercises;
@@ -124,11 +127,7 @@ class _TodayPageState extends State<TodayPage> {
       if (done != null)
         _Hero(
           name: done.name,
-          lines: [
-            'Done $other',
-            '${plural(done.exercises.expand((e) => e.sets).where((s) => s.doneAtMs != null).length, 'set')}, '
-                '${minutesText(Duration(milliseconds: (done.endedMs ?? done.startedMs) - done.startedMs))}',
-          ],
+          lines: ['Done $other', _amount(done)],
           picture: done.exercises.isEmpty ? null : pictureId(done.exercises.first.exercise),
         )
       else if (routine != null)
@@ -149,6 +148,8 @@ class _TodayPageState extends State<TodayPage> {
             icon: Icons.play_arrow,
           ),
         ),
+      if (waiting && finished != null)
+        padded(Text('Done today: ${finished.name}, ${_amount(finished)}.', style: TextStyle(color: c.dim))),
       // A day gone by is not planned again.
       if (shown >= todays)
         padded(
@@ -309,6 +310,11 @@ class _TodayPageState extends State<TodayPage> {
   }
 }
 
+/// "12 sets, 45 min"
+String _amount(Workout w) =>
+    '${plural(w.exercises.expand((e) => e.sets).where((s) => s.doneAtMs != null).length, 'set')}, '
+    '${minutesText(Duration(milliseconds: (w.endedMs ?? w.startedMs) - w.startedMs))}';
+
 /// The name of the day's workout, what it is, and a big picture of how it starts.
 class _Hero extends StatelessWidget {
   const _Hero({required this.name, required this.lines, this.picture});
@@ -349,8 +355,8 @@ class _Hero extends StatelessWidget {
         child: Stack(
           children: [
             // A long name takes two lines, so its picture is smaller.
-            if (image(min(290, screen.width - 40), height - (name.length > 12 ? 150 : 108)) case final shown?)
-              Positioned(right: -18, bottom: 0, child: shown),
+            if (image(min(290, screen.width - 48), height - (name.length > 12 ? 150 : 108)) case final shown?)
+              Positioned(right: 24, bottom: 0, child: shown),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: words),

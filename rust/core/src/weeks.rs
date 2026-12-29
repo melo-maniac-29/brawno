@@ -128,6 +128,19 @@ fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> 
         .optional()?)
 }
 
+/// The earliest finished workout of `routine` that started in `[from_ms, to_ms)`.
+fn first_of(db: &Connection, routine: i64, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT id FROM workouts
+             WHERE routine_id = ?1 AND ended_ms IS NOT NULL
+               AND started_ms >= ?2 AND started_ms < ?3
+             ORDER BY started_ms, id LIMIT 1",
+        )?
+        .query_row([routine, from_ms, to_ms], |r| r.get(0))
+        .optional()?)
+}
+
 /// A missed day is made up by its routine, finished on a later day up to today. A workout counts
 /// for the day it was done on if that day plans its routine, and never counts twice.
 fn take_off_made_up(
@@ -302,8 +315,15 @@ impl Store {
                 (None, None) => None,
             };
             let start = usize::from(day);
-            let done_workout =
-                first_done(&self.db, day_starts_ms[start], day_starts_ms[start + 1])?;
+            let (from, to) = (day_starts_ms[start], day_starts_ms[start + 1]);
+            let planned = match routine_id {
+                Some(routine) => first_of(&self.db, routine, from, to)?,
+                None => None,
+            };
+            let done_workout = match planned {
+                Some(id) => Some(id),
+                None => first_done(&self.db, from, to)?,
+            };
             // Days before the week was in use were never planned. Made up ones are taken off below.
             let missed = day < today
                 && routine_id.is_some()
@@ -315,6 +335,7 @@ impl Store {
                 routine_id,
                 changed: changed.is_some(),
                 done_workout,
+                planned_done: planned.is_some(),
                 missed,
                 made_up: false,
             });
