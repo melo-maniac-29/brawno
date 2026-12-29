@@ -8,7 +8,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,7 +83,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final back = TopBar(left: TextAction('Back', () => Navigator.pop(context)));
+    const back = BackBar();
     return Scaffold(
       body: SafeArea(
         child: Loader(

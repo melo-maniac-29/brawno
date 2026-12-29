@@ -52,42 +52,46 @@ class _YouTabState extends State<YouTab> {
   Widget build(BuildContext context) {
     final now = widget.now();
     final month = _month;
+    final text = Theme.of(context).textTheme;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      padding: const EdgeInsets.fromLTRB(24, 16, 20, 8),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
           children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(monthName(month, now), style: Theme.of(context).textTheme.headlineSmall),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous month',
-                      onPressed: () => _move(-1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    IconButton(
-                      tooltip: 'Next month',
-                      onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            TextAction('Settings', () => _open(const SettingsPage()), end: true),
+            Semantics(header: true, child: Text('You', style: text.headlineSmall!.copyWith(fontSize: 24))),
+            SlantButton('Settings', () => _open(const SettingsPage())),
           ],
         ),
+      ),
+    );
+
+    final months = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(monthName(month, now), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Previous month',
+            color: context.colors.ink,
+            onPressed: () => _move(-1),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          IconButton(
+            tooltip: 'Next month',
+            color: context.colors.ink,
+            onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
       ),
     );
 
@@ -99,29 +103,28 @@ class _YouTabState extends State<YouTab> {
         // The month on screen may be newer than what is loaded.
         final loaded = data.month == month ? data : null;
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  if (loaded != null) _summary(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now),
-                  const SizedBox(height: 16),
-                  _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
+                  YouTraining(key: const ValueKey('training'), now: widget.now),
                   YouLifts(key: const ValueKey('lifts'), now: widget.now),
-                  if (loaded != null && loaded.recent.isEmpty) ...[
-                    const SizedBox(height: 24),
-                    const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
+                  months,
+                  if (loaded != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                       child: Text(
-                        'Finish a workout and it shows up here.',
+                        monthSentence(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now),
                         style: TextStyle(color: context.colors.dim),
                       ),
                     ),
-                  ],
+                  _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
+                  YouWeight(key: const ValueKey('weight'), now: widget.now),
                   if (data.recent.isNotEmpty) ...[
-                    const SizedBox(height: 24),
+                    const SectionTitle('Recent workouts'),
                     for (final summary in data.recent)
                       WorkoutBlock(
                         summary,
@@ -129,9 +132,11 @@ class _YouTabState extends State<YouTab> {
                         now: now,
                         onTap: () => openPastWorkout(context, summary.id, now: widget.now),
                       ),
-                    Ruled(child: TextAction('All workouts', () => _open(WorkoutsPage(now: widget.now)))),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: SlantButton('All workouts', () => _open(WorkoutsPage(now: widget.now)), wide: true),
+                    ),
                   ],
-                  YouWeek(key: const ValueKey('week'), now: widget.now),
                 ],
               ),
             ),
@@ -139,13 +144,6 @@ class _YouTabState extends State<YouTab> {
         );
       },
     );
-  }
-
-  /// The count of the month, or a plain sentence when there is nothing to count.
-  Widget _summary(DateTime month, List<DateTime> days, DateTime now) {
-    final sentence = monthSentence(month, days, now);
-    final count = monthFacts(month, days, now).count;
-    return count == 0 ? Say(sentence) : GiantCount(count, monthWords(month, days, now), says: sentence);
   }
 }
 

@@ -51,7 +51,7 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
 
   @override
   Widget build(BuildContext context) => SubPage(
-    top: TopBar(left: TextAction('Back', () => Navigator.pop(context)), title: 'Body weight'),
+    top: const BackBar(title: 'Body weight'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -197,9 +197,9 @@ class _EntryState extends State<_Entry> {
                   decoration: const InputDecoration(),
                 ),
               ),
-              TextAction('Day: $day', _day),
+              Align(alignment: Alignment.centerLeft, child: SlantButton('Day: $day', _day)),
               MainButton('Save', (_grams ?? 0) > 0 ? _save : null),
-              if (widget.entry != null) TextAction('Delete', _delete, danger: true),
+              if (widget.entry != null) SlantButton('Delete', _delete, wide: true),
             ],
           ),
         ),

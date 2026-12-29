@@ -407,3 +407,39 @@ class GiantCount extends StatelessWidget {
     );
   }
 }
+
+/// The top of a page opened over another: the way back, the page's name leaning
+/// like the logo, and one action.
+class BackBar extends StatelessWidget {
+  const BackBar({super.key, this.title, this.action});
+  final String? title;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Back',
+          color: context.colors.ink,
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+        ),
+        Expanded(
+          child: title == null
+              ? const SizedBox.shrink()
+              : Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(title!, style: Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 24)),
+                  ),
+                ),
+        ),
+        ?action,
+      ],
+    ),
+  );
+}

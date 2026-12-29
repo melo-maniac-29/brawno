@@ -126,15 +126,16 @@ void main() {
       await lifted(DateTime(2026, 12, 28), grams: 22500);
     });
     await tester.show(you());
-    await down(tester, find.text('Up 5 kg since October'));
     await down(tester, find.bySemanticsLabel('Chest, 1 set'));
-    expect(find.text('Since Monday, counted for the main muscle of each exercise.'), findsOneWidget);
+    await down(tester, find.text('Since Monday, counted for the main muscle of each exercise.'));
+    await down(tester, find.text('+5 kg'));
+    expect(find.text('22.5 kg, since October'), findsOneWidget);
   });
 
   testWidgets('You says so when nothing is recent, and hides what a new person has none of', (tester) async {
     await tester.show(you());
     await down(tester, find.text('Not logged yet'));
-    expect(find.text('Sets this week'), findsNothing);
+    expect(find.text('Sets for each muscle this week'), findsNothing);
     await tester.core(() => lifted(DateTime(2026, 1, 5)));
     dataChanged.value++;
     await tester.answer();

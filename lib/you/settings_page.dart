@@ -7,7 +7,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/licences.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget strip(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
 
     return SubPage(
-      top: TopBar(left: TextAction('Back', () => Navigator.pop(context)), title: 'Settings'),
+      top: const BackBar(title: 'Settings'),
       child: ValueListenableBuilder(
         valueListenable: settings,
         builder: (context, now, _) => ListView(

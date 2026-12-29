@@ -127,12 +127,3 @@ String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
   if (!everyWeek) return first;
   return '$first ${current ? "You haven't" : "You didn't"} miss${current ? 'ed' : ''} a week.';
 }
-
-/// The few words that stand beside the count of [month].
-String monthWords(DateTime month, List<DateTime> workoutDays, DateTime now) {
-  final current = month.year == now.year && month.month == now.month;
-  final (:count, :everyWeek) = monthFacts(month, workoutDays, now);
-  final word = count == 1 ? 'workout' : 'workouts';
-  final when = current ? (everyWeek ? '' : ' so far') : ' in ${monthName(month, now)}';
-  return '$word$when${everyWeek ? ', not one week missed' : ''}';
-}

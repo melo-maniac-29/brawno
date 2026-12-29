@@ -142,6 +142,7 @@ class _LineGraphState extends State<LineGraph> {
                     lowerIsBetter: widget.lowerIsBetter,
                     picked: _picked,
                     full: true,
+                    weight: widget.weight,
                   ),
                 ),
               ),
@@ -170,16 +171,15 @@ class _LineGraphState extends State<LineGraph> {
 
 /// The shape of the last months in a few pixels, beside words that say it.
 class SparkLine extends StatelessWidget {
-  const SparkLine(this.points, {super.key, required this.now, this.lowerIsBetter = false});
+  const SparkLine(this.points, {super.key, required this.now});
   final List<Point> points;
   final DateTime now;
-  final bool lowerIsBetter;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
       size: const Size(64, 32),
-      painter: _Line(points, now, context.colors, lowerIsBetter: lowerIsBetter),
+      painter: _Line(points, now, context.colors, lowerIsBetter: false, bare: false),
     ),
   );
 }
@@ -203,6 +203,7 @@ class _Line extends CustomPainter {
     this.picked,
     this.full = false,
     this.bare = false,
+    this.weight = false,
   });
   final List<Point> points;
   final DateTime now;
@@ -214,6 +215,9 @@ class _Line extends CustomPainter {
 
   /// The thick line without grid or dots.
   final bool bare;
+
+  /// A body weight, which is not work done.
+  final bool weight;
   final int? picked;
 
   @override
@@ -258,7 +262,7 @@ class _Line extends CustomPainter {
       }
     }
     // Red is for work done, which a bare line says by itself.
-    if (!bare) canvas.drawCircle(spots.last, full ? 7 : 3, Paint()..color = colors.hot);
+    if (!bare) canvas.drawCircle(spots.last, full ? 7 : 3, Paint()..color = full && !weight ? colors.hot : colors.ink);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);

@@ -372,6 +372,11 @@ class _OnScreenState extends State<OnScreen> {
       _checking = false;
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox;
+      // A part of a list kept while scrolled away can be built without ever being laid out.
+      if (!box.hasSize) {
+        if (_onScreen) setState(() => _onScreen = false);
+        return;
+      }
       final here = box.localToGlobal(Offset.zero) & box.size;
       bool shows(BuildContext view) {
         final list = view.findRenderObject() as RenderBox;

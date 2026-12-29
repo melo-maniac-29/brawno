@@ -7,7 +7,6 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/workout_block.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +74,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
   Widget build(BuildContext context) {
     final now = widget.now();
     return SubPage(
-      top: TopBar(left: TextAction('Back', () => Navigator.pop(context)), title: 'Workouts'),
+      top: const BackBar(title: 'Workouts'),
       child: _list.isEmpty && !_more
           ? Align(
               alignment: Alignment.topLeft,

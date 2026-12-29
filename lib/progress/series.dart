@@ -99,3 +99,17 @@ int rangeStart(int months, DateTime now) =>
     months == 0 ? 0 : DateTime(now.year, now.month - months, now.day).millisecondsSinceEpoch;
 
 const ranges = {3: '3 months', 12: '1 year', 0: 'All'};
+
+/// Where a comparison starts: "October", or "3 December" for a day of this month.
+String sinceText(int ms, DateTime now) => _thisMonth(ms, now) ? shortDay(ms, now) : monthName(dayOf(ms), now);
+
+/// What was gained or lost from the first of [points] to the latest, "+7.5 kg", or null
+/// with nothing to compare.
+String? gainText(List<Point> points, String Function(int) format) {
+  if (points.length < 2) return null;
+  final difference = points.last.value - points.first.value;
+  final by = format(difference.abs());
+  // Alike as written is alike.
+  if (format(points.first.value) == format(points.last.value)) return null;
+  return '${difference > 0 ? '+' : '−'}$by';
+}

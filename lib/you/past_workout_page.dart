@@ -53,23 +53,20 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final back = TextAction('Back', () => Navigator.pop(context));
     return Scaffold(
       body: SafeArea(
         child: Loader(
-          header: TopBar(left: back),
+          header: const BackBar(),
           // A deleted workout is gone; do not look for it while leaving.
           load: () => _deleted ? Completer<Workout>().future : store.workout(id: widget.id),
           builder: (context, workout) => Column(
             children: [
-              TopBar(
-                left: back,
-                right: TextAction(
+              BackBar(
+                action: SlantButton(
                   'Edit',
                   () =>
                       Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
-                  end: true,
                 ),
               ),
               Expanded(
@@ -142,18 +139,16 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
             ],
           ),
         ),
-      Ruled(
-        minHeight: 56,
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 16,
-            children: [
-              TextAction('Do it again', () => openWorkout(context, again: widget.id)),
-              TextAction('Delete', _delete, danger: true, end: true),
-            ],
-          ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          runSpacing: 8,
+          children: [
+            SlantButton('Do it again', () => openWorkout(context, again: widget.id)),
+            SlantButton('Delete', _delete),
+          ],
         ),
       ),
     ];

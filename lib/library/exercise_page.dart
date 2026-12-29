@@ -10,7 +10,6 @@ import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -61,19 +60,7 @@ class _ExercisePageState extends State<ExercisePage> {
 
   @override
   Widget build(BuildContext context) {
-    // The words line up with the page, so the arrow itself sits 8 px in.
-    final back = Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: IconButton(
-          tooltip: 'Back',
-          color: context.colors.ink,
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-        ),
-      ),
-    );
+    const back = BackBar();
     return Scaffold(
       body: SafeArea(
         child: Loader(
@@ -189,13 +176,10 @@ class _ExercisePageState extends State<ExercisePage> {
       };
       numbers.add(_number(measureText(measure, e, best), reps == null ? label : '$label, ${plural(reps, 'rep')}', dim));
       if (points.length > 1) {
-        final first = points.first, difference = points.last.value - first.value;
-        final day = dayOf(first.ms);
-        final since = day.year == now.year && day.month == now.month ? shortDay(first.ms, now) : monthName(day, now);
-        final by = measureText(measure, e, difference.abs());
+        final since = sinceText(points.first.ms, now);
         numbers.add(
           _number(
-            difference == 0 ? 'Same' : '${difference > 0 ? '+' : '−'}$by',
+            gainText(points, (n) => measureText(measure, e, n)) ?? 'Same',
             lower ? 'Help since $since' : 'Since $since',
             dim,
           ),

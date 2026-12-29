@@ -212,8 +212,8 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
       },
       child: SubPage(
         top: TopBar(
-          left: TextAction('Cancel', () => Navigator.maybePop(context)),
-          right: TextAction('Save', _save, end: true),
+          left: SlantButton('Cancel', () => Navigator.maybePop(context)),
+          right: SlantButton('Save', _save, chosen: true),
         ),
         // Not a lazy list: every field keeps what was typed into it.
         child: SingleChildScrollView(
@@ -238,7 +238,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
               _moment('Started', _started, _changeStart),
               _moment('Ended', _ended, _changeEnd),
               for (final e in _exercises) KeyedSubtree(key: ObjectKey(e), child: _exercise(context, e)),
-              Ruled(line: false, child: TextAction('Add exercises', _addExercises)),
+              _padded(SlantButton('Add exercises', _addExercises, wide: true)),
               _padded(
                 Labelled(
                   'Notes',
@@ -308,7 +308,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                 onChanged: (text) => setState(() => e.notes = text),
               ),
             ),
-          TextAction('Add set', () => _addSet(e)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: SlantButton('Add set', () => _addSet(e))),
         ],
       ),
     );

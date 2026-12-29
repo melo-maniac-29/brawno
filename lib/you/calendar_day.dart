@@ -1,4 +1,5 @@
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ class CalendarDay extends StatelessWidget {
     final text = Theme.of(context).textTheme.bodyLarge!;
     final today = day == DateTime(now.year, now.month, now.day);
     final trained = workouts.isNotEmpty;
+    final inset = isBigText(context) ? 0.0 : 8.0;
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -35,19 +37,23 @@ class CalendarDay extends StatelessWidget {
               Positioned.fill(
                 top: 8,
                 bottom: 8,
-                left: 8,
-                right: 8,
+                // Large digits need the whole cell.
+                left: inset,
+                right: inset,
                 child: DecoratedBox(
                   decoration: ShapeDecoration(color: c.ink, shape: const SlantBorder(radius: 2)),
                 ),
               ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${day.day}',
-                style: text.copyWith(
-                  color: today ? c.bg : (trained ? c.ink : c.dim),
-                  fontWeight: today || trained ? FontWeight.w700 : null,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: today ? inset + 4 : 0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${day.day}',
+                  style: text.copyWith(
+                    color: today ? c.bg : (trained ? c.ink : c.dim),
+                    fontWeight: today || trained ? FontWeight.w700 : null,
+                  ),
                 ),
               ),
             ),
