@@ -372,3 +372,59 @@ class SlantSwitch extends StatelessWidget {
     );
   }
 }
+
+/// Words side by side to narrow a list by, the chosen one underlined. Scrolls sideways.
+class FilterRow<T> extends StatelessWidget {
+  const FilterRow(this.options, this.chosen, this.onChoose, {super.key});
+  final Map<T, String> options;
+  final T chosen;
+  final ValueChanged<T> onChoose;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Row(children: [for (final o in options.entries) _option(context, o)]),
+  );
+
+  Widget _option(BuildContext context, MapEntry<T, String> option) {
+    final c = context.colors;
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    final selected = option.key == chosen;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: () => onChoose(option.key),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          // As wide as its words, so the underline is too.
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                Text(
+                  option.value,
+                  textAlign: TextAlign.center,
+                  style: selected ? style.copyWith(fontWeight: FontWeight.w700) : style.copyWith(color: c.dim),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  height: 4,
+                  decoration: ShapeDecoration(
+                    color: selected ? c.hot : Colors.transparent,
+                    shape: const SlantBorder(radius: 0, lean: 0.56),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

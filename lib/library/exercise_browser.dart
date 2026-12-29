@@ -4,7 +4,6 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _groups = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
@@ -45,11 +44,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
           decoration: InputDecoration(hintText: 'Search ${_total ?? ''} exercises'.replaceAll('  ', ' ')),
         ),
       ),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(children: [for (final group in _groups) _filter(group)]),
-      ),
+      FilterRow({for (final group in _groups) group: group}, _group, (group) => setState(() => _group = group)),
       Expanded(
         child: Loader(
           of: (_search, _group),
@@ -61,47 +56,6 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
       ),
     ],
   );
-
-  Widget _filter(String group) {
-    final c = context.colors;
-    final style = Theme.of(context).textTheme.bodyMedium!;
-    final selected = group == _group;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: () => setState(() => _group = group),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          // As wide as its word, so the underline is too.
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                Text(
-                  group,
-                  textAlign: TextAlign.center,
-                  style: selected ? style.copyWith(fontWeight: FontWeight.w700) : style.copyWith(color: c.dim),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 4,
-                  decoration: ShapeDecoration(
-                    color: selected ? c.hot : Colors.transparent,
-                    shape: const SlantBorder(radius: 0, lean: 0.56),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _grid(BuildContext context, List<Exercise> found) {
     final columns = isBigText(context) ? 1 : 2;

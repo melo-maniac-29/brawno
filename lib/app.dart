@@ -24,6 +24,9 @@ final settings = ValueNotifier(
   ),
 );
 
+/// Which tab is shown.
+final homeTab = ValueNotifier(0);
+
 /// Goes up whenever routines, workouts or exercises were changed, so open lists load again.
 final dataChanged = ValueNotifier(0);
 
@@ -42,6 +45,7 @@ Future<void> reloadSettings() async => _use(await store.settings());
 Future<void> goHome(NavigatorState navigator) async {
   dataChanged.value++;
   await reloadSettings();
+  homeTab.value = 0;
   navigator.popUntil((route) => route.isFirst);
 }
 

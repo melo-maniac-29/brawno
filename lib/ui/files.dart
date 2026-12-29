@@ -1,0 +1,52 @@
+/// Files in and out of the app, over a small channel to Android: the share sheet, the system's
+/// file picker and files other apps hand over. No storage permission is needed.
+library;
+
+import 'package:flutter/services.dart';
+
+const _files = MethodChannel('files');
+
+/// The largest plan file.
+const planBytes = 256 * 1024;
+
+/// Hands [text] to another app as a file called [name].
+Future<void> shareFile(String name, String text) => _call<void>('share', {'name': name, 'text': text});
+
+/// The text of a file the person picks, or null if they pick none. Larger files are refused.
+Future<String?> openFile({int maxBytes = planBytes}) => _call<String>('open', {'maxBytes': maxBytes});
+
+/// The text of a file another app handed over, once, or null.
+Future<String?> takeReceivedFile({int maxBytes = planBytes}) async {
+  try {
+    return await _call<String>('takeReceived', {'maxBytes': maxBytes});
+  } on MissingPluginException {
+    return null;
+  }
+}
+
+/// Calls [onFile] when a file arrives while the app is running; null stops that.
+void onFileReceived(void Function()? onFile) => _files.setMethodCallHandler(
+  onFile == null
+      ? null
+      : (call) async {
+          if (call.method == 'received') onFile();
+        },
+);
+
+Future<T?> _call<T>(String method, Map<String, Object> arguments) async {
+  try {
+    return await _files.invokeMethod<T>(method, arguments);
+  } on PlatformException catch (e) {
+    // The Android side writes plain words.
+    throw StateError(e.message ?? 'That did not work.');
+  }
+}
+
+/// A file name people can read, safe on any phone.
+String fileName(String title) {
+  final plain = title.replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} _-]', unicode: true), ' ');
+  final words = plain.trim().replaceAll(RegExp(r'\s+'), ' ');
+  // A file name may hold 255 bytes, and a letter can take four.
+  final short = String.fromCharCodes(words.runes.take(50)).trim();
+  return '${short.isEmpty ? 'Plan' : short}.json';
+}
