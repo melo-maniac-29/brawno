@@ -65,6 +65,33 @@ void main() {
     expect((past.id, past.sets), (id, 1));
   });
 
+  test('a finished workout is started again, and the running routine is known', () async {
+    final routine = await saveRoutine(
+      routine: const Routine(
+        id: 0,
+        name: 'Legs',
+        exercises: [
+          RoutineExercise(
+            exerciseId: 'barbell-squat',
+            notes: '',
+            alternatives: [],
+            sets: [PlannedSet(setType: SetType.warmUp, target: Values(weightGrams: 40000, reps: 5), restS: 60)],
+          ),
+        ],
+      ),
+    );
+    final first = await startWorkout(routineId: routine, nowMs: 1000);
+    await completeSet(setId: first.exercises.single.sets.single.id, nowMs: 2000);
+    final done = await finishWorkout(name: 'Legs', notes: '', endedMs: 3000, updateRoutine: false);
+    expect(await activeRoutine(), isNull);
+
+    final again = await repeatWorkout(workoutId: done, nowMs: 4000);
+    final set = again.exercises.single.sets.single;
+    expect((set.setType, set.restS, set.values.reps, set.doneAtMs), (SetType.warmUp, 60, 5, null));
+    expect(await activeRoutine(), routine);
+    await expectLater(repeatWorkout(workoutId: done, nowMs: 5000), throwsA(isA<AnyhowException>()));
+  });
+
   test('a refused call reaches Dart as an error with its message', () async {
     await expectLater(undoSet(setId: 1), throwsA(isA<AnyhowException>()));
     await expectLater(

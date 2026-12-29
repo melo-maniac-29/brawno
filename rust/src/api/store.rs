@@ -78,6 +78,16 @@ pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_workout(routine_id, now_ms))
 }
 
+/// A new workout with the exercises and sets of a finished one.
+pub fn repeat_workout(workout_id: i64, now_ms: i64) -> Result<Workout> {
+    with(|s| s.repeat_workout(workout_id, now_ms))
+}
+
+/// The routine the running workout came from, if any.
+pub fn active_routine() -> Result<Option<i64>> {
+    with(|s| s.active_routine())
+}
+
 pub fn active_workout() -> Result<Option<Workout>> {
     with(|s| s.active_workout())
 }

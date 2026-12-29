@@ -6,15 +6,15 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens the live workout. Starts one first if none is running: from [routineId], or empty.
-/// [onRunning] is called once it runs, before its page opens.
-Future<void> openWorkout(BuildContext context, {int? routineId, Future<void> Function()? onRunning}) async {
+/// Opens the live workout. Starts one first if none is running: from [routineId], as [again] the
+/// finished workout with that id, or empty. [onRunning] is called once it runs, before its page opens.
+Future<void> openWorkout(BuildContext context, {int? routineId, int? again, Future<void> Function()? onRunning}) async {
   final model = live;
   if (model.pageOpen) return;
   model.pageOpen = true;
   try {
     final wasRunning = model.workout != null;
-    if (!wasRunning && !await model.start(routineId)) {
+    if (!wasRunning && !await (again == null ? model.start(routineId) : model.startAgain(again))) {
       // It may be running already without this app knowing.
       await model.load();
       if (model.workout == null) {
@@ -23,7 +23,8 @@ Future<void> openWorkout(BuildContext context, {int? routineId, Future<void> Fun
       }
     }
     if (!context.mounted) return;
-    if (wasRunning && routineId != null) model.error = 'A workout is already running. Finish it first.';
+    if (wasRunning && (routineId != null || again != null))
+      model.error = 'A workout is already running. Finish it first.';
     // Held now, as [onRunning] may take the page of [context] away.
     final navigator = Navigator.of(context);
     await onRunning?.call();

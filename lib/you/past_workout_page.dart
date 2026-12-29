@@ -10,6 +10,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,7 +141,17 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         ),
       Ruled(
         minHeight: 56,
-        child: Align(alignment: Alignment.centerRight, child: TextAction('Delete', _delete, danger: true, end: true)),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 16,
+            children: [
+              TextAction('Do it again', () => openWorkout(context, again: widget.id)),
+              TextAction('Delete', _delete, danger: true, end: true),
+            ],
+          ),
+        ),
       ),
     ];
   }

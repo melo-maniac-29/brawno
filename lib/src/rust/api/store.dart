@@ -51,6 +51,13 @@ Future<PlatformInt64?> nextRoutine() => RustLib.instance.api.crateApiStoreNextRo
 Future<Workout> startWorkout({PlatformInt64? routineId, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreStartWorkout(routineId: routineId, nowMs: nowMs);
 
+/// A new workout with the exercises and sets of a finished one.
+Future<Workout> repeatWorkout({required PlatformInt64 workoutId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreRepeatWorkout(workoutId: workoutId, nowMs: nowMs);
+
+/// The routine the running workout came from, if any.
+Future<PlatformInt64?> activeRoutine() => RustLib.instance.api.crateApiStoreActiveRoutine();
+
 Future<Workout?> activeWorkout() => RustLib.instance.api.crateApiStoreActiveWorkout();
 
 Future<Workout> setValues({required PlatformInt64 setId, required Values values}) =>

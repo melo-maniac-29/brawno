@@ -22,6 +22,9 @@ typedef _Data = ({
   Routine? next,
   Workout? active,
 
+  /// The routine the running workout came from.
+  int? activeRoutine,
+
   /// When each routine was last started.
   Map<int, int> lastDone,
   Map<String, Exercise> exercises,
@@ -34,6 +37,7 @@ Future<_Data> _load() async {
     routines: routines,
     next: routines.where((r) => r.id == nextId).firstOrNull,
     active: await store.activeWorkout(),
+    activeRoutine: await store.activeRoutine(),
     lastDone: {for (final (id, startedMs) in await store.lastDone()) id: startedMs},
     exercises: await exercisesById([
       for (final r in routines)
@@ -86,7 +90,7 @@ class _WorkoutTabState extends State<WorkoutTab> {
                 const Brand(),
                 active != null ? _running(context, active, height) : _next(context, next!, data.exercises, height),
                 for (final routine in data.routines)
-                  if (active != null || routine.id != next!.id) _row(context, routine, data),
+                  if (routine.id != (active != null ? data.activeRoutine : next!.id)) _row(context, routine, data),
                 Ruled(
                   child: SizedBox(
                     width: double.infinity,

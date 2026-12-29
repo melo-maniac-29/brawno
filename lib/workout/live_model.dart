@@ -145,8 +145,13 @@ class LiveModel extends ChangeNotifier {
   /// Reads the running workout, if there is one.
   Future<bool> load() => _change(store.activeWorkout);
 
-  Future<bool> start(int? routineId) async {
-    final started = await _change(() => store.startWorkout(routineId: routineId, nowMs: now()));
+  Future<bool> start(int? routineId) => _begin(() => store.startWorkout(routineId: routineId, nowMs: now()));
+
+  /// Starts the finished workout [workoutId] over.
+  Future<bool> startAgain(int workoutId) => _begin(() => store.repeatWorkout(workoutId: workoutId, nowMs: now()));
+
+  Future<bool> _begin(Future<Workout> Function() call) async {
+    final started = await _change(call);
     if (started) dataChanged.value++;
     return started;
   }

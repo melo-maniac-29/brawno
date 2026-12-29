@@ -34,12 +34,14 @@ void main() {
 
   testWidgets('a running workout is continued, not started again', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
+    await tester.routine('Legs', [entry('barbell-squat')]);
     await tester.core(() => store.startWorkout(routineId: id, nowMs: 1000));
     await tester.load(tab);
     expect(find.text('Continue Upper'), findsOneWidget);
     expect(find.text('Start Upper'), findsNothing);
     expect(find.text('Empty workout'), findsNothing);
-    expect(find.text('Upper'), findsNWidgets(2)); // the giant name, and still in the list
+    expect(find.text('Upper'), findsOneWidget); // the giant name only, not again in the list
+    expect(find.text('Legs'), findsOneWidget);
   });
 
   testWidgets('nothing overflows with a long name and text at 200%', (tester) async {

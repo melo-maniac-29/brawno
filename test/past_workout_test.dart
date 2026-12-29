@@ -1,16 +1,19 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'live_support.dart' show useLiveModel;
 import 'support.dart';
 import 'you_data.dart';
 
 void main() {
-  useRealStore();
+  useLiveModel();
 
   final start = DateTime(2026, 12, 28, 18);
   final now = DateTime(2026, 12, 29, 9);
@@ -51,6 +54,28 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     expect(find.textContaining('AnyhowException'), findsNothing);
     expect(find.textContaining('workout'), findsWidgets);
+  });
+
+  testWidgets('do it again starts the same exercises and opens them', (tester) async {
+    await open(tester);
+    await tester.tapAndAnswer(find.text('Do it again'));
+    await tester.answer();
+    final running = (await tester.core(activeWorkout))!;
+    expect(running.name, 'Pull');
+    expect(running.exercises.single.exercise.id, bench);
+    expect(running.exercises.single.sets.single.values.reps, 10);
+    expect(find.byType(LivePage), findsOneWidget);
+  });
+
+  testWidgets('do it again while a workout runs says so and opens the running one', (tester) async {
+    await open(tester);
+    final other = await tester.core(() => startWorkout(nowMs: 1));
+    await tester.core(live.load); // as the app does when it starts
+    await tester.tapAndAnswer(find.text('Do it again'));
+    await tester.answer();
+    expect(find.text('A workout is already running. Finish it first.'), findsOneWidget);
+    expect((await tester.core(activeWorkout))!.id, other.id);
+    expect(find.byType(LivePage), findsOneWidget);
   });
 
   testWidgets('delete asks first', (tester) async {
