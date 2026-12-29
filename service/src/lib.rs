@@ -83,6 +83,7 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Put, ["v1", "blocks", id]) => to!("PUT block", people::block(&mut call, id)),
         (Delete, ["v1", "blocks", id]) => to!("DELETE block", people::unblock(&mut call, id)),
         (Get, ["p", id]) => to!("GET shared", plans::shared(&mut call, id)),
+        (Get, ["t", code]) => to!("GET invite link", team::shared(code)),
         (Get, ["v1", "plans"]) => to!("GET plans", plans::browse(&mut call)),
         (Get, ["v1", "plans", id]) => to!("GET plan", plans::get(&mut call, id)),
         (Put, ["v1", "plans", id]) => to!("PUT plan", plans::publish(&mut call, id)),

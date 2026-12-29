@@ -238,6 +238,20 @@ test('invitations are between two who follow each other, and end when that does'
   await follow(host, uninvited)
   assert.equal((await join(uninvited, { team: team.id })).code, 'not_found')
 
+  // Both follows must be ones the other can see: one made under 18 is not.
+  const hidden = await person()
+  await follow(host, hidden)
+  await invite(host, team.id, hidden)
+  for (const [from, to] of [[host.id, hidden.id], [hidden.id, host.id]]) {
+    const shown = (value) => db.prepare('UPDATE follows SET shown = ? WHERE account_id = ? AND other_id = ?').bind(value, from, to).run()
+    await shown(0)
+    assert.deepEqual((await ok('GET', '/v1/me/invites', { token: hidden.token })).items, [])
+    assert.equal((await join(hidden, { team: team.id })).code, 'not_found')
+    assert.equal((await invite(host, team.id, hidden)).code, 'not_found')
+    await shown(1)
+  }
+  assert.equal((await ok('GET', '/v1/me/invites', { token: hidden.token })).items.length, 1)
+
   // Declined is gone.
   await ok('DELETE', `/v1/me/invites/${team.id}`, { token: fan.token })
   assert.equal((await join(fan, { team: team.id })).code, 'not_found')
@@ -317,6 +331,12 @@ test('the daily job removes what is left of ended sessions', async () => {
   assert.equal((await ok('GET', '/v1/me/team', { token: host.token })).team, null)
   assert.equal((await upgrade(host, team.id)).status, 404)
   assert.equal((await join(await person(), { code: team.code })).code, 'not_found')
+  // Nobody was let into what has ended.
+  assert.deepEqual(await memberIds(team.id), [host.id])
+  // Nor is it said to someone elsewhere that there was such a session.
+  const busy = await person()
+  await open(busy)
+  assert.equal((await join(busy, { code: team.code })).code, 'not_found')
   await daily()
   assert.equal(await db.prepare('SELECT count(*) AS n FROM teams WHERE id = ?').bind(team.id).first('n'), 0)
   assert.equal(await db.prepare('SELECT count(*) AS n FROM team_members WHERE team_id = ?').bind(team.id).first('n'), 0)

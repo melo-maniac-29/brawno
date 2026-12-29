@@ -69,6 +69,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `GET /v1/plans?place=&days=&q=` | Browse (most trained with first) or search (newest first) | no |
 | `GET /v1/plans/{plan}` | One plan with its file | no |
 | `GET /p/{plan}` | The page behind a shared link; it opens `brawno://plan/{plan}` in the app | no |
+| `GET /t/{code}` | The page behind an invite link; it opens `brawno://join/{code}` | no |
 | `PUT /v1/plans/{plan}` | Publish or change; the body is the plan file, the id is made by the phone | yes |
 | `DELETE /v1/plans/{plan}` | Take down | yes |
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |
@@ -92,7 +93,7 @@ keeps the newest and passes it on. A repeat or an older one does nothing, so aft
 connects again, and sends its state if the `n` in its own entry of `welcome` is behind. Hidden weights are dropped on
 arrival. No free text passes through, except the names on profiles and the routine the host started with.
 
-- The host starts it, gets an 8 character code and the link `brawno://join/<code>`, and may invite. At most 8 people,
+- The host starts it, gets an 8 character code and a link to it (`/t/<code>`), and may invite. At most 8 people,
   one session at a time for each account, adults with a saved name only. It ends when the host ends it, when the last
   member leaves, or after 6 hours.
 - **Under 18: none.** An invitation needs two who follow each other, and nobody can follow someone under 18.
@@ -105,6 +106,8 @@ arrival. No free text passes through, except the names on profiles and the routi
 - The object hibernates between messages (`ping` is answered without waking it), and its alarm removes everything
   when the session's time is up. D1 holds only who may be there (`migrations/0002_teams.sql`); the daily job removes
   what an alarm left.
+- `0002_teams.sql` applies over a database that already holds `0001` and rows
+  ([`test/migrate.test.mjs`](test/migrate.test.mjs)). Apply it before deploying this Worker.
 
 ### What the free plan holds
 
@@ -155,9 +158,8 @@ until 00:00 UTC, and everyone's own logging goes on.
 
 ## The database
 
-Migrations are numbered files in `migrations/`. **`0001_first.sql` freezes at the first deployment**: until then it is
-changed in place. **Never edit one that has run on the real database**; add the next number and add it to
-`migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
+Migrations are numbered files in `migrations/`. `0001_first.sql` has run on the real database. **Never edit one that
+has**; add the next number and add it to `migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
 index; browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 
 ## What is known to be limited

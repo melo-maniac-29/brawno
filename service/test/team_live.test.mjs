@@ -10,7 +10,13 @@ test('four people train together, from the start to the end', async () => {
   const [host, anu, vishnu, meera] = [await person('Host'), await person('Anu'), await person('Vishnu'), await person('Meera')]
   const team = await open(host)
   assert.match(team.code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/)
-  assert.equal(team.link, `brawno://join/${team.code}`)
+  assert.equal(team.link, `http://brawno.test/t/${team.code}`)
+  const page = await mf.dispatchFetch(team.link)
+  assert.match(await page.text(), new RegExp(`href="brawno://join/${team.code}"`))
+  assert.match(page.headers.get('Content-Security-Policy'), /default-src 'none'/)
+  // Any code of the right shape gets the same page, and anything else none.
+  assert.equal((await mf.dispatchFetch('http://brawno.test/t/AAAAAAAA')).status, 200)
+  for (const bad of ['AAAAAAA', 'AAAAAAA0', '%3Cscript%3E']) assert.equal((await mf.dispatchFetch(`http://brawno.test/t/${bad}`)).status, 404, bad)
   assert.equal(team.host, true)
   assert.ok(team.ends_at > Date.now() + 5.9 * 3600_000 && team.ends_at < Date.now() + 6.1 * 3600_000)
 

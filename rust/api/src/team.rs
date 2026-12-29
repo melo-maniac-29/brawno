@@ -29,7 +29,8 @@ pub struct Team {
     pub id: String,
     /// Whether you started it.
     pub host: bool,
-    /// Only for the host: what others type to join, and the same as a link.
+    /// Only for the host: what others type to join, and a link to a page that opens
+    /// `brawno://join/{code}` in the app.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

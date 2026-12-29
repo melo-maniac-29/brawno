@@ -44,17 +44,34 @@ struct Row {
 }
 
 impl Row {
-    fn team(self, me: &str) -> Team {
+    fn team(self, me: &str, origin: &str) -> Team {
         let host = self.host_id.as_deref() == Some(me);
         let code = host.then_some(self.code);
         Team {
-            link: code.as_ref().map(|code| format!("brawno://join/{code}")),
+            link: code.as_ref().map(|code| format!("{origin}/t/{code}")),
             code,
             host,
             id: self.id,
             ends_at: self.ends_at,
         }
     }
+}
+
+/// The address the service was asked at, for the invite link.
+fn origin(call: &Call) -> Answer<String> {
+    Ok(call.req.url()?.origin().ascii_serialization())
+}
+
+/// The page behind an invite link.
+pub async fn shared(code: &str) -> Answer {
+    if code.len() != CODE || !code.bytes().all(|b| LETTERS.contains(&b)) {
+        return Err(Fail::new(Code::NotFound));
+    }
+    let response = Response::from_html(crate::page::team(code))?;
+    let headers = response.headers();
+    headers.set("Content-Security-Policy", crate::page::POLICY)?;
+    headers.set("Referrer-Policy", "no-referrer")?;
+    Ok(response)
 }
 
 /// The running session the account is in.
@@ -196,14 +213,15 @@ pub async fn start(call: &mut Call) -> Answer {
 async fn current_team(call: &Call, caller: &Caller) -> Answer {
     let row = current_of(call, &caller.id).await?;
     let row = row.ok_or_else(|| Fail::new(Code::NotFound))?;
-    reply::json(&row.team(&caller.id))
+    reply::json(&row.team(&caller.id, &origin(call)?))
 }
 
 pub async fn current(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let row = current_of(call, &caller.id).await?;
+    let origin = origin(call)?;
     reply::json(&CurrentTeam {
-        team: row.map(|row| row.team(&caller.id)),
+        team: row.map(|row| row.team(&caller.id, &origin)),
     })
 }
 
@@ -281,7 +299,7 @@ pub async fn join(call: &mut Call) -> Answer {
     }
     let joined = current_of(call, &caller.id).await?;
     let joined = joined.filter(|row| row.id == team.id).ok_or_else(gone)?;
-    reply::json(&joined.team(&caller.id))
+    reply::json(&joined.team(&caller.id, &origin(call)?))
 }
 
 /// Lets the account in. The conditions are asked again in the statement, as a block, a removal or one

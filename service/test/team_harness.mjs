@@ -50,7 +50,7 @@ export async function teamServer(options) {
     const inbox = []
     const waiting = []
     let closed
-    const ended = new Promise((resolve) => (closed = resolve))
+    const closing = new Promise((resolve) => (closed = resolve))
     ws.addEventListener('message', (event) => {
       const message = event.data === 'pong' ? { type: 'pong' } : JSON.parse(event.data)
       waiting.length ? waiting.shift()(message) : inbox.push(message)
@@ -59,7 +59,11 @@ export async function teamServer(options) {
     ws.accept()
     const phone = {
       ws,
-      ended,
+      /** The code the service closed the socket with. */
+      get ended() {
+        const tooLong = new Promise((_, reject) => setTimeout(() => reject(new Error('the socket stayed open')), 8000).unref())
+        return Promise.race([closing, tooLong])
+      },
       inbox,
       send: (message) => ws.send(typeof message === 'string' ? message : JSON.stringify(message)),
       /** The next message, which must be of this type if one is given. */
