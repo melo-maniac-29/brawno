@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "brawno-service",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "build": { "command": "./.tools/bin/worker-build --release" }
+}
