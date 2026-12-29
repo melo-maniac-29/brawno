@@ -11,18 +11,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `with`
 
 /// Opens the data file. Opening it again replaces the old connection.
-Future<void> openStore({required String path}) =>
-    RustLib.instance.api.crateApiStoreOpenStore(path: path);
+Future<void> openStore({required String path}) => RustLib.instance.api.crateApiStoreOpenStore(path: path);
 
-Future<void> syncCatalog({
-  required String catalogJson,
-  required String kindsJson,
-  required String commonJson,
-}) => RustLib.instance.api.crateApiStoreSyncCatalog(
-  catalogJson: catalogJson,
-  kindsJson: kindsJson,
-  commonJson: commonJson,
-);
+Future<void> syncCatalog({required String catalogJson, required String kindsJson, required String commonJson}) =>
+    RustLib.instance.api.crateApiStoreSyncCatalog(
+      catalogJson: catalogJson,
+      kindsJson: kindsJson,
+      commonJson: commonJson,
+    );
 
 Future<List<Exercise>> exercises({required String search, String? group}) =>
     RustLib.instance.api.crateApiStoreExercises(search: search, group: group);
@@ -30,17 +26,14 @@ Future<List<Exercise>> exercises({required String search, String? group}) =>
 Future<List<String>> recentExerciseIds({required int limit}) =>
     RustLib.instance.api.crateApiStoreRecentExerciseIds(limit: limit);
 
-Future<Exercise> exercise({required String id}) =>
-    RustLib.instance.api.crateApiStoreExercise(id: id);
+Future<Exercise> exercise({required String id}) => RustLib.instance.api.crateApiStoreExercise(id: id);
 
 Future<Exercise> createExercise({required NewExercise new_}) =>
     RustLib.instance.api.crateApiStoreCreateExercise(new_: new_);
 
-Future<void> deleteExercise({required String id}) =>
-    RustLib.instance.api.crateApiStoreDeleteExercise(id: id);
+Future<void> deleteExercise({required String id}) => RustLib.instance.api.crateApiStoreDeleteExercise(id: id);
 
-Future<List<Routine>> routines() =>
-    RustLib.instance.api.crateApiStoreRoutines();
+Future<List<Routine>> routines() => RustLib.instance.api.crateApiStoreRoutines();
 
 Future<PlatformInt64> saveRoutine({required Routine routine}) =>
     RustLib.instance.api.crateApiStoreSaveRoutine(routine: routine);
@@ -48,60 +41,36 @@ Future<PlatformInt64> saveRoutine({required Routine routine}) =>
 Future<PlatformInt64> duplicateRoutine({required PlatformInt64 id}) =>
     RustLib.instance.api.crateApiStoreDuplicateRoutine(id: id);
 
-Future<void> deleteRoutine({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreDeleteRoutine(id: id);
+Future<void> deleteRoutine({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteRoutine(id: id);
 
 Future<void> moveRoutine({required PlatformInt64 id, required int toIndex}) =>
     RustLib.instance.api.crateApiStoreMoveRoutine(id: id, toIndex: toIndex);
 
-Future<Workout> startWorkout({
-  PlatformInt64? routineId,
-  required PlatformInt64 nowMs,
-}) => RustLib.instance.api.crateApiStoreStartWorkout(
-  routineId: routineId,
-  nowMs: nowMs,
-);
+Future<Workout> startWorkout({PlatformInt64? routineId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStartWorkout(routineId: routineId, nowMs: nowMs);
 
 /// A new workout with the exercises and sets of a finished one.
-Future<Workout> repeatWorkout({
-  required PlatformInt64 workoutId,
-  required PlatformInt64 nowMs,
-}) => RustLib.instance.api.crateApiStoreRepeatWorkout(
-  workoutId: workoutId,
-  nowMs: nowMs,
-);
+Future<Workout> repeatWorkout({required PlatformInt64 workoutId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreRepeatWorkout(workoutId: workoutId, nowMs: nowMs);
 
-Future<Workout?> activeWorkout() =>
-    RustLib.instance.api.crateApiStoreActiveWorkout();
+Future<Workout?> activeWorkout() => RustLib.instance.api.crateApiStoreActiveWorkout();
 
-Future<Workout> setValues({
-  required PlatformInt64 setId,
-  required Values values,
-}) => RustLib.instance.api.crateApiStoreSetValues(setId: setId, values: values);
+Future<Workout> setValues({required PlatformInt64 setId, required Values values}) =>
+    RustLib.instance.api.crateApiStoreSetValues(setId: setId, values: values);
 
-Future<Workout> completeSet({
-  required PlatformInt64 setId,
-  required PlatformInt64 nowMs,
-}) => RustLib.instance.api.crateApiStoreCompleteSet(setId: setId, nowMs: nowMs);
+Future<Workout> completeSet({required PlatformInt64 setId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreCompleteSet(setId: setId, nowMs: nowMs);
 
-Future<Workout> undoSet({required PlatformInt64 setId}) =>
-    RustLib.instance.api.crateApiStoreUndoSet(setId: setId);
+Future<Workout> undoSet({required PlatformInt64 setId}) => RustLib.instance.api.crateApiStoreUndoSet(setId: setId);
 
-Future<Workout> selectSet({required PlatformInt64 setId}) =>
-    RustLib.instance.api.crateApiStoreSelectSet(setId: setId);
+Future<Workout> selectSet({required PlatformInt64 setId}) => RustLib.instance.api.crateApiStoreSelectSet(setId: setId);
 
-Future<Workout> addSet({required PlatformInt64 workoutExerciseId}) => RustLib
-    .instance
-    .api
-    .crateApiStoreAddSet(workoutExerciseId: workoutExerciseId);
+Future<Workout> addSet({required PlatformInt64 workoutExerciseId}) =>
+    RustLib.instance.api.crateApiStoreAddSet(workoutExerciseId: workoutExerciseId);
 
-Future<Workout> removeSet({required PlatformInt64 setId}) =>
-    RustLib.instance.api.crateApiStoreRemoveSet(setId: setId);
+Future<Workout> removeSet({required PlatformInt64 setId}) => RustLib.instance.api.crateApiStoreRemoveSet(setId: setId);
 
-Future<Workout> changeRest({
-  required PlatformInt64 deltaS,
-  required PlatformInt64 nowMs,
-}) =>
+Future<Workout> changeRest({required PlatformInt64 deltaS, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreChangeRest(deltaS: deltaS, nowMs: nowMs);
 
 Future<Workout> skipRest() => RustLib.instance.api.crateApiStoreSkipRest();
@@ -110,36 +79,18 @@ Future<Workout> addExercises({required List<String> exerciseIds}) =>
     RustLib.instance.api.crateApiStoreAddExercises(exerciseIds: exerciseIds);
 
 Future<Workout> removeExercise({required PlatformInt64 workoutExerciseId}) =>
-    RustLib.instance.api.crateApiStoreRemoveExercise(
-      workoutExerciseId: workoutExerciseId,
-    );
+    RustLib.instance.api.crateApiStoreRemoveExercise(workoutExerciseId: workoutExerciseId);
 
-Future<Workout> moveExercise({
-  required PlatformInt64 workoutExerciseId,
-  required int toIndex,
-}) => RustLib.instance.api.crateApiStoreMoveExercise(
-  workoutExerciseId: workoutExerciseId,
-  toIndex: toIndex,
-);
+Future<Workout> moveExercise({required PlatformInt64 workoutExerciseId, required int toIndex}) =>
+    RustLib.instance.api.crateApiStoreMoveExercise(workoutExerciseId: workoutExerciseId, toIndex: toIndex);
 
-Future<Workout> replaceExercise({
-  required PlatformInt64 workoutExerciseId,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiStoreReplaceExercise(
-  workoutExerciseId: workoutExerciseId,
-  exerciseId: exerciseId,
-);
+Future<Workout> replaceExercise({required PlatformInt64 workoutExerciseId, required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreReplaceExercise(workoutExerciseId: workoutExerciseId, exerciseId: exerciseId);
 
-Future<Workout> swapExercise({
-  required PlatformInt64 workoutExerciseId,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiStoreSwapExercise(
-  workoutExerciseId: workoutExerciseId,
-  exerciseId: exerciseId,
-);
+Future<Workout> swapExercise({required PlatformInt64 workoutExerciseId, required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreSwapExercise(workoutExerciseId: workoutExerciseId, exerciseId: exerciseId);
 
-Future<FinishCheck> finishCheck() =>
-    RustLib.instance.api.crateApiStoreFinishCheck();
+Future<FinishCheck> finishCheck() => RustLib.instance.api.crateApiStoreFinishCheck();
 
 Future<PlatformInt64> finishWorkout({
   required String name,
@@ -153,36 +104,23 @@ Future<PlatformInt64> finishWorkout({
   updateRoutine: updateRoutine,
 );
 
-Future<void> discardWorkout() =>
-    RustLib.instance.api.crateApiStoreDiscardWorkout();
+Future<void> discardWorkout() => RustLib.instance.api.crateApiStoreDiscardWorkout();
 
 /// Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<WorkoutSummary>> workouts({
   PlatformInt64? beforeMs,
   PlatformInt64? beforeId,
   required PlatformInt64 limit,
-}) => RustLib.instance.api.crateApiStoreWorkouts(
-  beforeMs: beforeMs,
-  beforeId: beforeId,
-  limit: limit,
-);
+}) => RustLib.instance.api.crateApiStoreWorkouts(beforeMs: beforeMs, beforeId: beforeId, limit: limit);
 
-Future<List<WorkoutSummary>> workoutsBetween({
-  required PlatformInt64 fromMs,
-  required PlatformInt64 toMs,
-}) => RustLib.instance.api.crateApiStoreWorkoutsBetween(
-  fromMs: fromMs,
-  toMs: toMs,
-);
+Future<List<WorkoutSummary>> workoutsBetween({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreWorkoutsBetween(fromMs: fromMs, toMs: toMs);
 
-Future<Workout> workout({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreWorkout(id: id);
+Future<Workout> workout({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreWorkout(id: id);
 
-Future<void> editWorkout({required Workout workout}) =>
-    RustLib.instance.api.crateApiStoreEditWorkout(workout: workout);
+Future<void> editWorkout({required Workout workout}) => RustLib.instance.api.crateApiStoreEditWorkout(workout: workout);
 
-Future<void> deleteWorkout({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
+Future<void> deleteWorkout({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
 Future<List<ExerciseSession>> exerciseHistory({
@@ -202,28 +140,19 @@ Future<List<ExerciseRecord>> exerciseRecords({required String id}) =>
     RustLib.instance.api.crateApiStoreExerciseRecords(id: id);
 
 /// One point for each workout with this exercise since `from_ms`, oldest first.
-Future<List<ProgressPoint>> exerciseProgress({
-  required String id,
-  required PlatformInt64 fromMs,
-}) =>
+Future<List<ProgressPoint>> exerciseProgress({required String id, required PlatformInt64 fromMs}) =>
     RustLib.instance.api.crateApiStoreExerciseProgress(id: id, fromMs: fromMs);
 
 /// The exercises done in most workouts since `from_ms`.
-Future<List<DoneExercise>> mostDone({
-  required PlatformInt64 fromMs,
-  required PlatformInt64 limit,
-}) => RustLib.instance.api.crateApiStoreMostDone(fromMs: fromMs, limit: limit);
+Future<List<DoneExercise>> mostDone({required PlatformInt64 fromMs, required PlatformInt64 limit}) =>
+    RustLib.instance.api.crateApiStoreMostDone(fromMs: fromMs, limit: limit);
 
 /// Done sets without warm-ups for each main muscle, in workouts started in `[from_ms, to_ms)`.
-Future<List<MuscleSets>> muscleSets({
-  required PlatformInt64 fromMs,
-  required PlatformInt64 toMs,
-}) => RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
+Future<List<MuscleSets>> muscleSets({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
 
-Future<PlatformInt64> addBodyWeight({
-  required PlatformInt64 grams,
-  required PlatformInt64 atMs,
-}) => RustLib.instance.api.crateApiStoreAddBodyWeight(grams: grams, atMs: atMs);
+Future<PlatformInt64> addBodyWeight({required PlatformInt64 grams, required PlatformInt64 atMs}) =>
+    RustLib.instance.api.crateApiStoreAddBodyWeight(grams: grams, atMs: atMs);
 
 Future<void> changeBodyWeight({required BodyWeight weight}) =>
     RustLib.instance.api.crateApiStoreChangeBodyWeight(weight: weight);
@@ -232,10 +161,8 @@ Future<void> deleteBodyWeight({required PlatformInt64 id}) =>
     RustLib.instance.api.crateApiStoreDeleteBodyWeight(id: id);
 
 /// Those measured in `[from_ms, to_ms)`, oldest first.
-Future<List<BodyWeight>> bodyWeights({
-  required PlatformInt64 fromMs,
-  required PlatformInt64 toMs,
-}) => RustLib.instance.api.crateApiStoreBodyWeights(fromMs: fromMs, toMs: toMs);
+Future<List<BodyWeight>> bodyWeights({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreBodyWeights(fromMs: fromMs, toMs: toMs);
 
 /// Everything the person has, as the text of a backup file (docs/backup-format.md).
 Future<String> writeBackup({required PlatformInt64 nowMs}) =>
@@ -246,8 +173,7 @@ Future<BackupSummary> lookAtBackup({required String json}) =>
     RustLib.instance.api.crateApiStoreLookAtBackup(json: json);
 
 /// Replaces everything with what the backup holds, or changes nothing.
-Future<void> restoreBackup({required String json}) =>
-    RustLib.instance.api.crateApiStoreRestoreBackup(json: json);
+Future<void> restoreBackup({required String json}) => RustLib.instance.api.crateApiStoreRestoreBackup(json: json);
 
 /// One row for each done set, for spreadsheets.
 Future<String> writeCsv() => RustLib.instance.api.crateApiStoreWriteCsv();
@@ -259,18 +185,13 @@ Future<void> saveSettings({required Settings settings}) =>
 
 /// The settings, starting with these units if none were ever saved.
 Future<Settings> firstSettings({required bool pounds, required bool miles}) =>
-    RustLib.instance.api.crateApiStoreFirstSettings(
-      pounds: pounds,
-      miles: miles,
-    );
+    RustLib.instance.api.crateApiStoreFirstSettings(pounds: pounds, miles: miles);
 
 /// Checks a plan file and shows what it holds. Nothing is saved.
-Future<Plan> readPlan({required String json}) =>
-    RustLib.instance.api.crateApiStoreReadPlan(json: json);
+Future<Plan> readPlan({required String json}) => RustLib.instance.api.crateApiStoreReadPlan(json: json);
 
 /// The text of a plan file with these routines, without their weights.
-Future<String> writePlan({required Plan plan}) =>
-    RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
+Future<String> writePlan({required Plan plan}) => RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
 
 /// The saved routine with this name, these exercises and sets, added if there is none.
 Future<PlatformInt64> keepRoutine({required Routine routine}) =>
@@ -284,21 +205,15 @@ Future<List<Week>> weeks() => RustLib.instance.api.crateApiStoreWeeks();
 
 /// Adds (id 0) or changes a week. It does not become active. Changing the days of the active week
 /// counts missed days from `today_date` on.
-Future<PlatformInt64> saveWeek({
-  required Week week,
-  required String todayDate,
-}) => RustLib.instance.api.crateApiStoreSaveWeek(
-  week: week,
-  todayDate: todayDate,
-);
+Future<PlatformInt64> saveWeek({required Week week, required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreSaveWeek(week: week, todayDate: todayDate);
 
 /// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
 Future<void> useWeek({required PlatformInt64 id, required String todayDate}) =>
     RustLib.instance.api.crateApiStoreUseWeek(id: id, todayDate: todayDate);
 
 /// Its routines stay.
-Future<void> deleteWeek({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreDeleteWeek(id: id);
+Future<void> deleteWeek({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWeek(id: id);
 
 /// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
 Future<PlatformInt64> usePlanWeek({
@@ -306,23 +221,11 @@ Future<PlatformInt64> usePlanWeek({
   required List<Routine> routines,
   required List<int?> days,
   required String todayDate,
-}) => RustLib.instance.api.crateApiStoreUsePlanWeek(
-  name: name,
-  routines: routines,
-  days: days,
-  todayDate: todayDate,
-);
+}) => RustLib.instance.api.crateApiStoreUsePlanWeek(name: name, routines: routines, days: days, todayDate: todayDate);
 
 /// The same without making it the active week.
-Future<PlatformInt64> savePlanWeek({
-  required String name,
-  required List<Routine> routines,
-  required List<int?> days,
-}) => RustLib.instance.api.crateApiStoreSavePlanWeek(
-  name: name,
-  routines: routines,
-  days: days,
-);
+Future<PlatformInt64> savePlanWeek({required String name, required List<Routine> routines, required List<int?> days}) =>
+    RustLib.instance.api.crateApiStoreSavePlanWeek(name: name, routines: routines, days: days);
 
 /// Whether any date from `today_date` on was changed apart from the week.
 Future<bool> hasChangesFrom({required String todayDate}) =>
@@ -343,88 +246,47 @@ Future<WeekOverview> weekOverview({
 );
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.
-Future<List<DayPlan>> weekView({
-  required Int64List dayStartsMs,
-  required List<String> dates,
-  required int today,
-}) => RustLib.instance.api.crateApiStoreWeekView(
-  dayStartsMs: dayStartsMs,
-  dates: dates,
-  today: today,
-);
+Future<List<DayPlan>> weekView({required Int64List dayStartsMs, required List<String> dates, required int today}) =>
+    RustLib.instance.api.crateApiStoreWeekView(dayStartsMs: dayStartsMs, dates: dates, today: today);
 
 /// The part of the body this week is behind on, if a week is in use. Takes what `week_view` takes.
-Future<LowGroup?> lowGroup({
-  required Int64List dayStartsMs,
-  required List<String> dates,
-  required int today,
-}) => RustLib.instance.api.crateApiStoreLowGroup(
-  dayStartsMs: dayStartsMs,
-  dates: dates,
-  today: today,
-);
+Future<LowGroup?> lowGroup({required Int64List dayStartsMs, required List<String> dates, required int today}) =>
+    RustLib.instance.api.crateApiStoreLowGroup(dayStartsMs: dayStartsMs, dates: dates, today: today);
 
 /// Changes one date only. No routine is rest.
 Future<void> setDate({required String date, PlatformInt64? routineId}) =>
     RustLib.instance.api.crateApiStoreSetDate(date: date, routineId: routineId);
 
 /// Back to what the week says.
-Future<void> clearDate({required String date}) =>
-    RustLib.instance.api.crateApiStoreClearDate(date: date);
+Future<void> clearDate({required String date}) => RustLib.instance.api.crateApiStoreClearDate(date: date);
 
 /// `week_starts_ms` are local week starts, this week first.
 Future<int> weeksInARow({required Int64List weekStartsMs}) =>
     RustLib.instance.api.crateApiStoreWeeksInARow(weekStartsMs: weekStartsMs);
 
-Future<Outgoing> outboxAdd({required Outgoing change}) =>
-    RustLib.instance.api.crateApiStoreOutboxAdd(change: change);
+Future<Outgoing> outboxAdd({required Outgoing change}) => RustLib.instance.api.crateApiStoreOutboxAdd(change: change);
 
-Future<List<Outgoing>> outbox({required String account}) =>
-    RustLib.instance.api.crateApiStoreOutbox(account: account);
+Future<List<Outgoing>> outbox({required String account}) => RustLib.instance.api.crateApiStoreOutbox(account: account);
 
-Future<void> outboxAttempt({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreOutboxAttempt(id: id);
+Future<void> outboxAttempt({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreOutboxAttempt(id: id);
 
 Future<void> outboxFail({required PlatformInt64 id, required String reason}) =>
     RustLib.instance.api.crateApiStoreOutboxFail(id: id, reason: reason);
 
-Future<void> outboxRemove({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiStoreOutboxRemove(id: id);
+Future<void> outboxRemove({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreOutboxRemove(id: id);
 
 Future<void> outboxClear() => RustLib.instance.api.crateApiStoreOutboxClear();
 
-Future<String?> published({
-  required String account,
-  required bool week,
-  required PlatformInt64 id,
-}) => RustLib.instance.api.crateApiStorePublished(
-  account: account,
-  week: week,
-  id: id,
-);
+Future<String?> published({required String account, required bool week, required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStorePublished(account: account, week: week, id: id);
 
-Future<String> publishId({
-  required String account,
-  required bool week,
-  required PlatformInt64 id,
-}) => RustLib.instance.api.crateApiStorePublishId(
-  account: account,
-  week: week,
-  id: id,
-);
+Future<String> publishId({required String account, required bool week, required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStorePublishId(account: account, week: week, id: id);
 
-Future<void> unpublished({required String planId}) =>
-    RustLib.instance.api.crateApiStoreUnpublished(planId: planId);
+Future<void> unpublished({required String planId}) => RustLib.instance.api.crateApiStoreUnpublished(planId: planId);
 
 Future<bool> counted({required String account, required String planId}) =>
     RustLib.instance.api.crateApiStoreCounted(account: account, planId: planId);
 
-Future<void> setCounted({
-  required String account,
-  required String planId,
-  required bool counted,
-}) => RustLib.instance.api.crateApiStoreSetCounted(
-  account: account,
-  planId: planId,
-  counted: counted,
-);
+Future<void> setCounted({required String account, required String planId, required bool counted}) =>
+    RustLib.instance.api.crateApiStoreSetCounted(account: account, planId: planId, counted: counted);
