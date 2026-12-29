@@ -127,7 +127,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                   TextButton(
                     onPressed: () async {
                       final muscle = await choose(context, 'Main muscle', [
-                        for (final m in _muscles) (m, m),
+                        for (final m in _muscles) (muscleName(m), m),
                       ], current: _muscle);
                       if (muscle != null) setState(() => _muscle = muscle);
                     },
@@ -140,7 +140,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                       textStyle: text.bodyLarge,
                       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
                     ),
-                    child: Text(_muscle),
+                    child: Text(muscleName(_muscle)),
                   ),
                   const _Label('Borrow a 3D movement'),
                   Text('Pick the closest one, or leave it empty.', style: text.bodySmall!.copyWith(color: c.dim)),

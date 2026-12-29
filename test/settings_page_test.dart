@@ -62,7 +62,6 @@ void main() {
         keepAwake: false,
         femaleBody: true,
         welcomed: false,
-        pointedOut: false,
         noAlerts: false,
       ),
     );

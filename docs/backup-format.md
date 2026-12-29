@@ -9,7 +9,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
   "settings": {
     "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
     "keep_awake": true, "female_body": false, "welcomed": true,
-    "pointed_out": true, "no_alerts": false
+    "no_alerts": false
   },
   "exercises": [
     { "uid": "0123456789abcdef0123456789abcdef", "name": "Towel row", "kind": "bodyweight-added", "muscle": "Lats", "movement": "push-up" }

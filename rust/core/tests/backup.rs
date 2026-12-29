@@ -320,6 +320,17 @@ fn fields_added_later_are_skipped() {
 }
 
 #[test]
+fn a_setting_that_is_gone_does_not_stop_a_restore() {
+    let mut s = store();
+    lived_in(&mut s);
+    let mut file: Value = serde_json::from_str(&s.write_backup(1).unwrap()).unwrap();
+    assert!(file["settings"].get("pointed_out").is_none());
+    file["settings"]["pointed_out"] = json!(true);
+    s.look_at_backup(&file.to_string()).unwrap();
+    s.restore_backup(&file.to_string()).unwrap();
+}
+
+#[test]
 fn a_kind_changed_by_a_later_catalogue_does_not_stop_a_restore() {
     let mut s = store();
     s.start_workout(None, 1).unwrap();

@@ -57,7 +57,6 @@ void main() {
         keepAwake: true,
         femaleBody: false,
         welcomed: true,
-        pointedOut: false,
         noAlerts: false,
       ),
     );
@@ -69,7 +68,6 @@ void main() {
       keepAwake: true,
       femaleBody: true,
       welcomed: true,
-      pointedOut: false,
       noAlerts: false,
     );
     fake.download.complete();

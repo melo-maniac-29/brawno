@@ -297,8 +297,6 @@ pub struct Settings {
     pub female_body: bool,
     /// The first time in the app is over: something was saved or a workout was started.
     pub welcomed: bool,
-    /// Swap and Form have been pointed out in a workout.
-    pub pointed_out: bool,
     /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
     pub no_alerts: bool,
 }
@@ -313,7 +311,6 @@ impl Default for Settings {
             keep_awake: true,
             female_body: false,
             welcomed: false,
-            pointed_out: false,
             no_alerts: false,
         }
     }

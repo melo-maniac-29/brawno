@@ -2758,7 +2758,6 @@ const _: fn() = || {
         let _: bool = Settings.keep_awake;
         let _: bool = Settings.female_body;
         let _: bool = Settings.welcomed;
-        let _: bool = Settings.pointed_out;
         let _: bool = Settings.no_alerts;
     }
     {
@@ -3581,7 +3580,6 @@ impl SseDecode for fit_core::model::Settings {
         let mut var_keepAwake = <bool>::sse_decode(deserializer);
         let mut var_femaleBody = <bool>::sse_decode(deserializer);
         let mut var_welcomed = <bool>::sse_decode(deserializer);
-        let mut var_pointedOut = <bool>::sse_decode(deserializer);
         let mut var_noAlerts = <bool>::sse_decode(deserializer);
         return fit_core::model::Settings {
             theme: var_theme,
@@ -3591,7 +3589,6 @@ impl SseDecode for fit_core::model::Settings {
             keep_awake: var_keepAwake,
             female_body: var_femaleBody,
             welcomed: var_welcomed,
-            pointed_out: var_pointedOut,
             no_alerts: var_noAlerts,
         };
     }
@@ -4369,7 +4366,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Settings> {
             self.0.keep_awake.into_into_dart().into_dart(),
             self.0.female_body.into_into_dart().into_dart(),
             self.0.welcomed.into_into_dart().into_dart(),
-            self.0.pointed_out.into_into_dart().into_dart(),
             self.0.no_alerts.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -5169,7 +5165,6 @@ impl SseEncode for fit_core::model::Settings {
         <bool>::sse_encode(self.keep_awake, serializer);
         <bool>::sse_encode(self.female_body, serializer);
         <bool>::sse_encode(self.welcomed, serializer);
-        <bool>::sse_encode(self.pointed_out, serializer);
         <bool>::sse_encode(self.no_alerts, serializer);
     }
 }

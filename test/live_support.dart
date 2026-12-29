@@ -62,8 +62,7 @@ void useLiveModel() {
     clock = 1000000;
     awake.clear();
     alert = FakeAlert();
-    // Not the first workout any more: the hint for it has its own tests.
-    settings.value = initial.change(pointedOut: true);
+    settings.value = initial;
     live = newModel();
   });
 }

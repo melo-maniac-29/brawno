@@ -58,7 +58,6 @@ struct FileSettings {
     keep_awake: bool,
     female_body: bool,
     welcomed: bool,
-    pointed_out: bool,
     no_alerts: bool,
 }
 
@@ -90,7 +89,6 @@ impl From<Settings> for FileSettings {
             keep_awake: s.keep_awake,
             female_body: s.female_body,
             welcomed: s.welcomed,
-            pointed_out: s.pointed_out,
             no_alerts: s.no_alerts,
         }
     }
@@ -110,7 +108,6 @@ impl From<FileSettings> for Settings {
             keep_awake: c.keep_awake,
             female_body: c.female_body,
             welcomed: c.welcomed,
-            pointed_out: c.pointed_out,
             no_alerts: c.no_alerts,
         }
     }

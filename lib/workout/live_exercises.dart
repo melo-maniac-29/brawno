@@ -58,6 +58,8 @@ class LiveExercise extends StatelessWidget {
     final first = isFirstTime(row);
     final amounts = [for (final field in fieldsFor(exercise)) Amount(exercise, field)];
     final big = isBigText(context);
+    final tip =
+        first && needsWeight(exercise) && row.sets.any((s) => s.values.weightGrams == null && s.doneAtMs == null);
     final stacked = big || amounts.length == 3;
     final name = InkWell(
       onTap: currentKey == null ? () => live.open(row) : null,
@@ -72,7 +74,7 @@ class LiveExercise extends StatelessWidget {
               style: text.titleMedium!.copyWith(fontSize: 19, height: 1.2, fontWeight: FontWeight.w700),
             ),
             if (mainMuscle(exercise).isNotEmpty)
-              Text(mainMuscle(exercise), style: text.bodySmall!.copyWith(color: c.dim)),
+              Text(muscleName(mainMuscle(exercise)), style: text.bodySmall!.copyWith(color: c.dim)),
           ],
         ),
       ),
@@ -107,11 +109,11 @@ class LiveExercise extends StatelessWidget {
             ),
             if (big) padded(name),
             if (open) _Demo(exercise, key: demoKey, mistake: mistake, onMistake: onMistake),
+            // Clear of the picture or the open demo above.
+            if (row.notes.isNotEmpty || tip) const SizedBox(height: 16),
             if (row.notes.isNotEmpty) padded(Text(row.notes, style: note)),
-            if (first &&
-                needsWeight(exercise) &&
-                row.sets.any((s) => s.values.weightGrams == null && s.doneAtMs == null))
-              padded(Text('Pick a weight you could lift two more times at the end.', style: text.titleSmall)),
+            if (row.notes.isNotEmpty && tip) const SizedBox(height: 8),
+            if (tip) padded(Text('Pick a weight you could lift two more times at the end.', style: text.titleSmall)),
             const SizedBox(height: 12),
             _columns(context, amounts, stacked, first),
             for (var i = 0; i < row.sets.length; i++) _columns(context, amounts, stacked, first, index: i),

@@ -189,7 +189,10 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
               children: [
                 Text(e.name, style: text.titleSmall),
                 Text(
-                  [mainMuscle(e), ...e.equipment.map((s) => s.toLowerCase())].where((s) => s.isNotEmpty).join(', '),
+                  [
+                    muscleName(mainMuscle(e)),
+                    ...e.equipment.map((s) => s.toLowerCase()),
+                  ].where((s) => s.isNotEmpty).join(', '),
                   style: text.bodySmall!.copyWith(color: c.dim),
                 ),
               ],

@@ -411,7 +411,6 @@ void main() {
       keepAwake: true,
       femaleBody: false,
       welcomed: true,
-      pointedOut: false,
       noAlerts: false,
     );
     await tester.open(
@@ -710,7 +709,6 @@ void main() {
       keepAwake: false,
       femaleBody: false,
       welcomed: true,
-      pointedOut: false,
       noAlerts: false,
     );
     await tester.show(const LivePage());

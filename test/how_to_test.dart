@@ -105,6 +105,29 @@ void main() {
     expect(disposed, hasLength(created.length));
   });
 
+  testWidgets('the line about a first weight stands clear of the picture and of the open demo', (tester) async {
+    await tester.page(
+      routine: () => saveRoutine([
+        item(bench, [planned(reps: 10)]),
+      ]),
+    );
+    final tip = find.textContaining('Pick a weight');
+    expect(tester.getRect(tip).top - tester.getRect(open(benchName)).bottom, greaterThanOrEqualTo(8));
+    await tester.hit(open(benchName));
+    final demo = find.ancestor(of: find.text('Good form'), matching: find.byType(SingleChildScrollView));
+    expect(tester.getRect(tip).top - tester.getRect(demo).bottom, greaterThanOrEqualTo(8));
+  });
+
+  testWidgets('a muscle is written in sentence case', (tester) async {
+    await tester.page(
+      routine: () => saveRoutine([
+        item('machine-seated-cable-row', [planned(grams: 40000, reps: 10)]),
+      ]),
+    );
+    expect(find.text('Upper back'), findsOneWidget);
+    expect(find.text('Upper Back'), findsNothing);
+  });
+
   testWidgets('a mistake is shown in 3D, and Good form returns', (tester) async {
     await tester.page();
     await tester.hit(open(benchName));

@@ -15,9 +15,12 @@ String pictureId(Exercise e) => e.clipId ?? e.id;
 
 String mainMuscle(Exercise e) => e.muscles.isEmpty ? '' : e.muscles.reduce((a, b) => b.share > a.share ? b : a).name;
 
+/// A muscle as it is written on screen: "Upper back". The data has "Upper Back".
+String muscleName(String stored) => stored.isEmpty ? '' : stored[0] + stored.substring(1).toLowerCase();
+
 /// "Chest, front delts, triceps"
 String muscleText(List<MuscleShare> muscles) =>
-    [for (final (i, m) in muscles.indexed) i == 0 ? m.name : m.name.toLowerCase()].join(', ');
+    [for (final (i, m) in muscles.indexed) i == 0 ? muscleName(m.name) : m.name.toLowerCase()].join(', ');
 
 /// A rough length: each set and its rest, plus time to set up each exercise. To 5 minutes.
 int routineMinutes(Routine routine) {

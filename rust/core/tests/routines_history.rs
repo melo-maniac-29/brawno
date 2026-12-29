@@ -306,7 +306,6 @@ fn settings_have_defaults_and_are_kept() {
             keep_awake: true,
             female_body: false,
             welcomed: false,
-            pointed_out: false,
             no_alerts: false
         }
     );

@@ -38,13 +38,10 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  testWidgets('the first workout needs no hint, and More fits at 200%', (tester) async {
-    settings.value = settings.value.change(pointedOut: false);
+  testWidgets('More fits at 200% and does not stop logging', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     await tester.open(textScale: 2);
     expect(tester.takeException(), isNull);
-    // The play mark and the Swap button say it themselves.
-    expect(find.textContaining('Machine taken'), findsNothing);
     await tester.ensureVisible(find.byTooltip(RegExp('^More, ')).first);
     await tester.pump();
     await tester.tap(find.byTooltip(RegExp('^More, ')).first);

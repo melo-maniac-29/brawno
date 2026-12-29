@@ -619,9 +619,6 @@ class Settings {
   /// The first time in the app is over: something was saved or a workout was started.
   final bool welcomed;
 
-  /// Swap and Form have been pointed out in a workout.
-  final bool pointedOut;
-
   /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
   final bool noAlerts;
 
@@ -633,7 +630,6 @@ class Settings {
     required this.keepAwake,
     required this.femaleBody,
     required this.welcomed,
-    required this.pointedOut,
     required this.noAlerts,
   });
 
@@ -649,7 +645,6 @@ class Settings {
       keepAwake.hashCode ^
       femaleBody.hashCode ^
       welcomed.hashCode ^
-      pointedOut.hashCode ^
       noAlerts.hashCode;
 
   @override
@@ -664,7 +659,6 @@ class Settings {
           keepAwake == other.keepAwake &&
           femaleBody == other.femaleBody &&
           welcomed == other.welcomed &&
-          pointedOut == other.pointedOut &&
           noAlerts == other.noAlerts;
 }
 
