@@ -406,7 +406,13 @@ class TeamSession extends ChangeNotifier {
         _members[member.id] = member;
       case 'gone':
         final id = m['id'] as String;
-        if (id == _you) return _overWith(m['why'] == 'removed' ? removed : youLeft);
+        if (id == _you) {
+          return _overWith(switch (m['why']) {
+            'removed' => removed,
+            'left' => youLeft,
+            _ => over,
+          });
+        }
         _members.remove(id);
       case 'cheer':
         final from = _members[m['from']]?.name;

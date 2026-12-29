@@ -274,6 +274,40 @@ void main() {
     });
   }
 
+  test('a reason from a newer service still ends it in words that are true', () async {
+    await _start();
+    socket.line.hear({'type': 'gone', 'id': FakeService.myId, 'why': 'something new'});
+    await _until(() => session.notice != null);
+    expect(session.notice, over);
+  });
+
+  test('a sign-in that has ended closes the socket', () async {
+    await _start();
+    service.answers['GET /v1/me/invites'] = FakeService.error(401, 'signed_out');
+    await expectLater(session.invites(), throwsA(anything));
+    expect([phone.signedIn, socket.line.closed, session.attached], [false, true, false]);
+  });
+
+  test('the time limit is kept by the phone itself, with no word from the service', () async {
+    await live.start(await upper());
+    await session.start();
+    await _until(() => socket.lines.isNotEmpty);
+    socket.line.hear(_welcome()..['ends_at'] = clock + 100);
+    await _until(() => session.connected);
+    clock += 200;
+    await _until(() => session.notice != null);
+    expect([session.notice, socket.line.closed], [timeUp, true]);
+  });
+
+  test('exercises done in another order are still told as the routine’s own', () async {
+    await _start();
+    final row = live.workout!.exercises.last;
+    await live.move(row.id, -1);
+    await _next(() => live.complete(row.sets.first.id));
+    final done = (_state['exercises'] as List).single as Map;
+    expect([done['slot'], done['swapped']], [1, null]);
+  });
+
   test('a session gone while away is found out from the service', () async {
     await _start();
     service.answers['GET /v1/me/team'] = {'team': null};

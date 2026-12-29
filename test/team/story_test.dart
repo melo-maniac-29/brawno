@@ -161,7 +161,14 @@ void main() {
         addTearDown(session.dispose);
         await session.load();
         final preview = await session.look(code: code.toLowerCase());
-        expect([preview.host, preview.routine.name, preview.routine.sets], ['Asha', 'Upper', [3, 1]]);
+        expect(
+          [preview.host, preview.routine.name, preview.routine.sets],
+          [
+            'Asha',
+            'Upper',
+            [3, 1],
+          ],
+        );
         await session.join(preview, code: code);
         await _until(() => session.connected, '$name is in');
         return _Phone(online, model, session);
@@ -176,11 +183,8 @@ void main() {
       expect(names(ravi.session), ['Asha', 'Dev', 'Meera']);
 
       // What one lifts, the others see.
-      int sets(TeamSession by, String name) => by.others
-          .firstWhere((m) => m.name == name)
-          .state
-          .exercises
-          .fold(0, (n, e) => n + e.sets.length);
+      int sets(TeamSession by, String name) =>
+          by.others.firstWhere((m) => m.name == name).state.exercises.fold(0, (n, e) => n + e.sets.length);
       await live.complete(live.benchSets[0].id);
       for (final phone in [ravi, meera, dev]) {
         await _until(() => sets(phone.session, 'Asha') == 1, 'the set arrives');
