@@ -1,8 +1,7 @@
 //! Published plans: publishing, finding, counting who trains with them, and reporting.
-use brawno_api::{About, Code, Person, PlanDetail, PlanSummary, Report, Status, Use};
+use brawno_api::{About, Code, Person, PlanSummary, Report, Status, Use};
 use fit_plan::Place;
 use serde::Deserialize;
-use serde_json::value::RawValue;
 
 use crate::{
     catalog, check,
@@ -37,8 +36,6 @@ struct Row {
     handle: Option<String>,
     author: String,
     n: i64,
-    #[serde(default)]
-    file: String,
 }
 
 impl Row {
@@ -68,7 +65,7 @@ async fn find(call: &Call, id: &str) -> Answer<Option<Row>> {
     }
     let query =
         "SELECT p.id, p.title, p.about, p.place, p.days, p.uses, p.version, p.updated_at, p.status,
-                 p.owner_id, a.handle, a.name AS author, p.n, p.file
+                 p.owner_id, a.handle, a.name AS author, p.n
                  FROM plans p JOIN accounts a ON a.id = p.owner_id WHERE p.id = ?1";
     store::one(sql!(&call.db, query, id)?).await
 }
@@ -193,14 +190,20 @@ pub async fn take_down(call: &mut Call, id: &str) -> Answer {
     reply::done()
 }
 
+/// A plan with its file, which only this needs: it can be 256 KB, and reading it costs processor time.
 pub async fn get(call: &mut Call, id: &str) -> Answer {
     let caller = session::caller(call).await?;
-    let mut plan = allowed(call, &caller, Action::See, id).await?;
-    let file = std::mem::take(&mut plan.file);
-    reply::json(&PlanDetail {
-        summary: plan.summary(),
-        plan: RawValue::from_string(file).map_err(Fail::internal)?,
-    })
+    let plan = allowed(call, &caller, Action::See, id).await?;
+    #[derive(Deserialize)]
+    struct File {
+        file: String,
+    }
+    let query = sql!(&call.db, "SELECT file FROM plans WHERE id = ?1", id)?;
+    let file = store::one::<File>(query).await?;
+    let file = file.ok_or_else(|| Fail::new(Code::NotFound))?.file;
+    // A `brawno_api::PlanDetail`, put together without reading through the file again: we wrote it.
+    let summary = serde_json::to_string(&plan.summary()).map_err(Fail::internal)?;
+    reply::text(format!(r#"{{"summary":{summary},"plan":{file}}}"#))
 }
 
 fn summaries(rows: Vec<Row>, cursor: impl Fn(&Row) -> String) -> Answer {

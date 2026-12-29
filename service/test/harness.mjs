@@ -48,7 +48,7 @@ function migrated() {
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, keys = () => ({ keys: [googleKey.jwk] }) } = {}) {
+export async function start({ limits = {}, clients = CLIENT, inspectorPort } = {}) {
   const persist = fs.mkdtempSync(path.join(os.tmpdir(), 'brawno-test-'))
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
@@ -76,11 +76,11 @@ export async function start({ limits = {}, clients = CLIENT, keys = () => ({ key
     outboundService(request) {
       fetched.push(request.url)
       if (request.url !== KEYS_URL) return new Response('no internet in tests', { status: 599 })
-      return Response.json(keys(), { headers: { 'Cache-Control': 'public, max-age=3600' } })
+      return Response.json({ keys: [googleKey.jwk] }, { headers: { 'Cache-Control': 'public, max-age=3600' } })
     },
   })
   // Where wrangler keeps local databases.
-  const mf = new Miniflare({ ...options, resourcePersistencePath: path.join(persist, 'v3') })
+  const mf = new Miniflare({ ...options, resourcePersistencePath: path.join(persist, 'v3'), inspectorPort })
   const db = await mf.getD1Database('DB')
   after(async () => {
     await mf.dispose()
@@ -121,7 +121,7 @@ export async function start({ limits = {}, clients = CLIENT, keys = () => ({ key
     return person
   }
 
-  return { mf, db, call, ok, account, logs, fetched }
+  return { mf, db, call, ok, account, logs, fetched, persist }
 }
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex')

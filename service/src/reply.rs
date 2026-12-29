@@ -99,6 +99,13 @@ pub fn json<T: Serialize>(value: &T) -> Answer {
     Ok(Response::from_json(value)?)
 }
 
+/// An answer that is JSON already.
+pub fn text(json: String) -> Answer {
+    let response = Response::ok(json)?;
+    response.headers().set("Content-Type", "application/json")?;
+    Ok(response)
+}
+
 pub fn done() -> Answer {
     Ok(Response::empty()?.with_status(204))
 }
