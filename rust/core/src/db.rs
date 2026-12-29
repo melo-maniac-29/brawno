@@ -132,6 +132,37 @@ CREATE TABLE published (
 );
 CREATE TABLE counted (account TEXT NOT NULL, plan_id TEXT NOT NULL, PRIMARY KEY (account, plan_id));
 ",
+    // The client's side of personal training: who the trainer is, what was last agreed for the week
+    // and each changed date, and what was sent. None of it goes into backups.
+    "
+CREATE TABLE coach (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    account TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    trainer TEXT NOT NULL,
+    seq INTEGER NOT NULL DEFAULT 0,
+    weights INTEGER
+);
+CREATE TABLE coach_slots (
+    key TEXT PRIMARY KEY,
+    version INTEGER NOT NULL DEFAULT 0,
+    agreed TEXT,
+    server TEXT,
+    theirs TEXT,
+    change_id TEXT,
+    change_value TEXT,
+    seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE coach_sent (
+    started_ms INTEGER NOT NULL,
+    uid TEXT NOT NULL,
+    ended_ms INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    digest INTEGER NOT NULL,
+    PRIMARY KEY (started_ms, uid)
+);
+CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL);
+",
 ];
 
 pub struct Store {

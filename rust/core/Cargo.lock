@@ -15,6 +15,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "brawno_api"
+version = "0.1.0"
+dependencies = [
+ "fit_plan",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cc"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -69,6 +78,7 @@ name = "fit_core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "brawno_api",
  "fit_plan",
  "rusqlite",
  "serde",

@@ -1,0 +1,614 @@
+//! Personal training: what the client's phone sends and takes in, and the trainer's file. The
+//! service is stood in for by answers of its own types.
+mod common;
+use brawno_api::{coach as api, Person};
+use common::*;
+use fit_core::{coach_book::Book, *};
+use serde_json::{json, Value};
+
+const DAY: i64 = 86_400_000;
+/// Monday 28 December 2026, 00:00 UTC.
+const MONDAY: i64 = 1_798_416_000_000;
+const TODAY: &str = "2026-12-30";
+const WEEK_OF: &str = "2026-12-28";
+
+fn mine(relation: &str, history: bool, weight: bool, notes: bool) -> String {
+    json!({"trainer": {"relation": relation, "person": {"id": "t", "name": "Rahul"},
+        "from_ms": MONDAY, "sharing": {"history": history, "weight": weight, "notes": notes}},
+        "invites": [], "kept": []})
+    .to_string()
+}
+
+/// A store with a trainer since Monday, a week in use (Upper on Monday and Thursday) and a finished
+/// workout from before and one from after that day.
+fn client() -> (Store, i64) {
+    let mut s = store();
+    let upper = upper(&mut s);
+    let mut days = vec![None; 7];
+    days[0] = Some(upper);
+    days[3] = Some(upper);
+    let week = s
+        .save_week(
+            Week {
+                id: 0,
+                name: "Mine".into(),
+                days,
+                active: false,
+            },
+            WEEK_OF.into(),
+        )
+        .unwrap();
+    s.use_week(week, WEEK_OF.into()).unwrap();
+    for start in [MONDAY - 10 * DAY, MONDAY + DAY] {
+        s.start_workout(Some(upper), start).unwrap();
+        finish_all(&mut s, start + 3_600_000);
+    }
+    s.coach_mine_set("a", &mine("1", false, false, false))
+        .unwrap();
+    (s, upper)
+}
+
+fn compose(s: &mut Store) -> Option<api::Sync> {
+    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap()?;
+    Some(serde_json::from_str(&body).unwrap())
+}
+
+fn training(relation: &str, seq: i64, slots: Vec<Value>, lost: Vec<String>) -> String {
+    json!({"relation": relation, "seq": seq, "slots": slots, "log": [], "lost": lost, "weights": []}).to_string()
+}
+
+/// Sends what waits and has the service take all of it.
+fn send(s: &mut Store) -> api::Sync {
+    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    s.coach_apply("a", Some(&body), &training("1", 1, vec![], vec![]), TODAY)
+        .unwrap();
+    serde_json::from_str(&body).unwrap()
+}
+
+fn slot(key: &str, version: i64, value: Value, was: Value) -> Value {
+    json!({"key": key, "version": version, "author": "trainer", "at": 5, "value": value,
+        "as_week": false, "was": was, "was_as_week": false, "asked": false})
+}
+
+/// A week of the trainer's, as a plan file: `days` of routines given as (name, exercise ids).
+fn week_value(title: &str, days: &[Option<(&str, &str)>]) -> Value {
+    let mut routines: Vec<Value> = Vec::new();
+    let mut week = Vec::new();
+    for day in days {
+        week.push(day.map(|(name, id)| {
+            let routine = json!({"name": name, "exercises": [{"id": id, "sets": [{"count": 3, "reps": [10, 10], "rest": 90}]}]});
+            match routines.iter().position(|r| *r == routine) {
+                Some(i) => i,
+                None => {
+                    routines.push(routine);
+                    routines.len() - 1
+                }
+            }
+        }));
+    }
+    let count = week.iter().flatten().count();
+    json!({"format": 1, "title": title, "place": "gym", "days": count, "week": week, "routines": routines})
+}
+
+fn active(s: &Store) -> Week {
+    s.weeks().unwrap().into_iter().find(|w| w.active).unwrap()
+}
+
+fn names(s: &Store) -> Vec<Option<String>> {
+    let routines = s.routines().unwrap();
+    active(s)
+        .days
+        .iter()
+        .map(|d| d.map(|id| routines.iter().find(|r| r.id == id).unwrap().name.clone()))
+        .collect()
+}
+
+#[test]
+fn nothing_is_composed_without_a_trainer_or_for_another_account() {
+    let (mut s, _) = client();
+    assert!(s.coach_compose("b", TODAY, WEEK_OF).unwrap().is_none());
+    s.coach_reset().unwrap();
+    assert!(compose(&mut s).is_none());
+}
+
+#[test]
+fn the_week_and_workouts_since_the_first_day_are_sent_once() {
+    let (mut s, _) = client();
+    let sent = send(&mut s);
+    assert_eq!(sent.changes.len(), 1);
+    assert_eq!(sent.changes[0].key, "week");
+    let week: fit_plan::Plan =
+        serde_json::from_str(sent.changes[0].value.as_ref().unwrap().get()).unwrap();
+    assert_eq!(
+        week.week,
+        Some(vec![Some(0), None, None, Some(0), None, None, None])
+    );
+    assert_eq!(sent.workouts.len(), 1);
+    assert_eq!(sent.workouts[0].started_ms, MONDAY + DAY);
+    assert_eq!(sent.workouts[0].exercises[0].sets.len(), 3);
+    assert!(compose(&mut s).is_none(), "nothing is sent twice");
+}
+
+#[test]
+fn a_change_sent_again_keeps_its_id_until_it_changes() {
+    let (mut s, upper) = client();
+    let first = compose(&mut s).unwrap().changes.remove(0);
+    // The answer was lost.
+    assert_eq!(compose(&mut s).unwrap().changes[0].id, first.id);
+    let mut week = active(&s);
+    week.days[1] = Some(upper);
+    s.save_week(week, TODAY.into()).unwrap();
+    assert_ne!(compose(&mut s).unwrap().changes[0].id, first.id);
+}
+
+#[test]
+fn earlier_workouts_notes_and_weight_go_only_while_shared() {
+    let (mut s, _) = client();
+    s.add_body_weight(70_000, MONDAY).unwrap();
+    let sent = send(&mut s);
+    assert!(sent.weights.is_empty() && sent.workouts.len() == 1);
+    s.coach_mine_set("a", &mine("1", true, true, false))
+        .unwrap();
+    let sent = send(&mut s);
+    assert_eq!(sent.workouts.len(), 1);
+    assert_eq!(sent.workouts[0].started_ms, MONDAY - 10 * DAY);
+    assert_eq!(sent.weights.len(), 1);
+    assert!(compose(&mut s).is_none());
+    // Off and on again: the service has deleted them.
+    s.coach_mine_set("a", &mine("1", false, false, false))
+        .unwrap();
+    assert!(compose(&mut s).is_none());
+    s.coach_mine_set("a", &mine("1", true, true, false))
+        .unwrap();
+    let sent = compose(&mut s).unwrap();
+    assert_eq!((sent.workouts.len(), sent.weights.len()), (1, 1));
+}
+
+#[test]
+fn a_deleted_workout_is_taken_back() {
+    let (mut s, _) = client();
+    let sent = send(&mut s);
+    let id = s.workouts(None, 1).unwrap()[0].id;
+    s.delete_workout(id).unwrap();
+    let next = send(&mut s);
+    assert_eq!(next.removed.len(), 1);
+    assert_eq!(next.removed[0].uid, sent.workouts[0].uid);
+    assert!(compose(&mut s).is_none());
+}
+
+#[test]
+fn a_new_relation_starts_from_nothing() {
+    let (mut s, _) = client();
+    send(&mut s);
+    s.coach_mine_set("a", &mine("2", false, false, false))
+        .unwrap();
+    let again = compose(&mut s).unwrap();
+    assert_eq!(
+        (again.since, again.changes.len(), again.workouts.len()),
+        (0, 1, 1)
+    );
+    // An answer of the relation before is left alone.
+    let old = training(
+        "1",
+        9,
+        vec![slot(
+            "week",
+            9,
+            week_value(
+                "Theirs",
+                &[Some(("Legs", "squat")), None, None, None, None, None, None],
+            ),
+            Value::Null,
+        )],
+        vec![],
+    );
+    assert!(!s.coach_apply("a", None, &old, TODAY).unwrap());
+    assert!(!s
+        .coach_apply("b", None, &old.replace("\"1\"", "\"2\""), TODAY)
+        .unwrap());
+    assert_eq!(active(&s).name, "Mine");
+    assert_eq!(s.coach_mine("a").unwrap().unwrap().seq, 0);
+}
+
+#[test]
+fn a_week_of_another_name_replaces_the_week_and_keeps_the_old_one() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    s.set_date("2027-01-02".into(), Some(upper)).unwrap();
+    send(&mut s);
+    let legs = Some(("Legs", "squat"));
+    let given = week_value("Theirs", &[None, legs, None, None, legs, None, None]);
+    let answer = training("1", 5, vec![slot("week", 5, given, Value::Null)], vec![]);
+    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    assert_eq!(active(&s).name, "Theirs");
+    assert_eq!(s.weeks().unwrap().len(), 2);
+    assert!(
+        !s.has_changes_from(TODAY.into()).unwrap(),
+        "as Use this week does"
+    );
+    // The dropped date is told; the trainer's week is not sent back.
+    let next = compose(&mut s).unwrap();
+    assert_eq!(next.changes.len(), 1);
+    assert_eq!(
+        (next.changes[0].key.as_str(), next.changes[0].as_week),
+        ("date:2027-01-02", true)
+    );
+}
+
+#[test]
+fn a_changed_week_keeps_the_weights_and_shows_old_beside_new() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    let before = compose_week(&s);
+    let mut after = before.clone();
+    after["week"] = json!([0, null, null, 1, null, null, null]);
+    after["routines"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "Legs",
+        "exercises": [{"id": "squat", "sets": [{"count": 3, "reps": [5, 5], "rest": 90}]}]}));
+    let answer = training(
+        "1",
+        2,
+        vec![slot("week", 2, after.clone(), before.clone())],
+        vec![],
+    );
+    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    assert_eq!(active(&s).name, "Mine");
+    assert_eq!(s.weeks().unwrap().len(), 1);
+    // The routine that did not change is the same one, weights and all.
+    assert_eq!(active(&s).days[0], Some(upper));
+    assert_eq!(names(&s)[3].as_deref(), Some("Legs"));
+    assert!(
+        compose(&mut s).is_none(),
+        "the trainer's change does not come back"
+    );
+
+    let changes = s.coach_changes("a", TODAY).unwrap();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(
+        changes[0].days,
+        vec![CoachDay {
+            day: 3,
+            date: None,
+            old: Some("Upper".into()),
+            new: Some("Legs".into())
+        }]
+    );
+    assert!(!changes[0].seen && !changes[0].asked);
+    s.coach_seen("week", 2).unwrap();
+    s.coach_ask("week", true).unwrap();
+    let changes = s.coach_changes("a", TODAY).unwrap();
+    assert!(changes[0].seen && changes[0].asked);
+    let sent = send(&mut s);
+    assert_eq!((sent.asks.len(), sent.asks[0].ask), (1, true));
+    assert!(compose(&mut s).is_none());
+
+    // The same value again, only to say that it is asked: what the person did since stays.
+    let mut week = active(&s);
+    week.days[5] = Some(upper);
+    s.save_week(week, TODAY.into()).unwrap();
+    let mut asked = slot("week", 3, after, before);
+    asked["asked"] = json!(true);
+    s.coach_apply("a", None, &training("1", 3, vec![asked], vec![]), TODAY)
+        .unwrap();
+    assert!(active(&s).days[5].is_some());
+}
+
+fn compose_week(s: &Store) -> Value {
+    let plan = Plan {
+        title: "Mine".into(),
+        about: String::new(),
+        author: String::new(),
+        place: Place::Gym,
+        days: 2,
+        week: vec![Some(0), None, None, Some(0), None, None, None],
+        routines: vec![s.routines().unwrap()[0].clone()],
+    };
+    serde_json::from_str(&s.write_plan(plan).unwrap()).unwrap()
+}
+
+#[test]
+fn a_changed_routine_takes_over_the_weights_it_had() {
+    let (mut s, _) = client();
+    send(&mut s);
+    let before = compose_week(&s);
+    let mut after = before.clone();
+    after["routines"][0]["exercises"][0]["sets"] =
+        json!([{"count": 4, "reps": [6, 6], "rest": 120}]);
+    let answer = training("1", 2, vec![slot("week", 2, after, before)], vec![]);
+    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    let id = active(&s).days[0].unwrap();
+    let new = s
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.id == id)
+        .unwrap();
+    assert_eq!(new.exercises[0].sets.len(), 4);
+    assert_eq!(new.exercises[0].sets[3].target.weight_grams, Some(20_000));
+    assert_eq!(new.exercises[1].sets[0].target.weight_grams, Some(40_000));
+}
+
+#[test]
+fn a_change_overtaken_by_the_trainer_gives_way() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    let mut week = active(&s);
+    week.days[1] = Some(upper);
+    s.save_week(week, TODAY.into()).unwrap();
+    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    let sent: api::Sync = serde_json::from_str(&body).unwrap();
+    let theirs = week_value(
+        "Mine",
+        &[None, None, Some(("Legs", "squat")), None, None, None, None],
+    );
+    let answer = training(
+        "1",
+        4,
+        vec![slot("week", 4, theirs, Value::Null)],
+        vec![sent.changes[0].id.clone()],
+    );
+    s.coach_apply("a", Some(&body), &answer, TODAY).unwrap();
+    assert_eq!(names(&s)[2].as_deref(), Some("Legs"));
+    assert_eq!(names(&s)[1], None);
+    assert!(compose(&mut s).is_none());
+}
+
+#[test]
+fn a_date_of_the_trainers_is_set_and_taken_back() {
+    let (mut s, _) = client();
+    send(&mut s);
+    let one = json!({"format": 1, "title": "Legs", "place": "gym", "days": 1, "routines":
+        [{"name": "Legs", "exercises": [{"id": "squat", "sets": [{"reps": [5, 5], "rest": 90}]}]}]});
+    let mut given = slot("date:2027-01-01", 2, one, Value::Null);
+    given["was_as_week"] = json!(true);
+    s.coach_apply("a", None, &training("1", 2, vec![given], vec![]), TODAY)
+        .unwrap();
+    assert!(s.has_changes_from(TODAY.into()).unwrap());
+    let changes = s.coach_changes("a", TODAY).unwrap();
+    assert_eq!(
+        changes[0].days,
+        vec![CoachDay {
+            day: 4,
+            date: Some("2027-01-01".into()),
+            old: None,
+            new: Some("Legs".into())
+        }]
+    );
+    assert!(compose(&mut s).is_none());
+    // The day has passed: it is no longer news.
+    assert!(s.coach_changes("a", "2027-01-02").unwrap().is_empty());
+    let mut back = slot("date:2027-01-01", 3, Value::Null, Value::Null);
+    back["as_week"] = json!(true);
+    back["was_as_week"] = json!(true);
+    s.coach_apply("a", None, &training("1", 3, vec![back], vec![]), TODAY)
+        .unwrap();
+    assert!(!s.has_changes_from(TODAY.into()).unwrap());
+    assert!(s.coach_changes("a", TODAY).unwrap().is_empty());
+}
+
+fn page(clients: &[(&str, &str)], kept: &[&str]) -> String {
+    serde_json::to_string(&api::Clients {
+        items: clients
+            .iter()
+            .map(|(relation, name)| api::Client {
+                relation: (*relation).into(),
+                person: Person {
+                    id: format!("id-{name}"),
+                    handle: None,
+                    name: (*name).into(),
+                },
+                from_ms: MONDAY,
+                sharing: api::Sharing::default(),
+                summary: api::Summary::default(),
+            })
+            .collect(),
+        next: None,
+        kept: kept.iter().map(|k| (*k).into()).collect(),
+        active: clients.len() as i64,
+    })
+    .unwrap()
+}
+
+/// The trainer's file with what the client of [`client`] would have sent.
+fn book(folder: &std::path::Path) -> Book {
+    let (mut s, _) = client();
+    let sent = compose(&mut s).unwrap();
+    let mut book = Book::open(folder.join("clients.db").to_str().unwrap()).unwrap();
+    book.save_clients("t", &[page(&[("1", "Anu")], &[])])
+        .unwrap();
+    let week: Value = serde_json::from_str(sent.changes[0].value.as_ref().unwrap().get()).unwrap();
+    let mut held = slot("week", 1, week, Value::Null);
+    held["author"] = json!("client");
+    book.apply_training("t", "1", None, &training("1", 1, vec![held], vec![]))
+        .unwrap();
+    let workout = &sent.workouts[0];
+    let log = json!({"relation": "1", "after": 1, "more": false, "items":
+        [{"uid": workout.uid, "started_ms": workout.started_ms, "workout": serde_json::to_value(workout).unwrap()}]});
+    book.apply_log("t", "1", &log.to_string()).unwrap();
+    book
+}
+
+/// What the view's week says, Monday first.
+fn view_names(book: &Book, own: &Store) -> Vec<Option<String>> {
+    names(&book.view(own, "t", "1").unwrap())
+}
+
+#[test]
+fn a_clients_training_is_seen_through_a_store_of_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    let book = book(folder.path());
+    let mut own = store();
+    let view = book.view(&own, "t", "1").unwrap();
+    assert_eq!(view.workouts(None, 10).unwrap().len(), 1);
+    assert!(!view.exercise_records("press").unwrap().is_empty());
+    assert_eq!(view.exercise_history("press", None, 10).unwrap().len(), 1);
+    assert_eq!(view_names(&book, &own)[0].as_deref(), Some("Upper"));
+    // Nothing of it is the trainer's.
+    assert!(own.workouts(None, 10).unwrap().is_empty());
+    assert!(own.routines().unwrap().is_empty());
+    assert!(own.weeks().unwrap().is_empty());
+    let backup = own.write_backup(1).unwrap();
+    assert!(!backup.contains("Upper") && !backup.contains("Anu"));
+    // Another account on this phone sees nothing.
+    assert!(book.view(&own, "x", "1").is_err());
+    assert!(book.clients("x").unwrap().is_empty());
+    own.save_routine(routine("x", vec![])).unwrap();
+}
+
+#[test]
+fn a_trainers_changes_wait_and_show_at_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let mut own = store();
+    let legs = routine("Legs", vec![item("squat", vec![plan(kg(60, 5))])]);
+    book.set_day(&own, "t", "1", 1, Some(legs), TODAY).unwrap();
+    book.swap(&own, "t", "1", 0, 2, TODAY).unwrap();
+    let names = view_names(&book, &own);
+    assert_eq!(
+        names[..4],
+        [
+            None,
+            Some("Legs".into()),
+            Some("Upper".into()),
+            Some("Upper".into())
+        ]
+    );
+    assert_eq!(book.clients("t").unwrap()[0].waiting, 1);
+    assert_eq!(book.waiting("t", "1").unwrap().waiting, ["week"]);
+    let body = book.compose("t", "1").unwrap().unwrap();
+    let sent: api::PlanChanges = serde_json::from_str(&body).unwrap();
+    assert_eq!((sent.changes.len(), sent.changes[0].base), (1, 1));
+    assert!(
+        !sent.changes[0]
+            .value
+            .as_ref()
+            .unwrap()
+            .get()
+            .contains("60000"),
+        "no weights in a plan"
+    );
+
+    let view = book.view(&own, "t", "1").unwrap();
+    let mut upper = view
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.name == "Upper")
+        .unwrap();
+    upper.exercises.truncate(1);
+    book.save_routine(&own, "t", "1", upper).unwrap();
+    let after = book.view(&own, "t", "1").unwrap();
+    let id = active(&after).days[2].unwrap();
+    assert_eq!(
+        after
+            .routines()
+            .unwrap()
+            .iter()
+            .find(|r| r.id == id)
+            .unwrap()
+            .exercises
+            .len(),
+        1
+    );
+    assert_eq!(active(&after).days[3], Some(id), "every day that has it");
+
+    // An answer to another relation changes nothing; the right one clears what was sent.
+    let newer = book.compose("t", "1").unwrap().unwrap();
+    book.apply_training("t", "1", Some(&newer), &training("2", 3, vec![], vec![]))
+        .unwrap();
+    assert_eq!(book.clients("t").unwrap()[0].waiting, 1);
+    book.apply_training("t", "1", Some(&newer), &training("1", 3, vec![], vec![]))
+        .unwrap();
+    assert_eq!(book.clients("t").unwrap()[0].waiting, 0);
+    assert!(book.compose("t", "1").unwrap().is_none());
+    own.save_routine(routine("x", vec![])).unwrap();
+}
+
+#[test]
+fn a_week_is_given_and_an_ask_answered() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let own = store();
+    let core = routine("Core", vec![item("plank", vec![])]);
+    let mut core = core;
+    core.exercises[0].sets = vec![plan(Values {
+        duration_s: Some(30),
+        ..Default::default()
+    })];
+    let unused = routine("Unused", vec![item("squat", vec![plan(kg(1, 1))])]);
+    let given = Plan {
+        title: "Theirs".into(),
+        about: "words".into(),
+        author: String::new(),
+        place: Place::Gym,
+        days: 1,
+        week: vec![None, None, Some(1), None, None, None, None],
+        routines: vec![unused, core],
+    };
+    book.give(&own, "t", "1", given).unwrap();
+    assert_eq!(view_names(&book, &own)[2].as_deref(), Some("Core"));
+    let body = book.compose("t", "1").unwrap().unwrap();
+    assert!(!body.contains("Unused"));
+    book.apply_training("t", "1", Some(&body), &training("1", 2, vec![], vec![]))
+        .unwrap();
+
+    let mut held = slot(
+        "week",
+        3,
+        week_value(
+            "Theirs",
+            &[Some(("Legs", "squat")), None, None, None, None, None, None],
+        ),
+        week_value(
+            "Mine",
+            &[None, Some(("Upper", "press")), None, None, None, None, None],
+        ),
+    );
+    held["asked"] = json!(true);
+    book.apply_training("t", "1", None, &training("1", 3, vec![held], vec![]))
+        .unwrap();
+    assert_eq!(book.waiting("t", "1").unwrap().asked, ["week"]);
+    book.answer("t", "1", "week", true).unwrap();
+    assert_eq!(view_names(&book, &own)[1].as_deref(), Some("Upper"));
+    assert!(book.waiting("t", "1").unwrap().asked.is_empty());
+    book.answer("t", "1", "week", false).unwrap();
+    assert_eq!(view_names(&book, &own)[0].as_deref(), Some("Legs"));
+}
+
+#[test]
+fn whoever_is_gone_is_erased_unless_kept() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let own = store();
+    // Not the whole list: nothing is judged by it.
+    let partial = page(&[], &[]).replace("\"next\":null", "\"next\":\"5\"");
+    assert!(book.save_clients("t", &[partial]).is_err());
+    assert_eq!(book.clients("t").unwrap().len(), 1);
+    book.set_day(&own, "t", "1", 1, None, TODAY).unwrap();
+    book.save_clients("t", &[page(&[], &["1"])]).unwrap();
+    let kept = &book.clients("t").unwrap()[0];
+    assert!(kept.kept && kept.waiting == 0);
+    assert_eq!(
+        book.view(&own, "t", "1")
+            .unwrap()
+            .workouts(None, 10)
+            .unwrap()
+            .len(),
+        1
+    );
+    book.save_clients("t", &[page(&[], &[])]).unwrap();
+    assert!(book.clients("t").unwrap().is_empty());
+    // Coaching the same person again starts from nothing.
+    book.save_clients("t", &[page(&[("2", "Anu")], &[])])
+        .unwrap();
+    assert!(book
+        .view(&own, "t", "2")
+        .unwrap()
+        .workouts(None, 10)
+        .unwrap()
+        .is_empty());
+    book.save_clients("u", &[page(&[], &[])]).unwrap();
+    assert!(book.clients("t").unwrap().is_empty(), "another account");
+}

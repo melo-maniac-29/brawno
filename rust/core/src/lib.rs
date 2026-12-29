@@ -2,6 +2,8 @@
 pub mod backup;
 pub mod body;
 pub mod catalog;
+pub mod coach;
+pub mod coach_book;
 pub mod db;
 pub mod history;
 pub mod model;
