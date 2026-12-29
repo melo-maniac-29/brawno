@@ -36,7 +36,7 @@ The app shares a plan as a `.json` file through Android's share sheet, and opens
 | Field | Meaning |
 |---|---|
 | `format` | Always 1 today. An app that is too old for a file asks for an update. |
-| `about`, `author` | Optional. |
+| `about`, `author` | Optional. Publishing drops `author`: the publisher's profile says who made it. |
 | `place` | `gym`, `dumbbells` or `none`. |
 | `days` | Days a week, 1 to 7. |
 | `week` | Optional. Seven entries, Monday first: each the index of a routine (0 is the first) or `null` for rest. Every routine has a day, and not all are rest. Without it, `days` spreads the routines in turn: 1 Mon; 2 Mon Thu; 3 Mon Wed Fri; 4 Mon Tue Thu Fri; 5 Mon to Fri; 6 Mon to Sat; 7 all. |

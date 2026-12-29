@@ -27,7 +27,8 @@ npx wrangler dev                          # http://localhost:8787/v1/plans
 ```
 
 Reading plans works like that. Signing in needs the id of a Google sign-in client, in `service/.dev.vars`
-(not committed): `GOOGLE_CLIENT_IDS=….apps.googleusercontent.com`. Without one every sign-in is refused. There is no
+(not committed): `GOOGLE_CLIENT_IDS=….apps.googleusercontent.com` and `SERVICE_KEY=` followed by 64 random hex
+digits (`openssl rand -hex 32`). Without them every sign-in is refused. There is no
 way to turn the token check off: the tests make their own key and answer the Worker's request for Google's keys.
 
 ## The API
@@ -40,7 +41,8 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 
 | | | Signed in |
 |---|---|---|
-| `POST /v1/sessions` | Sign in with a Google ID token; `born` (year and month) for a new account | |
+| `POST /v1/nonces` | A nonce for Google sign-in (`setNonce`), good for one sign-in within 10 minutes | |
+| `POST /v1/sessions` | Sign in with a Google ID token holding it; `born` (year and month) for a new account | |
 | `DELETE /v1/sessions/current` | Sign out | yes |
 | `DELETE /v1/sessions` | Sign out everywhere | yes |
 | `GET /v1/me` | Your account | yes |
@@ -61,14 +63,21 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 ## Rules worth knowing
 
 - Every permission is decided in [`may`](src/may.rs).
-- **Under 13** no account. **Under 18** no public profile, nobody follows them, they are left out of followers lists,
-  and they publish no plan (a published plan shows its author).
-- Stored about a person: the Google account id (no email address, no name from Google), the month from which they are
-  adult, and what they typed into their profile.
-- An author's first plan **waits** for a person. It opens by its link but is not listed. Three accounts reporting a
-  plan **hide** it, and the author's next plan waits again.
-- Fixed limits, beside the ones a minute in `wrangler.jsonc`: 50 plans an account (3 waiting), 2,000 follows and
-  blocks, 20 reports a day. The limits a minute are approximate and counted in each Cloudflare location.
+- **Under 13** no account. **Under 18** no profile is stored, nobody follows them, and they publish no plan (a
+  published plan shows its author). Turning 18 makes nothing public until they save a profile.
+- What is stored about a person, and what outlives deleting the account, is listed for the privacy notice in
+  [the design](../docs/superpowers/specs/2026-12-29-people-design.md). `barred` holds an HMAC of the sign-in under
+  `SERVICE_KEY`; changing that secret forgets who is barred.
+- An author's first plan **waits** for a person. It opens by its link but is not listed. Three reports from accounts
+  at least 7 days old **hide** a plan, and the author's next plan waits again. Every report reaches the maintainer. Once
+  a version is approved or its reports dismissed, only reports about a later version can hide it.
+- A changed plan replaces the file and its version number rises. The id of a plan that is gone is never used again.
+- A block list keeps the name and handle only as they could be seen when blocking. A handle given up is held 90 days
+  for its former owner. Handles that pass for the app or its staff are refused.
+- Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day (sign-ins included; deleting
+  the account is always possible), 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day. The
+  limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
+- A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
 
 ## The maintainer's command
 
@@ -77,8 +86,9 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 
 ## The database
 
-Migrations are numbered files in `migrations/`. **Never edit one that has run on the real database**; add the next
-number and add it to `migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
+Migrations are numbered files in `migrations/`. **`0001_first.sql` freezes at the first deployment**: until then it is
+changed in place. **Never edit one that has run on the real database**; add the next number and add it to
+`migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
 index; browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 
 ## What is known to be limited
@@ -89,9 +99,9 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
   9 to 11 ms, against 3 to 6 ms warm. Cloudflare's processors are not this Mac's, so **only a deployment can show whether
   the largest plans fit**. Cloudflare allows occasional overruns. If they do not fit: lower the size the service
   accepts (the largest plan that ships is 5 KB), or pay the $5 plan. Measure again with `node test/bench/service.mjs`.
-- **Text search** reads about as many rows as there are newer matches before the page: 62 to 82 at the start of the
-  list, but 99,000 deep in the list of a common word among 100,000 plans. The free plan has 5 million rows a day, so
-  someone paging deep on purpose could use them up. Searching is limited to 30 a minute for each address.
+- **Text search** reads about 60 to 80 rows for a page of a common word among 100,000 plans, at the start of its list
+  and deep in it. A word that most plans hold still costs the search index time. Searching is limited to 30 a minute for
+  each address.
 - **Size.** A free D1 database holds 500 MB (not the 5 GB of the whole account): some 100,000 real plans, or about
   2,000 of the largest.
 - D1 cannot export a database that has a full-text table; drop `plan_search` in a copy first.
@@ -104,6 +114,7 @@ Needs the owner's accounts and has not been tried.
 1. `npx wrangler login`, then `npx wrangler d1 create brawno`, and put the id it prints in `wrangler.jsonc` as
    `database_id` (keep that change out of the public repo).
 2. Set `GOOGLE_CLIENT_IDS` in `wrangler.jsonc` to the app's sign-in client ids.
-3. `npx wrangler d1 migrations apply DB --remote`, then `npx wrangler deploy` (it prints the startup time).
-4. Publish a 256 KB plan and a normal one, and read their CPU time in the dashboard before anyone else uses it.
-5. Give it a web address of our own before the app points to it, and publish a contact address.
+3. `openssl rand -hex 32 | npx wrangler secret put SERVICE_KEY`. Keep it: it is what recognises a barred sign-in.
+4. `npx wrangler d1 migrations apply DB --remote`, then `npx wrangler deploy` (it prints the startup time).
+5. Publish a 256 KB plan and a normal one, and read their CPU time in the dashboard before anyone else uses it.
+6. Give it a web address of our own before the app points to it, and publish a contact address.

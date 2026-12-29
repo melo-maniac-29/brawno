@@ -90,7 +90,8 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     },
   })
   // Where wrangler keeps local databases.
-  const mf = new Miniflare({ ...options, resourcePersistencePath: path.join(persist, 'v3'), inspectorPort })
+  // `cf: false`: otherwise it asks the internet for request details and caches them.
+  const mf = new Miniflare({ ...options, cf: false, resourcePersistencePath: path.join(persist, 'v3'), inspectorPort })
   const db = await mf.getD1Database('DB')
   after(async () => {
     await mf.dispose()

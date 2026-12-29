@@ -40,11 +40,20 @@ A D1 database has a fixed largest size, so nothing that grows with every set eve
 - Every request is checked in one function, `may(who, action, about)`, against the relations. No screen or endpoint decides for itself.
 - **Accepting:** a trainer invites with a link or code. The client sees in plain words what will be shared, and accepts. Either side can end it at any time; reading stops at once, and the client chooses whether the trainer's copy is deleted.
 - **A trainer's changes** apply directly to coming days, as agreed. The client sees "Rahul changed Thursday" with old and new, and can ask for it back. Finished workouts are never touched, and changes made offline are kept: if both changed the same day, the trainer's plan wins for the plan and the client's log always wins for what was done.
-- **Under 18:** no public profile, no following by strangers, and coaching only after a parent agrees. Under 13: no account. The app itself works for everyone without one. Check the rules for India and the EU again before release.
+- **Under 18:** no public profile (no handle, name, line, town or links are stored), no following by strangers, and coaching only after a parent agrees. A name is asked for only once coaching needs one. Turning 18 makes nothing public: that takes saving a profile, and follows made before stay out of followers lists unless made again. Under 13: no account. The app itself works for everyone without one. Check the rules for India and the EU again before release.
 
 ## Profiles
 
-Name, short line, town (optional), picture from a set of exercise poses or letters at first (no uploads, so nothing to moderate), up to five links. Links must be https, are shown by name with the real address visible, and open in the browser. "Trainer" on a profile is the person's own claim. The app never shows a tick or "verified" until we really check certificates.
+Name, short line, town (optional), picture from a set of exercise poses or letters at first (no uploads, so nothing to moderate), up to five links. Links must be https to a name in Latin letters, are shown by their address (no names of their own, which could pass for another site), and open in the browser. "Trainer" on a profile is the person's own claim. The app never shows a tick or "verified" until we really check certificates.
+
+## What the privacy notice has to say
+
+- Stored about a person: the sign-in provider and its id for them (no email address, no name from Google), the month from which they are an adult (not the birth date), what they typed into a public profile, whom they follow and block, what they publish and report.
+- Deleting the account removes all of it, with these exceptions:
+  - A keyed hash of the sign-in, a reason and an end date, in three cases only: someone refused as under 13 (30 days, so that an honest mistake heals), a deleted account under 18 (until the month they turn 18, so that a new account gets the same age), and an account a maintainer removed (no end). Without the service's secret the hash names nobody.
+  - A handle that was given up is held for 90 days, and a hash of every plan id is kept for good, so that neither can be taken over. Neither says whose it was.
+  - Cloudflare's database can be restored to any point of the last 7 days, which still holds deleted data.
+- Sessions, the notes that stop a write happening twice (30 days) and used sign-in codes are removed by a daily job.
 
 ## Money, later
 

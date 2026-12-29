@@ -235,9 +235,9 @@ Phone (Rust core, SQLite)
 - Drive (`drive.appdata`) and Calendar (`calendar.app.created`) are separate, optional permissions.
 
 **Marketplace**
-- **Plans are plan files** (`docs/plan-format.md`). A published version never changes; an edit is a new
-  version. Someone who added a plan keeps their own copy, may be told there is an update, and nothing
-  changes until they accept.
+- **Plans are plan files** (`docs/plan-format.md`). An edit replaces the published file and raises its
+  version number; the service keeps no earlier versions. Someone who added a plan keeps their own copy,
+  may be told there is an update, and nothing changes until they accept.
 - **Finding:** search and filters (place, days, muscles) run in the service and return pages of 20. The phone never
   downloads the whole list. Order by how many people really train with it, not stars.
   Counts are anonymous, sent only by people who agree.
