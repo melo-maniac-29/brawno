@@ -7,6 +7,7 @@ use crate::{
     check, google,
     reply::{self, Answer, Fail},
     store::{self, sql},
+    team,
     web::{self, Call},
 };
 
@@ -218,7 +219,8 @@ pub async fn clean(db: &D1Database, now: i64) {
         "expired_bars",
         "expired_nonces",
         "expired_handles",
-        "expired_spent_writes"
+        "expired_spent_writes",
+        "expired_teams"
     ] {
         if let Err(fail) = run(db, query, now).await {
             fail.log(&format!("daily job: {name}"));
@@ -240,6 +242,7 @@ pub async fn sign_out(call: &mut Call) -> Answer {
 
 pub async fn sign_out_everywhere(call: &mut Call) -> Answer {
     let caller = required(call).await?;
+    team::quit(call, &caller.id, false).await?;
     let query = "DELETE FROM sessions WHERE account_id = ?1";
     sql!(&call.db, query, caller.id)?.run().await?;
     reply::done()

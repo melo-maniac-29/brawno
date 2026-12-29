@@ -9,8 +9,10 @@ pub mod may;
 mod people;
 mod plans;
 mod reply;
+mod room;
 mod session;
 mod store;
+mod team;
 mod web;
 
 use brawno_api::Code;
@@ -84,6 +86,19 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Delete, ["v1", "plans", id]) => to!("DELETE plan", plans::take_down(&mut call, id)),
         (Post, ["v1", "plans", id, "use"]) => to!("POST use", plans::count_use(&mut call, id)),
         (Post, ["v1", "reports"]) => to!("POST report", plans::report(&mut call)),
+        (Post, ["v1", "teams"]) => to!("POST team", team::start(&mut call)),
+        (Post, ["v1", "teams", "join"]) => to!("POST join", team::join(&mut call)),
+        (Get, ["v1", "me", "team"]) => to!("GET my team", team::current(&mut call)),
+        (Get, ["v1", "me", "invites"]) => to!("GET invites", team::invites(&mut call)),
+        (Delete, ["v1", "me", "invites", id]) => to!("DELETE invite", team::decline(&mut call, id)),
+        (Put, ["v1", "teams", id, "invites", account]) => {
+            to!("PUT invite", team::invite(&mut call, id, account))
+        }
+        (Delete, ["v1", "teams", id, "members", account]) => {
+            to!("DELETE member", team::take_out(&mut call, id, account))
+        }
+        (Delete, ["v1", "teams", id]) => to!("DELETE team", team::end(&mut call, id)),
+        (Get, ["v1", "teams", id, "socket"]) => to!("GET socket", team::socket(&mut call, id)),
         _ => Err(Fail::new(Code::NotFound)),
     }
 }

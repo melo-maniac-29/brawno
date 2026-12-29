@@ -8,6 +8,7 @@ use crate::{
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql, Write},
+    team,
     web::{self, Call},
 };
 
@@ -146,6 +147,7 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
 pub async fn delete_me(call: &mut Call) -> Answer {
     let caller = own(call).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    team::quit(call, &caller.id, true).await?;
     // Under 18, deleting and starting again must not give another age.
     let bar = "INSERT INTO barred (key, reason, until, adult_month)
                SELECT s.key, 'deleted_minor',
@@ -241,11 +243,13 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
 /// Blocking also ends following, both ways. The list keeps the name and handle only as they could be
 /// seen at that moment, and any id can be blocked, so that neither tells anything.
 pub async fn block(call: &mut Call, id: &str) -> Answer {
-    if let (Some(caller), Some(write)) = about_another(call).await? {
-        if !check::id(id) {
-            return Err(Fail::new(Code::NotFound));
-        }
-        let me = caller.id.clone();
+    let caller = session::required(call).await?;
+    let write = call.write(&caller, b"").await?;
+    if !check::id(id) {
+        return Err(Fail::new(Code::NotFound));
+    }
+    let me = caller.id.clone();
+    if !write.done {
         let caller = Some(caller);
         may(who(&caller).as_ref(), Action::Block, itself(id))?;
         let (handle, name) = match seen_id(call, &caller, id).await? {
@@ -263,6 +267,8 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
         ];
         store::once(&call.db, &write, call.now, statements).await?;
     }
+    // Also when sent again: it may have failed here the first time.
+    team::part(call, &me, id).await?;
     reply::done()
 }
 

@@ -42,6 +42,7 @@ dependencies = [
  "fit_plan",
  "futures-util",
  "serde",
+ "serde-wasm-bindgen",
  "serde_json",
  "web-sys",
  "worker",

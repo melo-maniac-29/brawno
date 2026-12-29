@@ -1,7 +1,8 @@
 # Brawno's online service
 
-Accounts, profiles, following and published plans, as a [Cloudflare Worker](https://developers.cloudflare.com/workers/)
-in Rust with a [D1](https://developers.cloudflare.com/d1/) database. What it is for:
+Accounts, profiles, following, published plans and team workouts, as a [Cloudflare Worker](https://developers.cloudflare.com/workers/)
+in Rust with a [D1](https://developers.cloudflare.com/d1/) database and a
+[Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
 It has only ever run on a developer's computer. Nothing here needs a Cloudflare or Google account.
@@ -59,6 +60,55 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/plans/{plan}` | Take down | yes |
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |
 | `POST /v1/reports` | Report a plan or a profile | yes |
+| `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
+| `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
+| `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
+| `GET /v1/me/invites` | Invitations to you | yes |
+| `DELETE /v1/me/invites/{team}` | Decline | yes |
+| `PUT /v1/teams/{team}/invites/{account}` | Invite someone you follow who follows you (host) | yes |
+| `DELETE /v1/teams/{team}/members/{account}` | Leave (your own id), or remove someone (host) | yes |
+| `DELETE /v1/teams/{team}` | End it for everyone (host) | yes |
+| `GET /v1/teams/{team}/socket` | The web socket of the session | yes |
+
+## Team workouts
+
+The messages are in [`rust/api/src/team.rs`](../rust/api/src/team.rs). The phone opens the socket with its
+`Authorization` header (never a token in the address), says `{"type":"hello","v":1}` and gets `welcome`: the routine
+and everyone's state. After that it sends its whole state as `update` with a number `n` that only grows; the object
+keeps the newest and passes it on. A repeat or an older one does nothing, so after a lost connection the phone just
+connects again, and sends its state if the `n` in its own entry of `welcome` is behind. Hidden weights are dropped on
+arrival. No free text passes through, except the names on profiles and the routine the host started with.
+
+- The host starts it, gets an 8 character code and the link `brawno://join/<code>`, and may invite. At most 8 people,
+  one session at a time for each account, adults with a saved name only. It ends when the host ends it, when the last
+  member leaves, or after 6 hours.
+- **Under 18: none.** An invitation needs two who follow each other, and nobody can follow someone under 18.
+- A wrong code, a full session, a removal and a block all answer `not_found`. 30 codes may be tried a day and 10
+  sessions started.
+- Blocking someone in your session: the host's block removes them, anyone else's takes the blocker out.
+- Each socket: messages up to 16 KB, text only, 60 in 10 seconds. Each member: 600 updates and 20 cheers a session.
+  Over the first three the socket is closed (1009, 1003, 1008); 4000 means another connection of yours took its
+  place, 4001 that you are no longer in the session, 1000 after `ended` that it is over.
+- The object hibernates between messages (`ping` is answered without waking it), and its alarm removes everything
+  when the session's time is up. D1 holds only who may be there (`migrations/0002_teams.sql`); the daily job removes
+  what an alarm left.
+
+### What the free plan holds
+
+[Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), checked 2026-12-29. For an
+hour of four people, allowing 70 messages each (a set is one; 280 in all):
+
+| Free each day | An hour of four uses | Hours it allows |
+|---|---|---|
+| 100,000 rows written | about 300 (one a message, a few to start and end) | **about 330** |
+| 100,000 object requests | 34 (messages count 20 to 1, and 20 connections) | about 2,900; about 330 if each message counted whole |
+| 13,000 GB-s | under 1, hibernating (6 s awake at 128 MB) | over 10,000; 28 if it never slept |
+| 100,000 Worker requests, shared with the whole API | about 30 | about 3,300 |
+| 5 million rows read | about 1,000 | about 5,000 |
+
+So about **330 hours of four-person workouts a day**, or 1,300 hours of one person's training in a team. Rows written
+run out first. Worked out from the price list, not measured on Cloudflare. Past a free limit, team workouts fail
+until 00:00 UTC, and everyone's own logging goes on.
 
 ## Rules worth knowing
 
@@ -83,6 +133,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
+- A maintainer's `remove-account` does not reach a socket that is open: that session ends within 6 hours.
 
 ## The maintainer's command
 

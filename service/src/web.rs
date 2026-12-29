@@ -74,7 +74,7 @@ impl Call {
             .await
     }
 
-    async fn count(&self, account: &str, day: &str, count: &str, most: i64) -> Answer<()> {
+    pub async fn count(&self, account: &str, day: &str, count: &str, most: i64) -> Answer<()> {
         let query = format!(
             "UPDATE accounts SET {count} = CASE WHEN {day} = ?2 THEN {count} + 1 ELSE 1 END,
              {day} = ?2 WHERE id = ?1 AND ({day} <> ?2 OR {count} < ?3) RETURNING {count} AS n"
