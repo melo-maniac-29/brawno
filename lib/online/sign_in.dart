@@ -52,8 +52,6 @@ class _SignInState extends State<_SignIn> {
     });
     try {
       await step();
-    } on PlatformException catch (e) {
-      _failed = e.message ?? 'Google sign-in did not work on this phone.';
     } on Object catch (e) {
       _failed = errorText(e);
     }

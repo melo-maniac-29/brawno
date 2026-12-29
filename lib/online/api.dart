@@ -281,6 +281,15 @@ class Api {
     }
   }
 
+  /// Null for one that cannot be read, say from a newer service: the others are still good.
+  static T? _entry<T>(Object? json, T Function(Map<String, dynamic>) item) {
+    try {
+      return item(json as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<Paged<T>> _page<T>(
     String path,
     T Function(Map<String, dynamic>) item, {
@@ -289,10 +298,7 @@ class Api {
   }) async {
     final json = await _call('GET', path, query: {...query, 'cursor': cursor});
     return _read(
-      () => (
-        items: [for (final each in json['items'] as List) item(each as Map<String, dynamic>)],
-        next: json['next'] as String?,
-      ),
+      () => (items: [for (final each in json['items'] as List) ?_entry(each, item)], next: json['next'] as String?),
     );
   }
 

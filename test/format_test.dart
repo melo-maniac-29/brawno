@@ -1,4 +1,5 @@
 import 'package:fit_app/ui/format.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,5 +45,15 @@ void main() {
     expect(errorText(StateError('That routine does not exist')), 'That routine does not exist');
     expect(errorText('A workout cannot end before it starts'), 'A workout cannot end before it starts');
     expect(errorText(const FormatException('bad')), 'Something went wrong. FormatException: bad');
+    // What a phone says for itself is not for people; what our Android code says is.
+    expect(
+      errorText(PlatformException(code: 'error', message: 'java.lang.IllegalStateException: at A.b(C.kt:7)')),
+      'The phone could not do that. Try again.',
+    );
+    expect(errorText(MissingPluginException('No implementation found')), 'The phone could not do that. Try again.');
+    expect(
+      errorText(PlatformException(code: 'phone', message: 'No app on this phone opens links.')),
+      'No app on this phone opens links.',
+    );
   });
 }

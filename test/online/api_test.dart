@@ -123,4 +123,47 @@ void main() {
     expect(Problem('not_found').waits, isFalse);
     expect(Problem('daily_limit').waits, isTrue);
   });
+
+  test('an entry that cannot be read is left out, not the whole page', () async {
+    final server = _Server(200, {
+      'items': [
+        {'id': 'a', 'handle': 'asha', 'name': 'Asha'},
+        {'id': 'b', 'name': 7},
+        'nonsense',
+      ],
+      'next': 'c2',
+    });
+    final page = await _api(server.call).following();
+    expect(page.items.map((p) => p.id), ['a']);
+    expect(page.next, 'c2');
+  });
+
+  /// A real server on this computer, for what only the real transport does.
+  Future<Api> served(void Function(HttpRequest) answer) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen(answer);
+    return Api(Uri.parse('http://127.0.0.1:${server.port}'), token: () => 'secret');
+  }
+
+  test('a redirect is not followed, so the token goes nowhere else', () async {
+    final asked = <String>[];
+    final api = await served((request) async {
+      asked.add(request.uri.path);
+      request.response.statusCode = 302;
+      request.response.headers.set('location', '/elsewhere');
+      await request.response.close();
+    });
+    expect((await _problem(api.me())).code, 'bad_answer');
+    expect(asked, ['/v1/me']);
+  });
+
+  test('an answer larger than any of the service is given up', () async {
+    final api = await served((request) async {
+      // Valid, and far too long.
+      request.response.write('{"nonce":"n"${' ' * (5 * 1024 * 1024)}}');
+      await request.response.close().catchError((_) {});
+    });
+    expect((await _problem(api.nonce())).code, 'offline');
+  });
 }
