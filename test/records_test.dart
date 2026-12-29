@@ -41,7 +41,10 @@ void main() {
     await act(tester, () => live.complete(id));
     expect(live.restLeft, isNull);
     expect(find.textContaining('heaviest yet'), findsOneWidget);
-    await act(tester, () => live.undo(id));
+    await tester.pump(Settle.time);
+    await tester.tap(find.bySemanticsLabel('Set 1 done, tap to undo'));
+    await tester.answer();
+    expect(live.setById(id)!.doneAtMs, isNull);
     expect(find.textContaining('heaviest yet'), findsNothing);
   });
 

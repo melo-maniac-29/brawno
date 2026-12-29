@@ -17,9 +17,10 @@ import 'package:fit_app/workout/swap_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LiveExercise extends StatelessWidget {
-  const LiveExercise(this.row, {super.key, required this.currentKey});
+  const LiveExercise(this.row, {super.key, required this.currentKey, required this.toggle});
   final WorkoutExercise row;
   final GlobalKey? currentKey;
+  final void Function(WorkoutExercise, int) toggle;
 
   bool get swappable => row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
 
@@ -129,7 +130,7 @@ class LiveExercise extends StatelessWidget {
       style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim),
     );
     final record = set == null ? null : recordText(row.exercise, set);
-    void toggle() => done ? live.undo(set!.id) : completeSet(context, row, index!);
+    final large = isBigText(context);
     Widget control(String label, VoidCallback tap, Widget child) => Semantics(
       button: true,
       label: label,
@@ -153,6 +154,7 @@ class LiveExercise extends StatelessWidget {
       }
       final value = amount.of(set.values);
       final label = amount.text(value);
+      final numberText = Text(label, style: Theme.of(context).textTheme.titleMedium);
       return control(
         'Set $number, ${value == null ? 'No' : label} ${amount.unit}, type a number',
         () => editNumber(context, row, index!, amount.field),
@@ -160,10 +162,14 @@ class LiveExercise extends StatelessWidget {
           alignment: Alignment.center,
           constraints: const BoxConstraints(minHeight: 40),
           decoration: BoxDecoration(color: done ? null : c.up2, borderRadius: BorderRadius.circular(3)),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          child: large
+              ? Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [numberText, Text(amount.unit)],
+                )
+              : FittedBox(fit: BoxFit.scaleDown, child: numberText),
         ),
       );
     }
@@ -180,7 +186,7 @@ class LiveExercise extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (stacked) last,
+            if (stacked && !large) last,
             Row(
               spacing: 8,
               children: [
@@ -190,20 +196,23 @@ class LiveExercise extends StatelessWidget {
                       ? heading(mark)
                       : control('Select set $number$kind', () => live.select(set.id), Text(mark)),
                 ),
-                if (!stacked) Expanded(child: last),
-                for (final amount in amounts) Expanded(child: cell(amount)),
+                if (!stacked || large) Expanded(child: last),
+                if (!large)
+                  for (final amount in amounts) Expanded(child: cell(amount)),
                 SizedBox(
                   width: 48,
                   child: set == null
                       ? heading('Done')
                       : control(
                           'Set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
-                          toggle,
+                          () => toggle(row, index!),
                           SetTick(done: done, current: current),
                         ),
                 ),
               ],
             ),
+            if (large && set != null)
+              for (final amount in amounts) Padding(padding: const EdgeInsets.only(bottom: 8), child: cell(amount)),
             if (record != null)
               Semantics(
                 liveRegion: true,
@@ -230,27 +239,74 @@ class LiveExercise extends StatelessWidget {
     final selected = row.sets.indexWhere((s) => s.id == live.workout!.currentSet);
     final number = selected >= 0 ? selected : row.sets.length - 1;
     final removeSet = 'Remove set ${number + 1}';
-    final choice = await choose(
-      context,
-      row.exercise.name,
-      [
-        for (final (label, show) in [
-          ('Swap', swappable),
-          ('How to do it', true),
-          ('Move up', at > 0),
-          ('Move down', at < exercises.length - 1),
-          ('Replace exercise', true),
-          (removeSet, number >= 0),
-          ('Remove exercise', true),
-          ('Cancel', true),
-        ])
-          if (show) (label, label),
-      ],
-      danger: {removeSet, 'Remove exercise'},
+    final here = exercises.map((e) => e.exercise.id).toSet();
+    final alternatives = swappable ? exercisesById(row.alternatives.where((id) => !here.contains(id))) : null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) {
+        final dim = Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
+        Widget option(IconData icon, String label, {Widget? detail, bool danger = false}) {
+          final color = danger ? context.colors.hotText : context.colors.ink;
+          return Ruled(
+            line: false,
+            onTap: () => Navigator.pop(context, label),
+            child: Row(
+              spacing: 16,
+              children: [
+                Icon(icon, color: color),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                      ),
+                      ?detail,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionTitle(row.exercise.name),
+                if (swappable)
+                  option(
+                    Icons.swap_horiz,
+                    'Swap, machine is busy',
+                    detail: FutureBuilder(
+                      future: alternatives,
+                      builder: (context, snapshot) {
+                        final names = snapshot.data?.values.map((e) => e.name).join(', ') ?? '';
+                        return Text(names.isEmpty ? 'Choose another exercise for today' : names, style: dim);
+                      },
+                    ),
+                  ),
+                option(Icons.play_arrow, 'How to do it', detail: Text('3D and common mistakes', style: dim)),
+                if (at > 0) option(Icons.arrow_upward, 'Move up'),
+                if (at < exercises.length - 1) option(Icons.arrow_downward, 'Move down'),
+                option(Icons.sync, 'Replace exercise'),
+                if (number >= 0) option(Icons.remove, removeSet, danger: true),
+                option(Icons.delete_outline, 'Remove exercise', danger: true),
+                option(Icons.close, 'Cancel'),
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (choice == null || !context.mounted) return;
     switch (choice) {
-      case 'Swap':
+      case 'Swap, machine is busy':
         await showSwapSheet(context, row);
       case 'How to do it':
         await openExercise(context, row.exercise.id);

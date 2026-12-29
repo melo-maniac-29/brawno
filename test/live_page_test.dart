@@ -116,6 +116,39 @@ void main() {
     expect(live.error, isNull);
   });
 
+  testWidgets('logging after opening an empty exercise follows the next set and demo', (tester) async {
+    await tester.open();
+    await tester.runAsync(() => live.removeSet(live.workout!.exercises.last.sets.single.id));
+    await tester.pump();
+    await tester.hit(find.text('Lat pulldown'));
+    await tester.hit(_tick());
+    await tester.hit(find.text('Skip'));
+    expect(tester.widget<ExerciseImage>(find.byKey(const ValueKey(bench))).moving, isTrue);
+    expect(_tick(2).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('repeat after rebuild cannot undo, another tick and later undo still work', (tester) async {
+    await tester.open();
+    await tester.tap(_tick());
+    for (var i = 0; i < 30 && live.done == 0; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    final undo = find.bySemanticsLabel('Set 1 done, tap to undo');
+    expect(undo, findsOneWidget);
+    await tester.tap(undo);
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.tap(_tick(2));
+    await tester.answer();
+    await tester.ready();
+    expect(live.benchSets.first.doneAtMs, isNotNull);
+    expect(live.benchSets[1].doneAtMs, isNotNull);
+    expect(live.done, 2);
+    await tester.hit(undo);
+    expect(live.done, 1);
+    expect(live.benchSets.first.doneAtMs, isNull);
+  });
+
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
     await tester.open();
     await tester.tap(_tick());
@@ -216,12 +249,43 @@ void main() {
     }
 
     await type(',');
+    expect(find.byType(NumberPad), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('Delete'));
+    await tester.hit(find.text('OK'));
     expect(live.benchSets[0].values.weightGrams, 22500);
     await type('');
     expect(live.benchSets[0].values.weightGrams, 22500);
     await type('27,5');
     expect(live.benchSets[0].values.weightGrams, 27500);
   });
+
+  for (final (id, keys, old) in [('push-up', '0', '10'), ('treadmill-run', '1:99', '1:30')]) {
+    testWidgets('invalid $keys stays open on Next until corrected', (tester) async {
+      await tester.open(
+        routine: () => saveRoutine([
+          item(id, List.filled(2, id == 'push-up' ? planned(reps: 10) : planned(metres: 1000, seconds: 90))),
+        ]),
+      );
+      await tester.hit(find.text(old).first);
+      final pad = find.byType(NumberPad);
+      for (final key in keys.split('')) {
+        await tester.tap(find.descendant(of: pad, matching: find.text(key)));
+        await tester.pump();
+      }
+      await tester.hit(find.text('Next'));
+      expect(find.textContaining('Set 1, $keys'), findsOneWidget);
+      expect(find.textContaining('Enter'), findsOneWidget);
+      for (var i = 0; i < keys.length; i++) {
+        await tester.tap(find.bySemanticsLabel('Delete'));
+        await tester.pump();
+      }
+      await tester.hit(find.descendant(of: pad, matching: find.text('8')));
+      await tester.hit(find.text('Next'));
+      expect(find.textContaining('Set 2,'), findsOneWidget);
+      final values = live.benchSets.first.values;
+      expect(values.reps ?? values.durationS, 8);
+    });
+  }
 
   testWidgets('jumping to a set, adding and removing sets', (tester) async {
     await tester.open();
@@ -256,6 +320,23 @@ void main() {
     await tester.hit(find.text('Remove exercise'));
     await tester.hit(find.text('Remove'));
     expect(live.workout!.exercises.single.exercise.id, pulldown);
+  });
+
+  testWidgets('More explains Swap and How to do it with icons and available alternatives', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 22500, reps: 10)], alternatives: ['barbell-bench-press']),
+      ]),
+    );
+    await tester.hit(find.byTooltip('More'));
+    expect(find.text('Swap, machine is busy'), findsOneWidget);
+    expect(find.text('Barbell bench press'), findsOneWidget);
+    expect(find.text('3D and common mistakes'), findsOneWidget);
+    for (final icon in [Icons.swap_horiz, Icons.play_arrow, Icons.delete_outline]) {
+      expect(find.byIcon(icon), findsWidgets);
+    }
+    await tester.hit(find.text('Swap, machine is busy'));
+    expect(find.text('Bench taken?'), findsOneWidget);
   });
 
   testWidgets('the Swap sheet lists alternatives before Choose another exercise', (tester) async {
@@ -519,6 +600,14 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(tester.getRect(_tick()).bottom, lessThanOrEqualTo(780));
+    for (final value in ['142.5', '1:30:00']) {
+      final box = tester.renderObject<RenderBox>(find.text(value));
+      final height = box.localToGlobal(Offset(0, box.size.height)).dy - box.localToGlobal(Offset.zero).dy;
+      expect(height, closeTo(box.size.height, 0.01));
+      expect(height, greaterThan(32));
+    }
+    await tester.ensureVisible(find.text('142.5'));
+    await tester.pump();
     await tester.hit(find.text('142.5'));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

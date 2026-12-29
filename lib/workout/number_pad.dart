@@ -17,15 +17,27 @@ class NumberPad extends StatefulWidget {
 class _NumberPadState extends State<NumberPad> {
   var _typed = '';
   int? _stepped;
+  String? _error;
 
   void _press(String key) {
     final amount = widget.amount;
     final value = _typed.isEmpty ? _stepped : amount.parse(_typed);
+    if (_typed.isNotEmpty && value == null && const ['OK', 'Next', '+', '−'].contains(key)) {
+      setState(
+        () => _error = switch (amount.field) {
+          Field.reps => 'Enter 1 to 9999 reps.',
+          Field.duration => 'Enter a positive time in seconds or as minutes:seconds, like 1:30.',
+          _ => 'Enter a valid number in ${amount.unit}.',
+        },
+      );
+      return;
+    }
     if (key == 'OK' || key == 'Next') {
       Navigator.pop(context, (value, key == 'Next'));
       return;
     }
     setState(() {
+      _error = null;
       if (key == '+' || key == '−') {
         _stepped = amount.step(value ?? widget.old, key == '+' ? 1 : -1);
         _typed = '';
@@ -67,6 +79,11 @@ class _NumberPadState extends State<NumberPad> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(_error!, style: TextStyle(color: context.colors.hotText)),
+              ),
             for (final row in rows)
               Row(
                 spacing: 8,

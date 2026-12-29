@@ -197,9 +197,10 @@ class LiveModel extends ChangeNotifier {
   });
 
   Future<bool> complete(int setId) async {
-    final done = await _change(() {
-      editing = null;
-      return store.completeSet(setId: setId, nowMs: now());
+    final done = await _change(() async {
+      final changed = await store.completeSet(setId: setId, nowMs: now());
+      editing = openedExercise = null;
+      return changed;
     });
     // Whoever has logged a set has seen where Swap and Form are.
     if (done && !settings.value.pointedOut) {
@@ -208,9 +209,10 @@ class LiveModel extends ChangeNotifier {
     return done;
   }
 
-  Future<bool> undo(int setId) => _change(() {
-    editing = null;
-    return store.undoSet(setId: setId);
+  Future<bool> undo(int setId) => _change(() async {
+    final changed = await store.undoSet(setId: setId);
+    editing = openedExercise = null;
+    return changed;
   });
 
   /// Jumps to a set.

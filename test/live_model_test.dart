@@ -17,6 +17,27 @@ void main() {
     alert.log.clear();
   });
 
+  test('logging and undo clear an opened empty exercise', () async {
+    await live.removeSet(live.workout!.exercises.last.sets.single.id);
+    final empty = live.workout!.exercises.last;
+    expect(empty.sets, isEmpty);
+    await live.open(empty);
+    expect(live.openedExercise, empty.id);
+    final id = live.benchSets.first.id;
+    await live.complete(id);
+    expect(live.current!.$2, 1);
+    expect(live.openedExercise, isNull);
+    await live.open(empty);
+    await live.undo(id);
+    expect(live.openedExercise, isNull);
+    await live.complete(live.benchSets[1].id);
+    await live.complete(live.benchSets[2].id);
+    await live.open(empty);
+    expect(live.workout!.currentSet, id);
+    await live.complete(id);
+    expect(live.openedExercise, isNull);
+  });
+
   test('two completes at once finish one set and start one rest', () async {
     final id = live.benchSets[0].id;
     final first = live.complete(id);

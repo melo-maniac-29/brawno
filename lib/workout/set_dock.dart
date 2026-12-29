@@ -5,16 +5,16 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> completeSet(BuildContext context, WorkoutExercise row, int index) async {
+Future<bool> completeSet(BuildContext context, WorkoutExercise row, int index) async {
   final set = row.sets[index];
   // A step just pressed may not have reached this page yet. Zero is a valid weight.
   if (needsWeight(row.exercise) &&
       set.values.weightGrams == null &&
       (await live.settledSet(set.id))?.values.weightGrams == null) {
     if (context.mounted) await editNumber(context, row, index, Field.weight);
-    return;
+    return false;
   }
-  await live.complete(set.id);
+  return live.complete(set.id);
 }
 
 Future<void> editNumber(BuildContext context, WorkoutExercise row, int index, Field field) async {

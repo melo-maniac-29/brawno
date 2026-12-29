@@ -55,6 +55,16 @@ void main() {
     await tester.open(textScale: 2);
     expect(tester.takeException(), isNull);
     expect(find.text(hint), findsOneWidget);
+    expect(find.text('How to do it'), findsWidgets);
+    await tester.ensureVisible(find.byTooltip('More').first);
+    await tester.pump();
+    await tester.tap(find.byTooltip('More').first);
+    await tester.answer();
+    expect(find.text('Choose another exercise for today'), findsOneWidget);
+    expect(find.text('3D and common mistakes'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.hit('Cancel');
     await tester.hit('Done');
     expect(live.done, 1);
     expect(tester.takeException(), isNull);

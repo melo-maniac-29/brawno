@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
@@ -11,6 +13,7 @@ import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/rest_dock.dart';
+import 'package:fit_app/workout/set_dock.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LivePage extends StatefulWidget {
@@ -29,6 +32,7 @@ class _LivePageState extends State<LivePage> {
   Size? _size;
   final _currentKey = GlobalKey();
   final _scroll = ScrollController();
+  final _recentTicks = <int, Timer?>{};
 
   @override
   void initState() {
@@ -45,6 +49,9 @@ class _LivePageState extends State<LivePage> {
   void dispose() {
     _model.removeListener(_report);
     _scroll.dispose();
+    for (final timer in _recentTicks.values) {
+      timer?.cancel();
+    }
     if (_awake) _keepAwake(false);
     super.dispose();
   }
@@ -104,6 +111,22 @@ class _LivePageState extends State<LivePage> {
     WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
+  Future<void> _toggle(WorkoutExercise row, int index) async {
+    final set = row.sets[index];
+    if (_recentTicks.containsKey(set.id)) return;
+    if (set.doneAtMs != null) {
+      await _model.undo(set.id);
+      return;
+    }
+    _recentTicks[set.id] = null;
+    if (await completeSet(context, row, index) && mounted) {
+      // The same tick becomes Undo when the model rebuilds, even if the row moves.
+      _recentTicks[set.id] = Timer(Settle.time, () => _recentTicks.remove(set.id));
+    } else {
+      _recentTicks.remove(set.id);
+    }
+  }
+
   Future<void> _finish() async {
     if (_openingFinish) return;
     _openingFinish = true;
@@ -158,7 +181,7 @@ class _LivePageState extends State<LivePage> {
                         );
                       }
                       final e = workout.exercises[i];
-                      return LiveExercise(e, currentKey: e.id == shown?.id ? _currentKey : null);
+                      return LiveExercise(e, currentKey: e.id == shown?.id ? _currentKey : null, toggle: _toggle);
                     },
                   ),
                 ),
