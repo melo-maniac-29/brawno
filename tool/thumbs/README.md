@@ -52,7 +52,8 @@ A file that exists is skipped, so a stopped run can simply be started again. Aft
 `views.json`, the page or the settings, delete the files to be made again.
 
 `assets/loops_large/` holds sharper ones, 480 px at 12 frames a second, for the exercises in
-`assets/common.json` and those that open the workout of a ready plan's routine. The app shows them where the
+`assets/common.json` and those that open the workout of a routine of a ready plan.
+The script never deletes, so after plans are replaced remove the files no longer wanted. The app shows them where the
 figure is big, and the small loop for every other exercise.
 
 The loops run at 10 frames a second (`RATE`). To keep the size down they are at quality 10

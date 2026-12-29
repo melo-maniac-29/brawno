@@ -2,6 +2,8 @@
 /// `lib/online/api.dart` does for the rest. `test/team/story_test.dart` holds it to the real one.
 library;
 
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
+
 /// The exercise named for one the others cannot know.
 const otherExercise = 'other';
 
@@ -191,6 +193,14 @@ class TeamRoutine {
       ids = [
         for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List) (e as Map)['id'] as String,
       ],
+      parts = [
+        for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List)
+          switch ((e as Map)['part']) {
+            'warm-up' => Section.warmUp,
+            'stretch' => Section.stretch,
+            _ => Section.workout,
+          },
+      ],
       reps = [
         for (final e in ((plan['routines'] as List).first as Map)['exercises'] as List)
           {
@@ -217,6 +227,7 @@ class TeamRoutine {
   /// The exercise at each place, as the file names it, and how many sets it has.
   final List<String> ids;
   final List<int> sets;
+  final List<Section> parts;
 
   /// The planned reps at each place, such as "8–12"; empty where none are.
   final List<String> reps;

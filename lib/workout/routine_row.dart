@@ -1,3 +1,4 @@
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -23,7 +24,7 @@ class RoutineRow extends StatelessWidget {
         Text(
           routine.exercises.isEmpty
               ? 'No exercises'
-              : [for (final e in routine.exercises) exercises[e.exerciseId]!.name].join(', '),
+              : [for (final e in mainPart(routine)) exercises[e.exerciseId]!.name].join(', '),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: text.bodySmall!.copyWith(color: context.colors.dim),

@@ -870,6 +870,21 @@ void main() {
     expect(await tester.names(), ['Press day', 'Pull day']);
   });
 
+  testWidgets('a week that differs only in what is a warm-up is not the one that is yours', (tester) async {
+    String file(String part) =>
+        '{"format":1,"title":"Mine already","place":"gym","days":2,"week":[0,null,0,null,null,null,null],'
+        '"routines":[{"name":"Press day","exercises":[{"id":"treadmill-run",$part"sets":[{"seconds":300,"rest":0}]},'
+        '{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+    final mine = await tester.ask(() => store.readPlan(json: file('')));
+    await tester.ask(
+      () => store.usePlanWeek(name: mine.title, routines: mine.routines, days: mine.week, todayDate: '2026-12-28'),
+    );
+    final other = await tester.ask(() => store.readPlan(json: file('"part":"warm-up",')));
+    await tester.show(PlanPage(other));
+    await tester.hit(find.text('Use this week'));
+    expect(find.text('This is already your week.'), findsNothing);
+  });
+
   testWidgets('using the week that is already yours asks nothing and changes nothing', (tester) async {
     const file =
         '{"format":1,"title":"Mine already","place":"gym","days":2,"week":[0,null,0,null,null,null,null],'

@@ -107,6 +107,7 @@ class _PlanPageState extends State<PlanPage> {
       r.name.trim(),
       for (final e in r.exercises) ...[
         e.exerciseId,
+        e.section,
         e.notes,
         ...e.alternatives,
         for (final s in e.sets) (s.setType, s.target.reps, s.repsMax, s.target.durationS, s.target.distanceM, s.restS),
