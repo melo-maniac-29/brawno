@@ -101,7 +101,7 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('lists past sets', (tester) async {
+  testWidgets('past sets are one tap away', (tester) async {
     await tester.core(() async {
       var workout = await store.startWorkout(nowMs: 1000);
       workout = await store.addExercises(exerciseIds: [bench]);
@@ -111,7 +111,9 @@ void main() {
       await store.finishWorkout(name: 'Push', notes: '', endedMs: 3000, updateRoutine: false);
     });
     await tester.show(const ExercisePage(bench));
-    expect(find.text('22.5 kg × 10'), findsOneWidget);
+    await tester.hit(find.text('Your history'));
+    await tester.scrollUntilVisible(find.text('Recent'), 100, scrollable: find.byType(Scrollable).last);
+    expect(find.text('22.5 kg × 10'), findsWidgets);
   });
 
   testWidgets('an unknown exercise says so in plain words', (tester) async {

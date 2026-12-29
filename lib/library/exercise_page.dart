@@ -4,21 +4,20 @@ import 'dart:math';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens one exercise: 3D, common mistakes, muscles and past sets.
+/// Opens one exercise: 3D, common mistakes and muscles, with its history a tap away.
 Future<void> openExercise(BuildContext context, String id) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ExercisePage(id)));
 
-typedef _Data = ({Exercise exercise, List<Mistake> mistakes, List<ExerciseSession> history});
+typedef _Data = ({Exercise exercise, List<Mistake> mistakes});
 
 class ExercisePage extends StatefulWidget {
   const ExercisePage(this.id, {super.key});
@@ -38,8 +37,7 @@ class _ExercisePageState extends State<ExercisePage> {
     final clip = exercise.clipId;
     // A custom exercise has no mistakes of its own; the movement it borrows does.
     final source = exercise.custom && clip != null ? await store.exercise(id: clip) : exercise;
-    final history = await store.exerciseHistory(exerciseId: widget.id, limit: 10);
-    return (exercise: exercise, mistakes: source.mistakes, history: history);
+    return (exercise: exercise, mistakes: source.mistakes);
   }
 
   Future<void> _delete(Exercise e) async {
@@ -67,7 +65,10 @@ class _ExercisePageState extends State<ExercisePage> {
           load: () => _deleted ? Completer<_Data>().future : _load(),
           builder: (context, data) => Column(
             children: [
-              back,
+              TopBar(
+                left: TextAction('Back', () => Navigator.pop(context)),
+                right: TextAction('Your history', () => openExerciseHistory(context, widget.id), end: true),
+              ),
               Expanded(child: _body(context, data)),
             ],
           ),
@@ -82,7 +83,6 @@ class _ExercisePageState extends State<ExercisePage> {
     final e = data.exercise;
     final clip = hasClip(e.clipId) ? e.clipId : null;
     final stage = min(420.0, MediaQuery.sizeOf(context).height * 0.5);
-    final now = DateTime.now();
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (scroll) {
         final away = scroll.metrics.axis == Axis.vertical && scroll.metrics.pixels > stage * 0.8;
@@ -120,30 +120,6 @@ class _ExercisePageState extends State<ExercisePage> {
               _choice(context, 'Good form', null),
               const SectionTitle('Common mistakes, tap to see'),
               for (final m in data.mistakes) _choice(context, m.label, m.id),
-            ],
-            if (data.history.isNotEmpty) ...[
-              const SectionTitle('Recent'),
-              for (final session in data.history)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 16,
-                    children: [
-                      Text(capitalised(relativeDay(dayOf(session.startedMs), now, inText: true))),
-                      Text(
-                        sessionText(
-                          session.sets,
-                          e.kind,
-                          pounds: settings.value.pounds,
-                          miles: settings.value.miles,
-                          carry: isLoadedCarry(e),
-                        ),
-                        style: TextStyle(color: c.dim),
-                      ),
-                    ],
-                  ),
-                ),
             ],
             if (e.custom) Ruled(line: false, child: TextAction('Delete exercise', () => _delete(e), danger: true)),
             const SizedBox(height: 16),
