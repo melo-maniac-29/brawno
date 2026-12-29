@@ -62,6 +62,7 @@ signed with the debug key and prints a warning: never share such a file.
 3. Add the variable `BRAWNO_CERT_SHA256` with the fingerprint. The release then fails if it is signed with any
    other key.
 4. Add a rule so that only you can push tags matching `v*`.
+5. Under **Security**, turn on **private vulnerability reporting**, which `SECURITY.md` points people to.
 
 ## Version numbers
 
