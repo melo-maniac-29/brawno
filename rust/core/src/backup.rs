@@ -768,6 +768,7 @@ impl Store {
             routines: backup.routines.len() as i64,
             workouts: backup.workouts.len() as i64,
             body_weights: backup.body_weight.len() as i64,
+            weeks: backup.weeks.len() as i64,
             first_workout_ms: starts().min(),
             last_workout_ms: starts().max(),
         })

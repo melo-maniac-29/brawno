@@ -124,15 +124,66 @@ fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> 
         .optional()?)
 }
 
+/// A missed day is made up by its routine, finished on a later day up to today. A workout counts
+/// for the day it was done on if that day plans its routine, and never counts twice.
+fn take_off_made_up(
+    db: &Connection,
+    day_starts_ms: &[i64],
+    today: u8,
+    days: &mut [DayPlan],
+) -> Result<()> {
+    let mut statement = db.prepare(
+        "SELECT routine_id FROM workouts
+         WHERE ended_ms IS NOT NULL AND routine_id IS NOT NULL
+           AND started_ms >= ?1 AND started_ms < ?2",
+    )?;
+    // The day and routine of each workout that its own day has no use for.
+    let mut spare: Vec<(u8, i64)> = Vec::new();
+    for day in days.iter().filter(|d| d.day <= today) {
+        let at = usize::from(day.day);
+        let mut planned = day.routine_id;
+        let found =
+            statement.query_map([day_starts_ms[at], day_starts_ms[at + 1]], |r| r.get(0))?;
+        for routine in found {
+            let routine = routine?;
+            if planned == Some(routine) {
+                planned = None;
+            } else {
+                spare.push((day.day, routine));
+            }
+        }
+    }
+    // Oldest first, so the most days are made up.
+    for day in days.iter_mut().filter(|d| d.missed) {
+        let found = spare
+            .iter()
+            .position(|&(on, routine)| on > day.day && Some(routine) == day.routine_id);
+        if let Some(i) = found {
+            spare.remove(i);
+            day.missed = false;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     pub fn weeks(&self) -> Result<Vec<Week>> {
         all(&self.db)
     }
 
-    /// Saves a week without making it active; `week.active` is not looked at.
-    pub fn save_week(&mut self, week: Week) -> Result<i64> {
+    /// Saves a week without making it active; `week.active` is not looked at. Changing the days of
+    /// the active week counts missed days from `today` on, so an edit never adds some in the past.
+    pub fn save_week(&mut self, week: Week, today: String) -> Result<i64> {
+        check_date(&today)?;
         let tx = self.db.transaction()?;
+        let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
         let id = write(&tx, &week)?;
+        if before.is_some_and(|w| w.active && w.days != week.days) {
+            tx.execute(
+                "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
+                params![today, id],
+            )?;
+        }
         settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(id)
@@ -230,7 +281,7 @@ impl Store {
             let start = usize::from(day);
             let done_workout =
                 first_done(&self.db, day_starts_ms[start], day_starts_ms[start + 1])?;
-            // Days before the week was in use were never planned.
+            // Days before the week was in use were never planned. Made up ones are taken off below.
             let missed = day < today
                 && routine_id.is_some()
                 && done_workout.is_none()
@@ -244,6 +295,7 @@ impl Store {
                 missed,
             });
         }
+        take_off_made_up(&self.db, &day_starts_ms, today, &mut days)?;
         Ok(days)
     }
 

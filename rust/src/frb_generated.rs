@@ -1778,11 +1778,12 @@ fn wire__crate__api__store__save_week_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_week = <fit_core::model::Week>::sse_decode(&mut deserializer);
+            let api_today_date = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::store::save_week(api_week)?;
+                        let output_ok = crate::api::store::save_week(api_week, api_today_date)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -2625,6 +2626,7 @@ const _: fn() = || {
         let _: i64 = BackupSummary.routines;
         let _: i64 = BackupSummary.workouts;
         let _: i64 = BackupSummary.body_weights;
+        let _: i64 = BackupSummary.weeks;
         let _: Option<i64> = BackupSummary.first_workout_ms;
         let _: Option<i64> = BackupSummary.last_workout_ms;
     }
@@ -2839,6 +2841,7 @@ impl SseDecode for fit_core::model::BackupSummary {
         let mut var_routines = <i64>::sse_decode(deserializer);
         let mut var_workouts = <i64>::sse_decode(deserializer);
         let mut var_bodyWeights = <i64>::sse_decode(deserializer);
+        let mut var_weeks = <i64>::sse_decode(deserializer);
         let mut var_firstWorkoutMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_lastWorkoutMs = <Option<i64>>::sse_decode(deserializer);
         return fit_core::model::BackupSummary {
@@ -2847,6 +2850,7 @@ impl SseDecode for fit_core::model::BackupSummary {
             routines: var_routines,
             workouts: var_workouts,
             body_weights: var_bodyWeights,
+            weeks: var_weeks,
             first_workout_ms: var_firstWorkoutMs,
             last_workout_ms: var_lastWorkoutMs,
         };
@@ -3849,6 +3853,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::BackupSummary
             self.0.routines.into_into_dart().into_dart(),
             self.0.workouts.into_into_dart().into_dart(),
             self.0.body_weights.into_into_dart().into_dart(),
+            self.0.weeks.into_into_dart().into_dart(),
             self.0.first_workout_ms.into_into_dart().into_dart(),
             self.0.last_workout_ms.into_into_dart().into_dart(),
         ]
@@ -4574,6 +4579,7 @@ impl SseEncode for fit_core::model::BackupSummary {
         <i64>::sse_encode(self.routines, serializer);
         <i64>::sse_encode(self.workouts, serializer);
         <i64>::sse_encode(self.body_weights, serializer);
+        <i64>::sse_encode(self.weeks, serializer);
         <Option<i64>>::sse_encode(self.first_workout_ms, serializer);
         <Option<i64>>::sse_encode(self.last_workout_ms, serializer);
     }

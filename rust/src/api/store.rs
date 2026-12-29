@@ -290,9 +290,10 @@ pub fn weeks() -> Result<Vec<Week>> {
     with(|s| s.weeks())
 }
 
-/// Adds (id 0) or changes a week. It does not become active.
-pub fn save_week(week: Week) -> Result<i64> {
-    with(|s| s.save_week(week))
+/// Adds (id 0) or changes a week. It does not become active. Changing the days of the active week
+/// counts missed days from `today_date` on.
+pub fn save_week(week: Week, today_date: String) -> Result<i64> {
+    with(|s| s.save_week(week, today_date))
 }
 
 /// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.

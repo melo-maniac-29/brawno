@@ -18,6 +18,7 @@ class BackupSummary {
   final PlatformInt64 routines;
   final PlatformInt64 workouts;
   final PlatformInt64 bodyWeights;
+  final PlatformInt64 weeks;
   final PlatformInt64? firstWorkoutMs;
   final PlatformInt64? lastWorkoutMs;
 
@@ -27,6 +28,7 @@ class BackupSummary {
     required this.routines,
     required this.workouts,
     required this.bodyWeights,
+    required this.weeks,
     this.firstWorkoutMs,
     this.lastWorkoutMs,
   });
@@ -38,6 +40,7 @@ class BackupSummary {
       routines.hashCode ^
       workouts.hashCode ^
       bodyWeights.hashCode ^
+      weeks.hashCode ^
       firstWorkoutMs.hashCode ^
       lastWorkoutMs.hashCode;
 
@@ -51,6 +54,7 @@ class BackupSummary {
           routines == other.routines &&
           workouts == other.workouts &&
           bodyWeights == other.bodyWeights &&
+          weeks == other.weeks &&
           firstWorkoutMs == other.firstWorkoutMs &&
           lastWorkoutMs == other.lastWorkoutMs;
 }
@@ -92,7 +96,7 @@ class DayPlan {
   /// A finished workout that started on this day, whatever it was.
   final PlatformInt64? doneWorkout;
 
-  /// Planned, before today, since the week is in use, and not done.
+  /// Planned, before today, since the week is in use, not done and not made up later.
   final bool missed;
 
   const DayPlan({
@@ -707,7 +711,7 @@ class Week {
   final PlatformInt64 id;
   final String name;
 
-  /// Always 7 routine ids, Monday first. None is rest.
+  /// Always 7 routine ids, Monday first. None is rest. In Dart, compare them with `listEquals`.
   final List<PlatformInt64?> days;
 
   /// At most one week is.

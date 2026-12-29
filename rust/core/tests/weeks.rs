@@ -68,7 +68,10 @@ fn set_up(s: &mut Store) -> (i64, i64, i64) {
     let push = named(s, "Push");
     let pull = named(s, "Pull");
     let id = s
-        .save_week(week("Mine", &[(0, push), (1, pull), (3, push)]))
+        .save_week(
+            week("Mine", &[(0, push), (1, pull), (3, push)]),
+            DATES[0].into(),
+        )
         .unwrap();
     s.use_week(id, DATES[0].into()).unwrap();
     (id, push, pull)
@@ -81,7 +84,7 @@ fn a_week_is_saved_changed_and_deleted() {
     let mut new = week("  Mine  ", &[(0, push)]);
     // Only use_week makes a week active.
     new.active = true;
-    let id = s.save_week(new).unwrap();
+    let id = s.save_week(new, DATES[0].into()).unwrap();
     let mut saved = s.weeks().unwrap().remove(0);
     assert_eq!((saved.id, saved.name.as_str()), (id, "Mine"));
     assert_eq!(saved.days, week("", &[(0, push)]).days);
@@ -91,7 +94,7 @@ fn a_week_is_saved_changed_and_deleted() {
     s.use_week(id, DATES[0].into()).unwrap();
     saved.days[2] = Some(push);
     saved.name = "Ours".into();
-    assert_eq!(s.save_week(saved.clone()).unwrap(), id);
+    assert_eq!(s.save_week(saved.clone(), DATES[0].into()).unwrap(), id);
     saved.active = true;
     assert_eq!(s.weeks().unwrap(), [saved]);
 
@@ -108,18 +111,20 @@ fn a_bad_week_or_date_is_refused_and_changes_nothing() {
     let before = s.weeks().unwrap();
 
     let mut bad = week(" ", &[]);
-    assert!(s.save_week(bad.clone()).is_err());
+    assert!(s.save_week(bad.clone(), DATES[0].into()).is_err());
     bad.name = "Short".into();
     bad.days.pop();
-    assert!(s.save_week(bad.clone()).is_err());
-    assert!(s.save_week(week("Gone", &[(0, push), (1, 99)])).is_err());
+    assert!(s.save_week(bad.clone(), DATES[0].into()).is_err());
+    assert!(s
+        .save_week(week("Gone", &[(0, push), (1, 99)]), DATES[0].into())
+        .is_err());
     let mut unknown = week("Unknown", &[]);
     unknown.id = 99;
-    assert!(s.save_week(unknown).is_err());
+    assert!(s.save_week(unknown, DATES[0].into()).is_err());
     let mut changed = before[0].clone();
     changed.name = "Half".into();
     changed.days[5] = Some(99);
-    assert!(s.save_week(changed).is_err());
+    assert!(s.save_week(changed, DATES[0].into()).is_err());
     assert!(s.use_week(99, DATES[0].into()).is_err());
     assert!(s.delete_week(99).is_err());
     assert_eq!(s.weeks().unwrap(), before);
@@ -155,8 +160,8 @@ fn only_one_week_is_ever_active() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("a.db");
     let mut s = Store::open(path.to_str().unwrap()).unwrap();
-    let one = s.save_week(week("One", &[])).unwrap();
-    let two = s.save_week(week("Two", &[])).unwrap();
+    let one = s.save_week(week("One", &[]), DATES[0].into()).unwrap();
+    let two = s.save_week(week("Two", &[]), DATES[0].into()).unwrap();
     let active = |s: &Store| -> Vec<i64> {
         let weeks = s.weeks().unwrap();
         weeks.iter().filter(|w| w.active).map(|w| w.id).collect()
@@ -239,7 +244,7 @@ fn days_before_the_week_was_made_active_are_not_missed() {
     s.delete_week(id).unwrap();
     let push = named(&mut s, "Push");
     let every: Vec<_> = (0..7).map(|d| (d, push)).collect();
-    let id = s.save_week(week("Daily", &every)).unwrap();
+    let id = s.save_week(week("Daily", &every), DATES[0].into()).unwrap();
     s.use_week(id, DATES[3].into()).unwrap();
     assert_eq!(missed(&s, 3), [0u8; 0]);
     assert_eq!(missed(&s, 5), [3, 4]);
@@ -285,7 +290,9 @@ fn replacing_a_week_clears_changes_from_today_and_leaves_a_running_workout() {
         s.set_date(date.into(), Some(pull)).unwrap();
     }
     let running = s.start_workout(Some(push), MONDAY + 2 * DAY).unwrap();
-    let new = s.save_week(week("New", &[(4, pull)])).unwrap();
+    let new = s
+        .save_week(week("New", &[(4, pull)]), DATES[0].into())
+        .unwrap();
     s.use_week(new, DATES[2].into()).unwrap();
 
     assert_eq!(s.active_workout().unwrap(), Some(running));
@@ -305,7 +312,8 @@ fn replacing_a_week_clears_changes_from_today_and_leaves_a_running_workout() {
 fn a_routine_in_several_slots_is_edited_and_deleted_everywhere() {
     let mut s = store();
     let (_, push, pull) = set_up(&mut s);
-    s.save_week(week("Other", &[(2, push), (3, pull)])).unwrap();
+    s.save_week(week("Other", &[(2, push), (3, pull)]), DATES[0].into())
+        .unwrap();
     s.set_date(DATES[5].into(), Some(push)).unwrap();
     let before = s.weeks().unwrap();
 
@@ -424,4 +432,84 @@ fn using_a_plan_week_is_all_or_nothing() {
             before
         );
     }
+}
+
+fn done_as(s: &mut Store, routine: i64, started_ms: i64) {
+    s.start_workout(Some(routine), started_ms).unwrap();
+    finish_all(s, started_ms + 2);
+}
+
+#[test]
+fn a_missed_day_is_made_up_by_the_same_routine_later_that_week() {
+    let mut s = store();
+    let (_, push, pull) = set_up(&mut s);
+    assert_eq!(missed(&s, 3), [0, 1]);
+    // Pull on Wednesday makes up Tuesday only. A workout without a routine makes up nothing.
+    done_as(&mut s, pull, MONDAY + 2 * DAY);
+    done_at(&mut s, MONDAY + 2 * DAY + 5);
+    assert_eq!(missed(&s, 3), [0]);
+    done_as(&mut s, push, MONDAY + 2 * DAY + 10);
+    assert_eq!(missed(&s, 3), [0u8; 0]);
+    // The day itself is still not done.
+    assert_eq!(view(&s, 3)[0].done_workout, None);
+    // That one workout is used for Monday, so Thursday is still missed.
+    assert_eq!(missed(&s, 4), [3]);
+    // Up to now: nothing after today counts.
+    assert_eq!(missed(&s, 1), [0]);
+}
+
+#[test]
+fn a_workout_counts_for_its_own_planned_day_first() {
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    done_as(&mut s, push, MONDAY + 3 * DAY);
+    assert_eq!(missed(&s, 4), [0, 1]);
+    // A second one on the same day is free for Monday.
+    done_as(&mut s, push, MONDAY + 3 * DAY + 10);
+    assert_eq!(missed(&s, 4), [1]);
+
+    // The same for a date changed to that routine.
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    s.set_date(DATES[2].into(), Some(push)).unwrap();
+    done_as(&mut s, push, MONDAY + 2 * DAY);
+    assert_eq!(missed(&s, 4), [0, 1, 3]);
+    done_as(&mut s, push, MONDAY + 4 * DAY);
+    assert_eq!(missed(&s, 5), [1, 3]);
+}
+
+#[test]
+fn an_earlier_workout_or_another_week_makes_up_nothing() {
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    // Extra ones before Thursday, and one next Monday.
+    done_as(&mut s, push, MONDAY);
+    done_as(&mut s, push, MONDAY + 10);
+    done_as(&mut s, push, MONDAY + 2 * DAY);
+    done_as(&mut s, push, MONDAY + 7 * DAY);
+    assert_eq!(missed(&s, 6), [1, 3]);
+}
+
+#[test]
+fn changing_the_days_of_the_active_week_counts_missed_days_from_today() {
+    let mut s = store();
+    let (id, push, pull) = set_up(&mut s);
+    let other = s.save_week(week("Other", &[]), DATES[0].into()).unwrap();
+    let mut mine = s.weeks().unwrap().remove(0);
+
+    // A rename, or another week, changes nothing.
+    mine.name = "Renamed".into();
+    s.save_week(mine.clone(), DATES[2].into()).unwrap();
+    let mut inactive = s.weeks().unwrap().remove(1);
+    assert_eq!(inactive.id, other);
+    inactive.days[0] = Some(pull);
+    s.save_week(inactive, DATES[2].into()).unwrap();
+    assert_eq!(missed(&s, 3), [0, 1]);
+
+    // Wednesday gets a workout: Monday and Tuesday are no longer counted.
+    mine.days[2] = Some(push);
+    assert!(s.save_week(mine.clone(), "today".into()).is_err());
+    assert_eq!(missed(&s, 3), [0, 1]);
+    assert_eq!(s.save_week(mine, DATES[2].into()).unwrap(), id);
+    assert_eq!(missed(&s, 3), [2]);
 }

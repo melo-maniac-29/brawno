@@ -253,6 +253,6 @@ mod tests {
             days: vec![Some(store.routines().unwrap()[0].id); 7],
             active: false,
         };
-        store.save_week(week).unwrap();
+        store.save_week(week, "2026-12-29".into()).unwrap();
     }
 }

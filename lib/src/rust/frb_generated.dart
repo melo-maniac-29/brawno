@@ -238,7 +238,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiStoreSaveSettings({required Settings settings});
 
-  Future<PlatformInt64> crateApiStoreSaveWeek({required Week week});
+  Future<PlatformInt64> crateApiStoreSaveWeek({
+    required Week week,
+    required String todayDate,
+  });
 
   Future<Workout> crateApiStoreSelectSet({required PlatformInt64 setId});
 
@@ -1792,12 +1795,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "save_settings", argNames: ["settings"]);
 
   @override
-  Future<PlatformInt64> crateApiStoreSaveWeek({required Week week}) {
+  Future<PlatformInt64> crateApiStoreSaveWeek({
+    required Week week,
+    required String todayDate,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_week(week, serializer);
+          sse_encode_String(todayDate, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1810,14 +1817,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreSaveWeekConstMeta,
-        argValues: [week],
+        argValues: [week, todayDate],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiStoreSaveWeekConstMeta =>
-      const TaskConstMeta(debugName: "save_week", argNames: ["week"]);
+  TaskConstMeta get kCrateApiStoreSaveWeekConstMeta => const TaskConstMeta(
+    debugName: "save_week",
+    argNames: ["week", "todayDate"],
+  );
 
   @override
   Future<Workout> crateApiStoreSelectSet({required PlatformInt64 setId}) {
@@ -2543,16 +2552,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BackupSummary dco_decode_backup_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return BackupSummary(
       madeMs: dco_decode_i_64(arr[0]),
       exercises: dco_decode_i_64(arr[1]),
       routines: dco_decode_i_64(arr[2]),
       workouts: dco_decode_i_64(arr[3]),
       bodyWeights: dco_decode_i_64(arr[4]),
-      firstWorkoutMs: dco_decode_opt_box_autoadd_i_64(arr[5]),
-      lastWorkoutMs: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      weeks: dco_decode_i_64(arr[5]),
+      firstWorkoutMs: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      lastWorkoutMs: dco_decode_opt_box_autoadd_i_64(arr[7]),
     );
   }
 
@@ -3247,6 +3257,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_routines = sse_decode_i_64(deserializer);
     var var_workouts = sse_decode_i_64(deserializer);
     var var_bodyWeights = sse_decode_i_64(deserializer);
+    var var_weeks = sse_decode_i_64(deserializer);
     var var_firstWorkoutMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_lastWorkoutMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     return BackupSummary(
@@ -3255,6 +3266,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       routines: var_routines,
       workouts: var_workouts,
       bodyWeights: var_bodyWeights,
+      weeks: var_weeks,
       firstWorkoutMs: var_firstWorkoutMs,
       lastWorkoutMs: var_lastWorkoutMs,
     );
@@ -4154,6 +4166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.routines, serializer);
     sse_encode_i_64(self.workouts, serializer);
     sse_encode_i_64(self.bodyWeights, serializer);
+    sse_encode_i_64(self.weeks, serializer);
     sse_encode_opt_box_autoadd_i_64(self.firstWorkoutMs, serializer);
     sse_encode_opt_box_autoadd_i_64(self.lastWorkoutMs, serializer);
   }

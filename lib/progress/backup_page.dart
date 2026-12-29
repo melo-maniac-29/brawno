@@ -26,6 +26,7 @@ String _holds(BackupSummary s) {
   final parts = [
     if (s.workouts > 0) plural(s.workouts, 'workout'),
     if (s.routines > 0) plural(s.routines, 'routine'),
+    if (s.weeks > 0) plural(s.weeks, 'week'),
     if (s.exercises > 0) plural(s.exercises, 'own exercise'),
     if (s.bodyWeights > 0) plural(s.bodyWeights, 'body weight'),
   ];
@@ -34,7 +35,7 @@ String _holds(BackupSummary s) {
   return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
 }
 
-bool _empty(BackupSummary s) => s.workouts + s.routines + s.exercises + s.bodyWeights == 0;
+bool _empty(BackupSummary s) => s.workouts + s.routines + s.weeks + s.exercises + s.bodyWeights == 0;
 
 /// The row in Settings that leads here.
 class BackupRow extends StatefulWidget {
@@ -252,7 +253,7 @@ class _BackupPageState extends State<BackupPage> {
                     child: Text(
                       widget.welcome
                           ? 'Choose a backup file you made with Brawno. You see what is in it before anything happens.'
-                          : 'A backup is one file with your workouts, routines, exercises, body weight and settings. '
+                          : 'A backup is one file with your workouts, routines, weeks, exercises, body weight and settings. '
                                 'Send it somewhere other than this phone, and check that it arrived.',
                       style: dim,
                     ),

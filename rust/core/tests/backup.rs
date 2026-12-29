@@ -200,6 +200,7 @@ fn a_look_says_what_is_inside() {
             routines: 2,
             workouts: 3,
             body_weights: 1,
+            weeks: 0,
             first_workout_ms: Some(1000),
             last_workout_ms: Some(5000),
         }
@@ -422,10 +423,16 @@ fn with_weeks(s: &mut Store) {
         active: false,
     };
     let (a, b) = (Some(ids[0]), Some(ids[1]));
-    s.save_week(week("Old", [b, None, None, None, None, None, a]))
-        .unwrap();
+    s.save_week(
+        week("Old", [b, None, None, None, None, None, a]),
+        "2026-12-28".into(),
+    )
+    .unwrap();
     let now = s
-        .save_week(week("Now", [a, b, a, None, None, None, None]))
+        .save_week(
+            week("Now", [a, b, a, None, None, None, None]),
+            "2026-12-28".into(),
+        )
         .unwrap();
     s.use_week(now, "2026-12-30".into()).unwrap();
     s.set_date("2026-12-31".into(), b).unwrap();
@@ -487,16 +494,20 @@ fn weeks_and_date_changes_are_restored_by_uid_over_others() {
     let mut days = vec![None; 7];
     days[0] = Some(other);
     let id = new
-        .save_week(Week {
-            id: 0,
-            name: "Theirs".into(),
-            days,
-            active: false,
-        })
+        .save_week(
+            Week {
+                id: 0,
+                name: "Theirs".into(),
+                days,
+                active: false,
+            },
+            "2026-12-28".into(),
+        )
         .unwrap();
     new.use_week(id, "2026-12-28".into()).unwrap();
     new.set_date("2027-01-03".into(), Some(other)).unwrap();
 
+    assert_eq!(new.look_at_backup(&backup).unwrap().weeks, 2);
     new.restore_backup(&backup).unwrap();
     assert_eq!(planned(&new), planned(&old));
     assert_eq!(new.write_backup(9000).unwrap(), backup);
@@ -513,12 +524,15 @@ fn a_backup_without_weeks_stays_readable_by_older_apps_and_restores_none() {
 
     let mut new = store();
     upper(&mut new);
-    new.save_week(Week {
-        id: 0,
-        name: "Goes away".into(),
-        days: vec![None; 7],
-        active: false,
-    })
+    new.save_week(
+        Week {
+            id: 0,
+            name: "Goes away".into(),
+            days: vec![None; 7],
+            active: false,
+        },
+        "2026-12-28".into(),
+    )
     .unwrap();
     new.set_date("2026-12-29".into(), None).unwrap();
     new.restore_backup(&backup).unwrap();

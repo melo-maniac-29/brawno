@@ -96,7 +96,7 @@ pub struct Routine {
 pub struct Week {
     pub id: i64,
     pub name: String,
-    /// Always 7 routine ids, Monday first. None is rest.
+    /// Always 7 routine ids, Monday first. None is rest. In Dart, compare them with `listEquals`.
     pub days: Vec<Option<i64>>,
     /// At most one week is.
     pub active: bool,
@@ -115,7 +115,7 @@ pub struct DayPlan {
     pub changed: bool,
     /// A finished workout that started on this day, whatever it was.
     pub done_workout: Option<i64>,
-    /// Planned, before today, since the week is in use, and not done.
+    /// Planned, before today, since the week is in use, not done and not made up later.
     pub missed: bool,
 }
 
@@ -273,6 +273,7 @@ pub struct BackupSummary {
     pub routines: i64,
     pub workouts: i64,
     pub body_weights: i64,
+    pub weeks: i64,
     pub first_workout_ms: Option<i64>,
     pub last_workout_ms: Option<i64>,
 }

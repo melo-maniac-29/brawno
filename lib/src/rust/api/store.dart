@@ -290,9 +290,15 @@ Future<Int64List> savePlan({required List<Routine> routines}) =>
 /// Every saved week, the active one marked.
 Future<List<Week>> weeks() => RustLib.instance.api.crateApiStoreWeeks();
 
-/// Adds (id 0) or changes a week. It does not become active.
-Future<PlatformInt64> saveWeek({required Week week}) =>
-    RustLib.instance.api.crateApiStoreSaveWeek(week: week);
+/// Adds (id 0) or changes a week. It does not become active. Changing the days of the active week
+/// counts missed days from `today_date` on.
+Future<PlatformInt64> saveWeek({
+  required Week week,
+  required String todayDate,
+}) => RustLib.instance.api.crateApiStoreSaveWeek(
+  week: week,
+  todayDate: todayDate,
+);
 
 /// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
 Future<void> useWeek({required PlatformInt64 id, required String todayDate}) =>

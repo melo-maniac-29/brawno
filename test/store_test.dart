@@ -267,6 +267,7 @@ void main() {
       final days = [routine, null, null, null, null, null, null];
       final id = await saveWeek(
         week: Week(id: 0, name: 'Mine', days: days, active: false),
+        todayDate: dates[0],
       );
       await useWeek(id: id, todayDate: dates[0]);
       final week = (await weeks()).single;
