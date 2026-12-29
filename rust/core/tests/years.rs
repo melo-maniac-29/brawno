@@ -101,10 +101,18 @@ fn ten_years_of_training_stay_fast() {
             .is_empty())
     });
     time("records", &mut || {
-        assert!(!s.exercise_records("neutral-grip-lat-pulldown").unwrap().is_empty())
+        assert!(!s
+            .exercise_records("neutral-grip-lat-pulldown")
+            .unwrap()
+            .is_empty())
     });
     time("progress", &mut || {
-        assert!(s.exercise_progress("neutral-grip-lat-pulldown", 0).unwrap().len() >= 520)
+        assert!(
+            s.exercise_progress("neutral-grip-lat-pulldown", 0)
+                .unwrap()
+                .len()
+                >= 520
+        )
     });
     time("most done", &mut || {
         assert_eq!(s.most_done(0, 3).unwrap().len(), 3)
@@ -131,7 +139,9 @@ fn ten_years_of_training_stay_fast() {
     for e in &workout.exercises {
         s.complete_set(e.sets[0].id, now + 2).unwrap();
     }
-    let last = workout.exercises.last().unwrap().sets[1].id;
+    // A stretch has a single set, so the last exercise with a second one.
+    let last = workout.exercises.iter().rev().find(|e| e.sets.len() > 1);
+    let last = last.unwrap().sets[1].id;
     let mut time = |name, call: &mut dyn FnMut()| {
         let from = Instant::now();
         call();
