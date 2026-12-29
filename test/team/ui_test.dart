@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/invite_page.dart';
 import 'package:fit_app/team/session.dart';
@@ -173,6 +175,42 @@ void main() {
     await tester.tapOn(find.text('Leave it'));
     expect(rig.service.requests, contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}'));
     expect(team!.attached, true);
+    await rig.close(tester);
+  });
+
+  testWidgets('a late list of invitations does not replace the next account’s', (tester) async {
+    final rig = Rig()..hosting = false;
+    final late = Completer<Object?>();
+    Map<String, Object?> from(String name) => {
+      'items': [
+        {
+          'team': teamId,
+          'from': {'id': asha, 'handle': null, 'name': name},
+          'ends_at': clock,
+        },
+      ],
+      'next': null,
+    };
+    rig.service.answers.addAll({
+      'GET /v1/me/invites': late.future,
+      'DELETE /v1/sessions/current': null,
+      'POST /v1/sessions': {'token': 'token-b', 'expires_at': 0, 'account_id': meera},
+    });
+    await rig.open(tester);
+    await tester.load(const TeamPage());
+    rig.service.answers['GET /v1/me/invites'] = from('For the second');
+    await tester.runAsync(() async {
+      await online!.signOut();
+      await online!.signIn('google-b');
+    });
+    await tester.answer();
+    expect(find.text('For the second invites you to train.'), findsOneWidget);
+    await tester.runAsync(() async {
+      late.complete(from('For the first'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.answer();
+    expect(find.text('For the second invites you to train.'), findsOneWidget);
     await rig.close(tester);
   });
 

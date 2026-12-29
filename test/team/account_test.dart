@@ -60,6 +60,19 @@ Completer<Object?> _hang(String request) {
 
 Future<Object?> _outcome(Future<Object?> work) => work.then((v) => null, onError: (Object e) => e);
 
+/// A workout that takes a while to start: [meanwhile] happens before it has.
+class _SlowStart extends LiveModel {
+  _SlowStart(this.meanwhile) : super(now: () => clock);
+  final Future<void> Function() meanwhile;
+
+  @override
+  Future<bool> start(int? routineId) async {
+    final started = await super.start(routineId);
+    await meanwhile();
+    return started;
+  }
+}
+
 void main() {
   useLiveModel();
 
@@ -110,6 +123,26 @@ void main() {
     final preview = await session.look(code: 'K7MQ2XPA');
     await _switch();
     expect(await _outcome(session.join(preview, code: 'K7MQ2XPA')), isNotNull);
+    await nothingKept();
+  });
+
+  test('for a sign-in that has ended nothing is sent at all', () async {
+    final ended = phone.current!;
+    await _switch();
+    final sent = service.asked.length;
+    expect(await _outcome(phone.act(ended, 'DELETE', '/v1/teams/$teamId')), isNotNull);
+    expect(service.asked, hasLength(sent));
+  });
+
+  test('a switch while the joined workout is starting leaves the next account out of it', () async {
+    session.dispose();
+    final slow = _SlowStart(_switch);
+    addTearDown(slow.dispose);
+    await slow.load();
+    session = TeamSession(phone, memo: memo, dial: socket.dial, workout: slow);
+    final preview = await session.look(code: 'K7MQ2XPA');
+    expect(await _outcome(session.join(preview, code: 'K7MQ2XPA')), isNotNull);
+    expect(slow.workout, isNotNull);
     await nothingKept();
   });
 

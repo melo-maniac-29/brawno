@@ -668,7 +668,6 @@ class TeamSession extends ChangeNotifier {
   /// the person's own and started.
   Future<void> join(Preview preview, {String? code, String? invited}) async {
     final by = preview.by;
-    _still(by);
     // Read first: a plan this version cannot read must not leave the account in a session.
     final routine = _live.workout == null
         ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
