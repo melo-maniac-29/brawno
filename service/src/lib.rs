@@ -39,7 +39,13 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     match env.d1("DB") {
-        Ok(db) => session::clean(&db, web_sys::js_sys::Date::now() as i64).await,
+        Ok(db) => {
+            let now = web_sys::js_sys::Date::now() as i64;
+            session::clean(&db, now).await;
+            if let Err(fail) = team::sweep(&env, &db, now).await {
+                fail.log("daily job: teams");
+            }
+        }
         Err(e) => Fail::from(e).log("daily job"),
     }
 }

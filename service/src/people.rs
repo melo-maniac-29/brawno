@@ -157,14 +157,16 @@ pub async fn delete_me(call: &mut Call) -> Answer {
                WHERE s.account_id = ?1 AND a.adult_month > ?2
                ON CONFLICT (key) DO UPDATE SET reason = excluded.reason, until = excluded.until,
                adult_month = excluded.adult_month WHERE barred.until IS NOT NULL";
-    // Nor a new day of writes and sign-ins.
-    let spent = "INSERT INTO spent_writes (key, day, writes, sign_ins)
+    // Nor a new day of writes, sign-ins and team workouts.
+    let spent = "INSERT INTO spent_writes (key, day, writes, sign_ins, teams, joins)
                  SELECT s.key, ?2, CASE WHEN a.write_day = ?2 THEN a.writes_today ELSE 0 END,
-                   CASE WHEN a.signin_day = ?2 THEN a.signins_today ELSE 0 END
+                   CASE WHEN a.signin_day = ?2 THEN a.signins_today ELSE 0 END,
+                   CASE WHEN a.team_day = ?2 THEN a.teams_today ELSE 0 END,
+                   CASE WHEN a.join_day = ?2 THEN a.joins_today ELSE 0 END
                  FROM sign_ins s JOIN accounts a ON a.id = s.account_id
-                 WHERE s.account_id = ?1 AND ?2 IN (a.write_day, a.signin_day)
+                 WHERE s.account_id = ?1 AND ?2 IN (a.write_day, a.signin_day, a.team_day, a.join_day)
                  ON CONFLICT (key) DO UPDATE SET day = excluded.day, writes = excluded.writes,
-                 sign_ins = excluded.sign_ins";
+                 sign_ins = excluded.sign_ins, teams = excluded.teams, joins = excluded.joins";
     let delete = "DELETE FROM accounts WHERE id = ?1";
     let batch = vec![
         sql!(&call.db, bar, caller.id, call.month())?,

@@ -8,7 +8,7 @@ use brawno_api::{
     Code, Page, Person,
 };
 use serde::Deserialize;
-use worker::{Method, Request, RequestInit, Response};
+use worker::{D1Database, Env, Method, Request, RequestInit, Response};
 
 use crate::{
     catalog, check,
@@ -21,8 +21,9 @@ use crate::{
 
 const LASTS_S: i64 = 6 * 3600;
 const STARTS_A_DAY: i64 = 10;
-/// Codes tried, right or wrong: joining is rare, guessing is not.
-const CODES_A_DAY: i64 = 30;
+/// Tries at getting into one, to look or to join, by code or invitation: joining is rare, guessing
+/// is not.
+const TRIES_A_DAY: i64 = 40;
 const INVITES: i64 = 20;
 /// No 0, 1, I, L or O, which are read as each other.
 const LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -252,14 +253,18 @@ async fn admit(
     caller: &Caller,
     asked: Join,
     current: Option<&Row>,
+    joining: bool,
 ) -> Answer<(Row, bool)> {
     may(Some(&who(caller)), Action::Join, About::NewTeam)?;
     has_name(call, &caller.id).await?;
+    if asked.code.is_some() == asked.team.is_some() {
+        return Err(Fail::new(Code::BadRequest));
+    }
+    call.count(&caller.id, "join_day", "joins_today", TRIES_A_DAY)
+        .await?;
     let gone = || Fail::new(Code::NotFound);
     let team = match (asked.code, asked.team) {
         (Some(code), None) => {
-            call.count(&caller.id, "code_day", "codes_today", CODES_A_DAY)
-                .await?;
             let code: String = code
                 .chars()
                 .filter(|c| !matches!(c, ' ' | '-'))
@@ -284,6 +289,10 @@ async fn admit(
     };
     let member = current.is_some_and(|row| row.id == team.id);
     if !member {
+        // Asked before anything about the session, so that nobody in one learns of a block by trying.
+        if joining && current.is_some() {
+            return Err(already_in_one());
+        }
         let about = About::Team {
             member,
             host: false,
@@ -300,7 +309,7 @@ pub async fn look(call: &mut Call) -> Answer {
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
     let asked: Join = web::parse(&call.body(1024).await?)?;
     let current = current_of(call, &caller.id).await?;
-    let (team, _) = admit(call, &caller, asked, current.as_ref()).await?;
+    let (team, _) = admit(call, &caller, asked, current.as_ref(), false).await?;
     #[derive(Deserialize)]
     struct Host {
         name: String,
@@ -328,17 +337,19 @@ pub async fn join(call: &mut Call) -> Answer {
         return current_team(call, &caller).await;
     }
     let current = current_of(call, &caller.id).await?;
-    let (team, member) = admit(call, &caller, asked, current.as_ref()).await?;
+    let (team, member) = admit(call, &caller, asked, current.as_ref(), true).await?;
     if !member {
-        if current.is_some() {
-            return Err(already_in_one());
-        }
         add(call, &write, &team.id, &caller.id).await?;
     }
     let joined = current_of(call, &caller.id).await?;
     let joined = joined
         .filter(|row| row.id == team.id)
         .ok_or_else(|| Fail::new(Code::NotFound))?;
+    // So that the others see them before their phone connects. If this is lost, it does.
+    let path = format!("joined?account={}", caller.id);
+    if let Err(fail) = tell(call, &joined.id, &path, None).await {
+        fail.log("telling a team");
+    }
     reply::json(&joined.team(&caller.id, &origin(call)?))
 }
 
@@ -444,22 +455,29 @@ pub async fn end(call: &mut Call, team: &str) -> Answer {
 pub async fn take_out(call: &mut Call, team: &str, account: &str) -> Answer {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
-    if write.done {
-        return reply::done();
-    }
     if account == caller.id {
-        // Leaving what you are not in is done already.
-        if mine(call, team, account).await?.0 {
-            leave(call, team, account, false).await?;
+        if !check::id(team) {
+            return Err(Fail::new(Code::NotFound));
         }
+        // Said again after coming back, it takes nobody out. Otherwise the object is told, even of
+        // what was done already: it may not have heard.
+        if write.done && mine(call, team, account).await?.0 {
+            return reply::done();
+        }
+        leave(call, team, account, false).await?;
     } else {
+        if write.done {
+            return reply::done();
+        }
         run_by(&caller, mine(call, team, &caller.id).await?, Action::Run)?;
         if !mine(call, team, account).await?.0 {
             return Err(Fail::new(Code::NotFound));
         }
         remove(call, team, account).await?;
     }
-    store::once(&call.db, &write, call.now, Vec::new()).await?;
+    if !write.done {
+        store::once(&call.db, &write, call.now, Vec::new()).await?;
+    }
     reply::done()
 }
 
@@ -479,22 +497,29 @@ async fn remove(call: &Call, team: &str, account: &str) -> Answer<()> {
     Ok(())
 }
 
-/// Takes the account out of its session. The last one to go ends it. `deleted` also forgets that
-/// they hosted it.
+/// Takes the account out of the session, in the database first, so that no new socket of theirs is
+/// let in, and then in its object. The last one to go ends it. `deleted` also forgets that they
+/// hosted it.
 async fn leave(call: &Call, team: &str, account: &str, deleted: bool) -> Answer<()> {
-    let others = "SELECT count(*) AS n FROM team_members WHERE team_id = ?1 AND account_id <> ?2";
-    if store::number(sql!(&call.db, others, team, account)?).await? == 0 {
-        tell(call, team, "end", None).await?;
-        sql!(&call.db, "DELETE FROM teams WHERE id = ?1", team)?
-            .run()
-            .await?;
+    let there = "SELECT count(*) AS n FROM teams WHERE id = ?1";
+    if store::number(sql!(&call.db, there, team)?).await? == 0 {
+        return Ok(());
+    }
+    let member = "DELETE FROM team_members WHERE account_id = ?1 AND team_id = ?2";
+    let empty = "DELETE FROM teams WHERE id = ?1
+                 AND NOT EXISTS (SELECT 1 FROM team_members WHERE team_id = ?1)";
+    // In one go, so that the last two leaving together leave nothing behind.
+    let batch = vec![
+        sql!(&call.db, member, account, team)?,
+        sql!(&call.db, empty, team)?,
+    ];
+    call.db.batch(batch).await?;
+    if store::number(sql!(&call.db, there, team)?).await? == 0 {
+        tell(call, team, "end", None).await
     } else {
         let path = format!("leave?account={account}&deleted={deleted}");
-        tell(call, team, &path, None).await?;
-        let delete = "DELETE FROM team_members WHERE account_id = ?1 AND team_id = ?2";
-        sql!(&call.db, delete, account, team)?.run().await?;
+        tell(call, team, &path, None).await
     }
-    Ok(())
 }
 
 /// Before the account is deleted or signed out everywhere. Neither may fail because a session's object
@@ -551,6 +576,31 @@ pub async fn socket(call: &mut Call, team: &str) -> Answer<Response> {
     match response.status_code() {
         101 => Ok(response),
         404 => Err(Fail::new(Code::NotFound)),
+        // Someone was taken out while it was being opened: the phone tries again.
+        409 => Err(Fail::new(Code::RateLimited)),
         _ => Err(Fail::internal("the team object refused a socket")),
     }
+}
+
+/// The daily job's part: whatever an alarm left of sessions that are over. A few at a time, as one run
+/// may only ask for so much.
+pub async fn sweep(env: &Env, db: &D1Database, now: i64) -> Answer<()> {
+    #[derive(Deserialize)]
+    struct Over {
+        id: String,
+    }
+    let query = include_str!("queries/expired_teams.sql");
+    for over in store::all::<Over>(sql!(db, query, now)?).await? {
+        let request = Request::new("http://team/end", Method::Post)?;
+        let object = env
+            .durable_object("TEAM")?
+            .id_from_name(&over.id)?
+            .get_stub()?;
+        // Kept for tomorrow if the object cannot be told: its row is how it is found.
+        if object.fetch_with_request(request).await?.status_code() < 300 {
+            let delete = "DELETE FROM teams WHERE id = ?1";
+            sql!(db, delete, over.id)?.run().await?;
+        }
+    }
+    Ok(())
 }

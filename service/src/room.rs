@@ -22,6 +22,10 @@ const UPDATES: u32 = 600;
 const CHEERS: u32 = 20;
 /// Messages a socket may send in ten seconds.
 const BURST: u32 = 60;
+/// How often a running session is held against the database.
+const CHECK_S: i64 = 600;
+/// The highest number a phone can count to without skipping.
+const LARGEST: i64 = 1 << 53;
 
 // Web socket close codes.
 const NOT_TEXT: u16 = 1003;
@@ -40,7 +44,7 @@ pub struct Start {
     pub plan: fit_plan::Plan,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Kept {
     name: String,
     handle: Option<String>,
@@ -49,6 +53,21 @@ struct Kept {
     updates: u32,
     cheer_n: i64,
     cheers: u32,
+}
+
+/// What someone who left has used up, should they come back.
+#[derive(Serialize, Deserialize)]
+struct Used {
+    updates: u32,
+    cheers: u32,
+}
+
+/// Why an account is not taken in.
+enum Refused {
+    /// Not a member, or no session.
+    Gone,
+    /// Someone was taken out while the database was being asked: it has to be asked again.
+    Again,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -113,6 +132,9 @@ fn possible(state: &Shared, start: &Start) -> bool {
 pub struct Team {
     ctx: State,
     env: Env,
+    /// Goes up whenever someone is taken out, for whoever waited for the database meanwhile. Only in
+    /// memory: an object waiting for an answer is not put to sleep.
+    drops: std::cell::Cell<u32>,
 }
 
 impl Team {
@@ -178,32 +200,114 @@ impl Team {
         Ok(members)
     }
 
-    /// A new socket for an account that the Worker let through.
-    async fn open(&self, account: &str) -> Result<Response> {
-        let gone = || Response::error("gone", 404);
-        let Some(start) = self.start().await? else {
-            return gone();
-        };
-        let out: Option<bool> = self.ctx.storage().get(&format!("out:{account}")).await?;
-        if start.ends_at <= now() || out.is_some() {
-            return gone();
+    /// Makes sure that `account` is a member and keeps the name it shows. The database is asked here,
+    /// in the object, as a request let through by the Worker may arrive after they have left.
+    async fn take_in(
+        &self,
+        account: &str,
+        start: &Start,
+    ) -> Result<std::result::Result<Kept, Refused>> {
+        let out = format!("out:{account}");
+        if start.ends_at <= now() || self.ctx.storage().get::<bool>(&out).await?.is_some() {
+            return Ok(Err(Refused::Gone));
         }
         #[derive(Deserialize)]
         struct Named {
             name: String,
             handle: Option<String>,
         }
-        let query = "SELECT name, handle FROM accounts WHERE id = ?1";
-        let named = self.env.d1("DB")?.prepare(query).bind(&[account.into()])?;
-        let Some(named) = named.first::<Named>(None).await? else {
-            return gone();
+        let query = "SELECT a.name, a.handle FROM accounts a
+                     JOIN team_members m ON m.account_id = a.id AND m.team_id = ?2 WHERE a.id = ?1";
+        let named = self.env.d1("DB")?.prepare(query);
+        let named = named.bind(&[account.into(), start.id.as_str().into()])?;
+        let before = self.drops.get();
+        let named = named.first::<Named>(None).await?;
+        if self.drops.get() != before {
+            return Ok(Err(Refused::Again));
+        }
+        let Some(named) = named else {
+            return Ok(Err(Refused::Gone));
         };
         let kept = self.kept(account).await?;
         let same = |k: &Kept| k.name == named.name && k.handle == named.handle;
-        if !kept.as_ref().is_some_and(same) {
-            let mut kept = kept.unwrap_or_default();
-            (kept.name, kept.handle) = (named.name, named.handle);
-            self.keep(account, &kept).await?;
+        if let Some(kept) = kept.as_ref().filter(|k| same(k)) {
+            return Ok(Ok(kept.clone()));
+        }
+        let mut kept = match kept {
+            Some(kept) => kept,
+            None => {
+                let used: Option<Used> = self.ctx.storage().get(&format!("used:{account}")).await?;
+                let (updates, cheers) = used.map_or((0, 0), |u| (u.updates, u.cheers));
+                Kept {
+                    updates,
+                    cheers,
+                    ..Kept::default()
+                }
+            }
+        };
+        (kept.name, kept.handle) = (named.name, named.handle);
+        self.keep(account, &kept).await?;
+        Ok(Ok(kept))
+    }
+
+    /// How long until the alarm should ring.
+    fn next(&self, start: &Start) -> std::time::Duration {
+        // Set only by the tests, which cannot wait for minutes.
+        let every = self.env.var("TEAM_CHECK_SECONDS").ok();
+        let every = every.and_then(|v| v.to_string().parse().ok());
+        let left = (start.ends_at - now()).max(0);
+        std::time::Duration::from_millis(left.min(every.unwrap_or(CHECK_S) * 1000) as u64)
+    }
+
+    async fn forget(&self, team: &str) -> Result<()> {
+        let query = "DELETE FROM teams WHERE id = ?1";
+        let db = self.env.d1("DB")?;
+        db.prepare(query).bind(&[team.into()])?.run().await?;
+        Ok(())
+    }
+
+    /// Takes out whoever the database no longer has: an account a maintainer took out, or one
+    /// deleted while this object could not be told.
+    async fn reconcile(&self, start: &Start) -> Result<()> {
+        #[derive(Deserialize)]
+        struct In {
+            account_id: String,
+        }
+        let query = "SELECT account_id FROM team_members WHERE team_id = ?1";
+        let db = self.env.d1("DB")?;
+        let asked = db.prepare(query).bind(&[start.id.as_str().into()])?;
+        let before = self.drops.get();
+        let found = asked.all().await?.results::<In>()?;
+        // Someone went meanwhile: the answer may be of before that. Next time.
+        if self.drops.get() != before {
+            return Ok(());
+        }
+        if found.is_empty() {
+            self.end().await?;
+            return self.forget(&start.id).await;
+        }
+        let mut here: Vec<String> = self.members().await?.into_iter().map(|m| m.id).collect();
+        here.extend(self.sockets().into_iter().map(|(_, s)| s.account));
+        here.sort();
+        here.dedup();
+        for account in here {
+            if !found.iter().any(|row| row.account_id == account) {
+                self.drop_member(&account, Why::Left).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A new socket for an account that the Worker let through.
+    async fn open(&self, account: &str) -> Result<Response> {
+        let gone = || Response::error("gone", 404);
+        let Some(start) = self.start().await? else {
+            return gone();
+        };
+        match self.take_in(account, &start).await? {
+            Ok(_) => {}
+            Err(Refused::Gone) => return gone(),
+            Err(Refused::Again) => return Response::error("try again", 409),
         }
 
         for (ws, mut socket) in self.sockets() {
@@ -229,25 +333,43 @@ impl Team {
 
     /// Takes someone out. `why` is all the others learn.
     async fn drop_member(&self, account: &str, why: Why) -> Result<()> {
+        self.drops.set(self.drops.get().wrapping_add(1));
         let message = FromService::Gone {
             id: account.to_string(),
             why,
         };
+        let mut there = false;
         for (ws, mut socket) in self.sockets() {
             if socket.account == account {
+                there = true;
                 say(&ws, &message);
                 socket.closed = true;
                 ws.serialize_attachment(&socket)?;
                 close(&ws, GONE);
             }
         }
-        self.ctx.storage().delete(&format!("m:{account}")).await?;
-        self.broadcast(&message, account);
+        if let Some(kept) = self.kept(account).await? {
+            there = true;
+            if kept.updates > 0 || kept.cheers > 0 {
+                let used = Used {
+                    updates: kept.updates,
+                    cheers: kept.cheers,
+                };
+                let key = format!("used:{account}");
+                self.ctx.storage().put(&key, &used).await?;
+            }
+            self.ctx.storage().delete(&format!("m:{account}")).await?;
+        }
+        // Nobody hears of someone who was never there.
+        if there {
+            self.broadcast(&message, account);
+        }
         Ok(())
     }
 
     /// Tells everyone and deletes everything.
     async fn end(&self) -> Result<()> {
+        self.drops.set(self.drops.get().wrapping_add(1));
         for (ws, mut socket) in self.sockets() {
             say(&ws, &FromService::Ended);
             socket.closed = true;
@@ -268,6 +390,10 @@ impl Team {
             socket.closed = true;
             ws.serialize_attachment(&socket)?;
             close(ws, TOO_FAST);
+            if let Some(kept) = self.kept(&socket.account).await? {
+                let member = self.member(&socket.account, kept);
+                self.broadcast(&FromService::Member { member }, &socket.account);
+            }
             return Ok(());
         }
         ws.serialize_attachment(&socket)?;
@@ -285,6 +411,8 @@ impl Team {
             return self.end().await;
         }
         match message {
+            // Said once: a welcome reads everything, and is not to be had for the asking.
+            FromPhone::Hello { .. } if socket.hello => {}
             FromPhone::Hello { v } => {
                 if v < 1 {
                     refuse(ws, Code::BadRequest);
@@ -314,7 +442,18 @@ impl Team {
                 if n <= kept.n {
                     return Ok(());
                 }
-                if !possible(&state, &start) {
+                if kept.updates >= UPDATES && state.hide_weights {
+                    // Hiding always works: what was shown is taken back before the rest is refused.
+                    let sets = kept.state.exercises.iter_mut().flat_map(|e| &mut e.sets);
+                    let shown = sets.filter_map(|set| set.weight_g.take()).count();
+                    if shown > 0 || !kept.state.hide_weights {
+                        kept.state.hide_weights = true;
+                        self.keep(&account, &kept).await?;
+                        let member = self.member(&account, kept.clone());
+                        self.broadcast(&FromService::Member { member }, &account);
+                    }
+                }
+                if !(0..=LARGEST).contains(&n) || !possible(&state, &start) {
                     refuse(ws, Code::BadRequest);
                     return Ok(());
                 }
@@ -333,7 +472,7 @@ impl Team {
                 self.broadcast(&FromService::Member { member }, &account);
             }
             FromPhone::Cheer { n, to, cheer } => {
-                if n <= kept.cheer_n || cheer == Cheer::Unknown {
+                if n <= kept.cheer_n || n > LARGEST || cheer == Cheer::Unknown {
                     return Ok(());
                 }
                 if kept.cheers >= CHEERS {
@@ -364,7 +503,11 @@ impl DurableObject for Team {
         if let Ok(pair) = worker_sys::WebSocketRequestResponsePair::new("ping", "pong") {
             ctx.set_websocket_auto_response(&pair);
         }
-        Team { ctx, env }
+        Team {
+            ctx,
+            env,
+            drops: Default::default(),
+        }
     }
 
     async fn fetch(&self, mut req: Request) -> Result<Response> {
@@ -382,14 +525,22 @@ impl DurableObject for Team {
             (Method::Post, "/start") => {
                 let start: Start = req.json().await?;
                 self.ctx.storage().put("team", &start).await?;
-                let after = std::time::Duration::from_millis((start.ends_at - now()).max(0) as u64);
-                self.ctx.storage().set_alarm(after).await?;
+                self.ctx.storage().set_alarm(self.next(&start)).await?;
             }
             (Method::Get, "/plan") => {
                 return match self.start().await? {
                     Some(start) => Response::from_json(&start.plan),
                     None => Response::error("gone", 404),
                 };
+            }
+            (Method::Post, "/joined") => {
+                let Some(start) = self.start().await? else {
+                    return Response::error("gone", 404);
+                };
+                if let Ok(kept) = self.take_in(&account, &start).await? {
+                    let member = self.member(&account, kept);
+                    self.broadcast(&FromService::Member { member }, &account);
+                }
             }
             (Method::Post, "/remove") => {
                 if self.start().await?.is_some() {
@@ -413,14 +564,23 @@ impl DurableObject for Team {
         Response::empty()
     }
 
+    /// At the session's end, and every few minutes before it.
     async fn alarm(&self) -> Result<Response> {
-        if let Some(start) = self.start().await? {
-            // First, so that an alarm that fails here is tried again with everything still there.
-            let query = "DELETE FROM teams WHERE id = ?1";
-            let db = self.env.d1("DB")?;
-            db.prepare(query).bind(&[start.id.into()])?.run().await?;
+        let Some(start) = self.start().await? else {
+            self.end().await?;
+            return Response::empty();
+        };
+        if start.ends_at <= now() {
+            // The object first: what it holds must go whatever the database does. A row left there is
+            // the daily job's.
+            self.end().await?;
+            if let Err(e) = self.forget(&start.id).await {
+                worker::console_error!("a team's row is left: {e}");
+            }
+        } else {
+            self.ctx.storage().set_alarm(self.next(&start)).await?;
+            self.reconcile(&start).await?;
         }
-        self.end().await?;
         Response::empty()
     }
 

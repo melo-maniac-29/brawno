@@ -76,7 +76,7 @@ test('guessing codes finds nothing and soon stops', async () => {
   for (const code of [wrong, '', `${team.code}A`, team.code.slice(1)]) {
     assert.equal((await join(guesser, { code })).code, 'not_found', code)
   }
-  for (let i = 4; i < 30; i++) assert.equal((await join(guesser, { code: wrong })).code, 'not_found')
+  for (let i = 4; i < 40; i++) assert.equal((await join(guesser, { code: wrong })).code, 'not_found')
   const stopped = await join(guesser, { code: team.code })
   assert.equal(stopped.code, 'daily_limit')
   assert.ok(stopped.json.error.retry_at > Date.now())
@@ -110,13 +110,14 @@ test('a refusal reads the same to someone who is in another session', async () =
   await block(blocker, members[1])
   await join(removed, { code: team.code })
   await ok('DELETE', `/v1/teams/${team.id}/members/${removed.id}`, { token: host.token })
-  for (const who of [blocked, blocker, removed]) {
+  // Also as to anyone else there: the answer comes before the session is asked whom it takes.
+  for (const who of [blocked, blocker, removed, await person()]) {
     await open(who)
-    assert.equal((await join(who, { code: team.code })).code, 'not_found')
+    assert.equal((await join(who, { code: team.code })).code, 'too_many')
   }
   for (let i = 2; i < 8; i++) await join(await person(), { code: team.code })
   await open(late)
-  assert.equal((await join(late, { code: team.code })).code, 'not_found')
+  assert.equal((await join(late, { code: team.code })).code, 'too_many')
 })
 
 test('a block arriving while joining is heeded, both ways, as are a removal and the last place', async () => {
@@ -294,6 +295,7 @@ test('the host leaving does not end it; the last one does', async () => {
   assert.equal((await call('DELETE', `/v1/teams/${team.id}`, { token: host.token })).code, 'not_found')
   // Who leaves of their own may come back.
   assert.equal((await join(host, { code: team.code })).status, 200)
+  for (const each of [pa, pb]) assert.equal((await each.next('member')).member.id, host.id)
   await ok('DELETE', `/v1/teams/${team.id}/members/${host.id}`, { token: host.token })
   for (const each of [pa, pb]) assert.equal((await each.next('gone')).id, host.id)
   await ok('DELETE', `/v1/teams/${team.id}/members/${a.id}`, { token: a.token })
@@ -391,7 +393,7 @@ test('looking shows who hosts and what is trained, and lets nobody in', async ()
   assert.equal((await call('POST', '/v1/teams/look', { body: { code: team.code } })).code, 'signed_out')
   // It counts as a try at a code.
   const guesser = await person()
-  for (let i = 0; i < 30; i++) await look(guesser, { code: 'AAAAAAAA' })
+  for (let i = 0; i < 40; i++) await look(guesser, { code: 'AAAAAAAA' })
   assert.equal((await look(guesser, { code: team.code })).code, 'daily_limit')
 })
 

@@ -1,10 +1,14 @@
 -- Team workouts. Only who may be in a session: what they do there is kept by its Durable Object.
 
--- Sessions started and codes tried on a day (days since 1970), for their own daily limits.
+-- Sessions started and tries at getting into one (by code or invitation) on a day (days since 1970),
+-- for their own daily limits.
 ALTER TABLE accounts ADD COLUMN team_day INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN teams_today INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE accounts ADD COLUMN code_day INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE accounts ADD COLUMN codes_today INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN join_day INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN joins_today INTEGER NOT NULL DEFAULT 0;
+-- So that deleting the account and coming back gives no new day of them.
+ALTER TABLE spent_writes ADD COLUMN teams INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE spent_writes ADD COLUMN joins INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE teams (
   id TEXT PRIMARY KEY,

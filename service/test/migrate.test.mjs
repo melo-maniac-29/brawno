@@ -40,8 +40,8 @@ test('later migrations apply to a database with 0001 and rows in it', () => {
   later.forEach(add)
   wrangler('migrations', 'apply', 'DB')
 
-  assert.deepEqual(run('SELECT name, teams_today, codes_today, team_day, code_day FROM accounts'), [
-    { name: 'Old', teams_today: 0, codes_today: 0, team_day: 0, code_day: 0 },
+  assert.deepEqual(run('SELECT name, teams_today, joins_today, team_day, join_day FROM accounts'), [
+    { name: 'Old', teams_today: 0, joins_today: 0, team_day: 0, join_day: 0 },
   ])
   assert.deepEqual(run('SELECT title FROM plans'), [{ title: 'Old plan' }])
   // The new tables work with the old rows, and go with them.

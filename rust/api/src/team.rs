@@ -160,6 +160,8 @@ pub struct Member {
 pub enum Why {
     Left,
     Removed,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
