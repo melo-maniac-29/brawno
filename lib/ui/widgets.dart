@@ -110,8 +110,19 @@ class SlantButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.end = false, this.center = false, this.icon});
+  const TextAction(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.end = false,
+    this.center = false,
+    this.icon,
+    this.semanticLabel,
+  });
   final String label;
+
+  /// Read out instead of [label], where several alike would not tell what each is for.
+  final String? semanticLabel;
   final VoidCallback? onPressed;
 
   /// At the right edge of the page, so the words line up with it.
@@ -141,7 +152,7 @@ class TextAction extends StatelessWidget {
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
-      child: _withIcon(icon, Text(label, textAlign: center ? TextAlign.center : null)),
+      child: _withIcon(icon, Text(label, semanticsLabel: semanticLabel, textAlign: center ? TextAlign.center : null)),
     );
   }
 }

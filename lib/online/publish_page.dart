@@ -61,7 +61,9 @@ class _PublishPageState extends State<PublishPage> {
 
   Future<_Data> _load() async {
     final account = online!.accountId;
-    final id = account == null ? null : await store.published(account: account, week: widget.week, id: widget.localId);
+    final id = account == null
+        ? null
+        : await online!.publishedAs(account: account, week: widget.week, localId: widget.localId);
     Published? there;
     if (id != null) {
       try {
@@ -116,7 +118,7 @@ class _PublishPageState extends State<PublishPage> {
       final messenger = ScaffoldMessenger.of(context);
       await attempt(context, () async {
         final json = await store.writePlan(plan: publishable(_plan));
-        final id = await store.publishId(account: account, week: widget.week, id: widget.localId);
+        final id = await online!.planId(account: account, week: widget.week, localId: widget.localId);
         final sent = await online!.change(
           'Publish ${_plan.title}',
           'PUT',
@@ -124,7 +126,7 @@ class _PublishPageState extends State<PublishPage> {
           body: json,
           account: account,
         );
-        if (sent == Sent.later) return showNote(messenger, sentLater);
+        if (sent == Sent.later) return showNote(messenger, sentLater());
         showNote(messenger, 'Sent.');
       });
       if (mounted) setState(() => _asked++);

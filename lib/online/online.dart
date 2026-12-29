@@ -38,10 +38,18 @@ class _Session {
 
 /// Tells its listeners when someone signs in or out, and when waiting changes are sent or given up.
 class Online extends ChangeNotifier {
-  Online(Uri base, {required this.google, required this.vault, Send? send}) {
+  Online(
+    Uri base, {
+    required this.google,
+    required this.vault,
+    Send? send,
+    this.retryAfter = const Duration(minutes: 1),
+  }) {
     api = Api(base, token: () => _session?.token, send: send);
   }
 
+  /// How soon what had to wait is tried again while the app is open.
+  final Duration retryAfter;
   late final Api api;
   final Google google;
   final Vault vault;
@@ -61,21 +69,31 @@ class Online extends ChangeNotifier {
   String shareLink(String planId) => api.base.replace(path: '/p/$planId').toString();
 
   /// Reads the kept session.
+  ///
+  /// The vault never leaves the phone, the queue travels with the database. So a phone with nothing in
+  /// its vault did not queue what it finds there: it is weeks old perhaps, and is dropped.
   Future<void> load() async {
     try {
       final kept = await vault.read();
-      if (kept == null) return;
-      final json = jsonDecode(kept) as Map<String, dynamic>;
-      _session = _Session(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+      if (kept != null) {
+        final json = jsonDecode(kept) as Map<String, dynamic>;
+        // Empty after a session ended: what it left waits for signing in again.
+        if (json.isEmpty) return;
+        _session = _Session(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+        return;
+      }
     } on Object {
-      // Unreadable, as after moving to a new phone: signing in again makes a new one.
+      // Unreadable: signing in again makes a new one.
       await vault.delete();
     }
+    await store.outboxClear();
   }
 
-  Future<void> _end() async {
+  /// Forgets the session, which the service or the person has ended.
+  Future<void> _end({bool keepQueue = true}) async {
     _session = null;
-    await vault.delete();
+    _held = null;
+    await (keepQueue ? vault.write('{}') : vault.delete());
     lists++;
     notifyListeners();
   }
@@ -143,7 +161,7 @@ class Online extends ChangeNotifier {
     // Someone else has signed in meanwhile: theirs is not to be touched.
     if (_session != null && !identical(leaving, _session)) return;
     _retry?.cancel();
-    await _end();
+    await _end(keepQueue: false);
     await store.outboxClear();
     try {
       await google.forget();
@@ -152,14 +170,51 @@ class Online extends ChangeNotifier {
     }
   }
 
+  /// The id a routine or week is published under; null if it is not, or is about to be taken down.
+  Future<String?> publishedAs({required String account, required bool week, required int localId}) async {
+    final id = await store.published(account: account, week: week, id: localId);
+    if (id == null) return null;
+    final leaving = (await store.outbox(account: account))
+        .any((c) => c.failed == null && c.method == 'DELETE' && c.path == '/v1/plans/$id');
+    return leaving ? null : id;
+  }
+
+  /// The id to publish it under. That of a plan taken down can never be used again.
+  Future<String> planId({required String account, required bool week, required int localId}) async {
+    if (await publishedAs(account: account, week: week, localId: localId) == null) {
+      final gone = await store.published(account: account, week: week, id: localId);
+      if (gone != null) await store.unpublished(planId: gone);
+    }
+    return store.publishId(account: account, week: week, id: localId);
+  }
+
+  /// What last made a change wait.
+  Problem? _held;
+
+  /// Why what is queued has not been sent, and when it will be.
+  String whyWaiting(DateTime now) => switch (_held?.code) {
+    null || 'offline' => 'It will be sent when you are connected.',
+    'daily_limit' => '${_held!.say(now)} It will be sent then.',
+    'rate_limited' => 'Too many requests at once. It will be sent in a minute.',
+    'timeout' => 'The service took too long to answer. It will be tried again.',
+    _ => 'Something went wrong at our end. It will be tried again.',
+  };
+
   /// The changes not yet sent, and those given up.
   Future<List<Outgoing>> waiting() async {
     final mine = _session;
     return mine == null ? const [] : store.outbox(account: mine.accountId);
   }
 
+  /// Takes a change out of the queue, so that it is never sent.
   Future<void> dismiss(Outgoing change) async {
     await store.outboxRemove(id: change.id);
+    // A refused one was undone when it was refused.
+    final plan = _plan(change);
+    if (change.failed == null && plan != null && change.path.endsWith('/use')) {
+      final wanted = (jsonDecode(change.body) as Map)['consent'] as bool;
+      await store.setCounted(account: change.account, planId: plan, counted: !wanted);
+    }
     notifyListeners();
   }
 
@@ -230,6 +285,7 @@ class Online extends ChangeNotifier {
           body: change.body.isEmpty ? null : change.body,
           writeId: change.writeId,
         );
+        _held = null;
         await _sent(change);
         changed = true;
       } on Problem catch (p) {
@@ -247,6 +303,7 @@ class Online extends ChangeNotifier {
         final fault = p.code == 'internal' || p.code == 'bad_answer';
         if (fault) await store.outboxAttempt(id: change.id);
         if (p.waits && !(fault && change.attempts + 1 >= _faultTries)) {
+          _held = p;
           stopped = true;
           break;
         }
@@ -257,7 +314,11 @@ class Online extends ChangeNotifier {
     }
     _retry?.cancel();
     // While the app is open. It also tries when the app comes back into view.
-    if (stopped) _retry = Timer(const Duration(minutes: 1), flush);
+    if (stopped) {
+      // Nothing is gained by asking before a used-up day is over.
+      final until = _held?.retryAt?.difference(DateTime.now());
+      _retry = Timer(until != null && until > retryAfter ? until : retryAfter, flush);
+    }
     if (changed) notifyListeners();
   }
 

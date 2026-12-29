@@ -211,11 +211,11 @@ class _ProfilePageState extends State<ProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(change.label),
-        if (change.failed case final reason?) ...[
-          Text(reason, style: TextStyle(color: context.colors.hotText)),
-          TextAction('Remove', () => online!.dismiss(change)),
-        ] else
-          Text('Waiting to be sent', style: dim),
+        if (change.failed case final reason?)
+          Text(reason, style: TextStyle(color: context.colors.hotText))
+        else
+          Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
+        TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),
       ],
     ),
   );
