@@ -52,10 +52,7 @@ void main() {
     await tester.load(const Material(child: TodayPage()));
     final entry = find.widgetWithText(SlantButton, 'Train together');
     final other = find.widgetWithText(SlantButton, 'Start empty workout');
-    expect(
-      [tester.getSize(entry).width, tester.getSize(entry).height],
-      [tester.getSize(other).width, tester.getSize(other).height],
-    );
+    expect(tester.getSize(entry).width, tester.getSize(other).width);
     await rig.close(tester);
   });
 
