@@ -494,3 +494,38 @@ fn a_plan_with_more_routines_than_days_is_written_and_read_again() {
     let written = s.write_plan(plan.clone()).unwrap();
     assert_eq!(s.read_plan(&written).unwrap(), plan);
 }
+
+#[test]
+fn exercises_noted_unseen_from_a_plan_go_again_unless_something_uses_them() {
+    let id = "own:0123456789abcdef0123456789abcdef";
+    let own = format!(
+        r#""days":2,"exercises":[{{"id":"{id}","name":"Towel press","kind":"weight-reps","muscle":"Chest","movement":"press"}}]"#
+    );
+    let json = GOOD.replacen("\"days\":2", &own, 1).replacen(
+        "\"id\":\"row\"",
+        &format!("\"id\":\"{id}\""),
+        1,
+    );
+    let mut s = store();
+    let read = |s: &mut Store| s.read_plan(&json).unwrap().routines.remove(1);
+    let unseen = read(&mut s).exercises[0].exercise_id.clone();
+    let ids = [unseen.clone(), "press".to_string(), "no such".to_string()];
+    s.forget_unseen(&ids).unwrap();
+    assert!(s.exercise(&unseen).is_err());
+    assert!(s.exercise("press").is_ok());
+    // A workout that has it keeps it.
+    let kept = read(&mut s);
+    let id = kept.exercises[0].exercise_id.clone();
+    s.start_unsaved(kept, 1).unwrap();
+    s.forget_unseen(std::slice::from_ref(&id)).unwrap();
+    assert!(s.exercise(&id).is_ok());
+    // And so does being one's own to see.
+    s.discard_workout().unwrap();
+    let seen = read(&mut s);
+    let id = seen.exercises[0].exercise_id.clone();
+    s.keep_routine(seen.clone()).unwrap();
+    let routine = s.routines().unwrap()[0].id;
+    s.delete_routine(routine).unwrap();
+    s.forget_unseen(std::slice::from_ref(&id)).unwrap();
+    assert!(s.exercise(&id).is_ok());
+}

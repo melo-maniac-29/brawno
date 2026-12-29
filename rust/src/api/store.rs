@@ -49,6 +49,11 @@ pub fn delete_exercise(id: String) -> Result<()> {
     with(|s| s.delete_exercise(&id))
 }
 
+/// Drops the exercises of someone's plan that were only noted while reading it.
+pub fn forget_unseen(ids: Vec<String>) -> Result<()> {
+    with(|s| s.forget_unseen(&ids))
+}
+
 pub fn routines() -> Result<Vec<Routine>> {
     with(|s| s.routines())
 }

@@ -98,10 +98,11 @@ deletes it: the routine, everyone's sets, who was there, the invitations and who
 scrambled form of their sign-in). If that fails, a daily job does it. Leaving takes your sets out of it at once.
 The others' phones show your sets and do not save them. Whoever joins without a workout of their own running does the
 routine as their workout: its exercises (with those you made) and planned sets stay on their phone with that workout
-and its history, and they are asked afterwards whether to keep it among their routines. A phone that could not reach
-the service keeps a note of what it still has to tell (that you left or finished) until the session's end. Your own
-workout is yours as always and stays on your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that
-long deleted data still exists in them.
+and its history, and they are asked afterwards whether to keep it among their routines. Apart from that, nothing of
+your routine or your exercises stays on their phone. A phone that could not reach the service keeps a note of what it
+still has to tell (that you left or finished) until the session's end. Your own workout is yours as always and stays on
+your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that long
+deleted data still exists in them.
 
 ### What stays after deleting your account
 

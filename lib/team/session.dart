@@ -222,6 +222,7 @@ class TeamSession extends ChangeNotifier {
         _endsAt = json['ends_at'] as int? ?? 0;
         _hideWeights = json['hide_weights'] as bool? ?? false;
         _cheersOn = json['cheers'] as bool? ?? true;
+        _places = [...(json['places'] as List? ?? const []).cast<String>()];
         _farewell = json['farewell'] as Map<String, dynamic>?;
         _owed = [
           for (final o in json['owed'] as List? ?? const [])
@@ -239,6 +240,8 @@ class TeamSession extends ChangeNotifier {
       // Unreadable: as if there were nothing to remember.
       _team = null;
     }
+    // The page that would ask about it is gone.
+    if (keepOffer?.workout != _live.workout?.id) keepOffer = null;
     // Finished while the app was away, or its data is gone.
     if (_workout != null && _live.workout?.id != _workout) _workout = null;
     _by = online.current;
@@ -259,6 +262,7 @@ class TeamSession extends ChangeNotifier {
           'ends_at': _endsAt,
           'hide_weights': _hideWeights,
           'cheers': _cheersOn,
+          'places': _places,
           'farewell': _farewell,
           'owed': [
             for (final o in _owed) {'team': o.team, 'account': o.account, 'ends_at': o.endsAt, 'write_id': o.writeId},
@@ -382,10 +386,20 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops those of a plan's exercises that were only noted while reading it.
+  Future<void> _forget(List<String> ids) async {
+    try {
+      await store.forgetUnseen(ids: ids);
+    } on Object {
+      // They stay, unseen.
+    }
+  }
+
   /// The workout that was in the session is over.
   void _ended({required bool discarded}) {
     if (discarded) {
       keepOffer = null;
+      unawaited(_forget(_places));
       _owe();
       unawaited(_keep().then((_) => _pay()));
       return notifyListeners();
@@ -588,9 +602,13 @@ class TeamSession extends ChangeNotifier {
         final read = TeamRoutine(m['plan'] as Map<String, dynamic>);
         final plan = (await store.readPlan(json: jsonEncode(read.file))).routines.single;
         await _lookUp(read.ids.where((id) => !read.own.containsKey(id)));
+        final places = [for (final e in plan.exercises) e.exerciseId];
+        // Of the exercises the host made, only those the workout has stay on this phone.
+        await _forget(places);
         if (_stale(round)) return;
         routine = read;
-        _places = [for (final e in plan.exercises) e.exerciseId];
+        _places = places;
+        unawaited(_keep());
         _files = {for (var i = 0; i < _places.length; i++) _places[i]: read.ids[i]};
         _you = m['you'] as String;
         _offset = (m['now'] as int) - _live.now();
@@ -879,24 +897,31 @@ class TeamSession extends ChangeNotifier {
     final routine = running == null
         ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
         : null;
-    await _leaveFinished();
-    final joined = TeamInfo.fromJson(await _ask(by, 'POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
-    if (routine != null && _live.workout == null) {
-      final mine = await store.savedRoutine(routine: routine);
-      _still(by);
-      if (mine != null) {
-        await _live.start(mine);
-      } else if (await _live.startUnsaved(routine)) {
-        keepOffer = (workout: _live.workout!.id, plan: jsonEncode(preview.routine.file));
+    try {
+      await _leaveFinished();
+      final joined = TeamInfo.fromJson(
+        await _ask(by, 'POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}),
+      );
+      if (routine != null && _live.workout == null) {
+        final mine = await store.savedRoutine(routine: routine);
+        _still(by);
+        if (mine != null) {
+          await _live.start(mine);
+        } else if (await _live.startUnsaved(routine)) {
+          keepOffer = (workout: _live.workout!.id, plan: jsonEncode(preview.routine.file));
+        }
       }
+      _still(by);
+      if (_live.workout == null || (running != null && _live.workout!.id != running)) {
+        await _letGo(by, joined);
+        if (running == null) throw Problem('bad_answer');
+        return;
+      }
+      _attach(by, joined);
+    } finally {
+      // Without a workout that has them, nothing of the host's stays.
+      if (routine != null) await _forget([for (final e in routine.exercises) e.exerciseId]);
     }
-    _still(by);
-    if (_live.workout == null || (running != null && _live.workout!.id != running)) {
-      await _letGo(by, joined);
-      if (running == null) throw Problem('bad_answer');
-      return;
-    }
-    _attach(by, joined);
   }
 
   /// Keeps the routine of [keepOffer] among one's own.
@@ -908,6 +933,13 @@ class TeamSession extends ChangeNotifier {
     dataChanged.value++;
     await _keep();
     notifyListeners();
+  }
+
+  /// The done page of [workout] is gone: what was not kept is not wanted.
+  void dropOffer(int workout) {
+    if (keepOffer?.workout != workout) return;
+    keepOffer = null;
+    unawaited(_keep());
   }
 
   /// Leaves whatever session the account is in, here or on another phone.

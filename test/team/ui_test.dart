@@ -399,6 +399,24 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('a routine not kept is forgotten on leaving the done page', (tester) async {
+    final rig = Rig()..hosting = false;
+    await rig.open(tester);
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.tapOn(find.text('Join').last);
+    await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
+    await tester.tickFirst();
+    await tester.tapOn(find.text('Finish'));
+    await tester.tapOn(find.text('Save workout'));
+    expect(rig.memo.text, contains('"offer"'));
+    await tester.tapOn(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.answer();
+    expect(team!.keepOffer, null);
+    expect(rig.memo.text, isNot(contains('"offer"')));
+    await rig.close(tester);
+  });
+
   testWidgets('a routine that is one’s own already is not offered', (tester) async {
     final rig = Rig()..hosting = false;
     await rig.open(tester);

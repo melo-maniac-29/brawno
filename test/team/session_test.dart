@@ -828,4 +828,96 @@ void main() {
     expect(jsonEncode(sets['sets']), isNot(contains('3,3')));
     expect(jsonEncode(sets['sets']), contains('$planned'));
   });
+
+  /// A plan with an exercise of the host's own.
+  Map<String, Object?> theirs() => {
+    'format': 1,
+    'title': 'Towels',
+    'place': 'gym',
+    'days': 1,
+    'exercises': [
+      {'id': 'own:0123456789abcdef0123456789abcdef', 'name': 'Towel press', 'kind': 'weight-reps', 'muscle': 'Chest'},
+    ],
+    'routines': [
+      {
+        'name': 'Towels',
+        'exercises': [
+          {
+            'id': 'own:0123456789abcdef0123456789abcdef',
+            'sets': [
+              {
+                'count': 1,
+                'reps': [8, 8],
+                'rest': 90,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  Future<String> notedAs() async =>
+      (await store.readPlan(json: jsonEncode(theirs()))).routines.single.exercises.single.exerciseId;
+
+  Future<bool> kept(String id) => store.exercise(id: id).then((_) => true, onError: (Object _) => false);
+
+  Future<void> joinTheirs() async {
+    service.answers
+      ..['POST /v1/teams/look'] = {'id': _id, 'host': 'Asha', 'plan': theirs()}
+      ..['POST /v1/teams/join'] = _info(host: false);
+    await session.join(await session.look(code: 'ABCDEFGH'), code: 'ABCDEFGH');
+    await _until(() => socket.lines.isNotEmpty, 'a socket');
+    socket.line.hear({
+      'type': 'welcome',
+      'v': 1,
+      'you': FakeService.myId,
+      'host': _other,
+      'now': clock,
+      'ends_at': clock + 6 * 3600 * 1000,
+      'plan': theirs(),
+      'members': [_member(FakeService.myId, 'Me')],
+    });
+    await _until(() => session.connected);
+  }
+
+  test('joining with a workout running leaves none of the host’s exercises on the phone', () async {
+    final id = await notedAs();
+    await live.start(await upper());
+    await joinTheirs();
+    expect(await kept(id), false);
+    expect(session.exerciseName(0, null), 'Towel press');
+  });
+
+  test('discarding a joined workout leaves none of them either', () async {
+    await joinTheirs();
+    final id = live.workout!.exercises.single.exercise.id;
+    expect(await kept(id), true);
+    await live.discard();
+    for (var i = 0; i < 100 && await kept(id); i++) {
+      await _quiet();
+    }
+    expect(await kept(id), false);
+  });
+
+  test('a join that fails leaves none of them', () async {
+    service.answers
+      ..['POST /v1/teams/look'] = {'id': _id, 'host': 'Asha', 'plan': theirs()}
+      ..['POST /v1/teams/join'] = FakeService.error(404, 'not_found');
+    final preview = await session.look(code: 'ABCDEFGH');
+    final id = await notedAs();
+    await expectLater(session.join(preview, code: 'ABCDEFGH'), throwsA(anything));
+    expect(await kept(id), false);
+  });
+
+  test('discarding after the app was closed leaves none of them either', () async {
+    await joinTheirs();
+    final id = live.workout!.exercises.single.exercise.id;
+    await restart();
+    await live.discard();
+    for (var i = 0; i < 100 && await kept(id); i++) {
+      await _quiet();
+    }
+    expect(await kept(id), false);
+  });
 }

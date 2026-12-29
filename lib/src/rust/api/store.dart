@@ -33,6 +33,9 @@ Future<Exercise> createExercise({required NewExercise new_}) =>
 
 Future<void> deleteExercise({required String id}) => RustLib.instance.api.crateApiStoreDeleteExercise(id: id);
 
+/// Drops the exercises of someone's plan that were only noted while reading it.
+Future<void> forgetUnseen({required List<String> ids}) => RustLib.instance.api.crateApiStoreForgetUnseen(ids: ids);
+
 Future<List<Routine>> routines() => RustLib.instance.api.crateApiStoreRoutines();
 
 Future<PlatformInt64> saveRoutine({required Routine routine}) =>

@@ -131,10 +131,24 @@ class DonePage extends StatelessWidget {
 }
 
 /// What the team workout it was trained in adds.
-class _Team extends StatelessWidget {
+class _Team extends StatefulWidget {
   const _Team(this.session, this.workout);
   final TeamSession session;
   final int workout;
+
+  @override
+  State<_Team> createState() => _TeamState();
+}
+
+class _TeamState extends State<_Team> {
+  TeamSession get session => widget.session;
+  int get workout => widget.workout;
+
+  @override
+  void dispose() {
+    session.dropOffer(workout);
+    super.dispose();
+  }
 
   Future<void> _keep(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
