@@ -57,7 +57,11 @@ class ExerciseSession {
   final PlatformInt64 startedMs;
   final List<Values> sets;
 
-  const ExerciseSession({required this.workoutId, required this.startedMs, required this.sets});
+  const ExerciseSession({
+    required this.workoutId,
+    required this.startedMs,
+    required this.sets,
+  });
 
   @override
   int get hashCode => workoutId.hashCode ^ startedMs.hashCode ^ sets.hashCode;
@@ -77,7 +81,11 @@ class FinishCheck {
   final PlatformInt64 undone;
   final bool routineChanged;
 
-  const FinishCheck({required this.done, required this.undone, required this.routineChanged});
+  const FinishCheck({
+    required this.done,
+    required this.undone,
+    required this.routineChanged,
+  });
 
   @override
   int get hashCode => done.hashCode ^ undone.hashCode ^ routineChanged.hashCode;
@@ -101,7 +109,8 @@ enum Kind {
   distanceDuration;
 
   /// Timed kinds are completed by a duration, all others by reps.
-  Future<bool> isTimed() => RustLib.instance.api.fitCoreModelKindIsTimed(that: this);
+  Future<bool> isTimed() =>
+      RustLib.instance.api.fitCoreModelKindIsTimed(that: this);
 }
 
 class Mistake {
@@ -116,7 +125,10 @@ class Mistake {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Mistake && runtimeType == other.runtimeType && id == other.id && label == other.label;
+      other is Mistake &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label;
 }
 
 class MuscleShare {
@@ -131,7 +143,10 @@ class MuscleShare {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is MuscleShare && runtimeType == other.runtimeType && name == other.name && share == other.share;
+      other is MuscleShare &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          share == other.share;
 }
 
 class NewExercise {
@@ -140,10 +155,16 @@ class NewExercise {
   final String muscle;
   final String? clipId;
 
-  const NewExercise({required this.name, required this.kind, required this.muscle, this.clipId});
+  const NewExercise({
+    required this.name,
+    required this.kind,
+    required this.muscle,
+    this.clipId,
+  });
 
   @override
-  int get hashCode => name.hashCode ^ kind.hashCode ^ muscle.hashCode ^ clipId.hashCode;
+  int get hashCode =>
+      name.hashCode ^ kind.hashCode ^ muscle.hashCode ^ clipId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -185,7 +206,12 @@ class Plan {
 
   @override
   int get hashCode =>
-      title.hashCode ^ about.hashCode ^ author.hashCode ^ place.hashCode ^ days.hashCode ^ routines.hashCode;
+      title.hashCode ^
+      about.hashCode ^
+      author.hashCode ^
+      place.hashCode ^
+      days.hashCode ^
+      routines.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -208,10 +234,16 @@ class PlannedSet {
   /// 0 means no rest.
   final PlatformInt64 restS;
 
-  const PlannedSet({required this.setType, required this.target, this.repsMax, required this.restS});
+  const PlannedSet({
+    required this.setType,
+    required this.target,
+    this.repsMax,
+    required this.restS,
+  });
 
   @override
-  int get hashCode => setType.hashCode ^ target.hashCode ^ repsMax.hashCode ^ restS.hashCode;
+  int get hashCode =>
+      setType.hashCode ^ target.hashCode ^ repsMax.hashCode ^ restS.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -229,7 +261,11 @@ class Rest {
   final PlatformInt64 fullS;
   final PlatformInt64 afterSet;
 
-  const Rest({required this.endsAtMs, required this.fullS, required this.afterSet});
+  const Rest({
+    required this.endsAtMs,
+    required this.fullS,
+    required this.afterSet,
+  });
 
   @override
   int get hashCode => endsAtMs.hashCode ^ fullS.hashCode ^ afterSet.hashCode;
@@ -249,7 +285,11 @@ class Routine {
   final String name;
   final List<RoutineExercise> exercises;
 
-  const Routine({required this.id, required this.name, required this.exercises});
+  const Routine({
+    required this.id,
+    required this.name,
+    required this.exercises,
+  });
 
   @override
   int get hashCode => id.hashCode ^ name.hashCode ^ exercises.hashCode;
@@ -278,7 +318,11 @@ class RoutineExercise {
   });
 
   @override
-  int get hashCode => exerciseId.hashCode ^ notes.hashCode ^ sets.hashCode ^ alternatives.hashCode;
+  int get hashCode =>
+      exerciseId.hashCode ^
+      notes.hashCode ^
+      sets.hashCode ^
+      alternatives.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -322,7 +366,8 @@ class Settings {
     required this.noAlerts,
   });
 
-  static Future<Settings> default_() => RustLib.instance.api.fitCoreModelSettingsDefault();
+  static Future<Settings> default_() =>
+      RustLib.instance.api.fitCoreModelSettingsDefault();
 
   @override
   int get hashCode =>
@@ -357,7 +402,8 @@ enum Theme {
   dark,
   light;
 
-  static Future<Theme> default_() => RustLib.instance.api.fitCoreModelThemeDefault();
+  static Future<Theme> default_() =>
+      RustLib.instance.api.fitCoreModelThemeDefault();
 }
 
 class Values {
@@ -368,10 +414,15 @@ class Values {
 
   const Values({this.weightGrams, this.reps, this.durationS, this.distanceM});
 
-  static Future<Values> default_() => RustLib.instance.api.fitCoreModelValuesDefault();
+  static Future<Values> default_() =>
+      RustLib.instance.api.fitCoreModelValuesDefault();
 
   @override
-  int get hashCode => weightGrams.hashCode ^ reps.hashCode ^ durationS.hashCode ^ distanceM.hashCode;
+  int get hashCode =>
+      weightGrams.hashCode ^
+      reps.hashCode ^
+      durationS.hashCode ^
+      distanceM.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -447,7 +498,12 @@ class WorkoutExercise {
   });
 
   @override
-  int get hashCode => id.hashCode ^ exercise.hashCode ^ notes.hashCode ^ sets.hashCode ^ alternatives.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      exercise.hashCode ^
+      notes.hashCode ^
+      sets.hashCode ^
+      alternatives.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -482,7 +538,12 @@ class WorkoutSet {
 
   @override
   int get hashCode =>
-      id.hashCode ^ setType.hashCode ^ values.hashCode ^ previous.hashCode ^ restS.hashCode ^ doneAtMs.hashCode;
+      id.hashCode ^
+      setType.hashCode ^
+      values.hashCode ^
+      previous.hashCode ^
+      restS.hashCode ^
+      doneAtMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -516,7 +577,12 @@ class WorkoutSummary {
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ startedMs.hashCode ^ endedMs.hashCode ^ sets.hashCode ^ exerciseIds.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      startedMs.hashCode ^
+      endedMs.hashCode ^
+      sets.hashCode ^
+      exerciseIds.hashCode;
 
   @override
   bool operator ==(Object other) =>
