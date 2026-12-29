@@ -76,9 +76,22 @@ pub struct PlannedSet {
     pub rest_s: i64,
 }
 
+/// Which part of a session an exercise belongs to. Parts stand in this order, and only the
+/// workout counts for sets, muscles and records. Not to be confused with [`SetType::WarmUp`], a
+/// lighter set of a lifting exercise.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Section {
+    WarmUp,
+    #[default]
+    Workout,
+    Stretch,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineExercise {
     pub exercise_id: String,
+    #[serde(default)]
+    pub section: Section,
     pub notes: String,
     pub sets: Vec<PlannedSet>,
     pub alternatives: Vec<String>,
@@ -214,6 +227,9 @@ pub struct WorkoutSet {
 pub struct WorkoutExercise {
     pub id: i64,
     pub exercise: Exercise,
+    pub section: Section,
+    /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
+    pub skipped: bool,
     pub notes: String,
     pub sets: Vec<WorkoutSet>,
     pub alternatives: Vec<String>,
