@@ -251,4 +251,68 @@ void main() {
       expect(await writeCsv(), contains('"Dumbbell bench press",1,normal,20,5'));
     });
   });
+
+  group('weeks', () {
+    const dates = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+    // Local starts, from this Monday to the next one.
+    final starts = [for (var i = 0; i < 8; i++) DateTime(2026, 12, 28 + i).millisecondsSinceEpoch];
+    Future<List<DayPlan>> view(int today) =>
+        weekView(dayStartsMs: Int64List.fromList(starts), dates: dates, today: today);
+    Future<int> push() => saveRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+
+    test('saveWeek, useWeek, weeks and deleteWeek', () async {
+      final routine = await push();
+      final days = [routine, null, null, null, null, null, null];
+      final id = await saveWeek(
+        week: Week(id: 0, name: 'Mine', days: days, active: false),
+      );
+      await useWeek(id: id, todayDate: dates[0]);
+      final week = (await weeks()).single;
+      expect((week.id, week.name, week.active), (id, 'Mine', true));
+      expect(week.days, days);
+      await deleteWeek(id: id);
+      expect(await weeks(), isEmpty);
+    });
+
+    test('usePlanWeek, weekView, setDate and clearDate', () async {
+      await usePlanWeek(
+        name: 'Plan',
+        routines: const [Routine(id: 0, name: 'Full', exercises: [])],
+        days: [0, 0, null, null, null, null, null],
+        todayDate: dates[0],
+      );
+      final routine = (await routines()).single.id;
+      await startWorkout(nowMs: starts[1]);
+      final set = (await addExercises(exerciseIds: ['push-up'])).exercises.single.sets.first;
+      await setValues(setId: set.id, values: const Values(reps: 5));
+      await completeSet(setId: set.id, nowMs: starts[1] + 1);
+      final done = await finishWorkout(name: 'Any', notes: '', endedMs: starts[1] + 2, updateRoutine: false);
+
+      await setDate(date: dates[2], routineId: routine);
+      await setDate(date: dates[1]);
+      var days = await view(3);
+      expect(days.map((d) => d.day), [0, 1, 2, 3, 4, 5, 6]);
+      expect((days[0].date, days[0].routineId, days[0].missed), (dates[0], routine, true));
+      expect((days[1].routineId, days[1].changed, days[1].doneWorkout), (null, true, done));
+      expect((days[2].routineId, days[2].missed), (routine, true));
+
+      await clearDate(date: dates[2]);
+      days = await view(3);
+      expect((days[2].routineId, days[2].changed), (null, false));
+    });
+
+    test('weeksInARow', () async {
+      final weekStarts = [for (var i = 0; i < 4; i++) DateTime(2026, 12, 28 - 7 * i).millisecondsSinceEpoch];
+      Future<int> inARow() => weeksInARow(weekStartsMs: Int64List.fromList(weekStarts));
+      expect(await inARow(), 0);
+      await startWorkout(nowMs: weekStarts[1]);
+      final set = (await addExercises(exerciseIds: ['push-up'])).exercises.single.sets.first;
+      await setValues(setId: set.id, values: const Values(reps: 5));
+      await completeSet(setId: set.id, nowMs: weekStarts[1] + 1);
+      await finishWorkout(name: 'Any', notes: '', endedMs: weekStarts[1] + 2, updateRoutine: false);
+      expect(await inARow(), 1);
+    });
+  });
 }

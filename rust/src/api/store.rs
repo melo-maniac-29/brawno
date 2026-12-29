@@ -289,3 +289,53 @@ pub fn write_plan(plan: Plan) -> Result<String> {
 pub fn save_plan(routines: Vec<Routine>) -> Result<Vec<i64>> {
     with(|s| s.save_plan(routines))
 }
+
+/// Every saved week, the active one marked.
+pub fn weeks() -> Result<Vec<Week>> {
+    with(|s| s.weeks())
+}
+
+/// Adds (id 0) or changes a week. It does not become active.
+pub fn save_week(week: Week) -> Result<i64> {
+    with(|s| s.save_week(week))
+}
+
+/// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
+pub fn use_week(id: i64, today_date: String) -> Result<()> {
+    with(|s| s.use_week(id, today_date))
+}
+
+/// Its routines stay.
+pub fn delete_week(id: i64) -> Result<()> {
+    with(|s| s.delete_week(id))
+}
+
+/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
+pub fn use_plan_week(
+    name: String,
+    routines: Vec<Routine>,
+    days: Vec<Option<u32>>,
+    today_date: String,
+) -> Result<i64> {
+    with(|s| s.use_plan_week(name, routines, days, today_date))
+}
+
+/// One calendar week, Monday first: eight local day starts, seven local dates and today's place.
+pub fn week_view(day_starts_ms: Vec<i64>, dates: Vec<String>, today: u8) -> Result<Vec<DayPlan>> {
+    with(|s| s.week_view(day_starts_ms, dates, today))
+}
+
+/// Changes one date only. No routine is rest.
+pub fn set_date(date: String, routine_id: Option<i64>) -> Result<()> {
+    with(|s| s.set_date(date, routine_id))
+}
+
+/// Back to what the week says.
+pub fn clear_date(date: String) -> Result<()> {
+    with(|s| s.clear_date(date))
+}
+
+/// `week_starts_ms` are local week starts, this week first.
+pub fn weeks_in_a_row(week_starts_ms: Vec<i64>) -> Result<u32> {
+    with(|s| s.weeks_in_a_row(week_starts_ms))
+}

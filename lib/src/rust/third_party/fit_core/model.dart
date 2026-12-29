@@ -7,7 +7,7 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// What a backup file holds, to say before it replaces anything.
 class BackupSummary {
@@ -73,6 +73,57 @@ class BodyWeight {
           id == other.id &&
           grams == other.grams &&
           atMs == other.atMs;
+}
+
+/// One day of a calendar week: what is planned and what happened.
+class DayPlan {
+  /// 0 is Monday.
+  final int day;
+
+  /// `YYYY-MM-DD`, as the app gave it.
+  final String date;
+
+  /// None is rest.
+  final PlatformInt64? routineId;
+
+  /// This date was changed, apart from the week.
+  final bool changed;
+
+  /// A finished workout that started on this day, whatever it was.
+  final PlatformInt64? doneWorkout;
+
+  /// Planned, before today, since the week is in use, and not done.
+  final bool missed;
+
+  const DayPlan({
+    required this.day,
+    required this.date,
+    this.routineId,
+    required this.changed,
+    this.doneWorkout,
+    required this.missed,
+  });
+
+  @override
+  int get hashCode =>
+      day.hashCode ^
+      date.hashCode ^
+      routineId.hashCode ^
+      changed.hashCode ^
+      doneWorkout.hashCode ^
+      missed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayPlan &&
+          runtimeType == other.runtimeType &&
+          day == other.day &&
+          date == other.date &&
+          routineId == other.routineId &&
+          changed == other.changed &&
+          doneWorkout == other.doneWorkout &&
+          missed == other.missed;
 }
 
 class DoneExercise {
@@ -649,6 +700,39 @@ class Values {
           reps == other.reps &&
           durationS == other.durationS &&
           distanceM == other.distanceM;
+}
+
+/// Seven days from Monday, each a routine or rest. It repeats until it is changed.
+class Week {
+  final PlatformInt64 id;
+  final String name;
+
+  /// Always 7 routine ids, Monday first. None is rest.
+  final List<PlatformInt64?> days;
+
+  /// At most one week is.
+  final bool active;
+
+  const Week({
+    required this.id,
+    required this.name,
+    required this.days,
+    required this.active,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ days.hashCode ^ active.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Week &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          days == other.days &&
+          active == other.active;
 }
 
 class Workout {
