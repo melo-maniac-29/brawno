@@ -19,6 +19,7 @@ import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is in a plan, before it is used.
@@ -62,8 +63,12 @@ class _PlanPageState extends State<PlanPage> {
   Future<void> _share() =>
       attempt(context, () async => shareFile(fileName(_plan.title), await store.writePlan(plan: _plan)));
 
-  Future<void> _useWeek() => _once(
-    () => takeWeek(
+  Future<void> _useWeek() => _once(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    var yours = false;
+    if (!await attempt(context, () async => yours = await _isYourWeek()) || !mounted) return;
+    if (yours) return showNote(messenger, 'This is already your week.');
+    await takeWeek(
       context,
       next: [for (final i in _plan.week) i == null ? null : _plan.routines[i].name],
       use: () => store.usePlanWeek(
@@ -74,8 +79,34 @@ class _PlanPageState extends State<PlanPage> {
       ),
       later: _saveWeek,
       keepBelow: widget.keepBelow,
-    ),
-  );
+    );
+  });
+
+  /// Whether the week in use has this plan's workouts on this plan's days.
+  Future<bool> _isYourWeek() async {
+    final week = await activeWeek();
+    if (week == null) return false;
+    final routines = (await loadRoutines()).byId;
+    return _plan.week.indexed.every((day) {
+      final (i, slot) = day;
+      return _sameWorkout(slot == null ? null : _plan.routines[slot], routines[week.days[i]]);
+    });
+  }
+
+  /// Weights are not part of a plan: those put in since are the person's own.
+  static bool _sameWorkout(Routine? planned, Routine? mine) {
+    if (planned == null || mine == null) return planned == mine;
+    List<Object?> parts(Routine r) => [
+      r.name.trim(),
+      for (final e in r.exercises) ...[
+        e.exerciseId,
+        e.notes,
+        ...e.alternatives,
+        for (final s in e.sets) (s.setType, s.target.reps, s.repsMax, s.target.durationS, s.target.distanceM, s.restS),
+      ],
+    ];
+    return listEquals(parts(planned), parts(mine));
+  }
 
   /// Kept under My weeks, without taking the place of the one in use.
   Future<void> _saveWeek() async {

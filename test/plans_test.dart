@@ -802,4 +802,40 @@ void main() {
     await tester.hit(find.text('Use this week'));
     expect(await tester.names(), ['Press day', 'Pull day']);
   });
+
+  testWidgets('using the week that is already yours asks nothing and changes nothing', (tester) async {
+    const file =
+        '{"format":1,"title":"Mine already","place":"gym","days":2,"week":[0,null,0,null,null,null,null],'
+        '"routines":[{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+    final plan = await tester.ask(() => store.readPlan(json: file));
+    await tester.ask(() async {
+      await store.usePlanWeek(name: plan.title, routines: plan.routines, days: plan.week, todayDate: '2026-12-28');
+      // The weights put in since are the person's own and do not make it another week.
+      final mine = (await store.routines()).single;
+      final entry = mine.exercises.single;
+      final heavier = core.PlannedSet(
+        setType: entry.sets.single.setType,
+        target: const core.Values(weightGrams: 60000, reps: 5),
+        restS: entry.sets.single.restS,
+      );
+      await store.saveRoutine(
+        routine: core.Routine(
+          id: mine.id,
+          name: mine.name,
+          exercises: [
+            core.RoutineExercise(exerciseId: entry.exerciseId, notes: '', sets: [heavier], alternatives: const []),
+          ],
+        ),
+      );
+      await store.setDate(date: dateText(today()), routineId: null);
+    });
+    await tester.show(PlanPage(plan));
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    expect(find.text('This is already your week.'), findsOneWidget);
+    expect(find.textContaining('your week?'), findsNothing);
+    expect((await tester.ask(store.weeks)).length, 1);
+    expect(await tester.names(), ['Press day']);
+    expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
+  });
 }

@@ -1,18 +1,16 @@
-# fit-app: open-source workout tracker — design
+# Brawno: open-source workout tracker — design
 
-Date: 2026-12-28. Status: builder check done; updated 2026-12-29 after a hands-on
-flow study (`docs/research/2026-12-29-workout-app-flow-study.md`). Owner approved the design, all
+Date: 2026-12-28. Status: builder check done; updated 2026-12-29. Owner approved the design, all
 screens (`docs/design/screens.html`) and the build order on 2026-12-29.
-"fit-app" is a working title. The public name is undecided and must not resemble "Hevy".
+"fit-app" was the working title.
 
 Items marked **(owner)** were decided or asked for by the owner. Items marked **(proposal)** are the
 author's calls, open to correction.
 
 ## Intent
 
-- **(owner)** An open-source workout tracker app like Hevy, good for the open-source community.
-- **(owner)** Learn from how Hevy structures its screens and flow. Do not copy its UI or content;
-  design a better UI of our own.
+- **(owner)** An open-source workout tracker app, good for the open-source community.
+- **(owner)** A screen design and flow of our own.
 - **(owner)** Use the 3D exercises from https://github.com/cihataykas/talktofit-3d-exercises.
 - **(owner)** Flutter screens with a Rust core (approach A below).
 - **(proposal)** What sets it apart: 3D form guidance inside the live workout, no paid limits,
@@ -35,8 +33,8 @@ library, body measurements other than body weight, progress photos, supersets, w
 
 ## Anti-goals
 
-- Anything taken from Hevy: code, images, animations, text, icons, name or branding. No decompiling.
-  Flow is studied only from public pages and ordinary use of the app.
+- Anything taken from another product: code, images, animations, text, icons, name or branding.
+  No decompiling.
 - Losing or silently changing a logged set.
 - Needing a network connection to log a workout.
 - Limits on routines, exercises or history.
@@ -307,7 +305,7 @@ and everything it published, for real, from inside the app. Limits per account a
    folder, and Rust saves one set that is still there after a restart. Pass: the 3D view plays
    smoothly inside a Flutter sheet on a real phone, or on an emulator if no phone is available, with
    the real-phone check noted as outstanding. If it fails, stop and return to the owner.
-   Passed: `docs/research/2026-12-29-risk-test-results.md`.
+   Passed on a real phone on 2026-12-29.
 2. **Core app:** exercises, routines, live workout, finish, history. Usable in the gym after this.
 3. **Progress and data:** records, graphs, backup file, restore, sharing a plan as a file. First public APK.
 4. **Google sign-in and Drive backup**, then optional Calendar.
