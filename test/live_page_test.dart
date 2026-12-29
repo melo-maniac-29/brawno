@@ -16,12 +16,17 @@ import 'live_support.dart';
 import 'support.dart';
 
 Finder _bar() => find.byType(RunningBar);
+Finder _tick([int number = 1]) => find.bySemanticsLabel('Set $number not done').first;
 
 extension on WidgetTester {
   /// Starts from a routine and shows the live page.
   Future<void> open({Future<int> Function()? routine, double textScale = 1, bool dark = true}) async {
     await runAsync(() async => live.start(await (routine ?? upper)()));
     await show(const LivePage(), textScale: textScale, dark: dark);
+    if (textScale == 2) {
+      view.physicalSize = const Size(320, 780);
+      await pump();
+    }
     await ready();
   }
 
@@ -33,18 +38,73 @@ extension on WidgetTester {
     await answer();
     await ready();
   }
+
+  Future<void> step(String field, String direction) async {
+    await hit(find.bySemanticsLabel(RegExp('Set 1, .* $field, type a number')).first);
+    await hit(find.bySemanticsLabel('$direction $field'));
+    await hit(find.text('OK'));
+  }
 }
 
 void main() {
   useLiveModel();
 
+  testWidgets('edit second exercise in place', (tester) async {
+    await tester.open();
+    expect(find.text('Last time'), findsNWidgets(2));
+    final first = live.benchSets.first.id;
+    final second = live.workout!.exercises.last.sets.single.id;
+    await tester.hit(find.text('45'));
+    await tester.hit(find.bySemanticsLabel('More kg'));
+    await tester.hit(find.text('Next'));
+    await tester.hit(find.bySemanticsLabel('Less reps'));
+    await tester.hit(find.text('OK'));
+    await tester.runAsync(live.load);
+    expect(live.setById(first)!.values, const core.Values(weightGrams: 22500, reps: 10));
+    expect(live.setById(second)!.values, const core.Values(weightGrams: 47500, reps: 11));
+    expect(live.workout!.currentSet, first);
+  });
+
+  testWidgets('a saved late set is brought into view without building the entire workout', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(
+        await saveRoutine([
+          for (var i = 0; i < 12; i++) item(bench, [planned(grams: 22500, reps: 10)]),
+          item(pulldown, [planned(grams: 45000, reps: 12)]),
+        ]),
+      );
+      await live.select(live.workout!.exercises.last.sets.single.id);
+      live = newModel();
+      await live.load();
+    });
+    await tester.show(const LivePage());
+    await tester.pumpAndSettle();
+    expect(find.text('45').hitTestable(), findsOneWidget);
+    expect(find.text('Last time').evaluate().length, lessThan(13));
+  });
+
+  testWidgets('editing a completed set leaves the next set and rest running', (tester) async {
+    await tester.open();
+    await tester.hit(_tick());
+    final next = live.benchSets[1].id;
+    final ends = live.workout!.rest!.endsAtMs;
+    await tester.step('reps', 'Less');
+    expect(live.benchSets.first.values.reps, 9);
+    expect(live.benchSets.first.doneAtMs, isNotNull);
+    expect(live.workout!.currentSet, next);
+    expect(live.workout!.rest!.endsAtMs, ends);
+    expect(alert.at, ends);
+  });
+
   testWidgets('one tap on Done completes the prefilled set and starts the rest', (tester) async {
     await tester.open();
     expect(find.text('Set 1 of 3'), findsOneWidget);
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
-    expect(find.textContaining('Next: set 2, 22.5 kg × 10'), findsOneWidget);
+    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2, 22.5 kg, type a number'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2, 10 reps, type a number'), findsOneWidget);
   });
 
   testWidgets('fetches the 3D of the current exercise ahead, and a failure is not a worry', (tester) async {
@@ -58,8 +118,8 @@ void main() {
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
     await tester.open();
-    await tester.tap(find.text('Done'));
-    await tester.tap(find.text('Done'));
+    await tester.tap(_tick());
+    await tester.tap(_tick());
     await tester.answer();
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
@@ -67,19 +127,19 @@ void main() {
 
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
     await tester.open();
-    await tester.tap(find.text('Done'));
+    await tester.tap(_tick());
     for (var i = 0; i < 3; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 20));
     }
-    await tester.tap(find.text('Start next set'), warnIfMissed: false);
+    await tester.tap(find.text('Skip'), warnIfMissed: false);
     await tester.answer();
     expect(live.restLeft, isNotNull);
   });
 
-  testWidgets('rest counts from its end time; −15, +15, Undo set and Start next set', (tester) async {
+  testWidgets('rest counts from its end time; −15, +15, undo by tick and Skip', (tester) async {
     await tester.open();
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     clock += 38000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:52'), findsOneWidget);
@@ -87,15 +147,15 @@ void main() {
     expect(find.text('0:37'), findsOneWidget);
     await tester.hit(find.text('+15'));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.text('Undo set'));
+    await tester.hit(find.bySemanticsLabel('Set 1 done, tap to undo'));
     expect(live.done, 0);
     expect(find.text('Set 1 of 3'), findsOneWidget);
 
-    await tester.hit(find.text('Done'));
-    await tester.hit(find.text('Start next set'));
+    await tester.hit(_tick());
+    await tester.hit(find.text('Skip'));
     expect(find.text('Set 2 of 3'), findsOneWidget);
 
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick(2));
     clock += 90000;
     await tester.pump(const Duration(milliseconds: 600));
     await tester.ready();
@@ -104,13 +164,14 @@ void main() {
 
   testWidgets('steppers move 2.5 kg and 1 rep, and two fast taps move twice', (tester) async {
     await tester.open();
-    await tester.hit(find.bySemanticsLabel('More kg'));
+    await tester.step('kg', 'More');
     expect(live.benchSets[0].values.weightGrams, 25000);
-    await tester.hit(find.bySemanticsLabel('Less reps'));
+    await tester.step('reps', 'Less');
     expect(live.benchSets[0].values.reps, 9);
+    await tester.hit(find.text('25'));
     await tester.tap(find.bySemanticsLabel('More kg'));
     await tester.tap(find.bySemanticsLabel('More kg'));
-    await tester.answer();
+    await tester.hit(find.text('OK'));
     expect(live.benchSets[0].values.weightGrams, 30000);
   });
 
@@ -131,14 +192,16 @@ void main() {
         item(bench, [planned(grams: 45359, reps: 5)]),
       ]),
     );
-    await tester.hit(find.bySemanticsLabel('More lb'));
+    await tester.step('lb', 'More');
     expect(live.benchSets[0].values.weightGrams, 47627); // 105 lb
   });
 
   testWidgets('tapping a number opens our pad; a comma works and bad input keeps the old value', (tester) async {
     await tester.open();
     Future<void> type(String keys) async {
-      await tester.tap(find.bySemanticsLabel('${live.benchSets[0].values.weightGrams! / 1000} kg, type a number'));
+      await tester.tap(
+        find.bySemanticsLabel('Set 1, ${live.benchSets[0].values.weightGrams! / 1000} kg, type a number'),
+      );
       await tester.pumpAndSettle(
         const Duration(milliseconds: 100),
         EnginePhase.sendSemanticsUpdate,
@@ -164,9 +227,9 @@ void main() {
     await tester.open();
     await tester.hit(find.text('3').first);
     expect(find.text('Set 3 of 3'), findsOneWidget);
-    await tester.hit(find.text('Add set'));
+    await tester.hit(find.text('Add set').first);
     expect(live.benchSets, hasLength(4));
-    await tester.hit(find.text('More'));
+    await tester.hit(find.byTooltip('More').first);
     await tester.hit(find.text('Remove set 3'));
     expect(live.benchSets, hasLength(3));
 
@@ -178,18 +241,18 @@ void main() {
 
   testWidgets('exercises can be moved and removed; losing done sets asks first', (tester) async {
     await tester.open();
-    await tester.hit(find.bySemanticsLabel('Set 1 not done'));
-    await tester.hit(find.text('Start next set'));
-    await tester.hit(find.text('More'));
+    await tester.hit(_tick());
+    await tester.hit(find.text('Skip'));
+    await tester.hit(find.byTooltip('More').first);
     await tester.hit(find.text('Move down'));
     expect(live.workout!.exercises.first.exercise.id, pulldown);
 
-    await tester.hit(find.text('More'));
+    await tester.hit(find.byTooltip('More').last);
     await tester.hit(find.text('Remove exercise'));
     expect(find.text('Its 1 done set is lost.'), findsOneWidget);
     await tester.hit(find.text('Keep it'));
     expect(live.workout!.exercises, hasLength(2));
-    await tester.hit(find.text('More'));
+    await tester.hit(find.byTooltip('More').last);
     await tester.hit(find.text('Remove exercise'));
     await tester.hit(find.text('Remove'));
     expect(live.workout!.exercises.single.exercise.id, pulldown);
@@ -218,12 +281,15 @@ void main() {
         item(bench, [planned(grams: 22500, reps: 10)]),
       ]),
     );
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     expect(find.text('Swap'), findsNothing);
     expect(find.text('Finish workout'), findsOneWidget);
     expect(find.textContaining('All sets done in'), findsOneWidget);
 
     // Going back to a done set edits it.
+    await tester.step('kg', 'More');
+    expect(live.benchSets.single.values.weightGrams, 25000);
+    expect(live.done, 1);
     await tester.hit(find.text('1').first);
     expect(find.text('Editing a finished set'), findsOneWidget);
     await tester.hit(find.text('Save change'));
@@ -249,12 +315,13 @@ void main() {
       ]),
     );
     expect(find.text('First time'), findsNWidgets(2));
-    expect(find.text('– × 10'), findsNWidgets(2));
+    expect(find.text('–'), findsNWidgets(2));
+    expect(find.text('10'), findsNWidgets(2));
     const tip = 'Pick a weight you could lift two more times at the end.';
     expect(find.text(tip), findsOneWidget);
 
-    // Neither Done nor the tick keeps a set without a weight.
-    for (final tick in [find.text('Done'), find.bySemanticsLabel('Set 1 not done')]) {
+    // Neither row can be ticked without a weight.
+    for (final tick in [_tick(), _tick(2)]) {
       await tester.hit(tick);
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(NumberPad), findsOneWidget);
@@ -264,9 +331,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    await tester.hit(find.bySemanticsLabel('More kg'));
+    await tester.step('kg', 'More');
     expect(find.text(tip), findsOneWidget); // the second set still has none
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     expect(live.done, 1);
     expect(live.benchSets[0].values.weightGrams, 2500);
   });
@@ -277,15 +344,15 @@ void main() {
         item(bench, [planned(reps: 10)]),
       ]),
     );
-    await tester.hit(find.bySemanticsLabel('Less kg'));
-    await tester.hit(find.text('Done'));
+    await tester.step('kg', 'Less');
+    await tester.hit(_tick());
     expect(live.done, 1);
     expect(live.benchSets[0].values.weightGrams, 0);
   });
 
   testWidgets('a weight from the routine needs no tip, and an exercise done before is not new', (tester) async {
     await tester.open();
-    expect(find.text('First time'), findsNWidgets(3));
+    expect(find.text('First time'), findsNWidgets(4));
     expect(find.textContaining('Pick a weight'), findsNothing);
     await tester.runAsync(() async {
       for (final set in live.benchSets) {
@@ -310,7 +377,7 @@ void main() {
       ]),
     );
     expect(find.textContaining('Pick a weight'), findsNothing);
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     expect(live.done, 1);
   });
 
@@ -434,12 +501,12 @@ void main() {
         },
       );
       expect(tester.takeException(), isNull);
-      final done = tester.getRect(find.widgetWithText(FilledButton, 'Done'));
+      final done = tester.getRect(_tick());
       expect(done.top, greaterThan(0));
       expect(done.bottom, lessThanOrEqualTo(780));
-      await tester.hit(find.text('Done'));
+      await tester.hit(_tick());
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.text('Start next set')).bottom, lessThanOrEqualTo(780));
+      expect(tester.getRect(find.text('Skip')).bottom, lessThanOrEqualTo(780));
     });
   }
 
@@ -451,15 +518,20 @@ void main() {
       ]),
     );
     expect(tester.takeException(), isNull);
-    expect(tester.getRect(find.widgetWithText(FilledButton, 'Done')).bottom, lessThanOrEqualTo(780));
+    expect(tester.getRect(_tick()).bottom, lessThanOrEqualTo(780));
+    await tester.hit(find.text('142.5'));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
   testWidgets('targets are at least 48 px and labelled', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.open();
+    tester.view.physicalSize = const Size(320, 780);
+    await tester.pump();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await tester.hit(find.text('Done'));
+    await tester.hit(_tick());
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();

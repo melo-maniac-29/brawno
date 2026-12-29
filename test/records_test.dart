@@ -20,10 +20,7 @@ void main() {
     await tester.runAsync(() async {
       await lifted(DateTime(2026, 12, 1));
       clock = DateTime(2026, 12, 29).millisecondsSinceEpoch;
-      await live.start(null);
-      await live.addExercises([bench]);
-      await live.addSet(live.workout!.exercises.single.id);
-      await store.changeRest(deltaS: 0, nowMs: clock);
+      await live.start(await saveRoutine([item(bench, List.filled(2, planned(grams: 20000, reps: 10, rest: rest)))]));
       final set = live.benchSets.first;
       await live.setValues(set.id, (_) => const Values(weightGrams: 25000, reps: 10));
     });
@@ -38,20 +35,29 @@ void main() {
     await tester.answer();
   }
 
-  testWidgets('a new record shows on the set and while resting, and goes when the set is undone', (tester) async {
+  testWidgets('with rest disabled the record stays until undo', (tester) async {
+    await heavier(tester, rest: 0);
+    final id = live.benchSets.first.id;
+    await act(tester, () => live.complete(id));
+    expect(live.restLeft, isNull);
+    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    await act(tester, () => live.undo(id));
+    expect(find.textContaining('heaviest yet'), findsNothing);
+  });
+
+  testWidgets('a new record shows once under its set through rest and goes on undo', (tester) async {
     final handle = tester.ensureSemantics();
     await heavier(tester);
     expect(find.textContaining('yet'), findsNothing);
     await act(tester, () => live.complete(live.benchSets.first.id));
-    // Under the set and in the rest dock.
-    expect(find.text('Heaviest yet, 25 kg'), findsNWidgets(2));
+    expect(find.textContaining('heaviest yet'), findsOneWidget);
     // Said once, by a region that speaks up when it appears.
     final spoken = find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true);
-    expect(find.descendant(of: spoken, matching: find.text('Heaviest yet, 25 kg')), findsOneWidget);
+    expect(find.descendant(of: spoken, matching: find.textContaining('heaviest yet, 25 kg')), findsOneWidget);
     await act(tester, live.skipRest);
-    expect(find.text('Heaviest yet, 25 kg'), findsOneWidget);
+    expect(find.textContaining('heaviest yet'), findsOneWidget);
     await act(tester, () => live.undo(live.benchSets.first.id));
-    expect(find.textContaining('yet'), findsNothing);
+    expect(find.textContaining('heaviest yet'), findsNothing);
     handle.dispose();
   });
 

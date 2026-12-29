@@ -1,14 +1,14 @@
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Our own number pad. Returns what was typed.
+/// Returns the chosen value and whether to advance to the next field.
 class NumberPad extends StatefulWidget {
-  const NumberPad(this.amount, this.old, {super.key});
+  const NumberPad(this.amount, this.old, this.number, {super.key});
   final Amount amount;
   final int? old;
+  final int number;
 
   @override
   State<NumberPad> createState() => _NumberPadState();
@@ -16,84 +16,94 @@ class NumberPad extends StatefulWidget {
 
 class _NumberPadState extends State<NumberPad> {
   var _typed = '';
+  int? _stepped;
 
-  /// Times take a colon, counts take nothing, the rest a point or comma.
-  List<String> get _extra => switch (widget.amount.field) {
-    Field.duration => const [':', ''],
-    Field.reps => const ['', ''],
-    _ => const ['.', ','],
-  };
-
-  void _press(String key) => setState(() {
-    if (key == '⌫') {
-      if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
-    } else if (_typed.length < 7) {
-      _typed += key;
+  void _press(String key) {
+    final amount = widget.amount;
+    final value = _typed.isEmpty ? _stepped : amount.parse(_typed);
+    if (key == 'OK' || key == 'Next') {
+      Navigator.pop(context, (value, key == 'Next'));
+      return;
     }
-  });
+    setState(() {
+      if (key == '+' || key == '−') {
+        _stepped = amount.step(value ?? widget.old, key == '+' ? 1 : -1);
+        _typed = '';
+      } else if (key == '⌫') {
+        if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
+      } else if (_typed.length < 7) {
+        _typed += key;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final [left, comma] = _extra;
+    final amount = widget.amount;
+    final value = _typed.isEmpty ? amount.text(_stepped ?? widget.old) : _typed;
+    final extra = switch (amount.field) {
+      Field.duration => [':'],
+      Field.reps => <String>[],
+      _ => ['.', ','],
+    };
     final rows = [
-      ['1', '2', '3'],
-      ['4', '5', '6'],
-      ['7', '8', '9'],
-      [left, '0', if (comma.isNotEmpty) comma, '⌫'],
+      ['1', '2', '3', '−'],
+      ['4', '5', '6', '+'],
+      ['7', '8', '9', '⌫'],
+      [...extra, '0', 'Next', 'OK'],
     ];
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Semantics(
+              liveRegion: true,
               child: Text(
-                '${_typed.isEmpty ? widget.amount.text(widget.old) : _typed} ${widget.amount.unit}',
-                style: text.headlineLarge!.copyWith(color: _typed.isEmpty ? c.dim : c.ink),
+                'Set ${widget.number}, $value ${amount.unit}',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                spacing: 4,
+            for (final row in rows)
+              Row(
+                spacing: 8,
                 children: [
                   for (final key in row)
                     Expanded(
-                      child: key.isEmpty
-                          ? const SizedBox()
-                          : SizedBox(
-                              height: MediaQuery.textScalerOf(context).scale(56).clamp(56, 80),
-                              child: SideButton(
-                                key,
-                                () => _press(key),
-                                large: true,
-                                icon: key == '⌫' ? Icons.backspace_outlined : null,
-                                semanticLabel: switch (key) {
-                                  '⌫' => 'Delete',
-                                  '.' => 'Point',
-                                  ',' => 'Comma',
-                                  ':' => 'Colon',
-                                  _ => null,
-                                },
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 56),
+                          padding: EdgeInsets.zero,
+                          backgroundColor: key == 'OK' ? context.colors.ink : context.colors.up2,
+                          foregroundColor: key == 'OK' ? context.colors.bg : context.colors.ink,
+                          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
+                        ),
+                        onPressed: () => _press(key),
+                        child: key == '⌫'
+                            ? const Icon(Icons.backspace_outlined, semanticLabel: 'Delete')
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  key,
+                                  semanticsLabel: switch (key) {
+                                    '−' => 'Less ${amount.unit}',
+                                    '+' => 'More ${amount.unit}',
+                                    '.' => 'Point',
+                                    ',' => 'Comma',
+                                    ':' => 'Colon',
+                                    _ => null,
+                                  },
+                                ),
                               ),
-                            ),
+                      ),
                     ),
                 ],
               ),
-            ),
-          const SizedBox(height: 16),
-          MainButton('OK', () => Navigator.pop(context, _typed)),
-        ],
+          ],
+        ),
       ),
     );
   }

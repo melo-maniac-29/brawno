@@ -4,7 +4,6 @@ import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/finish_page.dart';
@@ -12,7 +11,6 @@ import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/rest_dock.dart';
-import 'package:fit_app/workout/set_dock.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LivePage extends StatefulWidget {
@@ -27,7 +25,10 @@ class _LivePageState extends State<LivePage> {
   var _awake = false;
   var _openingFinish = false;
   int? _shownExercise;
+  int? _shownSet;
+  Size? _size;
   final _currentKey = GlobalKey();
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _LivePageState extends State<LivePage> {
   @override
   void dispose() {
     _model.removeListener(_report);
+    _scroll.dispose();
     if (_awake) _keepAwake(false);
     super.dispose();
   }
@@ -66,21 +68,40 @@ class _LivePageState extends State<LivePage> {
   /// Brings the exercise into view when the workout moves on to another one.
   void _follow(WorkoutExercise? shown) {
     final exerciseId = shown?.id;
-    if (exerciseId == _shownExercise) return;
-    final first = _shownExercise == null;
+    final id = _model.workout!.currentSet;
+    final size = MediaQuery.sizeOf(context);
+    if (exerciseId == _shownExercise && id == _shownSet && size == _size) return;
+    _size = size;
+    final changed = exerciseId != _shownExercise;
     _shownExercise = exerciseId;
+    _shownSet = id;
     if (exerciseId == null) return;
-    // Fetched ahead, so Form opens at once also where the signal is poor. Without it Form tries again.
+    // Preload only the current demo, as before.
     final clip = shown!.exercise.clipId;
-    if (hasClip(clip)) clips.ensure(clip!, female: settings.value.femaleBody).ignore();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (changed && hasClip(clip)) clips.ensure(clip!, female: settings.value.femaleBody).ignore();
+    if (id == null || !shown.sets.any((s) => s.id == id)) return;
+    // On resume the current table can be many screens down the lazy list.
+    var searching = false;
+    void reveal(Duration _) {
+      if (!mounted || !_scroll.hasClients || id != _shownSet) return;
       final target = _currentKey.currentContext;
-      if (target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        duration: first || MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
-      );
-    });
+      if (target == null) {
+        final position = _scroll.position;
+        if (!searching && position.extentBefore > 0) {
+          _scroll.jumpTo(0);
+        } else {
+          if (position.extentAfter == 0 || position.viewportDimension == 0) return;
+          _scroll.jumpTo(position.pixels + position.viewportDimension.clamp(0, position.extentAfter));
+        }
+        searching = true;
+        WidgetsBinding.instance.addPostFrameCallback(reveal);
+        return;
+      }
+      Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
   Future<void> _finish() async {
@@ -124,28 +145,26 @@ class _LivePageState extends State<LivePage> {
               children: [
                 _Header(workout, _model.elapsed, TextAction('Finish', _finish, end: true)),
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, e) in workout.exercises.indexed)
-                          if (e.id == shown?.id)
-                            CurrentExercise(e, key: _currentKey, first: i == 0)
-                          else
-                            OtherExercise(e),
-                        Ruled(
+                  child: ListView.builder(
+                    controller: _scroll,
+                    itemCount: workout.exercises.length + 1,
+                    itemBuilder: (context, i) {
+                      if (i == workout.exercises.length) {
+                        return Ruled(
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: TextAction('Add exercise', _addExercises),
                           ),
-                        ),
-                      ],
-                    ),
+                        );
+                      }
+                      final e = workout.exercises[i];
+                      return LiveExercise(e, currentKey: e.id == shown?.id ? _currentKey : null);
+                    },
                   ),
                 ),
                 // With very large text the dock may scroll rather than push the page off the screen.
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: size.maxHeight * 0.7),
+                  constraints: BoxConstraints(maxHeight: size.maxHeight * 0.5),
                   child: SingleChildScrollView(reverse: true, child: _dock(current)),
                 ),
               ],
@@ -213,7 +232,8 @@ class _LivePageState extends State<LivePage> {
       ),
       _ when allDone && (current == null || _model.editing != workout.currentSet) => (
         'finish',
-        DockPanel(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,8 +250,7 @@ class _LivePageState extends State<LivePage> {
           ),
         ),
       ),
-      (final e, final i) => ('set ${e.sets[i].id}', SetDock(e, i)),
-      null => ('empty', DockPanel(child: MainButton('Add exercise', _addExercises))),
+      _ => ('empty', const SizedBox.shrink()),
     };
     return Settle(key: ValueKey(key), child: dock);
   }
@@ -271,47 +290,43 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final sets = [
-      for (final e in workout.exercises) [for (final s in e.sets) s.doneAtMs != null],
-    ];
-    (int, int)? current;
-    for (final (i, e) in workout.exercises.indexed) {
-      final at = e.sets.indexWhere((s) => s.id == workout.currentSet);
-      if (at >= 0) current = (i, at);
-    }
-    final title = Text.rich(
-      TextSpan(
-        text: workout.name,
-        children: [
-          TextSpan(
-            text: ' ${formatClock(elapsed)}',
-            style: text.titleMedium!.copyWith(fontWeight: FontWeight.w400, color: context.colors.dim),
-          ),
-        ],
-      ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: text.headlineSmall,
-    );
+    final sets = workout.exercises.expand((e) => e.sets);
+    final current = live.current;
+    final title = Text(workout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          // Very large text puts the action under a name that would have to break a word.
-          child: isBigText(context)
-              ? Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, children: [title, action])
-              : Row(
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 16),
-                    action,
-                  ],
-                ),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Minimize workout',
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Icons.keyboard_arrow_down),
+              ),
+              Expanded(child: title),
+              const SizedBox(width: 8),
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: action),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: SetStripes(sets, current: current),
+          child: Row(
+            spacing: 8,
+            children: [
+              Text(formatClock(elapsed), style: text.bodySmall),
+              Expanded(
+                child: Text(
+                  '${sets.where((s) => s.doneAtMs != null).length} of ${sets.length} sets',
+                  style: text.bodySmall,
+                ),
+              ),
+              if (current != null && !isBigText(context))
+                Text('Set ${current.$2 + 1} of ${current.$1.sets.length}', style: text.bodySmall),
+            ],
+          ),
         ),
       ],
     );

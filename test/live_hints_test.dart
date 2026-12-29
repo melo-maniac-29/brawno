@@ -1,4 +1,4 @@
-// What is said once: Swap and Form in the first workout, and why alerts, at the first rest.
+// What is said once: Swap and How to do it in the first workout, and why alerts, at the first rest.
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/page.dart';
@@ -12,20 +12,24 @@ import 'package:material_ui/material_ui.dart';
 import 'live_support.dart';
 import 'support.dart';
 
-const hint = 'Machine taken? Tap Swap. Form shows how.';
+const hint = 'Machine taken? Tap Swap. For a demo, tap How to do it.';
 const question = 'Hear when rest is over, also with the app closed?';
 
 extension on WidgetTester {
   Future<void> open({double textScale = 1, bool dark = true}) async {
     await runAsync(() async => live.start(await upper()));
     await show(const LivePage(), textScale: textScale, dark: dark);
+    if (textScale == 2) view.physicalSize = const Size(320, 640);
     await pump(Settle.time);
   }
 
   Future<void> hit(String text) async {
-    await ensureVisible(find.text(text));
+    final target = text == 'Done'
+        ? find.bySemanticsLabel('Set ${live.current!.$2 + 1} not done').first
+        : find.text(text);
+    await ensureVisible(target);
     await pump();
-    await tap(find.text(text));
+    await tap(target);
     await answer();
     await pump(Settle.time);
   }
@@ -35,7 +39,7 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  testWidgets('Swap and Form are pointed out until the first set is done, and never again', (tester) async {
+  testWidgets('Swap and How to do it are pointed out until the first set is done, and never again', (tester) async {
     await tester.open();
     expect(find.text(hint), findsOneWidget);
     await tester.hit('Done');
@@ -80,7 +84,7 @@ void main() {
       expect((alert.asked, alert.at), (asked, null));
       expect((await tester.runAsync(store.settings))!.noAlerts, isTrue);
 
-      await tester.hit('Start next set');
+      await tester.hit('Skip');
       await tester.hit('Done');
       expect(find.text(question), findsNothing);
       expect(find.text('1:30'), findsOneWidget);
