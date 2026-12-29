@@ -28,6 +28,11 @@ struct Account {
 }
 
 impl Account {
+    /// 18 or older and has saved a profile. A profile is never made public without being asked.
+    fn public(&self, month: i64) -> bool {
+        self.adult_month <= month && !self.name.is_empty()
+    }
+
     fn profile(self) -> Answer<Profile> {
         Ok(Profile {
             links: serde_json::from_str(&self.links).map_err(Fail::internal)?,
@@ -65,6 +70,15 @@ pub async fn between(call: &Call, caller: &Option<Caller>, other: &str) -> Answe
     Ok(store::number(sql!(&call.db, query, caller.id, other)?).await? != 0)
 }
 
+/// An account as seen by itself, or as an id that nothing is known about.
+fn itself(id: &str) -> About<'_> {
+    About::Person {
+        id,
+        public: false,
+        blocked: false,
+    }
+}
+
 /// The signed-in account, to manage what is its own.
 pub async fn own(call: &Call) -> Answer<Caller> {
     let caller = session::required(call).await?;
@@ -72,12 +86,7 @@ pub async fn own(call: &Call) -> Answer<Caller> {
         id: &caller.id,
         adult: caller.adult,
     };
-    let about = About::Person {
-        id: &caller.id,
-        adult: caller.adult,
-        blocked: false,
-    };
-    may(Some(&me), Action::Manage, about)?;
+    may(Some(&me), Action::Manage, itself(&caller.id))?;
     Ok(caller)
 }
 
@@ -99,6 +108,11 @@ pub async fn me(call: &mut Call) -> Answer {
 
 pub async fn edit_profile(call: &mut Call) -> Answer {
     let caller = own(call).await?;
+    let me = Who {
+        id: &caller.id,
+        adult: caller.adult,
+    };
+    may(Some(&me), Action::EditProfile, itself(&caller.id))?;
     let body = call.body(8 * 1024).await?;
     let write = call.write(&caller, &body).await?;
     if !call.seen(&write).await? {
@@ -164,7 +178,7 @@ pub async fn seen_by(call: &Call, caller: &Option<Caller>, handle: &str) -> Answ
     let found = found.ok_or_else(|| Fail::new(Code::NotFound))?;
     let about = About::Person {
         id: &found.id,
-        adult: found.adult_month <= call.month(),
+        public: found.public(call.month()),
         blocked: between(call, caller, &found.id).await?,
     };
     may(who(caller).as_ref(), Action::See, about)?;
@@ -177,7 +191,7 @@ pub async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &
     let found = found.ok_or_else(|| Fail::new(Code::NotFound))?;
     let about = About::Person {
         id: &found.id,
-        adult: found.adult_month <= call.month(),
+        public: found.public(call.month()),
         blocked: between(call, caller, &found.id).await?,
     };
     Ok(may(who(caller).as_ref(), action, about)?)
@@ -203,14 +217,17 @@ async fn room(call: &Call, table: &str, account: &str) -> Answer<()> {
 pub async fn follow(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
         let me = caller.id.clone();
+        // A follow made under 18 stays out of the other's followers, also after turning 18, until
+        // it is made again.
+        let shown = i64::from(caller.adult);
         allowed(call, &Some(caller), Action::Follow, id).await?;
         room(call, "follows", &me).await?;
         // Asked again in the statement: a block may have arrived meanwhile.
-        let query = "INSERT INTO follows (account_id, other_id, n) SELECT ?1, ?2, ?3
+        let query = "INSERT INTO follows (account_id, other_id, n, shown) SELECT ?1, ?2, ?3, ?4
                      WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
                      AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?2 AND other_id = ?1)
-                     ON CONFLICT (account_id, other_id) DO NOTHING";
-        let insert = sql!(&call.db, query, me, id, call.order_number()?)?;
+                     ON CONFLICT (account_id, other_id) DO UPDATE SET shown = max(shown, excluded.shown)";
+        let insert = sql!(&call.db, query, me, id, call.order_number()?, shown)?;
         store::once(&call.db, &write, call.now, vec![insert]).await?;
     }
     reply::done()
@@ -225,23 +242,47 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
     reply::done()
 }
 
-/// Blocking also ends following, both ways.
+/// Blocking also ends following, both ways. The list keeps the name and handle only as they could be
+/// seen at that moment, and any id can be blocked, so that neither tells anything.
 pub async fn block(call: &mut Call, id: &str) -> Answer {
     if let (Some(caller), Some(write)) = about_another(call).await? {
+        if !check::id(id) {
+            return Err(Fail::new(Code::NotFound));
+        }
         let me = caller.id.clone();
-        allowed(call, &Some(caller), Action::Block, id).await?;
+        let caller = Some(caller);
+        may(who(&caller).as_ref(), Action::Block, itself(id))?;
+        let (handle, name) = match seen_id(call, &caller, id).await? {
+            Some(seen) => (seen.handle, seen.name),
+            None => (None, String::new()),
+        };
         room(call, "blocks", &me).await?;
-        let block = "INSERT INTO blocks (account_id, other_id, n) VALUES (?1, ?2, ?3)
+        let block =
+            "INSERT INTO blocks (account_id, other_id, n, handle, name) VALUES (?1, ?2, ?3, ?4, ?5)
                      ON CONFLICT (account_id, other_id) DO NOTHING";
         let unfollow = "DELETE FROM follows WHERE (account_id = ?1 AND other_id = ?2)
                         OR (account_id = ?2 AND other_id = ?1)";
         let statements = vec![
-            sql!(&call.db, block, me, id, call.order_number()?)?,
+            sql!(&call.db, block, me, id, call.order_number()?, handle, name)?,
             sql!(&call.db, unfollow, me, id)?,
         ];
         store::once(&call.db, &write, call.now, statements).await?;
     }
     reply::done()
+}
+
+/// The account with this id, if the caller may see its profile now.
+async fn seen_id(call: &Call, caller: &Option<Caller>, id: &str) -> Answer<Option<Account>> {
+    let Some(found) = account(call, "id", id).await? else {
+        return Ok(None);
+    };
+    let about = About::Person {
+        id,
+        public: found.public(call.month()),
+        blocked: between(call, caller, id).await?,
+    };
+    let seen = may(who(caller).as_ref(), Action::See, about);
+    Ok(seen.is_ok().then_some(found))
 }
 
 pub async fn unblock(call: &mut Call, id: &str) -> Answer {
@@ -261,14 +302,10 @@ struct Listed {
     n: i64,
 }
 
-async fn list(call: &Call, query: &str, adults_by: Option<i64>) -> Answer {
+async fn list(call: &Call, query: &str) -> Answer {
     let caller = own(call).await?;
     let [at] = check::cursor(call.query("cursor")?.as_deref())?;
-    let statement = match adults_by {
-        Some(month) => sql!(&call.db, query, caller.id, at, month)?,
-        None => sql!(&call.db, query, caller.id, at)?,
-    };
-    let rows: Vec<Listed> = store::all(statement).await?;
+    let rows: Vec<Listed> = store::all(sql!(&call.db, query, caller.id, at)?).await?;
     reply::json(&store::page(
         rows,
         |r| r.n.to_string(),
@@ -281,15 +318,14 @@ async fn list(call: &Call, query: &str, adults_by: Option<i64>) -> Answer {
 }
 
 pub async fn following(call: &mut Call) -> Answer {
-    list(call, include_str!("queries/following.sql"), None).await
+    list(call, include_str!("queries/following.sql")).await
 }
 
-/// Followers under 18 are left out: they have no public profile.
+/// Without those who followed while under 18.
 pub async fn followers(call: &mut Call) -> Answer {
-    let month = call.month();
-    list(call, include_str!("queries/followers.sql"), Some(month)).await
+    list(call, include_str!("queries/followers.sql")).await
 }
 
 pub async fn blocked(call: &mut Call) -> Answer {
-    list(call, include_str!("queries/blocked.sql"), None).await
+    list(call, include_str!("queries/blocked.sql")).await
 }

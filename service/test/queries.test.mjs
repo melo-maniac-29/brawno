@@ -24,7 +24,7 @@ await run(`WITH RECURSIVE i(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM i WHERE 
     CASE WHEN x % 5000 = 0 THEN 'Rare kettlebell ' || x ELSE 'Plan ' || x END, 'For anyone',
     CASE x % 3 WHEN 0 THEN 'gym' WHEN 1 THEN 'dumbbells' ELSE 'none' END, x % 7 + 1, '{}', x % 50, 0, 0 FROM i`)
 await run(`WITH RECURSIVE i(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM i WHERE x < 999)
-  INSERT INTO follows (account_id, other_id, n) SELECT printf('%032x', 0), printf('%032x', x), x + 1 FROM i`)
+  INSERT INTO follows (account_id, other_id, n, shown) SELECT printf('%032x', 0), printf('%032x', x), x + 1, 1 FROM i`)
 
 const viewer = '0'.repeat(32)
 const values = {
@@ -36,12 +36,13 @@ const values = {
   my_plans: [viewer, TOP],
   their_plans: [viewer, TOP],
   following: [viewer, TOP],
-  followers: [viewer, TOP, 99999],
+  followers: [viewer, TOP],
   blocked: [viewer, TOP],
   expired_sessions: [0],
   expired_writes: [0],
   expired_bars: [0],
   expired_nonces: [0],
+  expired_handles: [0],
   to_review: [],
   reported: [],
 }

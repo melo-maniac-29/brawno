@@ -6,7 +6,7 @@ const server = await start()
 const { call, ok, account, db } = server
 const young = () => ({ year: new Date().getUTCFullYear() - 15, month: 1 })
 const edit = (person, body, options) => call('PUT', '/v1/me/profile', { token: person.token, body, ...options })
-const links = [{ name: 'Instagram', url: 'https://instagram.com/someone' }]
+const links = [{ url: 'https://instagram.com/someone' }]
 
 test('a profile is read by anyone and changed by its owner', async () => {
   const person = await account()
@@ -34,14 +34,53 @@ test('what a profile holds is checked', async () => {
     { name: 'hidden‮letters' },
     { name: 'A', handle: 'No Spaces' },
     { name: 'A', handle: 'admin' },
-    { name: 'A', links: [{ name: 'x', url: 'http://example.com' }] },
-    { name: 'A', links: [{ name: 'x', url: 'javascript:alert(1)' }] },
-    { name: 'A', links: [{ name: 'x', url: 'https://bank.example@evil.example' }] },
-    { name: 'A', links: [{ name: '', url: 'https://example.com' }] },
+    { name: 'A', links: [{ url: 'http://example.com' }] },
+    { name: 'A', links: [{ url: 'javascript:alert(1)' }] },
+    { name: 'A', links: [{ url: 'https://bank.example@evil.example' }] },
+    { name: 'A', links: [{ url: 'https://xn--pple-43d.com' }] },
+    { name: 'A', links: [{ url: 'https://www.XN--pple-43d.com/a' }] },
+    { name: 'A', links: [{ url: 'https://%D0%B0pple.com' }] },
+    { name: 'A', links: [{ url: 'https://аpple.com' }] },
     { name: 'A', links: Array(6).fill(links[0]) },
   ]
   for (const body of bad) assert.equal((await edit(person, body)).code, 'bad_request', JSON.stringify(body))
   assert.equal((await edit(person, { name: 'A', links: Array(5).fill(links[0]) })).status, 200)
+})
+
+test('a link has no name of its own, so it cannot pass for another address', async () => {
+  const handle = `h${hex(6)}`
+  const person = await account()
+  await ok('PUT', '/v1/me/profile', { token: person.token, body: { name: 'A', handle, links: [{ name: 'paypal.com', url: 'https://evil.example' }] } })
+  assert.deepEqual((await ok('GET', `/v1/profiles/${handle}`)).links, [{ url: 'https://evil.example/' }])
+})
+
+test('handles that could pass for the app or its staff are refused', async () => {
+  const person = await account()
+  const refused = ['brawno_app', 'the_brawno', 'br4wno', 'b_r_a_w_n_o', 'admin', 'admin_sam', 'adm1n', '4dm_in', 'moderator7', 'm0d3r4t0r', 'official', 'off1c1al_x', 'offlclal', 'support', 'supp0rt_desk', '5upport']
+  for (const handle of refused) assert.equal((await edit(person, { name: 'A', handle })).code, 'bad_request', handle)
+  for (const handle of [`badminton_${hex(3)}`, `unofficial_${hex(3)}`, `brawn_${hex(3)}`]) assert.equal((await edit(person, { name: 'A', handle })).status, 200, handle)
+})
+
+test('a freed handle is held 90 days, for the one who had it', async () => {
+  const [owner, other] = [await account(), await account()]
+  const handle = `h${hex(6)}`
+  const take = (person, name = 'A') => edit(person, { name, handle })
+  await take(owner)
+  await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'A', handle: `h${hex(6)}` } })
+  assert.equal((await take(other)).code, 'handle_taken')
+  const held = await db.prepare('SELECT until FROM held_handles WHERE handle = ?').bind(handle).first('until')
+  assert.ok(Math.abs(held - (Date.now() + 90 * 86400_000)) < 60_000)
+  assert.equal((await take(owner)).status, 200, 'the former owner takes it back')
+  await ok('PUT', '/v1/me/profile', { token: owner.token, body: { name: 'A' } })
+  assert.equal((await take(other)).code, 'handle_taken')
+  await db.prepare('UPDATE held_handles SET until = ?').bind(Date.now() - 1).run()
+  await server.daily()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM held_handles WHERE handle = ?').bind(handle).first('n'), 0)
+  assert.equal((await take(other)).status, 200)
+  // Deleting the account holds it too, without saying whose it was.
+  await ok('DELETE', '/v1/me', { token: other.token })
+  assert.equal((await take(owner)).code, 'handle_taken')
+  assert.equal(await db.prepare('SELECT account_id FROM held_handles WHERE handle = ?').bind(handle).first('account_id'), null)
 })
 
 test('a handle belongs to one account', async () => {
@@ -101,20 +140,47 @@ test('following, in pages with no gaps or doubles', async () => {
   assert.equal((await call('GET', '/v1/me/followers')).code, 'signed_out')
 })
 
-test('under 18 has no public profile and nobody follows them', async () => {
-  const child = await account({ born: young(), name: 'Young', handle: `h${hex(6)}` })
-  const adult = await account({ name: 'Adult', handle: `h${hex(6)}` })
-  const handle = (await ok('GET', '/v1/me', { token: child.token })).handle
-  for (const token of [undefined, adult.token]) {
-    assert.equal((await call('GET', `/v1/profiles/${handle}`, { token })).code, 'not_found')
-    assert.equal((await call('GET', `/v1/profiles/${handle}/plans`, { token })).code, 'not_found')
+test('under 18 stores no profile, so a handle or a name cannot give a child away', async () => {
+  const child = await account({ born: young() })
+  const adult = await account()
+  const handle = `h${hex(6)}`
+  for (const body of [{ name: 'Young' }, { name: 'Young', handle }, { name: 'Young', links }, { name: 'Young', line: 'x', town: 'y' }]) {
+    const answer = await edit(child, body)
+    assert.deepEqual([answer.status, answer.code], [403, 'adults_only'])
   }
-  assert.equal((await ok('GET', `/v1/profiles/${handle}`, { token: child.token })).name, 'Young')
-  assert.equal((await call('PUT', `/v1/follows/${child.id}`, { token: adult.token })).code, 'not_found')
-  // They may follow, and the one followed is not shown who they are.
+  const row = await db.prepare('SELECT handle, name, line, town, links FROM accounts WHERE id = ?').bind(child.id).first()
+  assert.deepEqual(row, { handle: null, name: '', line: '', town: '', links: '[]' })
+  assert.equal((await edit(adult, { name: 'Adult', handle })).status, 200)
+})
+
+test('under 18, and an account that has not chosen a profile, cannot be followed or reported', async () => {
+  const child = await account({ born: young() })
+  const quiet = await account()
+  const adult = await account({ name: 'Adult', handle: `h${hex(6)}` })
+  for (const id of [child.id, quiet.id, hex()]) {
+    assert.equal((await call('PUT', `/v1/follows/${id}`, { token: adult.token })).code, 'not_found')
+    assert.equal((await call('POST', '/v1/reports', { token: adult.token, body: { about: 'profile', id, reason: 'spam' } })).code, 'not_found')
+  }
+})
+
+test('nothing becomes public by turning 18: it takes a choice', async () => {
+  const child = await account({ born: young() })
+  const adult = await account({ name: 'Adult', handle: `h${hex(6)}` })
+  const followers = async () => (await ok('GET', '/v1/me/followers', { token: adult.token })).items.map((p) => p.id)
   await ok('PUT', `/v1/follows/${adult.id}`, { token: child.token })
   assert.equal((await ok('GET', '/v1/me/following', { token: child.token })).items.length, 1)
-  assert.deepEqual((await ok('GET', '/v1/me/followers', { token: adult.token })).items, [])
+  assert.deepEqual(await followers(), [])
+  // The eighteenth birthday passes.
+  await db.prepare('UPDATE accounts SET adult_month = 0 WHERE id = ?').bind(child.id).run()
+  assert.equal((await ok('GET', '/v1/me', { token: child.token })).adult, true)
+  assert.deepEqual(await followers(), [])
+  assert.equal((await call('PUT', `/v1/follows/${child.id}`, { token: adult.token })).code, 'not_found')
+  // Saving a profile is the choice to have one; following again is the choice to be seen there.
+  await ok('PUT', '/v1/me/profile', { token: child.token, body: { name: 'Grown' } })
+  await ok('PUT', `/v1/follows/${child.id}`, { token: adult.token })
+  assert.deepEqual(await followers(), [])
+  await ok('PUT', `/v1/follows/${adult.id}`, { token: child.token })
+  assert.deepEqual(await followers(), [child.id])
 })
 
 test('blocking ends following both ways and hides each from the other', async () => {
@@ -149,7 +215,34 @@ test('blocking ends following both ways and hides each from the other', async ()
   await ok('DELETE', `/v1/blocks/${them.id}`, { token: me.token })
   await ok('GET', `/v1/plans/${plan}`, signed)
   assert.equal((await call('PUT', `/v1/blocks/${me.id}`, { token: me.token })).code, 'forbidden')
-  assert.equal((await call('PUT', `/v1/blocks/${hex()}`, { token: me.token })).code, 'not_found')
+})
+
+test('the block list shows only what was visible when blocking, and tells nothing about an id', async () => {
+  const theirs = `h${hex(6)}`
+  const a = await account({ name: 'Before', handle: `h${hex(6)}` })
+  const b = await account({ name: 'Bee', handle: theirs })
+  const c = await account({ name: 'Cee', handle: `h${hex(6)}` })
+  const child = await account({ born: young() })
+  const blocks = async (who) => (await ok('GET', '/v1/me/blocks', { token: who.token })).items
+  const block = async (who, id) => (await call('PUT', `/v1/blocks/${id}`, { token: who.token })).status
+
+  await ok('PUT', `/v1/blocks/${b.id}`, { token: a.token })
+  // Blocking back shows nothing of the one who blocked first, whatever they are called now.
+  await ok('PUT', '/v1/me/profile', { token: a.token, body: { name: 'After', handle: `h${hex(6)}` } })
+  await ok('PUT', `/v1/blocks/${a.id}`, { token: b.token })
+  assert.deepEqual(await blocks(b), [{ id: a.id, handle: null, name: '' }])
+  // What was visible is kept as it was then.
+  await ok('PUT', '/v1/me/profile', { token: b.token, body: { name: 'Renamed', handle: `h${hex(6)}` } })
+  assert.deepEqual(await blocks(a), [{ id: b.id, handle: theirs, name: 'Bee' }])
+
+  // An id of nobody, of a child and of someone hidden all answer alike and list alike.
+  const nobody = hex()
+  await ok('PUT', `/v1/blocks/${nobody}`, { token: c.token })
+  assert.deepEqual([await block(c, child.id), await block(c, nobody), await block(c, 'x')], [204, 204, 404])
+  assert.deepEqual(await blocks(c), [
+    { id: child.id, handle: null, name: '' },
+    { id: nobody, handle: null, name: '' },
+  ])
 })
 
 test('deleting an account leaves nothing of it behind', async () => {
@@ -178,9 +271,11 @@ test('deleting an account leaves nothing of it behind', async () => {
   assert.equal((await ok('GET', `/v1/plans/${theirs}`)).summary.uses, 0)
   const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%' AND name <> 'd1_migrations'").all()).results.map((r) => r.name)
   assert.ok(tables.includes('accounts') && tables.includes('plan_search_content'), tables.join())
-  const traces = [gone.id, gone.sub, handle, mine, 'Zebedee', 'Quokka', 'quokka']
+  // The handle itself stays held for 90 days, with no word of whose it was (held_handles).
+  const traces = [gone.id, gone.sub, mine, 'Zebedee', 'Quokka', 'quokka']
   assert.ok(tables.includes('sign_ins'))
   for (const table of tables) {
+    if (table !== 'held_handles') assert.ok(!JSON.stringify((await db.prepare(`SELECT * FROM "${table}"`).all()).results).includes(handle), `${table} still holds the handle`)
     const rows = (await db.prepare(`SELECT * FROM "${table}"`).all()).results
     const held = JSON.stringify(rows, (_, v) => (Array.isArray(v) && v.every(Number.isInteger) ? Buffer.from(v).toString('latin1') : v))
     for (const trace of traces) assert.ok(!held.includes(trace), `${table} still holds ${trace}`)
@@ -193,7 +288,7 @@ test('deleting an account leaves nothing of it behind', async () => {
 
 test('nothing is published for someone without a name, or under 18', async () => {
   const nameless = await account()
-  const child = await account({ born: young(), name: 'Young' })
+  const child = await account({ born: young() })
   const put = (person) => call('PUT', `/v1/plans/${hex()}`, { token: person.token, body: planFile() })
   assert.equal((await put(nameless)).code, 'name_needed')
   assert.equal((await put(child)).code, 'adults_only')

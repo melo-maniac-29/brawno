@@ -46,8 +46,8 @@ pub struct Session {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
-    pub name: String,
-    /// Always https.
+    /// Always https, and shown as it is, by its host. A name of its own could pass for another
+    /// address. A `name` sent here is ignored.
     pub url: String,
 }
 

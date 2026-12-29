@@ -1,6 +1,5 @@
-SELECT a.id, a.handle, a.name, f.n
-FROM blocks f
-CROSS JOIN accounts a ON a.id = f.other_id
-WHERE f.account_id = ?1 AND f.n < ?2
-ORDER BY f.n DESC
+SELECT other_id AS id, handle, name, n
+FROM blocks
+WHERE account_id = ?1 AND n < ?2
+ORDER BY n DESC
 LIMIT 21

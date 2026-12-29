@@ -52,8 +52,14 @@ test('reports are listed, dismissed or acted on', async () => {
   review('dismiss', person.id)
   assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE closed = 0').first('n'), 0)
 
+  const blocker = await account()
+  await ok('PUT', `/v1/blocks/${person.id}`, { token: blocker.token })
+  const offensive = (await ok('GET', '/v1/me', { token: person.token })).handle
   review('clear-profile', person.id)
   assert.equal((await ok('GET', '/v1/me', { token: person.token })).name, '')
+  // The copy in another's block list goes too, and the handle cannot be taken back.
+  assert.deepEqual((await ok('GET', '/v1/me/blocks', { token: blocker.token })).items, [{ id: person.id, handle: null, name: '' }])
+  assert.equal((await call('PUT', '/v1/me/profile', { token: person.token, body: { name: 'Author', handle: offensive } })).code, 'handle_taken')
   review('remove-account', person.id)
   assert.equal((await call('GET', '/v1/me', { token: person.token })).code, 'signed_out')
   assert.equal((await call('GET', `/v1/plans/${id}`)).code, 'not_found')

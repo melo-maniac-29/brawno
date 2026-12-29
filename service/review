@@ -83,8 +83,11 @@ switch (command) {
   case 'clear-profile':
     changed(
       run(`UPDATE reports SET closed = 1 WHERE account_id = '${id}';
+        UPDATE blocks SET handle = NULL, name = '' WHERE other_id = '${id}';
         UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', trusted = 0, version = version + 1, updated_at = ${now}
-        WHERE id = '${id}' RETURNING id`),
+        WHERE id = '${id}';
+        UPDATE held_handles SET account_id = NULL WHERE account_id = '${id}';
+        SELECT id FROM accounts WHERE id = '${id}'`),
     )
     break
   case 'remove-account':

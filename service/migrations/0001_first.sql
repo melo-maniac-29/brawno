@@ -72,19 +72,52 @@ CREATE TABLE follows (
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   other_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   n INTEGER NOT NULL UNIQUE,
+  -- 0 when the follower was under 18: the other does not see it in their followers.
+  shown INTEGER NOT NULL,
   PRIMARY KEY (account_id, other_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX follows_following ON follows (account_id, n);
-CREATE INDEX follows_followers ON follows (other_id, n);
+CREATE INDEX follows_followers ON follows (other_id, shown, n);
 
 CREATE TABLE blocks (
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-  other_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  -- No reference: blocking an id of nobody is kept like any other, so that it tells nothing.
+  other_id TEXT NOT NULL,
   n INTEGER NOT NULL UNIQUE,
+  -- As they could be seen when blocking; empty if they could not.
+  handle TEXT,
+  name TEXT NOT NULL,
   PRIMARY KEY (account_id, other_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX blocks_mine ON blocks (account_id, n);
 CREATE INDEX blocks_of_me ON blocks (other_id);
+
+-- A handle that was given up is nobody else's for 90 days.
+CREATE TABLE held_handles (
+  handle TEXT PRIMARY KEY,
+  -- Who may take it back. Null when that account is gone.
+  account_id TEXT,
+  until INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX held_handles_until ON held_handles (until);
+CREATE INDEX held_handles_account ON held_handles (account_id) WHERE account_id IS NOT NULL;
+-- The message is that of a taken handle, which is what the caller is told.
+CREATE TRIGGER handle_held BEFORE UPDATE OF handle ON accounts
+WHEN EXISTS (SELECT 1 FROM held_handles WHERE handle = new.handle AND account_id IS NOT new.id AND until > unixepoch() * 1000)
+BEGIN
+  SELECT RAISE(ABORT, 'UNIQUE constraint failed: accounts.handle');
+END;
+CREATE TRIGGER handle_freed AFTER UPDATE OF handle ON accounts WHEN old.handle IS NOT new.handle BEGIN
+  DELETE FROM held_handles WHERE handle = new.handle;
+  INSERT OR REPLACE INTO held_handles (handle, account_id, until)
+  SELECT old.handle, old.id, (unixepoch() + 90 * 86400) * 1000 WHERE old.handle IS NOT NULL;
+END;
+CREATE TRIGGER account_gone AFTER DELETE ON accounts BEGIN
+  DELETE FROM blocks WHERE other_id = old.id;
+  UPDATE held_handles SET account_id = NULL WHERE account_id = old.id;
+  INSERT OR REPLACE INTO held_handles (handle, account_id, until)
+  SELECT old.handle, NULL, (unixepoch() + 90 * 86400) * 1000 WHERE old.handle IS NOT NULL;
+END;
 
 CREATE TABLE plans (
   -- Not the row id: SQLite cannot seek an index to (uses, row id), and a page deep among plans with

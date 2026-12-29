@@ -12,6 +12,8 @@ pub struct Who<'a> {
 pub enum Action {
     /// Your own account, profile, lists and plans.
     Manage,
+    /// Choose what your public profile says.
+    EditProfile,
     See,
     Follow,
     Block,
@@ -26,7 +28,8 @@ pub enum Action {
 pub enum About<'a> {
     Person {
         id: &'a str,
-        adult: bool,
+        /// 18 or older, and has saved a profile: nothing is public until someone chooses it.
+        public: bool,
         /// Either of the two has blocked the other.
         blocked: bool,
     },
@@ -52,16 +55,29 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
     let me = || who.ok_or(No::SignIn);
     let seen = |yes: bool| if yes { Ok(()) } else { Err(No::NotFound) };
     match about {
-        About::Person { id, adult, blocked } => {
+        About::Person {
+            id,
+            public,
+            blocked,
+        } => {
             let own = who.is_some_and(|w| w.id == id);
-            // Under 18 there is no public profile, and so no following by strangers.
-            let public = adult && !blocked;
+            // Without a public profile there is no following by strangers either.
+            let open = public && !blocked;
             match action {
                 Manage if own => Ok(()),
-                See => seen(own || public),
-                Follow if me()?.id != id => seen(public),
+                // Under 18 nothing of a profile is even stored.
+                EditProfile if own => {
+                    if me()?.adult {
+                        Ok(())
+                    } else {
+                        Err(No::AdultsOnly)
+                    }
+                }
+                See => seen(own || open),
+                Follow if me()?.id != id => seen(open),
+                // Anyone can be blocked, seen or not: the answer tells nothing.
                 Block if me()?.id != id => Ok(()),
-                Report if me()?.id != id => seen(public),
+                Report if me()?.id != id => seen(open),
                 _ => Err(No::Forbidden),
             }
         }
@@ -114,8 +130,12 @@ mod tests {
         adult: false,
     };
 
-    fn person(id: &str, adult: bool, blocked: bool) -> About<'_> {
-        About::Person { id, adult, blocked }
+    fn person(id: &str, public: bool, blocked: bool) -> About<'_> {
+        About::Person {
+            id,
+            public,
+            blocked,
+        }
     }
 
     fn plan(owner: &str, status: Status, blocked: bool) -> About<'_> {
@@ -127,20 +147,20 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_under_18_or_across_a_block_is_not_there_for_others() {
-        for (adult, blocked) in [(false, false), (true, true)] {
+    fn a_profile_not_chosen_or_across_a_block_is_not_there_for_others() {
+        for (public, blocked) in [(false, false), (true, true)] {
             for who in [None, Some(&ME)] {
                 assert_eq!(
-                    may(who, See, person("other", adult, blocked)),
+                    may(who, See, person("other", public, blocked)),
                     Err(No::NotFound)
                 );
             }
             assert_eq!(
-                may(Some(&ME), Follow, person("other", adult, blocked)),
+                may(Some(&ME), Follow, person("other", public, blocked)),
                 Err(No::NotFound)
             );
             assert_eq!(
-                may(Some(&ME), Report, person("other", adult, blocked)),
+                may(Some(&ME), Report, person("other", public, blocked)),
                 Err(No::NotFound)
             );
         }
@@ -212,6 +232,22 @@ mod tests {
         assert_eq!(
             may(Some(&ME), See, plan("other", Status::Listed, true)),
             Err(No::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_profile_is_for_adults_to_write() {
+        assert_eq!(
+            may(Some(&ME), EditProfile, person("me", false, false)),
+            Ok(())
+        );
+        assert_eq!(
+            may(Some(&CHILD), EditProfile, person("me", false, false)),
+            Err(No::AdultsOnly)
+        );
+        assert_eq!(
+            may(Some(&ME), EditProfile, person("other", true, false)),
+            Err(No::Forbidden)
         );
     }
 

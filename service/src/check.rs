@@ -7,18 +7,8 @@ use worker::Url;
 use crate::reply::{Answer, Fail};
 
 const LINKS: usize = 5;
-/// Handles that could pass for the app itself.
-const RESERVED: &[&str] = &[
-    "about",
-    "admin",
-    "api",
-    "brawno",
-    "help",
-    "me",
-    "moderator",
-    "official",
-    "support",
-];
+/// Handles kept for pages of our own.
+const RESERVED: &[&str] = &["about", "api", "help", "me"];
 
 /// The month from which someone born then is surely 18, or why they can have no account. `now` and the
 /// answer are months since year 0. Without the day, a birthday counts once its month is over.
@@ -52,6 +42,33 @@ pub fn handle(text: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
         && !RESERVED.contains(&text)
+        && !passes_for_ours(text)
+}
+
+/// Whether a handle could be taken for the app or its staff: it holds "brawno", or starts like staff,
+/// also with `_` between the letters or digits standing in for them.
+fn passes_for_ours(handle: &str) -> bool {
+    let plain: String = handle
+        .chars()
+        .filter(|&c| c != '_')
+        .map(|c| match c {
+            '0' => 'o',
+            // i, l and 1 look alike, so all are read as i, here and in the words below.
+            '1' | 'l' => 'i',
+            '2' => 'z',
+            '3' => 'e',
+            '4' => 'a',
+            '5' => 's',
+            '6' | '9' => 'g',
+            '7' => 't',
+            '8' => 'b',
+            c => c,
+        })
+        .collect();
+    plain.contains("brawno")
+        || ["admin", "moderator", "officiai", "support"]
+            .iter()
+            .any(|word| plain.starts_with(word))
 }
 
 /// One line of text, trimmed, that shows what it holds.
@@ -67,7 +84,8 @@ fn line(value: &mut String, what: &str, longest: usize) -> Answer<()> {
     Ok(())
 }
 
-/// An https address with a real host name, as it will be shown.
+/// An https address with a real host name, as it will be shown. A name in other letters (`xn--`) can
+/// look exactly like another one, so it is refused.
 pub fn web_address(text: &str) -> Option<String> {
     if text.len() > 200
         || !text.starts_with("https://")
@@ -76,9 +94,9 @@ pub fn web_address(text: &str) -> Option<String> {
         return None;
     }
     let url = Url::parse(text).ok()?;
-    let named = url
-        .domain()
-        .is_some_and(|d| d.trim_end_matches('.').contains('.'));
+    let named = url.domain().is_some_and(|d| {
+        d.trim_end_matches('.').contains('.') && !d.split('.').any(|part| part.starts_with("xn--"))
+    });
     // A name before an @ reads like the host and is not.
     (named && url.username().is_empty() && url.password().is_none()).then(|| url.to_string())
 }
@@ -99,11 +117,7 @@ pub fn profile(mut edit: ProfileEdit) -> Answer<ProfileEdit> {
     if edit.links.len() > LINKS {
         return Err(bad("A profile has at most 5 links"));
     }
-    for Link { name, url } in &mut edit.links {
-        line(name, "link name", 40)?;
-        if name.is_empty() {
-            return Err(bad("A link needs a name"));
-        }
+    for Link { url } in &mut edit.links {
         *url = web_address(url).ok_or_else(|| bad("A link must be a full https address"))?;
     }
     Ok(edit)
@@ -304,7 +318,13 @@ mod tests {
 
     #[test]
     fn handles_are_small_letters_digits_and_underscores() {
-        for good in ["abc", "a_1", "x23456789012345678901234567890"] {
+        for good in [
+            "abc",
+            "a_1",
+            "x23456789012345678901234567890",
+            "badminton",
+            "unofficial",
+        ] {
             assert!(handle(good), "{good}");
         }
         for bad in [

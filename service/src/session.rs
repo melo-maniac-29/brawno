@@ -192,6 +192,7 @@ pub async fn clean(db: &D1Database, now: i64) -> Answer<()> {
         sql!(db, include_str!("queries/expired_writes.sql"), now)?,
         sql!(db, include_str!("queries/expired_bars.sql"), now)?,
         sql!(db, include_str!("queries/expired_nonces.sql"), now)?,
+        sql!(db, include_str!("queries/expired_handles.sql"), now)?,
     ];
     db.batch(batch).await?;
     Ok(())
