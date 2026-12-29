@@ -28,7 +28,7 @@ const timeUp = 'The team workout reached its time limit. Yours goes on.';
 const over = 'The team workout is over. Yours goes on.';
 
 /// What one is asked into.
-typedef Preview = ({String host, TeamRoutine routine});
+typedef Preview = ({SignIn by, String host, TeamRoutine routine});
 
 /// 1, 2, 4 … seconds, then every minute.
 Duration _backoff(int tries) => Duration(seconds: min(60, 1 << min(tries, 6)));
@@ -65,6 +65,9 @@ class TeamSession extends ChangeNotifier {
   /// Changes this close together are told as one.
   final Duration settle;
   final Duration pingEvery;
+
+  /// The sign-in last seen. What was said to or about another is not shown to the next.
+  SignIn? _by;
 
   // Remembered on the phone.
   String? _team, _account;
@@ -163,6 +166,7 @@ class TeamSession extends ChangeNotifier {
     }
     // Finished while the app was away, or its data is gone.
     if (_workout != null && _live.workout?.id != _workout) _workout = null;
+    _by = online.current;
     _live.addListener(_check);
     online.addListener(_check);
     _check();
@@ -198,6 +202,16 @@ class TeamSession extends ChangeNotifier {
 
   /// Brings the socket and what was last said in line with how things are now.
   void _check() {
+    if (!identical(_by, online.current)) {
+      final other = _by != null;
+      _by = online.current;
+      if (other) {
+        notice = null;
+        company = null;
+        heard = null;
+        notifyListeners();
+      }
+    }
     if (_team == null) return _drop();
     if (online.accountId != _account) {
       // Signed out, or someone else: nothing of theirs is kept.
@@ -269,7 +283,7 @@ class TeamSession extends ChangeNotifier {
       _clear();
       unawaited(_keep());
       notifyListeners();
-      unawaited(_quietlyLeave(id));
+      if (online.current case final by?) unawaited(_quietlyLeave(by, id));
       return;
     }
     final names = [for (final m in others) m.name];
@@ -286,16 +300,20 @@ class TeamSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether what was begun in [round] is to be dropped: the socket was given up, or its account is
+  /// no longer the one signed in.
+  bool _stale(int round) => round != _round || online.accountId != _account;
+
   Future<void> _connect() async {
     final round = _round, id = _team!;
-    final token = online.api.token();
-    if (token == null) return;
+    final by = online.current;
+    if (by == null) return;
     _dialing = true;
     final base = online.api.base;
     final url = base.replace(scheme: base.scheme == 'http' ? 'ws' : 'wss', path: '/v1/teams/$id/socket');
     try {
-      final line = await _dial(url, {'Authorization': 'Bearer $token'});
-      if (round != _round) return line.close();
+      final line = await _dial(url, {'Authorization': 'Bearer ${by.token}'});
+      if (_stale(round)) return line.close();
       _line = line;
       _dialing = false;
       _listening = line.messages.listen(
@@ -312,16 +330,16 @@ class TeamSession extends ChangeNotifier {
         line.send('ping');
       });
     } on Object {
-      if (round != _round) return;
+      if (_stale(round)) return;
       _dialing = false;
       // The socket does not say why it was refused; this does.
       try {
-        final current = await _current();
-        if (round != _round) return;
+        final current = await _current(by);
+        if (_stale(round)) return;
         if (current?.id != id) return _overWith(_live.now() >= _endsAt - _offset ? timeUp : over);
       } on Problem {
         // Not reachable, or signed out, which [_check] hears of.
-        if (round != _round) return;
+        if (_stale(round)) return;
       }
       _again();
     }
@@ -362,7 +380,7 @@ class TeamSession extends ChangeNotifier {
     if (text == 'pong') return;
     // One after another: the first takes a moment to read.
     _last = _last.then((_) async {
-      if (round != _round) return;
+      if (_stale(round)) return;
       try {
         await _take(round, jsonDecode(text) as Map<String, dynamic>);
       } on Object catch (e) {
@@ -377,7 +395,7 @@ class TeamSession extends ChangeNotifier {
         final read = TeamRoutine(m['plan'] as Map<String, dynamic>);
         final plan = (await store.readPlan(json: jsonEncode(read.file))).routines.single;
         await _lookUp(read.ids.where((id) => !read.own.containsKey(id)));
-        if (round != _round) return;
+        if (_stale(round)) return;
         routine = read;
         _places = [for (final e in plan.exercises) e.exerciseId];
         _files = {for (var i = 0; i < _places.length; i++) _places[i]: read.ids[i]};
@@ -392,7 +410,7 @@ class TeamSession extends ChangeNotifier {
           _members[member.id] = member;
           await _learn(member.state);
         }
-        if (round != _round) return;
+        if (_stale(round)) return;
         final mine = _members[_you];
         _n = max(_n, mine?.n ?? 0);
         _sent = mine == null || mine.n == 0 ? null : jsonEncode(mine.state.toJson());
@@ -402,7 +420,7 @@ class TeamSession extends ChangeNotifier {
       case 'member':
         final member = TeamMember.fromJson(m['member'] as Map<String, dynamic>);
         await _learn(member.state);
-        if (round != _round) return;
+        if (_stale(round)) return;
         _members[member.id] = member;
       case 'gone':
         final id = m['id'] as String;
@@ -485,7 +503,7 @@ class TeamSession extends ChangeNotifier {
   Future<void> _say(int round) async {
     final rows = await _rows();
     final workout = _live.workout;
-    if (round != _round || !_welcomed || workout == null || workout.id != _workout) return;
+    if (_stale(round) || !_welcomed || workout == null || workout.id != _workout) return;
     final state = stateOf(
       workout,
       rows,
@@ -506,35 +524,43 @@ class TeamSession extends ChangeNotifier {
     _line!.send(jsonEncode({'type': 'cheer', 'n': _live.now(), 'to': ?to, 'cheer': cheer.name}));
   }
 
-  // What follows asks the service, and throws a Problem when it cannot.
+  // What follows asks the service, and throws a Problem when it cannot. Each piece of work is for the
+  // sign-in it began under, and ends with it.
+
+  SignIn get _me => online.current ?? (throw Problem('signed_out'));
+
+  /// Throws when [by] is no longer signed in.
+  void _still(SignIn by) {
+    if (!identical(by, online.current)) throw Problem('signed_out');
+  }
 
   static String _writeId() {
     final random = Random.secure();
     return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
   }
 
-  Future<Map<String, dynamic>> _ask(String method, String path, {Object? body}) {
+  Future<Map<String, dynamic>> _ask(SignIn by, String method, String path, {Object? body}) {
     final writeId = method == 'GET' || path == '/v1/teams/look' ? null : _writeId();
-    return online.ask((api) => api.request(method, path, body: body, writeId: writeId));
+    return online.act(by, method, path, body: body, writeId: writeId);
   }
 
-  Future<TeamInfo?> _current() async {
-    final json = (await _ask('GET', '/v1/me/team'))['team'];
+  Future<TeamInfo?> _current(SignIn by) async {
+    final json = (await _ask(by, 'GET', '/v1/me/team'))['team'];
     return json == null ? null : TeamInfo.fromJson(json as Map<String, dynamic>);
   }
 
   /// Asks again for the code and the link, which are not kept.
   Future<void> refresh() async {
-    final current = await _current();
+    final current = await _current(_me);
     if (current != null && current.id == _team) {
       info = current;
       notifyListeners();
     }
   }
 
-  Future<void> _quietlyLeave(String id) async {
+  Future<void> _quietlyLeave(SignIn by, String id) async {
     try {
-      await _ask('DELETE', '/v1/teams/$id/members/${online.accountId}');
+      await _ask(by, 'DELETE', '/v1/teams/$id/members/${by.accountId}');
     } on Problem {
       // It runs out by itself.
     }
@@ -542,22 +568,23 @@ class TeamSession extends ChangeNotifier {
 
   /// Leaves a session this phone finished a workout in. One that still runs elsewhere is not touched.
   Future<void> _leaveFinished() async {
-    final id = _team;
-    if (id == null || attached || _account != online.accountId) return;
-    await _quietlyLeave(id);
-    if (_team == id) {
+    final id = _team, by = online.current;
+    if (id == null || attached || by == null || _account != by.accountId) return;
+    await _quietlyLeave(by, id);
+    if (_team == id && identical(by, online.current)) {
       _team = null;
       await _keep();
     }
   }
 
-  void _attach(TeamInfo joined) {
+  void _attach(SignIn by, TeamInfo joined) {
+    _still(by);
     _clear();
     notice = null;
     company = null;
     info = joined;
     _team = joined.id;
-    _account = online.accountId;
+    _account = by.accountId;
     _workout = _live.workout!.id;
     _host = joined.host;
     _endsAt = joined.endsAt;
@@ -569,18 +596,20 @@ class TeamSession extends ChangeNotifier {
 
   /// Starts a team workout from the running workout.
   Future<void> start() async {
+    final by = _me;
     await _leaveFinished();
     final plan = await teamPlan(_live.workout!, await _rows());
-    final json = await _ask('POST', '/v1/teams', body: plan);
-    _attach(TeamInfo.fromJson(json));
+    final json = await _ask(by, 'POST', '/v1/teams', body: plan);
+    _attach(by, TeamInfo.fromJson(json));
   }
 
   /// What one would join: by a [code], or by the [invited] session.
   Future<Preview> look({String? code, String? invited}) async {
+    final by = _me;
     await _leaveFinished();
-    final json = await _ask('POST', '/v1/teams/look', body: {'code': ?code, 'team': ?invited});
+    final json = await _ask(by, 'POST', '/v1/teams/look', body: {'code': ?code, 'team': ?invited});
     try {
-      return (host: json['host'] as String, routine: TeamRoutine(json['plan'] as Map<String, dynamic>));
+      return (by: by, host: json['host'] as String, routine: TeamRoutine(json['plan'] as Map<String, dynamic>));
     } on Object {
       throw Problem('bad_answer');
     }
@@ -589,28 +618,32 @@ class TeamSession extends ChangeNotifier {
   /// Joins. A workout already running comes along as it is; without one, the routine is kept among
   /// the person's own and started.
   Future<void> join(Preview preview, {String? code, String? invited}) async {
+    final by = preview.by;
+    _still(by);
     // Read first: a plan this version cannot read must not leave the account in a session.
     final routine = _live.workout == null
         ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
         : null;
-    final joined = TeamInfo.fromJson(await _ask('POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
+    final joined = TeamInfo.fromJson(await _ask(by, 'POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}));
     if (routine != null && _live.workout == null) {
       final id = await store.keepRoutine(routine: routine);
       dataChanged.value++;
+      _still(by);
       await _live.start(id);
     }
     if (_live.workout == null) {
-      await _quietlyLeave(joined.id);
+      await _quietlyLeave(by, joined.id);
       throw Problem('bad_answer');
     }
-    _attach(joined);
+    _attach(by, joined);
   }
 
   /// Leaves whatever session the account is in, here or on another phone.
   Future<void> leaveCurrent() async {
-    final current = await _current();
+    final by = _me;
+    final current = await _current(by);
     if (current == null) return;
-    await _ask('DELETE', '/v1/teams/${current.id}/members/${online.accountId}');
+    await _ask(by, 'DELETE', '/v1/teams/${current.id}/members/${by.accountId}');
     if (_team == current.id) _overWith(youLeft);
   }
 
@@ -627,28 +660,32 @@ class TeamSession extends ChangeNotifier {
   }
 
   Future<void> end() async {
-    await _ask('DELETE', '/v1/teams/$_team');
-    _overWith(youEnded);
+    final id = _team;
+    await _ask(_me, 'DELETE', '/v1/teams/$id');
+    if (_team == id) _overWith(youEnded);
   }
 
   Future<void> remove(String member) async {
-    await _ask('DELETE', '/v1/teams/$_team/members/$member');
+    final id = _team;
+    await _ask(_me, 'DELETE', '/v1/teams/$id/members/$member');
+    if (_team != id) return;
     _members.remove(member);
     notifyListeners();
   }
 
   Future<List<Person>> friends() async => [
-    for (final p in (await _ask('GET', '/v1/me/friends'))['items'] as List) Person.fromJson(p as Map<String, dynamic>),
+    for (final p in (await _ask(_me, 'GET', '/v1/me/friends'))['items'] as List)
+      Person.fromJson(p as Map<String, dynamic>),
   ];
 
-  Future<void> invite(String account) => _ask('PUT', '/v1/teams/$_team/invites/$account');
+  Future<void> invite(String account) async => _ask(_me, 'PUT', '/v1/teams/$_team/invites/$account');
 
   Future<List<TeamInvite>> invites() async => [
-    for (final i in (await _ask('GET', '/v1/me/invites'))['items'] as List)
+    for (final i in (await _ask(_me, 'GET', '/v1/me/invites'))['items'] as List)
       TeamInvite.fromJson(i as Map<String, dynamic>),
   ];
 
-  Future<void> decline(String invited) => _ask('DELETE', '/v1/me/invites/$invited');
+  Future<void> decline(String invited) async => _ask(_me, 'DELETE', '/v1/me/invites/$invited');
 
   void read() {
     notice = null;

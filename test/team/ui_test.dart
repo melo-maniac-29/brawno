@@ -162,6 +162,26 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('a question asked of one account is not answered for the next', (tester) async {
+    final rig = Rig()..hosting = false;
+    rig.service.answers.addAll({
+      'POST /v1/teams/join': FakeService.error(409, 'too_many'),
+      'DELETE /v1/sessions/current': null,
+      'POST /v1/sessions': {'token': 'token-b', 'expires_at': 0, 'account_id': meera},
+    });
+    await rig.open(tester);
+    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.tapOn(find.text('Join').last);
+    await tester.runAsync(() async {
+      await online!.signOut();
+      await online!.signIn('google-b');
+    });
+    final asked = rig.service.requests.length;
+    await tester.tapOn(find.text('Leave it'));
+    expect(rig.service.requests.skip(asked).where((r) => r.contains('/team')), isEmpty);
+    await rig.close(tester);
+  });
+
   testWidgets('a person shows their sets and can be cheered; the sheet hides weights and leaves', (tester) async {
     final rig = Rig();
     await rig.open(tester);

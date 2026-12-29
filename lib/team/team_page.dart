@@ -81,6 +81,7 @@ Future<bool> readyForTeam(BuildContext context) async {
 
 /// Runs [job], which is refused while the account is in another team workout: then asks to leave it.
 Future<void> leavingTheOther(BuildContext context, Future<void> Function() job) async {
+  final by = online!.current;
   try {
     await job();
   } on Problem catch (p) {
@@ -91,7 +92,8 @@ Future<void> leavingTheOther(BuildContext context, Future<void> Function() job) 
       body: 'You can be in one at a time.',
       action: 'Leave it',
     );
-    if (!sure) return;
+    // The question was asked of whoever was signed in then.
+    if (!sure || !identical(by, online!.current)) return;
     await team!.leaveCurrent();
     await job();
   }
@@ -130,6 +132,7 @@ class _TeamPageState extends State<TeamPage> {
 
   Future<void> _loadInvites() async {
     var found = const <TeamInvite>[];
+    final by = online!.current;
     if (online!.signedIn && online!.adult) {
       try {
         found = await team!.invites();
@@ -137,7 +140,8 @@ class _TeamPageState extends State<TeamPage> {
         // The rest of the page works without them, and says why when used.
       }
     }
-    if (mounted) setState(() => _invites = found);
+    // Another sign-in has asked for its own meanwhile.
+    if (mounted && identical(by, online!.current)) setState(() => _invites = found);
   }
 
   /// One thing at a time, saying why when it does not work.

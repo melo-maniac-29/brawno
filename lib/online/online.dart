@@ -34,8 +34,8 @@ const _faultTries = 20;
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
 /// and another begin, during any wait.
-class _Session {
-  _Session(this.token, this.accountId, {required this.adult});
+class SignIn {
+  SignIn._(this.token, this.accountId, {required this.adult});
   final String token, accountId;
   final bool adult;
 }
@@ -58,12 +58,15 @@ class Online extends ChangeNotifier {
   final Google google;
   final Vault vault;
 
-  _Session? _session;
+  SignIn? _session;
 
   /// Goes up when lists of plans should be asked for again: signing in or out, blocking, publishing.
   var lists = 0;
 
   String? get accountId => _session?.accountId;
+
+  /// The sign-in there is now, to hold what is begun against; null when signed out.
+  SignIn? get current => _session;
   bool get signedIn => _session != null;
 
   /// False for someone signed in and under 18.
@@ -83,7 +86,7 @@ class Online extends ChangeNotifier {
         final json = jsonDecode(kept) as Map<String, dynamic>;
         // Empty after a session ended: what it left waits for signing in again.
         if (json.isEmpty) return;
-        _session = _Session(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+        _session = SignIn._(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
         return;
       }
     } on Object {
@@ -123,6 +126,20 @@ class Online extends ChangeNotifier {
     }
   }
 
+  /// One request for the sign-in [by] and no other: it is never sent again as someone else, and an
+  /// answer that comes after [by] has ended is `signed_out`.
+  Future<Map<String, dynamic>> act(SignIn by, String method, String path, {Object? body, String? writeId}) async {
+    if (!identical(by, _session)) throw Problem('signed_out');
+    try {
+      final answer = await api.as(by.token).request(method, path, body: body, writeId: writeId);
+      if (!identical(by, _session)) throw Problem('signed_out');
+      return answer;
+    } on Problem catch (p) {
+      if (p.code == 'signed_out' && identical(by, _session)) await _end();
+      rethrow;
+    }
+  }
+
   /// A Google token for signing in, or null if the person closed the picker.
   Future<String?> askGoogle() async => google.idToken(await api.nonce());
 
@@ -132,7 +149,7 @@ class Online extends ChangeNotifier {
     final given = await api.as(null).signIn(idToken, born: born);
     final adult = (await api.as(given.token).me()).adult;
     await vault.write(jsonEncode({'token': given.token, 'account': given.accountId, 'adult': adult}));
-    _session = _Session(given.token, given.accountId, adult: adult);
+    _session = SignIn._(given.token, given.accountId, adult: adult);
     lists++;
     notifyListeners();
     // What an ended session left behind.
@@ -165,7 +182,7 @@ class Online extends ChangeNotifier {
     await _leave(leaving);
   }
 
-  Future<void> _leave(_Session? leaving) async {
+  Future<void> _leave(SignIn? leaving) async {
     // Someone else has signed in meanwhile: theirs is not to be touched.
     if (_session != null && !identical(leaving, _session)) return;
     _retry?.cancel();
