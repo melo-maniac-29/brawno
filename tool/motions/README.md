@@ -18,3 +18,6 @@ The work folder has to be new. Pictures are made from it: `node tool/thumbs/rend
 then `loops.mjs` in the same way. Look over every movement after a change, from several sides, with both figures.
 
 The source highlights muscles for both sides at once, so a stretch of one side cannot light up that side only.
+
+After a change to these files, also run the player's own classes on them, which `./check` does not do:
+build the app once, then `cd android && ./gradlew :app:testDebugUnitTest`.
