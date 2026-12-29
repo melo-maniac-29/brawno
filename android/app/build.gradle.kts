@@ -44,6 +44,9 @@ flutter {
     source = "../.."
 }
 
+// Google sign-in, only in a build that is given the online part.
+apply(from = "online.gradle")
+
 dependencies {
     implementation(files("libs/exercise-player.aar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")

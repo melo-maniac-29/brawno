@@ -35,6 +35,14 @@ class _PlansTabState extends State<PlansTab> {
   final _typed = TextEditingController();
 
   late final _everyone = online == null ? null : WithPublished(online!, plans);
+  late final _published = online == null ? null : WithPublished(online!, const _NoPlans());
+
+  /// Only the published ones: after all the shipped plans they are a long way down.
+  var _people = false;
+
+  Plans? get _source => _people ? _published : _everyone;
+
+  Widget _peopleChip() => SlantButton('From people', () => setState(() => _people = !_people), chosen: _people);
 
   @override
   void dispose() {
@@ -141,13 +149,14 @@ class _PlansTabState extends State<PlansTab> {
 
   Widget _part(PlansPart part) => switch (part) {
     PlansPart.week => PagedPlans(
-      key: ValueKey(online?.lists),
-      source: _everyone,
+      key: ValueKey((online?.lists, _people)),
+      source: _source,
       filter: planFilter(place: _place, days: _days, search: _search),
       empty: 'No plan like that yet. Try other days, or make your own.',
       leading: [
         if (online != null) _searchField(),
         _chips([
+          if (online != null) _peopleChip(),
           _placeChip(),
           _chip<int>('Days a week', 'Any days', _days, {
             for (var d = 2; d <= 6; d++) d: '$d days',
@@ -157,13 +166,14 @@ class _PlansTabState extends State<PlansTab> {
       row: (plan) => PlanRow(plan, showPlace: _place == null),
     ),
     PlansPart.day => PagedPlans(
-      key: ValueKey(online?.lists),
-      source: _everyone,
+      key: ValueKey((online?.lists, _people)),
+      source: _source,
       filter: planFilter(oneDay: true, place: _place, muscle: _muscle, minutes: _minutes, search: _search),
       empty: 'No workout like that yet. Try more time or another muscle.',
       leading: [
         if (online != null) _searchField(),
         _chips([
+          if (online != null) _peopleChip(),
           _chip<String>('Muscle', 'Any muscle', _muscle, {for (final g in muscleGroups) g: g}, (m) => _muscle = m),
           _chip<int>(
             'Time',
@@ -246,4 +256,12 @@ class _Part extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NoPlans implements Plans {
+  const _NoPlans();
+
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async =>
+      (plans: <PlanCard>[], next: null);
 }
