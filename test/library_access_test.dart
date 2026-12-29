@@ -38,7 +38,13 @@ void main() {
       await show(const WorkoutTab());
       await check(tester, 'workout');
       await show(const LibraryTab());
+      tester.view.physicalSize = const Size(320, 700);
+      await tester.pump();
       await check(tester, 'library');
+      await tester.hit(find.text('Equipment'));
+      await check(tester, 'equipment');
+      await tester.hit(find.text('Cable'));
+      await check(tester, 'filtered');
       await show(const ExercisePage(bench));
       await check(tester, 'exercise');
       await show(const NewExercisePage());
@@ -56,7 +62,15 @@ void main() {
         ),
       );
       await tester.hit(find.text('open'));
+      tester.view.physicalSize = const Size(320, 700);
+      await tester.pump();
       await check(tester, 'picker');
+      await tester.hit(find.byKey(const ValueKey('dead-bug')));
+      await check(tester, 'selected');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.enterText(find.byType(TextField), 'bench');
+      await tester.answer();
+      await check(tester, 'searching after selection');
       semantics.dispose();
     });
   }

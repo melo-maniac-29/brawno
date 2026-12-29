@@ -38,7 +38,7 @@ void main() {
   test('recent includes finished exercises once', () async {
     const older = 'barbell-squat', newer = 'dumbbell-bench-press';
     var time = 1000;
-    for (final id in [older, newer, newer, 'barbell-deadlift']) {
+    for (final id in [newer, older, newer, 'barbell-deadlift']) {
       await startWorkout(nowMs: time++);
       final set = (await addExercises(exerciseIds: [id])).exercises.single.sets.first;
       await setValues(setId: set.id, values: const Values(weightGrams: 20000, reps: 5));

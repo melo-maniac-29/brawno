@@ -19,7 +19,7 @@ class LibraryTab extends StatefulWidget {
 class _LibraryTabState extends State<LibraryTab> {
   var _plans = false;
 
-  /// Plans are read only once someone asks to see them.
+  /// Keep the Plans tab alive after the first visit.
   var _seenPlans = false;
 
   void _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -28,12 +28,13 @@ class _LibraryTabState extends State<LibraryTab> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      TopBar(
-        left: Text('Library', style: Theme.of(context).textTheme.headlineSmall),
-        right: _plans
-            ? TextAction('Share yours', () => _open(const SharePage()), end: true)
-            : TextAction('Create', () => _open(const NewExercisePage()), end: true),
-      ),
+      if (_plans || !isBigText(context) || MediaQuery.viewInsetsOf(context).bottom == 0)
+        TopBar(
+          left: Text('Library', style: Theme.of(context).textTheme.headlineSmall),
+          right: _plans
+              ? TextAction('Share yours', () => _open(const SharePage()), end: true)
+              : TextAction('New', () => _open(const NewExercisePage()), end: true),
+        ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Wrap(

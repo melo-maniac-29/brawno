@@ -25,21 +25,21 @@ class _PickerState extends State<_Picker> {
     body: SafeArea(
       child: Column(
         children: [
-          TopBar(
-            left: Text(
-              widget.single ? 'Choose an exercise' : 'Add exercises',
-              style: Theme.of(context).textTheme.headlineSmall,
+          if (!isBigText(context) || MediaQuery.viewInsetsOf(context).bottom == 0)
+            TopBar(
+              left: Text(
+                widget.single ? 'Choose an exercise' : 'Add exercises',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              right: TextAction('Cancel', () => Navigator.pop(context), end: true),
             ),
-            right: TextAction('Cancel', () => Navigator.pop(context), end: true),
-          ),
           Expanded(
-            child: ExerciseBrowser(
-              chosen: _chosen,
-              onTap: (e) {
-                if (widget.single) return Navigator.pop(context, [e.id]);
-                setState(() => _chosen.remove(e.id) ? null : _chosen.add(e.id));
-              },
-            ),
+            child: widget.single
+                ? ExerciseBrowser(onTap: (e) => Navigator.pop(context, [e.id]))
+                : ExerciseBrowser.multi(
+                    chosen: _chosen,
+                    onTap: (e) => setState(() => _chosen.remove(e.id) ? null : _chosen.add(e.id)),
+                  ),
           ),
           if (_chosen.isNotEmpty)
             Padding(
