@@ -6,6 +6,8 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -81,6 +83,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('45').hitTestable(), findsOneWidget);
     expect(find.text('Last time').evaluate().length, lessThan(13));
+  });
+
+  testWidgets('resume shows the whole current exercise, and ticking inside it does not move the page', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(
+        await saveRoutine([
+          item(bench, List.filled(5, planned(grams: 22500, reps: 10))),
+          item(pulldown, List.filled(5, planned(grams: 45000, reps: 12))),
+        ]),
+      );
+      await live.select(live.workout!.exercises.last.sets.first.id);
+      live = newModel();
+      await live.load();
+    });
+    await tester.show(const LivePage());
+    await tester.pumpAndSettle();
+    final list = tester.getRect(find.byType(ListView));
+    final exercise = tester.getRect(find.byType(LiveExercise).last);
+    expect(exercise.height, lessThanOrEqualTo(list.height));
+    expect(exercise.top, greaterThanOrEqualTo(list.top));
+    expect(exercise.bottom, lessThanOrEqualTo(list.bottom));
+
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final before = position.pixels;
+    await tester.ready();
+    await tester.hit(find.byWidgetPredicate((w) => w is SetTick && w.current));
+    expect(live.done, 1);
+    expect(position.pixels, before);
   });
 
   testWidgets('editing a completed set leaves the next set and rest running', (tester) async {

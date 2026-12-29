@@ -14,6 +14,7 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/rest_dock.dart';
 import 'package:fit_app/workout/set_dock.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LivePage extends StatefulWidget {
@@ -72,14 +73,16 @@ class _LivePageState extends State<LivePage> {
     });
   }
 
-  /// Brings the exercise into view when the workout moves on to another one.
+  /// Brings the current exercise into view when the page opens or resizes and when
+  /// the workout moves on to another one. Within one exercise only the current set.
   void _follow(WorkoutExercise? shown) {
     final exerciseId = shown?.id;
     final id = _model.workout!.currentSet;
     final size = MediaQuery.sizeOf(context);
     if (exerciseId == _shownExercise && id == _shownSet && size == _size) return;
-    _size = size;
     final changed = exerciseId != _shownExercise;
+    final whole = changed || size != _size;
+    _size = size;
     _shownExercise = exerciseId;
     _shownSet = id;
     if (exerciseId == null) return;
@@ -104,11 +107,28 @@ class _LivePageState extends State<LivePage> {
         WidgetsBinding.instance.addPostFrameCallback(reveal);
         return;
       }
+      if (whole && _showWhole(target)) return;
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(target, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
 
     WidgetsBinding.instance.addPostFrameCallback(reveal);
+  }
+
+  /// Brings all of the exercise around [row] into view, if the list is tall enough for it.
+  bool _showWhole(BuildContext row) {
+    late Element exercise;
+    row.visitAncestorElements((above) {
+      exercise = above;
+      return above.widget is! LiveExercise;
+    });
+    final box = exercise.findRenderObject()! as RenderBox;
+    final position = _scroll.position;
+    if (box.size.height > position.viewportDimension) return false;
+    final viewport = RenderAbstractViewport.of(box);
+    final top = viewport.getOffsetToReveal(box, 0).offset, bottom = viewport.getOffsetToReveal(box, 1).offset;
+    if (position.pixels > top || position.pixels < bottom) Scrollable.ensureVisible(exercise);
+    return true;
   }
 
   Future<void> _toggle(WorkoutExercise row, int index) async {
