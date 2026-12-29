@@ -227,6 +227,13 @@ pub struct MuscleSets {
     pub sets: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BodyWeight {
+    pub id: i64,
+    pub grams: i64,
+    pub at_ms: i64,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Theme {
     #[default]

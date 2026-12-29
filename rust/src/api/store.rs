@@ -206,6 +206,23 @@ pub fn muscle_sets(from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
     with(|s| s.muscle_sets(from_ms, to_ms))
 }
 
+pub fn add_body_weight(grams: i64, at_ms: i64) -> Result<i64> {
+    with(|s| s.add_body_weight(grams, at_ms))
+}
+
+pub fn change_body_weight(weight: BodyWeight) -> Result<()> {
+    with(|s| s.change_body_weight(weight))
+}
+
+pub fn delete_body_weight(id: i64) -> Result<()> {
+    with(|s| s.delete_body_weight(id))
+}
+
+/// Those measured in `[from_ms, to_ms)`, oldest first.
+pub fn body_weights(from_ms: i64, to_ms: i64) -> Result<Vec<BodyWeight>> {
+    with(|s| s.body_weights(from_ms, to_ms))
+}
+
 pub fn settings() -> Result<Settings> {
     with(|s| s.settings())
 }

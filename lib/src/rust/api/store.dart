@@ -215,6 +215,23 @@ Future<List<MuscleSets>> muscleSets({
   required PlatformInt64 toMs,
 }) => RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
 
+Future<PlatformInt64> addBodyWeight({
+  required PlatformInt64 grams,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiStoreAddBodyWeight(grams: grams, atMs: atMs);
+
+Future<void> changeBodyWeight({required BodyWeight weight}) =>
+    RustLib.instance.api.crateApiStoreChangeBodyWeight(weight: weight);
+
+Future<void> deleteBodyWeight({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreDeleteBodyWeight(id: id);
+
+/// Those measured in `[from_ms, to_ms)`, oldest first.
+Future<List<BodyWeight>> bodyWeights({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiStoreBodyWeights(fromMs: fromMs, toMs: toMs);
+
 Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
 Future<void> saveSettings({required Settings settings}) =>
