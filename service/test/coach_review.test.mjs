@@ -65,14 +65,19 @@ test('1: ending, sharing less, taking back leave to keep and blocking are never 
   assert.equal((await clients(four.trainer)).active, 0)
 })
 
-test('2: a store that cannot be emptied does not stop the others, and they go within minutes', async () => {
-  const [stuck, other] = [await object(), await object()]
-  assert.equal(await stuck.send('sync', 7001), 200)
-  assert.equal(await other.send('sync', 50), 200)
-  await db.prepare('INSERT INTO coach_wipe (client_id, n) VALUES (?, 7001), (?, 50)').bind(stuck.name, other.name).run()
-  for (let i = 0; i < 3; i++) await cron('*/5 * * * *')
-  assert.deepEqual((await other.held()).weights, [])
-  assert.deepEqual((await db.prepare('SELECT n FROM coach_wipe').all()).results, [{ n: 7001 }], 'tried again later')
+test('2: stores that cannot be emptied do not stop the others, and they go within minutes', async () => {
+  const stuck = [], others = []
+  for (let i = 0; i < 5; i++) {
+    stuck.push(await object())
+    others.push(await object())
+  }
+  const note = db.prepare('INSERT INTO coach_wipe (client_id, n) VALUES (?, ?)')
+  for (const one of stuck) assert.equal(await one.send('sync', 7001), 200)
+  for (const one of others) assert.equal(await one.send('sync', 50), 200)
+  await db.batch([...stuck.map((o) => note.bind(o.name, 7001)), ...others.map((o) => note.bind(o.name, 50))])
+  await cron('*/5 * * * *')
+  for (const one of others) assert.deepEqual((await one.held()).weights, [])
+  assert.deepEqual((await db.prepare('SELECT DISTINCT n FROM coach_wipe').all()).results, [{ n: 7001 }], 'tried again later')
   await db.prepare('DELETE FROM coach_wipe').run()
 })
 
@@ -292,6 +297,8 @@ test('18: the trainer’s plan writes and previews count as writes', async () =>
   const first = await counted()
   for (let i = 0; i < 3; i++) assert.equal((await call('POST', '/v1/coach/preview', { token: asker.token, body: { code: 'AAAAAAAAAA' } })).code, 'not_found')
   assert.equal(await counted(), first + 3)
+  await used(asker)
+  assert.equal((await call('POST', '/v1/coach/preview', { token: asker.token, body: { code: 'AAAAAAAAAA' } })).code, 'daily_limit', 'no more tries')
 })
 
 test('18: an invitation to a follower needs both follows to be ones the other sees', async () => {
@@ -346,4 +353,21 @@ test('18: only a trainer’s change can be asked back', async () => {
   const start = await synced(client, { changes: [change('week', week())] })
   const answer = await synced(client, { asks: [{ key: 'week', ask: true, version: start.seq }] })
   assert.deepEqual([slot(answer, 'week').asked, answer.seq], [false, start.seq])
+})
+
+test('what was there is what the client’s phone last had, not what it had before coaching', async () => {
+  const { trainer, client } = await pair()
+  await synced(client, { changes: [change('week', week('Mine'))] })
+  let answer = await plan(trainer, client, [change('week', week('Given'))])
+  answer = await synced(client, {})
+  // The phone says it has it.
+  await synced(client, { since: answer.seq })
+  answer = await plan(trainer, client, [change('week', week('Next'))])
+  assert.equal(slot(answer, 'week').was.title, 'Given')
+  // Two changes before the phone hears of either: still what it has.
+  answer = await plan(trainer, client, [change('week', week('Later'))])
+  assert.equal(slot(answer, 'week').was.title, 'Given')
+  await ok('GET', `/v1/coach/training?since=${answer.seq}`, { token: client.token })
+  answer = await plan(trainer, client, [change('week', week('Last'))])
+  assert.equal(slot(answer, 'week').was.title, 'Later')
 })

@@ -17,9 +17,25 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Null without the online part: then nothing of coaching is shown, kept or asked.
 Coaching? coaching;
+
+/// Sets [coaching] up, when the app has its online part. Without it nothing is made or opened.
+Future<void> startCoaching() async {
+  final part = online;
+  if (part == null) return;
+  final made = Coaching(part);
+  try {
+    await made.start((await getApplicationSupportDirectory()).path);
+  } on Object catch (e) {
+    // The app works without it.
+    debugPrint('coaching: $e');
+    return;
+  }
+  coaching = made;
+}
 
 /// One who is, or asks to be, your trainer.
 typedef Invitation = ({String code, String trainerId, String name});
@@ -44,6 +60,7 @@ class Coaching extends ChangeNotifier {
   /// Opens the file of clients under [folder] and starts following the session.
   Future<void> start(String folder) async {
     await Directory('$folder/coach').create(recursive: true);
+    _inviting = File('$folder/coach/inviting');
     await store.openBook(path: '$folder/coach/clients.db');
     online.onLeave.add(_leave);
     online.addListener(_session);
@@ -53,6 +70,11 @@ class Coaching extends ChangeNotifier {
   }
 
   String? _account;
+
+  /// Holds the account that has invited someone, so that "Clients" stays after a restart and the
+  /// list is asked for until someone accepts.
+  late File _inviting;
+  var _invites = false;
 
   CoachMine? mine;
   var changes = const <CoachChange>[];
@@ -65,7 +87,7 @@ class Coaching extends ChangeNotifier {
 
   /// Shown under You.
   bool get hasTrainer => mine != null || invitations.isNotEmpty || ending;
-  bool get isTrainer => clients.isNotEmpty || invited.isNotEmpty;
+  bool get isTrainer => clients.isNotEmpty || invited.isNotEmpty || _invites;
 
   /// Whether anything that was changed is not sent yet.
   bool get waiting => clients.any((c) => c.waiting > 0) || ending;
@@ -87,7 +109,9 @@ class Coaching extends ChangeNotifier {
     final changed = account == null ? <CoachChange>[] : await store.coachChanges(account: account, today: day);
     final held = account == null ? <CoachClient>[] : await store.bookClients(account: account);
     final queued = account == null ? false : await _queued('/v1/coach/end');
+    final invites = account != null && _inviting.existsSync() && _inviting.readAsStringSync() == account;
     if (account != online.accountId) return;
+    _invites = invites;
     mine = found;
     changes = changed;
     clients = held;
@@ -111,6 +135,7 @@ class Coaching extends ChangeNotifier {
   Future<void> _leave() async {
     await store.coachReset();
     await store.bookWipe();
+    if (_inviting.existsSync()) _inviting.deleteSync();
     await load();
   }
 
@@ -233,7 +258,7 @@ class Coaching extends ChangeNotifier {
   Future<void> _trainer(_Hold hold, bool pull) async {
     final held = await store.bookClients(account: hold.account);
     if (!hold.still()) return;
-    if (pull && held.isNotEmpty) await _list(hold);
+    if (pull && (held.isNotEmpty || _invites)) await _list(hold);
     if (!hold.still()) return;
     for (final client in await store.bookClients(account: hold.account)) {
       if (client.waiting > 0 && hold.still()) await _send(hold, client.relation, client.account);
@@ -416,6 +441,8 @@ class Coaching extends ChangeNotifier {
     );
     if (hold.still()) {
       invited = [made, ...invited.where((i) => i.code != made.code)];
+      _inviting.writeAsStringSync(hold.account);
+      _invites = true;
       notifyListeners();
     }
     return made;

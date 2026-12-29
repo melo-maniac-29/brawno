@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -105,6 +106,7 @@ class _WeekPageState extends State<WeekPage> {
             ],
           ),
         ),
+        if (week.active && _draft == null) const ChangeNotes(),
         for (var day = 0; day < 7; day++) _day(context, data, day),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),

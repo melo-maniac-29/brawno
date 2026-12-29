@@ -747,8 +747,12 @@ impl Store {
         keep: Option<Option<&str>>,
     ) -> Result<()> {
         let Some(value) = value else {
-            self.db
-                .execute("UPDATE weeks SET active_since = NULL", [])?;
+            // No plan file holds a week without a workout: the person's week stays, all rest.
+            let active = weeks::all(&self.db)?.into_iter().find(|w| w.active);
+            if let Some(week) = active.filter(|_| keep.is_some()) {
+                let days = vec![None; 7];
+                self.save_week(Week { days, ..week }, today.to_string())?;
+            }
             return Ok(());
         };
         let (plan, ids) = self.coach_routines(value, keep)?;

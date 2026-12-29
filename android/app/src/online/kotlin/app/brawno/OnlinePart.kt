@@ -79,12 +79,16 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    /** Keeps the plan a `brawno://plan/{id}` link names. Dart checks what it is. */
+    /** Keeps what a `brawno://plan/{id}` or `brawno://coach/{code}` link names. Dart checks it. */
     fun receive(intent: Intent) {
         val data = intent.data ?: return
-        if (intent.action != Intent.ACTION_VIEW || data.scheme != "brawno" || data.host != "plan") return
+        if (intent.action != Intent.ACTION_VIEW || data.scheme != "brawno") return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        link = data.lastPathSegment
+        link = when (data.host) {
+            "plan" -> data.lastPathSegment
+            "coach" -> "coach/${data.lastPathSegment}"
+            else -> return
+        }
         channel.invokeMethod("link", null)
     }
 

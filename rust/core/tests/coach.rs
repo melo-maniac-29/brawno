@@ -700,3 +700,17 @@ fn a_trainers_own_exercise_goes_into_a_clients_routine() {
     let body = book.compose("t", "1").unwrap().unwrap();
     assert!(body.contains("Sled push"));
 }
+
+#[test]
+fn a_week_made_all_rest_stays_the_week() {
+    let (mut s, _) = client();
+    send(&mut s);
+    let name = active(&s).name;
+    let gone = slot("week", 2, Value::Null, compose_week(&s));
+    assert!(s
+        .coach_apply("a", None, &training("1", 2, vec![gone], vec![]), TODAY)
+        .unwrap());
+    assert_eq!(active(&s).name, name);
+    assert!(active(&s).days.iter().all(Option::is_none));
+    assert!(compose(&mut s).is_none(), "and nothing goes back");
+}

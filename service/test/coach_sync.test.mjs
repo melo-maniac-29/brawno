@@ -323,6 +323,8 @@ test('a finished workout writes one row in D1 for the limit, one for the summary
     await response.arrayBuffer()
     return { rows, summary }
   }
+  // Once after each change of the plan, that the phone has it is noted.
+  await send([])
   const first = await send([one])
   assert.equal(first.rows.written, 2)
   assert.equal((await send([one])).rows.written, 0, 'sent again')

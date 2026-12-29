@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/online/links.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
   await live.load();
   online = configuredOnline();
   await online?.load();
+  await startCoaching();
   runApp(const FitApp());
 }
 
@@ -95,9 +97,15 @@ class _ShellState extends State<Shell> {
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
     if (online case final part?) {
-      _lifecycle = AppLifecycleListener(onResume: part.flush);
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          part.flush();
+          coaching?.sync(pull: true);
+        },
+      );
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
+      unawaited(coaching?.sync(pull: true));
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }

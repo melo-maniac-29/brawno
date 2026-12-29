@@ -4,8 +4,6 @@
 ///     BRAWNO_STORY=1 flutter test test/online/story_test.dart
 library;
 
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/online/api.dart';
@@ -19,50 +17,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support.dart';
 import 'fake.dart';
-
-class _Server {
-  _Server._(this._process, this._lines, this.url, this.data);
-  final Process _process;
-  final StreamIterator<String> _lines;
-  final Uri url;
-  final String data;
-
-  static Future<_Server> start() async {
-    final process = await Process.start('node', ['service/test/serve.mjs']);
-    unawaited(stderr.addStream(process.stderr));
-    final lines = StreamIterator(process.stdout.transform(utf8.decoder).transform(const LineSplitter()));
-    while (await lines.moveNext()) {
-      if (!lines.current.startsWith('{')) continue;
-      final ready = jsonDecode(lines.current) as Map<String, dynamic>;
-      return _Server._(process, lines, Uri.parse(ready['url'] as String), ready['data'] as String);
-    }
-    throw StateError('The service did not start');
-  }
-
-  Future<String> token(String sub, String nonce) async {
-    _process.stdin.writeln('token $sub $nonce');
-    await _lines.moveNext();
-    return _lines.current;
-  }
-
-  /// What the maintainer does, with the maintainer's own command.
-  Future<void> approve(String plan, int version) async {
-    final done = await Process.run('node', ['service/review', '--persist-to', data, 'approve', plan, '$version']);
-    expect(done.exitCode, 0, reason: '${done.stdout}${done.stderr}');
-  }
-
-  Future<void> stop() async {
-    await _process.stdin.close();
-    await _process.exitCode.timeout(const Duration(seconds: 20), onTimeout: () => _process.kill() ? -1 : -1);
-  }
-}
+import 'server.dart';
 
 /// A phone: its own sign-in and session, talking over real HTTP.
-Online _phone(_Server server, String sub) => Online(server.url, google: _Google(server, sub), vault: FakeVault());
+Online _phone(Server server, String sub) => Online(server.url, google: _Google(server, sub), vault: FakeVault());
 
 class _Google extends FakeGoogle {
   _Google(this.server, this.sub);
-  final _Server server;
+  final Server server;
   final String sub;
 
   @override
@@ -82,7 +44,7 @@ void main() {
   test(
     'publish, approve, find, follow, use, report, block and delete',
     () async {
-      final server = await _Server.start();
+      final server = await Server.start();
       addTearDown(server.stop);
       final asha = _phone(server, 'asha-${DateTime.now().microsecondsSinceEpoch}');
       final ravi = _phone(server, 'ravi-${DateTime.now().microsecondsSinceEpoch}');

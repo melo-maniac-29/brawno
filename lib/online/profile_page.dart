@@ -1,6 +1,7 @@
 /// Your own profile, under You: what others see, your plans, and your account.
 library;
 
+import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/online.dart';
@@ -190,7 +191,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 8),
                 ],
               ],
-              if (adult) row('Publish a week or workout', _publish),
+              if (adult) ...[row('Publish a week or workout', _publish), const CoachStart()],
               row('Following', () => _open(const PeoplePage(blocked: false))),
               row('Blocked', () => _open(const PeoplePage(blocked: true))),
               row('Sign out or delete account', () => _open(const AccountPage())),

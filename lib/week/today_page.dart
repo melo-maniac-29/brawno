@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show max, min;
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -127,6 +128,7 @@ class _TodayPageState extends State<TodayPage> {
         selected: shown,
         onTap: (day) => _show(data, day),
       ),
+      const ChangeNotes(),
       ..._day(context, data, shown),
       if (noWeek) ..._offerWeek(data.routines),
       if (routines.isNotEmpty) const SectionTitle('My routines'),

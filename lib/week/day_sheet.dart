@@ -148,19 +148,24 @@ Future<Take?> confirmReplace(
   required bool replacing,
   required bool changes,
   required bool canSave,
+  String? title,
+  String? about,
+  String? action,
 }) => openSheet<Take>(context, (context) {
   return SingleChildScrollView(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(
-          replacing ? 'Replace your week?' : 'Use this week?',
-          about: [
-            'It starts today.',
-            if (replacing) 'Your old week is kept, so you can go back.',
-            if (changes) 'Your changes to single days from today on are dropped.',
-            'Your history stays.',
-          ].join(' '),
+          title ?? (replacing ? 'Replace your week?' : 'Use this week?'),
+          about:
+              about ??
+              [
+                'It starts today.',
+                if (replacing) 'Your old week is kept, so you can go back.',
+                if (changes) 'Your changes to single days from today on are dropped.',
+                'Your history stays.',
+              ].join(' '),
         ),
         for (var i = 0; i < 7; i++) CompareRow(weekdayNames[i].substring(0, 3), old[i], next[i]),
         Padding(
@@ -169,7 +174,10 @@ Future<Take?> confirmReplace(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              MainButton(replacing ? 'Replace my week' : 'Start this week', () => Navigator.pop(context, Take.now)),
+              MainButton(
+                action ?? (replacing ? 'Replace my week' : 'Start this week'),
+                () => Navigator.pop(context, Take.now),
+              ),
               if (canSave) SlantButton('Save for later', () => Navigator.pop(context, Take.later)),
               SlantButton('Not now', () => Navigator.pop(context)),
             ],

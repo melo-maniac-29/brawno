@@ -42,9 +42,10 @@ const MOST_BYTES: usize = 40 * 1024 * 1024;
 const FORGET_MS: u64 = 3_600_000;
 
 const TABLES: [&str; 6] = [
-    // forgot: the newest entry of the log that is no longer kept.
+    // forgot: the newest entry of the log that is no longer kept. had: the client's phone says it has
+    // everything up to here.
     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL,
-       ended INTEGER NOT NULL, week_of TEXT, forgot INTEGER NOT NULL DEFAULT 0)",
+       ended INTEGER NOT NULL, week_of TEXT, forgot INTEGER NOT NULL DEFAULT 0, had INTEGER NOT NULL DEFAULT 0)",
     // value: NULL is as the week says, 'null' is rest or no week.
     "CREATE TABLE IF NOT EXISTS slots (key TEXT PRIMARY KEY, n INTEGER NOT NULL, trainer INTEGER NOT NULL,
        at INTEGER NOT NULL, value TEXT, was TEXT, asked INTEGER NOT NULL) WITHOUT ROWID",
@@ -67,6 +68,7 @@ struct Meta {
     ended: i64,
     week_of: Option<String>,
     forgot: i64,
+    had: i64,
 }
 
 #[derive(Clone, Deserialize)]
@@ -299,7 +301,7 @@ impl Db<'_> {
     }
 
     fn meta(&self) -> Answer<Option<Meta>> {
-        let query = "SELECT n, rev, ended, week_of, forgot FROM meta WHERE id = 1";
+        let query = "SELECT n, rev, ended, week_of, forgot, had FROM meta WHERE id = 1";
         Ok(self.all(query, vec![])?.pop())
     }
 
@@ -401,7 +403,7 @@ impl Db<'_> {
             }
             checked.push((change.id, change.key, change.base, change.as_week, value));
         }
-        let forgot = self.meta()?.map_or(0, |m| m.forgot);
+        let (forgot, had) = self.meta()?.map_or((0, 0), |m| (m.forgot, m.had));
         let mut theirs = self.theirs()?;
         for (id, key, base, as_week, mut plan) in checked {
             let known = "SELECT count(*) AS v FROM log WHERE id = ?";
@@ -457,8 +459,8 @@ impl Db<'_> {
                     lost.push(id);
                     continue;
                 }
-                // What the client had, not a step of the trainer's own.
-                was = if slot.trainer != 0 {
+                // What the client's phone has, not a step of the trainer's that never reached it.
+                was = if slot.trainer != 0 && slot.n > had {
                     slot.was.clone()
                 } else {
                     slot.value.clone()
@@ -476,6 +478,12 @@ impl Db<'_> {
             self.keep_slot(&slot)?;
         }
         Ok(lost)
+    }
+
+    fn client_has(&self, since: i64) -> Answer<()> {
+        let since = since.min(self.seq()?);
+        let query = "UPDATE meta SET had = ? WHERE id = 1 AND had < ?";
+        self.run(query, vec![int(since), int(since)])
     }
 
     fn ask(&self, asks: Vec<Ask>) -> Answer<()> {
@@ -783,6 +791,7 @@ impl Db<'_> {
         if sync.workouts.len() > MAX_WORKOUTS || sync.removed.len() > MAX_WORKOUTS {
             return Err(bad("list of workouts"));
         }
+        self.client_has(sync.since)?;
         if !sync.changes.is_empty() {
             self.prune()?;
         }
@@ -892,6 +901,9 @@ impl Coaching {
                 with_summary(Response::from_json(&training)?, &db.summary()?)?
             }
             "/read" => {
+                if !head.trainer {
+                    db.client_has(number("since"))?;
+                }
                 let training = db.training(number("since"), Vec::new(), &head)?;
                 with_summary(Response::from_json(&training)?, &db.summary()?)?
             }
