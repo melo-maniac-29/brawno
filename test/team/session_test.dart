@@ -321,6 +321,36 @@ void main() {
     await _until(() => socket.line.updates.isNotEmpty, 'the state');
   });
 
+  test('someone whose phone sleeps between sets is not away for that', () async {
+    await _start();
+    const minute = 60000;
+    Map<String, Object?> other({required int at, bool here = false, int? rest, bool finished = false}) => {
+      ..._member(_other, 'Asha', n: 1, state: {'rest_until': rest, 'finished': finished}),
+      'here': here,
+      'at': at,
+    };
+    Future<bool> away(Map<String, Object?> member) async {
+      socket.line.hear({'type': 'member', 'member': member});
+      await _quiet();
+      return session.away(session.others.single);
+    }
+
+    // Never seen leaving: the service says when they last said something.
+    expect(await away(other(at: clock - 4 * minute)), false);
+    expect(await away(other(at: clock - 6 * minute)), true);
+    // Not while they rest, nor just after.
+    expect(await away(other(at: clock - 6 * minute, rest: clock + minute)), false);
+    expect(await away(other(at: clock - 6 * minute, rest: clock - minute ~/ 2)), false);
+    expect(await away(other(at: clock - 9 * minute, rest: clock - 2 * minute)), true);
+    // Done is done, and connected is there.
+    expect(await away(other(at: clock - 60 * minute, finished: true)), false);
+    expect(await away(other(at: clock - 60 * minute, here: true)), false);
+    // Seen leaving just now, however long ago they last said something.
+    expect(await away(other(at: clock - 60 * minute)), false);
+    clock += 6 * minute;
+    expect(session.away(session.others.single), true);
+  });
+
   test('a session gone while away is found out from the service', () async {
     await _start();
     service.answers['GET /v1/me/team'] = {'team': null};

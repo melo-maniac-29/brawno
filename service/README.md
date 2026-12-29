@@ -96,6 +96,9 @@ keeps the newest and passes it on. A repeat or an older one does nothing, so aft
 connects again, and sends its state if the `n` in its own entry of `welcome` is behind. Hidden weights are dropped on
 arrival. No free text passes through, except the names on profiles and the routine the host started with.
 
+Each member comes with `here` and with `at`, when their phone last said something. Phones close their socket when out
+of view, so the app says "away" only after 5 minutes without contact, and not before a rest is a minute over.
+
 - The host starts it, gets an 8 character code and a link to it (`/t/<code>`), and may invite. At most 8 people,
   one session at a time for each account, adults with a saved name only. It ends when the host ends it, when the last
   member leaves, or after 6 hours.

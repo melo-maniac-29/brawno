@@ -118,9 +118,9 @@ class TeamStrip extends StatelessWidget {
 
 /// The two letters of someone, filled red once their work is done.
 class Letters extends StatelessWidget {
-  const Letters(this.name, {super.key, this.finished = false, this.here = true});
+  const Letters(this.name, {super.key, this.finished = false, this.away = false});
   final String name;
-  final bool finished, here;
+  final bool finished, away;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +137,7 @@ class Letters extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: finished ? Colors.white : (here ? c.ink : c.dim),
+            color: finished ? Colors.white : (away ? c.dim : c.ink),
           ),
         ),
       ),
@@ -158,7 +158,7 @@ class _Person extends StatelessWidget {
     final progress = progressOf(session, member);
     return Semantics(
       button: true,
-      label: '${member.name}: ${member.n == 0 ? '' : '$exercise, '}$progress${member.here ? '' : ', not connected'}',
+      label: '${member.name}: ${member.n == 0 ? '' : '$exercise, '}$progress${session.away(member) ? ', away' : ''}',
       excludeSemantics: true,
       onTap: () => openPerson(context, member.id),
       child: InkWell(
@@ -170,7 +170,7 @@ class _Person extends StatelessWidget {
             child: Row(
               spacing: 8,
               children: [
-                Letters(member.name, finished: member.state.finished, here: member.here),
+                Letters(member.name, finished: member.state.finished, away: session.away(member)),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 132),
                   child: Column(

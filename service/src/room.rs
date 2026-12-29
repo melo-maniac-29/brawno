@@ -53,6 +53,9 @@ struct Kept {
     updates: u32,
     cheer_n: i64,
     cheers: u32,
+    /// When they last said something: written with the state, at no cost of its own.
+    #[serde(default)]
+    at: i64,
 }
 
 /// What someone who left has used up, should they come back.
@@ -183,6 +186,7 @@ impl Team {
             handle: kept.handle,
             here,
             n: kept.n,
+            at: kept.at,
             state: kept.state,
         }
     }
@@ -241,6 +245,7 @@ impl Team {
                 Kept {
                     updates,
                     cheers,
+                    at: now(),
                     ..Kept::default()
                 }
             }
@@ -467,6 +472,7 @@ impl Team {
                     }
                 }
                 (kept.n, kept.state, kept.updates) = (n, state, kept.updates + 1);
+                kept.at = now;
                 self.keep(&account, &kept).await?;
                 let member = self.member(&account, kept);
                 self.broadcast(&FromService::Member { member }, &account);

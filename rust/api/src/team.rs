@@ -152,6 +152,8 @@ pub struct Member {
     pub here: bool,
     /// 0 until their phone has sent a state.
     pub n: i64,
+    /// When their phone last said something, in milliseconds by the service's clock.
+    pub at: i64,
     pub state: State,
 }
 

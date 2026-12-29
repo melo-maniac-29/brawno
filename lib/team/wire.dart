@@ -126,13 +126,21 @@ class TeamState {
 }
 
 class TeamMember {
-  const TeamMember({required this.id, required this.name, required this.here, required this.n, required this.state});
+  const TeamMember({
+    required this.id,
+    required this.name,
+    required this.here,
+    required this.n,
+    this.at = 0,
+    required this.state,
+  });
   TeamMember.fromJson(Map<String, dynamic> json)
     : this(
         id: json['id'] as String,
         name: json['name'] as String,
         here: json['here'] as bool,
         n: json['n'] as int,
+        at: json['at'] as int? ?? 0,
         state: TeamState.fromJson(json['state'] as Map<String, dynamic>),
       );
   final String id, name;
@@ -142,6 +150,9 @@ class TeamMember {
 
   /// 0 until their phone has said something.
   final int n;
+
+  /// When their phone last said something, by the service's clock.
+  final int at;
   final TeamState state;
 }
 

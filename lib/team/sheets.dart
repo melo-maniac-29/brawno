@@ -68,7 +68,7 @@ class _TeamSheet extends StatelessWidget {
                 child: Row(
                   spacing: 16,
                   children: [
-                    Letters(member.name, finished: member.state.finished, here: member.here),
+                    Letters(member.name, finished: member.state.finished, away: session.away(member)),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +78,7 @@ class _TeamSheet extends StatelessWidget {
                             [
                               if (member.n > 0) nameOfExercise(session, member.state),
                               progressOf(session, member),
-                              if (!member.here) 'not connected',
+                              if (session.away(member)) 'away',
                             ].join(', '),
                             style: small,
                           ),

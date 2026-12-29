@@ -273,3 +273,23 @@ test('the logs name nobody and hold nothing of a workout', async () => {
   const said = logs.join('\n')
   for (const secret of [team.id, team.code, '54321', ...members.flatMap((m) => [m.id, m.token])]) assert.ok(!said.includes(secret), secret)
 })
+
+test('each member comes with the time they were last heard from, which leaving the view does not change', async () => {
+  const { team, host, members } = await group(1)
+  const [h, g] = await phones([host, members[1]], team.id)
+  const before = Date.now()
+  g.update(1, lifted())
+  let member
+  do ({ member } = await h.next('member'))
+  while (member.n !== 1)
+  assert.ok(member.at >= before && member.at <= Date.now(), `${member.at}`)
+  g.close()
+  const gone = (await h.next('member')).member
+  assert.deepEqual([gone.here, gone.at], [false, member.at])
+  // Someone who only joined was heard from then.
+  const quiet = await person()
+  assert.equal((await join(quiet, { code: team.code })).status, 200)
+  do ({ member } = await h.next('member'))
+  while (member.id !== quiet.id)
+  assert.ok(member.at >= before, `${member.at}`)
+})

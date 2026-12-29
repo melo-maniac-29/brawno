@@ -30,6 +30,10 @@ const over = 'The team workout is over. Yours goes on.';
 /// What one is asked into.
 typedef Preview = ({SignIn by, String host, TeamRoutine routine});
 
+/// Phones sleep between sets, so nobody is away for a while without contact, and never while they
+/// rest or just after.
+const _awayAfter = 5 * 60 * 1000, _afterRest = 60 * 1000;
+
 /// 1, 2, 4 … seconds, then every minute.
 Duration _backoff(int tries) => Duration(seconds: min(60, 1 << min(tries, 6)));
 
@@ -88,6 +92,9 @@ class TeamSession extends ChangeNotifier {
   Map<String, String> _files = const {};
   final _shipped = <String, Exercise>{};
   final _members = <String, TeamMember>{};
+
+  /// When each was seen to disconnect, by the service's clock.
+  final _gone = <String, int>{};
   var _offset = 0;
 
   /// The code and the link, for the host.
@@ -129,6 +136,16 @@ class TeamSession extends ChangeNotifier {
     for (final m in _members.values)
       if (m.id != _you) m,
   ];
+
+  /// Whether it is time to say that [member] is not there. Until then their last state is shown as
+  /// it is.
+  bool away(TeamMember member) {
+    final state = member.state;
+    if (member.here || state.finished) return false;
+    final now = _live.now() + _offset;
+    final heard = max(member.at, _gone[member.id] ?? 0);
+    return now >= heard + _awayAfter && now >= (state.restUntil ?? 0) + _afterRest;
+  }
 
   bool get hideWeights => _hideWeights;
   set hideWeights(bool hide) {
@@ -254,6 +271,7 @@ class TeamSession extends ChangeNotifier {
     _ends?.cancel();
     _cheered?.cancel();
     _members.clear();
+    _gone.clear();
     _you = null;
     routine = null;
     info = null;
@@ -421,6 +439,11 @@ class TeamSession extends ChangeNotifier {
         final member = TeamMember.fromJson(m['member'] as Map<String, dynamic>);
         await _learn(member.state);
         if (_stale(round)) return;
+        if (member.here) {
+          _gone.remove(member.id);
+        } else if (_members[member.id]?.here ?? false) {
+          _gone[member.id] = _live.now() + _offset;
+        }
         _members[member.id] = member;
       case 'gone':
         final id = m['id'] as String;
