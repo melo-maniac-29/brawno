@@ -159,12 +159,12 @@ impl State {
     /// Returns the real id of every set that had a stand-in one.
     fn insert_rows(&mut self, db: &Connection) -> Result<HashMap<i64, i64>> {
         let mut real_ids = HashMap::new();
-        let mut row_insert = db.prepare(
+        let mut row_insert = db.prepare_cached(
             "INSERT INTO workout_exercises (id, workout_id, position, slot, exercise_id,
                  planned_exercise_id, plan_index, notes, alternatives)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         )?;
-        let mut set_insert = db.prepare(
+        let mut set_insert = db.prepare_cached(
             "INSERT INTO workout_sets (id, workout_exercise_id, position, set_type, weight_grams,
                  reps, duration_s, distance_m, rest_s, done_at_ms, plan_set)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
@@ -259,7 +259,7 @@ impl State {
 }
 
 fn load_rows(db: &Connection, workout_id: i64) -> Result<Vec<ExerciseRow>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT id, slot, exercise_id, planned_exercise_id, plan_index, notes, alternatives
          FROM workout_exercises WHERE workout_id = ?1 ORDER BY position",
     )?;

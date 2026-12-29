@@ -12,7 +12,7 @@ pub(crate) fn get(db: &Connection) -> Result<Settings> {
     data.map_or_else(|| Ok(Settings::default()), |d| from_json(&d))
 }
 
-fn put(db: &Connection, settings: &Settings) -> Result<()> {
+pub(crate) fn put(db: &Connection, settings: &Settings) -> Result<()> {
     db.execute(
         "INSERT INTO settings (id, data) VALUES (1, ?1)
          ON CONFLICT (id) DO UPDATE SET data = ?1",

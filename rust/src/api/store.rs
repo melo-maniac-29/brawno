@@ -223,6 +223,26 @@ pub fn body_weights(from_ms: i64, to_ms: i64) -> Result<Vec<BodyWeight>> {
     with(|s| s.body_weights(from_ms, to_ms))
 }
 
+/// Everything the person has, as the text of a backup file (docs/backup-format.md).
+pub fn write_backup(now_ms: i64) -> Result<String> {
+    with(|s| s.write_backup(now_ms))
+}
+
+/// Checks a backup file and says what it holds. Nothing changes.
+pub fn look_at_backup(json: String) -> Result<BackupSummary> {
+    with(|s| s.look_at_backup(&json))
+}
+
+/// Replaces everything with what the backup holds, or changes nothing.
+pub fn restore_backup(json: String) -> Result<()> {
+    with(|s| s.restore_backup(&json))
+}
+
+/// One row for each done set, for spreadsheets.
+pub fn write_csv() -> Result<String> {
+    with(|s| s.write_csv())
+}
+
 pub fn settings() -> Result<Settings> {
     with(|s| s.settings())
 }

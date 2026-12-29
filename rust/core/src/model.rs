@@ -234,6 +234,19 @@ pub struct BodyWeight {
     pub at_ms: i64,
 }
 
+/// What a backup file holds, to say before it replaces anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupSummary {
+    pub made_ms: i64,
+    /// Exercises the person made and can see.
+    pub exercises: i64,
+    pub routines: i64,
+    pub workouts: i64,
+    pub body_weights: i64,
+    pub first_workout_ms: Option<i64>,
+    pub last_workout_ms: Option<i64>,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Theme {
     #[default]

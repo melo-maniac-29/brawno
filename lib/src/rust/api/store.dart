@@ -232,6 +232,21 @@ Future<List<BodyWeight>> bodyWeights({
   required PlatformInt64 toMs,
 }) => RustLib.instance.api.crateApiStoreBodyWeights(fromMs: fromMs, toMs: toMs);
 
+/// Everything the person has, as the text of a backup file (docs/backup-format.md).
+Future<String> writeBackup({required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreWriteBackup(nowMs: nowMs);
+
+/// Checks a backup file and says what it holds. Nothing changes.
+Future<BackupSummary> lookAtBackup({required String json}) =>
+    RustLib.instance.api.crateApiStoreLookAtBackup(json: json);
+
+/// Replaces everything with what the backup holds, or changes nothing.
+Future<void> restoreBackup({required String json}) =>
+    RustLib.instance.api.crateApiStoreRestoreBackup(json: json);
+
+/// One row for each done set, for spreadsheets.
+Future<String> writeCsv() => RustLib.instance.api.crateApiStoreWriteCsv();
+
 Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
 Future<void> saveSettings({required Settings settings}) =>

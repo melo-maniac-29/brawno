@@ -30,6 +30,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  BackupSummary dco_decode_backup_summary(dynamic raw);
+
+  @protected
   BodyWeight dco_decode_body_weight(dynamic raw);
 
   @protected
@@ -246,6 +249,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  BackupSummary sse_decode_backup_summary(SseDeserializer deserializer);
 
   @protected
   BodyWeight sse_decode_body_weight(SseDeserializer deserializer);
@@ -483,6 +489,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_backup_summary(BackupSummary self, SseSerializer serializer);
 
   @protected
   void sse_encode_body_weight(BodyWeight self, SseSerializer serializer);
