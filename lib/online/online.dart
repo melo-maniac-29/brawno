@@ -1,0 +1,387 @@
+/// The online part, when the app is built with one: who is signed in, and the changes on their way.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
+import 'package:flutter/foundation.dart';
+
+/// Given at build time with `--dart-define`. Without both, the app has no online part.
+const _serviceUrl = String.fromEnvironment('BRAWNO_SERVICE');
+const _googleClientId = String.fromEnvironment('BRAWNO_GOOGLE_CLIENT_ID');
+
+/// Null when the app was built without the online part: then it shows nothing of it and asks nothing.
+Online? online;
+
+Online? configuredOnline({String url = _serviceUrl, String clientId = _googleClientId, bool debug = kDebugMode}) {
+  final address = serviceAddress(url, debug: debug);
+  if (address == null || clientId.isEmpty) return null;
+  return Online(address, google: PhoneGoogle(clientId), vault: PhoneVault());
+}
+
+enum Sent { now, later }
+
+/// The queued method of a plan the service has never had; it is sent as PUT. It tells that removing
+/// it leaves nothing published, which the phone could not know otherwise.
+const _first = 'NEW';
+
+/// How often a change is tried while the service itself fails, before it is given up.
+const _faultTries = 20;
+
+/// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
+/// and another begin, during any wait.
+class _Session {
+  _Session(this.token, this.accountId, {required this.adult});
+  final String token, accountId;
+  final bool adult;
+}
+
+/// Tells its listeners when someone signs in or out, and when waiting changes are sent or given up.
+class Online extends ChangeNotifier {
+  Online(
+    Uri base, {
+    required this.google,
+    required this.vault,
+    Send? send,
+    this.retryAfter = const Duration(minutes: 1),
+  }) {
+    api = Api(base, token: () => _session?.token, send: send);
+  }
+
+  /// How soon what had to wait is tried again while the app is open.
+  final Duration retryAfter;
+  late final Api api;
+  final Google google;
+  final Vault vault;
+
+  _Session? _session;
+
+  /// Goes up when lists of plans should be asked for again: signing in or out, blocking, publishing.
+  var lists = 0;
+
+  String? get accountId => _session?.accountId;
+  bool get signedIn => _session != null;
+
+  /// False for someone signed in and under 18.
+  bool get adult => _session?.adult ?? true;
+
+  /// The page behind a plan's shared link.
+  String shareLink(String planId) => api.base.replace(path: '/p/$planId').toString();
+
+  /// Reads the kept session.
+  ///
+  /// The vault never leaves the phone, the queue travels with the database. So a phone with nothing in
+  /// its vault did not queue what it finds there: it is weeks old perhaps, and is dropped.
+  Future<void> load() async {
+    try {
+      final kept = await vault.read();
+      if (kept != null) {
+        final json = jsonDecode(kept) as Map<String, dynamic>;
+        // Empty after a session ended: what it left waits for signing in again.
+        if (json.isEmpty) return;
+        _session = _Session(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+        return;
+      }
+    } on Object {
+      // Unreadable: signing in again makes a new one.
+      await vault.delete();
+    }
+    await store.outboxClear();
+  }
+
+  /// Forgets the session, which the service or the person has ended.
+  Future<void> _end({bool keepQueue = true}) async {
+    _session = null;
+    _held = null;
+    try {
+      await (keepQueue ? vault.write('{}') : vault.delete());
+    } on Object {
+      // The phone cannot keep it just now. The token is dead, and is found to be at the next start.
+    }
+    lists++;
+    notifyListeners();
+  }
+
+  /// Runs a read, again if someone else signed in or out before the answer. A session that has ended
+  /// is forgotten, and the read is asked again without it.
+  Future<T> ask<T>(Future<T> Function(Api api) read) async {
+    while (true) {
+      final asking = _session;
+      try {
+        final answer = await read(api.as(asking?.token));
+        if (identical(asking, _session)) return answer;
+      } on Problem catch (p) {
+        if (identical(asking, _session)) {
+          if (p.code != 'signed_out' || asking == null) rethrow;
+          await _end();
+        }
+      }
+    }
+  }
+
+  /// A Google token for signing in, or null if the person closed the picker.
+  Future<String?> askGoogle() async => google.idToken(await api.nonce());
+
+  /// [born] is needed for a new account: without it the answer is `birth_date_needed`, and the same
+  /// token can be sent again with it.
+  Future<void> signIn(String idToken, {({int year, int month})? born}) async {
+    final given = await api.as(null).signIn(idToken, born: born);
+    final adult = (await api.as(given.token).me()).adult;
+    await vault.write(jsonEncode({'token': given.token, 'account': given.accountId, 'adult': adult}));
+    _session = _Session(given.token, given.accountId, adult: adult);
+    lists++;
+    notifyListeners();
+    // What an ended session left behind.
+    if ((await waiting()).isNotEmpty) unawaited(flush());
+  }
+
+  /// Forgets the session and whatever was still waiting. Works offline too.
+  Future<void> signOut() async {
+    final leaving = _session;
+    try {
+      await api.as(leaving?.token).write('DELETE', '/v1/sessions/current');
+    } on Problem {
+      // The token leaves this phone either way.
+    }
+    await _leave(leaving);
+  }
+
+  Future<void> signOutEverywhere() => _leaveWith('/v1/sessions');
+
+  Future<void> deleteAccount() => _leaveWith('/v1/me');
+
+  Future<void> _leaveWith(String path) async {
+    final leaving = _session;
+    try {
+      await api.as(leaving?.token).write('DELETE', path);
+    } on Problem catch (p) {
+      if (p.code == 'signed_out' && identical(leaving, _session)) await _end();
+      rethrow;
+    }
+    await _leave(leaving);
+  }
+
+  Future<void> _leave(_Session? leaving) async {
+    // Someone else has signed in meanwhile: theirs is not to be touched.
+    if (_session != null && !identical(leaving, _session)) return;
+    _retry?.cancel();
+    if (leaving != null) {
+      for (final change in await store.outbox(account: leaving.accountId)) {
+        // Never sent, and about to be thrown away.
+        if (change.method == _first) await store.unpublished(planId: _plan(change)!);
+      }
+    }
+    await _end(keepQueue: false);
+    await store.outboxClear();
+    try {
+      await google.forget();
+    } on Object {
+      // Only which account was picked last.
+    }
+  }
+
+  /// The id a routine or week is published under; null if it is not, or is about to be taken down.
+  Future<String?> publishedAs({required String account, required bool week, required int localId}) async {
+    final id = await store.published(account: account, week: week, id: localId);
+    if (id == null) return null;
+    final leaving = (await store.outbox(account: account))
+        .any((c) => c.failed == null && c.method == 'DELETE' && c.path == '/v1/plans/$id');
+    return leaving ? null : id;
+  }
+
+  /// The id to publish it under. That of a plan taken down can never be used again.
+  Future<String> planId({required String account, required bool week, required int localId}) async {
+    if (await publishedAs(account: account, week: week, localId: localId) == null) {
+      final gone = await store.published(account: account, week: week, id: localId);
+      if (gone != null) await store.unpublished(planId: gone);
+    }
+    return store.publishId(account: account, week: week, id: localId);
+  }
+
+  /// Queues the plan file [body] for a routine or week, and tries to send it.
+  Future<Sent> publish(
+    String label,
+    String body, {
+    required String account,
+    required bool week,
+    required int localId,
+  }) async {
+    final before = await publishedAs(account: account, week: week, localId: localId);
+    final id = await planId(account: account, week: week, localId: localId);
+    final path = '/v1/plans/$id';
+    final first =
+        before == null || (await store.outbox(account: account)).any((c) => c.method == _first && c.path == path);
+    return change(label, first ? _first : 'PUT', path, body: body, account: account);
+  }
+
+  /// What last made a change wait.
+  Problem? _held;
+
+  /// Why what is queued has not been sent, and when it will be.
+  String whyWaiting(DateTime now) => switch (_held?.code) {
+    null || 'offline' => 'It will be sent when you are connected.',
+    'daily_limit' => '${_held!.say(now)} It will be sent then.',
+    'rate_limited' => 'Too many requests at once. It will be sent in a minute.',
+    'timeout' => 'The service took too long to answer. It will be tried again.',
+    _ => 'Something went wrong at our end. It will be tried again.',
+  };
+
+  /// The changes not yet sent, and those given up.
+  Future<List<Outgoing>> waiting() async {
+    final mine = _session;
+    return mine == null ? const [] : store.outbox(account: mine.accountId);
+  }
+
+  /// Takes a change out of the queue, so that it is never sent.
+  Future<void> dismiss(Outgoing change) async {
+    await store.outboxRemove(id: change.id);
+    final plan = _plan(change);
+    // Without the only thing that would have published it, there is nothing under its id.
+    if (change.method == _first &&
+        !(await store.outbox(account: change.account)).any((c) => c.failed == null && c.path == change.path)) {
+      await store.unpublished(planId: plan!);
+    }
+    // A refused one was undone when it was refused.
+    if (change.failed == null && plan != null && change.path.endsWith('/use')) {
+      final wanted = (jsonDecode(change.body) as Map)['consent'] as bool;
+      await store.setCounted(account: change.account, planId: plan, counted: !wanted);
+    }
+    notifyListeners();
+  }
+
+  /// Makes a change: queues it, then tries to send everything. Throws the [Problem] if the service
+  /// refuses this one at once. [account] is whom it was meant for, when that was settled earlier.
+  Future<Sent> change(String label, String method, String path, {Object? body, String? account}) async {
+    final mine = _session;
+    if (mine == null || (account != null && account != mine.accountId)) throw Problem('signed_out');
+    final added = await store.outboxAdd(
+      change: Outgoing(
+        id: 0,
+        writeId: '',
+        account: mine.accountId,
+        method: method,
+        path: path,
+        body: body == null ? '' : (body is String ? body : jsonEncode(body)),
+        label: label,
+        attempts: 0,
+      ),
+    );
+    await flush();
+    final left = await store.outbox(account: mine.accountId);
+    if (_refusals.remove(added.id) case final problem?) {
+      await store.outboxRemove(id: added.id);
+      notifyListeners();
+      throw problem;
+    }
+    if (!identical(mine, _session)) throw Problem('signed_out');
+    return left.any((c) => c.id == added.id) ? Sent.later : Sent.now;
+  }
+
+  Future<void>? _sending;
+
+  /// What the service refused, until whoever made the change has heard it. Any round of sending may
+  /// be the one that hits it.
+  final _refusals = <int, Problem>{};
+  Timer? _retry;
+
+  /// Sends what waits, oldest first, until something has to wait.
+  Future<void> flush() async {
+    // One after another: a second caller sends what was added meanwhile.
+    while (_sending != null) {
+      await _sending;
+    }
+    final sending = _sending = _flush();
+    try {
+      await sending;
+    } finally {
+      _sending = null;
+    }
+  }
+
+  /// One round, for one account with its token.
+  Future<void> _flush() async {
+    final mine = _session;
+    if (mine == null) return;
+    final sender = api.as(mine.token);
+    var changed = false;
+    var stopped = false;
+    while (identical(mine, _session)) {
+      // Read each time: one may have been removed meanwhile.
+      final change = (await store.outbox(account: mine.accountId)).where((c) => c.failed == null).firstOrNull;
+      if (change == null || !identical(mine, _session)) break;
+      try {
+        await sender.write(
+          change.method == _first ? 'PUT' : change.method,
+          change.path,
+          body: change.body.isEmpty ? null : change.body,
+          writeId: change.writeId,
+        );
+        _held = null;
+        await _sent(change);
+        changed = true;
+      } on Problem catch (p) {
+        if (!identical(mine, _session)) break;
+        if (p.code == 'signed_out') {
+          await _end();
+          return;
+        }
+        if (p.code == 'not_found' && change.method == 'DELETE') {
+          // Gone is what was wanted.
+          await _sent(change);
+          changed = true;
+          continue;
+        }
+        final fault = p.code == 'internal' || p.code == 'bad_answer';
+        if (fault) await store.outboxAttempt(id: change.id);
+        if (p.waits && !(fault && change.attempts + 1 >= _faultTries)) {
+          _held = p;
+          stopped = true;
+          break;
+        }
+        await _refused(change, p);
+        _refusals[change.id] = p;
+        changed = true;
+      }
+    }
+    _retry?.cancel();
+    // While the app is open. It also tries when the app comes back into view.
+    if (stopped) {
+      // Nothing is gained by asking before a used-up day is over.
+      final until = _held?.retryAt?.difference(DateTime.now());
+      _retry = Timer(until != null && until > retryAfter ? until : retryAfter, flush);
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// The id of the plan a change is about.
+  static String? _plan(Outgoing change) => RegExp(r'^/v1/plans/([0-9a-f]+)').firstMatch(change.path)?[1];
+
+  Future<void> _sent(Outgoing change) async {
+    await store.outboxRemove(id: change.id);
+    if (change.path.startsWith('/v1/blocks/') || (_plan(change) != null && !change.path.endsWith('/use'))) lists++;
+    if (_plan(change) case final plan? when change.method == 'DELETE') await store.unpublished(planId: plan);
+  }
+
+  Future<void> _refused(Outgoing change, Problem problem) async {
+    await store.outboxFail(id: change.id, reason: problem.sentence);
+    final plan = _plan(change);
+    if (plan == null) return;
+    // The id can never be published under again.
+    if (change.method != 'DELETE' && !change.path.endsWith('/use') && problem.code == 'not_found') {
+      await store.unpublished(planId: plan);
+    }
+    if (change.path.endsWith('/use')) {
+      await store.setCounted(account: change.account, planId: plan, counted: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+}

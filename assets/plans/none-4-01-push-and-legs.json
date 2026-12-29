@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "title": "Four days on the floor",
+  "about": "For people who can do ten push-ups and want to get much stronger without equipment. With no equipment it hardly trains the back, and never the biceps on their own.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 4,
+  "routines": [
+    {
+      "name": "Chest and shoulders",
+      "exercises": [
+        { "id": "push-up", "swaps": ["wide-push-up"], "sets": [{ "count": 4, "reps": [8, 20], "rest": 90 }] },
+        { "id": "pike-push-up", "sets": [{ "count": 4, "reps": [5, 12], "rest": 90 }] },
+        { "id": "archer-push-up", "swaps": ["wide-push-up"], "sets": [{ "count": 3, "reps": [3, 8], "rest": 90 }] },
+        { "id": "diamond-push-ups", "swaps": ["push-up"], "sets": [{ "count": 3, "reps": [5, 12], "rest": 75 }] },
+        { "id": "push-up-plus", "sets": [{ "count": 2, "reps": [8, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "One leg at a time",
+      "exercises": [
+        { "id": "bodyweight-reverse-lunge", "sets": [{ "count": 4, "reps": [10, 15], "rest": 75 }] },
+        { "id": "bodyweight-squat", "swaps": ["pistol-squat"], "sets": [{ "count": 3, "reps": [10, 20], "rest": 90 }] },
+        { "id": "single-legged-romanian-deadlifts", "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
+        { "id": "cossack-squat", "sets": [{ "count": 3, "reps": [6, 10], "rest": 75 }] }
+      ]
+    },
+    {
+      "name": "Back and core",
+      "exercises": [
+        { "id": "hollow-body-hold", "sets": [{ "count": 4, "seconds": 20, "rest": 45 }] },
+        { "id": "supermans", "sets": [{ "count": 4, "reps": [10, 15], "rest": 60 }] },
+        { "id": "v-up", "swaps": ["sit-up"], "sets": [{ "count": 3, "reps": [6, 12], "rest": 60 }] },
+        { "id": "elbow-side-plank", "sets": [{ "count": 3, "seconds": 30, "rest": 45 }] },
+        { "id": "body-saw", "swaps": ["dead-bug"], "sets": [{ "count": 3, "reps": [6, 12], "rest": 60 }] },
+        { "id": "prone-press-up-spinal-extension", "sets": [{ "count": 2, "reps": [8, 10], "rest": 45 }] }
+      ]
+    },
+    {
+      "name": "Glutes and hamstrings",
+      "exercises": [
+        { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [15, 25], "rest": 60 }] },
+        { "id": "bodyweight-squat", "sets": [{ "count": 4, "reps": [15, 30], "rest": 75 }] },
+        { "id": "bodyweight-deadlift", "sets": [{ "count": 3, "reps": [15, 20], "rest": 45 }] },
+        { "id": "single-leg-glute-bridge", "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] },
+        { "id": "frog-pump", "sets": [{ "count": 3, "reps": [15, 30], "rest": 45 }] }
+      ]
+    }
+  ]
+}

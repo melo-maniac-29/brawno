@@ -1,0 +1,196 @@
+"""Writes assets/catalog.json and assets/manifest.json from a clone of the upstream exercises.
+
+Usage: python3 -I tool/make_manifest.py <upstream-clone>
+The clone must be at COMMIT.
+"""
+import hashlib, json, re, struct, subprocess, sys
+from pathlib import Path
+
+COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
+BASE = f"https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/{COMMIT}/data/"
+
+clone = Path(sys.argv[1])
+data, assets = clone / "data", Path(__file__).resolve().parent.parent / "assets"
+head = subprocess.run(["git", "-C", clone, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+assert head == COMMIT, f"clone is at {head}, not {COMMIT}"
+dirty = subprocess.run(["git", "-C", clone, "status", "--porcelain", "--", "data"], capture_output=True, text=True, check=True).stdout
+assert not dirty, "the data in the clone was changed"
+
+# The names are written in sentence case. These words keep their capitals: names of people and
+# places, brands, letters that stand for a shape, and abbreviations.
+CAPITALS = {
+    "Arnold", "Bayesian", "Bradford", "Bulgarian", "Copenhagen", "Cossack", "Cuban", "Jefferson",
+    "Meadows", "Nordic", "Pallof", "Pendlay", "Pilates", "Roman", "Romanian", "Russian", "Smith",
+    "Spiderman", "Superman", "Supermans", "Tate", "Thomas", "Turkish", "Yates", "Zercher", "Zottman",
+    "VersaClimber", "EZ", "JM", "RKC", "B", "I", "L", "T", "V", "W", "Y", "Z",
+}
+
+def sentence(name):
+    """"Chest-Supported T-Bar Row" becomes "Chest-supported T-bar row"."""
+
+    def word(found):
+        text = found[0]
+        keep = found.start() == 0 or text.removesuffix("'s") in CAPITALS
+        return text if keep else text.lower()
+
+    written = re.sub(r"[^\W\d_]+(?:['’][a-z]+)?", word, name)
+    return written.replace("Hammer strength", "Hammer Strength")
+
+def write(name, value):
+    (assets / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+catalog = json.loads((data / "catalog.json").read_bytes())
+assert len(catalog) == len({e["id"] for e in catalog}) == 680, "expected 680 unique exercises"
+
+files = {}
+
+def need(path):
+    if path not in files:
+        content = (data / path).read_bytes()
+        files[path] = {"size": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+    return path
+
+def clip_files(exercise, sex):
+    clip_path = f"clips/{exercise}-{sex}.bin"
+    clip = (data / clip_path).read_bytes()
+    assert clip[:4] == b"TTF1", clip_path
+    header = json.loads(clip[8:struct.unpack("<I", clip[4:8])[0]])
+    gear = {header.get("stationary"), header.get("prop"), *header.get("rigid", [])}
+    gear |= {piece[0] for piece in header.get("pieces", [])}
+    paths = ["catalog.json", clip_path, f"skins/{sex}.jpg"]
+    for folder, names in (("rigs", [header["rig"]]), ("equipment", sorted(filter(None, gear)))):
+        paths += [f"{folder}/{name}.{kind}" for name in names for kind in ("json", "bin")]
+    return [need(path) for path in paths]
+
+clips = {e["id"]: {sex: clip_files(e["id"], sex) for sex in ("male", "female")} for e in catalog}
+
+# Filter labels describe the demonstrated variation, primary load first. Ignore
+# anonymous set meshes (including floors) and count a wall as no special gear.
+# Review by id when a prop is baked into a set or the station is ambiguous.
+EXCEPTIONS = {
+    "belt-squat": ["Machine"],
+    "reverse-hack-squat": ["Machine"],
+    "machine-goblet-sissy-squat": ["Dumbbells", "Machine"],
+    "hamstring-curl": ["Machine"],
+    "nordic-hamstring-curl": ["Foot anchor"],
+    "eccentric-nordic-assisted": ["Foot anchor", "Bands"],
+    "barbell-rack-pull": ["Barbell", "Rack"],
+    "assisted-pistol-squat": ["Rack"],
+    "back-extension": ["Back extension bench"],
+    "b-stance-back-extension": ["Back extension bench"],
+    "machine-45-degree-back-extension": ["Back extension bench"],
+    "dumbbell-back-extension": ["Dumbbells", "Back extension bench"],
+    "reverse-hyperextension": ["Machine"],
+    "roman-chair-45-degree-side-bend": ["Back extension bench"],
+    "bodyweight-donkey-calf-raise": ["Step or box"],
+    "straight-bar-bench-mid-row": ["Cable"],
+    "broomstick-pass-throughs": ["Other"],
+    "wrist-roller": ["Other"],
+    "meadows-row": ["Barbell", "Landmine"],
+    "chest-supported-t-bar-row": ["Machine"],
+    "inverted-row": ["Rack"],
+    "weighted-pull-ups": ["Pull-up bar", "Weight plate"],
+    "machine-assisted-pull-up": ["Machine"],
+    "foot-assisted-pull-up": ["Pull-up bar", "Step or box"],
+    "towel-hang": ["Pull-up bar", "Towel"],
+    "weighted-parallel-bar-straight-leg-raise": ["Dip bars", "Weight plate"],
+    "captains-chair-knee-raise": ["Other"],
+    "pallof-press": ["Bands"],
+    "wall-ball": ["Medicine ball"],
+    "jump-rope": ["Jump rope"],
+    "2-to-1-landing": ["Step or box"],
+    "abdominals-stretch-variation-one": ["Foam roller"],
+    "steady-state-ride": ["Bike"],
+    "elliptical": ["Machine"],
+    "arc-trainer": ["Machine"],
+    "versaclimber": ["Machine"],
+    "ski-erg": ["Machine"],
+    "battle-ropes": ["Battle ropes"],
+}
+assert EXCEPTIONS.keys() <= clips.keys()
+
+def equipment(id):
+    if id in EXCEPTIONS:
+        return EXCEPTIONS[id]
+    gear = {Path(p).stem for paths in clips[id].values() for p in paths if p.startswith("equipment/")}
+    tags = []
+    if id.startswith("suspension-"):
+        return ["Suspension trainer"]
+    if "cable" in id or "gym-cable-column-3" in gear:
+        tags.append("Cable")
+    elif "smith-machine" in id:
+        tags.append("Smith machine")
+    elif ("machine" in id or "lever-" in id or any(
+        g.startswith("gym-") and "bench" not in g for g in gear
+    )):
+        tags.append("Machine")
+    elif "dumbbell" in id or any("dumbbell" in g for g in gear):
+        tags.append("Dumbbells")
+    elif "kettlebell" in id or any("kettlebell" in g for g in gear):
+        tags.append("Kettlebell")
+    elif "landmine" in id:
+        tags.extend(["Barbell", "Landmine"])
+    elif gear & {"bar", "bar-light", "bar-heavy", "bar-empty", "cambered"}:
+        tags.append("Barbell")
+    elif "ez" in gear:
+        tags.append("EZ bar")
+    elif "trapbar" in gear:
+        tags.append("Trap bar")
+    elif gear & {"plate-front", "pinch-plate"}:
+        tags.append("Weight plate")
+    elif "medball" in gear or "medicine-ball" in id:
+        tags.append("Medicine ball")
+    elif "pull-up" in id or id.startswith("hanging-") or id in {
+        "chin-ups", "dead-hang", "muscle-up", "toes-to-bar"
+    }:
+        tags.append("Pull-up bar")
+    elif "parallel-bar" in id or "dip-bar" in id:
+        tags.append("Dip bars")
+    elif "cycling" in id:
+        tags.append("Bike")
+    elif "swim" in id:
+        tags.append("Pool")
+    for keyword, tag in [
+        ("band", "Bands"), ("backpack", "Backpack"), ("towel", "Towel"),
+        ("stability-ball", "Stability ball"), ("slider", "Sliders"),
+        ("foam-roller", "Foam roller"), ("sled-", "Sled"),
+    ]:
+        if keyword in id:
+            tags.append(tag)
+    # Integrated seats on press machines do not need a separate bench.
+    if "Machine" in tags:
+        return tags
+    if any("bench" in g for g in gear) or any(k in id for k in (
+        "bulgarian", "bench-", "incline-push-up", "hip-thrust",
+    )) or id in {
+        "dumbbell-leg-curl", "lying-single-arm-lateral-raise", "prone-y-t-raises",
+        "dumbbell-lying-single-arm-rear-lateral-raise",
+        "seated-calf-raise", "decline-push-up", "bodyweight-elevated-push-up",
+        "dumbbell-feet-elevated-glute-bridge", "single-arm-incline-lateral-raise",
+        "dumbbell-incline-front-raise", "dumbbell-laying-reverse-fly", "anti-gravity-press",
+        "spider-curl", "dumbbell-single-arm-row", "kettlebell-single-arm-row",
+        "chest-supported-dumbbell-row", "dumbbell-incline-row-elbows-in", "seal-row",
+        "lying-cambered-barbell-row", "copenhagen-plank", "thomas-test-hip-extension",
+        "seated-hip-rotation-range-test", "neck-curl", "neck-extension",
+    }:
+        tags.append("Bench")
+    if "box" in id.split("-") or any(k in id for k in ("step-up", "step-down", "deficit", "spinal-jefferson-curl")) or id in {
+        "kettlebell-calf-raise", "bent-knee-soleus-raise",
+        "heel-elevated-dumbbell-front-squat", "front-foot-elevated-split-squat",
+        "single-leg-standing-calf-raise", "dumbbell-single-leg-calf-raise", "eccentric-calf-lowers",
+    }:
+        tags.append("Step or box")
+    return tags or ["No equipment"]
+
+write("catalog.json", [
+    {
+        "id": e["id"],
+        "name": sentence(e["name"]),
+        "equipment": equipment(e["id"]),
+        "muscles": [{"name": m["name"], "share": m["share"]} for m in e["muscles"]],
+        "mistakes": [{"id": m["id"], "label": m["label"]} for m in e["mistakes"]],
+    }
+    for e in catalog
+])
+write("manifest.json", {"base": BASE, "files": files, "clips": clips})
+print(len(catalog), "exercises,", len(files), "files,", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")

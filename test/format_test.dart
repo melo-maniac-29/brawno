@@ -1,0 +1,59 @@
+import 'package:fit_app/ui/format.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('a decimal comma works like a point', () {
+    expect(parseWeight('22,5', pounds: false), 22500);
+    expect(parseWeight('22.5', pounds: false), 22500);
+  });
+
+  test('bad input gives null', () {
+    for (final text in ['', '.', ',', '-5', 'abc', '1000.001', '1000000']) {
+      expect(parseWeight(text, pounds: false), isNull, reason: '"$text"');
+    }
+    expect(parseWeight('2205', pounds: true), isNull); // over 1000 kg
+    expect(parseWeight('1000', pounds: false), 1000000);
+  });
+
+  test('every half pound survives storage as grams', () {
+    for (var half = 0; half <= 1000; half++) {
+      final shown = half.isEven ? '${half ~/ 2}' : '${half ~/ 2}.5';
+      final grams = parseWeight(shown, pounds: true)!;
+      expect(formatWeight(grams, pounds: true), shown);
+    }
+  });
+
+  test('every quarter kilo survives storage as grams', () {
+    const quarters = ['', '.25', '.5', '.75'];
+    for (var step = 0; step <= 1200; step++) {
+      final shown = '${step ~/ 4}${quarters[step % 4]}';
+      final grams = parseWeight(shown, pounds: false)!;
+      expect(formatWeight(grams, pounds: false), shown);
+    }
+  });
+
+  test('clock', () {
+    expect(formatClock(const Duration(seconds: 90)), '1:30');
+    expect(formatClock(const Duration(seconds: 52)), '0:52');
+    expect(formatClock(const Duration(hours: 1, minutes: 2, seconds: 5)), '1:02:05');
+  });
+
+  test('every kind of error reads as plain words', () {
+    expect(errorText(AnyhowException('Give it a name\n\nStack backtrace')), 'Give it a name');
+    expect(errorText(StateError('That routine does not exist')), 'That routine does not exist');
+    expect(errorText('A workout cannot end before it starts'), 'A workout cannot end before it starts');
+    expect(errorText(const FormatException('bad')), 'Something went wrong. FormatException: bad');
+    // What a phone says for itself is not for people; what our Android code says is.
+    expect(
+      errorText(PlatformException(code: 'error', message: 'java.lang.IllegalStateException: at A.b(C.kt:7)')),
+      'The phone could not do that. Try again.',
+    );
+    expect(errorText(MissingPluginException('No implementation found')), 'The phone could not do that. Try again.');
+    expect(
+      errorText(PlatformException(code: 'phone', message: 'No app on this phone opens links.')),
+      'No app on this phone opens links.',
+    );
+  });
+}

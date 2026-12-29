@@ -1,0 +1,31 @@
+{
+ "thumbs": {
+  "barbell-deadlift": {"frame": 0.125, "angle": 90},
+  "sumo-deadlift": {"frame": 0.125, "angle": 90},
+  "snatch-grip-deadlift": {"frame": 0.125, "angle": 90},
+  "deficit-deadlift": {"frame": 0.125, "angle": 90},
+  "dumbbell-deadlift": {"frame": 0.125, "angle": 90},
+  "kettlebell-sumo-deadlift": {"frame": 0.125, "angle": 90},
+  "barbell-rack-pull": {"frame": 0, "angle": 90},
+  "trap-bar-deadlift": {"frame": 0.125, "angle": 0},
+  "smith-machine-sumo-romanian-deadlift": {"angle": 90},
+  "machine-dips": {"angle": 0},
+  "wall-ball": {"angle": 90},
+  "medicine-ball-throw": {"angle": 45},
+  "walking-lunge": {"frame": 0.5},
+  "barbell-walking-lunge": {"frame": 0.5},
+  "dumbbell-walking-lunges": {"frame": 0.5},
+  "kettlebell-walking-lunges": {"frame": 0.5},
+  "jump-squats": {"frame": 0},
+  "broad-jump": {"frame": 0.375},
+  "dumbbell-turkish-get-up": {"frame": 0.375},
+  "kettlebell-turkish-get-up": {"frame": 0.375},
+  "freestyle-swim": {"angle": 90},
+  "swim-sprint-intervals": {"angle": 90},
+  "swim-pull-drill": {"angle": 90},
+  "swim-kick-drill": {"angle": 90},
+  "backstroke-swim": {"angle": 90},
+  "breaststroke-swim": {"angle": 90},
+  "butterfly-swim": {"angle": 90}
+ }
+}

@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "title": "First push-ups",
+  "about": "For beginners who want to work up to a full push-up. With no equipment it hardly trains the back, and never the biceps on their own.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 2,
+  "routines": [
+    {
+      "name": "Push-ups and legs",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [{ "count": 4, "reps": [10, 15], "rest": 75 }] },
+        { "id": "bodyweight-knee-push-ups", "notes": "Once twelve feel easy, try a full push-up.", "swaps": ["push-up"], "sets": [{ "count": 4, "reps": [5, 12], "rest": 90 }] },
+        { "id": "hand-plank", "sets": [{ "count": 3, "seconds": 20, "rest": 60 }] },
+        { "id": "bodyweight-reverse-lunge", "sets": [{ "count": 3, "reps": [6, 12], "rest": 75 }] },
+        { "id": "arm-circles-front-back", "sets": [{ "count": 2, "reps": [10, 15], "rest": 30 }] }
+      ]
+    },
+    {
+      "name": "Glutes, push-ups and core",
+      "exercises": [
+        { "id": "glute-bridge", "sets": [{ "count": 4, "reps": [10, 15], "rest": 60 }] },
+        { "id": "push-up", "notes": "Lower slowly. Drop to the knees when you need to.", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [1, 8], "rest": 90 }] },
+        { "id": "supermans", "sets": [{ "count": 3, "reps": [8, 15], "rest": 60 }] },
+        { "id": "bodyweight-squat", "sets": [{ "count": 2, "reps": [10, 15], "rest": 60 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [6, 10], "rest": 45 }] },
+        { "id": "bird-dog", "sets": [{ "count": 2, "reps": [6, 10], "rest": 45 }] }
+      ]
+    }
+  ]
+}

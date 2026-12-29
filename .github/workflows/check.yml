@@ -1,0 +1,46 @@
+# Everything that must pass on a pull request. It uses no secrets, so it is safe for forks.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+      - name: Rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.101.0
+      - run: flutter pub get --enforce-lockfile
+      - run: ./check
+
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.101.0
+      - run: service/check

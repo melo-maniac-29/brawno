@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Chest day, 45 min",
+  "about": "For a session that is all about the chest.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Chest",
+      "exercises": [
+        { "id": "barbell-bench-press", "swaps": ["dumbbell-bench-press", "machine-chest-press"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 10], "rest": 120 }] },
+        { "id": "dumbbell-incline-bench-press", "swaps": ["incline-machine-chest-press"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "cable-pec-fly", "swaps": ["machine-pec-fly"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "parallel-bar-dips", "swaps": ["machine-dips"], "sets": [{ "count": 3, "reps": [6, 12], "rest": 75 }] },
+        { "id": "cable-low-to-high-fly", "swaps": ["machine-pec-fly"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] }
+      ]
+    }
+  ]
+}

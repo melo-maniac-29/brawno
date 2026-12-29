@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "title": "Everything at home, 45 min",
+  "about": "For one solid session for the whole body. With no equipment it hardly trains the back, and never the biceps on their own.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Whole body",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [{ "count": 4, "reps": [15, 20], "rest": 60 }] },
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 4, "reps": [6, 15], "rest": 60 }] },
+        { "id": "bodyweight-reverse-lunge", "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "pike-push-up", "sets": [{ "count": 3, "reps": [4, 10], "rest": 60 }] },
+        { "id": "glute-bridge", "sets": [{ "count": 3, "reps": [15, 20], "rest": 45 }] },
+        { "id": "supermans", "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
+        { "id": "hollow-body-hold", "sets": [{ "count": 3, "seconds": 20, "rest": 45 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] },
+        { "id": "single-leg-glute-bridge", "sets": [{ "count": 2, "reps": [8, 15], "rest": 45 }] }
+      ]
+    }
+  ]
+}

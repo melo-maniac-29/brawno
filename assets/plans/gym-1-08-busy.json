@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Busy day, 20 min",
+  "about": "For days with little time: the whole body in four big movements.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Legs, chest and back",
+      "exercises": [
+        { "id": "machine-leg-press", "swaps": ["dumbbell-goblet-squat"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "dumbbell-bench-press", "swaps": ["machine-chest-press"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "machine-seated-cable-row", "swaps": ["dumbbell-single-arm-row"], "sets": [{ "count": 2, "reps": [8, 12], "rest": 75 }] },
+        { "id": "glute-bridge", "swaps": ["machine-hip-thrust"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 45 }] }
+      ]
+    }
+  ]
+}

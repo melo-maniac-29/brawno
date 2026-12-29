@@ -1,0 +1,167 @@
+/// How numbers, sets and errors are written, and how typed numbers are read.
+library;
+
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
+
+const gramsPerPound = 453.59237;
+const metresPerMile = 1609.344;
+const _maxGrams = 1000000;
+
+/// Said for what the phone could not do, whatever it had to say about it.
+const phoneFailed = 'The phone could not do that. Try again.';
+
+/// An error that says in [sentence] what happened, ready to be shown.
+abstract interface class Plain implements Exception {
+  String get sentence;
+}
+
+/// The core writes its errors in plain words; only the first line of one is for people.
+String errorText(Object error) => switch (error) {
+  AnyhowException() => error.message.split('\n').first,
+  StateError() => error.message,
+  String() => error,
+  Plain() => error.sentence,
+  // The codes our Android code gives, with words written for people.
+  PlatformException(code: 'phone' || 'google', :final message?) => message,
+  PlatformException() || MissingPluginException() => phoneFailed,
+  _ => 'Something went wrong. $error',
+};
+
+String plural(int count, String word) => '$count $word${count == 1 ? '' : 's'}';
+
+String capitalised(String text) => text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
+final _decimal = RegExp(r'^(\d+\.?\d*|\.\d+)$');
+
+/// A typed number that is not negative, or null. A decimal comma works like a point.
+double? _number(String text) {
+  final value = text.trim().replaceAll(',', '.');
+  return _decimal.hasMatch(value) ? double.parse(value) : null;
+}
+
+/// Without trailing zeros.
+String _trimmed(double value) => value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// Grams from what was typed, or null if it is not a weight from 0 to 1000 kg.
+int? parseWeight(String text, {required bool pounds}) {
+  final value = _number(text);
+  if (value == null) return null;
+  final grams = value * (pounds ? gramsPerPound : 1000);
+  return grams <= _maxGrams ? grams.round() : null;
+}
+
+/// The number only, without a unit.
+String formatWeight(int grams, {required bool pounds}) => _trimmed(grams / (pounds ? gramsPerPound : 1000));
+
+/// Metres from what was typed, or null if it is not a distance from 0 to 1000 km.
+/// With [short] the number is in metres, otherwise in kilometres or miles.
+int? parseDistance(String text, {required bool miles, bool short = false}) {
+  final value = _number(text);
+  if (value == null) return null;
+  final metres = value * (short ? 1 : (miles ? metresPerMile : 1000));
+  return metres <= 1000000 ? metres.round() : null;
+}
+
+/// The number only, without a unit.
+String formatDistance(int metres, {required bool miles, bool short = false}) =>
+    _trimmed(metres / (short ? 1 : (miles ? metresPerMile : 1000)));
+
+/// Whole reps from 0 to 9999, or null.
+int? parseReps(String text) {
+  final value = text.trim();
+  if (!RegExp(r'^\d{1,4}$').hasMatch(value)) return null;
+  return int.parse(value);
+}
+
+/// Seconds from "90", "1:30" or "1:02:05", up to a day, or null.
+int? parseTime(String text) {
+  final value = text.trim();
+  if (!RegExp(r'^(\d{1,5}|\d{1,4}:[0-5]\d|\d{1,2}:[0-5]\d:[0-5]\d)$').hasMatch(value)) return null;
+  final seconds = value.split(':').fold(0, (total, part) => total * 60 + int.parse(part));
+  return seconds <= 86400 ? seconds : null;
+}
+
+/// 0:52, 1:30 or 1:02:05.
+String formatClock(Duration time) {
+  final seconds = time.isNegative ? 0 : time.inSeconds;
+  String two(int n) => '$n'.padLeft(2, '0');
+  final minutes = seconds ~/ 60 % 60;
+  final tail = two(seconds % 60);
+  return seconds < 3600 ? '$minutes:$tail' : '${seconds ~/ 3600}:${two(minutes)}:$tail';
+}
+
+String formatSeconds(int seconds) => formatClock(Duration(seconds: seconds));
+
+String restText(int seconds) => seconds == 0 ? 'Off' : formatSeconds(seconds);
+
+String weightUnit({required bool pounds}) => pounds ? 'lb' : 'kg';
+
+String distanceUnit({required bool miles, bool short = false}) => short ? 'm' : (miles ? 'mi' : 'km');
+
+/// What is logged of a set.
+enum Field { weight, reps, duration, distance }
+
+/// Whether weight is carried along a distance or held for a time. Known by name only.
+bool isLoadedCarry(Exercise e) =>
+    (e.kind == Kind.duration || e.kind == Kind.distanceDuration) &&
+    RegExp('carry|carries|sled|pinch|with load', caseSensitive: false).hasMatch(e.name);
+
+/// What is logged for an exercise, in the order shown.
+List<Field> fieldsFor(Exercise e) => [
+  if (isLoadedCarry(e)) Field.weight,
+  ...switch (e.kind) {
+    Kind.weightReps || Kind.bodyweightAdded || Kind.bodyweightAssisted => const [Field.weight, Field.reps],
+    Kind.bodyweightReps => const [Field.reps],
+    Kind.duration => const [Field.duration],
+    Kind.distanceDuration => const [Field.distance, Field.duration],
+  },
+];
+
+/// One set in words: "22.5 kg × 10", "12 reps", "5 km in 25:00".
+///
+/// With [units] false it is the short form of a table, where the column already
+/// says the unit of weight: "22.5 × 10". [carry] writes distances in metres.
+/// Empty when there is nothing to say.
+String setText(
+  Kind kind,
+  Values v, {
+  required bool pounds,
+  required bool miles,
+  bool units = true,
+  bool carry = false,
+}) {
+  final sign = switch (kind) {
+    Kind.bodyweightAdded => '+',
+    Kind.bodyweightAssisted => '−',
+    _ => '',
+  };
+  final grams = v.weightGrams;
+  final weight = grams == null || kind == Kind.bodyweightReps
+      ? null
+      : '$sign${formatWeight(grams, pounds: pounds)}${units ? ' ${weightUnit(pounds: pounds)}' : ''}';
+  final timed = kind == Kind.duration || kind == Kind.distanceDuration;
+  if (!timed) {
+    final reps = v.reps;
+    if (reps == null) return weight ?? '';
+    return weight == null ? plural(reps, 'rep') : '$weight × $reps';
+  }
+  final metres = v.distanceM;
+  final logged = [
+    if (metres != null && kind == Kind.distanceDuration)
+      '${formatDistance(metres, miles: miles, short: carry)} ${distanceUnit(miles: miles, short: carry)}',
+    if (v.durationS != null) formatSeconds(v.durationS!),
+  ].join(units ? ' in ' : ', ');
+  return [?weight, if (logged.isNotEmpty) logged].join(', ');
+}
+
+/// One past session on a line. The same weight is written once: "22.5 kg × 10, 10, 8".
+String sessionText(List<Values> sets, Kind kind, {required bool pounds, required bool miles, bool carry = false}) {
+  String one(Values v) => setText(kind, v, pounds: pounds, miles: miles, carry: carry);
+  final weight = sets.firstOrNull?.weightGrams;
+  if (weight != null && sets.every((v) => v.weightGrams == weight && v.reps != null)) {
+    return '${one(sets.first)}${sets.skip(1).map((v) => ', ${v.reps}').join()}';
+  }
+  return sets.map(one).join(', ');
+}

@@ -1,0 +1,126 @@
+// The maintainer's command, run as they run it, on the database the Worker is using.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+import { test } from 'node:test'
+import { hex, planFile, publish, root, start } from './harness.mjs'
+
+const server = await start()
+const { call, ok, account, old, db } = server
+const review = (...args) =>
+  execFileSync(path.join(root, 'review'), ['--persist-to', server.persist, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+const author = () => account({ name: 'Author', handle: `h${hex(6)}` })
+const listed = async () => (await ok('GET', '/v1/plans')).items.map((p) => p.id)
+
+test('approving a first plan lists it and trusts its author', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'First of mine' }, { listed: false })
+  assert.match(review('list'), new RegExp(`${id}[^]*First of mine`))
+  assert.match(review('show', id), /bodyweight-squat/)
+  // Changed since the maintainer looked: not listed unseen.
+  await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Swapped' }) })
+  assert.throws(() => review('approve', id, '1'), /nothing was changed/i)
+  assert.deepEqual(await listed(), [])
+  review('approve', id, '2')
+  assert.deepEqual(await listed(), [id])
+  assert.deepEqual((await ok('GET', '/v1/plans?q=swapped')).items.map((p) => p.id), [id])
+  assert.equal((await ok('PUT', `/v1/plans/${hex()}`, { token: person.token, body: planFile() })).status, 'listed')
+})
+
+test('a rejected plan is gone for others and stays so when changed', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Rejected one' }, { listed: false })
+  review('reject', id)
+  assert.equal((await call('GET', `/v1/plans/${id}`)).code, 'not_found')
+  assert.equal((await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Again' }) })).status, 'rejected')
+})
+
+test('reports are listed, dismissed or acted on', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Disliked' })
+  for (let i = 0; i < 3; i++) {
+    await ok('POST', '/v1/reports', { token: (await old()).token, body: { about: 'plan', id, reason: 'spam' } })
+  }
+  assert.match(review('list'), /Disliked/)
+  review('approve', id, '1')
+  assert.ok((await listed()).includes(id))
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE plan_id = ? AND closed = 0').bind(id).first('n'), 0)
+
+  const reporter = await account()
+  await ok('POST', '/v1/reports', { token: reporter.token, body: { about: 'profile', id: person.id, reason: 'abuse', note: 'rude\nname' } })
+  assert.match(review('list'), /rude\\nname/)
+  const seen = String((await ok('GET', '/v1/me', { token: person.token })).version)
+  assert.match(review('list'), new RegExp(`"account_version":${seen}[,}]`))
+  assert.throws(() => review('dismiss', person.id, '999'), /nothing was changed/i)
+  review('dismiss', person.id, seen)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE closed = 0').first('n'), 0)
+
+  const blocker = await account()
+  await ok('PUT', `/v1/blocks/${person.id}`, { token: blocker.token })
+  const offensive = (await ok('GET', '/v1/me', { token: person.token })).handle
+  review('clear-profile', person.id)
+  assert.equal((await ok('GET', '/v1/me', { token: person.token })).name, '')
+  // The copy in another's block list goes too, and the handle cannot be taken back.
+  assert.deepEqual((await ok('GET', '/v1/me/blocks', { token: blocker.token })).items, [{ id: person.id, handle: null, name: '' }])
+  assert.equal((await call('PUT', '/v1/me/profile', { token: person.token, body: { name: 'Author', handle: offensive } })).code, 'handle_taken')
+  // A handle taken just before is held too.
+  const last = `h${hex(6)}`
+  await ok('PUT', '/v1/me/profile', { token: person.token, body: { name: 'Author', handle: last } })
+  review('remove-account', person.id)
+  assert.equal((await call('PUT', '/v1/me/profile', { token: (await account()).token, body: { name: 'A', handle: last } })).code, 'handle_taken')
+  assert.equal((await call('GET', '/v1/me', { token: person.token })).code, 'signed_out')
+  assert.equal((await call('GET', `/v1/plans/${id}`)).code, 'not_found')
+  // The same Google account cannot start again, and the daily job does not forget it.
+  await server.daily()
+  const back = await server.signIn(person.sub, { born: { year: 1990, month: 1 } })
+  assert.deepEqual([back.status, back.code], [403, 'barred'])
+})
+
+test('an approved version stays up, also against reporters who delete and come back', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Looked at' })
+  const subs = [hex(8), hex(8), hex(8)]
+  let reporters = []
+  for (const sub of subs) reporters.push(await old({ sub }))
+  const report = async () => {
+    for (const who of reporters) await ok('POST', '/v1/reports', { token: who.token, body: { about: 'plan', id, reason: 'spam' } })
+    return (await call('GET', `/v1/plans/${id}`)).status
+  }
+  assert.equal(await report(), 404)
+  review('approve', id, '1')
+  assert.equal(await report(), 200)
+  assert.doesNotMatch(review('list'), /Looked at/)
+  for (const who of reporters) await ok('DELETE', '/v1/me', { token: who.token })
+  reporters = []
+  for (const sub of subs) reporters.push(await old({ sub }))
+  assert.equal(await report(), 200)
+  // The maintainer still hears of it.
+  assert.match(review('list'), /Looked at/)
+  // A later version is judged anew.
+  await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Something else now' }) })
+  assert.equal((await call('GET', `/v1/plans/${id}`)).status, 200, 'reports about the version before do not count')
+  for (const who of reporters) await ok('DELETE', '/v1/me', { token: who.token })
+  reporters = [await old(), await old(), await old()]
+  assert.equal(await report(), 404)
+})
+
+test('dismissing the reports is a judgement too', async () => {
+  const person = await author()
+  const id = await publish(server, person, { title: 'Dismissed' })
+  const report = async () => ok('POST', '/v1/reports', { token: (await old()).token, body: { about: 'plan', id, reason: 'spam' } })
+  await report()
+  // Changed since the maintainer looked: not judged unseen.
+  await ok('PUT', `/v1/plans/${id}`, { token: person.token, body: planFile({ title: 'Swapped since' }) })
+  assert.throws(() => review('dismiss', id, '1'), /nothing was changed/i)
+  assert.equal(await db.prepare('SELECT judged FROM plans WHERE id = ?').bind(id).first('judged'), 0)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM reports WHERE plan_id = ? AND closed = 0').bind(id).first('n'), 1)
+  review('dismiss', id, '2')
+  for (let i = 0; i < 3; i++) await report()
+  assert.equal((await call('GET', `/v1/plans/${id}`)).status, 200)
+})
+
+test('only an id and a number ever reach the database', () => {
+  for (const args of [['approve', "x' OR '1'='1", '1'], ['approve', hex(), '1; DROP TABLE plans'], ['reject', '1'], ['dismiss', hex()], ['dismiss', hex(), "1' OR '1"], ['remove-account'], ['drop']]) {
+    assert.throws(() => review(...args), /usage/i)
+  }
+})

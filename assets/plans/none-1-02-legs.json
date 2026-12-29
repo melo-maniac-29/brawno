@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "title": "Legs without weights, 30 min",
+  "about": "For tired legs tomorrow, using only your body.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Legs",
+      "exercises": [
+        { "id": "bodyweight-squat", "sets": [{ "count": 3, "reps": [15, 25], "rest": 45 }] },
+        { "id": "bodyweight-reverse-lunge", "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "single-legged-romanian-deadlifts", "sets": [{ "count": 2, "reps": [8, 12], "rest": 45 }] },
+        { "id": "wall-sit", "sets": [{ "count": 4, "seconds": 40, "rest": 45 }] },
+        { "id": "glute-bridge", "sets": [{ "count": 3, "reps": [15, 25], "rest": 45 }] },
+        { "id": "split-squat-isometric-hold", "sets": [{ "count": 2, "seconds": 20, "rest": 45 }] }
+      ]
+    }
+  ]
+}

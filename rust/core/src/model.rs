@@ -1,0 +1,404 @@
+//! Plain data. Weight is in grams, distance in metres, time in seconds, instants in epoch milliseconds.
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    WeightReps,
+    BodyweightReps,
+    BodyweightAdded,
+    BodyweightAssisted,
+    Duration,
+    DistanceDuration,
+}
+
+impl Kind {
+    /// Timed kinds are completed by a duration, all others by reps.
+    pub fn is_timed(self) -> bool {
+        matches!(self, Kind::Duration | Kind::DistanceDuration)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MuscleShare {
+    pub name: String,
+    pub share: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mistake {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Exercise {
+    pub id: String,
+    pub name: String,
+    /// Filter labels. Empty means unknown; "No equipment" is explicit.
+    pub equipment: Vec<String>,
+    pub kind: Kind,
+    pub muscles: Vec<MuscleShare>,
+    pub mistakes: Vec<Mistake>,
+    pub clip_id: Option<String>,
+    pub custom: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewExercise {
+    pub name: String,
+    pub kind: Kind,
+    pub muscle: String,
+    pub clip_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SetType {
+    Normal,
+    WarmUp,
+    Drop,
+    Failure,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Values {
+    pub weight_grams: Option<i64>,
+    pub reps: Option<i64>,
+    pub duration_s: Option<i64>,
+    pub distance_m: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedSet {
+    pub set_type: SetType,
+    pub target: Values,
+    pub reps_max: Option<i64>,
+    /// 0 means no rest.
+    pub rest_s: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutineExercise {
+    pub exercise_id: String,
+    pub notes: String,
+    pub sets: Vec<PlannedSet>,
+    pub alternatives: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Routine {
+    pub id: i64,
+    pub name: String,
+    pub exercises: Vec<RoutineExercise>,
+}
+
+/// Seven days from Monday, each a routine or rest. It repeats until it is changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Week {
+    pub id: i64,
+    pub name: String,
+    /// Always 7 routine ids, Monday first. None is rest. In Dart, compare them with `listEquals`.
+    pub days: Vec<Option<i64>>,
+    /// At most one week is.
+    pub active: bool,
+}
+
+/// One day of a calendar week: what is planned and what happened.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayPlan {
+    /// 0 is Monday.
+    pub day: u8,
+    /// `YYYY-MM-DD`, as the app gave it.
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+    /// This date was changed, apart from the week.
+    pub changed: bool,
+    /// A finished workout that started on this day: the planned one if it was done, else any.
+    pub done_workout: Option<i64>,
+    /// The workout planned for this day was finished on it.
+    pub planned_done: bool,
+    /// Planned, before today, since the week is in use, not done and not made up later.
+    pub missed: bool,
+    /// Missed on its own day, and its routine was finished later that week.
+    pub made_up: bool,
+}
+
+/// A finished workout, as the day it was done on shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoneWorkout {
+    /// 0 is Monday.
+    pub day: u8,
+    pub id: i64,
+    pub name: String,
+    pub started_ms: i64,
+    pub ended_ms: i64,
+    pub sets: i64,
+    /// The movement of its first exercise.
+    pub picture: Option<String>,
+}
+
+/// A day with a workout still ahead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextDay {
+    /// 0 is Monday.
+    pub day: u8,
+    pub routine_id: i64,
+    /// False when it is a day of the week after.
+    pub this_week: bool,
+}
+
+/// A date on which something else is to be done than the week says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DateChange {
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+}
+
+/// Everything the Today page shows of one calendar week.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeekOverview {
+    /// The week in use.
+    pub week: Option<Week>,
+    /// Monday first.
+    pub days: Vec<DayPlan>,
+    /// One for each day with a finished workout.
+    pub done: Vec<DoneWorkout>,
+    /// Those that the days, the week in use and the coming changes point at.
+    pub routines: Vec<Routine>,
+    /// For each day, the first one after it with a workout, up to a week ahead.
+    pub next: Vec<Option<NextDay>>,
+    /// The oldest missed day whose routine is still there.
+    pub missed: Option<u8>,
+    /// Every changed date after today, the soonest first.
+    pub coming: Vec<DateChange>,
+}
+
+/// What a plan needs around you.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Place {
+    Gym,
+    Dumbbells,
+    /// No equipment.
+    None,
+}
+
+/// Routines meant to be done together, read from a plan file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plan {
+    pub title: String,
+    pub about: String,
+    pub author: String,
+    pub place: Place,
+    pub days: i64,
+    /// Seven entries, Monday first: the index of that day's routine, or None for rest. Empty only
+    /// for a plan to be written without a week.
+    pub week: Vec<Option<u32>>,
+    pub routines: Vec<Routine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkoutSet {
+    pub id: i64,
+    pub set_type: SetType,
+    pub values: Values,
+    /// Same set last time; only filled for the active workout.
+    pub previous: Option<Values>,
+    pub rest_s: i64,
+    pub done_at_ms: Option<i64>,
+    /// What this set beat when it was done. Worked out from history, never stored.
+    pub records: Vec<RecordKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkoutExercise {
+    pub id: i64,
+    pub exercise: Exercise,
+    pub notes: String,
+    pub sets: Vec<WorkoutSet>,
+    pub alternatives: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rest {
+    pub ends_at_ms: i64,
+    pub full_s: i64,
+    pub after_set: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Workout {
+    pub id: i64,
+    pub name: String,
+    pub started_ms: i64,
+    pub ended_ms: Option<i64>,
+    pub notes: String,
+    pub exercises: Vec<WorkoutExercise>,
+    pub current_set: Option<i64>,
+    pub rest: Option<Rest>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FinishCheck {
+    pub done: i64,
+    pub undone: i64,
+    pub routine_changed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkoutSummary {
+    pub id: i64,
+    pub name: String,
+    pub started_ms: i64,
+    pub ended_ms: i64,
+    pub sets: i64,
+    pub exercise_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExerciseSession {
+    pub workout_id: i64,
+    pub started_ms: i64,
+    pub sets: Vec<Values>,
+}
+
+/// Something a set can be the best at. Which ones an exercise has depends on its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RecordKind {
+    HeaviestWeight,
+    /// Estimated, in grams.
+    OneRepMax,
+    /// Weight times reps of one set, in grams.
+    SetVolume,
+    MostReps,
+    LeastAssistance,
+    LongestDuration,
+    LongestDistance,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExerciseRecord {
+    pub kind: RecordKind,
+    /// Grams, reps, seconds or metres, as the kind says.
+    pub value: i64,
+    pub workout_id: i64,
+    pub started_ms: i64,
+    /// The set that did it.
+    pub set: Values,
+}
+
+/// The best of one workout with an exercise. Only what applies to its kind is filled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgressPoint {
+    pub workout_id: i64,
+    pub started_ms: i64,
+    /// The heaviest set; with assistance, the least assisted one.
+    pub weight_grams: Option<i64>,
+    pub one_rep_max_grams: Option<i64>,
+    /// Weight times reps, all sets together, in grams.
+    pub volume: Option<i64>,
+    pub reps: Option<i64>,
+    pub duration_s: Option<i64>,
+    pub distance_m: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DoneExercise {
+    pub exercise: Exercise,
+    /// In how many workouts.
+    pub workouts: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MuscleSets {
+    pub muscle: String,
+    /// The part of the body it belongs to: Chest, Back, Legs, Shoulders, Arms or Core. A muscle
+    /// in none of them is its own.
+    pub group: String,
+    pub sets: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BodyWeight {
+    pub id: i64,
+    pub grams: i64,
+    pub at_ms: i64,
+}
+
+/// A part of the body the week in use trains, with less done so far than the rest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowGroup {
+    pub group: String,
+    /// The next day from today that trains it, Monday being 0, and the name of its routine.
+    pub day: Option<u8>,
+    pub routine: Option<String>,
+}
+
+/// What a backup file holds, to say before it replaces anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupSummary {
+    pub made_ms: i64,
+    /// Exercises the person made and can see.
+    pub exercises: i64,
+    pub routines: i64,
+    pub workouts: i64,
+    pub body_weights: i64,
+    pub weeks: i64,
+    pub first_workout_ms: Option<i64>,
+    pub last_workout_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Theme {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub theme: Theme,
+    pub pounds: bool,
+    pub miles: bool,
+    pub rest_s: i64,
+    pub keep_awake: bool,
+    pub female_body: bool,
+    /// The first time in the app is over: something was saved or a workout was started.
+    pub welcomed: bool,
+    /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
+    pub no_alerts: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            theme: Theme::System,
+            pounds: false,
+            miles: false,
+            rest_s: 90,
+            keep_awake: true,
+            female_body: false,
+            welcomed: false,
+            no_alerts: false,
+        }
+    }
+}
+
+/// A change waiting to be sent to the online service.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Outgoing {
+    pub id: i64,
+    /// Sent with every attempt, so that the service makes the change once.
+    pub write_id: String,
+    pub account: String,
+    pub method: String,
+    pub path: String,
+    pub body: String,
+    /// What the person did, to show while it waits or when it is given up.
+    pub label: String,
+    pub attempts: i64,
+    /// Why it was given up, in words for the person. None while it waits.
+    pub failed: Option<String>,
+}

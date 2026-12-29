@@ -1,0 +1,48 @@
+name: fit_app
+description: "A free, open-source workout log."
+publish_to: none
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.8
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^22.3.3
+  flutter_rust_bridge: 2.13.0
+  material_ui: ^1.1.0
+  path_provider: ^2.1.7
+  rust_lib_fit_app:
+    path: rust_builder
+  timezone: ^0.11.2
+  wakelock_plus: ^1.8.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/catalog.json
+    - assets/kinds.json
+    - assets/common.json
+    - assets/manifest.json
+    - assets/plans/
+    - assets/thumbs/
+    - assets/loops/
+    - assets/loops_large/
+    - assets/hero/
+    - assets/fonts/OFL.txt
+    - assets/licences/
+  fonts:
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk.ttf
+        - asset: assets/fonts/HankenGrotesk-Italic.ttf
+          style: italic

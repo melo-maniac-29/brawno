@@ -1,0 +1,841 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/main.dart';
+import 'package:fit_app/plans/plan_page.dart';
+import 'package:fit_app/plans/plan_row.dart';
+import 'package:fit_app/plans/plans.dart';
+import 'package:fit_app/plans/paged_plans.dart';
+import 'package:fit_app/plans/share_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/files.dart';
+import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/routine_page.dart';
+import 'package:flutter/services.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:fit_app/plans/choose_page.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/week/week_strip.dart';
+
+import 'live_support.dart';
+import 'support.dart';
+
+const _channel = MethodChannel('files');
+
+const _friends = '''{"format":1,"title":"From Ana","author":"Ana","about":"Short and hard.","place":"none","days":1,
+ "routines":[{"name":"Floor","exercises":[{"id":"push-up","sets":[{"count":3,"reps":[5,10],"rest":60}]}]}]}''';
+
+const _friendsWeek = '''{"format":1,"title":"Ana twice","author":"Ana","place":"none","days":2,
+ "week":[null,0,null,null,null,1,null],
+ "routines":[{"name":"Floor","exercises":[{"id":"push-up","sets":[{"count":3,"reps":[5,10],"rest":60}]}]},
+  {"name":"Legs at home","exercises":[{"id":"bodyweight-squat","sets":[{"count":3,"reps":[8,10],"rest":60}]}]}]}''';
+
+/// Stands in for Android: what the share sheet got, and what the picker and other apps hand over.
+class _Phone {
+  final shared = <Map<Object?, Object?>>[];
+  String? picked;
+  String? received;
+  PlatformException? failure;
+
+  /// How large a file the app was ready to take, each time it asked for one.
+  final limits = <Object?>[];
+
+  void listen(WidgetTester tester) {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      if (failure case final e?) throw e;
+      if (call.arguments case {'maxBytes': final limit}) limits.add(limit);
+      switch (call.method) {
+        case 'share':
+          shared.add(call.arguments as Map<Object?, Object?>);
+        case 'open':
+          return picked;
+        case 'takeReceived':
+          final once = received;
+          received = null;
+          return once;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+  }
+
+  /// Android says a file has arrived while the app runs.
+  Future<void> send(WidgetTester tester, String json) async {
+    received = json;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      _channel.name,
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('received')),
+      (_) {},
+    );
+    await tester.settle();
+  }
+}
+
+extension on WidgetTester {
+  Future<T> ask<T>(Future<T> Function() call) async => (await runAsync(call)) as T;
+
+  Future<List<String>> names() async => [for (final r in await ask(store.routines)) r.name];
+
+  Future<void> settle() async {
+    await answer();
+    await pump(const Duration(seconds: 1));
+    await answer();
+  }
+
+  Future<void> hit(Finder finder) async {
+    await ensureVisible(finder);
+    await pump();
+    await tap(finder);
+    await settle();
+  }
+
+  /// Lets the core and the assets answer until [finder] is there.
+  Future<void> until(Finder finder) async {
+    for (var i = 0; i < 20 && finder.evaluate().isEmpty; i++) {
+      await answer();
+    }
+    expect(finder, findsWidgets);
+    await settle();
+  }
+
+  /// Scrolls the page on top down to [finder].
+  Future<void> reach(Finder finder, {double by = 200}) async {
+    await scrollUntilVisible(finder, by, scrollable: _page, maxScrolls: 100);
+    await settle();
+  }
+
+  /// The app as someone past the welcome finds it.
+  Future<void> openApp({double textScale = 1, bool dark = true, bool welcomed = true}) async {
+    if (welcomed) {
+      await ask(() => store.saveSettings(settings: settings.value.change(welcomed: true)));
+      await ask(reloadSettings);
+    }
+    await show(const Shell(), textScale: textScale, dark: dark);
+  }
+
+  Future<void> toPlans() async {
+    await hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
+    await until(find.byType(PlanRow));
+  }
+
+  Future<void> toMine() async {
+    await toPlans();
+    await hit(find.text('Mine'));
+    await until(find.text('Open a plan file'));
+  }
+}
+
+/// The list that scrolls up and down on the page on top.
+Finder get _page => find
+    .descendant(
+      of: find.byType(ListView),
+      matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
+    )
+    .first;
+
+core.Routine _routine(String name, {String exercise = 'push-up'}) => core.Routine(
+  id: 0,
+  name: name,
+  exercises: [
+    core.RoutineExercise(
+      exerciseId: exercise,
+      notes: '',
+      sets: [planned(reps: 8, grams: 20000)],
+      alternatives: const [],
+    ),
+  ],
+);
+
+PlanCard _fake(String id, String title, {core.Place place = core.Place.gym, int days = 3}) => PlanCard(
+  id: id,
+  title: title,
+  author: '',
+  place: place,
+  week: [for (var day = 0; day < 7; day++) day < days],
+  days: days,
+  oneDay: false,
+  minutes: 30,
+  muscles: 'Chest',
+  groups: const {},
+  picture: null,
+  open: () => throw UnimplementedError(),
+);
+
+/// A list whose filter the test changes.
+class _Filtered extends StatelessWidget {
+  const _Filtered(this.filter);
+  final ValueNotifier<PlanFilter> filter;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ValueListenableBuilder(
+      valueListenable: filter,
+      builder: (context, filter, _) => PagedPlans(filter: filter, row: PlanRow.new),
+    ),
+  );
+}
+
+/// A source with plans for some numbers of days only.
+class _Some implements Plans {
+  _Some(this.days);
+  final List<int> days;
+  final asked = <(int?, String?)>[];
+
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
+    asked.add((filter.days, after));
+    final shown = filter.near == null ? filter.days : nearestDays(days, filter.near!);
+    return (
+      plans: [
+        for (final d in days)
+          if (d == shown) _fake('$d', '$d', place: filter.place!, days: d),
+      ],
+      next: null,
+    );
+  }
+}
+
+/// An online list of 200 plans that answers only when told to. Each page starts with the last plan
+/// of the page before, as happens when a list grows while it is read.
+class _Many implements Plans {
+  final asked = <(PlanFilter, String?)>[];
+  final _waiting = <Completer<void>>[];
+
+  int get unanswered => _waiting.where((c) => !c.isCompleted).length;
+
+  void answer(int request) => _waiting[request].complete();
+  void fail(int request) => _waiting[request].completeError(StateError('No connection'));
+
+  @override
+  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
+    asked.add((filter, after));
+    final gate = Completer<void>();
+    _waiting.add(gate);
+    await gate.future;
+    final all = [
+      for (var i = 0; i < 200; i++)
+        if (filter.days == null || i.isOdd) i,
+    ];
+    final from = after == null ? 0 : all.indexOf(int.parse(after));
+    final page = all.skip(from).take(limit).toList();
+    return (
+      plans: [for (final i in page) _fake('$i', 'Plan $i')],
+      next: from + limit < all.length ? '${page.last}' : null,
+    );
+  }
+}
+
+void main() {
+  useLiveModel();
+  late _Phone phone;
+  setUp(() {
+    rootBundle.clear();
+    plansPart.value = PlansPart.week;
+    homeTab.value = 0;
+    phone = _Phone();
+  });
+
+  test('with no plan for the days asked, the nearest days are offered, fewer first', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final (have, wanted, shown) in [
+      ([3, 4], 4, 4),
+      ([2, 4], 3, 2),
+      ([1, 5], 4, 5),
+      ([2], 6, 2),
+      ([6], 1, 6),
+    ]) {
+      expect(nearestDays(have, wanted), shown, reason: '$have, $wanted');
+    }
+    expect(nearestDays([], 3), isNull);
+  });
+
+  test('a file name is readable and safe', () {
+    expect(fileName('Upper body, 3 days'), 'Upper body 3 days.json');
+    expect(fileName('../../etc/passwd'), 'etc passwd.json');
+    expect(fileName('  ?*:|  '), 'Plan.json');
+    expect(fileName('Ganzkörper für Anfänger'), 'Ganzkörper für Anfänger.json');
+    expect(fileName('a' * 200), '${'a' * 50}.json');
+    expect(utf8.encode(fileName('💪' * 80)).length, lessThanOrEqualTo(255));
+  });
+
+  testWidgets('the shipped plans are a choice for every place, week and one day', (tester) async {
+    final source = ShippedPlans();
+    Future<List<PlanCard>> all(PlanFilter filter) async =>
+        (await tester.ask(() => source.find(filter, limit: 1000))).plans;
+    for (final place in core.Place.values) {
+      expect((await all(planFilter(oneDay: true, place: place))).length, greaterThanOrEqualTo(7), reason: '$place');
+      for (var days = 2; days <= 6; days++) {
+        final found = await all(planFilter(place: place, days: days));
+        expect(found, isNotEmpty, reason: '$place $days');
+        for (final card in found) {
+          expect((card.place, card.days, card.oneDay), (place, days, false));
+          expect(card.week.where((on) => on).length, days, reason: card.title);
+          expect(card.picture, isNotNull);
+          expect(card.minutes, greaterThan(0));
+        }
+      }
+    }
+
+    // A title that says how long it takes agrees with the app's estimate.
+    final singles = await all(planFilter(oneDay: true));
+    final timed = RegExp(r'(\d+) min$');
+    final said = [
+      for (final card in singles)
+        if (timed.firstMatch(card.title) case final match?) (card.title, int.parse(match[1]!), card.minutes),
+    ];
+    expect(said.length, greaterThanOrEqualTo(20));
+    for (final (title, words, estimate) in said) {
+      expect(estimate, words, reason: title);
+    }
+    expect((singles.first.place, singles.first.title), (core.Place.gym, 'Chest day, 45 min'));
+
+    // Muscle and time narrow the one-day workouts.
+    final chest = await all(planFilter(oneDay: true, muscle: 'Chest'));
+    expect(chest, isNotEmpty);
+    expect(chest.length, lessThan(singles.length));
+    expect(chest.every((p) => p.groups.contains('Chest')), isTrue);
+    final short = await all(planFilter(oneDay: true, minutes: 20));
+    expect(short, isNotEmpty);
+    expect(short.every((p) => p.minutes <= 20), isTrue);
+
+    // Pages do not overlap and together hold everything.
+    final pages = <String>[];
+    String? after;
+    do {
+      final page = await tester.ask(() => source.find(planFilter(oneDay: true), after: after, limit: 7));
+      pages.addAll(page.plans.map((p) => p.id));
+      after = page.next;
+    } while (after != null);
+    expect(pages, singles.map((p) => p.id));
+  });
+
+  testWidgets('200 plans come a page at a time, each once, through slow and failing answers', (tester) async {
+    final source = _Many();
+    final shipped = plans;
+    plans = source;
+    addTearDown(() => plans = shipped);
+    await tester.show(_Filtered(ValueNotifier(planFilter())));
+
+    ScrollPosition position() => tester.state<ScrollableState>(_page).position;
+    Future<void> toEnd() async {
+      // A lazy list only guesses how long it is, so it takes a few goes.
+      for (var i = 0; i < 10; i++) {
+        position().jumpTo(position().maxScrollExtent);
+        await tester.pump();
+      }
+    }
+
+    // A slow first page is asked for once, however long it takes.
+    await tester.pump(const Duration(seconds: 5));
+    expect(source.asked, [(planFilter(), null)]);
+    source.answer(0);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Plan 0'), findsOneWidget);
+
+    await toEnd();
+    await tester.pump(const Duration(seconds: 5));
+    await toEnd();
+    expect(source.asked.length, 2);
+    expect(source.asked[1].$2, '19');
+
+    // It fails: the plans stay, the reason is below them, and nothing is retried unasked.
+    source.fail(1);
+    await tester.pump();
+    await tester.pump();
+    await toEnd();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('No connection'), findsOneWidget);
+    expect(find.text('Plan 19'), findsOneWidget);
+    expect(source.asked.length, 2);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(source.asked[2].$2, '19');
+    final before = position().pixels;
+    source.answer(2);
+    await tester.pump();
+    await tester.pump();
+    expect(position().pixels, before, reason: 'the list stays where it was');
+    expect(find.text('No connection'), findsNothing);
+
+    for (var request = 3; ; request++) {
+      await toEnd();
+      if (request == source.asked.length) break;
+      expect(source.unanswered, 1, reason: 'one at a time');
+      source.answer(request);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    // From the top down: every plan, once, in order.
+    position().jumpTo(0);
+    await tester.pump();
+    final titles = <String>{};
+    while (true) {
+      final shown = tester.widgetList<PlanRow>(find.byType(PlanRow)).map((r) => r.plan.title).toList();
+      expect(shown.toSet().length, shown.length);
+      titles.addAll(shown);
+      if (position().pixels >= position().maxScrollExtent) break;
+      position().jumpTo(position().pixels + 200);
+      await tester.pump();
+    }
+    expect(titles.toList(), [for (var i = 0; i < 200; i++) 'Plan $i']);
+    final delegate = tester.widget<ListView>(find.byType(ListView)).childrenDelegate;
+    expect(delegate.estimatedChildCount, 200 + 1);
+  });
+
+  testWidgets('an answer to a filter that has changed is thrown away', (tester) async {
+    final source = _Many();
+    final shipped = plans;
+    plans = source;
+    addTearDown(() => plans = shipped);
+    final filter = ValueNotifier(planFilter());
+    await tester.show(_Filtered(filter));
+
+    filter.value = planFilter(days: 3);
+    await tester.pump();
+    expect(source.asked.last, (planFilter(days: 3), null));
+    source.answer(0); // late, and for the old filter
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PlanRow), findsNothing);
+    expect(source.asked.length, 2, reason: 'the new one is still the only one waited for');
+
+    source.answer(1);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Plan 1'), findsOneWidget);
+    expect(find.text('Plan 0'), findsNothing);
+  });
+
+  testWidgets('a week is filtered, looked through and used, ending on Today', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    expect(find.text('Whole week'), findsOneWidget);
+
+    await tester.hit(find.text('Any place'));
+    await tester.hit(find.text('No equipment'));
+    await tester.hit(find.text('Any days'));
+    await tester.hit(find.text('2 days'));
+    await tester.until(find.text('First push-ups'));
+    expect(find.text('2 days a week, by Brawno'), findsOneWidget, reason: 'the chosen place is not repeated');
+
+    await tester.hit(find.text('First push-ups'));
+    await tester.until(find.text('Use this week'));
+    expect(find.text('By Brawno'), findsOneWidget);
+    expect(find.text('No equipment, 2 days a week'), findsOneWidget);
+    expect(find.text('Supermans'), findsNothing);
+    await tester.reach(find.text('Glutes, push-ups and core'));
+    await tester.hit(find.text('Glutes, push-ups and core'));
+    await tester.reach(find.text('Supermans'));
+    expect(find.text('3 sets of 8 to 15'), findsOneWidget);
+    expect(await tester.names(), isEmpty);
+
+    // No week yet, so there is nothing to compare with.
+    await tester.hit(find.text('Use this week'));
+    await tester.until(find.text('Edit week'));
+    expect(await tester.names(), ['Push-ups and legs', 'Glutes, push-ups and core']);
+    expect((await tester.ask(store.weeks)).single.active, isTrue);
+    expect(homeTab.value, HomeTab.today.index);
+  });
+
+  testWidgets('a week that replaces one is shown beside it first', (tester) async {
+    await tester.openApp();
+    await tester.ask(() async {
+      final id = await store.saveRoutine(routine: _routine('Mine'));
+      final week = await store.saveWeek(
+        week: core.Week(id: 0, name: 'Old', days: [id, null, null, null, null, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+      await store.useWeek(id: week, todayDate: '2026-12-28');
+    });
+    phone
+      ..picked = _friendsWeek
+      ..listen(tester);
+    await tester.toMine();
+    await tester.hit(find.text('Open a plan file'));
+    await tester.until(find.text('Use this week'));
+
+    await tester.hit(find.text('Use this week'));
+    expect(find.text('Replace your week?'), findsOneWidget);
+    expect(find.text('Legs at home'), findsWidgets);
+    await tester.hit(find.text('Not now'));
+    expect((await tester.ask(store.weeks)).single.name, 'Old');
+    expect(await tester.names(), ['Mine']);
+
+    await tester.hit(find.text('Use this week'));
+    await tester.hit(find.text('Replace my week'));
+    await tester.until(find.text('Edit week'));
+    final weeks = await tester.ask(store.weeks);
+    expect({for (final w in weeks) w.name: w.active}, {'Old': false, 'Ana twice': true});
+    expect(await tester.names(), ['Mine', 'Floor', 'Legs at home']);
+    // The days are the file's.
+    final used = weeks.firstWhere((w) => w.active);
+    expect(used.days.map((d) => d != null), [false, true, false, false, false, true, false]);
+  });
+
+  testWidgets('a one-day workout is saved, put on a day or started', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.hit(find.text('One day'));
+    await tester.until(find.text('Chest day, 45 min'));
+    // The name says how long; the line under it does not say it again.
+    for (final row in tester.widgetList<DayRow>(find.byType(DayRow))) {
+      expect(row.name, endsWith(' min'));
+      expect(row.under, isNot(contains(' min')));
+    }
+    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Start now'));
+    expect(find.textContaining(', about '), findsNothing);
+    await tester.reach(find.text('Barbell bench press'));
+    expect(await tester.names(), isEmpty);
+
+    await tester.hit(find.text('Save'));
+    expect(find.text('Saved. It is under Mine.'), findsOneWidget);
+    expect(await tester.names(), ['Chest']);
+
+    // The note is above the buttons, so the next tap needs no wait.
+    await tester.hit(find.text('Put on a day'));
+    await tester.hit(find.text('Today'));
+    await tester.until(find.byType(TodayPage));
+    expect(await tester.names(), ['Chest'], reason: 'kept once');
+    expect(find.byType(PlanPage), findsNothing);
+
+    await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
+    await tester.until(find.text('Chest day, 45 min'));
+    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Start now'));
+    await tester.hit(find.text('Start now'));
+    await tester.until(find.byType(LivePage));
+    expect((await tester.ask(store.activeWorkout))?.name, 'Chest');
+    expect(await tester.names(), ['Chest']);
+  });
+
+  testWidgets('a picked plan file is shown first and saved only when asked', (tester) async {
+    phone.listen(tester);
+    await tester.openApp();
+    await tester.toMine();
+
+    await tester.hit(find.text('Open a plan file')); // picks nothing
+    expect(find.byType(PlanPage), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+
+    phone.picked = _friends;
+    await tester.hit(find.text('Open a plan file'));
+    await tester.until(find.text('Start now'));
+    for (final words in ['From Ana', 'By Ana', 'Short and hard.', 'Push up', '3 sets of 5 to 10']) {
+      await tester.reach(find.text(words));
+    }
+    expect(await tester.names(), isEmpty);
+
+    await tester.hit(find.text('Save'));
+    expect(await tester.names(), ['Floor']);
+  });
+
+  testWidgets('a bad file says why and saves nothing', (tester) async {
+    phone.listen(tester);
+    await tester.openApp();
+    await tester.toMine();
+    for (final (file, why) in [
+      ('hello', 'not valid'),
+      (_friends.replaceFirst('"format":1', '"format":9'), 'newer version'),
+      (_friends.replaceFirst('push-up', 'moon-walk'), 'moon-walk'),
+    ]) {
+      phone.picked = file;
+      await tester.hit(find.text('Open a plan file'));
+      expect(find.textContaining(why), findsOneWidget, reason: why);
+      expect(find.byType(PlanPage), findsNothing);
+      ScaffoldMessenger.of(tester.element(find.byType(TabNav))).removeCurrentSnackBar();
+      await tester.settle();
+    }
+
+    phone.failure = PlatformException(code: 'large', message: 'This file is too large');
+    await tester.hit(find.text('Open a plan file'));
+    expect(find.text('This file is too large'), findsOneWidget);
+    expect(await tester.names(), isEmpty);
+  });
+
+  testWidgets('a backup picked or sent as a plan says where it belongs', (tester) async {
+    phone.listen(tester);
+    await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+    final backup = await tester.ask(() => store.writeBackup(nowMs: 1));
+    await tester.openApp();
+    await tester.toMine();
+    // Most backups are larger than any plan.
+    phone.picked = backup + ' ' * planBytes;
+    await tester.hit(find.text('Open a plan file'));
+    expect(find.text('This is a backup, not a plan. Restore it from Settings.'), findsOneWidget);
+    expect(find.byType(PlanPage), findsNothing);
+    expect(phone.limits, everyElement(backupBytes));
+    expect(await tester.names(), ['Push day']);
+  });
+
+  testWidgets('a file that starts the app is shown over the welcome, and using it ends the welcome', (tester) async {
+    phone
+      ..listen(tester)
+      ..received = _friendsWeek;
+    await tester.openApp(welcomed: false);
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    await tester.until(find.byType(TabNav));
+    expect(await tester.names(), ['Floor', 'Legs at home']);
+    expect(find.text('Start training'), findsNothing);
+  });
+
+  testWidgets('a file that arrives during a workout leaves the workout running', (tester) async {
+    phone.listen(tester);
+    await tester.ask(
+      () => saveRoutine([
+        item(bench, [planned(reps: 8)]),
+      ], name: 'Mine'),
+    );
+    await tester.openApp();
+    await tester.hit(find.text('Start'));
+    await tester.until(find.byType(LivePage));
+
+    await phone.send(tester, _friendsWeek);
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    await tester.until(find.text('Your new week is on.'));
+    expect(find.byType(PlanPage), findsNothing);
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(await tester.names(), ['Mine', 'Floor', 'Legs at home']);
+    expect((await tester.ask(store.activeWorkout))?.name, 'Mine');
+  });
+
+  testWidgets('one routine is shared without weights', (tester) async {
+    phone.listen(tester);
+    final first = await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+    await tester.ask(() => store.saveRoutine(routine: _routine('Legs', exercise: 'bodyweight-squat')));
+    await tester.show(RoutinePage(first));
+    await tester.reach(find.text('Share'));
+    await tester.hit(find.text('Share'));
+    await tester.until(find.text('Share plan file'));
+    expect(find.text('Share Push day'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Push day'), findsOneWidget);
+    expect(find.text('Legs'), findsNothing);
+
+    await tester.hit(find.text('Share plan file'));
+    expect(phone.shared.single['name'], 'Push day.json');
+    final plan = jsonDecode(phone.shared.single['text']! as String) as Map<String, dynamic>;
+    expect((plan['title'], plan['days'], plan['place']), ('Push day', 1, 'gym'));
+    expect(plan.containsKey('about'), isFalse);
+    expect((plan['routines'] as List).map((r) => (r as Map)['name']), ['Push day']);
+    expect(phone.shared.single['text'], isNot(contains('weight')));
+    expect(find.text('Your weights and history are not shared.'), findsOneWidget);
+  });
+
+  testWidgets('a week is shared with its days', (tester) async {
+    phone.listen(tester);
+    final id = await tester.ask(() async {
+      final push = await store.saveRoutine(routine: _routine('Push day'));
+      final legs = await store.saveRoutine(routine: _routine('Legs', exercise: 'bodyweight-squat'));
+      return store.saveWeek(
+        week: core.Week(id: 0, name: 'Mine', days: [push, null, legs, null, push, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+    });
+    await tester.show(SharePage(weekId: id));
+    await tester.until(find.text('Share plan file'));
+    await tester.reach(find.widgetWithText(TextField, 'Mine'));
+    await tester.enterText(find.widgetWithText(TextField, 'Mine'), 'Week: A/B');
+    await tester.reach(find.text('No equipment'));
+    await tester.enterText(find.byType(TextField).last, 'For beginners');
+    await tester.hit(find.text('No equipment'));
+    await tester.hit(find.text('Share plan file'));
+    expect(phone.shared.single['name'], 'Week A B.json');
+    final text = phone.shared.single['text']! as String;
+    final plan = jsonDecode(text) as Map<String, dynamic>;
+    expect((plan['title'], plan['days'], plan['place'], plan['about']), ('Week: A/B', 3, 'none', 'For beginners'));
+    expect(plan['week'], [0, null, 1, null, 0, null, null]);
+    expect(plan['routines'], hasLength(2));
+    // What was sent opens again.
+    await tester.ask(() => store.readPlan(json: text));
+  });
+
+  testWidgets('a plan that cannot be shared says why', (tester) async {
+    phone.listen(tester);
+    await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+    final id = await tester.ask(() async => (await store.routines()).single.id);
+    await tester.show(SharePage(routineId: id));
+    await tester.until(find.text('Share plan file'));
+    await tester.reach(find.byType(TextField).first);
+    await tester.enterText(find.byType(TextField).first, ' ');
+    await tester.hit(find.text('Share plan file'));
+    expect(find.textContaining('title is missing'), findsOneWidget);
+    expect(phone.shared, isEmpty);
+
+    await tester.enterText(find.byType(TextField).first, 'Push');
+    phone.failure = PlatformException(code: 'share', message: 'No app can take this file');
+    await tester.hit(find.text('Share plan file'));
+    expect(find.text('No app can take this file'), findsOneWidget);
+  });
+
+  for (final dark in [true, false]) {
+    testWidgets('plans, one plan and Mine fit 320 px with text at 200% (dark: $dark)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+      await tester.openApp(textScale: 2, dark: dark);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pump();
+      await tester.toPlans();
+      Future<void> check() async {
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+
+      await check();
+      await tester.hit(find.descendant(of: find.byType(PlanRow).first, matching: find.byType(Text)).first);
+      await tester.until(find.text('Use this week'));
+      await check();
+      await tester.drag(_page, const Offset(0, -500));
+      await tester.settle();
+      await check();
+
+      await tester.hit(find.byType(BackArrow));
+      await tester.hit(find.text('One day'));
+      await tester.until(find.byType(DayRow));
+      await check();
+      await tester.hit(find.byType(DayRow).first);
+      await tester.until(find.text('Start now'));
+      await check();
+      await tester.hit(find.byType(BackArrow));
+      await tester.hit(find.text('Mine'));
+      await tester.until(find.text('My weeks'));
+      await check();
+      await tester.scrollUntilVisible(
+        find.text('Open a plan file'),
+        200,
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+      );
+      await check();
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('the weeks to choose from take one request, and say they are loading', (tester) async {
+    final source = _Some([2]);
+    plans = source;
+    addTearDown(() => plans = ShippedPlans());
+    await tester.show(const Scaffold(body: SizedBox()));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: ChoosePage(place: core.Place.gym, days: 6, onOwn: () {}),
+      ),
+    );
+    expect(find.text('Loading…'), findsOneWidget);
+    await tester.answer();
+    expect(source.asked, [(null, null)]);
+    expect(find.text('There is no week with 6 days here yet. These have 2 days.'), findsOneWidget);
+  });
+
+  testWidgets('a week that repeats one routine is a week, not a one-day workout', (tester) async {
+    final document = File('docs/plan-format.md').readAsStringSync();
+    final first = document.split('```json\n')[1].split('```')[0];
+    final plan = await tester.ask(() => store.readPlan(json: first));
+    expect(plan.routines, hasLength(1));
+    expect(isOneDay(plan), isFalse);
+    await tester.show(PlanPage(plan));
+    await tester.answer();
+    expect(find.text('Use this week'), findsOneWidget);
+    expect(find.text('Start now'), findsNothing);
+  });
+
+  testWidgets('a day is kept by Put on a day, and shows on Today without a week', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.hit(find.text('One day'));
+    await tester.until(find.text('Chest day, 45 min'));
+    await tester.hit(find.text('Chest day, 45 min'));
+    await tester.until(find.text('Start now'));
+    await tester.hit(find.text('Put on a day'));
+    await tester.hit(find.text('Saturday'));
+    await tester.until(find.byType(TodayPage));
+    final days = await tester.ask(() => viewWeek(today()));
+    final changed = days.where((d) => d.changed).single;
+    expect((changed.day, changed.routineId != null), (5, true));
+    expect(find.byType(WeekStrip), findsOneWidget);
+  });
+
+  testWidgets('the replace sheet can keep a week for later, and warns of changed dates', (tester) async {
+    await tester.openApp();
+    await tester.ask(() => store.setDate(date: dateText(today()), routineId: null));
+    await tester.toPlans();
+    await tester.until(find.byType(PlanRow));
+    await tester.hit(find.byType(PlanRow).first);
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    expect(find.textContaining('changes to single days'), findsOneWidget);
+    await tester.hit(find.text('Save for later'));
+    expect(find.text('Saved. It is under My weeks.'), findsOneWidget);
+    final weeks = await tester.ask(store.weeks);
+    expect((weeks.length, weeks.single.active), (1, false));
+    expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
+  });
+
+  testWidgets('routines no day uses are shown under the week and saved with it', (tester) async {
+    const file =
+        '{"format":1,"title":"Spare","place":"gym","days":1,"routines":['
+        '{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]},'
+        '{"name":"Pull day","exercises":[{"id":"lat-pulldown","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+    final plan = await tester.ask(() => store.readPlan(json: file));
+    await tester.show(PlanPage(plan));
+    await tester.until(find.text('Use this week'));
+    await tester.reach(find.text('Lat pulldown'));
+    expect(find.text('Also in this plan'), findsOneWidget);
+    expect(find.text('Pull day'), findsOneWidget);
+    await tester.hit(find.text('Use this week'));
+    expect(await tester.names(), ['Press day', 'Pull day']);
+  });
+
+  testWidgets('using the week that is already yours asks nothing and changes nothing', (tester) async {
+    const file =
+        '{"format":1,"title":"Mine already","place":"gym","days":2,"week":[0,null,0,null,null,null,null],'
+        '"routines":[{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
+    final plan = await tester.ask(() => store.readPlan(json: file));
+    await tester.ask(() async {
+      await store.usePlanWeek(name: plan.title, routines: plan.routines, days: plan.week, todayDate: '2026-12-28');
+      // The weights put in since are the person's own and do not make it another week.
+      final mine = (await store.routines()).single;
+      final entry = mine.exercises.single;
+      final heavier = core.PlannedSet(
+        setType: entry.sets.single.setType,
+        target: const core.Values(weightGrams: 60000, reps: 5),
+        restS: entry.sets.single.restS,
+      );
+      await store.saveRoutine(
+        routine: core.Routine(
+          id: mine.id,
+          name: mine.name,
+          exercises: [
+            core.RoutineExercise(exerciseId: entry.exerciseId, notes: '', sets: [heavier], alternatives: const []),
+          ],
+        ),
+      );
+      await store.setDate(date: dateText(today()), routineId: null);
+    });
+    await tester.show(PlanPage(plan));
+    await tester.until(find.text('Use this week'));
+    await tester.hit(find.text('Use this week'));
+    expect(find.text('This is already your week.'), findsOneWidget);
+    expect(find.textContaining('your week?'), findsNothing);
+    expect((await tester.ask(store.weeks)).length, 1);
+    expect(await tester.names(), ['Press day']);
+    expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
+  });
+}

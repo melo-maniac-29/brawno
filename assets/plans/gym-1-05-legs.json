@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "title": "Big leg day, 60 min",
+  "about": "For one long, hard session on the legs.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Legs",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["machine-hack-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 8], "rest": 180 }] },
+        { "id": "barbell-romanian-deadlift", "swaps": ["dumbbell-stiff-leg-deadlift"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 120 }] },
+        { "id": "machine-leg-press", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 120 }] },
+        { "id": "seated-leg-curl", "swaps": ["lying-leg-curl"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "machine-leg-extension", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "standing-calf-raise-machine", "swaps": ["machine-seated-calf-raise"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] }
+      ]
+    }
+  ]
+}

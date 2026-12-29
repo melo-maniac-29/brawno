@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// For the maintainer: look at what waits for a person and decide. It works on the local database
+// unless `--remote` is given. Run without arguments for the commands.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const USAGE = `usage: ./review [--remote] <command>
+  list                          what waits, what was hidden, and reports
+  show <plan>                   the plan file
+  approve <plan> <version>      list it (the version you looked at) and trust its author
+  reject <plan>                 take it out; the author's next plan waits again
+  dismiss <plan-or-account> <version>
+                                close the reports about the version you looked at
+  clear-profile <account>       empty a profile's name, handle, text and links
+  remove-account <account>      delete an account and everything in it, and bar its sign-in`
+
+const here = import.meta.dirname
+const args = process.argv.slice(2)
+let where = ['--local']
+if (args[0] === '--remote') where = [args.shift()]
+else if (args[0] === '--persist-to') where.push(...args.splice(0, 2))
+const [command, id, version] = args
+
+function stop(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+/** Runs statements in one go and gives the rows of each. */
+function run(sql) {
+  const out = execFileSync(path.join(here, 'node_modules/.bin/wrangler'), ['d1', 'execute', 'DB', ...where, '--json', '--command', sql], {
+    cwd: here,
+    encoding: 'utf8',
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' },
+  })
+  return JSON.parse(out.slice(out.indexOf('['))).map((r) => r.results)
+}
+
+const queries = (name) => fs.readFileSync(path.join(here, `src/queries/${name}.sql`), 'utf8').replace(/^--.*\n/gm, '')
+// JSON, so that nothing a stranger typed can steer the terminal.
+const print = (rows) => rows.forEach((row) => console.log(JSON.stringify(row)))
+const changed = (results) => {
+  if (!results.at(-1).length) stop('Nothing was changed: no such id, or it has changed since that version.')
+  console.log('done')
+}
+
+// Everything put into a statement below is checked here to be an id or a number.
+const needsId = !['list'].includes(command)
+if (needsId && !/^[0-9a-f]{32}$/.test(id ?? '')) stop(USAGE)
+if (['approve', 'dismiss'].includes(command) && !/^[0-9]{1,9}$/.test(version ?? '')) stop(USAGE)
+
+const now = Date.now()
+const owner = `(SELECT owner_id FROM plans WHERE id = '${id}')`
+// A handle a person takes away is held however short a time it was used.
+const holdHandle = `INSERT OR REPLACE INTO held_handles (handle, account_id, until)
+  SELECT handle, NULL, (unixepoch() + 90 * 86400) * 1000 FROM accounts WHERE id = '${id}' AND handle IS NOT NULL;`
+switch (command) {
+  case 'list':
+    console.log('Waiting or hidden:')
+    print(run(queries('to_review'))[0])
+    console.log('Reports:')
+    print(run(queries('reported'))[0])
+    break
+  case 'show':
+    print(run(`SELECT p.status, p.version, p.owner_id, a.name AS author, p.file FROM plans p JOIN accounts a ON a.id = p.owner_id WHERE p.id = '${id}'`)[0])
+    break
+  case 'approve': {
+    const seen = `EXISTS (SELECT 1 FROM plans WHERE id = '${id}' AND version = ${version})`
+    changed(
+      run(`UPDATE accounts SET trusted = 1 WHERE id = ${owner} AND ${seen};
+        UPDATE reports SET closed = 1 WHERE plan_id = '${id}' AND ${seen};
+        UPDATE plans SET status = 'listed', judged = version, updated_at = ${now} WHERE id = '${id}' AND version = ${version} RETURNING id`),
+    )
+    break
+  }
+  case 'reject':
+    changed(
+      run(`UPDATE accounts SET trusted = 0 WHERE id = ${owner};
+        UPDATE reports SET closed = 1 WHERE plan_id = '${id}';
+        UPDATE plans SET status = 'rejected', updated_at = ${now} WHERE id = '${id}' RETURNING id`),
+    )
+    break
+  case 'dismiss': {
+    const seen = `id = '${id}' AND version = ${version}`
+    changed(
+      run(`UPDATE plans SET judged = version WHERE ${seen};
+        UPDATE reports SET closed = 1 WHERE closed = 0 AND (plan_id = '${id}' OR account_id = '${id}')
+          AND (EXISTS (SELECT 1 FROM plans WHERE ${seen}) OR EXISTS (SELECT 1 FROM accounts WHERE ${seen}))
+          RETURNING n`),
+    )
+    break
+  }
+  case 'clear-profile':
+    changed(
+      run(`${holdHandle}
+        UPDATE reports SET closed = 1 WHERE account_id = '${id}';
+        UPDATE blocks SET handle = NULL, name = '' WHERE other_id = '${id}';
+        UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', trusted = 0, version = version + 1, updated_at = ${now}
+        WHERE id = '${id}';
+        UPDATE held_handles SET account_id = NULL WHERE account_id = '${id}';
+        SELECT id FROM accounts WHERE id = '${id}'`),
+    )
+    break
+  case 'remove-account':
+    // The sign-in cannot make an account again.
+    changed(
+      run(`${holdHandle}
+        INSERT INTO barred (key, reason) SELECT key, 'removed' FROM sign_ins WHERE account_id = '${id}'
+          ON CONFLICT (key) DO UPDATE SET reason = 'removed', until = NULL, adult_month = NULL;
+        DELETE FROM accounts WHERE id = '${id}' RETURNING id`),
+    )
+    break
+  default:
+    stop(USAGE)
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Heart pumping, 20 min",
+  "about": "For fitness and fat burning, with jumps.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Jumps and burpees",
+      "exercises": [
+        { "id": "squat-to-calf-raise", "sets": [{ "count": 3, "reps": [15, 20], "rest": 30 }] },
+        { "id": "jumping-jack", "sets": [{ "count": 3, "reps": [30, 40], "rest": 30 }] },
+        { "id": "burpee", "swaps": ["squat-thrusts"], "sets": [{ "count": 3, "reps": [6, 10], "rest": 45 }] },
+        { "id": "mountain-climber", "sets": [{ "count": 3, "reps": [20, 30], "rest": 30 }] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Weighted core, 15 min",
+  "about": "For a short, hard session on abs and sides.",
+  "author": "Brawno",
+  "place": "dumbbells",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Core",
+      "exercises": [
+        { "id": "dead-bug", "sets": [{ "count": 2, "reps": [8, 12], "rest": 15 }] },
+        { "id": "dumbbell-russian-twist", "sets": [{ "count": 2, "reps": [10, 20], "rest": 15 }] },
+        { "id": "dumbbell-situp", "sets": [{ "count": 2, "reps": [8, 15], "rest": 15 }] },
+        { "id": "dumbbell-side-bend", "sets": [{ "count": 2, "reps": [10, 15], "rest": 15 }] },
+        { "id": "dumbbell-side-plank", "swaps": ["elbow-side-plank"], "sets": [{ "count": 2, "seconds": 20, "rest": 30 }] }
+      ]
+    }
+  ]
+}

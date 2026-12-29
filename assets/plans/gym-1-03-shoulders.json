@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "title": "Round shoulders, 30 min",
+  "about": "For a short session on the shoulders.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Shoulders",
+      "exercises": [
+        { "id": "dumbbell-seated-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "reverse-pec-deck", "swaps": ["dumbbell-rear-delt-fly"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "cable-bar-face-pull", "swaps": ["cable-rope-face-pulls"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] }
+      ]
+    }
+  ]
+}

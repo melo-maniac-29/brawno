@@ -1,0 +1,302 @@
+/// The queue of changes: when it is sent, when it stops, and what each answer undoes.
+library;
+
+import 'dart:async';
+
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support.dart';
+import 'fake.dart';
+
+const _me = FakeService.myId;
+const _plan = 'c0000000000000000000000000000000';
+
+Future<List<Outgoing>> _waiting() => store.outbox(account: _me);
+
+/// A routine on this phone, and the id it is published under.
+Future<(int, String)> _publishedRoutine() async {
+  final routine = await store.keepRoutine(
+    routine: const Routine(id: 0, name: 'Push', exercises: []),
+  );
+  return (routine, await store.publishId(account: _me, week: false, id: routine));
+}
+
+void main() {
+  useRealStore();
+
+  /// Queues with no internet, then brings it back.
+  Future<Online> queued(FakeService service, List<(String, String)> changes) async {
+    service.offline = true;
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    for (final (method, path) in changes) {
+      await online.change('$method $path', method, path);
+    }
+    service.offline = false;
+    return online;
+  }
+
+  test('sending stops at the first change that has to wait', () async {
+    final service = FakeService()
+      ..answers['PUT /v1/follows/x'] = FakeService.error(429, 'rate_limited')
+      ..answers['PUT /v1/follows/y'] = null;
+    final online = await queued(service, [('PUT', '/v1/follows/x'), ('PUT', '/v1/follows/y')]);
+    await online.flush();
+    expect(service.requests, ['PUT /v1/follows/x']);
+    expect(await _waiting(), hasLength(2));
+  });
+
+  test('a session that ends mid-queue keeps what is left, for signing in again, also after a restart', () async {
+    final service = FakeService()
+      ..answers['PUT /v1/follows/x'] = FakeService.error(401, 'signed_out')
+      ..answers['PUT /v1/follows/y'] = null;
+    service.offline = true;
+    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
+    var online = fakeOnline(service, vault: vault);
+    await online.load();
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    await online.change('Follow Y', 'PUT', '/v1/follows/y');
+    service.offline = false;
+    await online.flush();
+    online.dispose();
+    expect((online.signedIn, service.requests.length), (false, 1));
+    online = fakeOnline(service, vault: vault);
+    await online.load();
+    expect(await _waiting(), hasLength(2));
+    service.signsIn();
+    service.answers['PUT /v1/follows/x'] = null;
+    await online.signIn('google');
+    await online.flush();
+    expect(service.requests, containsAllInOrder(['PUT /v1/follows/x', 'PUT /v1/follows/y']));
+    expect(await _waiting(), isEmpty);
+  });
+
+  test('changes restored on a phone without their session are dropped, never sent', () async {
+    await store.outboxAdd(
+      change: const Outgoing(
+        id: 0,
+        writeId: '',
+        account: _me,
+        method: 'DELETE',
+        path: '/v1/plans/$_plan',
+        body: '',
+        label: 'Old',
+        attempts: 0,
+      ),
+    );
+    final service = FakeService()..signsIn();
+    final online = fakeOnline(service);
+    await online.load();
+    expect(await _waiting(), isEmpty);
+    await online.signIn('google');
+    await online.flush();
+    expect(service.requests, isNot(contains('DELETE /v1/plans/$_plan')));
+  });
+
+  test('deleting what is already gone is done', () async {
+    final online = await queued(FakeService(), [('DELETE', '/v1/follows/x')]);
+    await online.flush();
+    expect(await _waiting(), isEmpty);
+  });
+
+  test('lists are asked again after a block', () async {
+    final service = FakeService()..answers['PUT /v1/blocks/x'] = null;
+    final online = await signedIn(service);
+    final before = online.lists;
+    await online.change('Block X', 'PUT', '/v1/blocks/x');
+    expect(online.lists, before + 1);
+  });
+
+  test('a refused publish takes a new id next time', () async {
+    final (routine, id) = await _publishedRoutine();
+    final service = FakeService();
+    final online = await queued(service, [('PUT', '/v1/plans/$id')]);
+    await online.flush();
+    expect((await _waiting()).single.failed, isNotNull);
+    expect(await online.planId(account: _me, week: false, localId: routine), isNot(id));
+  });
+
+  test('a take-down takes its id with it, and one still waiting already means a new id', () async {
+    final (routine, id) = await _publishedRoutine();
+    final service = FakeService()..answers['DELETE /v1/plans/$id'] = null;
+    final online = await queued(service, [('DELETE', '/v1/plans/$id')]);
+    expect(await online.publishedAs(account: _me, week: false, localId: routine), isNull);
+    final next = await online.planId(account: _me, week: false, localId: routine);
+    expect(next, isNot(id));
+    service.answers['PUT /v1/plans/$next'] = null;
+    await online.change('Publish', 'PUT', '/v1/plans/$next');
+    expect(service.requests, ['DELETE /v1/plans/$id', 'PUT /v1/plans/$next']);
+
+    service.answers['DELETE /v1/plans/$next'] = null;
+    await online.change('Take down', 'DELETE', '/v1/plans/$next');
+    expect(await store.published(account: _me, week: false, id: routine), isNull);
+  });
+
+  test('a refused count is undone, and so is one removed before it is sent', () async {
+    final service = FakeService()..answers['POST /v1/plans/$_plan/use'] = FakeService.error(404, 'not_found');
+    service.offline = true;
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    Future<bool> counted() => store.counted(account: _me, planId: _plan);
+    Future<void> count(bool wanted) async {
+      await store.setCounted(account: _me, planId: _plan, counted: wanted);
+      await online.change('Count', 'POST', '/v1/plans/$_plan/use', body: {'consent': wanted});
+    }
+
+    for (final wanted in [true, false]) {
+      await count(wanted);
+      await online.dismiss((await _waiting()).single);
+      expect(await counted(), !wanted);
+      expect(await _waiting(), isEmpty);
+    }
+    await count(true);
+    service.offline = false;
+    await online.flush();
+    expect(await counted(), isFalse);
+  });
+
+  test('a change removed while another is being sent is not sent', () async {
+    final hanging = Completer<Object?>();
+    final service = FakeService()
+      ..answers['PUT /v1/follows/x'] = hanging.future
+      ..answers['PUT /v1/follows/y'] = null;
+    final online = await queued(service, [('PUT', '/v1/follows/x'), ('PUT', '/v1/follows/y')]);
+    final round = online.flush();
+    while (service.asked.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await online.dismiss((await _waiting()).last);
+    hanging.complete(null);
+    await round;
+    expect(service.requests, ['PUT /v1/follows/x']);
+  });
+
+  test('what waits is tried again after a while', () async {
+    final service = FakeService()
+      ..offline = true
+      ..answers['PUT /v1/follows/x'] = null;
+    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
+    final online = Online(
+      Uri.parse('https://service.test'),
+      google: FakeGoogle(),
+      vault: vault,
+      send: service.send,
+      retryAfter: const Duration(milliseconds: 50),
+    );
+    addTearDown(online.dispose);
+    await online.load();
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    service.offline = false;
+    for (var i = 0; i < 100 && (await _waiting()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(await _waiting(), isEmpty);
+  });
+
+  test('nothing is asked again before a used-up day is over', () async {
+    final service = FakeService();
+    var reset = DateTime.now().add(const Duration(seconds: 1));
+    service.answers['PUT /v1/follows/x'] = (Asked _) => DateTime.now().isBefore(reset)
+        ? FakeService.error(429, 'daily_limit', retryAt: reset.millisecondsSinceEpoch)
+        : null;
+    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
+    final online = Online(
+      Uri.parse('https://service.test'),
+      google: FakeGoogle(),
+      vault: vault,
+      send: service.send,
+      retryAfter: const Duration(milliseconds: 20),
+    );
+    addTearDown(online.dispose);
+    await online.load();
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(service.asked, hasLength(1));
+    for (var i = 0; i < 200 && (await _waiting()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(await _waiting(), isEmpty);
+    expect(service.asked, hasLength(2));
+  });
+
+  test('removing an unsent first publish forgets its id; removing a later change keeps it', () async {
+    final routine = await store.keepRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+    final service = FakeService();
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    Future<String?> id() => store.published(account: _me, week: false, id: routine);
+    Future<void> publish() => online.publish('Publish', '{}', account: _me, week: false, localId: routine);
+    Future<void> remove() async => online.dismiss((await _waiting()).last);
+
+    service.offline = true;
+    await publish();
+    await publish();
+    final made = await id();
+    await remove();
+    expect(await id(), made, reason: 'the other one still publishes it');
+    await remove();
+    expect(await id(), isNull);
+
+    service.offline = false;
+    service.answers['PUT /v1/plans/x'] = null;
+    await publish().then((_) {}, onError: (_) {});
+    // The refusal above took its id; this time it is accepted.
+    for (final change in await _waiting()) {
+      await online.dismiss(change);
+    }
+    service.offline = true;
+    await publish();
+    final sent = (await id())!;
+    service.offline = false;
+    service.answers['PUT /v1/plans/$sent'] = null;
+    await online.flush();
+    expect(await _waiting(), isEmpty);
+    service.offline = true;
+    await publish();
+    await remove();
+    expect(await id(), sent);
+  });
+
+  test('signing out forgets the id of a publish it throws away', () async {
+    final routine = await store.keepRoutine(
+      routine: const Routine(id: 0, name: 'Push', exercises: []),
+    );
+    final online = await signedIn(FakeService()..offline = true);
+    await online.publish('Publish', '{}', account: _me, week: false, localId: routine);
+    await online.signOut();
+    expect(await store.published(account: _me, week: false, id: routine), isNull);
+    online.dispose();
+  });
+
+  test('why a change waits is said as it is', () async {
+    final now = DateTime(2026, 12, 29, 20);
+    final service = FakeService()..offline = true;
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    Future<String> said() async {
+      expect(await online.change('Follow X', 'PUT', '/v1/follows/x'), Sent.later);
+      return online.whyWaiting(now);
+    }
+
+    expect(await said(), 'It will be sent when you are connected.');
+    service.offline = false;
+    service.answers['PUT /v1/follows/x'] = FakeService.error(
+      429,
+      'daily_limit',
+      retryAt: DateTime(2026, 12, 30, 5, 30).millisecondsSinceEpoch,
+    );
+    expect(await said(), "You have reached today's limit. Try again after 05:30 tomorrow. It will be sent then.");
+    service.answers['PUT /v1/follows/x'] = FakeService.error(429, 'rate_limited');
+    expect(await said(), 'Too many requests at once. It will be sent in a minute.');
+    service.answers['PUT /v1/follows/x'] = FakeService.error(500, 'internal');
+    expect(await said(), 'Something went wrong at our end. It will be tried again.');
+    service.answers['PUT /v1/follows/x'] = null;
+    await online.flush();
+    expect(await _waiting(), isEmpty);
+  });
+}

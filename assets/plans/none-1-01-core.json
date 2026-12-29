@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "Core on the floor, 15 min",
+  "about": "For abs and sides anywhere.",
+  "author": "Brawno",
+  "place": "none",
+  "days": 1,
+  "routines": [
+    {
+      "name": "Core",
+      "exercises": [
+        { "id": "crunches", "sets": [{ "count": 3, "reps": [12, 20], "rest": 10 }] },
+        { "id": "dead-bug", "sets": [{ "count": 3, "reps": [8, 12], "rest": 10 }] },
+        { "id": "reverse-crunch", "sets": [{ "count": 3, "reps": [10, 15], "rest": 10 }] },
+        { "id": "front-plank-on-elbows", "sets": [{ "count": 3, "seconds": 30, "rest": 10 }] },
+        { "id": "bicycle-crunches", "sets": [{ "count": 2, "reps": [15, 30], "rest": 15 }] }
+      ]
+    }
+  ]
+}

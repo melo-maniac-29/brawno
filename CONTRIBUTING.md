@@ -1,0 +1,40 @@
+# How we work on Brawno
+
+Run `./check` before every commit. It checks formatting, lints and all tests, and GitHub runs the same script on every pull request.
+
+## Tests
+
+- **A feature comes with tests for its rules and for the ways it can fail.** Coverage is information, not a target: write tests where a bug would hurt.
+- **A bug fix comes with a test that fails without the fix.** See it fail, then pass.
+- **Tests never use the internet or your real data.** They run on temporary files and local servers.
+- **Never weaken a test to make it pass.** If the rule changed, say so in the commit.
+- **Run everything before calling a change done**, not only the tests near it.
+
+| What changed | Where its test goes |
+|---|---|
+| A workout, routine or history rule | `rust/core/tests/` |
+| A call from the app into Rust | `test/store_test.dart` |
+| A screen or shared widget | `test/`, as a widget test, also with 200% text |
+| The online service | `service/test/`, run by `service/check` (`./check` does not call it) |
+| The 3D player, alerts, or being closed by the phone | On a real phone |
+
+## Code
+
+- **Rules live in `rust/core`.** Screens show data and send taps. The bridge in `rust/src/api` only passes calls on.
+- **The core never reads the clock.** The time is passed in, so tests can use any time.
+- **Every change to saved data is one transaction.** It happens fully or not at all.
+- **Units are whole numbers:** grams, metres, seconds and milliseconds. Kilograms and pounds exist only on screen.
+- **Files in `lib/src/rust` and `rust/src/frb_generated.rs` are generated.** Change `rust/src/api`, then run `flutter_rust_bridge_codegen generate`.
+- **Knowledge goes in the repo**, in code, a test or a document, never only in someone's head.
+- **Add a dependency only when it clearly beats a few lines of our own.**
+  Its licence must allow shipping it in an MIT app, and its notice must be on the app's licence page: run
+  `python3 tool/notices.py` after a Rust change, and update its list after an Android one.
+
+## Saved data
+
+People's training history must survive every update.
+
+- After a release, never edit an existing migration in `rust/core/src/db.rs`. Add a new one.
+- A new migration comes with a test that upgrades a file from the previous version with data in it.
+- The app refuses a file made by a newer version instead of damaging it.
+- An exercise that was once shipped keeps its id and stays in `assets/catalog.json`. Backups and shared plans name it.

@@ -1,0 +1,92 @@
+//! Brawno's online service: a Cloudflare Worker with a D1 database. See README.md.
+//!
+//! Who may do what is decided in [`may`]. What the phone sends is checked in [`check`].
+
+mod card;
+mod catalog;
+pub mod check;
+mod google;
+pub mod may;
+mod page;
+mod people;
+mod plans;
+mod reply;
+mod session;
+mod store;
+mod web;
+
+use brawno_api::Code;
+use worker::{event, Context, Env, Method, Request, Response, ScheduleContext, ScheduledEvent};
+
+use crate::{
+    reply::{Answer, Fail},
+    web::Call,
+};
+
+#[event(fetch)]
+async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response> {
+    // What the log calls this request. Never the path: it can hold a handle, and the query a search.
+    let mut name = "unknown";
+    match route(req, env, &mut name).await {
+        Ok(response) => Ok(response),
+        Err(fail) => fail.respond(name),
+    }
+}
+
+/// The daily job (`triggers` in wrangler.jsonc).
+#[event(scheduled)]
+async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+    match env.d1("DB") {
+        Ok(db) => session::clean(&db, web_sys::js_sys::Date::now() as i64).await,
+        Err(e) => Fail::from(e).log("daily job"),
+    }
+}
+
+async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
+    use Method::{Delete, Get, Post, Put};
+    let path = req.path();
+    let method = req.method();
+    let mut call = Call::new(req, env)?;
+    call.limit("LIMIT_ADDRESS", &call.address()).await?;
+    let parts: Vec<&str> = path.split('/').skip(1).collect();
+
+    macro_rules! to {
+        ($label:literal, $handler:expr) => {{
+            *name = $label;
+            $handler.await
+        }};
+    }
+    match (method, parts.as_slice()) {
+        (Post, ["v1", "nonces"]) => to!("POST nonces", session::nonce(&mut call)),
+        (Post, ["v1", "sessions"]) => to!("POST sessions", session::sign_in(&mut call)),
+        (Delete, ["v1", "sessions", "current"]) => {
+            to!("DELETE session", session::sign_out(&mut call))
+        }
+        (Delete, ["v1", "sessions"]) => {
+            to!("DELETE sessions", session::sign_out_everywhere(&mut call))
+        }
+        (Get, ["v1", "me"]) => to!("GET me", people::me(&mut call)),
+        (Delete, ["v1", "me"]) => to!("DELETE me", people::delete_me(&mut call)),
+        (Put, ["v1", "me", "profile"]) => to!("PUT profile", people::edit_profile(&mut call)),
+        (Get, ["v1", "me", "following"]) => to!("GET following", people::following(&mut call)),
+        (Get, ["v1", "me", "followers"]) => to!("GET followers", people::followers(&mut call)),
+        (Get, ["v1", "me", "blocks"]) => to!("GET blocks", people::blocked(&mut call)),
+        (Get, ["v1", "me", "plans"]) => to!("GET my plans", plans::mine(&mut call)),
+        (Get, ["v1", "profiles", handle]) => to!("GET profile", people::profile(&mut call, handle)),
+        (Get, ["v1", "profiles", handle, "plans"]) => {
+            to!("GET profile plans", plans::theirs(&mut call, handle))
+        }
+        (Put, ["v1", "follows", id]) => to!("PUT follow", people::follow(&mut call, id)),
+        (Delete, ["v1", "follows", id]) => to!("DELETE follow", people::unfollow(&mut call, id)),
+        (Put, ["v1", "blocks", id]) => to!("PUT block", people::block(&mut call, id)),
+        (Delete, ["v1", "blocks", id]) => to!("DELETE block", people::unblock(&mut call, id)),
+        (Get, ["p", id]) => to!("GET shared", plans::shared(&mut call, id)),
+        (Get, ["v1", "plans"]) => to!("GET plans", plans::browse(&mut call)),
+        (Get, ["v1", "plans", id]) => to!("GET plan", plans::get(&mut call, id)),
+        (Put, ["v1", "plans", id]) => to!("PUT plan", plans::publish(&mut call, id)),
+        (Delete, ["v1", "plans", id]) => to!("DELETE plan", plans::take_down(&mut call, id)),
+        (Post, ["v1", "plans", id, "use"]) => to!("POST use", plans::count_use(&mut call, id)),
+        (Post, ["v1", "reports"]) => to!("POST report", plans::report(&mut call)),
+        _ => Err(Fail::new(Code::NotFound)),
+    }
+}

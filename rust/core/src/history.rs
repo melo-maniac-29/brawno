@@ -1,0 +1,344 @@
+//! Finishing a workout, and everything about finished ones.
+use anyhow::{ensure, Context};
+use rusqlite::{params, Connection};
+
+use crate::state::{ExerciseRow, SetRow, State};
+use crate::{
+    catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
+    RoutineExercise, Store, Values, Workout, WorkoutSummary,
+};
+
+/// Finished workouts containing an exercise, newest first, each with its done sets in order.
+/// Only those before `before` in the order of `(started_ms, id)`.
+fn sessions(
+    db: &Connection,
+    exercise_id: &str,
+    before: (i64, i64),
+    limit: i64,
+) -> Result<Vec<ExerciseSession>> {
+    let mut workouts = db.prepare_cached(
+        // Walks back from the newest and stops at the limit, so years of history cost nothing.
+        "SELECT w.id, w.started_ms FROM workouts w
+         WHERE w.ended_ms IS NOT NULL AND (w.started_ms, w.id) < (?3, ?4) AND EXISTS (
+             SELECT 1 FROM workout_exercises e JOIN workout_sets s ON s.workout_exercise_id = e.id
+             WHERE e.exercise_id = ?1 AND e.workout_id = w.id AND s.done_at_ms IS NOT NULL)
+         ORDER BY w.started_ms DESC, w.id DESC LIMIT ?2",
+    )?;
+    let mut sets = db.prepare_cached(
+        "SELECT s.weight_grams, s.reps, s.duration_s, s.distance_m FROM workout_exercises e
+         JOIN workout_sets s ON s.workout_exercise_id = e.id
+         WHERE e.workout_id = ?1 AND e.exercise_id = ?2 AND s.done_at_ms IS NOT NULL
+         ORDER BY e.position, s.position",
+    )?;
+    let found = workouts.query_map(
+        params![exercise_id, limit.max(0), before.0, before.1],
+        |r| Ok((r.get::<_, i64>(0)?, r.get(1)?)),
+    )?;
+    found
+        .map(|item| {
+            let (workout_id, started_ms) = item?;
+            let values = sets.query_map(params![workout_id, exercise_id], |r| {
+                Ok(Values {
+                    weight_grams: r.get(0)?,
+                    reps: r.get(1)?,
+                    duration_s: r.get(2)?,
+                    distance_m: r.get(3)?,
+                })
+            })?;
+            Ok(ExerciseSession {
+                workout_id,
+                started_ms,
+                sets: values.collect::<rusqlite::Result<_>>()?,
+            })
+        })
+        .collect()
+}
+
+/// The done sets from the latest finished workout with this exercise.
+pub(crate) fn last_time(db: &Connection, exercise_id: &str) -> Result<Vec<Values>> {
+    let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1)?.pop();
+    Ok(latest.map(|s| s.sets).unwrap_or_default())
+}
+
+/// The routine a workout came from, if it is still exactly as it was at the start.
+fn untouched_routine(db: &Connection, state: &State) -> Result<Option<Routine>> {
+    let (Some(id), Some(plan)) = (state.routine_id, &state.plan) else {
+        return Ok(None);
+    };
+    Ok(routines::find(db, id)?.filter(|stored| stored == plan))
+}
+
+/// Whether exercises or sets were added, removed, replaced or reordered. Values do not count.
+fn differs_from_plan(state: &State, plan: &Routine) -> bool {
+    let actual: Vec<(Option<usize>, Vec<Option<usize>>)> = state
+        .rows
+        .chunk_by(|a, b| a.slot == b.slot)
+        .map(|rows| {
+            let sets = rows.iter().flat_map(|r| &r.sets);
+            (rows[0].plan_index, sets.map(|s| s.plan_set).collect())
+        })
+        .collect();
+    let planned: Vec<(Option<usize>, Vec<Option<usize>>)> = plan
+        .exercises
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (Some(i), (0..e.sets.len()).map(Some).collect()))
+        .collect();
+    actual != planned
+}
+
+/// The plan with today's structure. What was already planned keeps its targets and notes.
+fn updated_routine(state: &State, plan: &Routine) -> Routine {
+    let mut slots: Vec<Vec<&ExerciseRow>> = Vec::new();
+    for row in &state.rows {
+        match slots.iter_mut().find(|s| s[0].slot == row.slot) {
+            Some(slot) => slot.push(row),
+            None => slots.push(vec![row]),
+        }
+    }
+    let exercises = slots
+        .iter()
+        .filter_map(|rows| {
+            let first = rows[0];
+            let planned = first.plan_index.and_then(|i| plan.exercises.get(i));
+            let sets: Vec<PlannedSet> = rows
+                .iter()
+                .flat_map(|r| &r.sets)
+                .map(|set| {
+                    let old = set.plan_set.and_then(|i| planned?.sets.get(i));
+                    old.cloned().unwrap_or_else(|| PlannedSet {
+                        set_type: set.set_type,
+                        target: set.values.clone(),
+                        reps_max: None,
+                        rest_s: set.rest_s,
+                    })
+                })
+                .collect();
+            // All sets taken away means the exercise was dropped.
+            if sets.is_empty() && planned.is_none_or(|p| !p.sets.is_empty()) {
+                return None;
+            }
+            Some(RoutineExercise {
+                exercise_id: first.planned_exercise_id.clone(),
+                notes: planned.map_or(&first.notes, |p| &p.notes).clone(),
+                alternatives: planned
+                    .map_or(&first.alternatives, |p| &p.alternatives)
+                    .clone(),
+                sets,
+            })
+        })
+        .collect();
+    Routine {
+        id: plan.id,
+        name: plan.name.clone(),
+        exercises,
+    }
+}
+
+fn tidy_name(name: String) -> String {
+    match name.trim() {
+        "" => "Workout".into(),
+        trimmed => trimmed.into(),
+    }
+}
+
+/// Those started at or after `from`, and before `to` in the order of `(started_ms, id)`.
+fn summaries(
+    db: &Connection,
+    from: i64,
+    to: (i64, i64),
+    limit: i64,
+) -> Result<Vec<WorkoutSummary>> {
+    let mut statement = db.prepare(
+        "SELECT id, name, started_ms, ended_ms FROM workouts
+         WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND (started_ms, id) < (?2, ?3)
+         ORDER BY started_ms DESC, id DESC LIMIT ?4",
+    )?;
+    let found = statement.query_map(params![from, to.0, to.1, limit], |r| {
+        Ok(WorkoutSummary {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            started_ms: r.get(2)?,
+            ended_ms: r.get(3)?,
+            sets: 0,
+            exercise_ids: Vec::new(),
+        })
+    })?;
+    let mut list = found.collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut rows = db.prepare(
+        "SELECT e.exercise_id, count(s.done_at_ms) FROM workout_exercises e
+         LEFT JOIN workout_sets s ON s.workout_exercise_id = e.id
+         WHERE e.workout_id = ?1 GROUP BY e.id ORDER BY e.position",
+    )?;
+    for summary in &mut list {
+        let found = rows.query_map([summary.id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })?;
+        for row in found {
+            let (exercise_id, sets) = row?;
+            summary.sets += sets;
+            if !summary.exercise_ids.contains(&exercise_id) {
+                summary.exercise_ids.push(exercise_id);
+            }
+        }
+    }
+    Ok(list)
+}
+
+/// Rows as edited by the user. Ids are kept only if they already belong to this workout.
+fn edited_rows(
+    db: &Connection,
+    state: &mut State,
+    edited: Workout,
+    ended_ms: i64,
+) -> Result<Vec<ExerciseRow>> {
+    let mut row_ids: Vec<i64> = state.rows.iter().map(|r| r.id).collect();
+    let mut set_ids: Vec<i64> = state.sets().map(|s| s.id).collect();
+    let claim =
+        |ids: &mut Vec<i64>, id: i64, state: &mut State| match ids.iter().position(|&x| x == id) {
+            Some(i) => ids.swap_remove(i),
+            None => state.new_id(),
+        };
+    let mut rows = Vec::new();
+    for (slot, exercise) in edited.exercises.into_iter().enumerate() {
+        if exercise.sets.is_empty() {
+            continue;
+        }
+        let kind = catalog::get(db, &exercise.exercise.id)?.kind;
+        let mut sets = Vec::new();
+        for set in exercise.sets {
+            workout::check_complete(kind, &set.values)?;
+            ensure!(set.rest_s >= 0, "Rest cannot be negative");
+            sets.push(SetRow {
+                id: claim(&mut set_ids, set.id, state),
+                set_type: set.set_type,
+                values: set.values.clone(),
+                rest_s: set.rest_s,
+                done_at_ms: set.done_at_ms.or(Some(ended_ms)),
+                plan_set: None,
+            });
+        }
+        rows.push(ExerciseRow {
+            id: claim(&mut row_ids, exercise.id, state),
+            slot: slot as i64,
+            planned_exercise_id: exercise.exercise.id.clone(),
+            exercise_id: exercise.exercise.id,
+            plan_index: None,
+            notes: exercise.notes,
+            alternatives: exercise.alternatives,
+            sets,
+        });
+    }
+    ensure!(!rows.is_empty(), "A workout needs at least one set");
+    Ok(rows)
+}
+
+impl Store {
+    pub fn finish_check(&self) -> Result<FinishCheck> {
+        let state = State::active(&self.db)?;
+        let done = state.sets().filter(|s| s.done_at_ms.is_some()).count() as i64;
+        let plan = untouched_routine(&self.db, &state)?;
+        Ok(FinishCheck {
+            done,
+            undone: state.sets().count() as i64 - done,
+            routine_changed: plan.is_some_and(|p| differs_from_plan(&state, &p)),
+        })
+    }
+
+    /// Drops what was not done. The routine is rewritten only on request and only if its shape changed.
+    pub fn finish_workout(
+        &mut self,
+        name: String,
+        notes: String,
+        ended_ms: i64,
+        update_routine: bool,
+    ) -> Result<i64> {
+        let tx = self.db.transaction()?;
+        let mut state = State::active(&tx)?;
+        ensure!(
+            state.sets().any(|s| s.done_at_ms.is_some()),
+            "No sets are done yet. Discard the workout instead"
+        );
+        if update_routine {
+            // Before the undone sets go, so they stay part of the plan.
+            if let Some(plan) = untouched_routine(&tx, &state)? {
+                if differs_from_plan(&state, &plan) {
+                    routines::write(&tx, updated_routine(&state, &plan))?;
+                }
+            }
+        }
+        for row in &mut state.rows {
+            row.sets.retain(|s| s.done_at_ms.is_some());
+        }
+        state.rows.retain(|r| !r.sets.is_empty());
+        state.rest = None;
+        state.current_set = None;
+        state.ended_ms = Some(ended_ms.max(state.started_ms));
+        state.name = tidy_name(name);
+        state.notes = notes;
+        state.save(&tx)?;
+        tx.commit()?;
+        Ok(state.id)
+    }
+
+    pub fn discard_workout(&mut self) -> Result<()> {
+        let changed = self
+            .db
+            .execute("DELETE FROM workouts WHERE ended_ms IS NULL", [])?;
+        ensure!(changed == 1, "No workout is running");
+        Ok(())
+    }
+
+    /// Finished workouts, newest first; pass the last one's `(started_ms, id)` to get the next page.
+    pub fn workouts(&self, after: Option<(i64, i64)>, limit: i64) -> Result<Vec<WorkoutSummary>> {
+        let before = after.unwrap_or((i64::MAX, i64::MAX));
+        summaries(&self.db, i64::MIN, before, limit.max(0))
+    }
+
+    /// Those started from `from_ms` up to, not including, `to_ms`.
+    pub fn workouts_between(&self, from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutSummary>> {
+        summaries(&self.db, from_ms, (to_ms, i64::MIN), -1)
+    }
+
+    pub fn workout(&self, id: i64) -> Result<Workout> {
+        State::load(&self.db, id)?.view(&self.db)
+    }
+
+    /// Replaces a finished workout with the edited one, or changes nothing.
+    pub fn edit_workout(&mut self, edited: Workout) -> Result<()> {
+        let tx = self.db.transaction()?;
+        let mut state = State::load(&tx, edited.id)?;
+        let stored_end = state
+            .ended_ms
+            .context("Finish the workout before editing it")?;
+        state.started_ms = edited.started_ms;
+        let ended_ms = edited.ended_ms.unwrap_or(stored_end).max(edited.started_ms);
+        state.ended_ms = Some(ended_ms);
+        state.name = tidy_name(edited.name.clone());
+        state.notes = edited.notes.clone();
+        state.rows = edited_rows(&tx, &mut state, edited, ended_ms)?;
+        state.save(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn delete_workout(&mut self, id: i64) -> Result<()> {
+        let changed = self.db.execute(
+            "DELETE FROM workouts WHERE id = ?1 AND ended_ms IS NOT NULL",
+            [id],
+        )?;
+        ensure!(changed == 1, "That finished workout does not exist");
+        Ok(())
+    }
+
+    /// Newest first; pass the last one's `(started_ms, workout_id)` to get the next page.
+    pub fn exercise_history(
+        &self,
+        exercise_id: &str,
+        after: Option<(i64, i64)>,
+        limit: i64,
+    ) -> Result<Vec<ExerciseSession>> {
+        let before = after.unwrap_or((i64::MAX, i64::MAX));
+        sessions(&self.db, exercise_id, before, limit)
+    }
+}

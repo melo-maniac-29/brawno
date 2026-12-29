@@ -1,0 +1,34 @@
+#!/bin/sh
+# Everything that must pass before a commit that touches the online service.
+set -eu
+cd "$(dirname "$0")"
+export WRANGLER_SEND_METRICS=false CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+[ -x node_modules/.bin/wrangler ] || npm ci
+[ -x .tools/bin/worker-build ] || cargo install worker-build --version 0.10.0 --locked --root .tools
+
+# A migration that has run on the real database never changes. A new one is added to the list with
+# `(cd migrations && shasum -a 256 *.sql) > migrations.sha256`.
+(
+  cd migrations
+  [ "$(ls *.sql)" = "$(awk '{print $2}' ../migrations.sha256)" ] || { echo "migrations.sha256 does not list the migrations"; exit 1; }
+  shasum -a 256 --quiet -c ../migrations.sha256
+)
+
+for crate in . ../rust/api; do
+  cargo fmt --manifest-path "$crate/Cargo.toml" --check
+  cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets --locked -- -D warnings
+done
+cargo clippy --target wasm32-unknown-unknown --locked -- -D warnings
+cargo test --locked
+
+# The tests run the Worker as it would be deployed.
+rm -rf build/bundle
+node_modules/.bin/wrangler deploy --dry-run --outdir build/bundle
+node --test --test-concurrency=2 test/*.test.mjs
+
+# The app's own client against this service, through one whole story. It needs Flutter and the
+# app's Rust library.
+if command -v flutter >/dev/null; then
+  cargo build --manifest-path ../rust/Cargo.toml --locked
+  (cd .. && BRAWNO_STORY=1 flutter test test/online/story_test.dart)
+fi

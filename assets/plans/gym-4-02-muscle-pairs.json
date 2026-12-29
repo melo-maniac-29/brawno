@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "title": "Muscle pairs, four days",
+  "about": "For building muscle, with two or three body parts given full attention each day.",
+  "author": "Brawno",
+  "place": "gym",
+  "days": 4,
+  "routines": [
+    {
+      "name": "Chest and triceps",
+      "exercises": [
+        { "id": "dumbbell-bench-press", "swaps": ["barbell-bench-press", "machine-chest-press"], "sets": [{ "count": 4, "reps": [8, 10], "rest": 120 }] },
+        { "id": "barbell-incline-bench-press", "swaps": ["smith-machine-incline-bench-press"], "sets": [{ "count": 3, "reps": [8, 10], "rest": 120 }] },
+        { "id": "machine-pec-fly", "swaps": ["cable-pec-fly"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "parallel-bar-dips", "swaps": ["machine-dips"], "sets": [{ "count": 3, "reps": [6, 12], "rest": 90 }] },
+        { "id": "cable-rope-overhead-tricep-extension", "swaps": ["single-arm-tricep-extension"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "machine-cable-v-bar-push-downs", "swaps": ["cable-rope-pushdown"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Back and biceps",
+      "exercises": [
+        { "id": "lat-pulldown", "swaps": ["pull-ups"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
+        { "id": "chest-supported-t-bar-row", "swaps": ["machine-plate-loaded-t-bar-row"], "sets": [{ "count": 4, "reps": [8, 10], "rest": 90 }] },
+        { "id": "cable-seated-single-arm-row", "swaps": ["dumbbell-single-arm-row"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] },
+        { "id": "straight-arm-lat-pulldown", "swaps": ["cable-rope-pullover"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 60 }] },
+        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
+        { "id": "bayesian-curl", "swaps": ["dumbbell-hammer-curl"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Legs and glutes",
+      "exercises": [
+        { "id": "barbell-squat", "swaps": ["machine-hack-squat"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 4, "reps": [6, 10], "rest": 150 }] },
+        { "id": "barbell-hip-thrust", "swaps": ["machine-hip-thrust"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 120 }] },
+        { "id": "machine-leg-extension", "swaps": ["dumbbell-reverse-lunge"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 75 }] },
+        { "id": "lying-leg-curl", "swaps": ["seated-leg-curl"], "sets": [{ "count": 4, "reps": [10, 15], "rest": 75 }] },
+        { "id": "machine-seated-calf-raise", "swaps": ["standing-calf-raise-machine"], "sets": [{ "count": 4, "reps": [10, 15], "rest": 60 }] }
+      ]
+    },
+    {
+      "name": "Shoulders and core",
+      "exercises": [
+        { "id": "dumbbell-seated-overhead-press", "swaps": ["selectorized-overhead-press-machine"], "sets": [{ "count": 4, "reps": [8, 10], "rest": 120 }] },
+        { "id": "dumbbell-lateral-raise", "swaps": ["machine-lateral-raise"], "sets": [{ "count": 4, "reps": [12, 15], "rest": 60 }] },
+        { "id": "reverse-pec-deck", "swaps": ["dumbbell-rear-delt-fly"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "dumbbell-shrug", "swaps": ["barbell-shrug"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "kneeling-cable-crunch", "swaps": ["machine-crunch"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "cable-pallof-press", "swaps": ["dead-bug"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 45 }] }
+      ]
+    }
+  ]
+}
