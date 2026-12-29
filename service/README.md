@@ -14,7 +14,8 @@ You need Rust with `rustup target add wasm32-unknown-unknown`, and Node 22.19 or
 service/check
 ```
 
-The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
+With Flutter installed it also runs the app's own client against the service, through one whole story
+(`test/online/story_test.dart`). The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
 `.tools/`, which on its first build also downloads `wasm-bindgen` and `wasm-opt` to your user cache. `./check` does
 not call it, so that working on the app needs none of this.
 
