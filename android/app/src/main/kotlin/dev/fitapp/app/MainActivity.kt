@@ -8,7 +8,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private var files: PlanFiles? = null
+    private var files: Files? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +31,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.platformViewsController.registry
             .registerViewFactory("player", PlayerViewFactory(flutterEngine.dartExecutor.binaryMessenger))
-        files = PlanFiles(this, flutterEngine.dartExecutor.binaryMessenger)
+        files = Files(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phone").setMethodCallHandler { call, result ->
             // Two letters, or empty without a SIM. Needs no permission.
             if (call.method == "simCountry") {

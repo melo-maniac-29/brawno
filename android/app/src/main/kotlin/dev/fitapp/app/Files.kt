@@ -23,7 +23,7 @@ private const val PICK = 4711
  * Files in and out: the share sheet, the system's file picker and files from other apps.
  * A file from outside is never trusted: only content addresses, read up to a limit, as text.
  */
-class PlanFiles(private val activity: Activity, messenger: BinaryMessenger) {
+class Files(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "files")
 
     /** A file from another app that Dart has not asked for yet. */
@@ -56,27 +56,47 @@ class PlanFiles(private val activity: Activity, messenger: BinaryMessenger) {
         channel.invokeMethod("received", null)
     }
 
+    /** Written off the main thread, as a backup can be large. */
     private fun share(name: String, text: String, result: MethodChannel.Result) {
-        try {
-            val folder = File(activity.cacheDir, "shared")
-            folder.deleteRecursively()
-            folder.mkdirs()
-            val file = File(folder, File(name).name)
-            file.writeText(text)
-            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
-            val send = Intent(Intent.ACTION_SEND)
-                .setType("application/json")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_TITLE, file.name)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            send.clipData = ClipData.newUri(activity.contentResolver, file.name, uri)
-            val chooser = Intent.createChooser(send, null)
-                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, ReceiveActivity::class.java)))
-            activity.startActivity(chooser)
-            result.success(null)
-        } catch (e: Exception) {
-            result.error("share", "The file could not be shared", e.toString())
+        thread {
+            var file: File? = null
+            var wrong: Exception? = null
+            try {
+                val folder = File(activity.cacheDir, "shared")
+                folder.deleteRecursively()
+                folder.mkdirs()
+                file = File(folder, File(name).name).apply { writeText(text) }
+            } catch (e: Exception) {
+                wrong = e
+            }
+            activity.runOnUiThread {
+                try {
+                    send(file ?: throw wrong!!)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("share", "The file could not be shared", e.toString())
+                }
+            }
         }
+    }
+
+    /** Opens the share sheet for a file in the folder that may be handed out. */
+    private fun send(file: File) {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+        val type = when (file.extension) {
+            "json" -> "application/json"
+            "csv" -> "text/csv"
+            else -> "application/octet-stream"
+        }
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(type)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TITLE, file.name)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newUri(activity.contentResolver, file.name, uri)
+        val chooser = Intent.createChooser(send, null)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, ReceiveActivity::class.java)))
+        activity.startActivity(chooser)
     }
 
     private fun pick(maxBytes: Int, result: MethodChannel.Result) {
@@ -133,6 +153,8 @@ class PlanFiles(private val activity: Activity, messenger: BinaryMessenger) {
                 wrong = "This file is not text"
             } catch (e: Exception) {
                 // Another app's file can fail in any way; the plain words above say enough.
+            } catch (e: OutOfMemoryError) {
+                wrong = "This file is too large"
             }
             activity.runOnUiThread {
                 if (text != null) result.success(text) else result.error("read", wrong, null)
