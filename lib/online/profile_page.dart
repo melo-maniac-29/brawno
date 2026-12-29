@@ -193,7 +193,7 @@ class _ProfilePageState extends State<ProfilePage> {
               if (adult) row('Publish a week or workout', _publish),
               row('Following', () => _open(const PeoplePage(blocked: false))),
               row('Blocked', () => _open(const PeoplePage(blocked: true))),
-              row('Sign out and delete', () => _open(const AccountPage())),
+              row('Sign out or delete account', () => _open(const AccountPage())),
               if (waiting.isNotEmpty) ...[
                 const SectionTitle('Changes on their way'),
                 for (final change in waiting) _change(change, dim),

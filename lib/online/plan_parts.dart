@@ -52,7 +52,18 @@ Future<bool> takeDown(BuildContext context, Published plan) async {
   return sent;
 }
 
-/// Who made it, how many train with it, and whether to be counted.
+/// Who made it, right under the title, opening their page.
+Widget publishedBy(BuildContext context, Published plan) {
+  final handle = plan.author.handle;
+  return TextAction(
+    'By ${plan.author.name}',
+    handle == null || _mine(plan)
+        ? null
+        : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PersonPage(handle))),
+  );
+}
+
+/// How many train with it, where it stands, and whether to be counted.
 class PublishedAbout extends StatefulWidget {
   const PublishedAbout(this.plan, {super.key});
   final Published plan;
@@ -106,7 +117,6 @@ class _PublishedAboutState extends State<PublishedAbout> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final handle = _plan.author.handle;
     final status = switch (_plan.status) {
       PlanStatus.listed => null,
       PlanStatus.waiting => 'Waiting for review. It opens by its link but is not in the lists yet.',
@@ -121,12 +131,6 @@ class _PublishedAboutState extends State<PublishedAbout> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextAction(
-                'By ${_plan.author.name}',
-                handle == null || _mine(_plan)
-                    ? null
-                    : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PersonPage(handle))),
-              ),
               if (_plan.uses > 0) Text(trainWithIt(_plan.uses), style: TextStyle(color: c.dim)),
               if (status != null) Text(status),
             ],

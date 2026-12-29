@@ -22,7 +22,12 @@ String placeWords(Place place) => switch (place) {
 String daysAWeek(int days) => '${plural(days, 'day')} a week';
 
 /// How many are counted as training with a published plan.
-String trainWithIt(int people) => people == 1 ? '1 person trains with it' : '$people people train with it';
+String trainWithIt(int people) {
+  if (people == 1) return '1 person trains with it';
+  // Thousands apart: "1,240".
+  final number = '$people'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
+  return '$number people train with it';
+}
 
 /// Where a published plan stands, shortly.
 String statusName(PlanStatus status) => switch (status) {

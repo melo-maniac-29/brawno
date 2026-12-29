@@ -199,7 +199,9 @@ class _PlanPageState extends State<PlanPage> {
                   style: text.headlineLarge!.copyWith(fontSize: 40),
                 ),
               ),
-              if (_plan.author.isNotEmpty && widget.published == null)
+              if (widget.published case final published?)
+                publishedBy(context, published)
+              else if (_plan.author.isNotEmpty)
                 Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
               if (_plan.about.isNotEmpty) Text(_plan.about),
               Text(

@@ -32,6 +32,17 @@ Reading plans works like that. Signing in needs the id of a Google sign-in clien
 digits (`openssl rand -hex 32`). Without them every sign-in is refused. There is no
 way to turn the token check off: the tests make their own key and answer the Worker's request for Google's keys.
 
+## The app with it
+
+```sh
+flutter build apk --dart-define=BRAWNO_SERVICE=https://... --dart-define=BRAWNO_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+```
+
+The client id is the **web** client's, the same as in `GOOGLE_CLIENT_IDS`. Google also needs an Android client with the
+app's package name and the signing key's SHA-1 in the same project. Without both settings the app has no online part
+at all: no words about it, no requests and no Google library (`android/app/online.gradle`). Debug builds also accept
+`http://` to this computer (`localhost`, or `10.0.2.2` from an emulator).
+
 ## The API
 
 JSON under `/v1`. The types are in [`rust/api`](../rust/api/src/lib.rs), for the phone to use too. A signed-in request

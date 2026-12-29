@@ -124,7 +124,7 @@ void main() {
     await tester.load(const Material(child: PlansTab()));
     await tester.see('Published by people');
     await tester.see('Ten minutes of legs');
-    expect(find.textContaining('by Asha, 1240 people train with it'), findsOneWidget);
+    expect(find.textContaining('by Asha, 1,240 people train with it'), findsOneWidget);
   });
 
   testWidgets('"From people" shows only the published ones, without scrolling past the rest', (tester) async {
@@ -169,7 +169,7 @@ void main() {
     await tester.load(const Material(child: PlansTab()));
     await tester.tapText('From people');
     await tester.tapText('Ten minutes of legs');
-    await tester.see('1240 people train with it');
+    await tester.see('1,240 people train with it');
     await tester.tapText('Count me as training with it');
     await tester.see('Continue with Google');
     expect(find.textContaining('not your email address'), findsOneWidget);
@@ -275,7 +275,7 @@ void main() {
       ..answers['DELETE /v1/me'] = null;
     online = await signedIn(service);
     await tester.load(const ProfilePage());
-    await tester.tapText('Sign out and delete');
+    await tester.tapText('Sign out or delete account');
     await tester.tapText('Delete account');
     expect(find.textContaining('Your training on this phone is not touched'), findsOneWidget);
     expect(service.requests, isNot(contains('DELETE /v1/me')));
