@@ -2,6 +2,7 @@ import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -304,7 +305,7 @@ class _SetRow extends StatelessWidget {
     };
     void toggle() => done ? live.undo(set.id) : completeSet(context, row.exercise, set);
 
-    return ColoredBox(
+    final line = ColoredBox(
       color: current ? c.up : Colors.transparent,
       child: DefaultTextStyle.merge(
         style: Theme.of(context).textTheme.bodyLarge!
@@ -338,6 +339,19 @@ class _SetRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // While resting the dock says it, and reads it out.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        RecordLine(
+          row.exercise,
+          set,
+          padding: const EdgeInsets.fromLTRB(56, 0, 24, 8),
+          announce: live.restLeft == null,
+        ),
+      ],
     );
   }
 }

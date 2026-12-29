@@ -1,3 +1,4 @@
+import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -20,6 +21,8 @@ class RestDock extends StatelessWidget {
     final shown = Duration(seconds: (left.inMilliseconds / 1000).ceil());
     final fraction = (left.inMilliseconds / (rest.fullS * 1000)).clamp(0.0, 1.0);
     final next = live.current;
+    final done = live.workout?.exercises.expand((e) => [for (final s in e.sets) (e.exercise, s)]);
+    final last = done?.where((d) => d.$2.id == rest.afterSet).firstOrNull;
 
     Widget less(String label, String spoken, int seconds) =>
         SizedBox(width: 64, child: SideButton(label, () => live.changeRest(seconds), semanticLabel: spoken));
@@ -63,6 +66,7 @@ class RestDock extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (last != null) RecordLine(last.$1, last.$2, padding: const EdgeInsets.only(bottom: 8)),
                 if (next != null)
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.5,
