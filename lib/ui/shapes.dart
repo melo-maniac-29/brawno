@@ -58,6 +58,28 @@ class SlantBorder extends OutlinedBorder {
   int get hashCode => Object.hash(side, radius, lean);
 }
 
+/// A small block leaning about its middle: its sides reach past the box by half the lean, so
+/// that it stands as far from its neighbours at the top as at the bottom.
+class SkewBorder extends SlantBorder {
+  const SkewBorder({super.radius = 2, this.inset = EdgeInsets.zero});
+
+  /// Kept free inside the box.
+  final EdgeInsets inset;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final inner = inset.deflateRect(rect);
+    final half = inner.height * tan(_lean) / 2;
+    return super.getOuterPath(Rect.fromLTRB(inner.left - half, inner.top, inner.right + half, inner.bottom));
+  }
+
+  @override
+  bool operator ==(Object other) => other is SkewBorder && other.radius == radius && other.inset == inset;
+
+  @override
+  int get hashCode => Object.hash(radius, inset);
+}
+
 /// The mark for a set: filled with a tick when done, outlined when not.
 class SetTick extends StatelessWidget {
   const SetTick({super.key, required this.done, this.current = false, this.large = false});

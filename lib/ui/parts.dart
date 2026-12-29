@@ -1,0 +1,477 @@
+/// The few shapes the new pages are built from.
+library;
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Nothing, when the phone asks for less motion.
+Duration motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duration(milliseconds: milliseconds);
+
+/// The bright button, the grey one, and the grey one standing on the rest's level.
+enum BigKind { main, second, level }
+
+/// The large slanted button. It stands 16 from the sides of the page.
+class BigButton extends StatefulWidget {
+  const BigButton(this.label, this.onPressed, {super.key, this.kind = BigKind.main, this.tall = false, this.says});
+  final String label;
+  final VoidCallback? onPressed;
+  final BigKind kind;
+
+  /// The larger one of the workout.
+  final bool tall;
+
+  /// Read out instead of [label].
+  final String? says;
+
+  @override
+  State<BigButton> createState() => _BigButtonState();
+}
+
+class _BigButtonState extends State<BigButton> {
+  final _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (background, words) = switch (widget.kind) {
+      BigKind.main => (c.ink, c.bg),
+      BigKind.second => (c.up2, c.ink),
+      BigKind.level => (c.bg, c.ink),
+    };
+    return ListenableBuilder(
+      listenable: _states,
+      builder: (context, button) =>
+          Transform.scale(scaleX: _states.value.contains(WidgetState.pressed) ? 0.98 : 1, child: button),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.5,
+        child: FilledButton(
+          statesController: _states,
+          onPressed: widget.onPressed,
+          style: FilledButton.styleFrom(
+            minimumSize: Size(double.infinity, widget.tall ? 92 : 72),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            shape: const SlantBorder(),
+            backgroundColor: background,
+            foregroundColor: words,
+            disabledBackgroundColor: c.up2,
+            disabledForegroundColor: c.dim,
+            overlayColor: Colors.transparent,
+            textStyle: AppType.weight(750, widget.tall ? 24 : 20).copyWith(height: 1.25),
+            elevation: 0,
+          ),
+          child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
+        ),
+      ),
+    );
+  }
+}
+
+/// A second thing to do, written as words. Two in a row stand 32 apart: `Wrap(spacing: 32)`.
+class QuietAction extends StatelessWidget {
+  const QuietAction(this.label, this.onPressed, {super.key, this.says, this.glyph});
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// Read out instead of [label].
+  final String? says;
+
+  /// Drawn before [label], or after it for [Glyphs.forward].
+  final Glyphs? glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final words = Text(label, semanticsLabel: says);
+    final after = glyph == Glyphs.forward;
+    final sign = glyph == null ? null : Glyph(glyph!, size: after ? 16 : 20);
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        shape: const RoundedRectangleBorder(),
+        alignment: Alignment.centerLeft,
+        foregroundColor: c.ink,
+        disabledForegroundColor: c.dim,
+        textStyle: AppType.weight(650, 16),
+      ),
+      child: sign == null
+          ? words
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: after ? 4 : 8,
+              children: [
+                if (!after) sign,
+                Flexible(child: words),
+                if (after) sign,
+              ],
+            ),
+    );
+  }
+}
+
+/// Minus or plus. Holding it repeats.
+class StepButton extends StatefulWidget {
+  const StepButton(this.glyph, this.says, this.onStep, {super.key, this.wide = false, this.onLevel = false});
+  final Glyphs glyph;
+  final String says;
+  final VoidCallback? onStep;
+
+  /// As wide as it is given, for large text.
+  final bool wide;
+
+  /// On the rest's level, where it is as dark as the page.
+  final bool onLevel;
+
+  @override
+  State<StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<StepButton> {
+  Timer? _hold;
+  var _repeated = false;
+
+  void _stop() => _hold?.cancel();
+
+  void _down() {
+    _stop();
+    _repeated = false;
+    _hold = Timer(const Duration(milliseconds: 400), () {
+      _repeated = true;
+      widget.onStep?.call();
+      _hold = Timer.periodic(const Duration(milliseconds: 125), (_) => widget.onStep?.call());
+    });
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    void tap() {
+      if (!_repeated) widget.onStep?.call();
+      _repeated = false;
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: widget.onStep != null,
+      label: widget.says,
+      onTap: widget.onStep,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _down(),
+        onTapUp: (_) => _stop(),
+        onTapCancel: _stop,
+        onTap: widget.onStep == null ? null : tap,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: widget.onLevel ? c.bg : c.up2,
+            shape: SkewBorder(radius: 3, inset: EdgeInsets.symmetric(vertical: 3, horizontal: widget.wide ? 8 : 3)),
+          ),
+          child: SizedBox(
+            width: widget.wide ? double.infinity : 56,
+            height: 56,
+            child: Center(child: Glyph(widget.glyph, color: widget.onStep == null ? c.dim : c.ink)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How one set stands.
+typedef Mark = ({bool warmup, bool done, bool current});
+
+/// A mark for each set of an exercise, in one row that shrinks to fit.
+class SetMarks extends StatelessWidget {
+  const SetMarks(this.marks, {super.key});
+  final List<Mark> marks;
+
+  static const _wide = 44.0, _narrowest = 10.0, _gap = 5.0;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        // A warm-up set counts for half.
+        final units = marks.fold(0.0, (sum, m) => sum + (m.warmup ? 0.5 : 1));
+        final room = constraints.maxWidth - _gap * (marks.length - 1);
+        final width = max(_narrowest, min(_wide, room / max(units, 1)));
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _gap,
+          children: [for (final mark in marks) SetMark(mark, width: mark.warmup ? width / 2 : width)],
+        );
+      },
+    ),
+  );
+}
+
+class SetMark extends StatelessWidget {
+  const SetMark(this.mark, {super.key, required this.width});
+  final Mark mark;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AnimatedContainer(
+      duration: motion(context, 160),
+      width: width,
+      height: 10,
+      decoration: ShapeDecoration(
+        color: mark.done
+            ? c.hot
+            : mark.current
+            ? c.ink
+            : c.planned,
+        shape: const SkewBorder(),
+      ),
+    );
+  }
+}
+
+/// A day with a workout.
+typedef DayBar = ({String day, bool done, bool today});
+
+/// The days of the week that have a workout, as one button.
+class DayBars2 extends StatelessWidget {
+  const DayBars2(this.days, {super.key, required this.onTap, this.filling});
+  final List<DayBar> days;
+  final VoidCallback onTap;
+
+  /// The day whose workout was just finished, and how much of its bar is filled.
+  final ({int bar, Animation<double> part})? filling;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final says = [
+      'This week',
+      for (final d in days)
+        '${d.day} ${d.done
+            ? 'done'
+            : d.today
+            ? 'today'
+            : 'to do'}',
+    ].join(', ');
+    Widget bar(int i, DayBar d) {
+      Widget block(Color color, {Widget? child}) => Container(
+        height: 20,
+        alignment: Alignment.center,
+        decoration: ShapeDecoration(color: color, shape: const SkewBorder()),
+        child: child,
+      );
+      const tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: Colors.white);
+      final rest = d.today ? c.ink : c.planned;
+      if (!d.done) return block(rest);
+      final part = filling?.bar == i ? filling!.part : null;
+      if (part == null) return block(c.hot, child: tick);
+      return AnimatedBuilder(
+        animation: part,
+        builder: (context, _) => Stack(
+          children: [
+            block(rest),
+            ClipRect(
+              clipper: _FromLeft(part.value),
+              child: block(c.hot, child: part.value == 1 ? tick : null),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: says,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            // Six share the width: larger words would run into each other.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  for (final (i, d) in days.indexed)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          bar(i, d),
+                          Text(
+                            d.day.substring(0, 3),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.visible,
+                            style: d.today ? AppType.weight(700, 14) : AppType.small.copyWith(color: c.dim),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FromLeft extends CustomClipper<Rect> {
+  const _FromLeft(this.part);
+  final double part;
+
+  // The lean reaches past the box on both sides.
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(-4, 0, (size.width + 8) * part, size.height);
+
+  @override
+  bool shouldReclip(_FromLeft old) => old.part != part;
+}
+
+/// The rest's level: it fills the page from below, its upper edge rising to the right.
+class Level extends StatelessWidget {
+  const Level(this.height, {super.key});
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AnimatedContainer(
+      duration: motion(context, 160),
+      curve: Curves.easeOut,
+      height: height,
+      width: double.infinity,
+      child: ClipPath(
+        clipper: const _Rising(),
+        child: ColoredBox(color: context.colors.up2),
+      ),
+    ),
+  );
+}
+
+class _Rising extends CustomClipper<Path> {
+  const _Rising();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..addPolygon([
+      Offset(0, min(44, size.height)),
+      Offset(size.width, 0),
+      Offset(size.width, size.height),
+      Offset(0, size.height),
+    ], true);
+
+  @override
+  bool shouldReclip(_Rising old) => false;
+}
+
+/// The thin signs of the frames, drawn on a grid of 24.
+enum Glyphs { check, down, forward, minus, plus, list, undo, erase }
+
+class Glyph extends StatelessWidget {
+  const Glyph(this.glyph, {super.key, this.size = 24, this.stroke = 2, this.color});
+  final Glyphs glyph;
+  final double size, stroke;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _GlyphPainter(glyph, stroke, color ?? IconTheme.of(context).color ?? context.colors.ink),
+  );
+}
+
+class _GlyphPainter extends CustomPainter {
+  _GlyphPainter(this.glyph, this.stroke, this.color);
+  final Glyphs glyph;
+  final double stroke;
+  final Color color;
+
+  static Path _path(Glyphs glyph) {
+    final p = Path();
+    void line(List<double> at) {
+      p.moveTo(at[0], at[1]);
+      for (var i = 2; i < at.length; i += 2) {
+        p.lineTo(at[i], at[i + 1]);
+      }
+    }
+
+    switch (glyph) {
+      case Glyphs.check:
+        line([5, 12.5, 9.5, 17, 19, 7.5]);
+      case Glyphs.down:
+        line([6, 9, 12, 15, 18, 9]);
+      case Glyphs.forward:
+        line([9, 6, 15, 12, 9, 18]);
+      case Glyphs.minus:
+        line([6, 12, 18, 12]);
+      case Glyphs.plus:
+        line([6, 12, 18, 12]);
+        line([12, 6, 12, 18]);
+      case Glyphs.list:
+        line([5, 7, 19, 7]);
+        line([5, 12, 19, 12]);
+        line([5, 17, 14, 17]);
+      case Glyphs.undo:
+        line([9, 7, 4, 12, 9, 17]);
+        p
+          ..moveTo(4, 12)
+          ..lineTo(14, 12)
+          ..arcToPoint(const Offset(14, 22), radius: const Radius.circular(5));
+      case Glyphs.erase:
+        p.addPolygon(const [Offset(9, 6), Offset(20, 6), Offset(20, 18), Offset(9, 18), Offset(3, 12)], true);
+        line([12, 10, 16, 14]);
+        line([16, 10, 12, 14]);
+    }
+    return p;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas
+    ..scale(size.width / 24)
+    ..drawPath(
+      _path(glyph),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+  @override
+  bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.stroke != stroke || old.color != color;
+}
