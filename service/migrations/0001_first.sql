@@ -1,0 +1,126 @@
+-- The first tables. Never edit a released migration: add the next number.
+-- Times are milliseconds since 1970. `n` is a time-ordered number (ms * 1000 + random) that pages
+-- lists without gaps; ids are random.
+
+CREATE TABLE accounts (
+  id TEXT PRIMARY KEY,
+  google_sub TEXT NOT NULL UNIQUE,
+  -- Months since year 0 (year * 12 + month - 1) from which they are surely 18.
+  adult_month INTEGER NOT NULL,
+  tier TEXT NOT NULL DEFAULT 'free',
+  -- A person has looked at a plan of theirs and listed it.
+  trusted INTEGER NOT NULL DEFAULT 0,
+  handle TEXT UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  line TEXT NOT NULL DEFAULT '',
+  town TEXT NOT NULL DEFAULT '',
+  links TEXT NOT NULL DEFAULT '[]',
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX sessions_account ON sessions (account_id);
+
+-- Writes already done, so that sending one again does nothing.
+CREATE TABLE writes (
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  -- Method, path and a hash of the body: the same id cannot mean two things.
+  request TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE follows (
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  other_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  n INTEGER NOT NULL UNIQUE,
+  PRIMARY KEY (account_id, other_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX follows_following ON follows (account_id, n);
+CREATE INDEX follows_followers ON follows (other_id, n);
+
+CREATE TABLE blocks (
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  other_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  n INTEGER NOT NULL UNIQUE,
+  PRIMARY KEY (account_id, other_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX blocks_mine ON blocks (account_id, n);
+CREATE INDEX blocks_of_me ON blocks (other_id);
+
+CREATE TABLE plans (
+  n INTEGER PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  owner_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('waiting', 'listed', 'hidden', 'rejected')),
+  title TEXT NOT NULL,
+  about TEXT NOT NULL,
+  place TEXT NOT NULL,
+  days INTEGER NOT NULL,
+  file TEXT NOT NULL,
+  uses INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX plans_owner ON plans (owner_id, n);
+-- Browsing: the most trained with first, with each choice of filters.
+CREATE INDEX plans_browse ON plans (uses, n) WHERE status = 'listed';
+CREATE INDEX plans_browse_place ON plans (place, uses, n) WHERE status = 'listed';
+CREATE INDEX plans_browse_days ON plans (days, uses, n) WHERE status = 'listed';
+CREATE INDEX plans_browse_place_days ON plans (place, days, uses, n) WHERE status = 'listed';
+CREATE INDEX plans_to_review ON plans (n) WHERE status IN ('waiting', 'hidden');
+
+CREATE TABLE plan_uses (
+  plan_id TEXT NOT NULL REFERENCES plans (id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  PRIMARY KEY (plan_id, account_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX plan_uses_account ON plan_uses (account_id);
+CREATE TRIGGER plan_uses_count AFTER INSERT ON plan_uses BEGIN
+  UPDATE plans SET uses = uses + 1 WHERE id = new.plan_id;
+END;
+CREATE TRIGGER plan_uses_uncount AFTER DELETE ON plan_uses BEGIN
+  UPDATE plans SET uses = uses - 1 WHERE id = old.plan_id;
+END;
+
+CREATE TABLE reports (
+  n INTEGER PRIMARY KEY,
+  reporter_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  plan_id TEXT REFERENCES plans (id) ON DELETE CASCADE,
+  account_id TEXT REFERENCES accounts (id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  note TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  CHECK ((plan_id IS NULL) <> (account_id IS NULL)),
+  UNIQUE (reporter_id, plan_id),
+  UNIQUE (reporter_id, account_id)
+) STRICT;
+CREATE INDEX reports_plan ON reports (plan_id);
+CREATE INDEX reports_account ON reports (account_id) WHERE account_id IS NOT NULL;
+
+-- Text search over listed plans, kept by the triggers below. `tags` holds place and days, so that
+-- the search itself can filter on them.
+-- Marks (M*) stay inside words, so that Hindi and other scripts are not cut apart.
+CREATE VIRTUAL TABLE plan_search USING fts5 (
+  title, about, tags, prefix = '2 3', tokenize = "unicode61 categories 'L* N* Co M*'"
+);
+CREATE TRIGGER plans_search_add AFTER INSERT ON plans WHEN new.status = 'listed' BEGIN
+  INSERT INTO plan_search (rowid, title, about, tags)
+  VALUES (new.n, new.title, new.about, 'p' || new.place || ' d' || new.days);
+END;
+CREATE TRIGGER plans_search_change AFTER UPDATE OF status, title, about, place, days ON plans BEGIN
+  DELETE FROM plan_search WHERE rowid = old.n;
+  INSERT INTO plan_search (rowid, title, about, tags)
+  SELECT new.n, new.title, new.about, 'p' || new.place || ' d' || new.days WHERE new.status = 'listed';
+END;
+CREATE TRIGGER plans_search_remove AFTER DELETE ON plans BEGIN
+  DELETE FROM plan_search WHERE rowid = old.n;
+END;

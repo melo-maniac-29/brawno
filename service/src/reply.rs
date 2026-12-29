@@ -1,0 +1,116 @@
+//! Answers. An error is always `{"error":{"code","message"}}`.
+use brawno_api::{Code, Error, Problem};
+use serde::Serialize;
+use worker::{console_error, Response};
+
+pub type Answer<T = Response> = Result<T, Fail>;
+
+#[derive(Debug)]
+pub struct Fail {
+    pub code: Code,
+    message: String,
+    /// For the log only. Never holds anything a caller sent.
+    cause: String,
+}
+
+impl Fail {
+    pub fn new(code: Code) -> Self {
+        let message = match code {
+            Code::BadRequest => "The request is not valid",
+            Code::BadPlan => "This plan is not valid",
+            Code::TooLarge => "This is too large",
+            Code::BadToken => "Google sign-in was not accepted",
+            Code::SignedOut => "Sign in again",
+            Code::BirthDateNeeded => "Say when you were born",
+            Code::TooYoung => "You need to be 13 to have an account",
+            Code::AdultsOnly => "You need to be 18 for this",
+            Code::Forbidden => "You cannot do this",
+            Code::NotFound => "There is nothing here",
+            Code::HandleTaken => "Someone else has this handle",
+            Code::NameNeeded => "Choose a name first",
+            Code::WriteIdNeeded => "The Write-Id header is missing or not valid",
+            Code::WriteIdReused => "This Write-Id was used for something else",
+            Code::TooMany => "You have reached the most there can be",
+            Code::RateLimited => "Too fast. Try again in a minute",
+            Code::Internal => "Something went wrong",
+        };
+        Fail {
+            code,
+            message: message.to_string(),
+            cause: String::new(),
+        }
+    }
+
+    pub fn saying(code: Code, message: impl Into<String>) -> Self {
+        Fail {
+            message: message.into(),
+            ..Fail::new(code)
+        }
+    }
+
+    pub fn internal(cause: impl ToString) -> Self {
+        Fail {
+            cause: cause.to_string(),
+            ..Fail::new(Code::Internal)
+        }
+    }
+
+    /// Whether the database refused because this column must be unique.
+    pub fn is_taken(&self, column: &str) -> bool {
+        self.cause.contains("UNIQUE constraint failed") && self.cause.contains(column)
+    }
+
+    fn status(&self) -> u16 {
+        match self.code {
+            Code::BadRequest | Code::BadPlan | Code::WriteIdNeeded => 400,
+            Code::BadToken | Code::SignedOut => 401,
+            Code::TooYoung | Code::AdultsOnly | Code::Forbidden => 403,
+            Code::NotFound => 404,
+            Code::BirthDateNeeded | Code::HandleTaken | Code::NameNeeded => 409,
+            Code::WriteIdReused | Code::TooMany => 409,
+            Code::TooLarge => 413,
+            Code::RateLimited => 429,
+            Code::Internal => 500,
+        }
+    }
+
+    pub fn respond(self, name: &str) -> worker::Result<Response> {
+        if self.code == Code::Internal {
+            console_error!("{name}: {}", self.cause);
+        }
+        let status = self.status();
+        let body = Error {
+            error: Problem {
+                code: self.code,
+                message: self.message,
+            },
+        };
+        Ok(Response::from_json(&body)?.with_status(status))
+    }
+}
+
+impl From<worker::Error> for Fail {
+    fn from(e: worker::Error) -> Self {
+        Fail::internal(e)
+    }
+}
+
+pub fn json<T: Serialize>(value: &T) -> Answer {
+    Ok(Response::from_json(value)?)
+}
+
+pub fn done() -> Answer {
+    Ok(Response::empty()?.with_status(204))
+}
+
+impl From<crate::may::No> for Fail {
+    fn from(no: crate::may::No) -> Self {
+        use crate::may::No;
+        Fail::new(match no {
+            No::SignIn => Code::SignedOut,
+            No::NotFound => Code::NotFound,
+            No::Forbidden => Code::Forbidden,
+            No::AdultsOnly => Code::AdultsOnly,
+        })
+    }
+}

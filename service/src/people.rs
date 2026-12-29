@@ -1,0 +1,283 @@
+//! Your account, profiles, following and blocking.
+use brawno_api::{Code, Me, Person, Profile, ProfileEdit};
+use serde::Deserialize;
+
+use crate::{
+    check,
+    may::{may, About, Action, Who},
+    reply::{self, Answer, Fail},
+    session::{self, Caller},
+    store::{self, sql, Write},
+    web::{self, Call},
+};
+
+/// The most people one account follows or blocks.
+const MOST: i64 = 2000;
+
+#[derive(Deserialize)]
+struct Account {
+    id: String,
+    adult_month: i64,
+    tier: String,
+    handle: Option<String>,
+    name: String,
+    line: String,
+    town: String,
+    links: String,
+    version: i64,
+}
+
+impl Account {
+    fn profile(self) -> Answer<Profile> {
+        Ok(Profile {
+            links: serde_json::from_str(&self.links).map_err(Fail::internal)?,
+            id: self.id,
+            handle: self.handle,
+            name: self.name,
+            line: self.line,
+            town: self.town,
+        })
+    }
+}
+
+const ACCOUNT: &str =
+    "SELECT id, adult_month, tier, handle, name, line, town, links, version FROM accounts";
+
+async fn account(call: &Call, column: &str, value: &str) -> Answer<Option<Account>> {
+    let query = format!("{ACCOUNT} WHERE {column} = ?1");
+    store::one(sql!(&call.db, &query, value)?).await
+}
+
+pub fn who(caller: &Option<Caller>) -> Option<Who<'_>> {
+    caller.as_ref().map(|c| Who {
+        id: &c.id,
+        adult: c.adult,
+    })
+}
+
+/// Whether either of the two has blocked the other. Nobody signed out is blocked.
+pub async fn between(call: &Call, caller: &Option<Caller>, other: &str) -> Answer<bool> {
+    let Some(caller) = caller else {
+        return Ok(false);
+    };
+    let query = "SELECT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
+                 OR EXISTS (SELECT 1 FROM blocks WHERE account_id = ?2 AND other_id = ?1) AS n";
+    Ok(store::number(sql!(&call.db, query, caller.id, other)?).await? != 0)
+}
+
+/// The signed-in account, to manage what is its own.
+pub async fn own(call: &Call) -> Answer<Caller> {
+    let caller = session::required(call).await?;
+    let me = Who {
+        id: &caller.id,
+        adult: caller.adult,
+    };
+    let about = About::Person {
+        id: &caller.id,
+        adult: caller.adult,
+        blocked: false,
+    };
+    may(Some(&me), Action::Manage, about)?;
+    Ok(caller)
+}
+
+async fn answer_me(call: &Call, id: &str) -> Answer {
+    let found = account(call, "id", id).await?;
+    let found = found.ok_or_else(|| Fail::new(Code::SignedOut))?;
+    reply::json(&Me {
+        adult: found.adult_month <= call.month(),
+        tier: found.tier.clone(),
+        version: found.version,
+        profile: found.profile()?,
+    })
+}
+
+pub async fn me(call: &mut Call) -> Answer {
+    let caller = own(call).await?;
+    answer_me(call, &caller.id).await
+}
+
+pub async fn edit_profile(call: &mut Call) -> Answer {
+    let caller = own(call).await?;
+    let body = call.body(8 * 1024).await?;
+    let write = call.write(&caller, &body).await?;
+    if !call.seen(&write).await? {
+        let edit = check::profile(web::parse::<ProfileEdit>(&body)?)?;
+        let links = serde_json::to_string(&edit.links).map_err(Fail::internal)?;
+        let query = "UPDATE accounts SET handle = ?2, name = ?3, line = ?4, town = ?5, links = ?6,
+                     version = version + 1, updated_at = ?7
+                     WHERE id = ?1 AND (handle IS NOT ?2 OR name <> ?3 OR line <> ?4 OR town <> ?5 OR links <> ?6)";
+        let update = sql!(
+            &call.db,
+            query,
+            caller.id,
+            edit.handle,
+            edit.name,
+            edit.line,
+            edit.town,
+            links,
+            call.now
+        )?;
+        store::once(&call.db, &write, call.now, vec![update])
+            .await
+            .map_err(|e| {
+                if e.is_taken("accounts.handle") {
+                    Fail::new(Code::HandleTaken)
+                } else {
+                    e
+                }
+            })?;
+    }
+    answer_me(call, &caller.id).await
+}
+
+/// Everything of the account goes with it: the tables delete their rows when it does.
+pub async fn delete_me(call: &mut Call) -> Answer {
+    let caller = own(call).await?;
+    call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    let query = "DELETE FROM accounts WHERE id = ?1";
+    sql!(&call.db, query, caller.id)?.run().await?;
+    reply::done()
+}
+
+pub async fn profile(call: &mut Call, handle: &str) -> Answer {
+    let caller = session::caller(call).await?;
+    let found = seen_by(call, &caller, handle).await?;
+    reply::json(&found)
+}
+
+/// The profile with this handle, if the caller may see it.
+pub async fn seen_by(call: &Call, caller: &Option<Caller>, handle: &str) -> Answer<Profile> {
+    let found = account(call, "handle", handle).await?;
+    let found = found.ok_or_else(|| Fail::new(Code::NotFound))?;
+    let about = About::Person {
+        id: &found.id,
+        adult: found.adult_month <= call.month(),
+        blocked: between(call, caller, &found.id).await?,
+    };
+    may(who(caller).as_ref(), Action::See, about)?;
+    found.profile()
+}
+
+/// Checks that the signed-in caller may do this to the account with this id.
+pub async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &str) -> Answer<()> {
+    let found = account(call, "id", id).await?;
+    let found = found.ok_or_else(|| Fail::new(Code::NotFound))?;
+    let about = About::Person {
+        id: &found.id,
+        adult: found.adult_month <= call.month(),
+        blocked: between(call, caller, &found.id).await?,
+    };
+    Ok(may(who(caller).as_ref(), action, about)?)
+}
+
+/// Starts a write about another account: who is asking, and the write if it is still to be done.
+async fn about_another(call: &mut Call) -> Answer<(Option<Caller>, Option<Write>)> {
+    let caller = session::required(call).await?;
+    let write = call.write(&caller, b"").await?;
+    let new = !call.seen(&write).await?;
+    Ok((Some(caller), new.then_some(write)))
+}
+
+/// Refuses one more row than an account may have. `table` is `follows` or `blocks`.
+async fn room(call: &Call, table: &str, account: &str) -> Answer<()> {
+    let query = format!("SELECT count(*) AS n FROM {table} WHERE account_id = ?1");
+    if store::number(sql!(&call.db, &query, account)?).await? >= MOST {
+        return Err(Fail::new(Code::TooMany));
+    }
+    Ok(())
+}
+
+pub async fn follow(call: &mut Call, id: &str) -> Answer {
+    if let (Some(caller), Some(write)) = about_another(call).await? {
+        let me = caller.id.clone();
+        allowed(call, &Some(caller), Action::Follow, id).await?;
+        room(call, "follows", &me).await?;
+        // Asked again in the statement: a block may have arrived meanwhile.
+        let query = "INSERT INTO follows (account_id, other_id, n) SELECT ?1, ?2, ?3
+                     WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
+                     AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?2 AND other_id = ?1)
+                     ON CONFLICT (account_id, other_id) DO NOTHING";
+        let insert = sql!(&call.db, query, me, id, call.order_number()?)?;
+        store::once(&call.db, &write, call.now, vec![insert]).await?;
+    }
+    reply::done()
+}
+
+pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
+    if let (Some(caller), Some(write)) = about_another(call).await? {
+        let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
+        let delete = sql!(&call.db, query, caller.id, id)?;
+        store::once(&call.db, &write, call.now, vec![delete]).await?;
+    }
+    reply::done()
+}
+
+/// Blocking also ends following, both ways.
+pub async fn block(call: &mut Call, id: &str) -> Answer {
+    if let (Some(caller), Some(write)) = about_another(call).await? {
+        let me = caller.id.clone();
+        allowed(call, &Some(caller), Action::Block, id).await?;
+        room(call, "blocks", &me).await?;
+        let block = "INSERT INTO blocks (account_id, other_id, n) VALUES (?1, ?2, ?3)
+                     ON CONFLICT (account_id, other_id) DO NOTHING";
+        let unfollow = "DELETE FROM follows WHERE (account_id = ?1 AND other_id = ?2)
+                        OR (account_id = ?2 AND other_id = ?1)";
+        let statements = vec![
+            sql!(&call.db, block, me, id, call.order_number()?)?,
+            sql!(&call.db, unfollow, me, id)?,
+        ];
+        store::once(&call.db, &write, call.now, statements).await?;
+    }
+    reply::done()
+}
+
+pub async fn unblock(call: &mut Call, id: &str) -> Answer {
+    if let (Some(caller), Some(write)) = about_another(call).await? {
+        let query = "DELETE FROM blocks WHERE account_id = ?1 AND other_id = ?2";
+        let delete = sql!(&call.db, query, caller.id, id)?;
+        store::once(&call.db, &write, call.now, vec![delete]).await?;
+    }
+    reply::done()
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    id: String,
+    handle: Option<String>,
+    name: String,
+    n: i64,
+}
+
+async fn list(call: &Call, query: &str, adults_by: Option<i64>) -> Answer {
+    let caller = own(call).await?;
+    let [at] = check::cursor(call.query("cursor")?.as_deref())?;
+    let statement = match adults_by {
+        Some(month) => sql!(&call.db, query, caller.id, at, month)?,
+        None => sql!(&call.db, query, caller.id, at)?,
+    };
+    let rows: Vec<Listed> = store::all(statement).await?;
+    reply::json(&store::page(
+        rows,
+        |r| r.n.to_string(),
+        |r| Person {
+            id: r.id,
+            handle: r.handle,
+            name: r.name,
+        },
+    ))
+}
+
+pub async fn following(call: &mut Call) -> Answer {
+    list(call, include_str!("queries/following.sql"), None).await
+}
+
+/// Followers under 18 are left out: they have no public profile.
+pub async fn followers(call: &mut Call) -> Answer {
+    let month = call.month();
+    list(call, include_str!("queries/followers.sql"), Some(month)).await
+}
+
+pub async fn blocked(call: &mut Call) -> Answer {
+    list(call, include_str!("queries/blocked.sql"), None).await
+}

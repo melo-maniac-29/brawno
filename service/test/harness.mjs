@@ -1,0 +1,126 @@
+// The real Worker in the real runtime with a real local database. Only Google is stood in for: the
+// Worker fetches Google's keys as always, and the fetch is answered here with a key made for the test.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after } from 'node:test'
+import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare'
+
+export const root = path.resolve(import.meta.dirname, '..')
+export const CLIENT = 'test-client.apps.googleusercontent.com'
+export const KEYS_URL = 'https://www.googleapis.com/oauth2/v3/certs'
+
+const bundle = path.join(root, 'build/bundle')
+const wasm = fs.readdirSync(bundle).find((f) => f.endsWith('.wasm'))
+
+export const makeKey = (kid = 'test-key') => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  return { kid, privateKey, jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' } }
+}
+export const googleKey = makeKey()
+
+const base64url = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
+
+// An ID token as Google would make it, with anything overridden.
+export function idToken(sub, claims = {}, { key = googleKey, header = {} } = {}) {
+  const now = Math.floor(Date.now() / 1000)
+  const signed = `${base64url({ alg: 'RS256', kid: key.kid, typ: 'JWT', ...header })}.${base64url({ iss: 'https://accounts.google.com', aud: CLIENT, sub, iat: now, exp: now + 3600, email: `${sub}@example.invalid`, ...claims })}`
+  return `${signed}.${sign('sha256', Buffer.from(signed), key.privateKey).toString('base64url')}`
+}
+
+// The migrations are applied once, by wrangler as when deploying, and each server gets a copy.
+let template
+function migrated() {
+  if (template) return template
+  template = fs.mkdtempSync(path.join(os.tmpdir(), 'brawno-db-'))
+  execFileSync(path.join(root, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', template], {
+    cwd: root,
+    stdio: 'pipe',
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' },
+  })
+  process.on('exit', () => fs.rmSync(template, { recursive: true, force: true }))
+  return template
+}
+
+export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
+
+/** Starts a server with an empty database, stopped when the test file ends. */
+export async function start({ limits = {}, clients = CLIENT, keys = () => ({ keys: [googleKey.jwk] }) } = {}) {
+  const persist = fs.mkdtempSync(path.join(os.tmpdir(), 'brawno-test-'))
+  fs.cpSync(migrated(), persist, { recursive: true })
+  const logs = []
+  const fetched = []
+  const options = convertV4MiniflareOptions({
+    modules: [
+      { type: 'ESModule', path: path.join(bundle, 'index.js') },
+      { type: 'CompiledWasm', path: path.join(bundle, wasm) },
+    ],
+    modulesRoot: bundle,
+    compatibilityDate: '2026-12-01',
+    bindings: { GOOGLE_CLIENT_IDS: clients },
+    d1Databases: { DB: 'local' },
+    // So that a test can say which address it calls from, as Cloudflare does in production.
+    stripCfConnectingIp: false,
+    ratelimits: {
+      LIMIT_ADDRESS: { namespace_id: '1001', simple: { limit: limits.address ?? 100_000, period: 60 } },
+      LIMIT_SIGN_IN: { namespace_id: '1002', simple: { limit: limits.signIn ?? 100_000, period: 60 } },
+      LIMIT_ACCOUNT: { namespace_id: '1003', simple: { limit: limits.account ?? 100_000, period: 60 } },
+    },
+    // Everything the Worker prints, for the test that nothing personal is in it.
+    handleStructuredLogs: ({ message }) => logs.push(message),
+    logRequests: false,
+    outboundService(request) {
+      fetched.push(request.url)
+      if (request.url !== KEYS_URL) return new Response('no internet in tests', { status: 599 })
+      return Response.json(keys(), { headers: { 'Cache-Control': 'public, max-age=3600' } })
+    },
+  })
+  // Where wrangler keeps local databases.
+  const mf = new Miniflare({ ...options, resourcePersistencePath: path.join(persist, 'v3') })
+  const db = await mf.getD1Database('DB')
+  after(async () => {
+    await mf.dispose()
+    fs.rmSync(persist, { recursive: true, force: true })
+  })
+
+  async function call(method, url, { token, body, writeId, headers = {}, raw } = {}) {
+    const all = { ...headers }
+    if (token) all.Authorization = `Bearer ${token}`
+    if (writeId !== null && method !== 'GET' && token) all['Write-Id'] = writeId ?? hex()
+    const response = await mf.dispatchFetch(`http://brawno.test${url}`, {
+      method,
+      headers: all,
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+    })
+    const text = await response.text()
+    let json = null
+    try {
+      json = text ? JSON.parse(text) : null
+    } catch {
+      assert.fail(`${method} ${url} answered ${response.status} with something that is not JSON: ${text.slice(0, 200)}`)
+    }
+    return { status: response.status, json, code: json?.error?.code }
+  }
+
+  /** Makes the call and expects it to work. */
+  async function ok(method, url, options) {
+    const answer = await call(method, url, options)
+    assert.ok(answer.status < 300, `${method} ${url}: ${answer.status} ${JSON.stringify(answer.json)}`)
+    return answer.json
+  }
+
+  /** A signed-in account: an adult unless `born` says otherwise, with a profile if `name` is given. */
+  async function account({ sub = hex(8), born = { year: 1990, month: 5 }, name, handle } = {}) {
+    const session = await ok('POST', '/v1/sessions', { body: { id_token: idToken(sub), born } })
+    const person = { sub, token: session.token, id: session.account_id }
+    if (name) await ok('PUT', '/v1/me/profile', { token: person.token, body: { name, handle } })
+    return person
+  }
+
+  return { mf, db, call, ok, account, logs, fetched }
+}
+
+export const sha256 = (text) => createHash('sha256').update(text).digest('hex')
