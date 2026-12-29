@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -132,6 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onChanged: (v) => _change(now.change(keepAwake: v)),
             ),
             const SectionTitle('Your data'),
+            const BackupRow(),
             row(
               'Clear downloads',
               under: _downloaded == 0

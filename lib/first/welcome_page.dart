@@ -1,5 +1,6 @@
 import 'package:fit_app/first/ready_plans.dart';
 import 'package:fit_app/first/setup_page.dart';
+import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -71,7 +72,16 @@ class _WelcomePageState extends State<WelcomePage> {
                 ),
               ),
             ),
-            Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), child: MainButton('Start training', _start)),
+            Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 8), child: MainButton('Start training', _start)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TextAction(
+                'Restore from a backup',
+                () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BackupPage(welcome: true))),
+                center: true,
+              ),
+            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),

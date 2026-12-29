@@ -71,13 +71,16 @@ class SideButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false});
+  const TextAction(this.label, this.onPressed, {super.key, this.danger = false, this.end = false, this.center = false});
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
 
   /// At the right edge of the page, so the words line up with it.
   final bool end;
+
+  /// Alone in the middle, under the main button.
+  final bool center;
 
   @override
   Widget build(BuildContext context) {
@@ -88,12 +91,16 @@ class TextAction extends StatelessWidget {
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(),
-        alignment: end ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: center
+            ? Alignment.center
+            : end
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
         foregroundColor: danger ? c.hotText : c.ink,
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
-      child: Text(label),
+      child: Text(label, textAlign: center ? TextAlign.center : null),
     );
   }
 }
