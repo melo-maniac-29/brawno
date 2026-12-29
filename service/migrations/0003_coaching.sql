@@ -72,3 +72,12 @@ CREATE TABLE coach_kept (
   PRIMARY KEY (client_id, trainer_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX coach_kept_trainer ON coach_kept (trainer_id);
+
+-- Workouts sent on a day (days since 1970), under the keyed hash of the sign-in, so that a new
+-- account does not get a new day. Gone the day after.
+CREATE TABLE coach_sent (
+  key TEXT PRIMARY KEY,
+  day INTEGER NOT NULL,
+  workouts INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX coach_sent_day ON coach_sent (day);

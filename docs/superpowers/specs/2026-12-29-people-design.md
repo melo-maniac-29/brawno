@@ -72,6 +72,22 @@ Name, short line, town (optional), picture from a set of exercise poses or lette
 - Counts such as "1,240 people train with it" are counted once for each account, only with consent.
 - Runs fully on a developer's machine, with tests against a real local copy, so building needs no account.
 
+## Trainers
+
+- One trainer for each client, adults on both sides. An invitation is a single-use code for 7 days, or one for a
+  mutual follow.
+- From the day of accepting: the week, date changes and finished workouts. Earlier workouts, body weight and notes are
+  three separate choices, off unless turned on; turning one off deletes it from the service.
+- Ending always deletes the service's copy. The client chooses whether the trainer's phone keeps what it has; the app
+  can be asked to erase, screenshots cannot be undone. If the trainer ends it, it is erased.
+- "Ask for it back" is a request: the trainer gives it back or says no. The client can also change their own plan once
+  they have seen the change.
+- The service: D1 holds the relation and what a trainer's list shows (days done this week, last trained); each
+  client's training is in their own Durable Object. 2,000 workouts a person a day.
+
+For the privacy notice, on top of the list above: the relation, the list's summary, the client's shared training, and a
+count of workouts sent that day under the keyed hash of the sign-in until the next day.
+
 ## Order
 
 1. Google sign-in and Drive backup, which needs no service.

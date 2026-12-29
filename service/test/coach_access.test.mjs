@@ -264,3 +264,33 @@ test('a full list of clients stops invitations, and a trainer no longer adult ta
   await db.prepare('UPDATE accounts SET adult_month = 1000000 WHERE id = ?').bind(young.id).run()
   assert.equal((await accept(client, code)).code, 'not_found')
 })
+
+test('2,000 workouts a day can be sent, also by a new account, and the rest the next day', async () => {
+  const trainer = await person()
+  const client = await person('Many')
+  await pair({}, trainer, client)
+  const many = (n) => Array.from({ length: n }, () => workout())
+  for (let i = 0; i < 39; i++) await synced(client, { workouts: many(50) })
+  await synced(client, { workouts: many(49) })
+  const over = await sync(client, { workouts: many(2) })
+  assert.equal(over.code, 'daily_limit')
+  assert.ok(over.json.error.retry_at > Date.now())
+  assert.equal((await kept(client)).workouts.length, 1999, 'nothing of a refused request is stored')
+  await synced(client, { workouts: many(1) })
+  assert.equal((await sync(client, { workouts: many(1) })).code, 'daily_limit')
+  // What is not a workout still gets through.
+  await synced(client, { changes: [change('week', week())] })
+
+  // Deleting and coming back gives no new day.
+  await ok('DELETE', '/v1/me', { token: client.token })
+  const back = await server.account({ sub: client.sub, name: 'Many' })
+  await pair({}, trainer, back)
+  assert.equal((await sync(back, { workouts: many(1) })).code, 'daily_limit')
+  await db.prepare('UPDATE coach_sent SET day = day - 1').run()
+  await synced(back, { workouts: many(1) })
+
+  // The count goes the day after.
+  await db.prepare('UPDATE coach_sent SET day = day - 1').run()
+  await server.daily()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM coach_sent').first('n'), 0)
+})

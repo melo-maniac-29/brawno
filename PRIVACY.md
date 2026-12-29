@@ -86,7 +86,8 @@ once, with these exceptions:
   end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
-- The same scrambled number with how many changes and sign-ins you made that day, until the next day.
+- The same scrambled number with how many changes, sign-ins and workouts for a trainer you sent that day, until the
+  next day.
 - A handle you used for 7 days or more, or one a maintainer took away, is held for 90 days so that nobody else
   takes it, and a scrambled form of the id of every plan is kept for good, for the same reason. Neither says whose
   it was.
@@ -95,6 +96,25 @@ once, with these exceptions:
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
 run out.
+
+### If you have a personal trainer, or are one
+
+Only if you accept a trainer's invitation, and only if you are 18 or older. You see who it is and what they will
+see before you accept. From that day on the service keeps a copy of these, for your trainer:
+
+- your week, the dates you change in it, and your finished workouts (exercises, sets and times),
+- and, only if you turn each on: workouts finished earlier, your body weight, and your notes.
+
+Your trainer can change your week and coming days. You see what they changed. They see your name and profile.
+
+Turning one of the three off deletes it from the service. Ending, which either of you can do at any time, deletes
+everything the service kept of your training for them, at once. Blocking them or deleting either account does too.
+The trainer's app also keeps a copy on their phone, to work without internet. When it ends, their app erases it,
+unless you say they may keep it. We can ask their app to erase; we cannot undo screenshots, notes they made
+themselves or a changed app.
+
+The service also keeps that you are linked, since when, which days of this week had a workout and when you last
+trained, and how many workouts you sent today.
 
 ### Who else is involved
 

@@ -215,7 +215,15 @@ test('ten years of workouts are shared, and read back page by page', async (t) =
   const all = Array.from({ length: 2080 }, (_, i) => workout(Date.now() - (2080 - i) * 1.75 * DAY, { exercises }))
   let requests = 0
   for (let i = 0; i < all.length; i += 50) {
-    await synced(client, { workouts: all.slice(i, i + 50) })
+    const answer = await sync(client, { workouts: all.slice(i, i + 50) })
+    if (answer.code === 'daily_limit') {
+      // The phone goes on the next day.
+      assert.equal(i, 2000)
+      await db.prepare('UPDATE coach_sent SET day = day - 1').run()
+      i -= 50
+      continue
+    }
+    assert.equal(answer.status, 200)
     requests++
   }
   let after = 0
@@ -337,6 +345,7 @@ test('the history, the weights and the store are bounded', async () => {
   let requests = 0
   do {
     await server.db.prepare('UPDATE accounts SET writes_today = 0 WHERE id = ?').bind(client.id).run()
+    await server.db.prepare('DELETE FROM coach_sent').run()
     answer = await sync(client, { workouts: Array.from({ length: 10 }, heavy) })
     requests++
   } while (answer.status === 200 && requests < 400)

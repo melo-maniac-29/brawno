@@ -53,6 +53,7 @@ const values = {
   coach_kept_of: [viewer],
   coach_kept_by: [viewer],
   coach_expired: [0],
+  coach_sent_old: [0],
   reported: [],
 }
 

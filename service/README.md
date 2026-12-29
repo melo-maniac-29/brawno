@@ -121,6 +121,8 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 
 - One trainer for each client, adults only, at most 200 clients a trainer. The list carries `active`, the number of
   clients.
+- 2,000 workouts a person a day, beside the 200 writes: ten years take two days. The count is kept under the keyed hash
+  of the sign-in, so a new account gets no new one. `daily_limit` with `retry_at` says when to go on.
 - What a client shares is in a Durable Object of their own ([`coach_store`](src/coach_store.rs)); D1 has the relation
   and the list's summary. Ending, blocking or deleting either account stops reading at once and empties the object.
 - The object keeps body weight and notes only while they are shared, and workouts from before the first day only when
@@ -130,7 +132,7 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 
 - Show in plain words what will be shared before `accept`, and send `from_ms`, the start of today.
 - After accepting, `sync` the week and coming date changes (`base` 0), then finished workouts: at most 50 and 256 KiB a
-  request. With earlier ones, oldest first, in as many requests as it takes.
+  request. With earlier ones, newest first, so that a day's limit never holds back today's.
 - Keep `seq` for `since`, and each slot's `version` for `base`. Start both again when `relation` changes.
 - Give every change its own `id`, and send the same one again after a failure. `lost` names those not applied.
 - Send the same `date` for a workout each time, and `removed` when one is deleted.
@@ -143,13 +145,13 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 
 | | Requests | D1 rows written | Object rows written |
 |---|---|---|---|
-| A finished workout | 1 + 1 to the object | 2 | 2 |
+| A finished workout | 1 + 1 to the object | 3 | 2 |
 | Sent again | 1 + 1 | 1 | 0 |
 | A plan change | 1 + 1 | 1 or 2 | 2, 3 once the history is full |
-| Ten years of workouts (2,080), once | 42 + 42 | 84 | about 4,160 |
+| Ten years of workouts (2,080), over two days | 42 + 42 | about 126 | about 4,160 |
 
 A trainer with 30 clients training 4 times a week (17 workouts a day), if each client opens the app 3 times a day and the
-trainer looks 10 times, comes to about 200 requests, 60 D1 rows written and 70 object rows written a day: each under
+trainer looks 10 times, comes to about 200 requests, 80 D1 rows written and 70 object rows written a day: each under
 0.3% of the free 100,000. Requests run out first, at about 500 such trainers. Ten years take 3 MB of the 5 GB for
 objects, and 4% of a day's object writes.
 

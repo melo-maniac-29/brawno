@@ -7,7 +7,7 @@
 use brawno_api::{
     coach::{
         Accept, Client, Clients, End, Invitation, Invite, Invited, Kept, MyCoaching, Redeem,
-        Sharing, Summary, Trainer, MAX_SYNC,
+        Sharing, Summary, Trainer, MAX_SYNC, MAX_WORKOUTS,
     },
     Code, Person,
 };
@@ -29,6 +29,9 @@ use crate::{
 
 /// Clients one trainer may have, the same for every plan while all is free. A trigger holds it too.
 const MOST_CLIENTS: i64 = 200;
+/// Workouts one person may send in a day: ten years of them over two days, and 4% of the rows the
+/// objects may write in a day on the free plan.
+const WORKOUTS_A_DAY: i64 = 2000;
 const INVITE_MS: i64 = 7 * 86_400_000;
 /// No 0, 1, I, L or O, which are read as each other.
 const LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -594,7 +597,40 @@ pub async fn sync(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
     let body = counted(call, &caller).await?;
+    count_workouts(call, &caller.id, &body).await?;
     write_object(call, &found, "sync", false, &body).await
+}
+
+/// Refuses a request that would take the day past [`WORKOUTS_A_DAY`]. One the object will refuse
+/// anyway is not counted.
+async fn count_workouts(call: &Call, account: &str, body: &[u8]) -> Answer<()> {
+    #[derive(Deserialize)]
+    struct Only {
+        #[serde(default)]
+        workouts: Vec<serde::de::IgnoredAny>,
+    }
+    let sent = serde_json::from_slice::<Only>(body).map_or(0, |only| only.workouts.len());
+    if !(1..=MAX_WORKOUTS).contains(&sent) {
+        return Ok(());
+    }
+    let query = "INSERT INTO coach_sent (key, day, workouts)
+                 SELECT key, ?2, ?3 FROM sign_ins WHERE account_id = ?1 LIMIT 1
+                 ON CONFLICT (key) DO UPDATE SET day = excluded.day, workouts = excluded.workouts
+                   + CASE WHEN coach_sent.day = excluded.day THEN coach_sent.workouts ELSE 0 END
+                 WHERE coach_sent.day <> excluded.day OR coach_sent.workouts + excluded.workouts <= ?4
+                 RETURNING workouts AS n";
+    let counted = sql!(
+        &call.db,
+        query,
+        account,
+        call.day(),
+        sent as i64,
+        WORKOUTS_A_DAY
+    )?;
+    if store::number(counted).await? == 0 {
+        return Err(Fail::daily_limit((call.day() + 1) * 86_400_000));
+    }
+    Ok(())
 }
 
 pub async fn plan(call: &mut Call, client: &str) -> Answer {
@@ -759,6 +795,14 @@ pub async fn clean(env: &Env, db: &D1Database, now: i64) {
     };
     if let Err(fail) = expired.await {
         fail.log("daily job: invitations");
+    }
+    let old = async {
+        let query = include_str!("queries/coach_sent_old.sql");
+        sql!(db, query, now / 86_400_000)?.run().await?;
+        Ok::<_, Fail>(())
+    };
+    if let Err(fail) = old.await {
+        fail.log("daily job: workouts sent");
     }
     reconcile(env, db).await;
 }
