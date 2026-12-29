@@ -3,6 +3,7 @@ library;
 
 import 'dart:math';
 
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
@@ -93,7 +94,7 @@ class _YouLiftsState extends _Kept<YouLifts> {
         child: Row(
           spacing: 16,
           children: [
-            SizedBox(width: 56, height: 64, child: ExerciseImage(e.id)),
+            SizedBox(width: 56, height: 64, child: ExerciseImage(pictureId(e))),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
