@@ -1,4 +1,5 @@
-import 'package:fit_app/library/plan_frequency.dart';
+import 'dart:convert';
+
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -6,6 +7,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _groups = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
@@ -32,11 +34,12 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   var _group = 'All';
   var _equipment = 'All';
 
-  Future<(List<Exercise>, List<String>, List<String>)> _load() async {
+  Future<(List<Exercise>, List<String>, List<String>, Set<Object?>)> _load() async {
     final all = await store.exercises(search: '');
     final recent = await store.recentExerciseIds(limit: all.length);
+    final common = jsonDecode(await rootBundle.loadString('assets/common.json', cache: false)) as List;
     final labels = all.expand((e) => e.equipment).toSet().toList()..sort();
-    return (all, recent, ['All', ...labels]);
+    return (all, recent, ['All', ...labels], common.toSet());
   }
 
   @override
@@ -68,11 +71,11 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
         ),
         Expanded(
           child: _search.isEmpty && _group == 'All'
-              ? _list(data.$1, data.$2)
+              ? _list(data.$1, data.$2, data.$4)
               : Loader(
                   of: (_search, _group),
                   load: () => store.exercises(search: _search, group: _group == 'All' ? null : _group),
-                  builder: (context, found) => _list(found, data.$2),
+                  builder: (context, found) => _list(found, data.$2, data.$4),
                 ),
         ),
       ],
@@ -101,7 +104,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     ),
   );
 
-  Widget _list(List<Exercise> found, List<String> recent) {
+  Widget _list(List<Exercise> found, List<String> recent, Set<Object?> common) {
     final matches = {
       for (final e in found)
         if (_equipment == 'All' || e.equipment.contains(_equipment)) e.id: e,
@@ -129,16 +132,14 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
           items.add(matches.remove(id)!);
         }
       }
-      final sorted = matches.values.toList()
-        ..sort((a, b) {
-          final rank = (planFrequency[b.id] ?? 0).compareTo(planFrequency[a.id] ?? 0);
-          return rank != 0 ? rank : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
-      String? section;
-      for (final e in sorted) {
-        final heading = planFrequency.containsKey(e.id) ? 'Most common' : 'Other exercises';
-        if (heading != section) items.add(section = heading);
-        items.add(e);
+      // Each part keeps the order of the core: most done, then best known, then by name.
+      for (final (heading, known) in [('Most common', true), ('Other exercises', false)]) {
+        final part = matches.values.where((e) => common.contains(e.id) == known);
+        if (part.isNotEmpty) {
+          items
+            ..add(heading)
+            ..addAll(part);
+        }
       }
     }
     return ListView.builder(
