@@ -7,6 +7,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
@@ -30,6 +31,16 @@ extension on WidgetTester {
       await pump();
     }
     await ready();
+  }
+
+  /// Lets the core finish without letting the guard against double taps run out.
+  Future<void> answerQuickly(int done) async {
+    for (var turn = 0; live.done < done && turn < 100; turn++) {
+      await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await pump(const Duration(milliseconds: 1));
+    }
+    await pump(const Duration(milliseconds: 50));
+    expect(live.done, done);
   }
 
   /// Waits out the moment in which a new dock ignores taps.
@@ -186,6 +197,54 @@ void main() {
     await tester.answer();
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
+  });
+
+  testWidgets('a double tap on Done logs one set, also when the list moves under the finger', (tester) async {
+    Finder current() => find.byWidgetPredicate((w) => w is SetTick && w.current && !w.done);
+    var moved = 0;
+    for (var height = 600.0; height <= 840; height += 40) {
+      await tester.runAsync(() async {
+        if (live.workout != null) await live.discard();
+        await live.start(
+          await saveRoutine([
+            item(bench, List.filled(4, planned(grams: 22500, reps: 10))),
+            item(pulldown, List.filled(4, planned(grams: 45000, reps: 12))),
+            item('dumbbell-curl', List.filled(4, planned(grams: 10000, reps: 10))),
+          ]),
+        );
+      });
+      await tester.show(const SizedBox());
+      tester.view.physicalSize = Size(360, height);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const LivePage()));
+      await tester.answer();
+      for (var sets = 1; sets <= 8; sets++) {
+        final at = tester.getCenter(current());
+        await tester.tapAt(at);
+        // The second tap comes as soon as the first has been drawn, well inside the guard.
+        for (var turn = 0; live.done < sets && turn < 100; turn++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        await tester.pump(const Duration(milliseconds: 50));
+        if (current().evaluate().isNotEmpty && (tester.getCenter(current()) - at).distance > 8) moved++;
+        await tester.tapAt(at);
+        await tester.answer();
+        expect(live.done, sets, reason: '$height px, set $sets');
+      }
+    }
+    expect(moved, greaterThan(0));
+  });
+
+  testWidgets('quick ticks on different rows and ticks by screen reader all count', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open();
+    await tester.tap(_tick(1));
+    await tester.answerQuickly(1);
+    await tester.tap(_tick(2));
+    await tester.answerQuickly(2);
+    tester.semantics.tap(find.semantics.byLabel(RegExp('Set 3 not done')));
+    await tester.answerQuickly(3);
+    semantics.dispose();
   });
 
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {

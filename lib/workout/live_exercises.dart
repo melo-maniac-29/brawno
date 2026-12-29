@@ -20,7 +20,7 @@ class LiveExercise extends StatelessWidget {
   const LiveExercise(this.row, {super.key, required this.currentKey, required this.toggle});
   final WorkoutExercise row;
   final GlobalKey? currentKey;
-  final void Function(WorkoutExercise, int) toggle;
+  final void Function(WorkoutExercise, int, Offset? at) toggle;
 
   bool get swappable => row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
 
@@ -131,13 +131,14 @@ class LiveExercise extends StatelessWidget {
     );
     final record = set == null ? null : recordText(row.exercise, set);
     final large = isBigText(context);
-    Widget control(String label, VoidCallback tap, Widget child) => Semantics(
+    Widget control(String label, VoidCallback tap, Widget child, {GestureTapUpCallback? up}) => Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       onTap: tap,
       child: InkWell(
         onTap: tap,
+        onTapUp: up,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Center(child: child),
@@ -203,10 +204,14 @@ class LiveExercise extends StatelessWidget {
                   width: 48,
                   child: set == null
                       ? heading('Done')
-                      : control(
-                          'Set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
-                          () => toggle(row, index!),
-                          SetTick(done: done, current: current),
+                      : _tick(
+                          (at) => toggle(row, index!, at),
+                          (tap, up) => control(
+                            'Set $number$kind ${done ? 'done, tap to undo' : 'not done'}',
+                            tap,
+                            SetTick(done: done, current: current),
+                            up: up,
+                          ),
                         ),
                 ),
               ],
@@ -231,6 +236,15 @@ class LiveExercise extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Tells [toggle] where a finger tapped. A screen reader and a keyboard tap nowhere.
+  Widget _tick(void Function(Offset? at) toggle, Widget Function(VoidCallback, GestureTapUpCallback) build) {
+    Offset? at;
+    return build(() {
+      toggle(at);
+      at = null;
+    }, (details) => at = details.globalPosition);
   }
 
   Future<void> _more(BuildContext context) async {

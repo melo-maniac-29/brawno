@@ -33,7 +33,7 @@ class _LivePageState extends State<LivePage> {
   Size? _size;
   final _currentKey = GlobalKey();
   final _scroll = ScrollController();
-  final _recentTicks = <int, Timer?>{};
+  final _ticks = <_Tick>{};
 
   @override
   void initState() {
@@ -50,8 +50,8 @@ class _LivePageState extends State<LivePage> {
   void dispose() {
     _model.removeListener(_report);
     _scroll.dispose();
-    for (final timer in _recentTicks.values) {
-      timer?.cancel();
+    for (final tick in _ticks) {
+      tick.settle?.cancel();
     }
     if (_awake) _keepAwake(false);
     super.dispose();
@@ -131,19 +131,23 @@ class _LivePageState extends State<LivePage> {
     return true;
   }
 
-  Future<void> _toggle(WorkoutExercise row, int index) async {
+  /// [at] is where the finger was, or null for a screen reader or a keyboard.
+  Future<void> _toggle(WorkoutExercise row, int index, Offset? at) async {
     final set = row.sets[index];
-    if (_recentTicks.containsKey(set.id)) return;
+    // The second tap of a double tap. The same tick becomes Undo, even if its row moves,
+    // and the list may bring another set's tick under the finger.
+    bool again(_Tick tick) => tick.set == set.id || (at != null && tick.at != null && (at - tick.at!).distance < 40);
+    if (_ticks.any(again)) return;
     if (set.doneAtMs != null) {
       await _model.undo(set.id);
       return;
     }
-    _recentTicks[set.id] = null;
+    final tick = _Tick(set.id, at);
+    _ticks.add(tick);
     if (await completeSet(context, row, index) && mounted) {
-      // The same tick becomes Undo when the model rebuilds, even if the row moves.
-      _recentTicks[set.id] = Timer(Settle.time, () => _recentTicks.remove(set.id));
+      tick.settle = Timer(Settle.time, () => _ticks.remove(tick));
     } else {
-      _recentTicks.remove(set.id);
+      _ticks.remove(tick);
     }
   }
 
@@ -297,6 +301,14 @@ class _LivePageState extends State<LivePage> {
     };
     return Settle(key: ValueKey(key), child: dock);
   }
+}
+
+/// A tap on a tick that is still fresh.
+class _Tick {
+  _Tick(this.set, this.at);
+  final int set;
+  final Offset? at;
+  Timer? settle;
 }
 
 /// Why the app would like to post notifications, above the rest it is about.
