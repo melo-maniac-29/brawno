@@ -5,6 +5,7 @@ import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/team/words.dart';
 import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
@@ -42,6 +43,20 @@ void main() {
     expect(find.text('Train together'), findsNothing);
     await tester.load(Material(child: Column(children: [TeamStrip()])));
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
+  });
+
+  testWidgets('the way in on Today is a button like its neighbours', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await tester.core(upper);
+    await tester.load(const Material(child: TodayPage()));
+    final entry = find.widgetWithText(SlantButton, 'Train together');
+    final other = find.widgetWithText(SlantButton, 'Start empty workout');
+    expect(
+      [tester.getSize(entry).width, tester.getSize(entry).height],
+      [tester.getSize(other).width, tester.getSize(other).height],
+    );
+    await rig.close(tester);
   });
 
   testWidgets('starting goes to the workout with the code on top, and the workout stays the main thing', (

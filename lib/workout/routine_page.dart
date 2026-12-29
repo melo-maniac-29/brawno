@@ -88,7 +88,10 @@ class _RoutinePageState extends State<RoutinePage> {
               Expanded(child: _body(context, data)),
               _start(data),
               if (data.routine.exercises.isNotEmpty)
-                TeamEntry(routine: (name: data.routine.name, save: () async => widget.id)),
+                TeamEntry(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  routine: (name: data.routine.name, save: () async => widget.id),
+                ),
             ],
           ),
         ),

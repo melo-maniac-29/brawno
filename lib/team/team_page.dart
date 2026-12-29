@@ -29,8 +29,9 @@ typedef Startable = ({String name, Future<int> Function() save});
 
 /// The way in, from Today, a routine or a one-day plan. Nothing in a build without the online part.
 class TeamEntry extends StatelessWidget {
-  const TeamEntry({super.key, this.routine});
+  const TeamEntry({super.key, this.routine, this.padding = const EdgeInsets.fromLTRB(24, 8, 24, 0)});
   final Startable? routine;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -38,11 +39,12 @@ class TeamEntry extends StatelessWidget {
     if (session == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: Listenable.merge([session, live]),
-      builder: (context, _) => Center(
-        child: TextAction(
+      builder: (context, _) => Padding(
+        padding: padding,
+        child: SlantButton(
           session.attached ? 'Your team workout' : 'Train together',
+          wide: true,
           icon: Icons.group_outlined,
-          center: true,
           () => session.attached
               ? openWorkout(context)
               : Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TeamPage(routine: routine))),

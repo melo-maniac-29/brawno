@@ -206,7 +206,7 @@ class _PlanPageState extends State<PlanPage> {
                   Expanded(child: SlantButton('Save', _save)),
                 ],
               ),
-              TeamEntry(routine: (name: _plan.title, save: _keep)),
+              TeamEntry(padding: EdgeInsets.zero, routine: (name: _plan.title, save: _keep)),
             ],
           )
         : MainButton('Use this week', _useWeek),
