@@ -44,3 +44,21 @@ class PhoneVault implements Vault {
   @override
   Future<void> delete() => _channel.invokeMethod<void>('delete');
 }
+
+/// Hands a link to another app.
+Future<void> shareText(String text) => _channel.invokeMethod<void>('shareText', {'text': text});
+
+/// Opens an https address in the browser.
+Future<void> openLink(String url) => _channel.invokeMethod<void>('open', {'url': url});
+
+/// The plan of a shared link that opened the app, once, or null.
+Future<String?> takeLink() => _channel.invokeMethod<String>('takeLink');
+
+/// Calls [onLink] when such a link arrives while the app is running; null stops that.
+void onLinkReceived(void Function()? onLink) => _channel.setMethodCallHandler(
+  onLink == null
+      ? null
+      : (call) async {
+          if (call.method == 'link') onLink();
+        },
+);

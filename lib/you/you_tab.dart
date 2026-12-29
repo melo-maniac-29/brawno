@@ -1,3 +1,5 @@
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/progress/you_sections.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -95,6 +97,17 @@ class _YouTabState extends State<YouTab> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
+                  if (online != null)
+                    Ruled(
+                      line: false,
+                      onTap: () => _open(const ProfilePage()),
+                      child: const Row(
+                        children: [
+                          Expanded(child: Text('Profile and publishing')),
+                          Icon(Icons.chevron_right),
+                        ],
+                      ),
+                    ),
                   YouTraining(key: const ValueKey('training'), now: widget.now),
                   YouLifts(key: const ValueKey('lifts'), now: widget.now),
                   months,

@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/exercises_tab.dart';
+import 'package:fit_app/online/links.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
@@ -25,6 +29,10 @@ Future<void> main() async {
   await RustLib.init();
   await startApp();
   await live.load();
+  online = configuredOnline();
+  await online?.load();
+  // What waited since last time. The app does not wait for it.
+  unawaited(online?.flush());
   runApp(const FitApp());
 }
 
@@ -81,6 +89,9 @@ class _ShellState extends State<Shell> {
   /// The tabs visited, which stay as they were left. The others are not built yet.
   final _seen = <int>{};
 
+  /// Changes that waited for the internet are tried again on coming back.
+  AppLifecycleListener? _lifecycle;
+
   @override
   void initState() {
     super.initState();
@@ -89,11 +100,22 @@ class _ShellState extends State<Shell> {
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
+    if (online case final part?) {
+      _lifecycle = AppLifecycleListener(onResume: part.flush);
+      onLinkReceived(_link);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _link());
+    }
+  }
+
+  void _link() {
+    if (mounted) openSharedPlan(context);
   }
 
   @override
   void dispose() {
     onFileReceived(null);
+    if (online != null) onLinkReceived(null);
+    _lifecycle?.dispose();
     super.dispose();
   }
 

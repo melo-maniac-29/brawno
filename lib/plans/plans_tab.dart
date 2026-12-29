@@ -1,5 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_browser.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/published.dart';
 import 'package:fit_app/plans/mine.dart';
 import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/plan_row.dart';
@@ -10,6 +12,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +29,18 @@ class _PlansTabState extends State<PlansTab> {
   Place? _place;
   int? _days, _minutes;
   String? _muscle;
+
+  /// Words of a title, asked for on pressing the keyboard's search. Only with published plans.
+  String? _search;
+  final _typed = TextEditingController();
+
+  late final _everyone = online == null ? null : WithPublished(online!, plans);
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
 
   /// The parts seen so far, which stay as they were left.
   final _seen = <PlansPart>{};
@@ -53,8 +68,36 @@ class _PlansTabState extends State<PlansTab> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder(valueListenable: plansPart, builder: (context, part, _) => _body(context, part));
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: plansPart,
+    builder: (context, part, _) => online == null
+        ? _body(context, part)
+        : ListenableBuilder(listenable: online!, builder: (context, _) => _body(context, part)),
+  );
+
+  Widget _searchField() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+    child: TextField(
+      controller: _typed,
+      textInputAction: TextInputAction.search,
+      inputFormatters: [LengthLimitingTextInputFormatter(100)],
+      onSubmitted: (text) => setState(() => _search = text.trim().isEmpty ? null : text.trim()),
+      decoration: InputDecoration(
+        labelText: 'Search plans',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: _search == null
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() {
+                  _typed.clear();
+                  _search = null;
+                }),
+              ),
+      ),
+    ),
+  );
 
   Widget _body(BuildContext context, PlansPart part) {
     _seen.add(part);
@@ -98,9 +141,12 @@ class _PlansTabState extends State<PlansTab> {
 
   Widget _part(PlansPart part) => switch (part) {
     PlansPart.week => PagedPlans(
-      filter: planFilter(place: _place, days: _days),
+      key: ValueKey(online?.lists),
+      source: _everyone,
+      filter: planFilter(place: _place, days: _days, search: _search),
       empty: 'No plan like that yet. Try other days, or make your own.',
       leading: [
+        if (online != null) _searchField(),
         _chips([
           _placeChip(),
           _chip<int>('Days a week', 'Any days', _days, {
@@ -111,9 +157,12 @@ class _PlansTabState extends State<PlansTab> {
       row: (plan) => PlanRow(plan, showPlace: _place == null),
     ),
     PlansPart.day => PagedPlans(
-      filter: planFilter(oneDay: true, place: _place, muscle: _muscle, minutes: _minutes),
+      key: ValueKey(online?.lists),
+      source: _everyone,
+      filter: planFilter(oneDay: true, place: _place, muscle: _muscle, minutes: _minutes, search: _search),
       empty: 'No workout like that yet. Try more time or another muscle.',
       leading: [
+        if (online != null) _searchField(),
         _chips([
           _chip<String>('Muscle', 'Any muscle', _muscle, {for (final g in muscleGroups) g: g}, (m) => _muscle = m),
           _chip<int>(

@@ -1,3 +1,4 @@
+import 'package:fit_app/online/api.dart' show PlanStatus;
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
@@ -15,15 +16,18 @@ Future<void> openPlan(BuildContext context, PlanCard plan) async {
   await attempt(context, () async {
     final full = await plan.open();
     if (!context.mounted || !ModalRoute.of(context)!.isCurrent) return;
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PlanPage(full)));
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PlanPage(full, published: plan.published)));
   });
 }
 
 /// A whole week in a list: its name, who made it, a picture and the days it is trained on.
 class PlanRow extends StatelessWidget {
-  const PlanRow(this.plan, {super.key, this.showPlace = false});
+  const PlanRow(this.plan, {super.key, this.showPlace = false, this.byline = true});
   final PlanCard plan;
   final bool showPlace;
+
+  /// Whether to say who made it; not on that person's own page.
+  final bool byline;
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +36,9 @@ class PlanRow extends StatelessWidget {
     final under = [
       if (showPlace) placeName(plan.place),
       daysAWeek(plan.days),
-      if (plan.author.isNotEmpty) 'by ${plan.author}',
+      if (byline && plan.author.isNotEmpty) 'by ${plan.author}',
       if (plan.published case final p? when p.uses > 0) trainWithIt(p.uses),
+      if (plan.published case final p? when p.status != PlanStatus.listed) statusName(p.status),
     ].join(', ');
     return MergeSemantics(
       child: Semantics(

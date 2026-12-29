@@ -1,6 +1,8 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/online/api.dart' show Published;
+import 'package:fit_app/online/plan_parts.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -21,8 +23,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
-  const PlanPage(this.plan, {super.key, this.keepBelow = false});
+  const PlanPage(this.plan, {super.key, this.keepBelow = false, this.published});
   final Plan plan;
+
+  /// What the service says of it, when it is a published one.
+  final Published? published;
 
   /// Return to what was being done after using it, instead of going to the Today tab.
   final bool keepBelow;
@@ -121,7 +126,11 @@ class _PlanPageState extends State<PlanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final top = PageTop(back: true, action: SlantButton('Share', _share));
+    final published = widget.published;
+    final top = PageTop(
+      back: true,
+      action: published == null ? SlantButton('Share', _share) : publishedActions(context, published),
+    );
     // The buttons stay at the bottom of the page, where a note lands above them.
     return Material(
       // The button of the step before was about here; a double tap must not press this one.
@@ -190,7 +199,8 @@ class _PlanPageState extends State<PlanPage> {
                   style: text.headlineLarge!.copyWith(fontSize: 40),
                 ),
               ),
-              if (_plan.author.isNotEmpty) Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
+              if (_plan.author.isNotEmpty && widget.published == null)
+                Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
               if (_plan.about.isNotEmpty) Text(_plan.about),
               Text(
                 [
@@ -205,6 +215,7 @@ class _PlanPageState extends State<PlanPage> {
             ],
           ),
         ),
+        if (widget.published case final published?) PublishedAbout(published),
         if (isOneDay(_plan))
           ..._exercises(context, _plan.routines.single, exercises)
         else ...[

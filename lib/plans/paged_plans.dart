@@ -19,7 +19,11 @@ class PagedPlans extends StatefulWidget {
     this.empty,
     this.shrinkWrap = false,
     this.source,
+    this.heading = 'Published by people',
   });
+
+  /// Over the first published plan.
+  final String heading;
 
   /// Where to ask instead of [plans].
   final Plans? source;
@@ -121,10 +125,7 @@ class _PagedPlansState extends State<PagedPlans> {
             key: ValueKey(plan.id),
             child: i - leading.length != published
                 ? row
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [const SectionTitle('Published by people'), row],
-                  ),
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SectionTitle(widget.heading), row]),
           );
         }
         return _end();

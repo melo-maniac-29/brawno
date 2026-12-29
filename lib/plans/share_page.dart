@@ -1,4 +1,6 @@
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/publish_page.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -57,6 +59,19 @@ class _SharePageState extends State<SharePage> {
     );
   }
 
+  Plan _plan(_Data data) {
+    final days = data.week.nonNulls.length;
+    return Plan(
+      title: _title.text,
+      about: _about.text,
+      author: '',
+      place: _place,
+      days: days == 0 ? 1 : days,
+      week: data.week,
+      routines: data.routines,
+    );
+  }
+
   Future<void> _share(_Data data) async {
     if (_busy) return;
     setState(() {
@@ -64,18 +79,7 @@ class _SharePageState extends State<SharePage> {
       _failed = null;
     });
     try {
-      final days = data.week.nonNulls.length;
-      final json = await store.writePlan(
-        plan: Plan(
-          title: _title.text,
-          about: _about.text,
-          author: '',
-          place: _place,
-          days: days == 0 ? 1 : days,
-          week: data.week,
-          routines: data.routines,
-        ),
-      );
+      final json = await store.writePlan(plan: _plan(data));
       await shareFile(fileName(_title.text), json);
     } on Object catch (e) {
       _failed = errorText(e);
@@ -167,7 +171,26 @@ class _SharePageState extends State<SharePage> {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-        child: MainButton('Share plan file', _busy ? null : () => _share(data)),
+        child: Column(
+          children: [
+            MainButton('Share plan file', _busy ? null : () => _share(data)),
+            if (online != null)
+              TextAction(
+                'Publish for others to find',
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PublishPage(
+                      _plan(data),
+                      week: widget.weekId != null,
+                      localId: (widget.weekId ?? widget.routineId)!,
+                    ),
+                  ),
+                ),
+                center: true,
+              ),
+          ],
+        ),
       ),
     ];
   }
