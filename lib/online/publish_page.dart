@@ -76,7 +76,7 @@ class _PublishPageState extends State<PublishPage> {
     return (
       exercises: await exercisesById([
         for (final r in _plan.routines)
-          for (final e in r.exercises) e.exerciseId,
+          for (final e in r.exercises) ...[e.exerciseId, ...e.alternatives],
       ]),
       id: id,
       there: there,
@@ -110,9 +110,18 @@ class _PublishPageState extends State<PublishPage> {
     if (_busy) return;
     _busy = true;
     try {
+      final before = online!.accountId;
       if (!await ensureSignedIn(context, 'Sign in to publish a plan.') || !mounted) return;
       // Everything from here on is for this account.
       final account = online!.accountId;
+      if (before == null && account != null) {
+        final earlier = await online!.publishedAs(account: account, week: widget.week, localId: widget.localId);
+        if (earlier != null && mounted) {
+          showNote(ScaffoldMessenger.of(context), 'You published this before. Check what it says now.');
+          Navigator.pop(context);
+          return;
+        }
+      }
       var named = false;
       if (!await attempt(context, () async => named = await _named()) || !named || !mounted || account == null) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -207,7 +216,17 @@ class _PublishPageState extends State<PublishPage> {
           SectionTitle(routine.name),
           for (final entry in routine.exercises)
             if (data.exercises[entry.exerciseId] case final e?)
-              PictureRow(line: false, picture: pictureId(e), name: e.name, under: workSummary(e, entry)),
+              PictureRow(
+                line: false,
+                picture: pictureId(e),
+                name: e.name,
+                under: [
+                  workSummary(e, entry),
+                  if ([for (final id in entry.alternatives) ?data.exercises[id]?.name] case final swaps
+                      when swaps.isNotEmpty)
+                    'Or ${swaps.join(', ')}',
+                ].join('\n'),
+              ),
         ],
         const SizedBox(height: 24),
       ],

@@ -31,8 +31,6 @@ Future<void> main() async {
   await live.load();
   online = configuredOnline();
   await online?.load();
-  // What waited since last time. The app does not wait for it.
-  unawaited(online?.flush());
   runApp(const FitApp());
 }
 
@@ -102,6 +100,8 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
     if (online case final part?) {
       _lifecycle = AppLifecycleListener(onResume: part.flush);
+      // What waited since last time. Nothing waits for it.
+      unawaited(part.flush());
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }

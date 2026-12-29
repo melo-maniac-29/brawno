@@ -1,4 +1,5 @@
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/publish_page.dart';
 import 'package:fit_app/plans/wording.dart';
@@ -14,7 +15,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The routines to share and the days of the week they are done on; empty for a single routine.
-typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises});
+/// [unread] when it is published and what that says could not be read.
+typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises, bool unread});
 
 /// Makes a plan file of one routine or a whole week and hands it to the share sheet.
 class SharePage extends StatefulWidget {
@@ -35,6 +37,9 @@ class _SharePageState extends State<SharePage> {
   var _busy = false;
   String? _failed;
 
+  /// The account whose published words the fields were filled with.
+  String? _filled;
+
   @override
   void dispose() {
     _title.dispose();
@@ -42,12 +47,47 @@ class _SharePageState extends State<SharePage> {
     super.dispose();
   }
 
+  /// Fills in what others see now, so that changing it does not wipe it. False if it cannot be read.
+  Future<bool> _fill() async {
+    final account = online?.accountId;
+    if (account == null || account == _filled) return true;
+    final id = await online!.publishedAs(account: account, week: widget.weekId != null, localId: _localId);
+    if (id == null) return true;
+    String? title, about;
+    Place? place;
+    // What still waits to be sent is newer than what the service has.
+    final queued = (await online!.waiting()).where(
+      (c) => c.failed == null && c.method == 'PUT' && c.path == '/v1/plans/$id',
+    );
+    if (queued.isNotEmpty) {
+      final plan = await store.readPlan(json: queued.last.body);
+      (title, about, place) = (plan.title, plan.about, plan.place);
+    } else {
+      try {
+        final plan = (await online!.ask((api) => api.plan(id))).summary;
+        (title, about, place) = (plan.title, plan.about, plan.place);
+      } on Problem catch (p) {
+        // Gone: there is nothing to lose.
+        return p.code == 'not_found';
+      }
+    }
+    _filled = account;
+    _named = true;
+    _title.text = title;
+    _about.text = about;
+    _place = place;
+    return true;
+  }
+
+  int get _localId => (widget.weekId ?? widget.routineId)!;
+
   Future<_Data> _load() async {
+    final unread = !await _fill();
     final all = await loadRoutines();
     if (widget.weekId == null) {
       final routine = all.byId[widget.routineId];
       if (routine == null) throw StateError('That routine does not exist');
-      return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises);
+      return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises, unread: unread);
     }
     final week = (await store.weeks()).firstWhere((w) => w.id == widget.weekId);
     final used = {for (final id in week.days) ?all.byId[id]}.toList();
@@ -56,6 +96,7 @@ class _SharePageState extends State<SharePage> {
       routines: used,
       week: [for (final id in week.days) all.byId[id] == null ? null : used.indexOf(all.byId[id]!)],
       exercises: all.exercises,
+      unread: unread,
     );
   }
 
@@ -174,17 +215,22 @@ class _SharePageState extends State<SharePage> {
         child: Column(
           children: [
             MainButton('Share plan file', _busy ? null : () => _share(data)),
-            if (online != null)
+            if (online != null && data.unread)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Connect to the internet to change what you published.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: c.dim),
+                ),
+              )
+            else if (online != null)
               TextAction(
                 'Publish for others to find',
                 () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => PublishPage(
-                      _plan(data),
-                      week: widget.weekId != null,
-                      localId: (widget.weekId ?? widget.routineId)!,
-                    ),
+                    builder: (_) => PublishPage(_plan(data), week: widget.weekId != null, localId: _localId),
                   ),
                 ),
                 center: true,
