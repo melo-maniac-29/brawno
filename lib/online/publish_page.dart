@@ -109,13 +109,21 @@ class _PublishPageState extends State<PublishPage> {
     _busy = true;
     try {
       if (!await ensureSignedIn(context, 'Sign in to publish a plan.') || !mounted) return;
+      // Everything from here on is for this account.
+      final account = online!.accountId;
       var named = false;
-      if (!await attempt(context, () async => named = await _named()) || !named || !mounted) return;
+      if (!await attempt(context, () async => named = await _named()) || !named || !mounted || account == null) return;
       final messenger = ScaffoldMessenger.of(context);
       await attempt(context, () async {
         final json = await store.writePlan(plan: publishable(_plan));
-        final id = await store.publishId(account: online!.accountId!, week: widget.week, id: widget.localId);
-        final sent = await online!.change('Publish ${_plan.title}', 'PUT', '/v1/plans/$id', body: json);
+        final id = await store.publishId(account: account, week: widget.week, id: widget.localId);
+        final sent = await online!.change(
+          'Publish ${_plan.title}',
+          'PUT',
+          '/v1/plans/$id',
+          body: json,
+          account: account,
+        );
         if (sent == Sent.later) return showNote(messenger, sentLater);
         showNote(messenger, 'Sent.');
       });

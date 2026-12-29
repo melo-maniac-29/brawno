@@ -226,6 +226,9 @@ class Api {
 
   Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time);
 
+  /// The same service, asked with [fixed] whoever is signed in by then.
+  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout);
+
   Future<Map<String, dynamic>> _call(
     String method,
     String path, {

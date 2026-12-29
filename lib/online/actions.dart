@@ -9,10 +9,18 @@ import 'package:material_ui/material_ui.dart';
 const sentLater = 'Saved. It will be sent when you are connected.';
 
 /// Makes a change and says how it went: [done] when sent, or that it waits. False when refused.
-Future<bool> send(BuildContext context, String label, String method, String path, {Object? body, String? done}) {
+Future<bool> send(
+  BuildContext context,
+  String label,
+  String method,
+  String path, {
+  Object? body,
+  String? done,
+  String? account,
+}) {
   final messenger = ScaffoldMessenger.of(context);
   return attempt(context, () async {
-    final sent = await online!.change(label, method, path, body: body);
+    final sent = await online!.change(label, method, path, body: body, account: account);
     if (sent == Sent.later) {
       showNote(messenger, sentLater);
     } else if (done != null) {

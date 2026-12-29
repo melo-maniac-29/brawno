@@ -39,7 +39,7 @@ class FakeVault implements Vault {
 typedef Asked = ({String method, String path, Map<String, String> query, Map<String, String> headers, Object? body});
 
 /// A service of fixed answers: by "METHOD /path", a body (status 200), a `(status, body)` pair, or a
-/// function of the request giving either.
+/// function of the request giving either. A [Future] of one of these makes the request hang.
 class FakeService {
   final answers = <String, Object?>{};
   final asked = <Asked>[];
@@ -60,6 +60,7 @@ class FakeService {
     final key = '$method ${url.path}';
     var answer = answers.containsKey(key) ? answers[key] : error(404, 'not_found');
     if (answer is Object? Function(Asked)) answer = answer(request);
+    if (answer is Future) answer = await answer;
     final (status, json) = answer is (int, Object?) ? answer : (200, answer);
     return (status: status, body: json == null ? '' : jsonEncode(json));
   }

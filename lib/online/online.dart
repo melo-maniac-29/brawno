@@ -28,27 +28,34 @@ enum Sent { now, later }
 /// How often a change is tried while the service itself fails, before it is given up.
 const _faultTries = 20;
 
+/// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
+/// and another begin, during any wait.
+class _Session {
+  _Session(this.token, this.accountId, {required this.adult});
+  final String token, accountId;
+  final bool adult;
+}
+
 /// Tells its listeners when someone signs in or out, and when waiting changes are sent or given up.
 class Online extends ChangeNotifier {
   Online(Uri base, {required this.google, required this.vault, Send? send}) {
-    api = Api(base, token: () => _token, send: send);
+    api = Api(base, token: () => _session?.token, send: send);
   }
 
   late final Api api;
   final Google google;
   final Vault vault;
 
-  String? _token, _accountId;
-  var _adult = true;
+  _Session? _session;
 
   /// Goes up when lists of plans should be asked for again: signing in or out, blocking, publishing.
   var lists = 0;
 
-  String? get accountId => _accountId;
-  bool get signedIn => _accountId != null;
+  String? get accountId => _session?.accountId;
+  bool get signedIn => _session != null;
 
   /// False for someone signed in and under 18.
-  bool get adult => _adult;
+  bool get adult => _session?.adult ?? true;
 
   /// The page behind a plan's shared link.
   String shareLink(String planId) => api.base.replace(path: '/p/$planId').toString();
@@ -59,32 +66,34 @@ class Online extends ChangeNotifier {
       final kept = await vault.read();
       if (kept == null) return;
       final json = jsonDecode(kept) as Map<String, dynamic>;
-      _token = json['token'] as String;
-      _accountId = json['account'] as String;
-      _adult = json['adult'] as bool;
+      _session = _Session(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
     } on Object {
       // Unreadable, as after moving to a new phone: signing in again makes a new one.
-      _token = _accountId = null;
       await vault.delete();
     }
   }
 
-  Future<void> _forget() async {
-    _token = _accountId = null;
-    _adult = true;
+  Future<void> _end() async {
+    _session = null;
     await vault.delete();
     lists++;
     notifyListeners();
   }
 
-  /// Runs a read. A session that has ended is forgotten, and the read is asked again without it.
+  /// Runs a read, again if someone else signed in or out before the answer. A session that has ended
+  /// is forgotten, and the read is asked again without it.
   Future<T> ask<T>(Future<T> Function(Api api) read) async {
-    try {
-      return await read(api);
-    } on Problem catch (p) {
-      if (p.code != 'signed_out' || _token == null) rethrow;
-      await _forget();
-      return read(api);
+    while (true) {
+      final asking = _session;
+      try {
+        final answer = await read(api.as(asking?.token));
+        if (identical(asking, _session)) return answer;
+      } on Problem catch (p) {
+        if (identical(asking, _session)) {
+          if (p.code != 'signed_out' || asking == null) rethrow;
+          await _end();
+        }
+      }
     }
   }
 
@@ -94,53 +103,60 @@ class Online extends ChangeNotifier {
   /// [born] is needed for a new account: without it the answer is `birth_date_needed`, and the same
   /// token can be sent again with it.
   Future<void> signIn(String idToken, {({int year, int month})? born}) async {
-    final session = await api.signIn(idToken, born: born);
-    _token = session.token;
-    try {
-      _adult = (await api.me()).adult;
-      _accountId = session.accountId;
-      await vault.write(jsonEncode({'token': _token, 'account': _accountId, 'adult': _adult}));
-    } on Object {
-      _token = _accountId = null;
-      rethrow;
-    }
+    final given = await api.as(null).signIn(idToken, born: born);
+    final adult = (await api.as(given.token).me()).adult;
+    await vault.write(jsonEncode({'token': given.token, 'account': given.accountId, 'adult': adult}));
+    _session = _Session(given.token, given.accountId, adult: adult);
     lists++;
     notifyListeners();
+    // What an ended session left behind.
+    if ((await waiting()).isNotEmpty) unawaited(flush());
   }
 
   /// Forgets the session and whatever was still waiting. Works offline too.
   Future<void> signOut() async {
+    final leaving = _session;
     try {
-      await api.write('DELETE', '/v1/sessions/current');
+      await api.as(leaving?.token).write('DELETE', '/v1/sessions/current');
     } on Problem {
       // The token leaves this phone either way.
     }
-    await _leave();
+    await _leave(leaving);
   }
 
-  Future<void> signOutEverywhere() async {
-    await api.write('DELETE', '/v1/sessions');
-    await _leave();
+  Future<void> signOutEverywhere() => _leaveWith('/v1/sessions');
+
+  Future<void> deleteAccount() => _leaveWith('/v1/me');
+
+  Future<void> _leaveWith(String path) async {
+    final leaving = _session;
+    try {
+      await api.as(leaving?.token).write('DELETE', path);
+    } on Problem catch (p) {
+      if (p.code == 'signed_out' && identical(leaving, _session)) await _end();
+      rethrow;
+    }
+    await _leave(leaving);
   }
 
-  Future<void> deleteAccount() async {
-    await api.write('DELETE', '/v1/me');
-    await _leave();
-  }
-
-  Future<void> _leave() async {
+  Future<void> _leave(_Session? leaving) async {
+    // Someone else has signed in meanwhile: theirs is not to be touched.
+    if (_session != null && !identical(leaving, _session)) return;
     _retry?.cancel();
+    await _end();
     await store.outboxClear();
     try {
       await google.forget();
     } on Object {
       // Only which account was picked last.
     }
-    await _forget();
   }
 
   /// The changes not yet sent, and those given up.
-  Future<List<Outgoing>> waiting() async => signedIn ? store.outbox(account: _accountId!) : const [];
+  Future<List<Outgoing>> waiting() async {
+    final mine = _session;
+    return mine == null ? const [] : store.outbox(account: mine.accountId);
+  }
 
   Future<void> dismiss(Outgoing change) async {
     await store.outboxRemove(id: change.id);
@@ -148,13 +164,15 @@ class Online extends ChangeNotifier {
   }
 
   /// Makes a change: queues it, then tries to send everything. Throws the [Problem] if the service
-  /// refuses this one at once.
-  Future<Sent> change(String label, String method, String path, {Object? body}) async {
+  /// refuses this one at once. [account] is whom it was meant for, when that was settled earlier.
+  Future<Sent> change(String label, String method, String path, {Object? body, String? account}) async {
+    final mine = _session;
+    if (mine == null || (account != null && account != mine.accountId)) throw Problem('signed_out');
     final added = await store.outboxAdd(
       change: Outgoing(
         id: 0,
         writeId: '',
-        account: _accountId ?? (throw Problem('signed_out')),
+        account: mine.accountId,
         method: method,
         path: path,
         body: body == null ? '' : (body is String ? body : jsonEncode(body)),
@@ -163,13 +181,13 @@ class Online extends ChangeNotifier {
       ),
     );
     await flush();
-    final left = await waiting();
+    final left = await store.outbox(account: mine.accountId);
     if (_refusals.remove(added.id) case final problem?) {
       await store.outboxRemove(id: added.id);
       notifyListeners();
       throw problem;
     }
-    if (!signedIn) throw Problem('signed_out');
+    if (!identical(mine, _session)) throw Problem('signed_out');
     return left.any((c) => c.id == added.id) ? Sent.later : Sent.now;
   }
 
@@ -194,13 +212,19 @@ class Online extends ChangeNotifier {
     }
   }
 
+  /// One round, for one account with its token.
   Future<void> _flush() async {
+    final mine = _session;
+    if (mine == null) return;
+    final sender = api.as(mine.token);
     var changed = false;
     var stopped = false;
-    for (final change in await waiting()) {
-      if (change.failed != null) continue;
+    while (identical(mine, _session)) {
+      // Read each time: one may have been removed meanwhile.
+      final change = (await store.outbox(account: mine.accountId)).where((c) => c.failed == null).firstOrNull;
+      if (change == null || !identical(mine, _session)) break;
       try {
-        await api.write(
+        await sender.write(
           change.method,
           change.path,
           body: change.body.isEmpty ? null : change.body,
@@ -209,8 +233,9 @@ class Online extends ChangeNotifier {
         await _sent(change);
         changed = true;
       } on Problem catch (p) {
+        if (!identical(mine, _session)) break;
         if (p.code == 'signed_out') {
-          await _forget();
+          await _end();
           return;
         }
         if (p.code == 'not_found' && change.method == 'DELETE') {

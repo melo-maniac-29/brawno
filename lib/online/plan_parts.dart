@@ -47,7 +47,14 @@ Future<bool> takeDown(BuildContext context, Published plan) async {
     action: 'Take down',
   );
   if (!sure || !context.mounted) return false;
-  final sent = await send(context, 'Take down ${plan.title}', 'DELETE', '/v1/plans/${plan.id}', done: 'Taken down.');
+  final sent = await send(
+    context,
+    'Take down ${plan.title}',
+    'DELETE',
+    '/v1/plans/${plan.id}',
+    done: 'Taken down.',
+    account: plan.author.id,
+  );
   if (sent) navigator.pop();
   return sent;
 }
@@ -88,7 +95,7 @@ class _PublishedAboutState extends State<PublishedAbout> {
     final account = online!.accountId;
     if (account == null) return;
     final counted = await store.counted(account: account, planId: _plan.id);
-    if (mounted) setState(() => _counted = counted);
+    if (mounted && account == online!.accountId) setState(() => _counted = counted);
   }
 
   Future<void> _count(bool wanted) async {
@@ -106,6 +113,7 @@ class _PublishedAboutState extends State<PublishedAbout> {
         'POST',
         '/v1/plans/${_plan.id}/use',
         body: {'consent': wanted},
+        account: account,
       );
       if (!sent) await store.setCounted(account: account, planId: _plan.id, counted: !wanted);
       await _read();
