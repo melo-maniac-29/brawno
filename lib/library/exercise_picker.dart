@@ -31,7 +31,7 @@ class _PickerState extends State<_Picker> {
                 widget.single ? 'Choose an exercise' : 'Add exercises',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              right: TextAction('Cancel', () => Navigator.pop(context), end: true),
+              right: SlantButton('Cancel', () => Navigator.pop(context)),
             ),
           Expanded(
             child: widget.single

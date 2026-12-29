@@ -10,15 +10,11 @@ import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/workout/routine_exercise_editor.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What the editor hands back: the routine as saved or changed, or null for one to leave out.
-/// Nothing at all comes back when it was cancelled.
-typedef Edited = (Routine?,);
-
-/// Makes a new routine, or changes the one with [id], or changes a [draft] without saving it.
+/// Makes a new routine, or changes the one with [id]. It comes back with the id of the saved
+/// routine, or with nothing when cancelled.
 class RoutineEditor extends StatefulWidget {
-  const RoutineEditor({super.key, this.id, this.draft});
+  const RoutineEditor({super.key, this.id});
   final int? id;
-  final Routine? draft;
 
   @override
   State<RoutineEditor> createState() => _RoutineEditorState();
@@ -47,7 +43,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   Future<void> _load() async {
     final id = widget.id;
     try {
-      var routine = widget.draft;
+      Routine? routine;
       if (id != null) {
         routine = (await store.routines()).firstWhere(
           (r) => r.id == id,
@@ -103,15 +99,12 @@ class _RoutineEditorState extends State<RoutineEditor> {
           ),
       ],
     );
-    final draft = widget.draft != null;
-    final saved = await attempt(
-      context,
-      () async => draft ? await store.checkRoutine(routine: routine) : await store.saveRoutine(routine: routine),
-    );
+    var id = 0;
+    final saved = await attempt(context, () async => id = await store.saveRoutine(routine: routine));
     _saving = false;
     if (!saved) return;
-    if (mounted) Navigator.pop<Edited>(context, (routine,));
-    if (!draft) dataChanged.value++;
+    if (mounted) Navigator.pop(context, id);
+    dataChanged.value++;
   }
 
   Future<void> _leave() async {
@@ -151,12 +144,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
         child: Column(
           children: [
             TopBar(
-              left: TextAction('Cancel', () => Navigator.maybePop(context)),
-              right: TextAction(
-                widget.draft == null ? 'Save' : 'Done',
-                _loading || _error != null ? null : _save,
-                end: true,
-              ),
+              left: SlantButton('Cancel', () => Navigator.maybePop(context)),
+              right: SlantButton('Save', _loading || _error != null ? null : _save, chosen: true),
             ),
             Expanded(child: _body(context)),
           ],
@@ -181,21 +170,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           decoration: const InputDecoration(hintText: 'Routine name'),
         ),
       ),
-      footer: Ruled(
-        line: false,
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 16,
-            children: [
-              TextAction('Add exercises', _add),
-              if (widget.draft != null)
-                TextAction('Leave out this routine', () => Navigator.pop<Edited>(context, (null,)), end: true),
-            ],
-          ),
-        ),
-      ),
+      footer: Ruled(line: false, child: TextAction('Add exercises', _add)),
       itemCount: _entries.length,
       onReorderItem: (from, to) => _change(() => _entries.insert(to, _entries.removeAt(from))),
       itemBuilder: (context, i) {

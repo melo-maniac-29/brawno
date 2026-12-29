@@ -67,7 +67,6 @@ fn seen(s: &Store) -> Value {
         ids.iter().map(|id| s.exercise(id).unwrap().name).collect()
     };
     let routines = s.routines().unwrap();
-    let name_of = |id: i64| routines.iter().find(|r| r.id == id).map(|r| r.name.clone());
     let workouts: Vec<_> = s
         .workouts(None, 100)
         .unwrap()
@@ -97,7 +96,6 @@ fn seen(s: &Store) -> Value {
                 .collect();
             json!([r.name, e])
         }).collect::<Vec<_>>(),
-        "next": s.next_routine().unwrap().and_then(name_of),
         "library": s.exercises("", None).unwrap().iter().map(|e| e.name.clone()).collect::<Vec<_>>(),
         "workouts": workouts,
         "body": s.body_weights(0, i64::MAX).unwrap().iter().map(|w| (w.grams, w.at_ms)).collect::<Vec<_>>(),

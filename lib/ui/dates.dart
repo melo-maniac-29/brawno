@@ -12,7 +12,9 @@ const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', //
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
-const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// Monday first.
+const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /// The day, in local time, that a moment falls on.
 DateTime dayOf(int ms) {
@@ -23,7 +25,7 @@ DateTime dayOf(int ms) {
 int daysIn(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
 
 /// The headings of a calendar, in the order of its columns.
-final weekdayLetters = [for (var i = 0; i < 7; i++) _weekdays[(weekStartsOn - 1 + i) % 7][0]];
+final weekdayLetters = [for (var i = 0; i < 7; i++) weekdayNames[(weekStartsOn - 1 + i) % 7][0]];
 
 int _column(DateTime day) => (day.weekday - weekStartsOn) % 7;
 
@@ -61,7 +63,7 @@ String monthName(DateTime month, DateTime now) =>
     month.year == now.year ? _months[month.month - 1] : '${_months[month.month - 1]} ${month.year}';
 
 /// "Monday 21 December", with the year when that is not this year.
-String fullDay(DateTime day, DateTime now) => '${_weekdays[day.weekday - 1]} ${day.day} ${monthName(day, now)}';
+String fullDay(DateTime day, DateTime now) => '${weekdayNames[day.weekday - 1]} ${day.day} ${monthName(day, now)}';
 
 /// "Today", "Yesterday", "Saturday" within the last week, otherwise the full day.
 /// [inText] is the form for the middle of a sentence: "yesterday", "21 December".
@@ -70,7 +72,7 @@ String relativeDay(DateTime day, DateTime now, {bool inText = false}) {
   final ago = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
   if (ago == 0) return inText ? 'today' : 'Today';
   if (ago == 1) return inText ? 'yesterday' : 'Yesterday';
-  if (ago > 1 && ago < 7) return _weekdays[day.weekday - 1];
+  if (ago > 1 && ago < 7) return weekdayNames[day.weekday - 1];
   return inText ? '${day.day} ${monthName(day, now)}' : fullDay(day, now);
 }
 
@@ -84,7 +86,7 @@ String timeOfDayText(int ms) {
 String momentText(int ms) {
   final day = dayOf(ms);
   final year = day.year == DateTime.now().year ? '' : ' ${day.year}';
-  return '${_weekdays[day.weekday - 1].substring(0, 3)} ${day.day} ${_months[day.month - 1].substring(0, 3)}'
+  return '${weekdayNames[day.weekday - 1].substring(0, 3)} ${day.day} ${_months[day.month - 1].substring(0, 3)}'
       '$year, ${timeOfDayText(ms)}';
 }
 
@@ -94,6 +96,9 @@ String minutesText(Duration time) {
   if (minutes < 60) return '$minutes min';
   return minutes % 60 == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h ${minutes % 60} min';
 }
+
+/// How long a workout took, from and to in epoch milliseconds.
+String timeBetween(int fromMs, int toMs) => minutesText(Duration(milliseconds: toMs - fromMs));
 
 /// How many workouts [month] has, and whether none of its weeks went without one.
 /// [workoutDays] has one entry per workout and may reach into the neighbouring

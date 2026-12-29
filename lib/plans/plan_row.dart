@@ -3,50 +3,95 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One plan in a list: its title, how often and how long, and some of its exercises moving.
+/// Opens a plan's page.
+Future<void> openPlan(BuildContext context, PlanCard plan) async {
+  // A second tap, before the next page has covered this one.
+  if (!ModalRoute.of(context)!.isCurrent) return;
+  await attempt(context, () async {
+    final full = await plan.open();
+    if (!context.mounted || !ModalRoute.of(context)!.isCurrent) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PlanPage(full)));
+  });
+}
+
+/// A whole week in a list: its name, who made it, a picture and the days it is trained on.
 class PlanRow extends StatelessWidget {
-  const PlanRow(this.plan, {super.key, this.showPlace = false, this.drafts});
+  const PlanRow(this.plan, {super.key, this.showPlace = false});
   final PlanCard plan;
   final bool showPlace;
 
-  /// Keeps the changes made on the plan's page while going back and forth.
-  final Map<String, List<Draft>>? drafts;
-
-  Future<void> _open(BuildContext context) async {
-    // A second tap, before the next page has covered this one.
-    if (!ModalRoute.of(context)!.isCurrent) return;
-    await attempt(context, () async {
-      final full = await plan.open();
-      if (!context.mounted || !ModalRoute.of(context)!.isCurrent) return;
-      final kept = drafts?.putIfAbsent(plan.id, () => draftsOf(full));
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PlanPage(full, drafts: kept)));
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final under = [if (showPlace) placeName(plan.place), daysAWeek(plan.days), 'about ${plan.minutes} min'].join(', ');
+    final under = [
+      if (showPlace) placeName(plan.place),
+      daysAWeek(plan.days),
+      if (plan.author.isNotEmpty) 'by ${plan.author}',
+    ].join(', ');
     return MergeSemantics(
-      child: Ruled(
-        onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(plan.title, style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
-              Text(under, style: text.bodyMedium!.copyWith(color: context.colors.dim)),
-              const SizedBox(height: 8),
-              ExcludeSemantics(child: ExerciseLine(plan.moving, height: 100, padding: EdgeInsets.zero)),
-            ],
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => openPlan(context, plan),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.line)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(plan.title, style: text.headlineSmall),
+                          Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
+                        ],
+                      ),
+                    ),
+                    // Large text needs the whole width.
+                    if (!isBigText(context)) rowPicture(plan.picture, width: 96, height: 72),
+                  ],
+                ),
+                DayBars(plan.week),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A one-day workout in a list: what it trains.
+class WorkoutRow extends StatelessWidget {
+  const WorkoutRow(this.plan, {super.key, required this.onTap, this.showPlace = false});
+  final PlanCard plan;
+  final VoidCallback onTap;
+  final bool showPlace;
+
+  @override
+  Widget build(BuildContext context) => DayRow(
+    name: plan.title,
+    under: [
+      // How long it takes is part of its name.
+      if (showPlace) placeName(plan.place),
+      if (plan.muscles.isNotEmpty) plan.muscles,
+    ].join('. '),
+    picture: plan.picture,
+    pictureFirst: true,
+    trailing: Icons.chevron_right,
+    onTap: onTap,
+  );
 }

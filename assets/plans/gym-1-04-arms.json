@@ -9,8 +9,8 @@
     {
       "name": "Arms",
       "exercises": [
-        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
-        { "id": "machine-cable-v-bar-push-downs", "swaps": ["cable-rope-pushdown"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 60 }] },
+        { "id": "barbell-curl", "swaps": ["dumbbell-curl"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 60 }] },
+        { "id": "machine-cable-v-bar-push-downs", "swaps": ["cable-rope-pushdown"], "sets": [{ "count": 4, "reps": [10, 15], "rest": 60 }] },
         { "id": "dumbbell-hammer-curl", "swaps": ["cable-rope-hammer-curl"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] },
         { "id": "cable-rope-overhead-tricep-extension", "swaps": ["single-arm-tricep-extension"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] }
       ]

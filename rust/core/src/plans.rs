@@ -35,6 +35,21 @@ pub(crate) fn add(db: &Connection, routines: Vec<Routine>) -> Result<Vec<i64>> {
         .collect()
 }
 
+/// The same, but a routine that is there already, alike in everything, is not added again.
+pub(crate) fn add_missing(db: &Connection, list: Vec<Routine>) -> Result<Vec<i64>> {
+    list.into_iter()
+        .map(|r| {
+            let found = routines::all(db)?
+                .into_iter()
+                .find(|x| x.name == r.name.trim() && x.exercises == r.exercises);
+            match found {
+                Some(found) => Ok(found.id),
+                None => Ok(add(db, vec![r])?[0]),
+            }
+        })
+        .collect()
+}
+
 impl Store {
     /// For plans about to be published: also refuses fields we do not know, which are mostly typos.
     pub fn check_plan(&self, json: &str) -> Result<()> {
@@ -50,6 +65,7 @@ impl Store {
             "This is a backup, not a plan. Restore it from Settings."
         );
         let plan = file::read(json, shipped(&self.db))?;
+        let week = plan.week_days();
         let tx = self.db.transaction()?;
         let mut ids = HashMap::new();
         for own in plan.exercises {
@@ -105,16 +121,57 @@ impl Store {
                 file::Place::None => Place::None,
             },
             days: plan.days,
+            week,
         })
     }
 
-    /// Adds the routines of a plan after the ones already there: all of them or none.
-    pub fn save_plan(&mut self, routines: Vec<Routine>) -> Result<Vec<i64>> {
+    /// The id of the saved routine with this name, these exercises and these sets, adding it if
+    /// there is none: as "Chest (2)" and so on when the name is taken. So a one-day workout done
+    /// again is not listed twice, and Start never uses other numbers than the plan's.
+    pub fn keep_routine(&mut self, routine: Routine) -> Result<i64> {
         let tx = self.db.transaction()?;
-        let ids = add(&tx, routines)?;
+        let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
+            r.exercises
+                .iter()
+                .map(|e| (e.exercise_id.clone(), e.sets.clone()))
+                .collect()
+        };
+        let name = routine.name.trim().to_string();
+        let numbered = |other: &str| {
+            other == name
+                || other
+                    .strip_prefix(name.as_str())
+                    .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
+                    .is_some_and(|number| number.parse::<u32>().is_ok())
+        };
+        let all = routines::all(&tx)?;
+        let found = all
+            .iter()
+            .find(|r| numbered(&r.name) && work(r) == work(&routine));
+        let id = match found {
+            Some(found) => found.id,
+            None => {
+                let taken = |name: &str| all.iter().any(|r| r.name == name);
+                let free = if name.is_empty() || !taken(&name) {
+                    name.clone()
+                } else {
+                    (2..)
+                        .map(|n| format!("{name} ({n})"))
+                        .find(|n| !taken(n))
+                        .context("No name is free")?
+                };
+                add(
+                    &tx,
+                    vec![Routine {
+                        name: free,
+                        ..routine.clone()
+                    }],
+                )?[0]
+            }
+        };
         settings::set_welcomed(&tx)?;
         tx.commit()?;
-        Ok(ids)
+        Ok(id)
     }
 
     /// Writes a plan file. Weights stay out of it. The ids and days of `plan` do not have to be
@@ -170,6 +227,9 @@ impl Store {
                 exercises,
             });
         }
+        // A week that leaves a routine out cannot be written. Such a week was spread from the
+        // days, and reading spreads it the same way.
+        let whole = (0..routines.len() as u32).all(|i| plan.week.contains(&Some(i)));
         let plan = file::Plan {
             format: file::FORMAT,
             title: plan.title,
@@ -181,8 +241,7 @@ impl Store {
                 Place::None => file::Place::None,
             },
             days: plan.days,
-            // The app does not keep weeks in plans yet.
-            week: None,
+            week: (whole && !plan.week.is_empty()).then_some(plan.week),
             exercises: own.into_values().collect(),
             routines,
         };

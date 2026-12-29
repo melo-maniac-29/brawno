@@ -12,8 +12,8 @@
         { "id": "lat-pulldown", "swaps": ["pull-ups"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 90 }] },
         { "id": "barbell-bent-over-row", "swaps": ["chest-supported-t-bar-row"], "sets": [{ "type": "warm-up", "reps": [8, 8], "rest": 60 }, { "type": "warm-up", "reps": [4, 4], "rest": 90 }, { "count": 3, "reps": [6, 10], "rest": 120 }] },
         { "id": "cable-seated-single-arm-row", "swaps": ["dumbbell-single-arm-row"], "sets": [{ "count": 3, "reps": [10, 12], "rest": 60 }] },
-        { "id": "straight-arm-lat-pulldown", "swaps": ["cable-rope-pullover"], "sets": [{ "count": 2, "reps": [12, 15], "rest": 60 }] },
-        { "id": "back-extension", "swaps": ["machine-back-extension"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 45 }] }
+        { "id": "straight-arm-lat-pulldown", "swaps": ["cable-rope-pullover"], "sets": [{ "count": 3, "reps": [12, 15], "rest": 60 }] },
+        { "id": "back-extension", "swaps": ["machine-back-extension"], "sets": [{ "count": 3, "reps": [10, 15], "rest": 45 }] }
       ]
     }
   ]

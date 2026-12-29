@@ -33,7 +33,7 @@ class WorkoutBlock extends StatelessWidget {
                     Text(summary.name, style: Theme.of(context).textTheme.titleMedium),
                     Text(
                       '${relativeDay(dayOf(summary.startedMs), now)}, '
-                      '${minutesText(Duration(milliseconds: summary.endedMs - summary.startedMs))}',
+                      '${timeBetween(summary.startedMs, summary.endedMs)}',
                       style: TextStyle(color: context.colors.dim),
                     ),
                   ],

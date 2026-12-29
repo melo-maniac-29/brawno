@@ -133,44 +133,76 @@ class FillScroll extends StatelessWidget {
   );
 }
 
-/// The top of a page opened over the tabs: an action on each side, and a title
-/// between. Without a title the two sides wrap when the text is large.
-class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.left, this.title, this.right});
-  final Widget left;
+/// The top of a tab or a page: its title leaning like the logo, at most one
+/// action beside it, and on a page over another the way back before it.
+class PageTop extends StatelessWidget {
+  const PageTop({super.key, this.title, this.action, this.back = false});
   final String? title;
+  final Widget? action;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = title == null
+        ? null
+        : Semantics(header: true, child: Text(title!, style: Theme.of(context).textTheme.headlineMedium));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(back ? 8 : 24, 8, 12, 0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            if (back)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BackArrow(),
+                  if (words != null) Flexible(child: words),
+                ],
+              )
+            else
+              ?words,
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class BackArrow extends StatelessWidget {
+  const BackArrow({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Back',
+    color: context.colors.ink,
+    icon: const Icon(Icons.chevron_left, size: 28),
+    onPressed: () => Navigator.maybePop(context),
+  );
+}
+
+/// The two ways out of a form: leave it, or keep what was made.
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.left, this.right});
+  final Widget left;
   final Widget? right;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
     child: SizedBox(
       width: double.infinity,
-      child: title == null
-          ? Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              children: [left, ?right],
-            )
-          : Row(
-              children: [
-                left,
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(title!, style: Theme.of(context).textTheme.headlineSmall),
-                      ),
-                    ),
-                  ),
-                ),
-                right ?? const SizedBox(width: 48),
-              ],
-            ),
+      // Large words put one under the other.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [left, ?right],
+      ),
     ),
   );
 }
@@ -363,83 +395,4 @@ class Segmented<T> extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One giant number with a short sentence beside it. A screen reader hears [says].
-class GiantCount extends StatelessWidget {
-  const GiantCount(this.number, this.words, {super.key, required this.says});
-  final int number;
-  final String words;
-  final String says;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final digits = Text(
-      '$number',
-      textScaler: TextScaler.noScaling,
-      style: text.displayLarge!.copyWith(fontSize: 184, letterSpacing: -12, height: 1),
-    );
-    final sentence = Text(words, style: text.bodyLarge!.copyWith(color: context.colors.dim, height: 1.25));
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: says,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-        child: isBigText(context)
-            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [digits, sentence])
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 24,
-                children: [
-                  Flexible(
-                    flex: 3,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: digits),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Padding(padding: const EdgeInsets.only(bottom: 32), child: sentence),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// The top of a page opened over another: the way back, the page's name leaning
-/// like the logo, and one action.
-class BackBar extends StatelessWidget {
-  const BackBar({super.key, this.title, this.action});
-  final String? title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'Back',
-          color: context.colors.ink,
-          onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-        ),
-        Expanded(
-          child: title == null
-              ? const SizedBox.shrink()
-              : Semantics(
-                  header: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(title!, style: Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 24)),
-                  ),
-                ),
-        ),
-        ?action,
-      ],
-    ),
-  );
 }

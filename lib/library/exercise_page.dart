@@ -60,7 +60,7 @@ class _ExercisePageState extends State<ExercisePage> {
 
   @override
   Widget build(BuildContext context) {
-    const back = BackBar();
+    const back = PageTop(back: true);
     return Scaffold(
       body: SafeArea(
         child: Loader(
@@ -137,7 +137,7 @@ class _ExercisePageState extends State<ExercisePage> {
             ),
             if (clip != null) FormChoices(e, chosen: _mistake, onChoose: (m) => setState(() => _mistake = m)),
             ..._progress(context, data),
-            if (e.custom) Ruled(line: false, child: TextAction('Delete exercise', () => _delete(e), danger: true)),
+            if (e.custom) Ruled(line: false, child: TextAction('Delete exercise', () => _delete(e))),
             const SizedBox(height: 16),
           ],
         ),

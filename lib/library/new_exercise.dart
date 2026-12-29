@@ -100,8 +100,8 @@ class _NewExercisePageState extends State<NewExercisePage> {
         child: Column(
           children: [
             TopBar(
-              left: TextAction('Cancel', () => Navigator.pop(context)),
-              right: TextAction('Save', _save, end: true),
+              left: SlantButton('Cancel', () => Navigator.pop(context)),
+              right: SlantButton('Save', _save, chosen: true),
             ),
             Expanded(
               child: ListView(

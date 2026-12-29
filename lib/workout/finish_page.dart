@@ -1,12 +1,15 @@
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
-import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,23 +59,39 @@ class _FinishPageState extends State<FinishPage> {
     });
   }
 
-  Future<void> _end(Future<bool> Function() end) async {
+  /// Ends the workout, then leaves it for [then], or for the tabs.
+  Future<void> _end(Future<bool> Function() end, {Widget? then}) async {
     if (_ending) return;
     _ending = true;
     if (await end() && mounted) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
+      if (then != null) navigator.push(MaterialPageRoute<void>(builder: (_) => then));
     }
     _ending = false;
   }
 
-  Future<void> _save() => _end(
-    () => _model.finish(
-      name: _name.text.trim(),
-      notes: _notes.text.trim(),
-      endedMs: widget.endedMs,
-      updateRoutine: widget.check.routineChanged && _updateRoutine,
-    ),
-  );
+  Future<void> _save() async {
+    // Read before saving, as afterwards this workout holds the bests.
+    final before = <String, List<ExerciseRecord>>{};
+    if (!await attempt(context, () async {
+          for (final one in newRecords(_workout)) {
+            before[one.exercise.id] = await store.exerciseRecords(id: one.exercise.id);
+          }
+        }) ||
+        !mounted) {
+      return;
+    }
+    final name = _name.text.trim();
+    await _end(
+      () => _model.finish(
+        name: name,
+        notes: _notes.text.trim(),
+        endedMs: widget.endedMs,
+        updateRoutine: widget.check.routineChanged && _updateRoutine,
+      ),
+      then: DonePage(_workout, name: name.isEmpty ? _workout.name : name, endedMs: widget.endedMs, before: before),
+    );
+  }
 
   Future<void> _discard() async {
     final sure = await confirm(
@@ -103,27 +122,18 @@ class _FinishPageState extends State<FinishPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
     final check = widget.check;
-    final minutes = ((widget.endedMs - _workout.startedMs) / 60000).round().clamp(1, 1000000);
+    final time = timeBetween(_workout.startedMs, widget.endedMs);
     final done = check.done;
     final undone = check.undone;
     const side = EdgeInsets.symmetric(horizontal: 24);
-    final notDone = {
-      for (final e in _workout.exercises)
-        if (e.sets.every((s) => s.doneAtMs == null)) e.exercise.id,
-    };
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TopBar(
-              left: TextAction('Back', () => Navigator.pop(context)),
-              right: TextAction('Discard', _discard, end: true),
-            ),
+            PageTop(back: true, action: SlantButton('Discard', _discard)),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -132,56 +142,29 @@ class _FinishPageState extends State<FinishPage> {
                     if (done == 0)
                       const Say('No sets are done yet.')
                     else ...[
-                      GiantCount(
-                        done,
-                        '${done == 1 ? 'set' : 'sets'} in $minutes min',
-                        says: '${plural(done, 'set')} in $minutes min.',
-                      ),
+                      Say('${plural(done, 'set')} in $time.'),
                       NewRecords(_workout),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-                        child: SetStripes([
-                          for (final e in _workout.exercises) [for (final s in e.sets) s.doneAtMs != null],
-                        ]),
-                      ),
-                      ExerciseLine([for (final e in _workout.exercises) e.exercise.id], faded: notDone),
                       if (undone > 0)
-                        Ruled(
-                          line: false,
-                          child: Row(
-                            spacing: 16,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${plural(undone, 'set')} ${undone == 1 ? 'is' : 'are'} not done',
-                                  style: text.titleSmall!.copyWith(color: c.hotText),
-                                ),
-                              ),
-                              TextAction('Go back', () => Navigator.pop(context), end: true),
-                            ],
-                          ),
-                        ),
-                      for (final row in _workout.exercises)
                         Padding(
-                          padding: side,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Row(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 20, 8),
+                          child: SizedBox(
+                            width: double.infinity,
+                            // Large words put the button under them.
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               spacing: 16,
                               children: [
-                                Expanded(flex: 3, child: Text(row.exercise.name)),
-                                Flexible(
-                                  flex: 2,
-                                  child: Text(
-                                    _summary(row),
-                                    textAlign: TextAlign.end,
-                                    style: TextStyle(color: c.dim),
-                                  ),
+                                Text(
+                                  '${plural(undone, 'set')} ${undone == 1 ? 'is' : 'are'} not done',
+                                  style: Theme.of(context).textTheme.titleSmall,
                                 ),
+                                SlantButton('Go back', () => Navigator.pop(context)),
                               ],
                             ),
                           ),
                         ),
+                      for (final row in _workout.exercises) _exercise(context, row),
                       Padding(
                         padding: side,
                         child: Labelled(
@@ -193,24 +176,28 @@ class _FinishPageState extends State<FinishPage> {
                           ),
                         ),
                       ),
-                      Padding(
-                        padding: side,
-                        child: _noting
-                            ? Labelled(
-                                'Note',
-                                child: TextField(
-                                  controller: _notes,
-                                  minLines: 2,
-                                  maxLines: 5,
-                                  textCapitalization: TextCapitalization.sentences,
-                                  onChanged: (v) => _model.draftNotes = v,
-                                ),
-                              )
-                            : Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextAction('Add a note', () => setState(() => _noting = true)),
-                              ),
-                      ),
+                      if (_noting)
+                        Padding(
+                          padding: side,
+                          child: Labelled(
+                            'Note',
+                            child: TextField(
+                              controller: _notes,
+                              minLines: 2,
+                              maxLines: 5,
+                              textCapitalization: TextCapitalization.sentences,
+                              onChanged: (v) => _model.draftNotes = v,
+                            ),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: SlantButton('Add a note', () => setState(() => _noting = true), icon: Icons.add),
+                          ),
+                        ),
                       if (check.routineChanged)
                         SwitchRow(
                           'Update the routine?',
@@ -233,4 +220,11 @@ class _FinishPageState extends State<FinishPage> {
       ),
     );
   }
+
+  Widget _exercise(BuildContext context, WorkoutExercise row) => PictureRow(
+    picture: pictureId(row.exercise),
+    name: row.exercise.name,
+    under: _summary(row),
+    faded: row.sets.every((s) => s.doneAtMs == null),
+  );
 }

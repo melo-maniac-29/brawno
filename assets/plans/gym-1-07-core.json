@@ -12,7 +12,8 @@
         { "id": "crunches", "swaps": ["machine-crunch"], "sets": [{ "count": 2, "reps": [10, 20], "rest": 30 }] },
         { "id": "kneeling-cable-crunch", "swaps": ["machine-crunch"], "sets": [{ "count": 2, "reps": [10, 15], "rest": 45 }] },
         { "id": "cable-pallof-press", "swaps": ["dead-bug"], "sets": [{ "count": 2, "reps": [8, 12], "rest": 30 }] },
-        { "id": "hand-plank", "sets": [{ "count": 2, "seconds": 30, "rest": 30 }] }
+        { "id": "hand-plank", "sets": [{ "count": 3, "seconds": 30, "rest": 30 }] },
+        { "id": "reverse-crunch", "sets": [{ "count": 2, "reps": [10, 15], "rest": 45 }] }
       ]
     }
   ]

@@ -54,9 +54,6 @@ Future<void> deleteRoutine({required PlatformInt64 id}) =>
 Future<void> moveRoutine({required PlatformInt64 id, required int toIndex}) =>
     RustLib.instance.api.crateApiStoreMoveRoutine(id: id, toIndex: toIndex);
 
-Future<PlatformInt64?> nextRoutine() =>
-    RustLib.instance.api.crateApiStoreNextRoutine();
-
 Future<Workout> startWorkout({
   PlatformInt64? routineId,
   required PlatformInt64 nowMs,
@@ -73,10 +70,6 @@ Future<Workout> repeatWorkout({
   workoutId: workoutId,
   nowMs: nowMs,
 );
-
-/// The routine the running workout came from, if any.
-Future<PlatformInt64?> activeRoutine() =>
-    RustLib.instance.api.crateApiStoreActiveRoutine();
 
 Future<Workout?> activeWorkout() =>
     RustLib.instance.api.crateApiStoreActiveWorkout();
@@ -271,10 +264,6 @@ Future<Settings> firstSettings({required bool pounds, required bool miles}) =>
       miles: miles,
     );
 
-/// Refuses a routine that could not be saved, without saving it.
-Future<void> checkRoutine({required Routine routine}) =>
-    RustLib.instance.api.crateApiStoreCheckRoutine(routine: routine);
-
 /// Checks a plan file and shows what it holds. Nothing is saved.
 Future<Plan> readPlan({required String json}) =>
     RustLib.instance.api.crateApiStoreReadPlan(json: json);
@@ -283,9 +272,12 @@ Future<Plan> readPlan({required String json}) =>
 Future<String> writePlan({required Plan plan}) =>
     RustLib.instance.api.crateApiStoreWritePlan(plan: plan);
 
-/// Adds the routines of a plan after the ones already there: all of them or none.
-Future<Int64List> savePlan({required List<Routine> routines}) =>
-    RustLib.instance.api.crateApiStoreSavePlan(routines: routines);
+/// The saved routine with this name, these exercises and sets, added if there is none.
+Future<PlatformInt64> keepRoutine({required Routine routine}) =>
+    RustLib.instance.api.crateApiStoreKeepRoutine(routine: routine);
+
+/// A week of the saved routines, spread over it. Nothing is saved.
+Future<Week> suggestWeek() => RustLib.instance.api.crateApiStoreSuggestWeek();
 
 /// Every saved week, the active one marked.
 Future<List<Week>> weeks() => RustLib.instance.api.crateApiStoreWeeks();
@@ -319,6 +311,35 @@ Future<PlatformInt64> usePlanWeek({
   routines: routines,
   days: days,
   todayDate: todayDate,
+);
+
+/// The same without making it the active week.
+Future<PlatformInt64> savePlanWeek({
+  required String name,
+  required List<Routine> routines,
+  required List<int?> days,
+}) => RustLib.instance.api.crateApiStoreSavePlanWeek(
+  name: name,
+  routines: routines,
+  days: days,
+);
+
+/// Whether any date from `today_date` on was changed apart from the week.
+Future<bool> hasChangesFrom({required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreHasChangesFrom(todayDate: todayDate);
+
+/// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
+/// of the week after.
+Future<WeekOverview> weekOverview({
+  required Int64List dayStartsMs,
+  required List<String> dates,
+  required List<String> nextDates,
+  required int today,
+}) => RustLib.instance.api.crateApiStoreWeekOverview(
+  dayStartsMs: dayStartsMs,
+  dates: dates,
+  nextDates: nextDates,
+  today: today,
 );
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.

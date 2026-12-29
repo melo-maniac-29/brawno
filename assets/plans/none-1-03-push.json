@@ -1,7 +1,7 @@
 {
   "format": 1,
   "title": "Push-up practice, 20 min",
-  "about": "For chest, shoulders and triceps.",
+  "about": "For chest, shoulders and triceps, if you can already do about 10 push-ups in a row.",
   "author": "Brawno",
   "place": "none",
   "days": 1,
@@ -9,10 +9,11 @@
     {
       "name": "Chest and triceps",
       "exercises": [
-        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 30 }] },
-        { "id": "wide-push-up", "sets": [{ "count": 2, "reps": [6, 15], "rest": 30 }] },
-        { "id": "diamond-push-ups", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 1, "reps": [4, 10], "rest": 30 }] },
-        { "id": "push-up-plus", "sets": [{ "count": 1, "reps": [8, 15], "rest": 30 }] }
+        { "id": "push-up", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 3, "reps": [6, 15], "rest": 90 }] },
+        { "id": "wide-push-up", "sets": [{ "count": 2, "reps": [6, 12], "rest": 75 }] },
+        { "id": "diamond-push-ups", "swaps": ["bodyweight-knee-push-ups"], "sets": [{ "count": 2, "reps": [4, 10], "rest": 75 }] },
+        { "id": "push-up-plus", "sets": [{ "count": 2, "reps": [8, 15], "rest": 45 }] },
+        { "id": "pike-push-up", "swaps": ["push-up"], "sets": [{ "count": 2, "reps": [4, 8], "rest": 75 }] }
       ]
     }
   ]

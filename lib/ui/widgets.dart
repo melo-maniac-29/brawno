@@ -27,7 +27,8 @@ class MainButton extends StatelessWidget {
         foregroundColor: c.bg,
         disabledBackgroundColor: c.up2,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleLarge,
+        textStyle: Theme.of(context).textTheme.titleLarge!
+            .copyWith(fontStyle: FontStyle.normal, fontWeight: FontWeight.w700, letterSpacing: 0),
         elevation: 0,
       ),
       child: _withIcon(icon, Text(label, textAlign: TextAlign.center)),
@@ -36,49 +37,17 @@ class MainButton extends StatelessWidget {
 }
 
 /// [label] with [icon] before it, when there is one.
-Widget _withIcon(IconData? icon, Widget label) => icon == null
+Widget _withIcon(IconData? icon, Widget label, {IconData? after}) => icon == null && after == null
     ? label
     : Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          Icon(icon),
+          if (icon != null) Icon(icon),
           Flexible(child: label),
+          if (after != null) Icon(after),
         ],
       );
-
-/// A smaller control beside the main one: steppers, rest time, swaps.
-class SideButton extends StatelessWidget {
-  const SideButton(this.label, this.onPressed, {super.key, this.semanticLabel, this.leading});
-  final String label;
-  final VoidCallback? onPressed;
-
-  /// Drawn before [label].
-  final IconData? leading;
-
-  /// What a screen reader says when [label] is only a sign.
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        shape: const SlantBorder(),
-        backgroundColor: c.up2,
-        foregroundColor: c.ink,
-        disabledBackgroundColor: c.up2,
-        disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleMedium,
-        elevation: 0,
-      ),
-      child: _withIcon(leading, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
-    );
-  }
-}
 
 /// A slanted button on the page: 40 px to the eye, 48 to the finger.
 class SlantButton extends StatelessWidget {
@@ -87,6 +56,7 @@ class SlantButton extends StatelessWidget {
     this.onPressed, {
     super.key,
     this.icon,
+    this.trailing,
     this.semanticLabel,
     this.chosen,
     this.small = false,
@@ -95,8 +65,8 @@ class SlantButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Drawn before [label].
-  final IconData? icon;
+  /// Drawn before [label], and after it.
+  final IconData? icon, trailing;
 
   /// What a screen reader says when [label] is too short on its own.
   final String? semanticLabel;
@@ -127,7 +97,11 @@ class SlantButton extends StatelessWidget {
             .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w700),
         elevation: 0,
       ),
-      child: _withIcon(icon, Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center)),
+      child: _withIcon(
+        icon,
+        Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+        after: trailing,
+      ),
     );
     if (chosen == null) return button;
     return Semantics(selected: solid, inMutuallyExclusiveGroup: true, child: button);
@@ -136,18 +110,9 @@ class SlantButton extends StatelessWidget {
 
 /// A secondary action written as plain text.
 class TextAction extends StatelessWidget {
-  const TextAction(
-    this.label,
-    this.onPressed, {
-    super.key,
-    this.danger = false,
-    this.end = false,
-    this.center = false,
-    this.icon,
-  });
+  const TextAction(this.label, this.onPressed, {super.key, this.end = false, this.center = false, this.icon});
   final String label;
   final VoidCallback? onPressed;
-  final bool danger;
 
   /// At the right edge of the page, so the words line up with it.
   final bool end;
@@ -172,7 +137,7 @@ class TextAction extends StatelessWidget {
             : end
             ? Alignment.centerRight
             : Alignment.centerLeft,
-        foregroundColor: danger ? c.hotText : c.ink,
+        foregroundColor: c.ink,
         disabledForegroundColor: c.dim,
         textStyle: Theme.of(context).textTheme.labelLarge,
       ),
@@ -404,15 +369,11 @@ class ExerciseLine extends StatelessWidget {
     this.ids, {
     super.key,
     this.height = 168,
-    this.faded = const {},
     this.padding = const EdgeInsets.symmetric(horizontal: 24),
   });
   final List<String> ids;
   final double height;
   final EdgeInsetsGeometry padding;
-
-  /// Those that were not done, drawn faintly.
-  final Set<String> faded;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -429,7 +390,7 @@ class ExerciseLine extends StatelessWidget {
             child: ConstrainedBox(
               // Wide machines in a short line would otherwise be tiny.
               constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: max(height * 0.6, 88)),
-              child: Opacity(opacity: faded.contains(id) ? 0.25 : 1, child: ExerciseImage(id)),
+              child: ExerciseImage(id),
             ),
           ),
       ],
@@ -465,58 +426,43 @@ class SlantSwitch extends StatelessWidget {
   }
 }
 
-/// Words side by side to narrow a list by, the chosen one underlined. Scrolls sideways.
-class FilterRow<T> extends StatelessWidget {
-  const FilterRow(this.options, this.chosen, this.onChoose, {super.key});
-  final Map<T, String> options;
-  final T chosen;
-  final ValueChanged<T> onChoose;
+/// The name as large as it can be without breaking a word.
+class BigName extends StatelessWidget {
+  const BigName(this.name, {super.key});
+  final String name;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(children: [for (final o in options.entries) _option(context, o)]),
-  );
-
-  Widget _option(BuildContext context, MapEntry<T, String> option) {
-    final c = context.colors;
-    final style = Theme.of(context).textTheme.bodyMedium!;
-    final selected = option.key == chosen;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: () => onChoose(option.key),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          // As wide as its words, so the underline is too.
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                Text(
-                  option.value,
-                  textAlign: TextAlign.center,
-                  style: selected ? style.copyWith(fontWeight: FontWeight.w700) : style.copyWith(color: c.dim),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 4,
-                  decoration: ShapeDecoration(
-                    color: selected ? c.hot : Colors.transparent,
-                    shape: const SlantBorder(radius: 0, lean: 0.56),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // Already huge.
+    maxScaleFactor: 1.3,
+    child: LayoutBuilder(
+      builder: (context, size) {
+        final wanted = name.length > 9 ? 42.0 : 60.0;
+        final style = Theme.of(context).textTheme.displaySmall!
+            .copyWith(fontSize: wanted, letterSpacing: wanted * -0.035);
+        final scaler = MediaQuery.textScalerOf(context);
+        var widest = 0.0;
+        for (final word in name.split(' ')) {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout();
+          widest = max(widest, painter.width);
+          painter.dispose();
+        }
+        // A little room to spare, as the lean reaches past the measured width.
+        final fit = min(1.0, (size.maxWidth - 8) / widest);
+        return Semantics(
+          header: true,
+          child: Text(
+            name,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: style.copyWith(fontSize: wanted * fit, height: 1.05),
           ),
-        ),
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
 }

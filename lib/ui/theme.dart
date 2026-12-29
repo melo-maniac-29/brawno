@@ -9,6 +9,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.bg,
     required this.up,
     required this.up2,
+    required this.planned,
     required this.ink,
     required this.dim,
     required this.line,
@@ -18,6 +19,9 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Two steps up from the background: [up] for docks and tiles, [up2] for controls.
   final Color bg, up, up2;
+
+  /// The fill of a planned day: three to one against [bg], so it is not taken for rest.
+  final Color planned;
   final Color ink, dim, line;
 
   /// Only for working muscles and finished work, never for decoration. [hotText] is its readable form.
@@ -27,6 +31,7 @@ class AppColors extends ThemeExtension<AppColors> {
     bg: Color(0xff0b0c0d),
     up: Color(0xff141618),
     up2: Color(0xff212427),
+    planned: Color(0xff62666a),
     ink: Color(0xfffafafa),
     dim: Color(0xff969ba0),
     line: Color(0xff1e2123),
@@ -38,6 +43,7 @@ class AppColors extends ThemeExtension<AppColors> {
     bg: Color(0xfff4f4f2),
     up: Color(0xffffffff),
     up2: Color(0xffe2e3e1),
+    planned: Color(0xff85888a),
     ink: Color(0xff0f1011),
     dim: Color(0xff5c6063),
     line: Color(0xffdcdddb),
@@ -50,6 +56,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? bg,
     Color? up,
     Color? up2,
+    Color? planned,
     Color? ink,
     Color? dim,
     Color? line,
@@ -59,6 +66,7 @@ class AppColors extends ThemeExtension<AppColors> {
     bg: bg ?? this.bg,
     up: up ?? this.up,
     up2: up2 ?? this.up2,
+    planned: planned ?? this.planned,
     ink: ink ?? this.ink,
     dim: dim ?? this.dim,
     line: line ?? this.line,
@@ -74,6 +82,7 @@ class AppColors extends ThemeExtension<AppColors> {
       bg: mix(bg, other.bg),
       up: mix(up, other.up),
       up2: mix(up2, other.up2),
+      planned: mix(planned, other.planned),
       ink: mix(ink, other.ink),
       dim: mix(dim, other.dim),
       line: mix(line, other.line),
@@ -200,7 +209,16 @@ abstract final class AppTheme {
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.ink, linearTrackColor: c.up2),
       textSelectionTheme: TextSelectionThemeData(cursorColor: c.ink, selectionHandleColor: c.ink),
       cardTheme: const CardThemeData(elevation: 0, shape: flat),
-      snackBarTheme: const SnackBarThemeData(elevation: 0),
+      // A note over the page: ink on the background's colour turned round.
+      snackBarTheme: SnackBarThemeData(
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: c.ink,
+        contentTextStyle: style(15, semi).copyWith(color: c.bg),
+        actionTextColor: c.bg,
+        shape: const RoundedRectangleBorder(borderRadius: sharp),
+        insetPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      ),
     );
   }
 }

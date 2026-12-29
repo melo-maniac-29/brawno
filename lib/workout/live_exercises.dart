@@ -367,23 +367,19 @@ class LiveExercise extends StatelessWidget {
       useSafeArea: true,
       builder: (context) {
         final dim = Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
-        Widget option(IconData icon, String label, {Widget? detail, bool danger = false}) {
-          final color = danger ? context.colors.hotText : context.colors.ink;
+        Widget option(IconData icon, String label, {Widget? detail}) {
           return Ruled(
             line: false,
             onTap: () => Navigator.pop(context, label),
             child: Row(
               spacing: 16,
               children: [
-                Icon(icon, color: color),
+                Icon(icon, color: context.colors.ink),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        label,
-                        style: TextStyle(color: color, fontWeight: FontWeight.w700),
-                      ),
+                      Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
                       ?detail,
                     ],
                   ),
@@ -415,8 +411,8 @@ class LiveExercise extends StatelessWidget {
                 if (at > 0) option(Icons.arrow_upward, 'Move up'),
                 if (at < exercises.length - 1) option(Icons.arrow_downward, 'Move down'),
                 option(Icons.sync, 'Replace exercise'),
-                if (number >= 0) option(Icons.remove, removeSet, danger: true),
-                option(Icons.delete_outline, 'Remove exercise', danger: true),
+                if (number >= 0) option(Icons.remove, removeSet),
+                option(Icons.delete_outline, 'Remove exercise'),
                 option(Icons.close, 'Cancel'),
               ],
             ),

@@ -9,9 +9,9 @@
     {
       "name": "Shoulders",
       "exercises": [
-        { "id": "dumbbell-single-arm-neutral-overhead-press", "swaps": ["standing-dumbbell-overhead-press"], "sets": [{ "count": 3, "reps": [8, 12], "rest": 60 }] },
-        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 3, "reps": [12, 20], "rest": 45 }] },
-        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 3, "reps": [12, 15], "rest": 45 }] },
+        { "id": "dumbbell-single-arm-neutral-overhead-press", "swaps": ["standing-dumbbell-overhead-press"], "sets": [{ "count": 4, "reps": [8, 12], "rest": 60 }] },
+        { "id": "dumbbell-lateral-raise", "sets": [{ "count": 4, "reps": [12, 20], "rest": 45 }] },
+        { "id": "dumbbell-rear-delt-fly", "sets": [{ "count": 4, "reps": [12, 15], "rest": 45 }] },
         { "id": "dumbbell-shrug", "sets": [{ "count": 2, "reps": [10, 15], "rest": 45 }] },
         { "id": "dumbbell-front-raise", "sets": [{ "count": 1, "reps": [10, 15], "rest": 45 }] }
       ]

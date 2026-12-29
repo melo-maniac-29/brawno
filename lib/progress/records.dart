@@ -42,8 +42,24 @@ String? recordText(Exercise e, WorkoutSet set) {
   };
 }
 
+/// ", was 57.5 kg": what the record of [set] beat, or nothing where one number does not say it.
+/// [before] is the best of the exercise before this workout.
+String wasText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
+  final kind = set.records.first;
+  final old = before.where((r) => r.kind == kind).firstOrNull;
+  if (old == null) return '';
+  final pounds = settings.value.pounds;
+  return switch (kind) {
+    RecordKind.heaviestWeight || RecordKind.leastAssistance =>
+      ', was ${e.kind == Kind.bodyweightAdded ? '+' : ''}'
+          '${formatWeight(old.set_.weightGrams ?? 0, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+    RecordKind.mostReps => ', was ${old.value}',
+    _ => '',
+  };
+}
+
 /// One line for each exercise of [workout] that broke a record, in the order of the workout.
-List<({String name, String record})> newRecords(Workout workout) {
+List<({Exercise exercise, WorkoutSet set, String record})> newRecords(Workout workout) {
   final best = <String, ({Exercise exercise, WorkoutSet set})>{};
   for (final row in workout.exercises) {
     for (final set in row.sets) {
@@ -57,7 +73,10 @@ List<({String name, String record})> newRecords(Workout workout) {
       }
     }
   }
-  return [for (final found in best.values) (name: found.exercise.name, record: recordText(found.exercise, found.set)!)];
+  return [
+    for (final found in best.values)
+      (exercise: found.exercise, set: found.set, record: recordText(found.exercise, found.set)!),
+  ];
 }
 
 /// The new records of a whole workout: a sentence for one, a short list for more.
@@ -71,7 +90,7 @@ class NewRecords extends StatelessWidget {
     if (found.isEmpty) return const SizedBox.shrink();
     if (found.length == 1) {
       final only = found.single;
-      return Say('${only.name}: ${only.record[0].toLowerCase()}${only.record.substring(1)}.');
+      return Say('${only.exercise.name}: ${only.record[0].toLowerCase()}${only.record.substring(1)}.');
     }
     final dim = TextStyle(color: context.colors.dim);
     return Column(
@@ -85,7 +104,7 @@ class NewRecords extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(one.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(one.exercise.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(one.record, style: dim),
                 ],
               ),

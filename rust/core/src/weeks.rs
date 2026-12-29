@@ -2,13 +2,14 @@
 //!
 //! Local dates are never worked out here. The app passes them as `YYYY-MM-DD`, which sorts as text,
 //! and passes the instants at which local days and weeks start.
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{ensure, Context};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
-    catalog, plans, routines, settings, DayPlan, LowGroup, Result, Routine, SetType, Store, Week,
+    catalog, plans, routines, settings, DateChange, DayPlan, DoneWorkout, LowGroup, NextDay,
+    Result, Routine, SetType, Store, Week, WeekOverview,
 };
 
 pub(crate) const DAYS: usize = 7;
@@ -116,6 +117,69 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
     settings::set_welcomed(db)
 }
 
+/// Adds the routines of a plan and an inactive week of them, unless just these are there already.
+/// Each day is an index into `routines`, or rest. Run it in a transaction.
+fn plan_week(
+    db: &Connection,
+    name: String,
+    routines: Vec<Routine>,
+    days: Vec<Option<u32>>,
+) -> Result<i64> {
+    let ids = plans::add_missing(db, routines)?;
+    let days = days
+        .into_iter()
+        .map(|day| {
+            day.map(|i| {
+                let id = ids.get(i as usize);
+                id.copied().context("That day has no routine in the plan")
+            })
+            .transpose()
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let same = all(db)?
+        .into_iter()
+        .find(|w| w.name == name.trim() && w.days == days);
+    if let Some(same) = same {
+        return Ok(same.id);
+    }
+    let week = Week {
+        id: 0,
+        name,
+        days,
+        active: false,
+    };
+    write(db, &week)
+}
+
+/// What the day `day` shows of the finished workout `id`.
+fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
+    let (name, started_ms, ended_ms, sets) = db
+        .prepare_cached(
+            "SELECT name, started_ms, ended_ms,
+                    (SELECT count(s.done_at_ms) FROM workout_exercises e
+                     JOIN workout_sets s ON s.workout_exercise_id = e.id WHERE e.workout_id = w.id)
+             FROM workouts w WHERE id = ?1",
+        )?
+        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    let picture = db
+        .prepare_cached(
+            "SELECT ifnull(x.clip_id, x.id) FROM workout_exercises e
+             JOIN exercises x ON x.id = e.exercise_id
+             WHERE e.workout_id = ?1 ORDER BY e.position, e.id LIMIT 1",
+        )?
+        .query_row([id], |r| r.get(0))
+        .optional()?;
+    Ok(DoneWorkout {
+        day,
+        id,
+        name,
+        started_ms,
+        ended_ms,
+        sets,
+        picture,
+    })
+}
+
 /// The earliest finished workout that started in `[from_ms, to_ms)`.
 fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
     Ok(db
@@ -125,6 +189,19 @@ fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> 
              ORDER BY started_ms, id LIMIT 1",
         )?
         .query_row([from_ms, to_ms], |r| r.get(0))
+        .optional()?)
+}
+
+/// The earliest finished workout of `routine` that started in `[from_ms, to_ms)`.
+fn first_of(db: &Connection, routine: i64, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT id FROM workouts
+             WHERE routine_id = ?1 AND ended_ms IS NOT NULL
+               AND started_ms >= ?2 AND started_ms < ?3
+             ORDER BY started_ms, id LIMIT 1",
+        )?
+        .query_row([routine, from_ms, to_ms], |r| r.get(0))
         .optional()?)
 }
 
@@ -165,6 +242,7 @@ fn take_off_made_up(
         if let Some(i) = found {
             spare.remove(i);
             day.missed = false;
+            day.made_up = true;
         }
     }
     Ok(())
@@ -217,27 +295,136 @@ impl Store {
         today: String,
     ) -> Result<i64> {
         let tx = self.db.transaction()?;
-        let ids = plans::add(&tx, routines)?;
-        let days = days
-            .into_iter()
-            .map(|day| {
-                day.map(|i| {
-                    let id = ids.get(i as usize);
-                    id.copied().context("That day has no routine in the plan")
-                })
-                .transpose()
-            })
-            .collect::<Result<_>>()?;
-        let week = Week {
-            id: 0,
-            name,
-            days,
-            active: false,
-        };
-        let id = write(&tx, &week)?;
+        let id = plan_week(&tx, name, routines, days)?;
+        // It starts today, also when it is the one in use already.
+        tx.execute("UPDATE weeks SET active_since = NULL", [])?;
         activate(&tx, id, &today)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// The same without taking it into use: the week in use and the changed dates stay.
+    pub fn save_plan_week(
+        &mut self,
+        name: String,
+        routines: Vec<Routine>,
+        days: Vec<Option<u32>>,
+    ) -> Result<i64> {
+        let tx = self.db.transaction()?;
+        let id = plan_week(&tx, name, routines, days)?;
+        settings::set_welcomed(&tx)?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Whether any date from `today` on was changed apart from the week. Taking a week into use
+    /// drops those changes.
+    pub fn has_changes_from(&self, today: String) -> Result<bool> {
+        check_date(&today)?;
+        Ok(self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM day_changes WHERE date >= ?1)",
+            [today],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// One calendar week with what the Today page needs about it. Takes what `week_view` takes,
+    /// and the seven dates of the week after, whose days can be next.
+    pub fn week_overview(
+        &self,
+        day_starts_ms: Vec<i64>,
+        dates: Vec<String>,
+        next_dates: Vec<String>,
+        today: u8,
+    ) -> Result<WeekOverview> {
+        let days = self.week_view(day_starts_ms, dates, today)?;
+        ensure!(
+            next_dates.len() == DAYS
+                && next_dates.iter().all(|d| is_date(d))
+                && increasing(&next_dates)
+                && days[DAYS - 1].date < next_dates[0],
+            "The dates of the week after are not valid"
+        );
+        let coming = self
+            .db
+            .prepare_cached(
+                "SELECT date, routine_id FROM day_changes WHERE date > ?1 ORDER BY date",
+            )?
+            .query_map([&days[usize::from(today)].date], |r| {
+                Ok(DateChange {
+                    date: r.get(0)?,
+                    routine_id: r.get(1)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let week = all(&self.db)?.into_iter().find(|w| w.active);
+        let ids: BTreeSet<i64> = days
+            .iter()
+            .filter_map(|d| d.routine_id)
+            .chain(week.iter().flat_map(|w| w.days.iter().flatten().copied()))
+            .chain(coming.iter().filter_map(|c| c.routine_id))
+            .collect();
+        let mut used = Vec::with_capacity(ids.len());
+        for &id in &ids {
+            used.extend(routines::find(&self.db, id)?);
+        }
+        let there = |id: Option<i64>| id.filter(|id| used.iter().any(|r| r.id == *id));
+        let next = (0..DAYS)
+            .map(|from| {
+                (1..=DAYS).find_map(|ahead| {
+                    let day = (from + ahead) % DAYS;
+                    let this_week = from + ahead < DAYS;
+                    let planned = if this_week {
+                        days[day].routine_id
+                    } else {
+                        match coming.iter().find(|c| c.date == next_dates[day]) {
+                            Some(change) => change.routine_id,
+                            None => week.as_ref().and_then(|w| w.days[day]),
+                        }
+                    };
+                    there(planned).map(|routine_id| NextDay {
+                        day: day as u8,
+                        routine_id,
+                        this_week,
+                    })
+                })
+            })
+            .collect();
+        let missed = days
+            .iter()
+            .find(|d| d.missed && there(d.routine_id).is_some())
+            .map(|d| d.day);
+        let done = days
+            .iter()
+            .filter_map(|d| d.done_workout.map(|id| done_workout(&self.db, d.day, id)))
+            .collect::<Result<_>>()?;
+        Ok(WeekOverview {
+            week,
+            days,
+            done,
+            routines: used,
+            next,
+            missed,
+            coming,
+        })
+    }
+
+    /// A week of the saved routines, in their order, spread over it as a plan without one is.
+    /// Nothing is saved.
+    pub fn suggest_week(&self) -> Result<Week> {
+        let ids: Vec<i64> = routines::all(&self.db)?.iter().map(|r| r.id).collect();
+        ensure!(!ids.is_empty(), "Make a routine first");
+        let count = ids.len().min(DAYS);
+        let days = fit_plan::spread(count as i64, count)
+            .into_iter()
+            .map(|i| i.map(|i| ids[i as usize]))
+            .collect();
+        Ok(Week {
+            id: 0,
+            name: "My week".into(),
+            days,
+            active: false,
+        })
     }
 
     /// One calendar week, Monday first. `day_starts_ms` are the local starts of its seven days and
@@ -283,8 +470,15 @@ impl Store {
                 (None, None) => None,
             };
             let start = usize::from(day);
-            let done_workout =
-                first_done(&self.db, day_starts_ms[start], day_starts_ms[start + 1])?;
+            let (from, to) = (day_starts_ms[start], day_starts_ms[start + 1]);
+            let planned = match routine_id {
+                Some(routine) => first_of(&self.db, routine, from, to)?,
+                None => None,
+            };
+            let done_workout = match planned {
+                Some(id) => Some(id),
+                None => first_done(&self.db, from, to)?,
+            };
             // Days before the week was in use were never planned. Made up ones are taken off below.
             let missed = day < today
                 && routine_id.is_some()
@@ -296,7 +490,9 @@ impl Store {
                 routine_id,
                 changed: changed.is_some(),
                 done_workout,
+                planned_done: planned.is_some(),
                 missed,
+                made_up: false,
             });
         }
         take_off_made_up(&self.db, &day_starts_ms, today, &mut days)?;

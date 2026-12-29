@@ -113,10 +113,65 @@ pub struct DayPlan {
     pub routine_id: Option<i64>,
     /// This date was changed, apart from the week.
     pub changed: bool,
-    /// A finished workout that started on this day, whatever it was.
+    /// A finished workout that started on this day: the planned one if it was done, else any.
     pub done_workout: Option<i64>,
+    /// The workout planned for this day was finished on it.
+    pub planned_done: bool,
     /// Planned, before today, since the week is in use, not done and not made up later.
     pub missed: bool,
+    /// Missed on its own day, and its routine was finished later that week.
+    pub made_up: bool,
+}
+
+/// A finished workout, as the day it was done on shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoneWorkout {
+    /// 0 is Monday.
+    pub day: u8,
+    pub id: i64,
+    pub name: String,
+    pub started_ms: i64,
+    pub ended_ms: i64,
+    pub sets: i64,
+    /// The movement of its first exercise.
+    pub picture: Option<String>,
+}
+
+/// A day with a workout still ahead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextDay {
+    /// 0 is Monday.
+    pub day: u8,
+    pub routine_id: i64,
+    /// False when it is a day of the week after.
+    pub this_week: bool,
+}
+
+/// A date on which something else is to be done than the week says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DateChange {
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+}
+
+/// Everything the Today page shows of one calendar week.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeekOverview {
+    /// The week in use.
+    pub week: Option<Week>,
+    /// Monday first.
+    pub days: Vec<DayPlan>,
+    /// One for each day with a finished workout.
+    pub done: Vec<DoneWorkout>,
+    /// Those that the days, the week in use and the coming changes point at.
+    pub routines: Vec<Routine>,
+    /// For each day, the first one after it with a workout, up to a week ahead.
+    pub next: Vec<Option<NextDay>>,
+    /// The oldest missed day whose routine is still there.
+    pub missed: Option<u8>,
+    /// Every changed date after today, the soonest first.
+    pub coming: Vec<DateChange>,
 }
 
 /// What a plan needs around you.
@@ -136,6 +191,9 @@ pub struct Plan {
     pub author: String,
     pub place: Place,
     pub days: i64,
+    /// Seven entries, Monday first: the index of that day's routine, or None for rest. Empty only
+    /// for a plan to be written without a week.
+    pub week: Vec<Option<u32>>,
     pub routines: Vec<Routine>,
 }
 

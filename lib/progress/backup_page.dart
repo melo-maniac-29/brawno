@@ -232,7 +232,7 @@ class _BackupPageState extends State<BackupPage> {
     );
 
     return SubPage(
-      top: const BackBar(title: 'Backup'),
+      top: const PageTop(back: true, title: 'Backup'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

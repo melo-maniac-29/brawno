@@ -3,6 +3,7 @@ library;
 
 import 'dart:math';
 
+import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
@@ -13,10 +14,12 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
+import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Ten years back is as far as a run is counted.
@@ -32,9 +35,6 @@ abstract class _Kept<T extends StatefulWidget> extends State<T> with AutomaticKe
 }
 
 TextStyle _dim(BuildContext context) => Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
-
-/// "2026-12-29", as the core takes dates.
-String _date(DateTime day) => '${day.year}-${'${day.month}'.padLeft(2, '0')}-${'${day.day}'.padLeft(2, '0')}';
 
 typedef _Training = ({bool trained, int run, List<MuscleSets> muscles, LowGroup? low});
 
@@ -68,7 +68,7 @@ class _YouTrainingState extends _Kept<YouTraining> {
       muscles: await store.muscleSets(fromMs: days.first, toMs: days.last),
       low: await store.lowGroup(
         dayStartsMs: Int64List.fromList(days),
-        dates: [for (var i = 0; i < 7; i++) _date(day(i))],
+        dates: [for (var i = 0; i < 7; i++) dateText(day(i))],
         today: now.weekday - DateTime.monday,
       ),
     );
@@ -255,7 +255,26 @@ class _YouTrainingState extends _Kept<YouTraining> {
   }
 }
 
-typedef _Lift = ({Exercise exercise, Measure? measure, List<Point> points});
+typedef _Lift = ({Exercise exercise, Measure? measure, List<Point> points, Values? once});
+
+/// The set that says most about a session: the heaviest, or with a counterweight the least
+/// helped, then the most reps, the longest and the furthest.
+Values? _best(List<Values> sets, Kind kind) {
+  List<int> rank(Values v) => [
+    (v.weightGrams ?? 0) * (kind == Kind.bodyweightAssisted ? -1 : 1),
+    v.reps ?? 0,
+    v.durationS ?? 0,
+    v.distanceM ?? 0,
+  ];
+  int compare(List<int> a, List<int> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return a[i] - b[i];
+    }
+    return 0;
+  }
+
+  return sets.isEmpty ? null : sets.reduce((a, b) => compare(rank(a), rank(b)) >= 0 ? a : b);
+}
 
 /// The exercises done in most workouts of the last 3 months, each with its weight and gain.
 class YouLifts extends StatefulWidget {
@@ -275,10 +294,16 @@ class _YouLiftsState extends _Kept<YouLifts> {
     for (final done in await store.mostDone(fromMs: from, limit: 3)) {
       final progress = await store.exerciseProgress(id: done.exercise.id, fromMs: from);
       final measure = measuresFor(done.exercise, progress).firstOrNull;
+      final points = measure == null ? const <Point>[] : series(progress, measure);
+      // With one time there is nothing to compare, so say what was done.
+      final latest = points.length == 1
+          ? await store.exerciseHistory(exerciseId: done.exercise.id, limit: 1)
+          : const <ExerciseSession>[];
       lifts.add((
         exercise: done.exercise,
         measure: measure,
-        points: measure == null ? const [] : series(progress, measure),
+        points: points,
+        once: _best([for (final s in latest) ...s.sets], done.exercise.kind),
       ));
     }
     return lifts;
@@ -325,35 +350,22 @@ class _YouLiftsState extends _Kept<YouLifts> {
       says = 'Nothing to compare yet';
     } else {
       final value = '${format(lift.points.last.value)}${help ? ' help' : ''}';
-      says = lift.points.length == 1
-          ? '$value, once, ${relativeDay(dayOf(lift.points.last.ms), now, inText: true)}'
-          : '$value, ${gain == null ? 'the same ' : ''}since ${sinceText(lift.points.first.ms, now)}';
+      final units = settings.value;
+      says = lift.once == null
+          ? '$value, ${gain == null ? 'the same ' : ''}since ${sinceText(lift.points.first.ms, now)}'
+          : '${setText(e.kind, lift.once!, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e))}, '
+                '${relativeDay(dayOf(lift.points.last.ms), now, inText: true)}';
     }
     final won = gain == null ? null : Text(gain, style: Theme.of(context).textTheme.titleSmall);
-    return MergeSemantics(
-      child: Ruled(
-        minHeight: 76,
-        onTap: () => openExercise(context, e.id),
-        child: Row(
-          spacing: 16,
-          children: [
-            SizedBox(width: 64, height: 60, child: ExerciseImage(pictureId(e))),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.name, style: Theme.of(context).textTheme.titleSmall),
-                  Text(says, style: _dim(context)),
-                  // Large words need the width.
-                  if (isBigText(context)) ?won,
-                ],
-              ),
-            ),
-            if (!isBigText(context)) ?won,
-          ],
-        ),
-      ),
+    final large = isBigText(context);
+    return PictureRow(
+      picture: pictureId(e),
+      name: e.name,
+      under: says,
+      onTap: () => openExercise(context, e.id),
+      // Large words need the width.
+      below: large ? won : null,
+      trailing: large ? null : won,
     );
   }
 }

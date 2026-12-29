@@ -10,6 +10,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
@@ -56,12 +57,13 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     return Scaffold(
       body: SafeArea(
         child: Loader(
-          header: const BackBar(),
+          header: const PageTop(back: true),
           // A deleted workout is gone; do not look for it while leaving.
           load: () => _deleted ? Completer<Workout>().future : store.workout(id: widget.id),
           builder: (context, workout) => Column(
             children: [
-              BackBar(
+              PageTop(
+                back: true,
                 action: SlantButton(
                   'Edit',
                   () =>
@@ -109,7 +111,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     return [
       Say(
         '${workout.name} $when. ${plural(sets, 'set')} in '
-        '${minutesText(Duration(milliseconds: ended - workout.startedMs))}.',
+        '${timeBetween(workout.startedMs, ended)}.',
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -119,25 +121,12 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       ExerciseLine(ids.take(6).toList()),
       if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
       for (final e in workout.exercises)
-        Ruled(
-          minHeight: 80,
+        PictureRow(
+          picture: pictureId(e.exercise),
+          name: e.exercise.name,
+          under: e.sets.map((s) => describe(e, s)).join(', '),
+          below: e.notes.isEmpty ? null : Text(e.notes, style: small),
           onTap: () => openExercise(context, e.exercise.id),
-          child: Row(
-            spacing: 16,
-            children: [
-              SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e.exercise))),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.exercise.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(e.sets.map((s) => describe(e, s)).join(', '), style: small),
-                    if (e.notes.isNotEmpty) Text(e.notes, style: small),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),

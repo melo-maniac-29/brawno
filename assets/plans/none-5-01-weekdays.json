@@ -1,7 +1,7 @@
 {
   "format": 1,
   "title": "Every weekday, no kit",
-  "about": "For people who want a daily habit without any equipment.",
+  "about": "For people who want a daily habit without any equipment. With no equipment it hardly trains the back, and never the biceps on their own.",
   "author": "Brawno",
   "place": "none",
   "days": 5,
@@ -22,7 +22,7 @@
         { "id": "squat-to-calf-raise", "sets": [{ "count": 4, "reps": [12, 20], "rest": 60 }] },
         { "id": "forward-lunge", "sets": [{ "count": 3, "reps": [8, 12], "rest": 75 }] },
         { "id": "wall-sit", "sets": [{ "count": 3, "seconds": 30, "rest": 60 }] },
-        { "id": "sissy-squat", "swaps": ["bodyweight-squat"], "sets": [{ "count": 2, "reps": [6, 12], "rest": 75 }] },
+        { "id": "bodyweight-squat", "sets": [{ "count": 2, "reps": [12, 20], "rest": 75 }] },
         { "id": "tibialis-raise", "sets": [{ "count": 2, "reps": [15, 25], "rest": 45 }] }
       ]
     },

@@ -74,7 +74,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
   Widget build(BuildContext context) {
     final now = widget.now();
     return SubPage(
-      top: const BackBar(title: 'Workouts'),
+      top: const PageTop(back: true, title: 'Workouts'),
       child: _list.isEmpty && !_more
           ? Align(
               alignment: Alignment.topLeft,

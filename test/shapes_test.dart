@@ -14,24 +14,6 @@ void main() {
     }
   });
 
-  testWidgets('the stripes say how many sets are done', (tester) async {
-    await tester.show(
-      const SetStripes([
-        [true, false],
-        [],
-        [false],
-      ]),
-    );
-    expect(find.bySemanticsLabel('1 of 3 sets done'), findsOneWidget);
-    await tester.show(const SetStripes([]));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('sixty sets fit on a small phone', (tester) async {
-    await tester.show(SetStripes(List.filled(15, List.filled(4, true))));
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('the curves draw at any point of the rest', (tester) async {
     for (final part in [-1.0, 0.0, 0.5, 1.0, 9.0]) {
       await tester.show(Center(child: SizedBox(height: 180, child: Bowls(part))));
@@ -40,8 +22,8 @@ void main() {
   });
 
   testWidgets('buttons keep a big enough target and speak their meaning', (tester) async {
-    await tester.show(Center(child: SideButton('−', () {}, semanticLabel: 'Less weight')));
-    expect(tester.getSize(find.byType(SideButton)).height, greaterThanOrEqualTo(48));
+    await tester.show(Center(child: SlantButton('−', () {}, semanticLabel: 'Less weight')));
+    expect(tester.getSize(find.byType(SlantButton)).height, greaterThanOrEqualTo(48));
     expect(find.bySemanticsLabel('Less weight'), findsOneWidget);
   });
 }

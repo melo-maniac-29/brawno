@@ -27,13 +27,5 @@
   "backstroke-swim": {"angle": 90},
   "breaststroke-swim": {"angle": 90},
   "butterfly-swim": {"angle": 90}
- },
- "hero": {
-  "chest": {"id": "dumbbell-bench-press", "angle": 0},
-  "back": {"id": "machine-seated-cable-row", "angle": 119, "fit": false},
-  "legs": {"id": "barbell-squat", "angle": 0},
-  "shoulders": {"id": "dumbbell-lateral-raise"},
-  "arms": {"id": "dumbbell-curl"},
-  "core": {"id": "hanging-leg-raise"}
  }
 }

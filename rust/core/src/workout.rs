@@ -267,14 +267,6 @@ impl Store {
         Ok(workout)
     }
 
-    /// The routine the running workout came from, if any.
-    pub fn active_routine(&self) -> Result<Option<i64>> {
-        match State::active_id(&self.db)? {
-            Some(id) => Ok(State::load(&self.db, id)?.routine_id),
-            None => Ok(None),
-        }
-    }
-
     pub fn active_workout(&self) -> Result<Option<Workout>> {
         match State::active_id(&self.db)? {
             Some(id) => Ok(Some(State::load(&self.db, id)?.view(&self.db)?)),

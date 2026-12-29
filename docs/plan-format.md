@@ -1,6 +1,6 @@
 # Plan format
 
-A plan is a set of routines and the days of the week they are done on. A plan with one routine is a one-day workout; all others are a whole week. The plans that come with the app, and the ones people share, are the same kind of JSON file. Adding a file to `assets/plans/` adds a plan; no code changes. Lists show the gym first, then by days, then in the order of the file names, so those are `<place>-<days>-<order>-<what>.json`, with `<order>` in two digits so that 10 does not come before 2. So a folder lists by place, then days, then order.
+A plan is a set of routines and the days of the week they are done on. A plan of one routine on at most one day is a one-day workout; all others are a whole week, also one that repeats a single routine. The plans that come with the app, and the ones people share, are the same kind of JSON file. Adding a file to `assets/plans/` adds a plan; no code changes. Lists show the gym first, then by days, then in the order of the file names, so those are `<place>-<days>-<order>-<what>.json`, with `<order>` in two digits so that 10 does not come before 2. So a folder lists by place, then days, then order.
 
 The app shares a plan as a `.json` file through Android's share sheet, and opens one chosen with the system's file picker or sent by another app as `application/json`. Either way it shows what is in it first.
 
@@ -39,7 +39,7 @@ The app shares a plan as a `.json` file through Android's share sheet, and opens
 | `about`, `author` | Optional. Publishing drops `author`: the publisher's profile says who made it. |
 | `place` | `gym`, `dumbbells` or `none`. |
 | `days` | Days a week, 1 to 7. |
-| `week` | Optional. Seven entries, Monday first: each the index of a routine (0 is the first) or `null` for rest. Every routine has a day, and not all are rest. Without it, `days` spreads the routines in turn: 1 Mon; 2 Mon Thu; 3 Mon Wed Fri; 4 Mon Tue Thu Fri; 5 Mon to Fri; 6 Mon to Sat; 7 all. |
+| `week` | Optional. Seven entries, Monday first: each the index of a routine (0 is the first) or `null` for rest. Every routine has a day, not all are rest, and there are as many training days as `days` says. Without it, `days` spreads the routines in turn: 1 Mon; 2 Mon Thu; 3 Mon Wed Fri; 4 Mon Tue Thu Fri; 5 Mon to Fri; 6 Mon to Sat; 7 all. With more routines than days, those left over are shown as "Also in this plan" and saved with the rest. |
 | `id`, `swaps` | Exercise ids from `assets/catalog.json`, or of an exercise described under `exercises`. |
 | `exercises` | Optional. Exercises the author made, at most 50: see below. |
 | `count` | How many sets like this one. 1 if left out. |
@@ -71,7 +71,7 @@ Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `r
 - Titles are unique, and no day is named with a letter (A, B) or "Short workout". Name a day for what it trains, such as "Chest and triceps" or "Heavy legs".
 - Every place has a whole week for 2 to 6 days, and several one-day workouts. At most four weeks have "Full body" days.
 - A whole week trains chest, back, shoulders, arms, legs, glutes and core, or its `about` names what it leaves out.
-- No muscle gets hard work on two days in a row (core aside).
+- No muscle gets hard work on two days in a row (core aside), and heavy squat or hinge work (barbell squats, deadlifts and bent-over rows, heavy dumbbell squats, deadlifts and unsupported rows) is never on two days in a row.
 - Exercises fit the place, and `about` says who the plan is for.
 
-A title that says how long it takes ("20 min") is checked against the app's own estimate by `test/plans_test.dart`. The first exercise of each day gives the plan its picture, so prefer one with a picture in `assets/loops_large/`. After changing the plans, run `dart tool/plan_frequency.dart`.
+A title that says how long it takes ("20 min") is checked against the app's own estimate by `test/plans_test.dart`. The estimate is, for each exercise, its set-up (30 s without equipment, 60 s with dumbbells, bands or kettlebells, 120 s with machines or cables, 150 s with a barbell) and each set at 3 s a rep (the middle of its range) or its time, plus its rest; exercises named for one arm or leg count the work twice. Rounded to 5 minutes. The first exercise of each day gives the plan its picture, so prefer one with a picture in `assets/loops_large/`. After changing the plans, run `dart tool/plan_frequency.dart`.

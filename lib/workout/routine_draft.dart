@@ -39,6 +39,12 @@ class SetDraft {
   );
 }
 
+/// What a routine asks of an exercise, without its warm-ups: "3 sets of 8 to 12".
+String workSummary(Exercise e, RoutineExercise entry) => ExerciseDraft(e, [
+  for (final s in entry.sets)
+    if (s.setType != SetType.warmUp) SetDraft.of(s),
+]).summary;
+
 class ExerciseDraft {
   ExerciseDraft(this.exercise, this.sets, {this.notes = '', List<Exercise>? alternatives})
     : alternatives = alternatives ?? [];

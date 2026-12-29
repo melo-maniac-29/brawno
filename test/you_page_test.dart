@@ -1,4 +1,5 @@
 // The You tab: weeks in a row, sets for each muscle, getting stronger, then the month and the rest.
+import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -18,6 +19,8 @@ import 'you_data.dart';
 void main() {
   useRealStore();
   useFakeClips();
+  final initial = settings.value;
+  setUp(() => settings.value = initial);
 
   // A Tuesday, in the week of Monday 28 December.
   final now = DateTime(2026, 12, 29, 9);
@@ -204,5 +207,13 @@ void main() {
     );
     expect(tester.getRect(number).left, greaterThanOrEqualTo(tester.getRect(block).left));
     expect(tester.getRect(number).right, lessThanOrEqualTo(tester.getRect(block).right));
+  });
+
+  testWidgets('a lift done once says the weight and the reps', (tester) async {
+    await tester.core(() => lifted(DateTime(2026, 12, 29, 7), grams: 40823, reps: 10));
+    await tester.core(() => changeSettings(settings.value.change(pounds: true)));
+    await tester.show(you());
+    await down(tester, find.text('90 lb × 10, today'));
+    expect(find.textContaining('once'), findsNothing);
   });
 }
