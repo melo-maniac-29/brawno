@@ -137,7 +137,6 @@
      "id": "lying-leg-curl",
      "swaps": [
       "dumbbell-stiff-leg-deadlift",
-      "dumbbell-leg-curl",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [
@@ -716,7 +715,6 @@
      "id": "seated-leg-curl",
      "swaps": [
       "dumbbell-stiff-leg-deadlift",
-      "dumbbell-leg-curl",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [

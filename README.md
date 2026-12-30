@@ -72,7 +72,7 @@ backup under **You → Settings → Backup**.
 - The 3D exercises and their player are from
   [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Mustafa Cihat Aykaş, MIT.
 - The gym machines are from [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT.
-- Nine stretches and easy moves are our own, made on the same figures in [`tool/motions`](tool/motions).
+- Nine stretches and easy moves and the low superman are our own, made on the same figures in [`tool/motions`](tool/motions).
 - The font is Hanken Grotesk, [OFL](assets/fonts/OFL.txt).
 
 Everything else is listed in the app under **Settings → Licences**. Brawno itself has the [MIT licence](LICENSE).

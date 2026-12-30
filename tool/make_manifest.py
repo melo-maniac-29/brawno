@@ -196,13 +196,49 @@ def equipment(id):
         tags.append("Step or box")
     return tags or ["No equipment"]
 
+# What the source calls a mistake but is wrong for that exercise: a truer label for what its 3D shows,
+# or None to leave it out. Only the exercises of our plans were read for this.
+MISTAKES = {
+    # Curling the hips up lifts the lower back. What is shown is the arch on the way down.
+    "reverse-crunch": {"arch": "Lower back arches"},
+    # The heels are meant to rise, but only once one stands.
+    "squat-to-calf-raise": {"heels": "Heels come up in the squat"},
+    # The back is round when one bends to the toes.
+    "bodyweight-squat-to-stand": {"back": "Back rounds in the squat"},
+    # It starts standing, so there is no low start.
+    "bodyweight-deadlift": {"squat": "Squatting instead of hinging"},
+    # Nothing is pressed here.
+    "reverse-pec-deck": {"bent": "Elbows bend too much"},
+    # Made for standing: nobody leans away lying on the side.
+    "bodyweight-hip-abduction": {"side": None},
+    # The plans say to go only as low as is comfortable.
+    "wall-sit": {"high": None},
+    "cossack-squat": {"half": None},
+    # How far someone gets in a stretch is not a mistake, and a held one has no reps.
+    "90-90-hip-switches": {"half": None},
+    "frog-rock-backs": {"half": None},
+    "half-kneeling-hip-flexor-rock": {"half": None},
+    "open-book-rotation": {"half": None},
+    "pilates-mermaid": {"half": None, "tempo": None},
+    "quadruped-thoracic-rotation": {"half": None},
+    "standing-wall-shoulder-opening-stretch": {"half": None, "tempo": None},
+    "worlds-greatest-stretch": {"half": None},
+}
+assert MISTAKES.keys() <= clips.keys()
+
+def mistakes(e):
+    ours = MISTAKES.get(e["id"], {})
+    assert ours.keys() <= {m["id"] for m in e["mistakes"]}, e["id"]
+    labels = {m["id"]: ours.get(m["id"], m["label"]) for m in e["mistakes"]}
+    return [{"id": id, "label": label} for id, label in labels.items() if label]
+
 write("catalog.json", [
     {
         "id": e["id"],
         "name": sentence(e["name"]),
         "equipment": equipment(e["id"]),
         "muscles": [{"name": m["name"], "share": m["share"]} for m in e["muscles"]],
-        "mistakes": [{"id": m["id"], "label": m["label"]} for m in e["mistakes"]],
+        "mistakes": mistakes(e),
     }
     for e in catalog
 ])
