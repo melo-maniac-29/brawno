@@ -124,17 +124,20 @@ class _PlansTabState extends State<PlansTab> {
             itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
               key: ValueKey(routines[i].id),
               index: i,
-              child: Semantics(
-                customSemanticsActions: {
-                  if (i > 0) const CustomSemanticsAction(label: 'Move up'): () => _move(all, routines, i, i - 1),
-                  if (i < routines.length - 1)
-                    const CustomSemanticsAction(label: 'Move down'): () => _move(all, routines, i, i + 1),
-                },
-                child: ValueRow(
-                  routines[i].name,
-                  under: _holds(routines[i], data.routines.exercises),
-                  onTap: () => _open(RoutinePage(routines[i].id)),
-                  forward: true,
+              // One node, so the actions are read with the name of the workout.
+              child: MergeSemantics(
+                child: Semantics(
+                  customSemanticsActions: {
+                    if (i > 0) const CustomSemanticsAction(label: 'Move up'): () => _move(all, routines, i, i - 1),
+                    if (i < routines.length - 1)
+                      const CustomSemanticsAction(label: 'Move down'): () => _move(all, routines, i, i + 1),
+                  },
+                  child: ValueRow(
+                    routines[i].name,
+                    under: _holds(routines[i], data.routines.exercises),
+                    onTap: () => _open(RoutinePage(routines[i].id)),
+                    forward: true,
+                  ),
                 ),
               ),
             ),

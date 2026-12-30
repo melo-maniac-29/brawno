@@ -23,6 +23,7 @@ import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1076,6 +1077,29 @@ void main() {
     expect(find.text('Kept for later'), findsOneWidget);
     expect(find.text('Your workouts'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^1 exercise, \d+ min$')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a screen reader hears which workout it moves', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.ask(() async {
+      await store.saveRoutine(routine: _routine('First'));
+      await store.saveRoutine(routine: _routine('Second'));
+    });
+    dataChanged.value++;
+    await tester.settle();
+    for (final (name, move) in [('First', 'Move down'), ('Second', 'Move up')]) {
+      await tester.reach(find.text(name));
+      final node = tester.getSemantics(find.text(name)).getSemanticsData();
+      expect(node.label, contains(name));
+      expect(
+        [for (final a in node.customSemanticsActionIds ?? <int>[]) CustomSemanticsAction.getAction(a)!.label],
+        [move],
+        reason: name,
+      );
+    }
     semantics.dispose();
   });
 
