@@ -160,12 +160,20 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     ].where((s) => s.doneAtMs != null).length;
     final time = timeBetween(workout.startedMs, workout.endedMs ?? workout.startedMs);
     final planned = week.week != null;
-    final whole = planned && week.days.every((d) => d.routineId == null || d.doneWorkout != null || d.madeUp);
+    bool trained(DayPlan d) => d.doneWorkout != null || d.madeUp;
+    final due = week.days.where((d) => d.routineId != null);
+    final whole = planned && due.isNotEmpty && due.every(trained);
     const all = 'That is your whole week.';
     final counted = [if (sets > 0) plural(sets, 'set'), if (whole) all];
     final line = counted.length == 2 ? '${counted.first}. $all' : counted.firstOrNull;
     final records = newRecords(workout);
-    final next = planned ? nextWorkout(week, routines.byId, day) : null;
+    // Today's own workout still to do comes first, as after a warm-up alone.
+    final open = trained(week.days[day]) ? null : routines.byId[week.days[day].routineId];
+    final next = !planned
+        ? null
+        : open != null
+        ? (day: day, routine: open, thisWeek: true)
+        : nextWorkout(week, routines.byId, day);
     final bars = barDays(week);
     final filling = bars.indexWhere((d) => d.day == day && (d.doneWorkout != null || d.madeUp));
     Widget across(Widget child, {double top = 0}) =>

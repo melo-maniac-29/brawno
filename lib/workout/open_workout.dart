@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/records.dart';
@@ -93,17 +94,20 @@ Future<void> finishWorkout(BuildContext context) async {
 Future<void> _finish(BuildContext context, LiveModel model) async {
   final check = await model.finishCheck();
   final workout = model.workout;
-  if (check == null || workout == null || !context.mounted) return;
+  if (!context.mounted) return;
+  if (check == null || workout == null) return showLiveError(context);
   // Held now, as the page of [context] goes with the workout.
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final now = model.now();
   final sets = [for (final e in workout.exercises) ...e.sets];
   final last = sets.map((s) => s.doneAtMs).nonNulls.fold<int?>(null, (a, b) => a == null || b > a ? b : a);
-  final end = last != null && now - last > _forgotten.inMilliseconds ? last : now;
+  final forgotten = last != null && now - last > _forgotten.inMilliseconds;
+  // Never before the last Done, also when the clock has been set back since.
+  final end = forgotten ? last : max(now, last ?? now);
 
   var updatePlan = false;
-  if (check.done == 0 || check.undone > 0 || check.routineChanged || end != now) {
+  if (check.done == 0 || check.undone > 0 || check.routineChanged || forgotten) {
     final work = [
       for (final e in workout.exercises)
         if (e.section == Section.workout) ...e.sets,
@@ -116,9 +120,9 @@ Future<void> _finish(BuildContext context, LiveModel model) async {
               done: work.where((s) => s.doneAtMs != null).length,
               sets: work.length,
               changed: check.routineChanged,
-              lastSet: end == now
-                  ? null
-                  : '${relativeDay(dayOf(end), dayOf(now), inText: true)} at ${timeOfDayText(end)}',
+              lastSet: forgotten
+                  ? '${relativeDay(dayOf(end), dayOf(now), inText: true)} at ${timeOfDayText(end)}'
+                  : null,
             ),
     );
     if (ending == null || !navigator.mounted) return;
