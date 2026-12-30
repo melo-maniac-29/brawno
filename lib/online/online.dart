@@ -38,6 +38,9 @@ const coachSharing = '/v1/coach/sharing';
 /// The name of a queued change that only takes something from what a trainer sees.
 const lessLabel = 'Sharing less with your trainer';
 
+/// After this many faults in a row, a change that takes away no longer holds up the others.
+const _faultsHeld = 5;
+
 /// Ending coaching, sharing less and blocking go before everything else that waits.
 bool _takesAway(Outgoing change) =>
     change.path == coachEnd ||
@@ -411,9 +414,23 @@ class Online extends ChangeNotifier {
     final sender = api.as(mine.token);
     var changed = false;
     var stopped = false;
+    // Those that keep failing, passed by in this round, and why the last one failed.
+    final passed = <int>{};
+    Problem? behind;
     while (identical(mine, _session)) {
       // Read each time: one may have been removed meanwhile.
-      final queued = (await store.outbox(account: mine.accountId)).where((c) => c.failed == null);
+      var queued = [...(await store.outbox(account: mine.accountId)).where((c) => c.failed == null)];
+      if (passed.isNotEmpty) {
+        final held = <String>{};
+        for (final change in queued.where((c) => passed.contains(c.id))) {
+          held.add(await _about(change));
+        }
+        final free = <Outgoing>[];
+        for (final change in queued.where((c) => !passed.contains(c.id))) {
+          if (!held.contains(await _about(change))) free.add(change);
+        }
+        queued = free;
+      }
       final change = queued.where(_takesAway).firstOrNull ?? queued.firstOrNull;
       if (change == null || !identical(mine, _session)) break;
       try {
@@ -443,6 +460,12 @@ class Online extends ChangeNotifier {
         if (fault) await store.outboxAttempt(id: change.id);
         // What takes away is never given up: until it arrives, someone sees what they should not.
         if (p.waits && !(fault && change.attempts + 1 >= _faultTries && !_takesAway(change))) {
+          // It goes on being tried, once in each round.
+          if (fault && change.attempts + 1 >= _faultsHeld && _takesAway(change)) {
+            passed.add(change.id);
+            behind = p;
+            continue;
+          }
           _held = p;
           stopped = true;
           break;
@@ -453,11 +476,22 @@ class Online extends ChangeNotifier {
       }
     }
     _retry?.cancel();
+    if (behind != null) _held = behind;
     // While the app is open. It also tries when the app comes back into view.
-    if (stopped) {
-      _retry = Timer(waitFor(_held), flush);
+    if (stopped || behind != null) {
+      _retry = Timer(waitFor(behind ?? _held), flush);
     }
     if (changed) notifyListeners();
+  }
+
+  /// What a change is about: those about the same thing keep their order.
+  Future<String> _about(Outgoing change) async {
+    if (change.path.startsWith('/v1/coach/')) return 'coaching ${(jsonDecode(change.body) as Map)['relation']}';
+    final person = RegExp(r'^/v1/(?:blocks|follows)/(.+)$').firstMatch(change.path)?[1];
+    if (person == null) return change.path;
+    // Blocking a trainer ends the coaching.
+    final mine = await store.coachMine(account: change.account);
+    return mine?.trainerId == person ? 'coaching ${mine!.relation}' : 'person $person';
   }
 
   /// The id of the plan a change is about.

@@ -391,4 +391,47 @@ void main() {
       online.dispose();
     }
   });
+
+  test('after five faults, an end that keeps failing lets others pass, but those of its coaching', () async {
+    final service = FakeService()..answers['POST /v1/coach/end'] = FakeService.error(500, 'internal');
+    for (final request in ['PUT /v1/follows/x', 'PUT /v1/coach/sharing']) {
+      service.answers[request] = null;
+    }
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    await online.change('End of coaching with Rahul', 'POST', '/v1/coach/end', body: {'relation': '1'});
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    await online.change('What your trainer sees', 'PUT', '/v1/coach/sharing', body: {'relation': '1'});
+    await online.flush();
+    expect((await _waiting()).length, 3, reason: 'four faults: all still wait their turn');
+    service.asked.clear();
+    await online.flush();
+    expect(service.requests, ['POST /v1/coach/end', 'PUT /v1/follows/x']);
+    expect((await _waiting()).map((c) => c.path), ['/v1/coach/end', '/v1/coach/sharing']);
+    // Another coaching is another matter, and the end is still tried, and goes when it can.
+    await online.change('What your trainer sees', 'PUT', '/v1/coach/sharing', body: {'relation': '2'});
+    expect((await _waiting()).map((c) => c.body), isNot(contains(contains('"2"'))));
+    service
+      ..answers['POST /v1/coach/end'] = null
+      ..asked.clear();
+    await online.flush();
+    expect(service.requests.first, 'POST /v1/coach/end');
+    expect(await _waiting(), isEmpty);
+  });
+
+  test('behind a block that keeps failing, what is about that person waits', () async {
+    final service = FakeService()..answers['PUT /v1/blocks/z'] = FakeService.error(500, 'internal');
+    for (final request in ['PUT /v1/follows/x', 'DELETE /v1/blocks/z']) {
+      service.answers[request] = null;
+    }
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    await online.change('Block Z', 'PUT', '/v1/blocks/z');
+    await online.change('Unblock Z', 'DELETE', '/v1/blocks/z');
+    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    for (var i = 0; i < 5; i++) {
+      await online.flush();
+    }
+    expect((await _waiting()).map((c) => c.label), ['Block Z', 'Unblock Z']);
+  });
 }
