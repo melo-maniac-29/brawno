@@ -484,6 +484,12 @@ pub fn coach_reset() -> Result<()> {
     with(|s| s.coach_reset())
 }
 
+/// Erases the trainer and the clients held for anyone but the one signed in.
+pub fn coach_keep_only(account: String) -> Result<()> {
+    write(|b| b.keep_only(&account))?;
+    with(|s| s.coach_keep_only(&account))
+}
+
 pub fn coach_mine_set(account: String, mine: String) -> Result<()> {
     with(|s| s.coach_mine_set(&account, &mine))
 }

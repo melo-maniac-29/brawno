@@ -472,6 +472,10 @@ Future<void> openBook({required String path}) =>
 
 Future<void> coachReset() => RustLib.instance.api.crateApiStoreCoachReset();
 
+/// Erases the trainer and the clients held for anyone but the one signed in.
+Future<void> coachKeepOnly({required String account}) =>
+    RustLib.instance.api.crateApiStoreCoachKeepOnly(account: account);
+
 Future<void> coachMineSet({required String account, required String mine}) =>
     RustLib.instance.api.crateApiStoreCoachMineSet(
       account: account,

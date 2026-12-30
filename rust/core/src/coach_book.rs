@@ -74,6 +74,13 @@ impl Book {
         Ok(())
     }
 
+    /// Erases the clients held for anyone but `account`, who is signed in now.
+    pub fn keep_only(&mut self, account: &str) -> Result<()> {
+        self.db
+            .execute("DELETE FROM clients WHERE account <> ?1", [account])?;
+        Ok(())
+    }
+
     fn there(&self, account: &str, relation: &str) -> Result<()> {
         let found: bool = self.db.query_row(
             "SELECT EXISTS (SELECT 1 FROM clients WHERE relation = ?1 AND account = ?2)",

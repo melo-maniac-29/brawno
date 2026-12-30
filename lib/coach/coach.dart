@@ -105,6 +105,8 @@ class Coaching extends ChangeNotifier {
   Future<void> load() async {
     final account = online.accountId;
     final day = dateText(today());
+    // Kept while signed out, for the same account. It goes when another one signs in.
+    if (account != null) await store.coachKeepOnly(account: account);
     final found = account == null ? null : await store.coachMine(account: account);
     final changed = account == null ? <CoachChange>[] : await store.coachChanges(account: account, today: day);
     final held = account == null ? <CoachClient>[] : await store.bookClients(account: account);
@@ -157,13 +159,16 @@ class Coaching extends ChangeNotifier {
     }
     return _running = () async {
       var asked = pull;
-      do {
-        _again = false;
-        _pullAgain = false;
-        await _sync(asked);
-        asked = _pullAgain;
-      } while (_again);
-      _running = null;
+      try {
+        do {
+          _again = false;
+          _pullAgain = false;
+          await _sync(asked);
+          asked = _pullAgain;
+        } while (_again);
+      } finally {
+        _running = null;
+      }
     }();
   }
 

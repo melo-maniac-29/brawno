@@ -137,6 +137,19 @@ impl Store {
         Ok(())
     }
 
+    /// Forgets the trainer of anyone but `account`, who is signed in now.
+    pub fn coach_keep_only(&mut self, account: &str) -> Result<()> {
+        let another: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM coach WHERE account <> ?1)",
+            [account],
+            |r| r.get(0),
+        )?;
+        if another {
+            self.coach_reset()?;
+        }
+        Ok(())
+    }
+
     /// Takes in what the service says of the person's coaching (`MyCoaching`). A new relation, or
     /// none, starts from nothing.
     pub fn coach_mine_set(&mut self, account: &str, mine: &str) -> Result<()> {

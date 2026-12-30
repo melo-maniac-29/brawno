@@ -72,7 +72,7 @@ Map<String, Object?> _clients(List<({String name, int planned, int done})> list,
 };
 
 /// Starts coaching over a fake service for the one signed in, and ends it with the test.
-Future<({Coaching part, FakeService service})> coachingPhone(
+Future<({Coaching part, FakeService service, String folder})> coachingPhone(
   WidgetTester tester, {
   bool adult = true,
   FakeService? service,
@@ -93,7 +93,7 @@ Future<({Coaching part, FakeService service})> coachingPhone(
     online = null;
     folder.deleteSync(recursive: true);
   });
-  return (part: part, service: fake);
+  return (part: part, service: fake, folder: folder.path);
 }
 
 /// Gives the person a trainer and a week, and lets the trainer have changed [changed] days of it.
