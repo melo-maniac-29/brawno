@@ -71,12 +71,36 @@ class _WeekPageState extends State<WeekPage> {
         _touched = true;
       });
     } else {
+      // Read again: the plan may have changed while the choice was open, as by a trainer. Only
+      // what this change touches is put on it, and nothing where that has changed too.
+      var stale = false;
       if (!await attempt(context, () async {
+        final now = (await store.weeks()).where((w) => w.id == before.id).firstOrNull;
+        if (now == null) throw StateError('That plan does not exist');
+        final renamed = before.name != after.name;
+        final touched = [
+          for (var i = 0; i < 7; i++)
+            if (before.days[i] != after.days[i]) i,
+        ];
+        stale = renamed && now.name != before.name || touched.any((i) => now.days[i] != before.days[i]);
+        if (stale) {
+          if (added != null) await store.dropUnusedRoutine(routine: added);
+          return;
+        }
+        final days = [...now.days];
+        for (final i in touched) {
+          days[i] = after.days[i];
+        }
+        before = now;
+        after = _with(now, name: renamed ? after.name : null, days: days);
         removed = await store.changeWeek(week: after, todayDate: dateText(today()));
       })) {
         return;
       }
       dataChanged.value++;
+      if (stale) {
+        return showNote(messenger, 'The plan changed meanwhile, so nothing was saved. This is how it is now.');
+      }
     }
     showNote(
       messenger,

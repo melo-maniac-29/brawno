@@ -184,6 +184,40 @@ void main() {
     expect((await tester.activeWeek()).days[2], ids.pull);
   });
 
+  testWidgets('a change that arrives while a day is open is not overwritten', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.openWeek();
+    final week = await tester.activeWeek();
+    Future<void> theirs(int day, int? routine) async {
+      final now = await tester.activeWeek();
+      await tester.core(
+        () => store.saveWeek(
+          week: Week(id: week.id, name: now.name, days: [...now.days]..[day] = routine, active: true),
+          todayDate: '2026-12-31',
+        ),
+      );
+    }
+
+    // Another day than the one in hand: both stay, also through Undo.
+    await tester.hit(find.text('Mon'));
+    await theirs(5, ids.legs);
+    await tester.hit(find.text('Rest on Mondays'));
+    var days = (await tester.activeWeek()).days;
+    expect((days[0], days[5]), (null, ids.legs));
+    await tester.hit(find.text('Undo'));
+    days = (await tester.activeWeek()).days;
+    expect((days[0], days[5]), (ids.push, ids.legs));
+
+    // The same day: theirs stays, and the page says so and shows it.
+    await tester.hit(find.text('Tue'));
+    await theirs(1, ids.legs);
+    await tester.hit(find.text('Rest on Tuesdays'));
+    expect((await tester.activeWeek()).days[1], ids.legs);
+    expect(find.text('The plan changed meanwhile, so nothing was saved. This is how it is now.'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^Tuesday, Legs,')), findsOneWidget);
+  });
+
   testWidgets('a workout of a plan kept for later has its page one tap further', (tester) async {
     final ids = await tester.usualWeek();
     final kept = await tester.core(
