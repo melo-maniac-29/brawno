@@ -13,7 +13,7 @@
 
 - **Your week.** Today shows what to train.
 - **Ready plans** for a gym, for dumbbells and for no equipment.
-- **689 exercises in 3D**, with the working muscles and common mistakes. Add your own.
+- **690 exercises in 3D**, with the working muscles and common mistakes. Add your own.
 - **Fast logging.** Last time's numbers, a rest timer, kilograms or pounds.
 - **Your progress.** Records, history, body weight and sets for each muscle.
 - **Your data.** One backup file, and an export for a spreadsheet.

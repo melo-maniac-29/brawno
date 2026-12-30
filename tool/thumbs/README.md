@@ -1,6 +1,6 @@
 # Exercise pictures
 
-Renders `assets/thumbs/<id>.webp` (689, longest side 320 px) with the upstream web player and a
+Renders `assets/thumbs/<id>.webp` (690, longest side 320 px) with the upstream web player and a
 studio light.
 
 Needs Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in

@@ -1,6 +1,6 @@
 # Our own movements
 
-Simple stretches, marching and flat walking that the source does not have. They are made with the
+Simple stretches, marching, flat walking and a low superman that the source does not have. They are made with the
 motion tool of [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) (MIT)
 and are under the same licence. `z_brawno.py` describes them.
 

@@ -63,6 +63,20 @@ void main() {
     }
   });
 
+  test('no mistake of these exercises says the opposite of how they are done', () {
+    final mistakes = {
+      for (final e in _json('assets/catalog.json') as List)
+        (e as Map)['id'] as String: [for (final m in e['mistakes'] as List) (m as Map)['label'] as String],
+    };
+    // Curling the hips up lifts the lower back, and a calf raise lifts the heels.
+    expect(mistakes['reverse-crunch'], isNot(contains('Lower back lifts off the floor')));
+    expect(mistakes['reverse-crunch'], contains('Lower back arches'));
+    expect(mistakes['squat-to-calf-raise'], isNot(contains('Heels come off the floor')));
+    expect(mistakes['reverse-pec-deck'], isNot(contains('Elbows bend into a press')));
+    // How far someone gets in a stretch is not a mistake.
+    expect(texts.keys.where((id) => mistakes[id]!.contains('Not far enough')), isEmpty);
+  });
+
   test('two exercises never have the same text', () {
     expect({for (final text in texts.values) text['how']}, hasLength(texts.length));
   });

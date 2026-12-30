@@ -137,7 +137,7 @@ void main() {
 
   testWidgets('searches all words and filters by group, building lazily', (tester) async {
     await tester.show(tab());
-    expect(find.text('Search 689 exercises'), findsOneWidget);
+    expect(find.text('Search 690 exercises'), findsOneWidget);
     expect(find.byType(ExerciseImage).evaluate().length, lessThan(30));
     await tester.enterText(find.byType(TextField), 'press bench dumbbell');
     await tester.answer();
