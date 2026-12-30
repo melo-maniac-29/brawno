@@ -293,10 +293,15 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         () => openWorkout(
           context,
           routineId: routine.id,
-          onRunning: () => changeDates(context, () async {
-            await store.setDate(date: dateText(data.today), routineId: routine.id);
-            await store.setDate(date: dateText(date), routineId: null);
-          }),
+          onRunning: () => changeDates(
+            context,
+            () => store.setDates(
+              changes: [
+                DateChange(date: dateText(data.today), routineId: routine.id),
+                DateChange(date: dateText(date), routineId: null),
+              ],
+            ),
+          ),
         ),
         kind: BigKind.second,
       ),

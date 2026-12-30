@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/main.dart';
@@ -195,6 +197,38 @@ void main() {
     await tester.hit(find.widgetWithText(BigButton, 'Do it now'));
     expect((await tester.core(() => viewWeek(date(5))))[5].routineId, ids.push);
     expect((await tester.core(() => viewWeek(date(7))))[0].routineId, isNull);
+  });
+
+  testWidgets('moving the first workout here is all or nothing', (tester) async {
+    Future<void> sql(String command) async {
+      final result = (await tester.runAsync(() => Process.run('sqlite3', [storePath, command])))!;
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+    }
+
+    await tester.usualWeek();
+    on(2);
+    await tester.load(_page);
+    // The second of the two dates cannot be written.
+    await sql(
+      'CREATE TRIGGER full BEFORE INSERT ON day_changes WHEN NEW.routine_id IS NULL '
+      "BEGIN SELECT RAISE(ABORT, 'No room left'); END",
+    );
+    await tester.hit(find.widgetWithText(BigButton, 'Do it now'));
+    expect(find.textContaining('No room left'), findsOneWidget);
+    final week = await tester.core(() => viewWeek(date(2)));
+    expect(week.where((d) => d.changed), isEmpty);
+    await sql('DROP TRIGGER full');
+  });
+
+  testWidgets('after a first day that was skipped it names the next one to come', (tester) async {
+    await tester.usualWeek();
+    // Monday's was not done; on Wednesday the next is Thursday's.
+    on(2);
+    await tester.load(_page);
+    expect((await tester.core(() => viewWeek(date(2))))[0].missed, isTrue);
+    expect(find.text('Your first workout is on Thursday.'), findsOneWidget);
+    expect(find.textContaining('Monday'), findsNothing);
+    expect(find.textContaining('still open'), findsNothing);
   });
 
   testWidgets('a finished day says Done and what comes next', (tester) async {

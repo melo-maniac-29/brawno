@@ -117,6 +117,73 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
     settings::set_welcomed(db)
 }
 
+/// What to do on one date instead of what the week says. Run it in a transaction.
+fn change_date(db: &Connection, date: &str, routine_id: Option<i64>) -> Result<()> {
+    check_date(date)?;
+    if let Some(id) = routine_id {
+        ensure!(
+            routines::find(db, id)?.is_some(),
+            "That routine does not exist"
+        );
+    }
+    db.execute(
+        "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)
+         ON CONFLICT (date) DO UPDATE SET routine_id = ?2",
+        params![date, routine_id],
+    )?;
+    Ok(())
+}
+
+/// The muscles a routine gives four working sets or more as the main one, core aside.
+fn hard(db: &Connection, id: i64) -> Result<BTreeSet<String>> {
+    let mut sets: HashMap<String, usize> = HashMap::new();
+    let exercises = routines::find(db, id)?.map(|r| r.exercises);
+    for entry in exercises.into_iter().flatten() {
+        let exercise = catalog::get(db, &entry.exercise_id)?;
+        if entry.section != Section::Workout || !catalog::is_strength(&exercise.id, exercise.kind) {
+            continue;
+        }
+        let working = entry.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+        if let Some(muscle) = catalog::main_muscle(&exercise.muscles) {
+            *sets.entry(muscle.to_string()).or_default() += working.count();
+        }
+    }
+    Ok(sets
+        .into_iter()
+        .filter(|(muscle, count)| *count >= 4 && !["Core", "Obliques"].contains(&muscle.as_str()))
+        .map(|(muscle, _)| muscle)
+        .collect())
+}
+
+/// A first week taken into use on day `from` begins with its first workout: the days left take the
+/// workouts in order. Gives those that differ from the week, or none when that would put hard work
+/// for one muscle on two days in a row, up to the Monday after.
+fn from_the_start(db: &Connection, days: &[Option<i64>], from: usize) -> Result<Vec<(usize, i64)>> {
+    let mut order = days.iter().flatten().copied();
+    let mut left = days.to_vec();
+    for slot in left[from..].iter_mut().filter(|slot| slot.is_some()) {
+        *slot = order.next();
+    }
+    let changed: Vec<(usize, i64)> = (from..DAYS)
+        .filter_map(|i| left[i].filter(|_| left[i] != days[i]).map(|id| (i, id)))
+        .collect();
+    if changed.is_empty() {
+        return Ok(changed);
+    }
+    let mut before = BTreeSet::new();
+    for slot in left[from..].iter().chain(&days[..1]) {
+        let now = match slot {
+            Some(id) => hard(db, *id)?,
+            None => BTreeSet::new(),
+        };
+        if !now.is_disjoint(&before) {
+            return Ok(Vec::new());
+        }
+        before = now;
+    }
+    Ok(changed)
+}
+
 /// Adds the routines of a plan and an inactive week of them, unless just these are there already.
 /// Each day is an index into `routines`, or rest. Run it in a transaction.
 fn plan_week(
@@ -297,19 +364,37 @@ impl Store {
     }
 
     /// Adds the routines of a plan and makes a week of them, active from `today`: all or nothing.
-    /// Each day is an index into `routines`, or rest.
+    /// Each day is an index into `routines`, or rest. `week` is the seven dates of this calendar
+    /// week. The very first week in use, with nothing trained yet, begins with its first workout.
     pub fn use_plan_week(
         &mut self,
         name: String,
         routines: Vec<Routine>,
         days: Vec<Option<u32>>,
+        week: Vec<String>,
         today: String,
     ) -> Result<i64> {
+        let at = week.iter().position(|d| *d == today);
+        let at = at.filter(|_| week.len() == DAYS && week.iter().all(|d| is_date(d)));
+        let at = at.context("The dates of the week are not valid")?;
         let tx = self.db.transaction()?;
+        let first: bool = tx.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM weeks WHERE active_since IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM workouts)",
+            [],
+            |r| r.get(0),
+        )?;
         let id = plan_week(&tx, name, routines, days)?;
         // It starts today, also when it is the one in use already.
         tx.execute("UPDATE weeks SET active_since = NULL", [])?;
         activate(&tx, id, &today)?;
+        if first {
+            let saved = all(&tx)?.into_iter().find(|w| w.id == id);
+            let saved = saved.context("That week does not exist")?;
+            for (day, routine) in from_the_start(&tx, &saved.days, at)? {
+                change_date(&tx, &week[day], Some(routine))?;
+            }
+        }
         tx.commit()?;
         Ok(id)
     }
@@ -368,6 +453,10 @@ impl Store {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        let coming: Vec<DateChange> = coming
+            .into_iter()
+            .filter(|c| !days.iter().any(|d| d.date == c.date && !d.changed))
+            .collect();
         let week = all(&self.db)?.into_iter().find(|w| w.active);
         let ids: BTreeSet<i64> = days
             .iter()
@@ -469,6 +558,20 @@ impl Store {
         let mut change = self
             .db
             .prepare("SELECT routine_id FROM day_changes WHERE date = ?1")?;
+        let start = match &active {
+            Some((since, week)) => match dates.iter().position(|d| d == since) {
+                Some(from) => {
+                    let slots = all(&self.db)?.into_iter().find(|w| w.id == *week);
+                    from_the_start(
+                        &self.db,
+                        &slots.context("That week does not exist")?.days,
+                        from,
+                    )?
+                }
+                None => Vec::new(),
+            },
+            None => Vec::new(),
+        };
         let mut days = Vec::with_capacity(DAYS);
         for (day, date) in (0u8..).zip(dates) {
             let changed: Option<Option<i64>> =
@@ -480,8 +583,11 @@ impl Store {
                     .optional()?,
                 (None, None) => None,
             };
-            let start = usize::from(day);
-            let (from, to) = (day_starts_ms[start], day_starts_ms[start + 1]);
+            let at = usize::from(day);
+            let (from, to) = (day_starts_ms[at], day_starts_ms[at + 1]);
+            let as_begun = changed
+                .flatten()
+                .is_some_and(|id| start.contains(&(at, id)));
             let planned = match routine_id {
                 Some(routine) => first_of(&self.db, routine, from, to)?,
                 None => None,
@@ -499,7 +605,7 @@ impl Store {
                 day,
                 date,
                 routine_id,
-                changed: changed.is_some(),
+                changed: changed.is_some() && !as_begun,
                 done_workout,
                 planned_done: planned.is_some(),
                 missed,
@@ -581,19 +687,15 @@ impl Store {
 
     /// What to do on one date instead of what the week says. None is rest.
     pub fn set_date(&mut self, date: String, routine_id: Option<i64>) -> Result<()> {
-        check_date(&date)?;
+        self.set_dates(vec![DateChange { date, routine_id }])
+    }
+
+    /// The same for several dates, as when a workout moves to another day: all or nothing.
+    pub fn set_dates(&mut self, changes: Vec<DateChange>) -> Result<()> {
         let tx = self.db.transaction()?;
-        if let Some(id) = routine_id {
-            ensure!(
-                routines::find(&tx, id)?.is_some(),
-                "That routine does not exist"
-            );
+        for change in changes {
+            change_date(&tx, &change.date, change.routine_id)?;
         }
-        tx.execute(
-            "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)
-             ON CONFLICT (date) DO UPDATE SET routine_id = ?2",
-            params![date, routine_id],
-        )?;
         tx.commit()?;
         Ok(())
     }

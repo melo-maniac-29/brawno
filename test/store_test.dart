@@ -286,6 +286,7 @@ void main() {
         name: 'Plan',
         routines: const [Routine(id: 0, name: 'Full', exercises: [])],
         days: [0, 0, null, null, null, null, null],
+        week: dates,
         todayDate: dates[0],
       );
       final routine = (await routines()).single.id;

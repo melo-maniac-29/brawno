@@ -892,7 +892,13 @@ void main() {
         '{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
     final mine = await tester.ask(() => store.readPlan(json: file('')));
     await tester.ask(
-      () => store.usePlanWeek(name: mine.title, routines: mine.routines, days: mine.week, todayDate: '2026-12-28'),
+      () => store.usePlanWeek(
+        name: mine.title,
+        routines: mine.routines,
+        days: mine.week,
+        week: weekDates(DateTime(2026, 12, 28)),
+        todayDate: '2026-12-28',
+      ),
     );
     final other = await tester.ask(() => store.readPlan(json: file('"part":"warm-up",')));
     await tester.show(PlanPage(other));
@@ -906,7 +912,13 @@ void main() {
         '"routines":[{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
     final plan = await tester.ask(() => store.readPlan(json: file));
     await tester.ask(() async {
-      await store.usePlanWeek(name: plan.title, routines: plan.routines, days: plan.week, todayDate: '2026-12-28');
+      await store.usePlanWeek(
+        name: plan.title,
+        routines: plan.routines,
+        days: plan.week,
+        week: weekDates(DateTime(2026, 12, 28)),
+        todayDate: '2026-12-28',
+      );
       // The weights put in since are the person's own and do not make it another week.
       final mine = (await store.routines()).single;
       final entry = mine.exercises.single;

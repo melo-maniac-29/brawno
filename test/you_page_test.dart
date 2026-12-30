@@ -9,6 +9,7 @@ import 'package:fit_app/you/calendar_day.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,6 +61,7 @@ void main() {
       name: 'Mine',
       routines: [routine('Push', 'dumbbell-bench-press'), routine('Legs', 'barbell-squat')],
       days: [0, null, null, 1, null, null, null],
+      week: weekDates(DateTime(2026, 12, 28)),
       todayDate: '2026-12-28',
     );
   }

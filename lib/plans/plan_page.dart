@@ -219,6 +219,7 @@ class _PlanPageState extends State<PlanPage> {
         name: _plan.title,
         routines: _plan.routines,
         days: _plan.week,
+        week: weekDates(today()),
         todayDate: dateText(today()),
       ),
       later: _saveWeek,

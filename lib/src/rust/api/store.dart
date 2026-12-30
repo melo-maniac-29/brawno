@@ -261,13 +261,21 @@ Future<void> useWeek({required PlatformInt64 id, required String todayDate}) =>
 /// Its routines stay.
 Future<void> deleteWeek({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWeek(id: id);
 
-/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
+/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`
+/// and `week` the seven dates of this calendar week.
 Future<PlatformInt64> usePlanWeek({
   required String name,
   required List<Routine> routines,
   required List<int?> days,
+  required List<String> week,
   required String todayDate,
-}) => RustLib.instance.api.crateApiStoreUsePlanWeek(name: name, routines: routines, days: days, todayDate: todayDate);
+}) => RustLib.instance.api.crateApiStoreUsePlanWeek(
+  name: name,
+  routines: routines,
+  days: days,
+  week: week,
+  todayDate: todayDate,
+);
 
 /// The same without making it the active week.
 Future<PlatformInt64> savePlanWeek({required String name, required List<Routine> routines, required List<int?> days}) =>
@@ -302,6 +310,10 @@ Future<LowGroup?> lowGroup({required Int64List dayStartsMs, required List<String
 /// Changes one date only. No routine is rest.
 Future<void> setDate({required String date, PlatformInt64? routineId}) =>
     RustLib.instance.api.crateApiStoreSetDate(date: date, routineId: routineId);
+
+/// The same for several dates at once: all or nothing.
+Future<void> setDates({required List<DateChange> changes}) =>
+    RustLib.instance.api.crateApiStoreSetDates(changes: changes);
 
 /// Back to what the week says.
 Future<void> clearDate({required String date}) => RustLib.instance.api.crateApiStoreClearDate(date: date);

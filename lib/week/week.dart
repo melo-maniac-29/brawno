@@ -32,6 +32,9 @@ List<DateTime> daysFrom(DateTime day, int count) => [
   );
 }
 
+/// The seven dates of the week of [day], Monday first.
+List<String> weekDates(DateTime day) => _weekOf(day).dates;
+
 /// What the week of [day] holds, Monday first.
 Future<List<DayPlan>> viewWeek(DateTime day) {
   final week = _weekOf(day);

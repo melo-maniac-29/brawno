@@ -18,7 +18,11 @@ fn take(s: &mut Store, routines: Vec<Routine>) -> Result<Vec<i64>> {
     let days = (0..7u32)
         .map(|i| ((i as usize) < routines.len()).then_some(i))
         .collect();
-    let week = s.use_plan_week("Week".into(), routines, days, "2026-12-28".into())?;
+    let dates = (28..32).map(|d| format!("2026-12-{d}"));
+    let dates = dates
+        .chain((1..4).map(|d| format!("2027-01-0{d}")))
+        .collect();
+    let week = s.use_plan_week("Week".into(), routines, days, dates, "2026-12-28".into())?;
     let week = s.weeks()?.into_iter().find(|w| w.id == week).unwrap();
     Ok(week.days.into_iter().flatten().collect())
 }

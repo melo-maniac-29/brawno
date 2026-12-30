@@ -8,6 +8,7 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -261,6 +262,30 @@ void main() {
     expect(find.textContaining(RegExp(r'^For people who know the basic lifts\. \d+ min a day$')), findsOneWidget);
     double at(String words) => tester.getTopLeft(find.text(words.replaceFirst(' days', '\u00a0days'))).dy;
     expect(at('Gentle start, 3 days'), lessThan(at('Already lifting, 3 days')));
+  });
+
+  testWidgets('a first plan taken on a Tuesday begins with its first workout on Wednesday', (tester) async {
+    clock = DateTime(2026, 12, 29, 12).millisecondsSinceEpoch;
+    await tester.openApp();
+    await tester.toPlan();
+    await tester.hit(find.text('Use this plan'));
+    await tester.until(find.byType(TabNav));
+    await tester.until(find.text('Your first workout is on Wednesday.'));
+    // The title keeps its number with a space that does not break.
+    expect(find.text('Full body\u00a01'), findsOneWidget);
+    // The dates behind it are how the plan began: there is nothing to take back.
+    expect(find.text('Undo'), findsNothing);
+    expect(find.textContaining('Only this date'), findsNothing);
+    final week = await tester.ask(() => viewWeek(DateTime(2026, 12, 29)));
+    final names = {for (final r in await tester.ask(store.routines)) r.id: r.name};
+    expect(
+      [for (final d in week) names[d.routineId]],
+      [
+        // Monday is over: it keeps what the week says, and is not a missed day.
+        'Full body 1', null, 'Full body 1', null, 'Full body 2', null, null,
+      ],
+    );
+    expect(week.where((d) => d.missed), isEmpty);
   });
 
   testWidgets('I want to go gently leads to the gentle plan for every number of days', (tester) async {

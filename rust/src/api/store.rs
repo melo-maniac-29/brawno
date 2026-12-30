@@ -363,14 +363,16 @@ pub fn delete_week(id: i64) -> Result<()> {
     with(|s| s.delete_week(id))
 }
 
-/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
+/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`
+/// and `week` the seven dates of this calendar week.
 pub fn use_plan_week(
     name: String,
     routines: Vec<Routine>,
     days: Vec<Option<u32>>,
+    week: Vec<String>,
     today_date: String,
 ) -> Result<i64> {
-    with(|s| s.use_plan_week(name, routines, days, today_date))
+    with(|s| s.use_plan_week(name, routines, days, week, today_date))
 }
 
 /// The same without making it the active week.
@@ -411,6 +413,11 @@ pub fn low_group(
 /// Changes one date only. No routine is rest.
 pub fn set_date(date: String, routine_id: Option<i64>) -> Result<()> {
     with(|s| s.set_date(date, routine_id))
+}
+
+/// The same for several dates at once: all or nothing.
+pub fn set_dates(changes: Vec<DateChange>) -> Result<()> {
+    with(|s| s.set_dates(changes))
 }
 
 /// Back to what the week says.
