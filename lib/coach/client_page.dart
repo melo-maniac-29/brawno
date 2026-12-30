@@ -152,7 +152,7 @@ class _ClientPageState extends State<ClientPage> {
       if (recent.isNotEmpty) ...[
         const SectionTitle('Their workouts'),
         for (final summary in recent)
-          WorkoutBlock(
+          WorkoutRow(
             summary,
             key: ValueKey(summary.id),
             now: now,

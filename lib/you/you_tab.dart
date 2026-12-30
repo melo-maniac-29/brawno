@@ -1,21 +1,52 @@
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/progress/body_weight_page.dart';
+import 'package:fit_app/progress/muscles_page.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/you_sections.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/calendar_day.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/settings_page.dart';
-import 'package:fit_app/you/workout_block.dart';
 import 'package:fit_app/you/workouts_page.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Month = ({DateTime month, List<WorkoutSummary> inGrid, List<WorkoutSummary> recent});
+/// Ten years back is as far as a run is counted.
+const _runWeeks = 520;
+
+typedef _Data = ({
+  /// The latest workout, or null before the first one.
+  WorkoutSummary? last,
+  int run,
+  int thisMonth,
+  bool stronger,
+  List<Lift> lifts,
+  DateTime month,
+  List<WorkoutSummary> inMonth,
+  ThisWeek week,
+  BodyWeight? weight,
+});
+
+/// The workouts that count, as for weeks in a row: not those where only the warm-up or a stretch of a
+/// workout was done.
+Future<List<WorkoutSummary>> _counted(DateTime from, DateTime to) async => [
+  for (final w in await store.workoutsBetween(fromMs: from.millisecondsSinceEpoch, toMs: to.millisecondsSinceEpoch))
+    if (w.counts) w,
+];
+
+/// The number rises once a day.
+DateTime? _rose;
 
 class YouTab extends StatefulWidget {
   const YouTab({super.key, this.now = DateTime.now});
@@ -30,18 +61,62 @@ class YouTab extends StatefulWidget {
 class _YouTabState extends State<YouTab> {
   /// Null means the current month, also after it rolls over.
   DateTime? _chosen;
+  late final bool _rises;
 
   DateTime get _thisMonth => DateTime(widget.now().year, widget.now().month);
   DateTime get _month => _chosen ?? _thisMonth;
 
-  Future<_Month> _load() async {
+  @override
+  void initState() {
+    super.initState();
+    final now = widget.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _rises = _rose != today;
+    _rose = today;
+  }
+
+  Future<_Data> _load() async {
+    final now = widget.now();
     final month = _month;
-    final from = weekStart(month);
-    final lastWeek = weekStart(DateTime(month.year, month.month, daysIn(month)));
-    final to = DateTime(lastWeek.year, lastWeek.month, lastWeek.day + 7);
-    final inGrid = store.workoutsBetween(fromMs: from.millisecondsSinceEpoch, toMs: to.millisecondsSinceEpoch);
-    final recent = store.workouts(limit: 3);
-    return (month: month, inGrid: await inGrid, recent: await recent);
+    final last = (await store.workouts(limit: 1)).firstOrNull;
+    final weight = (await latestWeights(rangeStart(3, now))).lastOrNull;
+    final week = await loadThisWeek(now);
+    if (last == null) {
+      return (
+        last: null,
+        run: 0,
+        thisMonth: 0,
+        stronger: false,
+        lifts: <Lift>[],
+        month: month,
+        inMonth: <WorkoutSummary>[],
+        week: week,
+        weight: weight,
+      );
+    }
+    final monday = weekStart(now);
+    final current = _thisMonth;
+    final inMonth = await _counted(month, DateTime(month.year, month.month + 1));
+    final (:stronger, :lifts) = await loadLifts(now);
+    return (
+      last: last,
+      // Built from the date, so a clock change does not shift a week.
+      run: await store.weeksInARow(
+        weekStartsMs: Int64List.fromList([
+          for (var i = 0; i < _runWeeks; i++)
+            DateTime(monday.year, monday.month, monday.day - 7 * i).millisecondsSinceEpoch,
+        ]),
+      ),
+      thisMonth: month == current
+          ? inMonth.length
+          : (await _counted(current, DateTime(current.year, current.month + 1))).length,
+      stronger: stronger,
+      lifts: lifts,
+      month: month,
+      inMonth: inMonth,
+      week: week,
+      weight: weight,
+    );
   }
 
   void _move(int months) {
@@ -51,122 +126,214 @@ class _YouTabState extends State<YouTab> {
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
+  Widget _title() => PageTitle('You', action: QuietAction('Settings', () => _open(const SettingsPage())));
+
   @override
-  Widget build(BuildContext context) {
-    final now = widget.now();
-    final month = _month;
-    final header = PageTop(title: 'You', action: SlantButton('Settings', () => _open(const SettingsPage())));
-
-    final months = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 8, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(monthName(month, now), style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Previous month',
-            color: context.colors.ink,
-            onPressed: () => _move(-1),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          IconButton(
-            tooltip: 'Next month',
-            color: context.colors.ink,
-            onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
-            icon: const Icon(Icons.chevron_right),
-          ),
-        ],
-      ),
-    );
-
-    return Loader(
-      of: month,
-      load: _load,
-      header: header,
-      builder: (context, data) {
-        // The month on screen may be newer than what is loaded.
-        final loaded = data.month == month ? data : null;
-        return Column(
+  Widget build(BuildContext context) => Loader(
+    of: _month,
+    load: _load,
+    header: _title(),
+    builder: (context, data) {
+      // Read as it stands: the title, the number, then Settings.
+      Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
+      final number = _number(context, data);
+      final top = Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            header,
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Row(
+                spacing: 16,
                 children: [
-                  if (online != null)
-                    Ruled(
-                      line: false,
-                      onTap: () => _open(const ProfilePage()),
-                      child: const Row(
-                        children: [
-                          Expanded(child: Text('Profile and publishing')),
-                          Icon(Icons.chevron_right),
-                        ],
-                      ),
-                    ),
-                  const CoachRows(),
-                  YouTraining(key: const ValueKey('training'), now: widget.now),
-                  YouLifts(key: const ValueKey('lifts'), now: widget.now),
-                  months,
-                  if (loaded != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                      child: Text(
-                        monthSentence(month, [for (final w in loaded.inGrid) dayOf(w.startedMs)], now),
-                        style: TextStyle(color: context.colors.dim),
-                      ),
-                    ),
-                  _Calendar(month: month, now: now, workouts: loaded?.inGrid ?? const []),
-                  YouWeight(key: const ValueKey('weight'), now: widget.now),
-                  if (data.recent.isNotEmpty) ...[
-                    const SectionTitle('Recent workouts'),
-                    for (final summary in data.recent)
-                      WorkoutBlock(
-                        summary,
-                        key: ValueKey(summary.id),
-                        now: now,
-                        onTap: () => openPastWorkout(context, summary.id, now: widget.now),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: SlantButton('All workouts', () => _open(WorkoutsPage(now: widget.now)), wide: true),
-                    ),
-                  ],
+                  Expanded(child: read(0, Lean('You', AppType.question, header: true))),
+                  read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
                 ],
               ),
             ),
+            if (number != null) read(1, number),
           ],
-        );
-      },
+        ),
+      );
+      // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            top,
+            if (online != null)
+              ValueRow('Profile and publishing', onTap: () => _open(const ProfilePage()), forward: true),
+            const CoachRows(),
+            if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+          ],
+        ),
+      );
+    },
+  );
+
+  /// The weeks in a row, or with fewer than two the workouts of this month; never a zero.
+  Widget? _number(BuildContext context, _Data data) {
+    if (data.last == null) return null;
+    final (count, words) = data.run >= 2
+        ? (data.run, 'weeks in a row with a workout')
+        : (data.thisMonth, 'workout${data.thisMonth == 1 ? '' : 's'} this month');
+    if (count == 0) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Semantics(
+        container: true,
+        label: '$count $words',
+        excludeSemantics: true,
+        child: Rise(
+          duration: _rises ? motion(context, 280) : Duration.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              Lean('$count', AppType.word),
+              Text(words, style: AppType.say),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  List<Widget> _nothing(BuildContext context, _Data data) => [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Lean('Nothing yet', AppType.day),
+          Text('Do your first workout and you see here how it goes.', style: AppType.say),
+        ],
+      ),
+    ),
+    // The weight can be written down before the first workout.
+    _weightRow(data),
+  ];
+
+  List<Widget> _training(BuildContext context, _Data data) {
+    final now = widget.now();
+    final month = _month;
+    final last = data.last!;
+    final low = data.week.low;
+    final sets = data.week.muscles.fold(0, (sum, m) => sum + m.sets);
+    final String muscles;
+    if (low != null) {
+      final (said, next) = lowText(low, now);
+      muscles = [said, ?next].join(' ').replaceFirst(RegExp(r'\.$'), '');
+    } else {
+      muscles = sets == 0 ? 'Nothing yet since Monday' : '${plural(sets, 'set')} since Monday';
+    }
+    return [
+      if (data.lifts.isNotEmpty) ...[
+        SectionTitle(data.stronger ? 'Getting stronger' : 'What you do most'),
+        for (final lift in data.lifts)
+          LiftRow(lift, key: ValueKey(lift.exercise.id), stronger: data.stronger, now: widget.now),
+      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(700, 16))),
+            ),
+            IconButton(
+              tooltip: 'Previous month',
+              onPressed: () => _move(-1),
+              icon: Glyph(Glyphs.back, color: context.colors.ink),
+            ),
+            IconButton(
+              tooltip: 'Next month',
+              onPressed: month.isBefore(_thisMonth) ? () => _move(1) : null,
+              icon: Glyph(Glyphs.forward, color: month.isBefore(_thisMonth) ? context.colors.ink : context.colors.dim),
+            ),
+          ],
+        ),
+      ),
+      // The month on screen may be newer than what is loaded.
+      _Calendar(month: month, now: now, workouts: data.month == month ? data.inMonth : const [], open: _openDay),
+      const SizedBox(height: 10),
+      ValueRow(
+        'All workouts',
+        under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',
+        onTap: () => _open(WorkoutsPage(now: widget.now)),
+      ),
+      ValueRow(
+        'Muscles this week',
+        under: muscles,
+        onTap: () => _open(MusclesPage(now: widget.now)),
+      ),
+      _weightRow(data),
+    ];
+  }
+
+  Widget _weightRow(_Data data) {
+    final weight = data.weight;
+    var said = 'Not written down yet';
+    if (weight != null) {
+      final day = relativeDay(dayOf(weight.atMs), widget.now(), inText: true);
+      said = '${weightText(weight.grams)}, ${day == 'today' || day == 'yesterday' ? day : 'on $day'}';
+    }
+    return ValueRow(
+      'Body weight',
+      under: said,
+      onTap: () => openBodyWeight(context, now: widget.now),
+    );
+  }
+
+  /// The workout of a day, or which of them where there are more.
+  Future<void> _openDay(DateTime day, List<WorkoutSummary> workouts) async {
+    var id = workouts.first.id;
+    if (workouts.length > 1) {
+      final chosen = await chooseOption<int>(
+        context,
+        title: fullDay(day, widget.now()),
+        options: [for (final w in workouts) (w.id, null, w.name, timeOfDayText(w.startedMs))],
+      );
+      if (chosen == null || !mounted) return;
+      id = chosen;
+    }
+    await openPastWorkout(context, id, now: widget.now);
   }
 }
 
 /// The month as a grid.
 class _Calendar extends StatelessWidget {
-  const _Calendar({required this.month, required this.now, required this.workouts});
+  const _Calendar({required this.month, required this.now, required this.workouts, required this.open});
   final DateTime month, now;
   final List<WorkoutSummary> workouts;
+  final void Function(DateTime day, List<WorkoutSummary> workouts) open;
 
   @override
   Widget build(BuildContext context) {
-    final small = Theme.of(context).textTheme.bodyLarge!.copyWith(color: context.colors.dim);
-
-    final names = <int, List<String>>{};
+    final small = AppType.small.copyWith(color: context.colors.dim);
+    final byDay = <int, List<WorkoutSummary>>{};
+    // Oldest first.
     for (final workout in workouts.reversed) {
       final day = dayOf(workout.startedMs);
-      if (day.month == month.month) names.putIfAbsent(day.day, () => []).add(workout.name);
+      if (day.month == month.month) byDay.putIfAbsent(day.day, () => []).add(workout);
     }
 
     final cells = <Widget>[
       for (var i = 0; i < leadingBlanks(month); i++) const SizedBox(),
       for (var day = 1; day <= daysIn(month); day++)
-        CalendarDay(DateTime(month.year, month.month, day), now: now, workouts: names[day] ?? const []),
+        () {
+          final date = DateTime(month.year, month.month, day);
+          final found = byDay[day] ?? const <WorkoutSummary>[];
+          return CalendarDay(
+            date,
+            now: now,
+            workouts: [for (final w in found) w.name],
+            onTap: found.isEmpty ? null : () => open(date, found),
+          );
+        }(),
     ];
     while (cells.length % 7 != 0) {
       cells.add(const SizedBox());
@@ -175,7 +342,8 @@ class _Calendar extends StatelessWidget {
     Widget row(List<Widget> children) => Row(children: [for (final child in children) Expanded(child: child)]);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // Seven across a narrow phone need all the width there is.
+      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 360 ? 0 : 12),
       child: Column(
         children: [
           ExcludeSemantics(
@@ -189,7 +357,7 @@ class _Calendar extends StatelessWidget {
                 ),
             ]),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           for (var i = 0; i < cells.length; i += 7) row(cells.sublist(i, i + 7)),
         ],
       ),

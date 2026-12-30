@@ -1,7 +1,6 @@
 /// Days, months and times of day as people say them.
 library;
 
-import 'package:fit_app/ui/format.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,36 +98,3 @@ String minutesText(Duration time) {
 
 /// How long a workout took, from and to in epoch milliseconds.
 String timeBetween(int fromMs, int toMs) => minutesText(Duration(milliseconds: toMs - fromMs));
-
-/// How many workouts [month] has, and whether none of its weeks went without one.
-/// [workoutDays] has one entry per workout and may reach into the neighbouring
-/// months, so that the weeks at both edges are complete.
-({int count, bool everyWeek}) monthFacts(DateTime month, List<DateTime> workoutDays, DateTime now) {
-  final current = month.year == now.year && month.month == now.month;
-  final count = workoutDays.where((d) => d.year == month.year && d.month == month.month).length;
-  final trained = {for (final day in workoutDays) weekStart(day)};
-  final last = weekStart(current ? now : DateTime(month.year, month.month, daysIn(month)));
-  var weeks = 0;
-  for (var week = weekStart(month); !week.isAfter(last); week = DateTime(week.year, week.month, week.day + 7)) {
-    if (trained.contains(week)) {
-      weeks++;
-    } else if (!(current && week == last)) {
-      return (count: count, everyWeek: false); // A missed week is not something to point out.
-    }
-  }
-  return (count: count, everyWeek: count > 0 && weeks >= 2);
-}
-
-/// One plain sentence or two about [month].
-String monthSentence(DateTime month, List<DateTime> workoutDays, DateTime now) {
-  final current = month.year == now.year && month.month == now.month;
-  final (:count, :everyWeek) = monthFacts(month, workoutDays, now);
-  if (count == 0) {
-    return current ? 'No workouts yet this month.' : 'No workouts in ${monthName(month, now)}.';
-  }
-  final first = current
-      ? '${plural(count, 'workout')} so far.'
-      : '${plural(count, 'workout')} in ${monthName(month, now)}.';
-  if (!everyWeek) return first;
-  return '$first ${current ? "You haven't" : "You didn't"} miss${current ? 'ed' : ''} a week.';
-}

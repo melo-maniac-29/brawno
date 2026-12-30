@@ -11,12 +11,12 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/open_workout.dart';
-import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:fit_app/workout/sections.dart';
+import 'package:fit_app/you/workout_edit_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> openPastWorkout(
@@ -29,6 +29,9 @@ Future<void> openPastWorkout(
     builder: (_) => PastWorkoutPage(id: id, now: now, source: source),
   ),
 );
+
+/// The workout first, then what was done to warm up and to stretch.
+const inOrder = [Section.workout, Section.warmUp, Section.stretch];
 
 /// One finished workout.
 class PastWorkoutPage extends StatefulWidget {
@@ -48,7 +51,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final yes = await confirm(
       context,
       title: 'Delete this workout?',
-      body: 'It cannot be brought back.',
+      body: 'It also goes from your numbers and graphs.',
       action: 'Delete',
       cancel: 'Keep it',
     );
@@ -60,104 +63,112 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Loader(
-          header: const PageTop(back: true),
-          // A deleted workout is gone; do not look for it while leaving.
-          load: () => _deleted ? Completer<Workout>().future : widget.source.workout(widget.id),
-          builder: (context, workout) => Column(
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Loader(
+        header: const PageHead(),
+        // A deleted workout is gone; do not look for it while leaving.
+        load: () => _deleted ? Completer<Workout>().future : widget.source.workout(widget.id),
+        builder: (context, workout) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHead(),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _details(BuildContext context, Workout workout) {
+    final dim = AppType.text.copyWith(color: context.colors.dim);
+    final now = widget.now();
+    final ended = workout.endedMs ?? workout.startedMs;
+    // A warm-up or a stretch alone has no sets to speak of.
+    final sets = workout.exercises
+        .where((e) => e.section == Section.workout)
+        .fold(0, (total, e) => total + e.sets.length);
+    Widget line(Widget child, [double above = 0]) =>
+        Padding(padding: EdgeInsets.fromLTRB(24, above, 24, 0), child: child);
+
+    return [
+      PageTitle(workout.name),
+      line(
+        Text(
+          '${fullDay(dayOf(workout.startedMs), now)}, '
+          '${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}',
+          style: AppType.text,
+        ),
+      ),
+      line(Text('${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}', style: dim)),
+      NewRecords(workout),
+      if (workout.notes.isNotEmpty) line(Text('“${workout.notes}”', style: AppType.text), 16),
+      const SizedBox(height: 8),
+      for (final part in inOrder) ...[
+        if (part != Section.workout && workout.exercises.any((e) => e.section == part)) SectionHead(sectionName(part)),
+        for (final e in workout.exercises)
+          if (e.section == part) _exercise(context, e),
+      ],
+      if (widget.source.own)
+        line(
+          Wrap(
+            spacing: 32,
             children: [
-              PageTop(
-                back: true,
-                action: !widget.source.own
-                    ? null
-                    : SlantButton(
-                        'Edit',
-                        () => Navigator.of(context)
-                            .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
-                      ),
+              QuietAction(
+                'Correct it',
+                () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
               ),
-              Expanded(
-                child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
-              ),
+              QuietAction('Do it again', () => openWorkout(context, again: widget.id)),
+              QuietAction('Delete', _delete),
             ],
+          ),
+          16,
+        ),
+    ];
+  }
+
+  Widget _exercise(BuildContext context, WorkoutExercise row) {
+    final e = row.exercise;
+    final (:work, :warmUp) = setsText(
+      [for (final s in row.sets) (s.values, s.setType)],
+      e.kind,
+      pounds: settings.value.pounds,
+      miles: settings.value.miles,
+      carry: isLoadedCarry(e),
+    );
+    final pale = AppType.small.copyWith(color: context.colors.dim);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => widget.source.own
+              ? openExercise(context, e.id)
+              : Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExerciseHistoryPage(e.id, now: widget.now, source: widget.source),
+                  ),
+                ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60, minWidth: double.infinity),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.name, style: AppType.weight(650, 17)),
+                  if (work.isNotEmpty) Text(work, style: AppType.text),
+                  if (warmUp.isNotEmpty) Text(warmUp, style: pale),
+                  if (row.notes.isNotEmpty) Text(row.notes, style: pale),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
-  }
-
-  List<Widget> _details(BuildContext context, Workout workout) {
-    final dim = TextStyle(color: context.colors.dim);
-    final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
-    final now = widget.now();
-    final ended = workout.endedMs ?? workout.startedMs;
-    final day = relativeDay(dayOf(workout.startedMs), now);
-    final when = day == 'Today' || day == 'Yesterday' ? day.toLowerCase() : 'on $day';
-    final sets = workout.exercises
-        .where((e) => e.section == Section.workout)
-        .fold(0, (total, e) => total + e.sets.length);
-    final units = settings.value;
-
-    String describe(WorkoutExercise e, WorkoutSet s) {
-      final text = setText(
-        e.exercise.kind,
-        s.values,
-        pounds: units.pounds,
-        miles: units.miles,
-        carry: isLoadedCarry(e.exercise),
-      );
-      return switch (s.setType) {
-        SetType.normal => text,
-        SetType.warmUp => '$text (warm-up)',
-        SetType.drop => '$text (drop)',
-        SetType.failure => '$text (to failure)',
-      };
-    }
-
-    return [
-      // A warm-up or a stretch alone has no sets to speak of.
-      Say(
-        '${workout.name} $when. ${sets == 0 ? '' : '${plural(sets, 'set')} in '}'
-        '${timeBetween(workout.startedMs, ended)}.',
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text('${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}', style: dim),
-      ),
-      NewRecords(workout),
-      if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
-      ...inSections(
-        workout.exercises,
-        (e) => e.section,
-        (e) => NameRow(
-          name: e.exercise.name,
-          under: e.sets.map((s) => describe(e, s)).join(', '),
-          below: e.notes.isEmpty ? null : Text(e.notes, style: small),
-          onTap: () => widget.source.own
-              ? openExercise(context, e.exercise.id)
-              : Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ExerciseHistoryPage(e.exercise.id, now: widget.now, source: widget.source),
-                  ),
-                ),
-        ),
-      ),
-      if (widget.source.own)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              SlantButton('Do it again', () => openWorkout(context, again: widget.id)),
-              SlantButton('Delete', _delete),
-            ],
-          ),
-        ),
-    ];
   }
 }

@@ -113,9 +113,9 @@ void main() {
       warmed = await done([0]);
     });
     await tester.show(PastWorkoutPage(id: trained));
-    expect(find.textContaining('Full today. 1 set in 1 min.'), findsOneWidget);
+    expect(find.text('1 min, 1 set'), findsOneWidget);
     await tester.show(PastWorkoutPage(id: warmed, key: const ValueKey('warm-up only')));
-    expect(find.textContaining('Full today. 1 min.'), findsOneWidget);
+    expect(find.text('1 min'), findsOneWidget);
     expect(find.textContaining('0 sets'), findsNothing);
   });
 
@@ -152,8 +152,9 @@ void main() {
     });
     await tester.show(const Scaffold(body: YouTab()));
     await tester.answer();
-    expect(find.textContaining('20 kg × 10'), findsOneWidget);
-    expect(find.textContaining('5 kg × 15'), findsNothing);
+    expect(find.textContaining('10 reps'), findsOneWidget);
+    expect(find.text('20 kg'), findsOneWidget);
+    expect(find.textContaining('15 reps'), findsNothing);
   });
 
   testWidgets('a warm-up added to a routine is one set', (tester) async {

@@ -15,6 +15,51 @@ import 'package:material_ui/material_ui.dart';
 /// Where a comma is what stands between a number and its parts.
 const _commas = {'cs', 'da', 'de', 'es', 'fi', 'fr', 'id', 'it', 'nb', 'nl', 'pl', 'pt', 'ru', 'sv', 'tr', 'uk', 'vi'};
 
+/// The point of the person's own language.
+String decimalPoint(BuildContext context) =>
+    _commas.contains(View.of(context).platformDispatcher.locale.languageCode) ? ',' : '.';
+
+/// One key of a pad. An empty one is a gap.
+class PadKey extends StatelessWidget {
+  const PadKey(this.value, this.onPressed, {super.key, this.says});
+  final String value;
+  final VoidCallback? onPressed;
+
+  /// Read out instead of [value], for a key that is a sign.
+  final String? says;
+
+  @override
+  Widget build(BuildContext context) {
+    if (value.isEmpty) return const SizedBox();
+    final c = context.colors;
+    final ok = value == 'OK';
+    final button = FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 60),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        backgroundColor: ok ? c.ink : c.up2,
+        foregroundColor: ok ? c.bg : c.ink,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
+        textStyle: AppType.weight(750, 20),
+        elevation: 0,
+      ),
+      onPressed: onPressed,
+      child: value == '⌫' ? Glyph(Glyphs.erase, color: c.ink) : FittedBox(fit: BoxFit.scaleDown, child: Text(value)),
+    );
+    if (says == null) return button;
+    return Semantics(
+      container: true,
+      button: true,
+      label: says,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: button,
+    );
+  }
+}
+
 /// Returns the chosen number, or null to keep the old one.
 class NumberPad extends StatefulWidget {
   const NumberPad(this.amount, this.old, {super.key, this.title = '', this.about});
@@ -146,8 +191,7 @@ class _NumberPadState extends State<NumberPad> {
         ? '0'
         : amount.text(shown);
     final unit = amount.field == Field.duration ? '' : amount.unit;
-    // The point of the person's own language.
-    final point = _commas.contains(View.of(context).platformDispatcher.locale.languageCode) ? ',' : '.';
+    final point = decimalPoint(context);
     final extra = switch (amount.field) {
       Field.duration => ':',
       Field.reps => '',
@@ -159,23 +203,6 @@ class _NumberPadState extends State<NumberPad> {
       ['7', '8', '9', '⌫'],
       [extra, '0', 'OK'],
     ];
-    Widget key(String key) => key.isEmpty
-        ? const SizedBox()
-        : FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 60),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.standard,
-              backgroundColor: key == 'OK' ? c.ink : c.up2,
-              foregroundColor: key == 'OK' ? c.bg : c.ink,
-              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
-              textStyle: AppType.weight(750, 20),
-              elevation: 0,
-            ),
-            onPressed: () => _press(key),
-            child: key == '⌫' ? Glyph(Glyphs.erase, color: c.ink) : FittedBox(fit: BoxFit.scaleDown, child: Text(key)),
-          );
     String? says(String key) => switch (key) {
       '−' => 'Less ${amount.unit}',
       '+' => 'More ${amount.unit}',
@@ -239,16 +266,7 @@ class _NumberPadState extends State<NumberPad> {
                     Expanded(
                       // OK is two keys wide.
                       flex: k == 'OK' ? 2 : 1,
-                      child: says(k) == null
-                          ? key(k)
-                          : Semantics(
-                              container: true,
-                              button: true,
-                              label: says(k),
-                              excludeSemantics: true,
-                              onTap: () => _press(k),
-                              child: key(k),
-                            ),
+                      child: PadKey(k, () => _press(k), says: says(k)),
                     ),
                 ],
               ),

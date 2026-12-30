@@ -819,6 +819,16 @@ fn a_warm_up_alone_stays_not_done_after_a_restore_and_done_again() {
 }
 
 #[test]
+fn a_workout_in_a_list_says_whether_it_counts() {
+    let mut s = store();
+    let id = full(&mut s);
+    weeks_after(&mut s, id, &["treadmill"]);
+    assert!(!s.workouts(None, 1).unwrap()[0].counts);
+    let between = s.workouts_between(i64::MIN, i64::MAX).unwrap();
+    assert!(!between[0].counts);
+}
+
+#[test]
 fn what_is_kept_to_say_nothing_was_trained_never_shows() {
     let mut s = store();
     let id = full(&mut s);

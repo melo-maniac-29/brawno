@@ -24,32 +24,39 @@ void main() {
     expect(daysIn(DateTime(2028, 2)), 29);
   });
 
-  test('the sentence about this month', () {
-    final now = DateTime(2026, 12, 16); // Wednesday of the third week
-    String say(List<int> days) => monthSentence(DateTime(2026, 12), [for (final d in days) DateTime(2026, 12, d)], now);
-    expect(say([]), 'No workouts yet this month.');
-    expect(say([15]), '1 workout so far.');
-    expect(say([1, 8, 15]), "3 workouts so far. You haven't missed a week.");
-    expect(say([1, 8]), "2 workouts so far. You haven't missed a week.", reason: 'this week is not over');
-    expect(say([1, 15]), '2 workouts so far.');
-  });
-
-  test('the sentence about a past month', () {
-    final now = DateTime(2026, 12, 16);
-    String say(List<DateTime> days) => monthSentence(DateTime(2026, 11), days, now);
-    expect(say([]), 'No workouts in November.');
-    // November 2026 touches six weeks; the first has only Sunday the 1st in November.
-    expect(
-      say([
-        for (final d in [2, 9, 16, 23, 30]) DateTime(2026, 11, d),
-      ]),
-      '5 workouts in November.',
+  test('past sets: the weight once, then the reps, a new weight on a new line, warm-ups last', () {
+    ({String work, String warmUp}) say(
+      List<(int?, int?, SetType)> sets, {
+      Kind kind = Kind.weightReps,
+      bool pounds = false,
+    }) => setsText(
+      [for (final (grams, reps, type) in sets) (Values(weightGrams: grams, reps: reps), type)],
+      kind,
+      pounds: pounds,
+      miles: false,
     );
-    final every = [
-      DateTime(2026, 10, 31),
-      for (final d in [2, 9, 16, 23, 30]) DateTime(2026, 11, d),
-    ];
-    expect(say(every), "5 workouts in November. You didn't miss a week.");
+    const n = SetType.normal;
+    expect(say([(47500, 10, n), (47500, 10, n), (47500, 9, n)]), (work: '47.5 kg: 10, 10, 9', warmUp: ''));
+    expect(say([(25000, 10, SetType.warmUp), (30000, 14, n), (30000, 14, n), (27500, 13, SetType.failure)]), (
+      work: '30 kg: 14, 14\n27.5 kg: 13, to the limit',
+      warmUp: 'Warm-up 25 kg: 10',
+    ));
+    expect(say([(30000, 8, n), (20000, 12, SetType.drop)]).work, '30 kg: 8\n20 kg: 12, drop set');
+    expect(say([(45359, 8, n), (45359, 7, n)], pounds: true).work, '100 lb: 8, 7');
+    expect(say([(null, 12, n), (null, 10, n)], kind: Kind.bodyweightReps).work, '12, 10 reps');
+    expect(say([(null, 1, n)], kind: Kind.bodyweightReps).work, '1 rep');
+    expect(say([(10000, 8, n)], kind: Kind.bodyweightAdded).work, '+10 kg: 8');
+    expect(say([(20000, 8, n)], kind: Kind.bodyweightAssisted).work, '20 kg help: 8');
+    expect(say([(10000, 5, SetType.warmUp)]), (work: '', warmUp: 'Warm-up 10 kg: 5'));
+    expect(
+      setsText(
+        [(const Values(durationS: 45), n), (const Values(durationS: 30), SetType.failure)],
+        Kind.duration,
+        pounds: false,
+        miles: false,
+      ).work,
+      '0:45, 0:30, to the limit',
+    );
   });
 
   test('time taken', () {

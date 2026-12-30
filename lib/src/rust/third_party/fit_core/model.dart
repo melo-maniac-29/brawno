@@ -516,10 +516,13 @@ class ExerciseSession {
   final PlatformInt64 startedMs;
   final List<Values> sets;
 
-  const ExerciseSession({required this.workoutId, required this.startedMs, required this.sets});
+  /// The kind of each of [`sets`](Self::sets), in the same order.
+  final List<SetType> setTypes;
+
+  const ExerciseSession({required this.workoutId, required this.startedMs, required this.sets, required this.setTypes});
 
   @override
-  int get hashCode => workoutId.hashCode ^ startedMs.hashCode ^ sets.hashCode;
+  int get hashCode => workoutId.hashCode ^ startedMs.hashCode ^ sets.hashCode ^ setTypes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -528,7 +531,8 @@ class ExerciseSession {
           runtimeType == other.runtimeType &&
           workoutId == other.workoutId &&
           startedMs == other.startedMs &&
-          sets == other.sets;
+          sets == other.sets &&
+          setTypes == other.setTypes;
 }
 
 class FinishCheck {
@@ -1396,6 +1400,10 @@ class WorkoutSummary {
   final PlatformInt64 sets;
   final List<String> exerciseIds;
 
+  /// Whether it counts for weeks in a row: not where only the warm-up or a stretch of a workout
+  /// that had more was done.
+  final bool counts;
+
   const WorkoutSummary({
     required this.id,
     required this.name,
@@ -1403,11 +1411,18 @@ class WorkoutSummary {
     required this.endedMs,
     required this.sets,
     required this.exerciseIds,
+    required this.counts,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ startedMs.hashCode ^ endedMs.hashCode ^ sets.hashCode ^ exerciseIds.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      startedMs.hashCode ^
+      endedMs.hashCode ^
+      sets.hashCode ^
+      exerciseIds.hashCode ^
+      counts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1419,5 +1434,6 @@ class WorkoutSummary {
           startedMs == other.startedMs &&
           endedMs == other.endedMs &&
           sets == other.sets &&
-          exerciseIds == other.exerciseIds;
+          exerciseIds == other.exerciseIds &&
+          counts == other.counts;
 }

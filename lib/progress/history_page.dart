@@ -7,7 +7,10 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,34 +85,55 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     }
   }
 
+  Future<void> _show(List<Measure> measures, Measure now, Kind kind) async {
+    final chosen = await chooseOption<Measure>(
+      context,
+      title: 'What to show',
+      current: now,
+      options: [for (final m in measures) (m, null, measureName(m, kind), measureAbout(m))],
+    );
+    if (chosen != null && mounted) setState(() => _measure = chosen);
+  }
+
   @override
-  Widget build(BuildContext context) {
-    const back = PageTop(back: true);
-    return Scaffold(
-      body: SafeArea(
-        child: Loader(
-          header: back,
-          load: _load,
-          builder: (context, data) => Column(
-            children: [
-              back,
-              Expanded(child: _body(context, data)),
-            ],
-          ),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Loader(
+        header: const PageHead(),
+        load: _load,
+        builder: (context, data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHead(),
+            Expanded(child: _body(context, data)),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _name(Exercise e) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+    child: Lean(e.name, AppType.question.copyWith(fontSize: 40), header: true),
+  );
 
   Widget _body(BuildContext context, _Data data) {
     final e = data.exercise;
+    final dim = AppType.text.copyWith(color: context.colors.dim);
     if (data.latest.isEmpty) {
       final said = widget.source.own ? 'You have not done this yet.' : '${e.name} has not been done yet.';
-      return ListView(children: [Say(said)]);
+      return ListView(
+        children: [
+          _name(e),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(said, style: AppType.say),
+          ),
+        ],
+      );
     }
 
     final now = widget.now();
-    final dim = TextStyle(color: context.colors.dim);
     final measures = measuresFor(e, data.progress);
     final measure = measures.contains(_measure) ? _measure! : measures.firstOrNull;
     final recent = data.progress.any((p) => p.startedMs >= rangeStart(3, now));
@@ -122,7 +146,11 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     final sessions = [...data.latest, ..._older];
 
     final top = <Widget>[
-      Say(_sentence(e, measures.firstOrNull, shown, data.latest.first, now)),
+      _name(e),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: Text(_sentence(e, measures.firstOrNull, shown, data.latest.first, now), style: AppType.say),
+      ),
       if (measure != null) ...[
         if (points.isEmpty)
           Padding(
@@ -140,28 +168,24 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             now: now,
             lowerIsBetter: lowerIsBetter(measure, e.kind),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              if (measures.length > 1)
-                Segmented(
-                  {for (final m in measures) m: measureName(m, e.kind)},
-                  measure,
-                  (m) => setState(() => _measure = m),
-                ),
-              Segmented(ranges, range, (r) => setState(() => _range = r)),
-            ],
+        RangeWords(range, (r) => setState(() => _range = r)),
+        if (measures.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: QuietAction(
+                'Shows: ${measureName(measure, e.kind).toLowerCase()}',
+                () => _show(measures, measure, e.kind),
+              ),
+            ),
           ),
-        ),
       ],
       if (data.records.isNotEmpty) ...[
         const SectionTitle('Your best'),
         for (final record in data.records) _best(context, e, record, now),
       ],
-      const SectionTitle('Recent'),
+      const SectionTitle('Every time'),
     ];
 
     return ListView.builder(
@@ -177,52 +201,86 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     );
   }
 
+  /// "15 kg more than in October.", or with one time only, when that was.
   String _sentence(Exercise e, Measure? main, List<ProgressPoint> shown, ExerciseSession last, DateTime now) {
-    final lastDone = '${e.name}, last done ${relativeDay(dayOf(last.startedMs), now, inText: true)}.';
-    if (main == null) return lastDone;
-    final points = series(shown, main);
-    final help = lowerIsBetter(main, e.kind);
-    final change = changeText(points, (n) => measureText(main, e, n), now, help: help);
-    if (change == null) return lastDone;
-    if (help) return '${e.name}: $change.';
-    if (change.startsWith('the same')) return '${e.name} is at ${measureText(main, e, points.last.value)}, $change.';
-    return '${e.name} is $change.';
+    final change = main == null
+        ? null
+        : changeText(
+            series(shown, main),
+            (n) => measureText(main, e, n),
+            now,
+            help: lowerIsBetter(main, e.kind),
+            by: main == Measure.time ? (n) => spokenTime(Duration(seconds: n)) : null,
+          );
+    if (change != null) return '${capitalised(change)}.';
+    final day = relativeDay(dayOf(last.startedMs), now, inText: true);
+    final on = day == 'today' || day == 'yesterday' ? day : 'on $day';
+    return 'Last time $on.';
   }
 
   Widget _best(BuildContext context, Exercise e, ExerciseRecord record, DateTime now) {
     final units = settings.value;
-    final set = setText(e.kind, record.set_, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
-    final (label, value) = switch (record.kind) {
-      RecordKind.heaviestWeight => (e.kind == Kind.bodyweightAdded ? 'Most added weight' : 'Heaviest set', set),
-      RecordKind.oneRepMax => ('Estimated one rep max', weightText(record.value)),
-      RecordKind.setVolume => ('Most lifted in one set', set),
-      RecordKind.mostReps => ('Most reps', set),
-      RecordKind.leastAssistance => ('Least help', set),
-      RecordKind.longestDuration => ('Longest', set),
-      RecordKind.longestDistance => ('Furthest', set),
+    final v = record.set_;
+    final carry = isLoadedCarry(e);
+    String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: carry);
+    // "75 kg, 8 times".
+    String times() {
+      final reps = v.reps;
+      final grams = v.weightGrams;
+      if (reps == null || grams == null || e.kind == Kind.bodyweightReps) return whole();
+      final sign = e.kind == Kind.bodyweightAdded ? '+' : '';
+      final help = e.kind == Kind.bodyweightAssisted ? ' help' : '';
+      return '$sign${weightText(grams)}$help, ${reps == 1 ? 'once' : '$reps times'}';
+    }
+
+    final day = shortDay(record.startedMs, now);
+    final (label, under, value) = switch (record.kind) {
+      RecordKind.heaviestWeight => (
+        e.kind == Kind.bodyweightAdded ? 'Most added weight' : 'Heaviest set',
+        day,
+        times(),
+      ),
+      RecordKind.oneRepMax => ('You could lift once, about', 'Worked out from ${times()}', aboutWeight(record.value)),
+      RecordKind.setVolume => ('Most in one set', times(), weightText(record.value)),
+      RecordKind.mostReps => ('Most reps', day, times()),
+      RecordKind.leastAssistance => ('Least help', day, times()),
+      RecordKind.longestDuration => ('Longest', day, whole()),
+      RecordKind.longestDistance => ('Furthest', day, whole()),
     };
     return _Pair(
       label,
-      under: shortDay(record.startedMs, now),
-      value: Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+      under: under,
+      value: Text(value, style: AppType.weight(650, 16)),
       onTap: () => openPastWorkout(context, record.workoutId, now: widget.now, source: widget.source),
     );
   }
 
-  Widget _session(BuildContext context, Exercise e, ExerciseSession session, DateTime now) => _Pair(
-    capitalised(relativeDay(dayOf(session.startedMs), now, inText: true)),
-    value: Text(
-      sessionText(
-        session.sets,
-        e.kind,
-        pounds: settings.value.pounds,
-        miles: settings.value.miles,
-        carry: isLoadedCarry(e),
+  Widget _session(BuildContext context, Exercise e, ExerciseSession session, DateTime now) {
+    final (:work, :warmUp) = setsText(
+      [for (final (i, v) in session.sets.indexed) (v, session.setTypes[i])],
+      e.kind,
+      pounds: settings.value.pounds,
+      miles: settings.value.miles,
+      carry: isLoadedCarry(e),
+    );
+    return _Pair(
+      capitalised(relativeDay(dayOf(session.startedMs), now, inText: true)),
+      value: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (work.isNotEmpty) Text(work, textAlign: TextAlign.end, style: AppType.text),
+          if (warmUp.isNotEmpty)
+            Text(
+              warmUp,
+              textAlign: TextAlign.end,
+              style: AppType.small.copyWith(color: context.colors.dim),
+            ),
+        ],
       ),
-      style: TextStyle(color: context.colors.dim),
-    ),
-    onTap: () => openPastWorkout(context, session.workoutId, now: widget.now, source: widget.source),
-  );
+      onTap: () => openPastWorkout(context, session.workoutId, now: widget.now, source: widget.source),
+    );
+  }
 }
 
 /// A name on the left and its value on the right, which goes below when there is no room.
@@ -235,28 +293,35 @@ class _Pair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: Ruled(
-      line: false,
-      minHeight: 48,
-      onTap: onTap,
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label),
-                if (under != null)
-                  Text(under!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim)),
-              ],
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runAlignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(label, style: AppType.weight(650, 17)),
+                      if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
+                    ],
+                  ),
+                  value,
+                ],
+              ),
             ),
-            value,
-          ],
+          ),
         ),
       ),
     ),

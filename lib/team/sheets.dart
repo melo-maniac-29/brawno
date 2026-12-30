@@ -12,7 +12,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Values;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show SetType, Values;
 import 'package:material_ui/material_ui.dart';
 
 void openInvite(BuildContext context) =>
@@ -184,15 +184,15 @@ class _PersonSheet extends StatelessWidget {
   Widget _done(BuildContext context, TeamSession session, TeamDone done) {
     final c = context.colors;
     final kind = session.kindOf(done.slot, done.swapped, done.sets.firstOrNull ?? const TeamSet(0));
-    final sets = sessionText(
+    final sets = setsText(
       [
         for (final s in done.sets)
-          Values(weightGrams: s.weightG, reps: s.reps, durationS: s.seconds, distanceM: s.metres),
+          (Values(weightGrams: s.weightG, reps: s.reps, durationS: s.seconds, distanceM: s.metres), SetType.normal),
       ],
       kind,
       pounds: settings.value.pounds,
       miles: settings.value.miles,
-    );
+    ).work;
     return MergeSemantics(
       child: Ruled(
         child: Column(

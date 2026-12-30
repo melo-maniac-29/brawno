@@ -6,10 +6,11 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/number_field.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/number_pad.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Past the latest instant the core accepts.
@@ -24,7 +25,7 @@ Future<List<BodyWeight>> latestWeights(int from) async {
 Future<void> openBodyWeight(BuildContext context, {DateTime Function() now = DateTime.now}) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BodyWeightPage(now: now)));
 
-/// The body weight log: what changed, its graph and every entry.
+/// The body weight log: the latest, what changed, its graph and every entry.
 class BodyWeightPage extends StatefulWidget {
   const BodyWeightPage({super.key, this.now = DateTime.now});
   final DateTime Function() now;
@@ -37,82 +38,89 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
   /// Months shown, 0 for all. Null until chosen.
   int? _range;
 
-  Future<List<BodyWeight>> _load() => store.bodyWeights(fromMs: 0, toMs: _allTime);
+  /// The latest weight, which the pad begins with.
+  int? _last;
+
+  Future<List<BodyWeight>> _load() async {
+    final all = await store.bodyWeights(fromMs: 0, toMs: _allTime);
+    _last = all.lastOrNull?.grams;
+    return all;
+  }
 
   Future<void> _edit([BodyWeight? entry]) async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _Entry(entry, now: widget.now),
-    );
+    final changed = await openSheet<bool>(context, (_) => _Entry(entry, last: _last, now: widget.now));
     if (changed == true) dataChanged.value++;
   }
 
   @override
   Widget build(BuildContext context) => SubPage(
-    top: const PageTop(back: true, title: 'Body weight'),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Loader(load: _load, builder: _body),
-        ),
-        Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: MainButton('Add weight', _edit)),
-      ],
-    ),
+    top: const PageHead(),
+    foot: BigButton('Add today\u2019s weight', _edit),
+    child: Loader(load: _load, builder: _body),
   );
 
   Widget _body(BuildContext context, List<BodyWeight> all) {
+    const title = PageTitle('Body weight');
+    Widget words(String text, TextStyle style) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Text(text, style: style),
+    );
     if (all.isEmpty) {
-      return ListView(children: const [Say('Write it down now and then. You see how it changes.')]);
+      return ListView(children: [title, words('Write it down now and then. You see how it changes.', AppType.say)]);
     }
     final now = widget.now();
+    final c = context.colors;
     final points = [for (final w in all) (ms: w.atMs, value: w.grams)];
     final range = _range ?? (points.last.ms >= rangeStart(3, now) ? 3 : 0);
     final shown = [
       for (final p in points)
         if (p.ms >= rangeStart(range, now)) p,
     ];
+    final pounds = settings.value.pounds;
+    final number = formatWeight(all.last.grams, pounds: pounds);
+    final day = capitalised(relativeDay(dayOf(all.last.atMs), now, inText: true));
     final change = changeText(shown, weightText, now);
     final head = <Widget>[
-      Say(
-        change == null
-            ? '${weightText(all.last.grams)}, ${relativeDay(dayOf(all.last.atMs), now, inText: true)}.'
-            : '${weightText(all.last.grams)}, $change.',
+      title,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+        child: Semantics(
+          label: weightText(all.last.grams),
+          excludeSemantics: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 8,
+            children: [
+              // The largest number of the page, smaller only where it would not fit.
+              Flexible(child: Lean(number, AppType.number(2).copyWith(fontSize: isBigText(context) ? 72 : 96))),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  weightUnit(pounds: pounds),
+                  style: AppType.weight(600, 18).copyWith(color: c.dim),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
+      words(change == null ? '$day.' : '$day. ${capitalised(change)}.', AppType.text),
       if (shown.isEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: Text('Nothing in the last ${ranges[range]}.', style: TextStyle(color: context.colors.dim)),
-        )
+        words('Nothing in the last ${ranges[range]}.', AppType.text.copyWith(color: c.dim))
       else
         LineGraph(shown, name: 'Body weight', format: weightText, now: now, weight: true),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-        child: Segmented(ranges, range, (r) => setState(() => _range = r)),
-      ),
+      RangeWords(range, (r) => setState(() => _range = r)),
+      const SizedBox(height: 8),
     ];
     return ListView.builder(
       itemCount: head.length + all.length,
       itemBuilder: (context, i) {
         if (i < head.length) return head[i];
         final entry = all[all.length - 1 - (i - head.length)];
-        return MergeSemantics(
-          child: Ruled(
-            onTap: () => _edit(entry),
-            child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 16,
-                children: [
-                  Text(capitalised(relativeDay(dayOf(entry.atMs), now, inText: true))),
-                  Text(weightText(entry.grams), style: const TextStyle(fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-          ),
+        return ValueRow(
+          capitalised(relativeDay(dayOf(entry.atMs), now, inText: true)),
+          value: weightText(entry.grams),
+          onTap: () => _edit(entry),
         );
       },
     );
@@ -121,8 +129,11 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
 
 /// Adds one weight, or changes or deletes [entry]. Pops true when something changed.
 class _Entry extends StatefulWidget {
-  const _Entry(this.entry, {required this.now});
+  const _Entry(this.entry, {required this.last, required this.now});
   final BodyWeight? entry;
+
+  /// The latest weight, shown until one types.
+  final int? last;
   final DateTime Function() now;
 
   @override
@@ -130,9 +141,21 @@ class _Entry extends StatefulWidget {
 }
 
 class _EntryState extends State<_Entry> {
-  late int? _grams = widget.entry?.grams;
+  var _typed = '';
+  String? _error;
   late DateTime _at = widget.entry == null ? widget.now() : DateTime.fromMillisecondsSinceEpoch(widget.entry!.atMs);
   var _saving = false;
+
+  int? get _old => widget.entry?.grams ?? widget.last;
+
+  void _press(String key) => setState(() {
+    _error = null;
+    if (key == '⌫') {
+      if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
+    } else if (_typed.length < 7) {
+      _typed += key;
+    }
+  });
 
   Future<void> _day() async {
     final today = widget.now();
@@ -154,14 +177,20 @@ class _EntryState extends State<_Entry> {
     if (done && mounted) Navigator.pop(context, true);
   }
 
-  Future<void> _save() {
+  Future<void> _save() async {
+    final pounds = settings.value.pounds;
+    final grams = _typed.isEmpty ? _old : parseWeight(_typed, pounds: pounds);
+    if (grams == null || grams <= 0) {
+      setState(() => _error = 'Enter a weight in ${weightUnit(pounds: pounds)}.');
+      return;
+    }
     final entry = widget.entry;
     final at = _at.millisecondsSinceEpoch;
-    return _end(
+    await _end(
       () => entry == null
-          ? store.addBodyWeight(grams: _grams!, atMs: at)
+          ? store.addBodyWeight(grams: grams, atMs: at)
           : store.changeBodyWeight(
-              weight: BodyWeight(id: entry.id, grams: _grams!, atMs: at),
+              weight: BodyWeight(id: entry.id, grams: grams, atMs: at),
             ),
     );
   }
@@ -173,35 +202,95 @@ class _EntryState extends State<_Entry> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final pounds = settings.value.pounds;
-    final day = relativeDay(DateTime(_at.year, _at.month, _at.day), widget.now(), inText: true);
-    return Padding(
-      // Above the keyboard.
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Labelled(
-                'Weight in ${weightUnit(pounds: pounds)}',
-                child: NumberField(
-                  value: _grams,
-                  format: (g) => formatWeight(g, pounds: pounds),
-                  parse: (t) => parseWeight(t, pounds: pounds),
-                  onChanged: (g) => setState(() => _grams = g),
-                  autofocus: widget.entry == null,
-                  style: Theme.of(context).textTheme.headlineLarge,
-                  decoration: const InputDecoration(),
-                ),
+    final unit = weightUnit(pounds: pounds);
+    final old = _old;
+    final number = _typed.isNotEmpty
+        ? _typed
+        : old == null
+        ? '0'
+        : formatWeight(old, pounds: pounds);
+    final point = decimalPoint(context);
+    final rows = [
+      ['1', '2', '3', '⌫'],
+      ['4', '5', '6', point],
+      ['7', '8', '9', ''],
+      ['', '0', 'OK'],
+    ];
+    String? says(String key) => switch (key) {
+      '⌫' => 'Delete a digit',
+      '.' => 'Point',
+      ',' => 'Comma',
+      _ => null,
+    };
+    final ready = _typed.isNotEmpty || old != null;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.4,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Body weight', style: AppType.text.copyWith(color: c.dim)),
+            const SizedBox(height: 4),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: '$number $unit',
+              excludeSemantics: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  Flexible(
+                    child: Lean(
+                      number,
+                      AppType.number(
+                        number.length,
+                        large: isBigText(context),
+                      ).copyWith(color: _typed.isEmpty ? c.dim : null),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(unit, style: AppType.weight(600, 18).copyWith(color: c.dim)),
+                  ),
+                ],
               ),
-              Align(alignment: Alignment.centerLeft, child: SlantButton('Day: $day', _day)),
-              MainButton('Save', (_grams ?? 0) > 0 ? _save : null),
-              if (widget.entry != null) SlantButton('Delete', _delete, wide: true),
+            ),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
+              ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 32,
+              children: [
+                QuietAction(
+                  capitalised(relativeDay(DateTime(_at.year, _at.month, _at.day), widget.now(), inText: true)),
+                  _day,
+                ),
+                if (widget.entry != null) QuietAction('Delete', _delete),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final row in rows) ...[
+              Row(
+                spacing: 8,
+                children: [
+                  for (final key in row)
+                    Expanded(
+                      // OK is two keys wide.
+                      flex: key == 'OK' ? 2 : 1,
+                      child: PadKey(key, key == 'OK' ? (ready ? _save : null) : () => _press(key), says: says(key)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
             ],
-          ),
+          ],
         ),
       ),
     );

@@ -158,8 +158,12 @@ void main() {
     await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
     final done = await tester.core(() => store.workout(id: id));
     await tester.show(WorkoutEditPage(done, pick: (_) async => [pulldown]));
-    await tester.scrollUntilVisible(find.text('Add exercises'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.touch(find.text('Add exercises'));
+    await tester.scrollUntilVisible(find.text('Add an exercise'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.touch(find.text('Add an exercise'));
+    // The one added opens at once.
+    await tester.pumpAndSettle();
+    await tester.touch(find.text('Done'));
+    await tester.pumpAndSettle();
     double top(String text) => tester.getTopLeft(find.text(text, skipOffstage: false).first).dy;
     expect(top('Lat pulldown'), greaterThan(top('Dumbbell bench press')));
     expect(top('Lat pulldown'), lessThan(top('Adductor groin stretch')));

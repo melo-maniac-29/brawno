@@ -208,7 +208,7 @@ void main() {
     expect(find.text('7.5 kg more than in October'), findsOneWidget);
     expect(find.byType(LineGraph), findsNothing);
     await tester.hit(find.text('All your times'));
-    await tester.scrollUntilVisible(find.text('27.5 kg × 8'), 100, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(find.text('27.5 kg: 8'), 100, scrollable: find.byType(Scrollable).last);
   });
 
   testWidgets('one workout has a best and nothing to compare', (tester) async {

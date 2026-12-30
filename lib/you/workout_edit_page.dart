@@ -5,39 +5,51 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/number_field.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/workout/sections.dart';
+import 'package:fit_app/you/past_workout_page.dart' show inOrder;
+import 'package:fit_app/you/workout_exercise_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _Set {
-  _Set(this.id, this.type, this.restS, this.doneAtMs, Values v)
-    : weight = v.weightGrams,
-      reps = v.reps,
-      time = v.durationS,
-      distance = v.distanceM;
-
+/// A set being corrected.
+class EditedSet {
+  EditedSet(this.id, this.type, this.restS, this.doneAtMs, this.values);
   final int id, restS;
   final SetType type;
   final int? doneAtMs;
-  int? weight, reps, time, distance;
-
-  Values get values => Values(weightGrams: weight, reps: reps, durationS: time, distanceM: distance);
+  Values values;
 }
 
-class _Exercise {
-  _Exercise(this.id, this.exercise, this.notes, this.alternatives, this.sets, {this.section = Section.workout});
+/// An exercise being corrected.
+class EditedExercise {
+  EditedExercise(this.id, this.exercise, this.notes, this.alternatives, this.sets, {this.section = Section.workout});
   final Section section;
   final int id;
   final Exercise exercise;
   final List<String> alternatives;
-  final List<_Set> sets;
+  final List<EditedSet> sets;
   String notes;
+
+  /// A new set copies the one above it.
+  void addSet() {
+    final above = sets.lastOrNull;
+    sets.add(
+      EditedSet(
+        0,
+        above?.type ?? SetType.normal,
+        above?.restS ?? settings.value.restS,
+        null,
+        above?.values ?? const Values(),
+      ),
+    );
+  }
 }
 
-/// Changes a finished workout. Nothing is saved until Save, which saves it all at once.
+/// Corrects a finished workout. Nothing is saved until Save, which saves it all at once.
 class WorkoutEditPage extends StatefulWidget {
   const WorkoutEditPage(this.workout, {super.key, this.now = DateTime.now, this.pick = pickExercises});
   final Workout workout;
@@ -55,8 +67,8 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
   late var _ended = widget.workout.endedMs ?? widget.workout.startedMs;
   late final _exercises = [
     for (final e in widget.workout.exercises)
-      _Exercise(e.id, e.exercise, e.notes, e.alternatives, [
-        for (final s in e.sets) _Set(s.id, s.setType, s.restS, s.doneAtMs, s.values),
+      EditedExercise(e.id, e.exercise, e.notes, e.alternatives, [
+        for (final s in e.sets) EditedSet(s.id, s.setType, s.restS, s.doneAtMs, s.values),
       ], section: e.section),
   ];
   late final String _before;
@@ -78,7 +90,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
         e.id,
         e.exercise.id,
         e.notes,
-        for (final s in e.sets) [s.id, s.weight, s.reps, s.time, s.distance],
+        for (final s in e.sets) [s.id, s.values.weightGrams, s.values.reps, s.values.durationS, s.values.distanceM],
       ],
   ].toString();
 
@@ -129,44 +141,37 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
   }
 
   Future<void> _leave() async {
-    final yes = await confirm(
-      context,
-      title: 'Discard your changes?',
-      action: 'Discard changes',
-      cancel: 'Keep editing',
-    );
+    final yes = await confirm(context, title: 'Leave without saving?', action: 'Leave', cancel: 'Keep editing');
     if (yes && mounted) Navigator.pop(context);
   }
 
-  /// A new set copies the one above it.
-  void _addSet(_Exercise e) => setState(() {
-    final above = e.sets.lastOrNull;
-    e.sets.add(
-      _Set(
-        0,
-        above?.type ?? SetType.normal,
-        above?.restS ?? settings.value.restS,
-        null,
-        above?.values ?? const Values(),
+  Future<void> _open(EditedExercise e) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            WorkoutExercisePage(e, changed: () => setState(() {}), takeOut: () => setState(() => _exercises.remove(e))),
       ),
     );
-  });
+  }
 
   Future<void> _addExercises() async {
     final ids = await widget.pick(context);
+    final added = <EditedExercise>[];
     try {
       for (final id in ids) {
         final exercise = await store.exercise(id: id);
         if (!mounted) return;
-        final added = _Exercise(0, exercise, '', const [], []);
+        final row = EditedExercise(0, exercise, '', const [], [])..addSet();
         // Before any stretching.
         final stretch = _exercises.indexWhere((e) => e.section == Section.stretch);
-        _exercises.insert(stretch < 0 ? _exercises.length : stretch, added);
-        _addSet(added);
+        setState(() => _exercises.insert(stretch < 0 ? _exercises.length : stretch, row));
+        added.add(row);
       }
     } catch (error) {
       if (mounted) showError(context, error);
     }
+    // Its set has no numbers yet, so one alone opens at once.
+    if (added.length == 1 && mounted) await _open(added.single);
   }
 
   /// Asks for a date and a time. Seconds stay as they were.
@@ -201,63 +206,84 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
     final picked = await _pickMoment(_ended);
     if (picked == null) return;
     if (picked < _started) {
-      if (mounted) showError(context, 'A workout cannot end before it starts');
+      if (mounted) showError(context, 'It cannot end before it began.');
     } else {
       setState(() => _ended = picked);
     }
   }
 
+  Future<void> _note() async {
+    final said = await showNoteSheet(context, _notes, clear: _notes.isNotEmpty);
+    if (said != null && mounted) setState(() => _notes = said.text?.trim() ?? '');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final title = Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 22, fontWeight: FontWeight.w700);
+    final dim = context.colors.dim;
     return PopScope(
       canPop: !_changed,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _leave();
       },
       child: SubPage(
-        top: TopBar(
-          left: SlantButton('Cancel', () => Navigator.maybePop(context)),
-          right: SlantButton('Save', _save, chosen: true),
-        ),
-        // Not a lazy list: every field keeps what was typed into it.
+        top: const PageHead(),
+        foot: BigButton('Save', _save),
+        // Not a lazy list: the name keeps what was typed into it.
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _padded(
-                Semantics(
-                  label: 'Workout name',
-                  child: TextFormField(
-                    key: const ValueKey('name'),
-                    initialValue: _name,
-                    style: title,
-                    maxLines: null,
-                    textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(hintText: 'Workout name'),
-                    onChanged: (text) => setState(() => _name = text),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text('Name', style: AppType.small.copyWith(color: dim)),
+                    ),
+                    Semantics(
+                      label: 'Name',
+                      child: TextFormField(
+                        key: const ValueKey('name'),
+                        initialValue: _name,
+                        style: AppType.weight(650, 20),
+                        maxLines: null,
+                        textInputAction: TextInputAction.done,
+                        textCapitalization: TextCapitalization.sentences,
+                        // A line under the name, as the frames have it.
+                        decoration: InputDecoration(
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.colors.ink)),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: context.colors.ink, width: 2),
+                          ),
+                        ),
+                        onChanged: (text) => setState(() => _name = text),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              _moment('Started', _started, _changeStart),
-              _moment('Ended', _ended, _changeEnd),
-              ...inSections(
-                _exercises,
-                (e) => e.section,
-                (e) => KeyedSubtree(key: ObjectKey(e), child: _exercise(context, e)),
-              ),
-              _padded(SlantButton('Add exercises', _addExercises, wide: true)),
-              _padded(
-                Labelled(
-                  'Notes',
-                  child: TextFormField(
-                    key: const ValueKey('notes'),
-                    initialValue: _notes,
-                    maxLines: null,
-                    onChanged: (text) => setState(() => _notes = text),
-                  ),
-                ),
+              FieldRow('Started', momentText(_started), _changeStart),
+              FieldRow('Ended', momentText(_ended), _changeEnd),
+              FieldRow('Note', _notes.isEmpty ? 'None' : _notes, _note),
+              const SectionTitle('What you did'),
+              for (final part in inOrder) ...[
+                if (part != Section.workout && _exercises.any((e) => e.section == part)) SectionHead(sectionName(part)),
+                for (final e in _exercises)
+                  if (e.section == part)
+                    ValueRow(
+                      e.exercise.name,
+                      key: ObjectKey(e),
+                      value: plural(e.sets.length, 'set'),
+                      onTap: () => _open(e),
+                    ),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Align(alignment: Alignment.centerLeft, child: QuietAction('Add an exercise', _addExercises)),
               ),
             ],
           ),
@@ -265,145 +291,38 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
       ),
     );
   }
+}
 
-  static Widget _padded(Widget child) =>
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8), child: child);
+/// When it started or ended, and the note. What it says goes below where it does not fit beside its name.
+class FieldRow extends StatelessWidget {
+  const FieldRow(this.name, this.said, this.onTap, {super.key});
+  final String name, said;
+  final VoidCallback onTap;
 
-  Widget _moment(String label, int ms, VoidCallback onTap) => MergeSemantics(
-    child: Ruled(
-      onTap: onTap,
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 16,
-          children: [
-            Text(label),
-            Text(momentText(ms), style: const TextStyle(fontWeight: FontWeight.w700)),
-          ],
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      onTapHint: 'change',
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60, minWidth: double.infinity),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              runAlignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              children: [
+                Text(name, style: AppType.weight(650, 17)),
+                Text(said, style: AppType.weight(650, 16)),
+              ],
+            ),
+          ),
         ),
       ),
     ),
   );
-
-  Widget _exercise(BuildContext context, _Exercise e) {
-    final at = _exercises.indexOf(e);
-    final name = e.exercise.name;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            spacing: 16,
-            children: [
-              Expanded(child: Text(name, style: Theme.of(context).textTheme.titleSmall)),
-              IconButton(
-                tooltip: 'Remove $name',
-                onPressed: () => setState(() => _exercises.remove(e)),
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
-          ),
-          for (final (i, s) in e.sets.indexed) KeyedSubtree(key: ObjectKey(s), child: _set(context, e, s, at, i)),
-          if (e.notes.isNotEmpty || widget.workout.exercises.any((w) => w.id == e.id && w.notes.isNotEmpty))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextFormField(
-                initialValue: e.notes,
-                maxLines: null,
-                decoration: const InputDecoration(hintText: 'Notes for this exercise'),
-                onChanged: (text) => setState(() => e.notes = text),
-              ),
-            ),
-          Padding(padding: const EdgeInsets.only(top: 8), child: SlantButton('Add set', () => _addSet(e))),
-        ],
-      ),
-    );
-  }
-
-  Widget _set(BuildContext context, _Exercise e, _Set s, int exercise, int i) {
-    final units = settings.value;
-    final unit = weightUnit(pounds: units.pounds);
-    final kind = e.exercise.kind;
-
-    Widget field(
-      String id,
-      String label,
-      int? value,
-      String Function(int) format,
-      int? Function(String) parse,
-      void Function(int?) keep, {
-      TextInputType keyboard = const TextInputType.numberWithOptions(decimal: true),
-    }) {
-      return Expanded(
-        child: NumberField(
-          key: ValueKey('$id $exercise $i'),
-          decoration: InputDecoration(labelText: label),
-          value: value,
-          format: format,
-          parse: parse,
-          keyboard: keyboard,
-          onChanged: (v) => setState(() => keep(v)),
-        ),
-      );
-    }
-
-    Widget weight(String sign) => field(
-      'weight',
-      '$sign$unit',
-      s.weight,
-      (v) => formatWeight(v, pounds: units.pounds),
-      (t) => parseWeight(t, pounds: units.pounds),
-      (v) => s.weight = v,
-    );
-    Widget reps() => field('reps', 'reps', s.reps, (v) => '$v', parseReps, (v) => s.reps = v);
-    final carry = isLoadedCarry(e.exercise);
-    Widget distance() => field(
-      'distance',
-      carry ? 'm' : (units.miles ? 'miles' : 'km'),
-      s.distance,
-      (v) => formatDistance(v, miles: units.miles, short: carry),
-      (t) => parseDistance(t, miles: units.miles, short: carry),
-      (v) => s.distance = v,
-    );
-    Widget time() =>
-        field('time', 'time', s.time, formatSeconds, parseTime, (v) => s.time = v, keyboard: TextInputType.datetime);
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        spacing: 8,
-        children: [
-          SizedBox(
-            width: 24,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${i + 1}',
-                semanticsLabel: 'Set ${i + 1}',
-                style: TextStyle(color: context.colors.dim),
-              ),
-            ),
-          ),
-          for (final of in fieldsFor(e.exercise))
-            switch (of) {
-              Field.weight => weight(switch (kind) {
-                Kind.bodyweightAdded => '+',
-                Kind.bodyweightAssisted => '−',
-                _ => '',
-              }),
-              Field.reps => reps(),
-              Field.duration => time(),
-              Field.distance => distance(),
-            },
-          IconButton(
-            tooltip: 'Remove set ${i + 1} of ${e.exercise.name}',
-            onPressed: () => setState(() => e.sets.remove(s)),
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ),
-    );
-  }
 }

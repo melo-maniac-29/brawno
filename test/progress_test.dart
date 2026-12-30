@@ -1,12 +1,12 @@
+import 'dart:ui' show Tristate;
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,13 +28,14 @@ void main() {
   test('a change is said from the first point to the latest, also when less is better', () {
     String? say(int from, int to, {bool help = false, int month = 10}) =>
         changeText([(ms: at(month, 3), value: from), (ms: at(12, 20), value: to)], kg, now, help: help);
-    expect(say(20000, 25000), 'up 5.0 kg since October');
-    expect(say(25000, 20000), 'down 5.0 kg since October');
+    expect(say(20000, 25000), '5.0 kg more than in October');
+    expect(say(25000, 20000), '5.0 kg less than in October');
     expect(say(20000, 20000), 'the same as in October');
     expect(say(20000, 20000, month: 12), 'the same as on 3 December');
-    expect(say(20000, 25000, month: 12), 'up 5.0 kg since 3 December');
+    expect(say(20000, 25000, month: 12), '5.0 kg more than on 3 December');
     expect(say(25000, 20000, help: true), '5.0 kg less help than in October');
     expect(say(20000, 25000, help: true), '5.0 kg more help than in October');
+    expect(say(20000, 20000, help: true), 'the same help as in October');
     expect(changeText([(ms: at(10, 3), value: 1)], kg, now), isNull);
     expect(changeText([], kg, now), isNull);
   });
@@ -57,20 +58,25 @@ void main() {
     expect(find.byType(LineGraph), findsNothing);
   });
 
-  testWidgets('history says the change, draws it, and shows the best', (tester) async {
+  testWidgets('history says the change, draws it, and shows the best and every time', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() async {
       await lifted(DateTime(2026, 10, 3), grams: 17500);
-      await lifted(DateTime(2026, 12, 20), grams: 22500);
+      await lifted(DateTime(2026, 12, 18), grams: 22500, reps: 8);
     });
     await tester.show(history());
-    expect(find.text('Dumbbell bench press is up 5 kg since October.'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('5 kg more than in October.'), findsOneWidget);
     expect(
       find.bySemanticsLabel(
-        'Heaviest set, 2 entries. First 17.5 kg on 3 October, latest 22.5 kg on 20 December, best 22.5 kg.',
+        'Heaviest set, 2 entries. First 17.5 kg on 3 October, latest 22.5 kg on 18 December, best 22.5 kg.',
       ),
       findsOneWidget,
     );
+    // The first and the latest stand under the line.
+    for (final words in ['3 October', '17.5 kg', '18 December', '22.5 kg']) {
+      expect(find.descendant(of: find.byType(LineGraph), matching: find.text(words)), findsOneWidget);
+    }
     // Tapping shows one point and opens nothing.
     final graph = find.descendant(of: find.byType(LineGraph), matching: find.byType(CustomPaint));
     await tester.tapAt(tester.getTopLeft(graph) + const Offset(10, 20));
@@ -78,11 +84,62 @@ void main() {
     expect(find.text('17.5 kg, 3 October'), findsOneWidget);
     await tester.drag(graph, const Offset(200, 0));
     await tester.pump();
-    expect(find.text('22.5 kg, 20 December'), findsOneWidget);
+    expect(find.text('22.5 kg, 18 December'), findsOneWidget);
     expect(find.byType(ExerciseHistoryPage), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Estimated one rep max'), 100, scrollable: find.byType(Scrollable).first);
-    expect(find.text('22.5 kg × 10'), findsWidgets);
+
+    Future<void> down(String words) =>
+        tester.scrollUntilVisible(find.text(words), 100, scrollable: find.byType(Scrollable).first);
+    await down('Your best');
+    await down('Heaviest set');
+    expect(find.text('22.5 kg, 8 times'), findsWidgets);
+    await down('You could lift once, about');
+    expect(find.text('Worked out from 22.5 kg, 8 times'), findsOneWidget);
+    expect(find.text('28.5 kg'), findsOneWidget);
+    await down('Most in one set');
+    expect(find.text('180 kg'), findsOneWidget);
+    await down('Every time');
+    await down('22.5 kg: 8');
+    await down('17.5 kg: 10');
     handle.dispose();
+  });
+
+  testWidgets('what the line shows is chosen on a sheet, and how long by words', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.core(() async {
+      await lifted(DateTime(2026, 1, 3), grams: 10000);
+      await lifted(DateTime(2026, 10, 3), grams: 17500);
+      await lifted(DateTime(2026, 12, 18), grams: 22500);
+    });
+    await tester.show(history());
+    expect(find.text('5 kg more than in October.'), findsOneWidget);
+    bool chosen(String words) => tester.getSemantics(find.text(words)).flagsCollection.isSelected == Tristate.isTrue;
+    expect(chosen('3 months'), isTrue);
+    // Without scrolling: the sentence above stays in view.
+    await tester.tap(find.text('1 year'));
+    await tester.answer();
+    expect(chosen('1 year'), isTrue);
+    expect(find.text('12.5 kg more than in January.'), findsOneWidget);
+
+    await tester.tap(find.text('Shows: heaviest set'));
+    await tester.answer();
+    expect(find.text('What to show'), findsOneWidget);
+    expect(find.text('Worked out from weight and reps'), findsOneWidget);
+    expect(find.text('Weight times reps of the whole day'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('Everything together'));
+    expect(find.text('Shows: everything together'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Everything together, 3 entries')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('one time only says when, and the same says so', (tester) async {
+    await tester.core(() => lifted(DateTime(2026, 12, 25, 18)));
+    await tester.show(history());
+    expect(find.text('Last time on Friday.'), findsOneWidget);
+    expect(find.text('Shows: heaviest set'), findsOneWidget);
+    await tester.core(() => lifted(DateTime(2026, 12, 29, 7)));
+    dataChanged.value++;
+    await tester.answer();
+    expect(find.text('The same as on 25 December.'), findsOneWidget);
   });
 
   testWidgets('values are in the person\'s units', (tester) async {
@@ -90,6 +147,7 @@ void main() {
     await tester.core(() => lifted(DateTime(2026, 12, 20), grams: 45359));
     await tester.show(history());
     expect(find.text('100 lb'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('100 lb, 10 times'), 100, scrollable: find.byType(Scrollable).first);
   });
 
   testWidgets('a long history comes a page at a time, without gaps or repeats', (tester) async {
@@ -101,109 +159,124 @@ void main() {
     await tester.show(history());
     final seen = <String>{};
     for (var i = 0; i < 40; i++) {
-      for (final text in tester.widgetList<Text>(find.textContaining(RegExp(r'^20 kg × \d+$')))) {
+      for (final text in tester.widgetList<Text>(find.textContaining(RegExp(r'^20 kg: \d+$')))) {
         seen.add(text.data!);
       }
       await tester.drag(find.byType(ListView), const Offset(0, -400));
       await tester.answer();
     }
-    expect([for (var i = 1; i <= 45; i++) seen.contains('20 kg × $i')], everyElement(isTrue));
+    expect([for (var i = 1; i <= 45; i++) seen.contains('20 kg: $i')], everyElement(isTrue));
   });
 
-  Widget you() => Scaffold(
-    body: SafeArea(child: YouTab(now: () => now)),
-  );
-  Future<void> down(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
-    await tester.answer();
-  }
-
-  testWidgets('You shows the main lifts and this week by muscle', (tester) async {
+  testWidgets('the line draws once, and with less motion it is there at once', (tester) async {
     await tester.core(() async {
       await lifted(DateTime(2026, 10, 3), grams: 17500);
-      // Sunday belongs to the week before.
-      await lifted(DateTime(2026, 12, 27, 23), grams: 20000);
-      await lifted(DateTime(2026, 12, 28), grams: 22500);
+      await lifted(DateTime(2026, 12, 18), grams: 22500);
     });
-    await tester.show(you());
-    await down(tester, find.bySemanticsLabel('Chest, 1 set'));
-    await down(tester, find.text('Since Monday, counted for the main muscle of each exercise.'));
-    await down(tester, find.text('+5 kg'));
-    expect(find.text('22.5 kg, since October'), findsOneWidget);
+    await tester.show(history());
+    expect(tester.hasRunningAnimations, isFalse);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.show(const SizedBox());
+    await tester.show(history());
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('You says so when nothing is recent, and hides what a new person has none of', (tester) async {
-    await tester.show(you());
-    await down(tester, find.text('Not logged yet'));
-    expect(find.text('Sets for each muscle this week'), findsNothing);
-    await tester.core(() => lifted(DateTime(2026, 1, 5)));
-    dataChanged.value++;
-    await tester.answer();
-    await tester.scrollUntilVisible(
-      find.text('Nothing done in the last 3 months.'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await down(tester, find.text('Nothing yet since Monday.'));
-  });
+  Future<List<int>> saved(WidgetTester tester) async => [
+    for (final w in await tester.core(() => store.bodyWeights(fromMs: 0, toMs: 8640000000000001))) w.grams,
+  ];
 
-  testWidgets('body weight is added with a comma, changed and deleted', (tester) async {
-    await tester.show(BodyWeightPage(now: () => now));
-    expect(find.textContaining('Write it down now and then'), findsOneWidget);
-
-    Future<void> save(String typed) async {
-      await tester.enterText(find.byType(TextField), typed);
-      await tester.pump();
-      await tester.tapAndAnswer(find.widgetWithText(MainButton, 'Save'));
+  Future<void> type(WidgetTester tester, String keys) async {
+    for (final key in keys.split('')) {
+      await tester.tap(find.widgetWithText(FilledButton, key));
     }
+    await tester.pump();
+  }
 
-    await tester.tapAndAnswer(find.text('Add weight'));
-    expect(tester.widget<MainButton>(find.widgetWithText(MainButton, 'Save')).onPressed, isNull);
-    await save('81,5');
-    Future<List<int>> saved() async => [
-      for (final w in await tester.core(() => store.bodyWeights(fromMs: 0, toMs: 8640000000000001))) w.grams,
-    ];
-    expect(await saved(), [81500]);
-    expect(find.text('81.5 kg, today.'), findsOneWidget);
+  Finder ok() => find.widgetWithText(FilledButton, 'OK');
 
-    await tester.tapAndAnswer(find.widgetWithText(Ruled, '81.5 kg'));
-    await save('80.2');
-    expect(await saved(), [80200]);
+  testWidgets('body weight is written on the pad, changed and deleted', (tester) async {
+    await tester.show(BodyWeightPage(now: () => now));
+    expect(find.text('Write it down now and then. You see how it changes.'), findsOneWidget);
 
-    await tester.tapAndAnswer(find.widgetWithText(Ruled, '80.2 kg'));
+    await tester.tapAndAnswer(find.text('Add today\u2019s weight'));
+    expect(tester.widget<FilledButton>(ok()).onPressed, isNull, reason: 'nothing to save yet');
+    await type(tester, '81.5');
+    await tester.tapAndAnswer(ok());
+    expect(await saved(tester), [81500]);
+    expect(find.text('81.5'), findsOneWidget);
+    expect(find.text('Today.'), findsOneWidget);
+
+    // The last one stands in the pad, and OK takes it as it is.
+    await tester.tapAndAnswer(find.text('Add today\u2019s weight'));
+    await tester.tapAndAnswer(ok());
+    expect(await saved(tester), [81500, 81500]);
+
+    await tester.tapAndAnswer(find.widgetWithText(ValueRow, '81.5 kg').first);
+    await type(tester, '80.2');
+    await tester.tapAndAnswer(ok());
+    expect((await saved(tester)).toSet(), {80200, 81500});
+
+    await tester.tapAndAnswer(find.widgetWithText(ValueRow, '80.2 kg'));
     await tester.tapAndAnswer(find.text('Delete'));
     await tester.tapAndAnswer(find.text('Keep it'));
-    expect(await saved(), [80200]);
+    expect(await saved(tester), hasLength(2));
     await tester.tapAndAnswer(find.text('Delete'));
-    await tester.tapAndAnswer(find.text('Delete').last);
-    expect(await saved(), isEmpty);
+    await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Delete'));
+    expect(await saved(tester), [81500]);
   });
 
-  testWidgets('no overflow at 200% on a narrow phone, and targets are big enough', (tester) async {
+  testWidgets('body weight says the change without a colour or a word of praise', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.core(() async {
+      await store.addBodyWeight(grams: 78300, atMs: at(10, 3));
+      await store.addBodyWeight(grams: 76500, atMs: at(12, 14));
+    });
+    await tester.show(BodyWeightPage(now: () => now));
+    expect(find.text('14 December. 1.8 kg less than in October.'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Body weight, 2 entries. First 78.3 kg on 3 October, latest 76.5 kg on 14 December.'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('ten years of weights load and scroll', (tester) async {
+    await tester.core(() async {
+      for (var i = 0; i < 520; i++) {
+        await store.addBodyWeight(grams: 80000 + i, atMs: DateTime(2026, 12, 28 - 7 * i).millisecondsSinceEpoch);
+      }
+    });
+    await tester.show(BodyWeightPage(now: () => now));
+    await tester.tapAndAnswer(find.text('All'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no overflow at 320 x 568 and 200%, and targets are big enough', (tester) async {
     await tester.core(() async {
       await lifted(DateTime(2026, 10, 3), grams: 17500);
       await lifted(DateTime(2026, 12, 28), grams: 22500);
       await store.addBodyWeight(grams: 81500, atMs: at(12, 1));
       await store.addBodyWeight(grams: 80500, atMs: at(12, 20));
     });
+    final handle = tester.ensureSemantics();
     for (final dark in [true, false]) {
-      for (final page in [history(), BodyWeightPage(now: () => now), you()]) {
+      for (final page in [history(), BodyWeightPage(now: () => now)]) {
         await tester.show(page, textScale: 2, dark: dark);
-        tester.view.physicalSize = const Size(320, 700);
+        tester.view.physicalSize = const Size(320, 568);
         await tester.answer();
         for (var i = 0; i < 6; i++) {
-          await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
-          await tester.pump();
+          expect(tester.takeException(), isNull);
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+          await tester.pumpAndSettle();
         }
-        expect(tester.takeException(), isNull);
       }
     }
-    final handle = tester.ensureSemantics();
-    for (final page in [history(), BodyWeightPage(now: () => now)]) {
-      await tester.show(page);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    }
+    // The pad fits too.
+    await tester.tapAndAnswer(find.text('Add today\u2019s weight'));
+    expect(tester.takeException(), isNull);
     handle.dispose();
   });
 }

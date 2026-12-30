@@ -311,6 +311,9 @@ pub struct WorkoutSummary {
     pub ended_ms: i64,
     pub sets: i64,
     pub exercise_ids: Vec<String>,
+    /// Whether it counts for weeks in a row: not where only the warm-up or a stretch of a workout
+    /// that had more was done.
+    pub counts: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -318,6 +321,8 @@ pub struct ExerciseSession {
     pub workout_id: i64,
     pub started_ms: i64,
     pub sets: Vec<Values>,
+    /// The kind of each of [`sets`](Self::sets), in the same order.
+    pub set_types: Vec<SetType>,
 }
 
 /// Something a set can be the best at. Which ones an exercise has depends on its kind.

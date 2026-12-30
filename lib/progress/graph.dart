@@ -5,10 +5,12 @@ import 'dart:math';
 
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Room for the dot of a point at an edge.
+/// Room for the mark at an end.
 const _edge = 8.0;
 
 /// What a screen reader says of a graph: the first, the latest and the best.
@@ -20,8 +22,8 @@ String graphSays(String name, List<Point> points, String Function(int) format, D
       'best ${format(best)}.';
 }
 
-/// A line through [points], oldest first, with its highest and lowest value and its days.
-/// Tapping or sliding along it shows one point. [points] must not be empty.
+/// A line through [points], oldest first, with the first and the latest under it. Tapping or sliding
+/// along it shows one point. [points] must not be empty. It draws itself from the left once.
 class LineGraph extends StatefulWidget {
   const LineGraph(
     this.points, {
@@ -31,8 +33,6 @@ class LineGraph extends StatefulWidget {
     required this.now,
     this.lowerIsBetter = false,
     this.weight = false,
-    this.height = 144,
-    this.bare = false,
   });
   final List<Point> points;
 
@@ -46,10 +46,6 @@ class LineGraph extends StatefulWidget {
 
   /// A body weight, where neither end is the best.
   final bool weight;
-  final double height;
-
-  /// The line alone, for a glance: no values, days or picking. A screen reader still hears them.
-  final bool bare;
 
   @override
   State<LineGraph> createState() => _LineGraphState();
@@ -65,7 +61,7 @@ class _LineGraphState extends State<LineGraph> {
   }
 
   void _pick(double x, double width) {
-    final at = _xs(widget.points, widget.now, width);
+    final at = _xs(widget.points, width);
     var nearest = 0;
     for (var i = 1; i < at.length; i++) {
       if ((at[i] - x).abs() < (at[nearest] - x).abs()) nearest = i;
@@ -85,30 +81,17 @@ class _LineGraphState extends State<LineGraph> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final small = text.labelMedium!.copyWith(color: c.dim);
+    final small = AppType.small.copyWith(color: c.dim);
     final points = widget.points;
-    final values = [for (final p in points) p.value];
-    final low = values.reduce(min), high = values.reduce(max);
-    final top = widget.lowerIsBetter ? low : high, bottom = widget.lowerIsBetter ? high : low;
     final picked = _picked == null || _picked! >= points.length ? null : points[_picked!];
     final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
-    String day(int ms) => dayOf(ms) == today ? 'Today' : shortDay(ms, widget.now);
-
-    if (widget.bare) {
-      return Semantics(
-        container: true,
-        excludeSemantics: true,
-        label: _says(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: CustomPaint(
-            size: Size(double.infinity, widget.height),
-            painter: _Line(points, widget.now, c, lowerIsBetter: widget.lowerIsBetter, bare: true),
-          ),
-        ),
-      );
-    }
+    Widget end(Point p, CrossAxisAlignment side) => Column(
+      crossAxisAlignment: side,
+      children: [
+        Text(dayOf(p.ms) == today ? 'Today' : shortDay(p.ms, widget.now), style: small),
+        Text(widget.format(p.value), style: small),
+      ],
+    );
 
     return Semantics(
       container: true,
@@ -123,9 +106,8 @@ class _LineGraphState extends State<LineGraph> {
             Text(
               picked == null ? ' ' : '${widget.format(picked.value)}, ${shortDay(picked.ms, widget.now)}',
               textAlign: TextAlign.end,
-              style: text.titleSmall,
+              style: AppType.weight(700, 16),
             ),
-            Text(widget.format(top), style: small),
             LayoutBuilder(
               builder: (context, size) => GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -133,33 +115,25 @@ class _LineGraphState extends State<LineGraph> {
                 // Sideways only, so the page still scrolls under the finger.
                 onHorizontalDragStart: (d) => _pick(d.localPosition.dx, size.maxWidth),
                 onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, size.maxWidth),
-                child: CustomPaint(
-                  size: Size(size.maxWidth, widget.height),
-                  painter: _Line(
-                    points,
-                    widget.now,
-                    c,
-                    lowerIsBetter: widget.lowerIsBetter,
-                    picked: _picked,
-                    full: true,
-                    weight: widget.weight,
+                child: TweenAnimationBuilder(
+                  tween: Tween(begin: motion(context, 400) == Duration.zero ? 1.0 : 0.0, end: 1.0),
+                  duration: motion(context, 400),
+                  curve: Curves.easeOut,
+                  builder: (context, part, _) => CustomPaint(
+                    size: Size(size.maxWidth, 170),
+                    painter: _Line(points, c, part: part, lowerIsBetter: widget.lowerIsBetter, picked: _picked),
                   ),
                 ),
               ),
             ),
-            // One value needs saying once.
-            if (top != bottom) Text(widget.format(bottom), style: small),
             const SizedBox(height: 8),
             if (points.length == 1)
-              Text(day(points.single.ms), textAlign: TextAlign.center, style: small)
+              end(points.single, CrossAxisAlignment.center)
             else
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 spacing: 16,
-                children: [
-                  Text(day(points.first.ms), style: small),
-                  Text('Today', style: small),
-                ],
+                children: [end(points.first, CrossAxisAlignment.start), end(points.last, CrossAxisAlignment.end)],
               ),
             if (widget.lowerIsBetter) Text('Higher is less help.', style: small),
           ],
@@ -169,25 +143,55 @@ class _LineGraphState extends State<LineGraph> {
   }
 }
 
-/// The shape of the last months in a few pixels, beside words that say it.
-class SparkLine extends StatelessWidget {
-  const SparkLine(this.points, {super.key, required this.now});
-  final List<Point> points;
-  final DateTime now;
+/// How long a graph goes back, as words. The one chosen has a line under it.
+class RangeWords extends StatelessWidget {
+  const RangeWords(this.chosen, this.onChoose, {super.key});
+  final int chosen;
+  final ValueChanged<int> onChoose;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: const Size(64, 32),
-      painter: _Line(points, now, context.colors, lowerIsBetter: false, bare: false),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget word(int months, String label) {
+      final on = months == chosen;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: () => onChoose(months),
+        child: InkWell(
+          onTap: () => onChoose(months),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                padding: const EdgeInsets.only(bottom: 2),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: on ? c.ink : Colors.transparent, width: 3)),
+                ),
+                child: Text(label, style: AppType.weight(on ? 700 : 500, 16).copyWith(color: on ? c.ink : c.dim)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Wrap(spacing: 24, children: [for (final MapEntry(:key, :value) in ranges.entries) word(key, value)]),
+    );
+  }
 }
 
-/// Where each point is from left to right: by its date, from the first one to today.
-List<double> _xs(List<Point> points, DateTime now, double width) {
+/// Where each point is from left to right: by its date, from the first one to the latest.
+List<double> _xs(List<Point> points, double width) {
   final from = points.first.ms;
-  final to = max(points.last.ms, now.millisecondsSinceEpoch);
+  final to = points.last.ms;
   return [
     for (final p in points)
       points.length == 1 || to == from ? width / 2 : _edge + (width - 2 * _edge) * (p.ms - from) / (to - from),
@@ -195,29 +199,13 @@ List<double> _xs(List<Point> points, DateTime now, double width) {
 }
 
 class _Line extends CustomPainter {
-  _Line(
-    this.points,
-    this.now,
-    this.colors, {
-    required this.lowerIsBetter,
-    this.picked,
-    this.full = false,
-    this.bare = false,
-    this.weight = false,
-  });
+  _Line(this.points, this.colors, {required this.part, required this.lowerIsBetter, this.picked});
   final List<Point> points;
-  final DateTime now;
   final AppColors colors;
+
+  /// How much of it is drawn, from the left.
+  final double part;
   final bool lowerIsBetter;
-
-  /// The large graph: grid, a dot for each point and a thick line.
-  final bool full;
-
-  /// The thick line without grid or dots.
-  final bool bare;
-
-  /// A body weight, which is not work done.
-  final bool weight;
   final int? picked;
 
   @override
@@ -233,36 +221,37 @@ class _Line extends CustomPainter {
       return _edge + (size.height - 2 * _edge) * (lowerIsBetter ? up : 1 - up);
     }
 
-    if (full) {
-      final grid = Paint()..color = colors.line;
-      for (final at in high == low ? [size.height / 2] : [_edge, size.height / 2, size.height - _edge]) {
-        canvas.drawLine(Offset(0, at), Offset(size.width, at), grid);
-      }
-    }
-
-    final x = _xs(points, now, size.width);
+    final x = _xs(points, size.width);
     final spots = [for (final (i, p) in points.indexed) Offset(x[i], y(p.value))];
     final path = Path()..moveTo(spots.first.dx, spots.first.dy);
     for (final spot in spots.skip(1)) {
       path.lineTo(spot.dx, spot.dy);
     }
+    canvas.save();
+    if (part < 1) canvas.clipRect(Rect.fromLTWH(0, 0, size.width * part, size.height));
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = full || bare ? 3 : 1.5
+        ..strokeWidth = 3
         ..strokeJoin = StrokeJoin.round
-        ..color = full || bare ? colors.ink : colors.dim,
+        ..strokeCap = StrokeCap.round
+        ..color = colors.ink,
     );
-    // Each point shows while there is room to tell them apart.
-    if (full && points.length <= 40) {
-      final dot = Paint()..color = colors.ink;
-      for (final spot in spots) {
-        canvas.drawCircle(spot, 3, dot);
-      }
+    canvas.restore();
+    // The red slant says where the latest is, and nothing about whether that is good.
+    if (part == 1) {
+      final end = spots.last;
+      canvas.drawPath(
+        Path()..addPolygon([
+          end + const Offset(-4, -5),
+          end + const Offset(8, -5),
+          end + const Offset(4, 5),
+          end + const Offset(-8, 5),
+        ], true),
+        Paint()..color = colors.hot,
+      );
     }
-    // Red is for work done, which a bare line says by itself.
-    if (!bare) canvas.drawCircle(spots.last, full ? 7 : 3, Paint()..color = full && !weight ? colors.hot : colors.ink);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);
@@ -279,5 +268,5 @@ class _Line extends CustomPainter {
 
   @override
   bool shouldRepaint(_Line old) =>
-      old.points != points || old.picked != picked || old.colors != colors || old.now != now;
+      old.points != points || old.picked != picked || old.colors != colors || old.part != part;
 }

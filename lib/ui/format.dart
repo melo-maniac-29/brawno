@@ -156,12 +156,58 @@ String setText(
   return [?weight, if (logged.isNotEmpty) logged].join(', ');
 }
 
-/// One past session on a line. The same weight is written once: "22.5 kg × 10, 10, 8".
-String sessionText(List<Values> sets, Kind kind, {required bool pounds, required bool miles, bool carry = false}) {
-  String one(Values v) => setText(kind, v, pounds: pounds, miles: miles, carry: carry);
-  final weight = sets.firstOrNull?.weightGrams;
-  if (weight != null && sets.every((v) => v.weightGrams == weight && v.reps != null)) {
-    return '${one(sets.first)}${sets.skip(1).map((v) => ', ${v.reps}').join()}';
+/// Past sets as everywhere: the weight once, then the reps, "47.5 kg: 10, 10, 9", and a new weight on a
+/// new line. Warm-up sets come apart, to be written last and paler. "drop set" and "to the limit"
+/// stand after their number.
+({String work, String warmUp}) setsText(
+  List<(Values, SetType)> sets,
+  Kind kind, {
+  required bool pounds,
+  required bool miles,
+  bool carry = false,
+}) {
+  final timed = kind == Kind.duration || kind == Kind.distanceDuration;
+  String? weight(Values v) {
+    final grams = v.weightGrams;
+    if (grams == null || kind == Kind.bodyweightReps) return null;
+    final sign = kind == Kind.bodyweightAdded ? '+' : '';
+    final help = kind == Kind.bodyweightAssisted ? ' help' : '';
+    return '$sign${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}$help';
   }
-  return sets.map(one).join(', ');
+
+  List<String> lines(Iterable<(Values, SetType)> of) {
+    // Sets that follow one another at one weight share a line.
+    final groups = <(String?, List<(Values, SetType)>)>[];
+    final apart = <String>[];
+    String marked(String text, SetType type) => switch (type) {
+      SetType.drop => '$text, drop set',
+      SetType.failure => '$text, to the limit',
+      SetType.normal || SetType.warmUp => text,
+    };
+    for (final (v, type) in of) {
+      if (timed || v.reps == null) {
+        final text = setText(kind, v, pounds: pounds, miles: miles, carry: carry);
+        if (text.isNotEmpty) apart.add(marked(text, type));
+        continue;
+      }
+      final at = weight(v);
+      if (groups.isEmpty || groups.last.$1 != at) groups.add((at, []));
+      groups.last.$2.add((v, type));
+    }
+    return [
+      for (final (at, sets) in groups)
+        () {
+          final reps = [for (final (v, type) in sets) marked('${v.reps}', type)].join(', ');
+          if (at != null) return '$at: $reps';
+          if (sets.any((s) => s.$2 == SetType.drop || s.$2 == SetType.failure)) return 'Reps: $reps';
+          return sets.length == 1 ? plural(sets.single.$1.reps!, 'rep') : '$reps reps';
+        }(),
+      if (apart.isNotEmpty) apart.join(', '),
+    ];
+  }
+
+  return (
+    work: lines(sets.where((s) => s.$2 != SetType.warmUp)).join('\n'),
+    warmUp: lines(sets.where((s) => s.$2 == SetType.warmUp)).map((line) => 'Warm-up $line').join('\n'),
+  );
 }

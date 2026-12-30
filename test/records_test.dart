@@ -83,7 +83,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id!), textScale: 2);
     expect(find.byType(NewRecords), findsOneWidget);
-    expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
+    expect(find.text('Your best on that day'), findsOneWidget);
+    expect(find.text('Dumbbell bench press, 25 kg'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

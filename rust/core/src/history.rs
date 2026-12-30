@@ -8,13 +8,11 @@ use crate::db::from_json;
 use crate::offer::{self, LastTime};
 use crate::settings;
 use crate::state::{ExerciseRow, SetRow, State};
+use crate::weeks::TRAINED;
 use crate::{
     catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
-    RoutineExercise, Section, SetType, Store, Values, Workout, WorkoutSummary,
+    RoutineExercise, Section, Store, Values, Workout, WorkoutSummary,
 };
-
-/// A session and what kind each of its sets was.
-type Session = (ExerciseSession, Vec<SetType>);
 
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
 /// Only those before `before` in the order of `(started_ms, id)`. With `work`, only what was done
@@ -25,7 +23,7 @@ fn sessions(
     before: (i64, i64),
     limit: i64,
     work: Option<bool>,
-) -> Result<Vec<Session>> {
+) -> Result<Vec<ExerciseSession>> {
     let mut workouts = db.prepare_cached(
         // Walks back from the newest and stops at the limit, so years of history cost nothing.
         "SELECT w.id, w.started_ms FROM workouts w
@@ -62,14 +60,14 @@ fn sessions(
                 workout_id,
                 started_ms,
                 sets: Vec::new(),
+                set_types: Vec::new(),
             };
-            let mut types = Vec::new();
             for set in found {
                 let (values, set_type) = set?;
                 session.sets.push(values);
-                types.push(from_json(&set_type)?);
+                session.set_types.push(from_json(&set_type)?);
             }
-            Ok((session, types))
+            Ok(session)
         })
         .collect()
 }
@@ -79,7 +77,7 @@ fn sessions(
 pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Result<LastTime> {
     let work = Some(part == Section::Workout);
     let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1, work)?.pop();
-    let Some((session, types)) = latest else {
+    let Some(session) = latest else {
         return Ok(LastTime::default());
     };
     let plan: Option<String> = db.query_row(
@@ -96,7 +94,7 @@ pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Re
         .filter(|s| offer::is_working(s.set_type))
         .count();
     Ok(LastTime {
-        sets: types.into_iter().zip(session.sets).collect(),
+        sets: session.set_types.into_iter().zip(session.sets).collect(),
         planned,
     })
 }
@@ -230,11 +228,11 @@ fn summaries(
     to: (i64, i64),
     limit: i64,
 ) -> Result<Vec<WorkoutSummary>> {
-    let mut statement = db.prepare(
-        "SELECT id, name, started_ms, ended_ms FROM workouts
+    let mut statement = db.prepare(&format!(
+        "SELECT id, name, started_ms, ended_ms, {TRAINED} FROM workouts
          WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND (started_ms, id) < (?2, ?3)
          ORDER BY started_ms DESC, id DESC LIMIT ?4",
-    )?;
+    ))?;
     let found = statement.query_map(params![from, to.0, to.1, limit], |r| {
         Ok(WorkoutSummary {
             id: r.get(0)?,
@@ -243,6 +241,7 @@ fn summaries(
             ended_ms: r.get(3)?,
             sets: 0,
             exercise_ids: Vec::new(),
+            counts: r.get(4)?,
         })
     })?;
     let mut list = found.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -481,8 +480,7 @@ impl Store {
         limit: i64,
     ) -> Result<Vec<ExerciseSession>> {
         let before = after.unwrap_or((i64::MAX, i64::MAX));
-        let found = sessions(&self.db, exercise_id, before, limit, None)?;
-        Ok(found.into_iter().map(|(session, _)| session).collect())
+        sessions(&self.db, exercise_id, before, limit, None)
     }
 
     /// The same, of the workout part alone: nothing that was done to warm up or to stretch.
@@ -493,8 +491,7 @@ impl Store {
         limit: i64,
     ) -> Result<Vec<ExerciseSession>> {
         let before = after.unwrap_or((i64::MAX, i64::MAX));
-        let found = sessions(&self.db, exercise_id, before, limit, Some(true))?;
-        Ok(found.into_iter().map(|(session, _)| session).collect())
+        sessions(&self.db, exercise_id, before, limit, Some(true))
     }
 
     /// The first working set of the latest workout that had one: what "last time" means where
@@ -502,10 +499,8 @@ impl Store {
     /// do not count.
     pub fn last_working_set(&self, exercise_id: &str) -> Result<Option<Values>> {
         let mut before = (i64::MAX, i64::MAX);
-        while let Some((session, types)) =
-            sessions(&self.db, exercise_id, before, 1, Some(true))?.pop()
-        {
-            if let Some(i) = types.iter().position(|&t| offer::is_working(t)) {
+        while let Some(session) = sessions(&self.db, exercise_id, before, 1, Some(true))?.pop() {
+            if let Some(i) = session.set_types.iter().position(|&t| offer::is_working(t)) {
                 return Ok(session.sets.into_iter().nth(i));
             }
             before = (session.started_ms, session.workout_id);

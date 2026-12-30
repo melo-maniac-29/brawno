@@ -5185,6 +5185,7 @@ const _: fn() = || {
         let _: i64 = ExerciseSession.workout_id;
         let _: i64 = ExerciseSession.started_ms;
         let _: Vec<fit_core::model::Values> = ExerciseSession.sets;
+        let _: Vec<fit_core::model::SetType> = ExerciseSession.set_types;
     }
     {
         let FinishCheck = None::<fit_core::model::FinishCheck>.unwrap();
@@ -5385,6 +5386,7 @@ const _: fn() = || {
         let _: i64 = WorkoutSummary.ended_ms;
         let _: i64 = WorkoutSummary.sets;
         let _: Vec<String> = WorkoutSummary.exercise_ids;
+        let _: bool = WorkoutSummary.counts;
     }
 };
 
@@ -5679,10 +5681,12 @@ impl SseDecode for fit_core::model::ExerciseSession {
         let mut var_workoutId = <i64>::sse_decode(deserializer);
         let mut var_startedMs = <i64>::sse_decode(deserializer);
         let mut var_sets = <Vec<fit_core::model::Values>>::sse_decode(deserializer);
+        let mut var_setTypes = <Vec<fit_core::model::SetType>>::sse_decode(deserializer);
         return fit_core::model::ExerciseSession {
             workout_id: var_workoutId,
             started_ms: var_startedMs,
             sets: var_sets,
+            set_types: var_setTypes,
         };
     }
 }
@@ -6099,6 +6103,18 @@ impl SseDecode for Vec<fit_core::model::RunningRow> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<fit_core::model::RunningRow>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<fit_core::model::SetType> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::SetType>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -6857,6 +6873,7 @@ impl SseDecode for fit_core::model::WorkoutSummary {
         let mut var_endedMs = <i64>::sse_decode(deserializer);
         let mut var_sets = <i64>::sse_decode(deserializer);
         let mut var_exerciseIds = <Vec<String>>::sse_decode(deserializer);
+        let mut var_counts = <bool>::sse_decode(deserializer);
         return fit_core::model::WorkoutSummary {
             id: var_id,
             name: var_name,
@@ -6864,6 +6881,7 @@ impl SseDecode for fit_core::model::WorkoutSummary {
             ended_ms: var_endedMs,
             sets: var_sets,
             exercise_ids: var_exerciseIds,
+            counts: var_counts,
         };
     }
 }
@@ -7366,6 +7384,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::ExerciseSessi
             self.0.workout_id.into_into_dart().into_dart(),
             self.0.started_ms.into_into_dart().into_dart(),
             self.0.sets.into_into_dart().into_dart(),
+            self.0.set_types.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8106,6 +8125,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::WorkoutSummar
             self.0.ended_ms.into_into_dart().into_dart(),
             self.0.sets.into_into_dart().into_dart(),
             self.0.exercise_ids.into_into_dart().into_dart(),
+            self.0.counts.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8308,6 +8328,7 @@ impl SseEncode for fit_core::model::ExerciseSession {
         <i64>::sse_encode(self.workout_id, serializer);
         <i64>::sse_encode(self.started_ms, serializer);
         <Vec<fit_core::model::Values>>::sse_encode(self.sets, serializer);
+        <Vec<fit_core::model::SetType>>::sse_encode(self.set_types, serializer);
     }
 }
 
@@ -8657,6 +8678,16 @@ impl SseEncode for Vec<fit_core::model::RunningRow> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <fit_core::model::RunningRow>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<fit_core::model::SetType> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::SetType>::sse_encode(item, serializer);
         }
     }
 }
@@ -9249,6 +9280,7 @@ impl SseEncode for fit_core::model::WorkoutSummary {
         <i64>::sse_encode(self.ended_ms, serializer);
         <i64>::sse_encode(self.sets, serializer);
         <Vec<String>>::sse_encode(self.exercise_ids, serializer);
+        <bool>::sse_encode(self.counts, serializer);
     }
 }
 

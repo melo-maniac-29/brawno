@@ -1,6 +1,6 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:fit_app/you/you_tab.dart';
@@ -26,22 +26,13 @@ void main() {
     await tester.answer();
   }
 
-  testWidgets('with no workouts it says where they will show up', (tester) async {
-    await tall(tester);
-    expect(find.text('December'), findsOneWidget);
-    expect(find.text('No workouts yet this month.'), findsOneWidget);
-    expect(find.text('Finish a workout and it shows up here.'), findsOneWidget);
-    expect(find.text('All workouts'), findsNothing);
-    expect(find.text('Settings'), findsOneWidget);
-  });
-
   testWidgets('a workout started at 23:50 belongs to the day it started', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() => finished('Pull', DateTime(2026, 12, 28, 23, 50)));
     await tall(tester);
-    expect(day('Monday 28 December, trained: Pull'), findsOneWidget);
+    expect(day('Monday 28 December, Pull'), findsOneWidget);
     expect(day('Tuesday 29 December, today, no workout'), findsOneWidget);
-    expect(find.text('Yesterday, 48 min'), findsOneWidget);
+    expect(find.text('The last one: Pull, yesterday'), findsOneWidget);
     handle.dispose();
   });
 
@@ -52,25 +43,30 @@ void main() {
       await finished('Upper', DateTime(2026, 12, 1));
     });
     await tall(tester);
-    expect(day('Tuesday 1 December, trained: Upper'), findsOneWidget);
-    expect(find.bySemanticsLabel('1 workout so far.'), findsOneWidget);
+    expect(day('Tuesday 1 December, Upper'), findsOneWidget);
     await tester.tapAndAnswer(find.byTooltip('Previous month'));
     expect(find.text('November'), findsOneWidget);
-    expect(day('Monday 30 November, trained: Legs'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'1 workout in November\.')), findsOneWidget);
+    expect(day('Monday 30 November, Legs'), findsOneWidget);
     await tester.tapAndAnswer(find.byTooltip('Next month'));
-    expect(day('Tuesday 1 December, trained: Upper'), findsOneWidget);
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right)).onPressed, isNull);
+    expect(day('Tuesday 1 December, Upper'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(find.ancestor(of: find.byTooltip('Next month'), matching: find.byType(IconButton)))
+          .onPressed,
+      isNull,
+    );
     handle.dispose();
   });
 
   testWidgets('another year is named', (tester) async {
+    await tester.core(() => finished('Legs', DateTime(2026, 12, 26, 10)));
     await tall(tester, Scaffold(body: YouTab(now: () => DateTime(2027, 1, 3))));
     await tester.tapAndAnswer(find.byTooltip('Previous month'));
     expect(find.text('December 2026'), findsOneWidget);
   });
 
   testWidgets('the week starts on Monday', (tester) async {
+    await tester.core(() => finished('Legs', DateTime(2026, 10, 3, 10)));
     await tall(tester);
     // 1 December 2026 is a Tuesday, so it sits in the second column; the 7th starts a row.
     final first = tester.getCenter(find.text('1'));
@@ -81,21 +77,34 @@ void main() {
   });
 
   testWidgets('loads again when data changed', (tester) async {
+    await tester.core(() => finished('Older', DateTime(2026, 12, 1, 10)));
     await tall(tester);
     await tester.core(() => finished('Legs', DateTime(2026, 12, 26, 10)));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('Saturday, 48 min'), findsOneWidget);
+    expect(find.text('The last one: Legs, Saturday'), findsOneWidget);
   });
 
-  testWidgets('a recent workout opens, and so does the whole list', (tester) async {
-    await tester.core(() => finished('Legs', DateTime(2026, 12, 26, 10)));
+  testWidgets('a tap on a trained day opens the workout, and two on one day show both', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.core(() async {
+      await finished('Legs', DateTime(2026, 12, 26, 10));
+      await finished('Push', DateTime(2026, 12, 22, 8));
+      await finished('Pull', DateTime(2026, 12, 22, 18));
+    });
     await tall(tester);
-    await tester.tapAndAnswer(find.text('Saturday, 48 min'));
+    await tester.tapAndAnswer(day('Saturday 26 December, Legs'));
+    expect(find.byType(PastWorkoutPage), findsOneWidget);
+    await tester.tapAndAnswer(find.byTooltip('Back'));
+    await tester.tapAndAnswer(day('Tuesday 22 December, Push, Pull'));
+    expect(find.byType(PastWorkoutPage), findsNothing);
+    expect(find.text('Push'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('Pull'));
     expect(find.byType(PastWorkoutPage), findsOneWidget);
     await tester.tapAndAnswer(find.byTooltip('Back'));
     await tester.tapAndAnswer(find.text('All workouts'));
     expect(find.byType(WorkoutsPage), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('all workouts loads page by page with no repeats or gaps', (tester) async {
@@ -146,9 +155,9 @@ void main() {
     await tester.show(tab(), textScale: 2);
     tester.view.physicalSize = const Size(360, 4800);
     await tester.answer();
-    final settings = find.widgetWithText(SlantButton, 'Settings');
-    final previous = find.ancestor(of: find.byTooltip('Previous month'), matching: find.bySubtype<ButtonStyleButton>());
-    for (final target in [settings, previous.first]) {
+    final settings = find.widgetWithText(QuietAction, 'Settings');
+    Finder arrow(String says) => find.ancestor(of: find.byTooltip(says), matching: find.byType(IconButton));
+    for (final target in [settings, arrow('Previous month'), arrow('Next month')]) {
       final size = tester.getSize(target);
       expect(size.height, greaterThanOrEqualTo(48));
       expect(size.width, greaterThanOrEqualTo(48));

@@ -42,11 +42,18 @@ String measureName(Measure measure, Kind kind) => switch (measure) {
   Measure.weight when kind == Kind.bodyweightAssisted => 'Least help',
   Measure.weight when kind == Kind.bodyweightAdded => 'Added weight',
   Measure.weight => 'Heaviest set',
-  Measure.oneRepMax => 'One rep max',
-  Measure.volume => 'Total lifted',
+  Measure.oneRepMax => 'What you could lift once',
+  Measure.volume => 'Everything together',
   Measure.reps => 'Most reps',
   Measure.time => 'Longest',
   Measure.distance => 'Furthest',
+};
+
+/// What a measure is, where its name does not say it.
+String? measureAbout(Measure measure) => switch (measure) {
+  Measure.oneRepMax => 'Worked out from weight and reps',
+  Measure.volume => 'Weight times reps of the whole day',
+  _ => null,
 };
 
 /// With assistance, less is better.
@@ -57,8 +64,15 @@ String weightText(int grams) {
   return '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
 }
 
+/// A weight that was worked out, not lifted: to the half kilogram or the pound.
+String aboutWeight(int grams) {
+  final step = settings.value.pounds ? gramsPerPound : 500.0;
+  return weightText(((grams / step).round() * step).round());
+}
+
 String measureText(Measure measure, Exercise e, int value) => switch (measure) {
-  Measure.weight || Measure.oneRepMax || Measure.volume => weightText(value),
+  Measure.weight || Measure.volume => weightText(value),
+  Measure.oneRepMax => aboutWeight(value),
   Measure.reps => plural(value, 'rep'),
   Measure.time => formatSeconds(value),
   Measure.distance =>
@@ -77,21 +91,25 @@ bool _thisMonth(int ms, DateTime now) {
   return day.year == now.year && day.month == now.month;
 }
 
-/// How the latest of [points] compares with the first: "up 5 kg since October", or with
-/// [help], where less is better, "5 kg less help than in October". A month before this one
-/// is named alone, a day of this month in full. Null with fewer than two points.
-String? changeText(List<Point> points, String Function(int) format, DateTime now, {bool help = false}) {
+/// How the latest of [points] compares with the first: "5 kg more than in October", or with [help],
+/// where less is better, "5 kg less help than in October". A month before this one is named alone,
+/// a day of this month in full. [by] writes the difference where that is not how a value is written.
+/// Null with fewer than two points.
+String? changeText(
+  List<Point> points,
+  String Function(int) format,
+  DateTime now, {
+  bool help = false,
+  String Function(int)? by,
+}) {
   if (points.length < 2) return null;
   final first = points.first, last = points.last;
-  final recent = _thisMonth(first.ms, now);
-  final when = recent ? shortDay(first.ms, now) : monthName(dayOf(first.ms), now);
-  final then = '${recent ? 'on' : 'in'} $when';
+  final then = _thisMonth(first.ms, now) ? 'on ${shortDay(first.ms, now)}' : 'in ${monthName(dayOf(first.ms), now)}';
   // Alike as written is alike.
   if (format(first.value) == format(last.value)) return '${help ? 'the same help' : 'the same'} as $then';
   final difference = last.value - first.value;
-  final by = format(difference.abs());
-  if (help) return '$by ${difference < 0 ? 'less' : 'more'} help than $then';
-  return '${difference > 0 ? 'up' : 'down'} $by since $when';
+  final said = (by ?? format)(difference.abs());
+  return '$said ${difference < 0 ? 'less' : 'more'}${help ? ' help' : ''} than $then';
 }
 
 /// The start of a range of [months] ending now; 0 means all of it.

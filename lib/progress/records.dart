@@ -4,8 +4,7 @@ library;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Which one is said when an exercise has several, the most telling first. The order a set
@@ -90,7 +89,7 @@ List<({Exercise exercise, WorkoutSet set, String record})> newRecords(Workout wo
   ];
 }
 
-/// The new records of a whole workout: a sentence for one, a short list for more.
+/// "Your best on that day": a line for each exercise that broke a record. Nothing where none did.
 class NewRecords extends StatelessWidget {
   const NewRecords(this.workout, {super.key});
   final Workout workout;
@@ -99,29 +98,21 @@ class NewRecords extends StatelessWidget {
   Widget build(BuildContext context) {
     final found = newRecords(workout);
     if (found.isEmpty) return const SizedBox.shrink();
-    if (found.length == 1) {
-      final only = found.single;
-      return Say('${only.exercise.name}: ${only.record[0].toLowerCase()}${only.record.substring(1)}.');
-    }
-    final dim = TextStyle(color: context.colors.dim);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Say('New records in ${found.length} exercises.'),
-        for (final one in found)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(one.exercise.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(one.record, style: dim),
-                ],
-              ),
-            ),
-          ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: Text('Your best on that day', style: AppType.weight(700, 16))),
+          for (final one in found) Text(_line(one.exercise, one.set), style: AppType.text),
+        ],
+      ),
     );
+  }
+
+  static String _line(Exercise e, WorkoutSet set) {
+    final said = bestText(e, set, const []);
+    // A sentence goes on after the name; a number is as it is.
+    return '${e.name}, ${said[0].toLowerCase()}${said.substring(1)}';
   }
 }

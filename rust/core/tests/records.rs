@@ -63,6 +63,24 @@ fn time(seconds: i64, metres: Option<i64>) -> Values {
 }
 
 #[test]
+fn past_sets_say_what_kind_each_was() {
+    let mut s = store();
+    let w = begin(&mut s, 1000, "press", &[kg(10, 10), kg(20, 8), kg(20, 6)]);
+    let id = finish_all(&mut s, 1100);
+    let mut finished = s.workout(id).unwrap();
+    assert_eq!(finished.id, w.id);
+    finished.exercises[0].sets[0].set_type = SetType::WarmUp;
+    finished.exercises[0].sets[2].set_type = SetType::Failure;
+    s.edit_workout(finished).unwrap();
+    let past = s.exercise_history("press", None, 10).unwrap();
+    assert_eq!(past[0].sets, [kg(10, 10), kg(20, 8), kg(20, 6)]);
+    assert_eq!(
+        past[0].set_types,
+        [SetType::WarmUp, SetType::Normal, SetType::Failure]
+    );
+}
+
+#[test]
 fn the_first_workout_with_an_exercise_is_a_start() {
     let mut s = store();
     let id = session(&mut s, 1000, "press", &[kg(20, 10), kg(30, 10)]);

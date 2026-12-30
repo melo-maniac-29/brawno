@@ -3817,11 +3817,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ExerciseSession dco_decode_exercise_session(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return ExerciseSession(
       workoutId: dco_decode_i_64(arr[0]),
       startedMs: dco_decode_i_64(arr[1]),
       sets: dco_decode_list_values(arr[2]),
+      setTypes: dco_decode_list_set_type(arr[3]),
     );
   }
 
@@ -4046,6 +4047,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<RunningRow> dco_decode_list_running_row(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_running_row).toList();
+  }
+
+  @protected
+  List<SetType> dco_decode_list_set_type(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_set_type).toList();
   }
 
   @protected
@@ -4542,7 +4549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkoutSummary dco_decode_workout_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return WorkoutSummary(
       id: dco_decode_i_64(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -4550,6 +4557,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       endedMs: dco_decode_i_64(arr[3]),
       sets: dco_decode_i_64(arr[4]),
       exerciseIds: dco_decode_list_String(arr[5]),
+      counts: dco_decode_bool(arr[6]),
     );
   }
 
@@ -4926,7 +4934,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_workoutId = sse_decode_i_64(deserializer);
     var var_startedMs = sse_decode_i_64(deserializer);
     var var_sets = sse_decode_list_values(deserializer);
-    return ExerciseSession(workoutId: var_workoutId, startedMs: var_startedMs, sets: var_sets);
+    var var_setTypes = sse_decode_list_set_type(deserializer);
+    return ExerciseSession(workoutId: var_workoutId, startedMs: var_startedMs, sets: var_sets, setTypes: var_setTypes);
   }
 
   @protected
@@ -5307,6 +5316,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <RunningRow>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_running_row(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<SetType> sse_decode_list_set_type(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SetType>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_set_type(deserializer));
     }
     return ans_;
   }
@@ -5947,6 +5968,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_endedMs = sse_decode_i_64(deserializer);
     var var_sets = sse_decode_i_64(deserializer);
     var var_exerciseIds = sse_decode_list_String(deserializer);
+    var var_counts = sse_decode_bool(deserializer);
     return WorkoutSummary(
       id: var_id,
       name: var_name,
@@ -5954,6 +5976,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       endedMs: var_endedMs,
       sets: var_sets,
       exerciseIds: var_exerciseIds,
+      counts: var_counts,
     );
   }
 
@@ -6246,6 +6269,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.workoutId, serializer);
     sse_encode_i_64(self.startedMs, serializer);
     sse_encode_list_values(self.sets, serializer);
+    sse_encode_list_set_type(self.setTypes, serializer);
   }
 
   @protected
@@ -6543,6 +6567,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_running_row(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_set_type(List<SetType> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_set_type(item, serializer);
     }
   }
 
@@ -7043,5 +7076,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.endedMs, serializer);
     sse_encode_i_64(self.sets, serializer);
     sse_encode_list_String(self.exerciseIds, serializer);
+    sse_encode_bool(self.counts, serializer);
   }
 }

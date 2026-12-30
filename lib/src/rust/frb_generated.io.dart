@@ -243,6 +243,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RunningRow> dco_decode_list_running_row(dynamic raw);
 
   @protected
+  List<SetType> dco_decode_list_set_type(dynamic raw);
+
+  @protected
   List<Values> dco_decode_list_values(dynamic raw);
 
   @protected
@@ -624,6 +627,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RunningRow> sse_decode_list_running_row(SseDeserializer deserializer);
 
   @protected
+  List<SetType> sse_decode_list_set_type(SseDeserializer deserializer);
+
+  @protected
   List<Values> sse_decode_list_values(SseDeserializer deserializer);
 
   @protected
@@ -1003,6 +1009,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_running_row(List<RunningRow> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_set_type(List<SetType> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_values(List<Values> self, SseSerializer serializer);
