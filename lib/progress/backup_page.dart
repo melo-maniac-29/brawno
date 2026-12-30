@@ -185,9 +185,13 @@ class _BackupPageState extends State<BackupPage> {
     final file = await store.lookAtBackup(json: json);
     final here = await presentData();
     if (!mounted) return;
-    final dates = file.firstWorkoutMs == null
+    final first = file.firstWorkoutMs == null ? '' : _day(file.firstWorkoutMs!);
+    final last = file.lastWorkoutMs == null ? '' : _day(file.lastWorkoutMs!);
+    final dates = first.isEmpty
         ? ''
-        : ' The workouts are from ${_day(file.firstWorkoutMs!)} to ${_day(file.lastWorkoutMs!)}.';
+        : first == last
+        ? ' ${file.workouts == 1 ? 'The workout is' : 'The workouts are'} from $first.'
+        : ' The workouts are from $first to $last.';
     final replaced = _empty(here)
         ? ''
         : '\n\nOn this phone now: ${_holds(here)}. All of it is replaced, settings too. '
