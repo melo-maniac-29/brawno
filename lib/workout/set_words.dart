@@ -2,6 +2,7 @@
 library;
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -145,4 +146,12 @@ String spokenTime(Duration time) {
     if (minutes > 0) '$minutes minute${minutes == 1 ? '' : 's'}',
     if (seconds > 0 || minutes == 0) '$seconds second${seconds == 1 ? '' : 's'}',
   ].join(' ');
+}
+
+/// The name over the numbers: the short one, and the full one where another exercise of the workout
+/// has the same short one.
+String headingName(Workout workout, Exercise e) {
+  final short = listName(e);
+  final twin = workout.exercises.any((r) => r.exercise.id != e.id && listName(r.exercise) == short);
+  return twin ? e.name : short;
 }

@@ -1,7 +1,7 @@
 /// A set with a time, counted down. The app never counts the set by itself.
 library;
 
-import 'package:fit_app/library/how.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -25,7 +25,7 @@ class ClockPage extends StatelessWidget {
     final left = live.holdLeft!;
     final over = left == Duration.zero;
     final sides = isOneSided(row.exercise.id);
-    final name = listName(row.exercise);
+    final name = headingName(live.workout!, row.exercise);
     final about = !sides ? name : '$name, ${hold.secondSide ? 'second' : 'first'} side';
     final change = sides && !hold.secondSide;
     final button = !over

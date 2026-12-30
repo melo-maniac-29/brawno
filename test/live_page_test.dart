@@ -942,7 +942,7 @@ void main() {
     Finder offered(Pattern name) => find.descendant(of: sheet, matching: find.textContaining(name));
     expect(offered(RegExp('[Pp]ulldown')), findsNothing);
     expect(offered('Seated row'), findsOneWidget);
-    expect(offered('Chin'), findsOneWidget);
+    expect(offered('row'), findsNWidgets(2));
     expect(offered('Choose another exercise'), findsOneWidget);
     await tester.hit(offered('Seated row'));
     expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
@@ -954,6 +954,85 @@ void main() {
     await tester.hit(done());
     expect(find.bySemanticsLabel('You did 10 reps, change the weight'), findsOneWidget);
     semantics.dispose();
+  });
+
+  const rower = 'steady-state-rowing-machine';
+
+  testWidgets('the heading is the short name, and "How to" has the full one', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(rower, [planned(seconds: 300)]),
+      ]),
+    );
+    expect(find.text('Rowing machine'), findsOneWidget);
+    expect(find.text('Steady-state rowing machine'), findsNothing);
+    await tester.hit(find.text('How to'));
+    expect(find.text('Steady-state rowing machine'), findsOneWidget);
+  });
+
+  testWidgets('two with one short name keep their full ones', (tester) async {
+    await tester.open(
+      routine: () async {
+        final own = await store.createExercise(
+          new_: const core.NewExercise(name: 'Rowing machine', kind: core.Kind.duration, muscle: 'Core'),
+        );
+        return saveRoutine([
+          item(rower, [planned(seconds: 300)]),
+          item(own.id, [planned(seconds: 60)]),
+        ]);
+      },
+    );
+    expect(find.text('Steady-state rowing machine'), findsOneWidget);
+    expect(find.text('Rowing machine'), findsNothing);
+  });
+
+  group('distance in a warm-up or stretch', () {
+    Future<void> shown(WidgetTester tester, core.Section section, {int? metres}) => tester.open(
+      routine: () => saveRoutine([
+        core.RoutineExercise(
+          section: section,
+          exerciseId: rower,
+          notes: '',
+          sets: [planned(seconds: 300, metres: metres)],
+          alternatives: const [],
+        ),
+      ]),
+    );
+
+    for (final section in [core.Section.warmUp, core.Section.stretch]) {
+      testWidgets('is not asked for when neither the plan nor last time had one (${section.name})', (tester) async {
+        await shown(tester, section);
+        expect(find.text('km'), findsNothing);
+        expect(find.text('5:00'), findsOneWidget);
+      });
+    }
+
+    testWidgets('is there when the plan has one', (tester) async {
+      await shown(tester, core.Section.warmUp, metres: 1000);
+      expect(find.text('km'), findsOneWidget);
+    });
+
+    testWidgets('is there when last time had one', (tester) async {
+      await tester.runAsync(() async {
+        await live.start(null);
+        await live.addExercises([rower]);
+        final set = live.workout!.exercises.single.sets.first.id;
+        await live.setValues(set, (_) => const core.Values(durationS: 300, distanceM: 900));
+        await live.complete(set);
+        await live.finish(name: 'Row', notes: '', endedMs: clock, updateRoutine: false);
+      });
+      await tester.open(
+        routine: () => saveRoutine([
+          item(rower, [planned(seconds: 300)]),
+        ]),
+      );
+      expect(find.text('km'), findsOneWidget);
+    });
+
+    testWidgets('stays as it was in the workout itself', (tester) async {
+      await shown(tester, core.Section.workout);
+      expect(find.text('km'), findsOneWidget);
+    });
   });
 
   group('the note of last time', () {
@@ -1030,7 +1109,7 @@ void main() {
     await tester.open(routine: () => upper(rest: 0), size: const Size(360, 1100));
     await tester.hit(done());
     expect(tester.readOrder(), [
-      'Dumbbell bench press',
+      'Dumbbell press',
       'Set 2 of 3, see and change the sets',
       'Picture of Dumbbell bench press, play again',
       startsWith('Sit with the dumbbells'),

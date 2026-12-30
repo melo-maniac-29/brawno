@@ -158,7 +158,15 @@ class SetPage extends StatelessWidget {
 
   WorkoutSet? get _set => at < 0 ? null : row.sets[at];
 
-  List<Field> get _fields => fieldsFor(row.exercise);
+  /// In a warm-up or stretch a distance is asked only where the plan or last time had one.
+  List<Field> get _fields {
+    final fields = fieldsFor(row.exercise);
+    if (row.section == Section.workout || fields.length < 2 || _set?.values.distanceM != null) return fields;
+    return [
+      for (final field in fields)
+        if (field != Field.distance) field,
+    ];
+  }
 
   bool get _timed => _set != null && isTimed(row.exercise, _set!.values);
 
@@ -183,7 +191,11 @@ class SetPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
         child: readAt(
           1,
-          Lean(row.exercise.name, small ? AppType.exercise.copyWith(fontSize: 31) : AppType.exercise, header: true),
+          Lean(
+            headingName(live.workout!, row.exercise),
+            small ? AppType.exercise.copyWith(fontSize: 31) : AppType.exercise,
+            header: true,
+          ),
         ),
       ),
       ?_marks(context),
