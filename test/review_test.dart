@@ -160,7 +160,7 @@ void main() {
   testWidgets('a warm-up added to a routine is one set', (tester) async {
     final id = (await tester.runAsync(full))!;
     await tester.show(RoutineEditor(id: id));
-    await tester.touch(find.text('Add warm-up'));
+    await tester.touch(find.text('Add a warm-up'));
     await tester.enterText(find.byType(TextField), 'Lat pulldown');
     await tester.answer();
     await tester.touch(find.byKey(const ValueKey('lat-pulldown')));

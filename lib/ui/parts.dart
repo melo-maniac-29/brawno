@@ -266,6 +266,13 @@ class ValueRow extends StatelessWidget {
       ],
     );
     final now = value == null ? null : Text(value!, style: AppType.weight(650, 16));
+    // A long value takes a second line before it pushes the name away.
+    final beside = value == null
+        ? null
+        : ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.55),
+            child: Text(value!, textAlign: TextAlign.end, style: AppType.weight(650, 16)),
+          );
     final end = forward ? Glyph(Glyphs.forward, size: 16, color: dim) : null;
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
@@ -281,7 +288,7 @@ class ValueRow extends StatelessWidget {
                 spacing: 16,
                 children: [
                   Expanded(child: words),
-                  ?now,
+                  ?beside,
                   ?end,
                 ],
               ),

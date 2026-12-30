@@ -339,7 +339,7 @@ void main() {
     await tester.hit(find.text('Full body 1'));
     await tester.reach(find.text('Machine horizontal leg press'));
     expect(find.text('2 × 10 to 12'), findsWidgets);
-    expect(find.text('Warm up'), findsOneWidget);
+    expect(find.text('Warm-up'), findsOneWidget);
     await tester.hit(find.text('Machine horizontal leg press'));
     await tester.until(find.textContaining('Push until almost straight'));
     await tester.systemBack();

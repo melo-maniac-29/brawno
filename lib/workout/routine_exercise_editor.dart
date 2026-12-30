@@ -1,371 +1,624 @@
+/// One exercise of a workout, on a page of its own: how many sets and reps, and what else it asks.
+library;
+
+import 'dart:math';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/number_field.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One exercise of the routine being edited: its rest, its stand-ins and its sets.
-class RoutineExerciseEditor extends StatelessWidget {
-  const RoutineExerciseEditor(
-    this.entry, {
-    super.key,
-    required this.index,
-    required this.onChange,
-    required this.onToggle,
-    required this.onRemove,
-    this.weights = true,
-  });
+/// What a number of a set is, how it is written and read, and how far a tap moves it.
+typedef _Amount = ({
+  String name,
+  String unit,
+  String Function(int) format,
+  int? Function(String) parse,
+  int? Function(SetDraft) get,
+  void Function(SetDraft, int?) set,
+  int step,
+
+  /// Where a tap begins when nothing is written yet.
+  int first,
+  TextInputType keyboard,
+});
+
+class SetsPage extends StatefulWidget {
+  const SetsPage(this.entry, {super.key, required this.onChange, required this.onRemove, this.weights = true});
+
+  /// What a trainer sends has no weights: they are the client's own.
   final bool weights;
   final ExerciseDraft entry;
 
-  /// Its place in the list, for dragging.
-  final int index;
-
-  /// Every change to the routine goes through this, so leaving can ask first.
+  /// Every change to the workout goes through this, so leaving can ask first.
   final void Function(VoidCallback change) onChange;
-
-  /// Shows or hides the sets. Not a change to the routine.
-  final VoidCallback onToggle;
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    final e = entry.exercise;
-    final c = context.colors;
-    final rests = entry.sets.map((s) => s.rest).toSet();
-    return Material(
-      color: c.bg,
-      child: Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.only(top: 16),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.line)),
+  State<SetsPage> createState() => _SetsPageState();
+}
+
+class _SetsPageState extends State<SetsPage> {
+  ExerciseDraft get entry => widget.entry;
+  Exercise get exercise => entry.exercise;
+
+  /// A row for each set. So from the start where they are not alike.
+  late var _each = !entry.alike;
+
+  void _change(VoidCallback change) {
+    widget.onChange(change);
+    setState(() {});
+  }
+
+  bool get _workout => entry.section == Section.workout;
+  bool get _weighted => widget.weights && fieldsFor(exercise).contains(Field.weight);
+
+  List<_Amount> get _amounts {
+    final fields = fieldsFor(exercise);
+    final miles = settings.value.miles;
+    final carry = isLoadedCarry(exercise);
+    final far = distanceUnit(miles: miles, short: carry);
+    return [
+      if (fields.contains(Field.reps))
+        (
+          name: 'Reps',
+          unit: 'reps',
+          format: (v) => '$v',
+          parse: parseReps,
+          get: (s) => s.reps,
+          set: (s, v) => s.reps = v,
+          step: 1,
+          first: 10,
+          keyboard: TextInputType.number,
         ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 24, right: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.name, style: Theme.of(context).textTheme.titleSmall),
-                        Text(entry.summary, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim)),
-                      ],
-                    ),
+      if (fields.contains(Field.duration))
+        (
+          name: 'Time',
+          unit: '',
+          format: formatSeconds,
+          parse: parseTime,
+          get: (s) => s.duration,
+          set: (s, v) => s.duration = v,
+          step: 5,
+          first: 30,
+          keyboard: TextInputType.datetime,
+        ),
+      if (fields.contains(Field.distance))
+        (
+          name: 'Distance',
+          unit: far,
+          format: (v) => formatDistance(v, miles: miles, short: carry),
+          parse: (t) => parseDistance(t, miles: miles, short: carry),
+          get: (s) => s.distance,
+          set: (s, v) => s.distance = v,
+          // 5 m, or a tenth of a kilometre or mile.
+          step: carry ? 5 : (miles ? 161 : 100),
+          first: carry ? 20 : (miles ? 1609 : 1000),
+          keyboard: const TextInputType.numberWithOptions(decimal: true),
+        ),
+    ];
+  }
+
+  /// "10 to 12 reps", "30 s", or "" where nothing is written.
+  String _value(_Amount amount, SetDraft set) {
+    final from = amount.get(set);
+    if (from == null) return '';
+    final to = amount.name == 'Reps' && set.repsMax != null && set.repsMax != from ? set.repsMax : null;
+    return to == null ? amount.format(from) : '${amount.format(from)} to ${amount.format(to)}';
+  }
+
+  String _weightText(int? grams) => grams == null
+      ? 'As last time'
+      : '${formatWeight(grams, pounds: settings.value.pounds)} ${weightUnit(pounds: settings.value.pounds)}';
+
+  SetDraft _newSet() =>
+      entry.sets.lastOrNull?.copy() ?? SetDraft(type: SetType.normal, rest: _workout ? settings.value.restS : 0);
+
+  void _addSet() => _change(() => entry.sets.add(_newSet()..type = SetType.normal));
+
+  void _takeLast() => _change(() => entry.sets.remove(entry.work.last));
+
+  /// The smallest a tap on minus leaves.
+  int _least(_Amount amount) => amount.step == 1 ? 1 : amount.step;
+
+  String _label(_Amount amount) => amount.name == 'Distance' ? '${amount.name} in ${amount.unit}' : amount.name;
+
+  /// One step. Both ends of a range move together.
+  void _bump(SetDraft set, _Amount amount, int by) {
+    final from = amount.get(set);
+    final next = from == null ? amount.first : max(_least(amount), from + by);
+    amount.set(set, next);
+    if (amount.name == 'Reps' && set.repsMax != null && from != null) set.repsMax = set.repsMax! + next - from;
+  }
+
+  /// Every worked set; a warm-up set keeps its own numbers.
+  void _step(_Amount amount, int by) => _change(() {
+    for (final set in entry.work) {
+      _bump(set, amount, by);
+    }
+  });
+
+  VoidCallback? _less(SetDraft set, _Amount amount, VoidCallback less) =>
+      (amount.get(set) ?? 0) > _least(amount) ? less : null;
+
+  /// "From" and "to" for reps, one number for the rest. One alone is allowed.
+  Future<void> _type(_Amount amount, List<SetDraft> sets) async {
+    final first = sets.first;
+    final typed = await openSheet<(int?, int?)>(
+      context,
+      (context) => _Numbers(
+        _label(amount),
+        keyboard: amount.keyboard,
+        format: amount.format,
+        parse: amount.parse,
+        from: amount.get(first),
+        to: amount.name == 'Reps' ? first.repsMax : null,
+        range: amount.name == 'Reps',
+      ),
+    );
+    if (typed == null) return;
+    var (from, to) = typed;
+    if (from == null) (from, to) = (to, null);
+    // Upside down is meant the other way round.
+    if (to != null && to < from!) (from, to) = (to, from);
+    _change(() {
+      for (final set in sets) {
+        amount.set(set, from);
+        if (amount.name == 'Reps') set.repsMax = to == from ? null : to;
+      }
+    });
+  }
+
+  Future<void> _typeWeight(List<SetDraft> sets) async {
+    final typed = await openSheet<(int?, int?)>(
+      context,
+      (context) => _Numbers(
+        'Weight in ${weightUnit(pounds: settings.value.pounds)}',
+        keyboard: const TextInputType.numberWithOptions(decimal: true),
+        format: (v) => formatWeight(v, pounds: settings.value.pounds),
+        parse: (t) => parseWeight(t, pounds: settings.value.pounds),
+        from: sets.first.grams,
+        none: 'As last time',
+      ),
+    );
+    if (typed == null) return;
+    _change(() {
+      for (final set in sets) {
+        set.grams = typed.$1;
+      }
+    });
+  }
+
+  Future<int?> _chooseRest(int? current) => choose(context, 'Rest', [
+    for (final rest in [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300]) (restText(rest), rest),
+  ], current: current);
+
+  Future<void> _rest(List<SetDraft> sets) async {
+    final rests = sets.map((s) => s.rest).toSet();
+    final rest = await _chooseRest(rests.length == 1 ? rests.single : null);
+    if (rest == null) return;
+    _change(() {
+      for (final set in sets) {
+        set.rest = rest;
+      }
+    });
+  }
+
+  Future<void> _others() async {
+    if (entry.alternatives.isNotEmpty) {
+      // -1 adds one; any other answer takes that one out.
+      final answer = await choose(context, 'If the machine is taken', [
+        for (final (i, a) in entry.alternatives.indexed) ('Take ${a.name} out', i),
+        ('Add another', -1),
+      ]);
+      if (answer == null) return;
+      if (answer >= 0) return _change(() => entry.alternatives.removeAt(answer));
+    }
+    if (!mounted) return;
+    final ids = await pickExercises(context, single: true);
+    if (ids.isEmpty || !mounted) return;
+    final id = ids.single;
+    if (id == exercise.id || entry.alternatives.any((a) => a.id == id)) return;
+    await attempt(context, () async {
+      final added = await store.exercise(id: id);
+      _change(() => entry.alternatives.add(added));
+    });
+  }
+
+  Future<void> _note() async {
+    final note = await openSheet<String>(context, (context) => _Note(entry.notes));
+    if (note != null && note != entry.notes) _change(() => entry.notes = note);
+  }
+
+  String _setName(int at) {
+    final set = entry.sets[at];
+    if (set.type == SetType.warmUp) return 'Warm-up set';
+    final number = entry.sets.take(at + 1).where((s) => s.type != SetType.warmUp).length;
+    return switch (set.type) {
+      SetType.drop => 'Set $number, drop set',
+      SetType.failure => 'Set $number, to the limit',
+      _ => 'Set $number',
+    };
+  }
+
+  String _setValue(SetDraft set) => [
+    if (_weighted && set.grams != null) _weightText(set.grams),
+    for (final amount in _amounts)
+      if (_value(amount, set) case final value when value.isNotEmpty)
+        [value, amount.unit].where((p) => p.isNotEmpty).join(' '),
+  ].join(', ');
+
+  /// The sheet of one set.
+  Future<void> _set(SetDraft set) async {
+    final name = _setName(entry.sets.indexOf(set));
+    await openSheet<void>(
+      context,
+      (context) => StatefulBuilder(
+        builder: (context, redraw) {
+          void again() {
+            if (context.mounted) redraw(() {});
+          }
+
+          void type(SetType type) {
+            _change(() => set.type = type);
+            again();
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetTitle(name),
+                if (_workout)
+                  for (final (kind, label, under) in const [
+                    (SetType.normal, 'A usual set', null),
+                    (SetType.warmUp, 'Warm-up set', 'Easy, before the others'),
+                    (SetType.drop, 'Drop set', 'Less weight, straight on'),
+                    (SetType.failure, 'To the limit', 'As many as you can'),
+                  ])
+                    SheetOption(null, label, () => type(kind), under: under, selected: set.type == kind),
+                for (final amount in _amounts)
+                  _Step(
+                    _label(amount),
+                    _value(amount, set),
+                    onLess: _less(set, amount, () {
+                      _change(() => _bump(set, amount, -amount.step));
+                      again();
+                    }),
+                    onMore: () {
+                      _change(() => _bump(set, amount, amount.step));
+                      again();
+                    },
+                    onTap: () async {
+                      await _type(amount, [set]);
+                      again();
+                    },
                   ),
-                  ReorderableDragStartListener(
-                    index: index,
-                    child: Semantics(
-                      label: 'Drag to reorder ${e.name}',
-                      child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle, color: c.dim)),
-                    ),
+                if (_weighted)
+                  ValueRow(
+                    'Weight',
+                    value: _weightText(set.grams),
+                    onTap: () async {
+                      await _typeWeight([set]);
+                      again();
+                    },
                   ),
-                ],
-              ),
+                if (_workout)
+                  ValueRow(
+                    'Rest after it',
+                    value: restText(set.rest),
+                    onTap: () async {
+                      await _rest([set]);
+                      again();
+                    },
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: QuietAction('Take the set out', () {
+                      Navigator.pop(context);
+                      _change(() => entry.sets.remove(set));
+                    }),
+                  ),
+                ),
+              ],
             ),
-            // A warm-up or a stretch is just done: no rests or stand-ins to set.
-            if (entry.section == Section.workout) ...[
-              _setting(
-                context,
-                'Rest',
-                entry.sets.isEmpty
-                    ? 'No sets'
-                    : rests.length > 1
-                    ? 'Mixed'
-                    : restText(rests.single),
-                entry.sets.isEmpty
-                    ? null
-                    : () async {
-                        final rest = await _chooseRest(context, rests.length == 1 ? rests.single : null);
-                        if (rest == null) return;
-                        onChange(() {
-                          for (final s in entry.sets) {
-                            s.rest = rest;
-                          }
-                        });
-                      },
-              ),
-              _setting(
-                context,
-                'If taken',
-                entry.alternatives.isEmpty ? 'Add' : entry.alternatives.map((a) => a.name).join(', '),
-                () => _alternatives(context),
-              ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The first usual set stands for all of them; warm-up sets stay.
+  void _allTheSame() {
+    _change(() {
+      final model = entry.work.where((s) => s.type == SetType.normal).firstOrNull ?? entry.work.firstOrNull;
+      if (model == null) return;
+      for (final (i, set) in entry.sets.indexed) {
+        if (set.type != SetType.warmUp) entry.sets[i] = model.copy()..type = SetType.normal;
+      }
+    });
+    setState(() => _each = false);
+  }
+
+  Widget _action(String label, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Align(alignment: Alignment.centerLeft, child: QuietAction(label, onTap)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final work = entry.work.toList();
+    final warm = entry.sets.length - work.length;
+    final rests = entry.sets.map((s) => s.rest).toSet();
+    final weights = (work.isEmpty ? entry.sets : work).map((s) => s.grams).toSet();
+    final notes = entry.notes.trim();
+    return SubPage(
+      top: const PageHead(),
+      foot: BigButton('Done', () => Navigator.pop(context)),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+            child: Lean(exercise.name, AppType.question.copyWith(fontSize: 40), header: true),
+          ),
+          if (!_each) ...[
+            _Step(
+              'Sets',
+              '${work.length}',
+              under: warm > 0 ? 'and ${plural(warm, 'warm-up set')}' : null,
+              onLess: work.length > 1 ? _takeLast : null,
+              onMore: _addSet,
+            ),
+            if (work.isNotEmpty)
+              for (final amount in _amounts)
+                _Step(
+                  _label(amount),
+                  _value(amount, work.first),
+                  onLess: _less(work.first, amount, () => _step(amount, -amount.step)),
+                  onMore: () => _step(amount, amount.step),
+                  onTap: () => _type(amount, work),
+                ),
+            if (entry.sets.isNotEmpty) _action('Make the sets different', () => setState(() => _each = true)),
+          ] else ...[
+            for (final (i, set) in entry.sets.indexed)
+              ValueRow(_setName(i), key: set.key, value: _setValue(set), onTap: () => _set(set)),
+            _action('Add a set', () => _change(() => entry.sets.add(_newSet()))),
+            if (work.isNotEmpty) _action('Make them all the same', _allTheSame),
+          ],
+          const SizedBox(height: 8),
+          // A warm-up or a stretch is just done: no rests or stand-ins to set.
+          if (_workout && entry.sets.isNotEmpty)
+            ValueRow(
+              'Rest',
+              value: rests.length > 1 ? 'Mixed' : restText(rests.single),
+              onTap: () => _rest(entry.sets),
+            ),
+          if (_weighted && entry.sets.isNotEmpty)
+            ValueRow(
+              'Weight',
+              value: weights.length > 1 ? 'Mixed' : _weightText(weights.single),
+              onTap: () => _typeWeight(work.isEmpty ? entry.sets : work),
+            ),
+          if (_workout)
+            ValueRow(
+              'If the machine is taken',
+              value: switch (entry.alternatives.length) {
+                0 => 'None',
+                1 => '1 other',
+                final n => '$n others',
+              },
+              onTap: _others,
+            ),
+          ValueRow('Note', value: notes.isEmpty ? 'None' : null, under: notes.isEmpty ? null : notes, onTap: _note),
+          const SizedBox(height: 8),
+          _action('Take the exercise out', () {
+            Navigator.pop(context);
+            widget.onRemove();
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+/// A name with its value under it, and minus and plus. A tap on the value types it.
+class _Step extends StatelessWidget {
+  const _Step(this.name, this.value, {this.under, this.onLess, this.onMore, this.onTap});
+  final String name, value;
+  final String? under;
+  final VoidCallback? onLess, onMore, onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = AppType.small.copyWith(color: context.colors.dim);
+    final shown = value.isEmpty ? 'None' : value;
+    final words = Semantics(
+      container: true,
+      button: onTap != null,
+      label: '$name, $shown',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(name, style: dim),
+              Text(shown, style: AppType.weight(700, 20)),
+              if (under != null) Text(under!, style: dim),
             ],
-            if (entry.open) ..._details(context, entry),
+          ),
+        ),
+      ),
+    );
+    final buttons = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [StepButton(Glyphs.minus, 'Less, $name', onLess), StepButton(Glyphs.plus, 'More, $name', onMore)],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 16, 4),
+      // With large words the buttons go below.
+      child: isBigText(context)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, buttons])
+          : Row(
+              children: [
+                Expanded(child: words),
+                buttons,
+              ],
+            ),
+    );
+  }
+}
+
+/// Typing a number, or "from" and "to". [none] is a way to leave it unwritten.
+class _Numbers extends StatefulWidget {
+  const _Numbers(
+    this.title, {
+    required this.keyboard,
+    required this.format,
+    required this.parse,
+    required this.from,
+    this.to,
+    this.range = false,
+    this.none,
+  });
+  final String title;
+  final TextInputType keyboard;
+  final String Function(int) format;
+  final int? Function(String) parse;
+  final int? from, to;
+  final bool range;
+  final String? none;
+
+  @override
+  State<_Numbers> createState() => _NumbersState();
+}
+
+class _NumbersState extends State<_Numbers> {
+  late final _from = TextEditingController(text: _shown(widget.from));
+  late final _to = TextEditingController(text: _shown(widget.to));
+
+  String _shown(int? value) => value == null ? '' : widget.format(value);
+
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    super.dispose();
+  }
+
+  /// An empty field is no number; one that cannot be read keeps the old one.
+  int? _read(TextEditingController field, int? old) {
+    final text = field.text.trim();
+    if (text.isEmpty) return null;
+    // Text shown rounded must not overwrite the exact value it came from.
+    if (text == _shown(old)) return old;
+    return widget.parse(text) ?? old;
+  }
+
+  void _done() => Navigator.pop(context, (_read(_from, widget.from), _read(_to, widget.to)));
+
+  @override
+  Widget build(BuildContext context) {
+    Widget field(String label, TextEditingController text, {bool first = false}) => TextField(
+      controller: text,
+      autofocus: first,
+      keyboardType: widget.keyboard,
+      style: AppType.weight(700, 20),
+      inputFormatters: [LengthLimitingTextInputFormatter(8)],
+      decoration: InputDecoration(labelText: label),
+      onSubmitted: (_) => _done(),
+    );
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetTitle(widget.title),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: widget.range
+                ? Row(
+                    spacing: 16,
+                    children: [
+                      Expanded(child: field('From', _from, first: true)),
+                      Expanded(child: field('To', _to)),
+                    ],
+                  )
+                : field(widget.title, _from, first: true),
+          ),
+          if (widget.none case final none?)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: TextAction(entry.open ? 'Hide sets' : 'Edit sets', () => onToggle()),
+                child: QuietAction(none, () => Navigator.pop(context, (null, null))),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _setting(BuildContext context, String label, String value, VoidCallback? onTap) => Semantics(
-    button: true,
-    child: InkWell(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 16,
-          children: [
-            Text(label, style: TextStyle(color: context.colors.dim)),
-            Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Future<int?> _chooseRest(BuildContext context, int? current) => choose(context, 'Rest', [
-    for (final rest in [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300]) (restText(rest), rest),
-  ], current: current);
-
-  Future<void> _alternatives(BuildContext context) async {
-    if (entry.alternatives.isNotEmpty) {
-      // -1 adds one; any other answer removes that one.
-      final answer = await choose(context, 'If ${entry.exercise.name} is taken', [
-        for (final (i, a) in entry.alternatives.indexed) ('Remove ${a.name}', i),
-        ('Add another', -1),
-      ]);
-      if (answer == null) return;
-      if (answer >= 0) return onChange(() => entry.alternatives.removeAt(answer));
-    }
-    if (!context.mounted) return;
-    final ids = await pickExercises(context, single: true);
-    if (ids.isEmpty || !context.mounted) return;
-    final id = ids.single;
-    if (id == entry.exercise.id || entry.alternatives.any((a) => a.id == id)) return;
-    await attempt(context, () async {
-      final added = await store.exercise(id: id);
-      onChange(() => entry.alternatives.add(added));
-    });
-  }
-
-  List<Widget> _details(BuildContext context, ExerciseDraft entry) => [
-    for (final (i, set) in entry.sets.indexed) _setRow(context, entry, i, set),
-    Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextAction(
-            'Add set',
-            () => onChange(
-              () => entry.sets.add(
-                entry.sets.lastOrNull?.copy() ?? SetDraft(type: SetType.normal, rest: settings.value.restS),
-              ),
-            ),
-          ),
-          TextFormField(
-            initialValue: entry.notes,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (text) => onChange(() => entry.notes = text),
-            decoration: const InputDecoration(hintText: 'Notes'),
-          ),
-          TextAction('Remove exercise', () => onRemove()),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: BigButton('Done', _done)),
         ],
       ),
-    ),
-  ];
-
-  Widget _setRow(BuildContext context, ExerciseDraft entry, int index, SetDraft set) {
-    final kind = entry.exercise.kind;
-    final s = settings.value;
-    final name = 'Set ${index + 1}';
-    final width = MediaQuery.textScalerOf(context).scale(76).clamp(76.0, 150.0);
-    Widget field(
-      String label,
-      String unit,
-      int? value,
-      String Function(int) format,
-      int? Function(String) parse,
-      ValueChanged<int?> save, {
-      TextInputType keyboard = const TextInputType.numberWithOptions(decimal: true),
-    }) => SizedBox(
-      width: width,
-      child: _Target(
-        label: '$name $label',
-        unit: unit,
-        value: value,
-        format: format,
-        parse: parse,
-        keyboard: keyboard,
-        onChanged: (v) => onChange(() => save(v)),
-      ),
     );
-    final fields = fieldsFor(entry.exercise);
-    final carry = isLoadedCarry(entry.exercise);
-    return Padding(
-      key: set.key,
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: width * 0.75,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextAction(switch (set.type) {
-                  SetType.normal => name,
-                  SetType.warmUp => 'Warm-up set',
-                  SetType.drop => 'Drop set',
-                  SetType.failure => 'Failure',
-                }, () => _setOptions(context, set, name)),
-              ),
-            ),
-            if (weights && fields.contains(Field.weight))
-              field(
-                switch (kind) {
-                  Kind.bodyweightAdded => 'added weight in ${weightUnit(pounds: s.pounds)}',
-                  Kind.bodyweightAssisted => 'assistance in ${weightUnit(pounds: s.pounds)}',
-                  _ => 'weight in ${weightUnit(pounds: s.pounds)}',
-                },
-                weightUnit(pounds: s.pounds),
-                set.grams,
-                (v) => formatWeight(v, pounds: s.pounds),
-                (t) => parseWeight(t, pounds: s.pounds),
-                (v) => set.grams = v,
-              ),
-            if (fields.contains(Field.reps)) ...[
-              field(
-                'reps',
-                'reps',
-                set.reps,
-                (v) => '$v',
-                parseReps,
-                (v) => set.reps = v,
-                keyboard: TextInputType.number,
-              ),
-              field(
-                'reps up to',
-                'max',
-                set.repsMax,
-                (v) => '$v',
-                parseReps,
-                (v) => set.repsMax = v,
-                keyboard: TextInputType.number,
-              ),
-            ],
-            if (fields.contains(Field.distance))
-              field(
-                'distance in ${distanceUnit(miles: s.miles, short: carry)}',
-                distanceUnit(miles: s.miles, short: carry),
-                set.distance,
-                (v) => formatDistance(v, miles: s.miles, short: carry),
-                (t) => parseDistance(t, miles: s.miles, short: carry),
-                (v) => set.distance = v,
-              ),
-            if (fields.contains(Field.duration))
-              field(
-                'time',
-                'time',
-                set.duration,
-                formatSeconds,
-                parseTime,
-                (v) => set.duration = v,
-                keyboard: TextInputType.datetime,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _setOptions(BuildContext context, SetDraft set, String name) async {
-    final answer = await choose<Object>(context, name, [
-      if (entry.section == Section.workout) ...[
-        ('Normal', SetType.normal),
-        ('Warm-up set', SetType.warmUp),
-        ('Drop set', SetType.drop),
-        ('Failure', SetType.failure),
-      ],
-      ('Rest: ${restText(set.rest)}', 'rest'),
-      ('Clear targets', 'clear'),
-      ('Remove set', 'remove'),
-    ], current: set.type);
-    if (answer == null) return;
-    if (answer is SetType) return onChange(() => set.type = answer);
-    if (answer == 'remove') return onChange(() => entry.sets.remove(set));
-    if (answer == 'clear') {
-      return onChange(() => set.grams = set.reps = set.repsMax = set.duration = set.distance = null);
-    }
-    if (!context.mounted) return;
-    final rest = await _chooseRest(context, set.rest);
-    if (rest != null) onChange(() => set.rest = rest);
   }
 }
 
-/// One planned number, with its unit under it.
-class _Target extends StatelessWidget {
-  const _Target({
-    required this.label,
-    required this.unit,
-    required this.value,
-    required this.format,
-    required this.parse,
-    required this.keyboard,
-    required this.onChanged,
-  });
-
-  /// What a screen reader says.
-  final String label;
-  final String unit;
-  final int? value;
-  final String Function(int) format;
-  final int? Function(String) parse;
-  final TextInputType keyboard;
-  final ValueChanged<int?> onChanged;
+class _Note extends StatefulWidget {
+  const _Note(this.note);
+  final String note;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(
-        label: label,
-        child: NumberField(
-          value: value,
-          format: format,
-          parse: parse,
-          keyboard: keyboard,
-          textAlign: TextAlign.center,
-          onChanged: onChanged,
-          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+  State<_Note> createState() => _NoteState();
+}
+
+class _NoteState extends State<_Note> {
+  late final _text = TextEditingController(text: widget.note);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('Note'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: TextField(
+            controller: _text,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+          ),
         ),
-      ),
-      ExcludeSemantics(
-        child: Center(
-          child: Text(unit, style: Theme.of(context).textTheme.labelSmall!.copyWith(color: context.colors.dim)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: BigButton('Done', () => Navigator.pop(context, _text.text)),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }

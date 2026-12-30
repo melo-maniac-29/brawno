@@ -5,19 +5,22 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/workout/routine_exercise_editor.dart';
 import 'package:fit_app/workout/sections.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Makes a new routine, or changes the one with [id]. It comes back with the id of the saved
-/// routine, or with nothing when cancelled.
+/// Makes a new workout, or changes the one with [id]. It comes back with the id of the saved
+/// workout, or with nothing when left.
 class RoutineEditor extends StatefulWidget {
   const RoutineEditor({super.key, this.id}) : draft = null, lookUp = null;
 
-  /// The same editor for a routine that is not saved here, a client's: it comes back with the
-  /// changed routine, or nothing. [lookUp] finds its exercises.
+  /// The same editor for a workout that is not saved here, a client's: it comes back with the
+  /// changed one, or nothing. [lookUp] finds its exercises.
   const RoutineEditor.of(Routine this.draft, {super.key, required Future<Exercise> Function(String id) this.lookUp})
     : id = null;
   final int? id;
@@ -56,7 +59,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
       if (id != null) {
         routine = (await store.routines()).firstWhere(
           (r) => r.id == id,
-          orElse: () => throw StateError('That routine does not exist'),
+          orElse: () => throw StateError('That workout does not exist'),
         );
       }
       if (routine != null) {
@@ -85,15 +88,6 @@ class _RoutineEditorState extends State<RoutineEditor> {
   });
 
   Future<void> _save() async {
-    final upsideDown = _entries.any(
-      (e) => e.sets.any((s) => s.repsMax != null && (s.reps == null || s.repsMax! < s.reps!)),
-    );
-    if (upsideDown) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('A rep range needs a first number that is not more than the last.')));
-      return;
-    }
     if (_saving) return;
     _saving = true;
     final routine = Routine(
@@ -120,27 +114,25 @@ class _RoutineEditorState extends State<RoutineEditor> {
   }
 
   Future<void> _leave() async {
-    final discard = await confirm(
+    final leave = await confirm(
       context,
-      title: 'Discard changes?',
-      body: 'This routine stays as it was.',
-      action: 'Discard',
-      cancel: 'Keep editing',
+      title: 'Leave without saving?',
+      body: 'This workout stays as it was.',
+      action: 'Leave',
+      cancel: 'Go on with it',
     );
-    if (discard && mounted) Navigator.pop(context);
+    if (leave && mounted) Navigator.pop(context);
   }
 
-  /// The headings of the three parts, their exercises, and where the workout's are added.
+  /// The three parts: a heading where there is something under it, the exercises, and where to add.
   List<Object> _rows() => [
     for (final section in Section.values) ...[
       section,
       for (final e in _entries)
         if (e.section == section) e,
-      if (section == Section.workout) _addRow,
+      (add: section),
     ],
   ];
-
-  static const _addRow = 'add';
 
   /// An exercise takes the part whose heading it lands under. Above the first is the warm-up.
   void _move(int from, int to) {
@@ -154,6 +146,22 @@ class _RoutineEditorState extends State<RoutineEditor> {
         if (row is Section) section = row;
         if (row is ExerciseDraft) _entries.add(row..section = section);
       }
+    });
+  }
+
+  /// One place up or down among those of its part.
+  void _nudge(ExerciseDraft entry, int by) {
+    final part = [
+      for (final e in _entries)
+        if (e.section == entry.section) e,
+    ];
+    final to = part.indexOf(entry) + by;
+    if (to < 0 || to >= part.length) return;
+    final other = _entries.indexOf(part[to]);
+    final at = _entries.indexOf(entry);
+    _change(() {
+      _entries[at] = part[to];
+      _entries[other] = entry;
     });
   }
 
@@ -171,7 +179,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
     return [SetDraft(type: SetType.normal, rest: 0, duration: seconds, reps: seconds == null ? 10 : null)];
   }
 
-  Future<void> _add([Section section = Section.workout]) async {
+  Future<void> _add(Section section) async {
     final ids = await pickExercises(context);
     if (ids.isEmpty || !mounted) return;
     await attempt(context, () async {
@@ -184,24 +192,27 @@ class _RoutineEditorState extends State<RoutineEditor> {
     });
   }
 
+  Future<void> _open(ExerciseDraft entry) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SetsPage(
+        entry,
+        onChange: _change,
+        onRemove: () => _change(() => _entries.remove(entry)),
+        weights: widget.draft == null,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_changed,
     onPopInvokedWithResult: (popped, _) {
       if (!popped) _leave();
     },
-    child: Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              left: SlantButton('Cancel', () => Navigator.maybePop(context)),
-              right: SlantButton('Save', _loading || _error != null ? null : _save, chosen: true),
-            ),
-            Expanded(child: _body(context)),
-          ],
-        ),
-      ),
+    child: SubPage(
+      top: const PageHead(),
+      foot: _loading || _error != null ? null : BigButton('Save', _save),
+      child: _body(context),
     ),
   );
 
@@ -212,40 +223,88 @@ class _RoutineEditorState extends State<RoutineEditor> {
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(bottom: 16),
       header: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
         child: TextField(
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
+          style: AppType.weight(700, 20),
           onChanged: (_) => _change(() {}),
-          decoration: const InputDecoration(hintText: 'Routine name'),
+          decoration: const InputDecoration(labelText: 'Name'),
         ),
       ),
       itemCount: rows.length,
       onReorderItem: _move,
       itemBuilder: (context, i) => switch (rows[i]) {
-        final Section section => SectionHead(
-          key: ValueKey(section),
-          sectionName(section),
-          action: switch (section) {
-            Section.warmUp => TextAction('Add warm-up', () => _add(section)),
-            Section.workout => null,
-            Section.stretch => TextAction('Add stretch', () => _add(section)),
-          },
+        final Section section =>
+          _entries.any((e) => e.section == section)
+              ? SectionTitle(key: ValueKey(section), sectionName(section))
+              : SizedBox(key: ValueKey(section), height: 8),
+        final ExerciseDraft entry => _exercise(context, entry, i),
+        (add: final Section section) => Padding(
+          key: ValueKey('add $section'),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: QuietAction(switch (section) {
+              Section.warmUp => 'Add a warm-up',
+              Section.workout => 'Add an exercise',
+              Section.stretch => 'Add a stretch',
+            }, () => _add(section)),
+          ),
         ),
-        final ExerciseDraft entry => RoutineExerciseEditor(
-          entry,
-          key: entry.key,
-          index: i,
-          onChange: _change,
-          onToggle: () => setState(() => entry.open = !entry.open),
-          onRemove: () => _change(() => _entries.remove(entry)),
-          // What a trainer sends has no weights: they are the client's own.
-          weights: widget.draft == null,
-        ),
-        _ => Ruled(key: const ValueKey(_addRow), line: false, child: TextAction('Add exercises', _add)),
+        _ => throw StateError('No such row'),
       },
+    );
+  }
+
+  Widget _exercise(BuildContext context, ExerciseDraft entry, int index) {
+    final dim = context.colors.dim;
+    return Material(
+      key: entry.key,
+      color: context.colors.bg,
+      child: Semantics(
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Move up'): () => _nudge(entry, -1),
+          const CustomSemanticsAction(label: 'Move down'): () => _nudge(entry, 1),
+        },
+        child: Row(
+          children: [
+            Expanded(
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _open(entry),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(entry.exercise.name, style: AppType.weight(650, 17)),
+                          Text(entry.line, style: AppType.small.copyWith(color: dim)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            ExcludeSemantics(
+              child: ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle, color: dim)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

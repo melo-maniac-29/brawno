@@ -84,8 +84,17 @@ void main() {
       await check(tester, 'routine');
       await show(RoutineEditor(id: id));
       await check(tester, 'editor');
-      await tester.hit(find.text('Edit sets').first);
-      await check(tester, 'editor with sets');
+      await tester.hit(find.text('Dumbbell bench press').first);
+      await check(tester, 'sets of an exercise');
+      await tester.scrollUntilVisible(
+        find.text('Make the sets different'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.hit(find.text('Make the sets different'));
+      await check(tester, 'each set');
+      tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
 
       await show(
         Builder(

@@ -114,10 +114,7 @@ class _WorkoutState extends State<_Workout> {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(
-                          section == Section.warmUp ? 'Warm-up' : sectionName(section),
-                          style: AppType.text.copyWith(color: c.dim),
-                        ),
+                        child: Text(sectionName(section), style: AppType.text.copyWith(color: c.dim)),
                       ),
                       if (section != Section.workout && !_ordering)
                         if (out)

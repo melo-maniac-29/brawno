@@ -693,8 +693,8 @@ void main() {
     await tester.openApp();
     // Without a week a routine is opened from Today, and started there.
     await tester.hit(find.text('Mine'));
-    await tester.until(find.text('Start Mine'));
-    await tester.hit(find.text('Start Mine'));
+    await tester.until(find.widgetWithText(BigButton, 'Start'));
+    await tester.hit(find.widgetWithText(BigButton, 'Start'));
     await tester.until(find.byType(LivePage));
 
     await phone.send(tester, _friendsWeek);
@@ -712,8 +712,8 @@ void main() {
     final first = await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
     await tester.ask(() => store.saveRoutine(routine: _routine('Legs', exercise: 'bodyweight-squat')));
     await tester.show(RoutinePage(first));
-    await tester.reach(find.text('Share'));
-    await tester.hit(find.text('Share'));
+    await tester.reach(find.text('Send it'));
+    await tester.hit(find.text('Send it'));
     await tester.until(find.text('Share plan file'));
     expect(find.text('Share Push day'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Push day'), findsOneWidget);

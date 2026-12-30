@@ -1,9 +1,12 @@
+/// One saved workout: what is in it, and its start.
+library;
+
 import 'dart:async';
 
-import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -11,8 +14,10 @@ import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,9 +37,12 @@ class _RoutinePageState extends State<RoutinePage> {
   var _busy = false;
   var _deleted = false;
 
+  /// The warm-up and the stretch that have been opened.
+  final _open = <Section>{};
+
   Future<_Data> _load() async {
     final routine = (await store.routines()).where((r) => r.id == widget.id).firstOrNull;
-    if (routine == null) throw StateError('That routine does not exist');
+    if (routine == null) throw StateError('That workout does not exist');
     final exercises = await exercisesById([for (final e in routine.exercises) e.exerciseId]);
     final last = <String, Values>{};
     for (final id in exercises.keys) {
@@ -43,7 +51,7 @@ class _RoutinePageState extends State<RoutinePage> {
     return (routine: routine, active: await store.activeWorkout(), exercises: exercises, last: last);
   }
 
-  Future<void> _duplicate() async {
+  Future<void> _copy() async {
     if (_busy) return;
     _busy = true;
     var copy = 0;
@@ -68,116 +76,185 @@ class _RoutinePageState extends State<RoutinePage> {
     dataChanged.value++;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Loader(
-          of: _reload,
-          header: const PageTop(back: true),
-          load: () => _deleted ? Completer<_Data>().future : _load(),
-          builder: (context, data) => Column(
-            children: [
-              PageTop(
-                back: true,
-                action: SlantButton(
-                  'Edit',
-                  () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutineEditor(id: widget.id))),
-                ),
-              ),
-              Expanded(child: _body(context, data)),
-              _start(data),
-              if (data.routine.exercises.isNotEmpty)
-                TeamEntry(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  routine: (name: data.routine.name, save: () async => widget.id),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _start(Workout? active) async {
+    await openWorkout(context, routineId: active == null ? widget.id : null);
+    if (mounted) setState(() => _reload++);
   }
 
-  Widget _start(_Data data) {
-    final active = data.active;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-      child: MainButton(active == null ? 'Start ${data.routine.name}' : 'Continue ${active.name}', () async {
-        await openWorkout(context, routineId: active == null ? widget.id : null);
-        if (mounted) setState(() => _reload++);
-      }),
-    );
+  @override
+  Widget build(BuildContext context) => Loader(
+    of: _reload,
+    header: const SafeArea(child: PageHead()),
+    load: () => _deleted ? Completer<_Data>().future : _load(),
+    builder: (context, data) => SubPage(
+      top: PageHead(
+        action: QuietAction(
+          'Change',
+          () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutineEditor(id: widget.id))),
+        ),
+      ),
+      foot: BigButton(
+        data.active == null ? 'Start' : 'Continue',
+        () => _start(data.active),
+        says: data.active == null ? 'Start ${data.routine.name}' : 'Continue ${data.active!.name}',
+      ),
+      child: _body(context, data),
+    ),
+  );
+
+  /// "Warm-up, 7 exercises, stretch".
+  static String _holds(Routine routine) {
+    bool has(Section section) => routine.exercises.any((e) => e.section == section);
+    final work = routine.exercises.where((e) => e.section == Section.workout).length;
+    final parts = [
+      if (has(Section.warmUp)) 'warm-up',
+      if (work > 0) plural(work, 'exercise'),
+      if (has(Section.stretch)) 'stretch',
+    ].join(', ');
+    return parts.isEmpty ? 'No exercises' : capitalised(parts);
   }
 
   Widget _body(BuildContext context, _Data data) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
     final routine = data.routine;
+    final dim = AppType.text.copyWith(color: context.colors.dim);
+    List<Widget> rows(Section section) => [
+      for (final entry in routine.exercises)
+        if (entry.section == section) _exercise(context, entry, data),
+    ];
+    final work = rows(Section.workout);
     return ListView(
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(routine.name, style: text.headlineLarge),
-              Text(routineSummary(routine, data.exercises), style: TextStyle(color: c.dim)),
+              Lean(routine.name, AppType.question, header: true),
+              const SizedBox(height: 12),
+              Text(_holds(routine), style: dim),
+              if (routine.exercises.isNotEmpty)
+                Text('About ${routineMinutes(routine, data.exercises)} min', style: dim),
             ],
           ),
         ),
-        ...inSections(routine.exercises, (e) => e.section, (entry) => _exercise(context, entry, data)),
-        Ruled(
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 16,
-              children: [
-                SlantButton(
-                  'Share',
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => SharePage(routineId: routine.id)),
-                  ),
+        ...work,
+        for (final section in const [Section.warmUp, Section.stretch])
+          if (rows(section) case final held when held.isNotEmpty) ...[
+            _part(context, section),
+            if (_open.contains(section)) ...held,
+          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Wrap(
+            spacing: 32,
+            children: [
+              if (routine.exercises.isNotEmpty)
+                TeamEntry(
+                  quiet: true,
+                  label: 'With others',
+                  routine: (name: routine.name, save: () async => widget.id),
                 ),
-                SlantButton('Duplicate', _duplicate),
-                SlantButton('Delete', () => _delete(routine)),
-              ],
-            ),
+              QuietAction(
+                'Send it',
+                () =>
+                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SharePage(routineId: routine.id))),
+              ),
+              QuietAction('Copy', _copy),
+              QuietAction('Delete', () => _delete(routine)),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _exercise(BuildContext context, RoutineExercise entry, _Data data) {
-    final c = context.colors;
-    final e = data.exercises[entry.exerciseId]!;
-    final last = data.last[entry.exerciseId];
-    return Ruled(
-      minHeight: 80,
-      onTap: () => openExercise(context, e.id),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(e.name, style: Theme.of(context).textTheme.titleSmall),
-                Text(
-                  [
-                    entry.section == Section.workout ? plural(entry.sets.length, 'set') : aroundText(e, entry.sets),
-                    if (last != null && entry.section == Section.workout)
-                      'last time ${setText(e.kind, last, pounds: settings.value.pounds, miles: settings.value.miles, carry: isLoadedCarry(e))}',
-                  ].join(', '),
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim),
-                ),
-              ],
-            ),
+  /// The title of the warm-up or the stretch, which opens it.
+  Widget _part(BuildContext context, Section section) {
+    final open = _open.contains(section);
+    final name = sectionName(section);
+    void toggle() => setState(() => open ? _open.remove(section) : _open.add(section));
+    return Semantics(
+      container: true,
+      button: true,
+      expanded: open,
+      label: name,
+      onTap: toggle,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: toggle,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          alignment: Alignment.centerLeft,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              Transform.flip(
+                flipY: open,
+                child: Glyph(Glyphs.down, size: 18, color: context.colors.dim),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  Widget _exercise(BuildContext context, RoutineExercise entry, _Data data) {
+    final dim = context.colors.dim;
+    final e = data.exercises[entry.exerciseId]!;
+    final last = entry.section == Section.workout ? data.last[entry.exerciseId] : null;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(e.name, style: AppType.list),
+        if (last != null) Text('Last time ${_lastTime(e, last)}', style: AppType.small.copyWith(color: dim)),
+      ],
+    );
+    final amount = Text(
+      planAmount(e, entry),
+      textAlign: isBigText(context) ? TextAlign.start : TextAlign.end,
+      style: AppType.list.copyWith(color: dim),
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => openExercise(context, e.id),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+            alignment: Alignment.centerLeft,
+            child: isBigText(context)
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, amount])
+                : LayoutBuilder(
+                    builder: (context, size) => Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(child: name),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: size.maxWidth / 2),
+                          child: amount,
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The weight where there was one, otherwise what was done.
+  static String _lastTime(Exercise e, Values last) {
+    final pounds = settings.value.pounds;
+    if (last.weightGrams case final grams? when grams > 0) {
+      return '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
+    }
+    return setText(e.kind, last, pounds: pounds, miles: settings.value.miles, carry: isLoadedCarry(e));
   }
 }

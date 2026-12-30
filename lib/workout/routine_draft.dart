@@ -31,6 +31,9 @@ class SetDraft {
     distance: distance,
   );
 
+  /// What it asks, without its rest.
+  (int?, int?, int?, int?, int?) get numbers => (grams, reps, repsMax == reps ? null : repsMax, duration, distance);
+
   PlannedSet get planned => PlannedSet(
     setType: type,
     restS: rest,
@@ -63,8 +66,23 @@ class ExerciseDraft {
   Section section;
   String notes;
   final List<Exercise> alternatives;
-  var open = false;
   final key = UniqueKey();
+
+  /// The sets that are worked: all but the warm-up sets.
+  Iterable<SetDraft> get work => sets.where((s) => s.type != SetType.warmUp);
+
+  /// Whether "Sets" and "Reps" say it all: every worked set is a usual one with the same numbers.
+  bool get alike => work.every((s) => s.type == SetType.normal) && work.map((s) => s.numbers).toSet().length <= 1;
+
+  /// "1 warm-up set, then 2 × 10 to 12".
+  String get line {
+    if (section != Section.workout) return summary;
+    final warm = sets.length - work.length;
+    final worked = ExerciseDraft(exercise, work.toList()).summary.replaceFirst(RegExp(r' sets? of '), ' × ');
+    if (warm == 0) return worked;
+    final first = plural(warm, 'warm-up set');
+    return work.isEmpty ? first : '$first, then $worked';
+  }
 
   /// "3 sets of 8 to 12" when they are all alike, otherwise "3 sets".
   String get summary {

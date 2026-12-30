@@ -9,7 +9,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 String sectionName(Section section) => switch (section) {
-  Section.warmUp => 'Warm up',
+  Section.warmUp => 'Warm-up',
   Section.workout => 'Workout',
   Section.stretch => 'Stretch',
 };

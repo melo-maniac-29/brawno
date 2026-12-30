@@ -38,7 +38,7 @@ void main() {
     late int routine;
     await tester.runAsync(() async => routine = await doneOnce());
     await tester.show(RoutinePage(routine));
-    expect(find.textContaining('last time 65 kg × 10'), findsOneWidget);
+    expect(find.text('Last time 65 kg'), findsOneWidget);
   });
 
   testWidgets('where a machine is taken', (tester) async {

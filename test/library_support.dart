@@ -68,17 +68,31 @@ FakeClips useFakeClips() {
   return fake;
 }
 
-PlannedSet planned({int? grams, int? reps, int? max, int rest = 90}) => PlannedSet(
-  setType: SetType.normal,
-  target: Values(weightGrams: grams, reps: reps),
+PlannedSet planned({
+  int? grams,
+  int? reps,
+  int? max,
+  int rest = 90,
+  int? duration,
+  int? distance,
+  SetType type = SetType.normal,
+}) => PlannedSet(
+  setType: type,
+  target: Values(weightGrams: grams, reps: reps, durationS: duration, distanceM: distance),
   repsMax: max,
   restS: rest,
 );
 
-RoutineExercise entry(String id, {List<PlannedSet>? sets, List<String> alternatives = const []}) => RoutineExercise(
-  section: Section.workout,
+RoutineExercise entry(
+  String id, {
+  List<PlannedSet>? sets,
+  List<String> alternatives = const [],
+  Section section = Section.workout,
+  String notes = '',
+}) => RoutineExercise(
+  section: section,
   exerciseId: id,
-  notes: '',
+  notes: notes,
   sets: sets ?? [planned(), planned(), planned()],
   alternatives: alternatives,
 );

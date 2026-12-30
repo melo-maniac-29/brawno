@@ -17,7 +17,6 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
-import 'package:fit_app/workout/routine_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -276,19 +275,9 @@ void main() {
       team = null;
     });
     await tester.show(JoinPage((by: by, host: 'Asha', routine: routine)));
-    for (final heading in ['Warm up', 'Workout', 'Stretch']) {
+    for (final heading in ['Warm-up', 'Workout', 'Stretch']) {
       expect(find.text(heading), findsOneWidget);
     }
-  });
-
-  testWidgets('a routine in a list names what is trained', (tester) async {
-    final id = (await tester.runAsync(full))!;
-    final (routine, exercises) = await tester.core(() async {
-      final routine = (await store.routines()).firstWhere((r) => r.id == id);
-      return (routine, {for (final e in routine.exercises) e.exerciseId: await store.exercise(id: e.exerciseId)});
-    });
-    await tester.show(Material(child: RoutineRow(routine, exercises: exercises)));
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
   });
 
   testWidgets('finishing and looking back count the workout, and say how long the warm-up was', (tester) async {
@@ -383,9 +372,10 @@ void main() {
       ], name: 'Plain'),
     ))!;
     await tester.show(RoutinePage(id));
+    expect(find.text('Warm-up, 1 exercise, stretch'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Stretch'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.touch(find.text('Stretch'));
     expect(find.text('30 s, each side'), findsOneWidget);
-    expect(find.textContaining('1 exercise, about'), findsOneWidget);
     await tester.show(RoutinePage(plain, key: const ValueKey('plain')));
     expect(find.text('Workout'), findsNothing);
   });
@@ -398,10 +388,10 @@ void main() {
       ]),
     ))!;
     await tester.show(RoutineEditor(id: id));
-    for (final label in ['Warm up', 'Add warm-up', 'Workout', 'Add exercises', 'Stretch']) {
+    for (final label in ['Add a warm-up', 'Workout', 'Add an exercise', 'Add a stretch']) {
       await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).first);
     }
-    await tester.scrollUntilVisible(find.text('Warm up'), -200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Add a warm-up'), -200, scrollable: find.byType(Scrollable).first);
     // The first exercise goes up, past the heading of the workout.
     final drag = await tester.startGesture(tester.getCenter(find.byType(ReorderableDragStartListener).first));
     await tester.pump(const Duration(milliseconds: 100));
@@ -422,9 +412,11 @@ void main() {
   testWidgets('a warm-up has no set types to choose', (tester) async {
     final id = (await tester.runAsync(full))!;
     await tester.show(RoutineEditor(id: id));
-    await tester.touch(find.text('Edit sets').first);
-    await tester.touch(find.text('Set 1').first);
-    expect(find.text('Clear targets'), findsOneWidget);
+    // The first is the warm-up.
+    await tester.touch(find.text('Treadmill run'));
+    await tester.touch(find.text('Make the sets different'));
+    await tester.touch(find.text('Set 1'));
+    expect(find.text('Take the set out'), findsOneWidget);
     expect(find.text('Drop set'), findsNothing);
   });
 

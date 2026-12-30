@@ -33,23 +33,44 @@ void main() {
   Future<List<Routine>> routines(WidgetTester tester) => tester.core(store.routines);
 
   Future<void> type(WidgetTester tester, String label, String text) async {
-    final field = find.bySemanticsLabel(label);
+    final field = find.widgetWithText(TextField, label);
     await tester.ensureVisible(field);
     await tester.enterText(field, text);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.answer();
   }
 
-  testWidgets('shows the exercises and duplicates', (tester) async {
+  /// The sheet of a number, a choice or a note.
+  Future<void> done(WidgetTester tester) => tester.hit(find.widgetWithText(BigButton, 'Done').last);
+
+  Future<void> save(WidgetTester tester) => tester.hit(find.widgetWithText(BigButton, 'Save'));
+
+  /// From the list to the page of one exercise, and back.
+  Future<void> exercise(WidgetTester tester, String name) => tester.hit(find.text(name));
+
+  testWidgets('shows the exercises and copies', (tester) async {
     final id = await tester.routine('Upper', [entry(bench), entry(row)]);
     await open(tester, RoutinePage(id));
-    expect(find.text('Start Upper'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Start'), findsOneWidget);
+    expect(find.text('2 exercises'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.byType(ExerciseImage), findsNothing, reason: 'words say it here');
-    await tester.hit(find.text('Duplicate'));
+    await tester.hit(find.text('Copy'));
     await tester.answer();
-    expect(find.text('Start Upper copy'), findsOneWidget);
+    expect(find.text('Upper copy'), findsOneWidget);
     expect((await routines(tester)).map((r) => r.name), ['Upper', 'Upper copy']);
+  });
+
+  testWidgets('the warm-up and the stretch stand closed at the end', (tester) async {
+    final id = await tester.routine('Upper', [
+      entry('treadmill-run', section: Section.warmUp, sets: [planned()]),
+      entry(bench),
+    ]);
+    await open(tester, RoutinePage(id));
+    expect(find.text('Warm-up, 1 exercise'), findsOneWidget);
+    expect(find.text('Treadmill run'), findsNothing);
+    await tester.hit(find.text('Warm-up'));
+    expect(find.text('Treadmill run'), findsOneWidget);
   });
 
   testWidgets('deleting asks first', (tester) async {
@@ -66,23 +87,24 @@ void main() {
 
   testWidgets('leaving with changes asks first, without changes it does not', (tester) async {
     await open(tester, const RoutineEditor());
-    await tester.hit(find.text('Cancel'));
+    await tester.hit(find.byTooltip('Back'));
     expect(find.text('open'), findsOneWidget);
 
     await tester.hit(find.text('open'));
-    await tester.enterText(find.bySemanticsLabel('Routine name'), 'Push');
+    await tester.enterText(find.bySemanticsLabel('Name'), 'Push');
     await tester.answer();
-    await tester.hit(find.text('Cancel'));
-    expect(find.text('Discard changes?'), findsOneWidget);
-    await tester.hit(find.text('Keep editing'));
+    await tester.hit(find.byTooltip('Back'));
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    expect(find.text('This workout stays as it was.'), findsOneWidget);
+    await tester.hit(find.text('Go on with it'));
     await tester.binding.handlePopRoute(); // the system back button
     await tester.answer();
-    await tester.hit(find.text('Discard'));
+    await tester.hit(find.text('Leave'));
     expect(find.text('open'), findsOneWidget);
     expect(await routines(tester), isEmpty);
   });
 
-  testWidgets('editing a routine shows no pictures', (tester) async {
+  testWidgets('changing a workout shows no pictures', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutineEditor(id: id));
     expect(find.text('Dumbbell bench press'), findsOneWidget);
@@ -91,8 +113,56 @@ void main() {
 
   testWidgets('a name is required and the core says so', (tester) async {
     await open(tester, const RoutineEditor());
-    await tester.hit(find.text('Save'));
+    await save(tester);
+    // The core's words.
     expect(find.text('Give the routine a name'), findsOneWidget);
+  });
+
+  testWidgets('an old workout saved without a change loses nothing', (tester) async {
+    final id = await tester.routine('Upper', [
+      entry(
+        bench,
+        notes: 'Slow',
+        sets: [
+          planned(grams: 20000, reps: 8, max: 12, type: SetType.warmUp),
+          planned(grams: 22500, reps: 5),
+        ],
+        alternatives: [row],
+      ),
+      entry('treadmill-run', section: Section.stretch, sets: [planned(duration: 300, distance: 1234)]),
+    ]);
+    String all(Routine r) => [
+      for (final e in r.exercises) ...[
+        e.exerciseId,
+        e.section,
+        e.notes,
+        e.alternatives,
+        for (final s in e.sets)
+          (s.setType, s.restS, s.repsMax, s.target.weightGrams, s.target.reps, s.target.durationS, s.target.distanceM),
+      ],
+    ].join(' ');
+    final before = all((await routines(tester)).single);
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell bench press');
+    await done(tester);
+    await save(tester);
+    expect(all((await routines(tester)).single), before);
+  });
+
+  testWidgets('minus and plus move every set, both ends of a range', (tester) async {
+    final id = await tester.routine('Upper', [
+      entry(bench, sets: [planned(reps: 10, max: 12), planned(reps: 10, max: 12)]),
+    ]);
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell bench press');
+    expect(find.text('10 to 12'), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('More, Reps'));
+    expect(find.text('11 to 13'), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('More, Sets'));
+    await done(tester);
+    await save(tester);
+    final sets = (await routines(tester)).single.exercises.single.sets;
+    expect([for (final s in sets) (s.target.reps, s.repsMax)], List.filled(3, (11, 13)));
   });
 
   testWidgets('a decimal comma works and bad input keeps the old value', (tester) async {
@@ -100,73 +170,99 @@ void main() {
       entry(bench, sets: [planned(grams: 20000, reps: 8)]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('Edit sets'));
-    await type(tester, 'Set 1 weight in kg', '22,5');
-    for (final bad in ['', '.', '1000000']) {
-      await type(tester, 'Set 1 weight in kg', bad);
-      expect(find.text('22.5'), findsOneWidget, reason: bad);
+    await exercise(tester, 'Dumbbell bench press');
+    await tester.hit(find.text('Weight'));
+    await type(tester, 'Weight in kg', '22,5');
+    await done(tester);
+    for (final bad in ['.', '1000000']) {
+      await tester.hit(find.text('Weight'));
+      await type(tester, 'Weight in kg', bad);
+      await done(tester);
+      expect(find.text('22.5 kg'), findsOneWidget, reason: bad);
     }
-    await type(tester, 'Set 1 reps up to', '12');
-    await tester.hit(find.text('Save'));
-    final set = (await routines(tester)).single.exercises.single.sets.single;
-    expect(set.target.weightGrams, 22500);
-    expect(set.target.reps, 8);
-    expect(set.repsMax, 12);
+    await done(tester);
+    await save(tester);
+    expect((await routines(tester)).single.exercises.single.sets.single.target.weightGrams, 22500);
   });
 
-  testWidgets('a rep range that is upside down is not saved', (tester) async {
+  testWidgets('a rep range typed upside down is swapped', (tester) async {
     final id = await tester.routine('Upper', [
       entry(bench, sets: [planned(reps: 8)]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('Edit sets'));
-    await type(tester, 'Set 1 reps up to', '5');
-    await tester.hit(find.text('Save'));
-    expect(find.textContaining('rep range'), findsOneWidget);
-    expect((await routines(tester)).single.exercises.single.sets.single.repsMax, isNull);
+    await exercise(tester, 'Dumbbell bench press');
+    await tester.hit(find.text('Reps'));
+    await type(tester, 'To', '5');
+    await done(tester);
+    expect(find.text('5 to 8'), findsOneWidget);
+    await done(tester);
+    await save(tester);
+    final set = (await routines(tester)).single.exercises.single.sets.single;
+    expect((set.target.reps, set.repsMax), (5, 8));
   });
 
-  testWidgets('sets, type, rest, notes, alternatives and removing', (tester) async {
-    final id = await tester.routine('Upper', [entry(bench), entry(row)]);
+  testWidgets('different sets open as a list, and all the same keeps the warm-up', (tester) async {
+    final id = await tester.routine('Upper', [
+      entry(
+        bench,
+        sets: [
+          planned(reps: 12, type: SetType.warmUp),
+          planned(reps: 10),
+          planned(reps: 8, type: SetType.drop),
+        ],
+      ),
+    ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('1:30').first);
-    await tester.hit(find.text('2:00'));
-    await tester.hit(find.text('Edit sets').first);
-    await tester.hit(find.text('Set 1'));
-    await tester.hit(find.text('Warm-up set'));
-    await tester.hit(find.text('Add set'));
-    await type(tester, 'Notes', 'Slow down');
-
-    await tester.hit(find.text('Add').first);
-    await tester.enterText(find.byType(TextField), 'machine chest press');
-    await tester.answer();
-    await tester.hit(find.text('Machine chest press'));
-    await tester.hit(find.text('Remove exercise'));
-
-    await tester.hit(find.text('Save'));
-    final saved = (await routines(tester)).single;
-    expect(saved.exercises.single.exerciseId, row);
+    await exercise(tester, 'Dumbbell bench press');
+    expect(find.text('Warm-up set'), findsOneWidget);
+    expect(find.text('Set 2, drop set'), findsOneWidget);
+    await tester.hit(find.text('Make them all the same'));
+    expect(find.text('and 1 warm-up set'), findsOneWidget);
+    await done(tester);
+    await save(tester);
+    final sets = (await routines(tester)).single.exercises.single.sets;
+    expect(
+      [for (final s in sets) (s.setType, s.target.reps)],
+      [(SetType.warmUp, 12), (SetType.normal, 10), (SetType.normal, 10)],
+    );
   });
 
-  testWidgets('keeps everything that was edited', (tester) async {
+  testWidgets('equal sets open as two rows', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('1:30'));
+    await exercise(tester, 'Dumbbell bench press');
+    expect(find.text('Sets'), findsOneWidget);
+    expect(find.text('Make the sets different'), findsOneWidget);
+    expect(find.text('Set 1'), findsNothing);
+  });
+
+  testWidgets('sets, type, rest, note, stand-ins and taking out', (tester) async {
+    final id = await tester.routine('Upper', [entry(bench), entry(row)]);
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell bench press');
+    await tester.hit(find.text('Rest'));
     await tester.hit(find.text('2:00'));
-    await tester.hit(find.text('Edit sets'));
+    await tester.hit(find.text('Make the sets different'));
     await tester.hit(find.text('Set 1'));
-    await tester.hit(find.text('Warm-up set'));
-    await tester.hit(find.text('Add set'));
-    await type(tester, 'Notes', 'Slow down');
-    await tester.hit(find.text('Add'));
+    await tester.hit(find.text('Warm-up set').last);
+    await tester.hit(find.text('Take the set out'));
+    await tester.hit(find.text('Add a set'));
+    await tester.hit(find.text('Note'));
+    await tester.enterText(find.byType(TextField), 'Slow down');
+    await done(tester);
+    await tester.hit(find.text('If the machine is taken'));
     await tester.enterText(find.byType(TextField), 'machine chest press');
     await tester.answer();
     await tester.hit(find.text('Machine chest press'));
-    await tester.hit(find.text('Save'));
+    await done(tester);
+    await exercise(tester, 'Machine seated cable row');
+    await tester.scrollUntilVisible(find.text('Take the exercise out'), 100, scrollable: find.byType(Scrollable).last);
+    await tester.hit(find.text('Take the exercise out'));
+    await save(tester);
 
     final saved = (await routines(tester)).single.exercises.single;
-    expect(saved.sets.map((s) => s.restS), [120, 120, 120, 120]);
-    expect(saved.sets.first.setType, SetType.warmUp);
+    expect(saved.exerciseId, bench);
+    expect(saved.sets.map((s) => s.restS), [120, 120, 120]);
     expect(saved.notes, 'Slow down');
     expect(saved.alternatives, ['machine-chest-press']);
   });
@@ -189,9 +285,12 @@ void main() {
       entry(bench, sets: [planned()]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('Edit sets'));
-    await type(tester, 'Set 1 weight in lb', '100');
-    await tester.hit(find.text('Save'));
+    await exercise(tester, 'Dumbbell bench press');
+    await tester.hit(find.text('Weight'));
+    await type(tester, 'Weight in lb', '100');
+    await done(tester);
+    await done(tester);
+    await save(tester);
     expect((await routines(tester)).single.exercises.single.sets.single.target.weightGrams, 45359);
   });
 
@@ -207,19 +306,26 @@ void main() {
     }
     await drag.up();
     await tester.pumpAndSettle();
-    await tester.hit(find.text('Save'));
+    await save(tester);
     expect((await routines(tester)).single.exercises.map((e) => e.exerciseId), [row, bench]);
   });
 
-  testWidgets('fields fit the kind of exercise', (tester) async {
+  testWidgets('the numbers fit the kind of exercise', (tester) async {
     final id = await tester.routine('Cardio', [
       entry('treadmill-run', sets: [planned()]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('Edit sets'));
-    await type(tester, 'Set 1 distance in km', '2,5');
-    await type(tester, 'Set 1 time', '12:00');
-    await tester.hit(find.text('Save'));
+    await exercise(tester, 'Treadmill run');
+    expect(find.text('Reps'), findsNothing);
+    expect(find.text('Weight'), findsNothing);
+    await tester.hit(find.text('Distance in km'));
+    await type(tester, 'Distance in km', '2,5');
+    await done(tester);
+    await tester.hit(find.text('Time'));
+    await type(tester, 'Time', '12:00');
+    await done(tester);
+    await done(tester);
+    await save(tester);
     final target = (await routines(tester)).single.exercises.single.sets.single.target;
     expect([target.distanceM, target.durationS, target.weightGrams], [2500, 720, null]);
   });
@@ -229,10 +335,15 @@ void main() {
       entry('dumbbell-farmer-carry', sets: [planned()]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await tester.hit(find.text('Edit sets'));
-    await type(tester, 'Set 1 weight in kg', '30');
-    await type(tester, 'Set 1 distance in m', '40');
-    await tester.hit(find.text('Save'));
+    await exercise(tester, "Dumbbell farmer carry");
+    await tester.hit(find.text('Weight'));
+    await type(tester, 'Weight in kg', '30');
+    await done(tester);
+    await tester.hit(find.text('Distance in m'));
+    await type(tester, 'Distance in m', '40');
+    await done(tester);
+    await done(tester);
+    await save(tester);
     final target = (await routines(tester)).single.exercises.single.sets.single.target;
     expect([target.weightGrams, target.distanceM], [30000, 40]);
   });
@@ -242,9 +353,20 @@ void main() {
       entry(bench, sets: [planned(grams: 142500, reps: 8, max: 12)], alternatives: [row]),
     ]);
     await open(tester, RoutinePage(id), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.answer();
     expect(tester.takeException(), isNull);
-    await tester.hit(find.text('Edit'));
-    await tester.hit(find.text('Edit sets'));
+    await tester.hit(find.text('Change'));
+    expect(tester.takeException(), isNull);
+    await exercise(tester, 'Dumbbell bench press');
+    expect(tester.takeException(), isNull);
+    final list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.text('Make the sets different'), 100, scrollable: list);
+    await tester.hit(find.text('Make the sets different'));
+    await tester.scrollUntilVisible(find.text('Set 1'), -100, scrollable: list);
+    await tester.hit(find.text('Set 1'));
     expect(tester.takeException(), isNull);
   });
 }
