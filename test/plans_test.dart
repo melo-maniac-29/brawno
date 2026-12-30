@@ -230,9 +230,9 @@ void main() {
 
   testWidgets('every answer gets the plan of the table, with its words', (tester) async {
     String asked(int days) => 'You asked for $days days.';
-    String? gym(int days, int got, String who) => days == got
-        ? 'For the gym, $days days a week, $who.'
-        : '${asked(days)} For the start, $got is the most we have.';
+    String start(int days, int got) => '${asked(days)} For the start, $got is the most we have.';
+    String? gym(int days, int got, String who) =>
+        days == got ? 'For the gym, $days days a week, $who.' : start(days, got);
     const lifting = 'already lifting', fresh = 'new to lifting';
     final gentle = [
       for (var days = 2; days <= 6; days++)
@@ -246,6 +246,11 @@ void main() {
     final dumbbells = [
       for (var days = 2; days <= 5; days++) ('At home with dumbbells, $days days', null),
       ('At home with dumbbells, 5 days', '${asked(6)} With dumbbells, 5 is the most we have.'),
+    ];
+    // Someone new gets no more than the three full body days.
+    final newAtHome = [
+      for (var days = 2; days <= 3; days++) ('At home with dumbbells, $days days', null),
+      for (var days = 4; days <= 6; days++) ('At home with dumbbells, 3 days', start(days, 3)),
     ];
     final none = [
       for (var days = 2; days <= 4; days++) ('No equipment, $days days', null),
@@ -261,8 +266,7 @@ void main() {
         for (var days = 2; days <= 6; days++) ('Already lifting, $days days', gym(days, days, lifting)),
       ],
       (core.Place.gym, Start.gently): gentle,
-      // At home one is not asked, so the answer changes nothing.
-      (core.Place.dumbbells, Start.newToIt): dumbbells,
+      (core.Place.dumbbells, Start.newToIt): newAtHome,
       (core.Place.dumbbells, Start.lifts): dumbbells,
       (core.Place.dumbbells, Start.gently): gentle,
       (core.Place.none, Start.newToIt): none,
@@ -279,7 +283,39 @@ void main() {
         // Nobody who is new or goes gently is given a plan made for those who lift.
         if (start == Start.gently) expect(card.id, gentleFile);
         if (place == core.Place.gym && start == Start.newToIt) expect(card.id, endsWith('-start.json'));
+        if (start == Start.newToIt) {
+          final plan = await tester.ask(card.open);
+          expect(forLifters(plan), isNull, reason: card.title);
+          if (place == core.Place.dumbbells) expect(card.days, lessThanOrEqualTo(3));
+        }
       }
+    }
+  });
+
+  testWidgets('what else is offered to someone new or gentle has the gentler plans first', (tester) async {
+    Future<List<(String, String?)>> others(core.Place place, int days, Start start) async {
+      final shown = await tester.ask(() => offeredWeek(place, days, start));
+      return [
+        for (final card in await tester.ask(() => otherWeeks(place, shown, start)))
+          (card.title, forLifters(await tester.ask(card.open))),
+      ];
+    }
+
+    const lift = 'For people who already lift.';
+    const basics = 'For people who know the basic lifts.';
+    expect(await others(core.Place.gym, 3, Start.newToIt), [
+      ('Gentle start, 3 days', null),
+      ('Already lifting, 3 days', lift),
+      ('Glutes and legs, 3 days', basics),
+    ]);
+    expect(await others(core.Place.gym, 3, Start.gently), [
+      ('New to the gym, 3 days', null),
+      ('Already lifting, 3 days', lift),
+      ('Glutes and legs, 3 days', basics),
+    ]);
+    // It is the plans that say it, each in its own words: every one at the gym that is not a start.
+    for (final card in (await tester.ask(() => ShippedPlans().find(planFilter(place: core.Place.gym)))).plans) {
+      expect(forLifters(await tester.ask(card.open)) == null, card.id.endsWith('-start.json'), reason: card.title);
     }
   });
 

@@ -88,12 +88,15 @@ final shippedPlans = ShippedPlans();
 /// The plans in use everywhere.
 Plans plans = shippedPlans;
 
-/// How one stands to lifting, asked at the gym. [gently] is for someone older, unsteady, or back
-/// after a long time.
+/// How one stands to lifting, or without equipment to training. [gently] is for someone older,
+/// unsteady, or back after a long time.
 enum Start { newToIt, lifts, gently }
 
 /// The plan for those who go gently. It needs a chair and a wall, at the gym as at home.
 const gentleFile = 'assets/plans/none-3-02-steady-start.json';
+
+/// With dumbbells, someone new gets the full body days only, not the split made for more.
+const _mostNewWithDumbbells = 3;
 
 /// The one week of ours offered to these answers. A week whose file name ends in "-start" is for
 /// someone new; at the gym they get no other, and those who lift none of them. Then comes the
@@ -102,21 +105,33 @@ Future<PlanCard> offeredWeek(Place place, int days, Start start) async {
   final weeks = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
   if (start == Start.gently) return weeks.singleWhere((p) => p.id == gentleFile);
   final fit = weeks.where(
-    (p) => p.place == place && (place != Place.gym || p.id.endsWith('-start.json') == (start == Start.newToIt)),
+    (p) =>
+        p.place == place &&
+        (place != Place.gym || p.id.endsWith('-start.json') == (start == Start.newToIt)) &&
+        (place != Place.dumbbells || start != Start.newToIt || p.days <= _mostNewWithDumbbells),
   );
   final nearest = nearestDays(fit.map((p) => p.days), days);
   return fit.firstWhere((p) => p.days == nearest);
 }
 
+/// The sentence with which a plan says it is for people who lift already. Null when it says none.
+String? forLifters(Plan plan) => RegExp(r'For people who\b[^.!?]*\blift[^.!?]*[.!?]').stringMatch(plan.about);
+
 /// The weeks of ours to choose from instead of [shown]: the others of its place and number of days,
-/// and the gentle one.
-Future<List<PlanCard>> otherWeeks(Place place, PlanCard shown) async {
+/// and the gentle one. To someone new or gentle, those made for people who lift come last.
+Future<List<PlanCard>> otherWeeks(Place place, PlanCard shown, Start start) async {
   final weeks = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
-  return [
+  final others = [
     for (final p in weeks)
       if (p.id != shown.id && p.id != gentleFile && p.place == place && p.days == shown.days) p,
     if (shown.id != gentleFile) weeks.singleWhere((p) => p.id == gentleFile),
   ];
+  if (start == Start.lifts) return others;
+  final forThem = <String>{
+    for (final p in others)
+      if (forLifters(await p.open()) != null) p.id,
+  };
+  return [...others.where((p) => !forThem.contains(p.id)), ...others.where((p) => forThem.contains(p.id))];
 }
 
 /// Every file in `assets/plans/`. They are read once, the first time they are asked for.

@@ -75,7 +75,7 @@ extension on WidgetTester {
     await toQuestions();
     await hit(find.text(place));
     await hit(find.bySemanticsLabel('$days days a week'));
-    if (place == 'Gym') await hit(find.text(lifted));
+    await hit(find.text(lifted));
     await until(find.text('Use this plan'));
   }
 
@@ -226,12 +226,41 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('at home there are two questions', (tester) async {
+  testWidgets('the third question is asked at every place, in words that fit it', (tester) async {
     await tester.openApp();
-    await tester.toPlan(place: 'No equipment', days: 2);
-    expect(title('No equipment, 2 days'), findsOneWidget);
-    expect(find.text('Two full body days.'), findsOneWidget);
-    expect(find.textContaining('For the gym'), findsNothing);
+    await tester.toQuestions();
+    for (final (place, question, yes) in [
+      ('Gym', 'Have you lifted before?', 'Yes, I already lift'),
+      ('Home, with dumbbells', 'Have you lifted before?', 'Yes, I already lift'),
+      ('No equipment', 'Have you trained before?', 'Yes, I already train'),
+    ]) {
+      await tester.hit(find.text(place));
+      await tester.hit(find.bySemanticsLabel('3 days a week'));
+      expect(title(question), findsOneWidget, reason: place);
+      for (final answer in ['I am new to it', yes, 'I want to go gently']) {
+        expect(find.text(answer), findsOneWidget, reason: place);
+      }
+      await tester.systemBack();
+      await tester.systemBack();
+    }
+  });
+
+  testWidgets('someone new with dumbbells gets three days at most, and is told', (tester) async {
+    await tester.openApp();
+    await tester.toPlan(place: 'Home, with dumbbells', days: 5);
+    expect(title('At home with dumbbells, 3 days'), findsOneWidget);
+    expect(find.text('You asked for 5 days. For the start, 3 is the most we have.'), findsOneWidget);
+  });
+
+  testWidgets('other plans say which are for people who lift, to those who do not', (tester) async {
+    await tester.openApp();
+    await tester.toPlan();
+    await tester.hit(find.text('Other plans'));
+    await tester.until(find.text('Make my own'));
+    expect(find.textContaining(RegExp(r'^For people who already lift\. \d+ min a day$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^For people who know the basic lifts\. \d+ min a day$')), findsOneWidget);
+    double at(String words) => tester.getTopLeft(find.text(words.replaceFirst(' days', '\u00a0days'))).dy;
+    expect(at('Gentle start, 3 days'), lessThan(at('Already lifting, 3 days')));
   });
 
   testWidgets('I want to go gently leads to the gentle plan for every number of days', (tester) async {

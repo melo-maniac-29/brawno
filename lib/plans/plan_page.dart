@@ -34,11 +34,14 @@ const safetyLine =
 
 /// A plan shown at the first start.
 class PlanOffer {
-  const PlanOffer(this.card, {required this.place, this.why, this.fromOthers = false});
+  const PlanOffer(this.card, {required this.place, required this.start, this.why, this.fromOthers = false});
   final PlanCard card;
 
   /// Where the person said they train.
   final Place place;
+
+  /// What they said about having lifted.
+  final Start start;
 
   /// Why this one, in place of the plan's first sentence.
   final String? why;
@@ -306,7 +309,7 @@ class _PlanPageState extends State<PlanPage> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => OtherPlansPage(place: offer.place, shown: offer.card),
+        builder: (_) => OtherPlansPage(place: offer.place, start: offer.start, shown: offer.card),
       ),
     );
   }
@@ -316,7 +319,11 @@ class _PlanPageState extends State<PlanPage> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => PlanPage(plan, offer: PlanOffer(card, place: widget.offer!.place)),
+        // Whoever taps the row under another plan wants to go gently.
+        builder: (_) => PlanPage(
+          plan,
+          offer: PlanOffer(card, place: widget.offer!.place, start: Start.gently),
+        ),
       ),
     );
   }

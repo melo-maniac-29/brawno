@@ -32,11 +32,11 @@ String? offerReason(Place place, int asked, Start start, int offered) {
   }
   if (asked != offered) {
     final most = switch (place) {
-      Place.gym => 'For the start, $offered is the most we have.',
-      Place.dumbbells => 'With dumbbells, $offered is the most we have.',
-      Place.none => 'Without equipment, $offered is the most we have.',
+      Place.gym => 'For the start',
+      Place.dumbbells => start == Start.newToIt ? 'For the start' : 'With dumbbells',
+      Place.none => 'Without equipment',
     };
-    return 'You asked for $asked days. $most';
+    return 'You asked for $asked days. $most, $offered is the most we have.';
   }
   if (place != Place.gym) return null;
   return 'For the gym, ${daysAWeek(offered)}, ${start == Start.newToIt ? 'new to lifting' : 'already lifting'}.';

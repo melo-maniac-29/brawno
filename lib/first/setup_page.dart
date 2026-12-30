@@ -171,12 +171,7 @@ class _DaysPageState extends State<DaysPage> with _Answering<DaysPage> {
 
   void _answer(int days) {
     final choices = widget.choices;
-    // Only at the gym does the last question lead to another plan.
-    answer(
-      days,
-      () => choices.days = days,
-      next: () => choices.place == Place.gym ? LiftedPage(choices) : OfferedPage.of(choices),
-    );
+    answer(days, () => choices.days = days, next: () => LiftedPage(choices));
   }
 
   @override
@@ -231,10 +226,12 @@ class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
   @override
   Widget build(BuildContext context) {
     final choices = widget.choices;
-    return _Question('Have you lifted before?', [
-      for (final (start, name, under) in const [
+    // Without equipment there is nothing to lift.
+    final lifting = choices.place != Place.none;
+    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', [
+      for (final (start, name, under) in [
         (Start.newToIt, 'I am new to it', 'Or starting again'),
-        (Start.lifts, 'Yes, I already lift', 'For a few months or longer'),
+        (Start.lifts, 'Yes, I already ${lifting ? 'lift' : 'train'}', 'For a few months or longer'),
         (Start.gently, 'I want to go gently', 'Older, unsteady, or back after a long time'),
       ])
         _Answer(

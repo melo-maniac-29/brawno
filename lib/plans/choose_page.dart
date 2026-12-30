@@ -17,12 +17,9 @@ import 'package:material_ui/material_ui.dart';
 class OfferedPage extends StatelessWidget {
   const OfferedPage({super.key, required this.place, required this.days, required this.start});
 
-  /// From what was answered. At home nobody is asked whether they lift.
-  factory OfferedPage.of(SetupChoices choices) => OfferedPage(
-    place: choices.place!,
-    days: choices.days!,
-    start: choices.place == Place.gym ? choices.start! : Start.newToIt,
-  );
+  /// From what was answered.
+  factory OfferedPage.of(SetupChoices choices) =>
+      OfferedPage(place: choices.place!, days: choices.days!, start: choices.start!);
 
   final Place place;
   final int days;
@@ -42,7 +39,7 @@ class OfferedPage extends StatelessWidget {
       final (card, plan) = data;
       return PlanPage(
         plan,
-        offer: PlanOffer(card, place: place, why: offerReason(place, days, start, card.days)),
+        offer: PlanOffer(card, place: place, start: start, why: offerReason(place, days, start, card.days)),
       );
     },
   );
@@ -52,14 +49,17 @@ typedef _Other = ({PlanCard card, Plan plan});
 
 /// The other plans of this place and number of days, and the gentle one.
 class OtherPlansPage extends StatelessWidget {
-  const OtherPlansPage({super.key, required this.place, required this.shown});
+  const OtherPlansPage({super.key, required this.place, required this.start, required this.shown});
   final Place place;
+
+  /// What was answered about having lifted.
+  final Start start;
 
   /// The plan that was offered.
   final PlanCard shown;
 
   Future<List<_Other>> _load() async => [
-    for (final card in await otherWeeks(place, shown)) (card: card, plan: await card.open()),
+    for (final card in await otherWeeks(place, shown, start)) (card: card, plan: await card.open()),
   ];
 
   Future<void> _open(BuildContext context, _Other other) async {
@@ -67,7 +67,10 @@ class OtherPlansPage extends StatelessWidget {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => PlanPage(other.plan, offer: PlanOffer(other.card, place: place, fromOthers: true)),
+        builder: (_) => PlanPage(
+          other.plan,
+          offer: PlanOffer(other.card, place: place, start: start, fromOthers: true),
+        ),
       ),
     );
   }
@@ -77,7 +80,8 @@ class OtherPlansPage extends StatelessWidget {
       Navigator.popUntil(context, (route) => route.settings.name == name || route.isFirst);
 
   String _under(_Other other) {
-    final about = sentences(other.plan.about).firstOrNull;
+    // Someone who does not lift is told first which plans are not meant for them.
+    final about = (start == Start.lifts ? null : forLifters(other.plan)) ?? sentences(other.plan.about).firstOrNull;
     final home = other.card.id == gentleFile ? ', at home' : '';
     return [?about, '${other.card.minutes} min a day$home'].join(' ');
   }
