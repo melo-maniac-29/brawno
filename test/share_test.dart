@@ -239,6 +239,8 @@ void main() {
     choosePhoto = () async => Uint8List.fromList([1, 2, 3]);
     await t.show(SharePage(() => sharedWorkout(id)));
     await t.tapAndAnswer(find.text('Background'));
+    // The photo leaves the phone once the picture is shared, so it is not said to stay.
+    expect(find.text('Nothing is sent until you share'), findsOneWidget);
     await t.tapAndAnswer(find.text('A photo of yours'));
     expect(find.text('That file is not a picture.'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);

@@ -52,7 +52,8 @@ class _Marks extends CustomPainter {
             ? 36
             : 28) /
         88;
-    final gap = min(3.0, size.height / max(most, 1) / 4);
+    // Wide enough that the workouts of one week are told apart also where the picture is small.
+    final gap = min(size.height * 6 / 88, size.height / max(most, 1) / 3);
     final high = min(cap, (size.height - gap * (most - 1)) / max(most, 1));
     canvas
       ..translate(0, size.height)

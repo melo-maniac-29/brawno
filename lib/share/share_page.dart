@@ -109,7 +109,7 @@ class _SharePageState extends State<SharePage> {
         (Ground.dark, null, 'Dark', null),
         (Ground.light, null, 'Light', null),
         (Ground.none, null, 'None', 'To lay over a photo or film in another app'),
-        if (shared is SharedWorkout) (Ground.photo, null, 'A photo of yours', 'It stays on this phone'),
+        if (shared is SharedWorkout) (Ground.photo, null, 'A photo of yours', 'Nothing is sent until you share'),
       ],
     );
     if (chosen == null || !mounted) return;
