@@ -90,7 +90,9 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               value: on,
               onChanged: (value) => _share([mine.history, mine.weight, mine.notes]..[i] = value),
             ),
-          words('Your trainer’s own words about your notes stay until coaching ends.'),
+          words(
+            'Lines that repeat yours are removed. Your trainer’s own words about your notes stay until coaching ends.',
+          ),
           if (part.changes.isNotEmpty) ...[
             const SectionTitle('What they changed'),
             for (final change in part.changes)

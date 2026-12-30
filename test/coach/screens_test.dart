@@ -356,6 +356,11 @@ void main() {
     final phone = await coachingPhone(tester);
     await haveTrainer(tester, phone.part);
     await tester.load(const MyTrainerPage());
-    expect(find.text('Your trainer’s own words about your notes stay until coaching ends.'), findsOneWidget);
+    expect(
+      find.text(
+        'Lines that repeat yours are removed. Your trainer’s own words about your notes stay until coaching ends.',
+      ),
+      findsOneWidget,
+    );
   });
 }

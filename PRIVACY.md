@@ -141,7 +141,8 @@ Your trainer can change your week and coming days. You see what they changed. Th
 
 Turning one of the three off deletes it from the service; to keep your notes out afterwards, a fingerprint of each
 line of the notes you shared and your trainer wrote stays until coaching ends. Turning notes off also removes each
-of your trainer's lines that has one of yours in it. What your trainer wrote in their own words about your notes stays
+of your trainer's lines that has one of yours in it. A very short line of yours, such as a single word, is only
+removed where it stands alone. What your trainer wrote in their own words about your notes stays
 until coaching ends. Ending, which either of you can do at any time, stops them reading at once
 and deletes everything the service kept of your training for them, normally at once and otherwise within minutes.
 The service runs on Cloudflare's free plan, which allows only so much writing a day for everyone together. If that of
