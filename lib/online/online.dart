@@ -32,6 +32,18 @@ const _first = 'NEW';
 /// How often a change is tried while the service itself fails, before it is given up.
 const _faultTries = 20;
 
+const coachEnd = '/v1/coach/end';
+const coachSharing = '/v1/coach/sharing';
+
+/// The name of a queued change that only takes something from what a trainer sees.
+const lessLabel = 'Sharing less with your trainer';
+
+/// Ending coaching, sharing less and blocking go before everything else that waits.
+bool _takesAway(Outgoing change) =>
+    change.path == coachEnd ||
+    change.label == lessLabel ||
+    (change.method == 'PUT' && change.path.startsWith('/v1/blocks/'));
+
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
 /// and another begin, during any wait.
 class SignIn {
@@ -276,6 +288,17 @@ class Online extends ChangeNotifier {
     _ => 'Something went wrong at our end. It will be tried again.',
   };
 
+  /// What to say when an end of coaching cannot be sent.
+  String whyNotEnded() {
+    final held = _held;
+    if (held == null || held.code == 'offline') return 'Connect to the internet first.';
+    final at = held.retryAt?.toLocal();
+    // The account's own limit never holds an end, so this is the service's.
+    if (held.code != 'daily_limit' || at == null) return whyWaiting(DateTime.now());
+    String two(int n) => '$n'.padLeft(2, '0');
+    return 'The service is full for today. It will be sent after ${two(at.hour)}:${two(at.minute)}.';
+  }
+
   /// The changes not yet sent, and those given up.
   Future<List<Outgoing>> waiting() async {
     final mine = _session;
@@ -304,6 +327,7 @@ class Online extends ChangeNotifier {
   Future<Sent> change(String label, String method, String path, {Object? body, String? account}) async {
     final mine = _session;
     if (mine == null || (account != null && account != mine.accountId)) throw Problem('signed_out');
+    await _overtaken(mine.accountId, method, path, body);
     final added = await store.outboxAdd(
       change: Outgoing(
         id: 0,
@@ -325,6 +349,28 @@ class Online extends ChangeNotifier {
     }
     if (!identical(mine, _session)) throw Problem('signed_out');
     return left.any((c) => c.id == added.id) ? Sent.later : Sent.now;
+  }
+
+  /// Drops what a change about to go ahead of the queue would leave to be sent after it, and undo it
+  /// or be refused.
+  Future<void> _overtaken(String account, String method, String path, Object? body) async {
+    if (path == coachEnd) await dropSharing(account);
+    if (method != 'PUT' || !path.startsWith('/v1/blocks/')) return;
+    final person = path.substring('/v1/blocks/'.length);
+    for (final change in await store.outbox(account: account)) {
+      if (change.path == path || change.path == '/v1/follows/$person') await store.outboxRemove(id: change.id);
+    }
+    // Blocking a trainer ends the coaching.
+    if ((await store.coachMine(account: account))?.trainerId == person) await dropSharing(account);
+  }
+
+  /// Takes the changes of what a trainer sees out of the queue, but those for the coaching [keep].
+  Future<void> dropSharing(String account, {String? keep}) async {
+    for (final change in await store.outbox(account: account)) {
+      if (change.path == coachSharing && (jsonDecode(change.body) as Map)['relation'] != keep) {
+        await store.outboxRemove(id: change.id);
+      }
+    }
   }
 
   Future<void>? _sending;
@@ -357,7 +403,8 @@ class Online extends ChangeNotifier {
     var stopped = false;
     while (identical(mine, _session)) {
       // Read each time: one may have been removed meanwhile.
-      final change = (await store.outbox(account: mine.accountId)).where((c) => c.failed == null).firstOrNull;
+      final queued = (await store.outbox(account: mine.accountId)).where((c) => c.failed == null);
+      final change = queued.where(_takesAway).firstOrNull ?? queued.firstOrNull;
       if (change == null || !identical(mine, _session)) break;
       try {
         await sender.write(
@@ -375,8 +422,9 @@ class Online extends ChangeNotifier {
           await _end();
           return;
         }
-        if (p.code == 'not_found' && change.method == 'DELETE') {
-          // Gone is what was wanted.
+        // Gone is what was wanted; and what was for a coaching that has ended is not said again.
+        if (p.code == 'not_found' &&
+            (change.method == 'DELETE' || change.path == coachSharing || change.path == coachEnd)) {
           await _sent(change);
           changed = true;
           continue;
@@ -384,7 +432,7 @@ class Online extends ChangeNotifier {
         final fault = p.code == 'internal' || p.code == 'bad_answer';
         if (fault) await store.outboxAttempt(id: change.id);
         // An end of coaching is never given up: until it arrives, the trainer can read.
-        if (p.waits && !(fault && change.attempts + 1 >= _faultTries && change.path != '/v1/coach/end')) {
+        if (p.waits && !(fault && change.attempts + 1 >= _faultTries && change.path != coachEnd)) {
           _held = p;
           stopped = true;
           break;

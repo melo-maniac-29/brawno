@@ -254,7 +254,7 @@ class _AccountPageState extends State<AccountPage> {
           title: const Text('Sign out?'),
           content: Text(
             '${end.label.substring(endLabel.length)} can still see your training, because ending has not been sent. '
-            'Connect to the internet first.'
+            '${online!.whyNotEnded()}'
             '${others > 0 ? '\n\nOther changes that have not been sent are thrown away too.' : ''}',
           ),
           actionsOverflowButtonSpacing: 8,

@@ -250,4 +250,87 @@ void main() {
       expect(phone.part.online.signedIn, isFalse);
     });
   }
+
+  testWidgets('sharing less takes over from sharing more that still waits', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    final bodies = <Object?>[];
+    await tester.core(() async {
+      await phone.part.share(history: false, weight: true, notes: false);
+      phone.service.answers['PUT /v1/coach/sharing'] = FakeService.error(429, 'daily_limit', retryAt: 4102444800000);
+      await phone.part.share(history: true, weight: true, notes: false);
+      phone.service
+        ..answers['PUT /v1/coach/sharing'] = null
+        ..asked.clear();
+      phone.service.offline = true;
+      // Weight off, while history, which the service never got, stays on.
+      await phone.part.share(history: true, weight: false, notes: false);
+      for (final change in await phone.part.online.waiting()) {
+        final body = jsonDecode(change.body) as Map;
+        bodies.add((change.label, body['history'], body['weight']));
+      }
+    });
+    expect(bodies, [(lessLabel, false, false), ('What your trainer sees', true, false)]);
+    // The sync each share begins ends before the test does.
+    await tester.core(phone.part.sync);
+  });
+
+  testWidgets('a trainer who ends it takes what waits for them off the queue', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    await tester.core(() async {
+      phone.service.answers['PUT /v1/coach/sharing'] = FakeService.error(429, 'daily_limit', retryAt: 4102444800000);
+      await phone.part.share(history: true, weight: false, notes: false);
+      phone.service
+        ..answers['GET /v1/coach'] = {'invites': <Object>[]}
+        ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'active': 0}
+        ..answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+      await phone.part.refresh();
+    });
+    expect(await tester.core(phone.part.online.waiting), isEmpty);
+  });
+
+  testWidgets('signing out says when a full service will take the end', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    final later = DateTime.now().add(const Duration(hours: 3));
+    phone.service.answers['POST /v1/coach/end'] = FakeService.error(
+      429,
+      'daily_limit',
+      retryAt: later.millisecondsSinceEpoch,
+    );
+    await tester.core(phone.part.end);
+    await tester.load(const AccountPage());
+    await tester.hit(find.text('Sign out'));
+    String two(int n) => '$n'.padLeft(2, '0');
+    expect(
+      find.text(
+        'Rahul can still see your training, because ending has not been sent. '
+        'The service is full for today. It will be sent after ${two(later.hour)}:${two(later.minute)}.',
+      ),
+      findsOneWidget,
+    );
+    // The queue's timer goes with the change.
+    phone.service.answers['POST /v1/coach/end'] = null;
+    await tester.core(phone.part.online.flush);
+  });
+
+  testWidgets('blocking the trainer takes what waits for them off the queue', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    final left = await tester.core(() async {
+      phone.service.offline = true;
+      await phone.part.share(history: true, weight: false, notes: false);
+      await phone.part.online.change('Block Rahul', 'PUT', '/v1/blocks/${phone.part.mine!.trainerId}');
+      await phone.part.sync();
+      final left = await phone.part.online.waiting();
+      // The queue's timer goes with the change.
+      phone.service.offline = false;
+      phone.service.answers['PUT /v1/blocks/${phone.part.mine!.trainerId}'] = null;
+      await phone.part.online.flush();
+      await phone.part.sync();
+      return left;
+    });
+    expect(left.map((c) => c.label), ['Block Rahul']);
+  });
 }

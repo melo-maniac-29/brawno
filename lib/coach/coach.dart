@@ -84,6 +84,7 @@ class Coaching extends ChangeNotifier {
     _inviting = File('$folder/coach/inviting');
     _asking = File('$folder/coach/asking');
     _lost = File('$folder/coach/lost');
+    _had = File('$folder/coach/sharing');
     await store.openBook(path: '$folder/coach/clients.db');
     online.onLeave.add(_leave);
     online.addListener(_session);
@@ -101,6 +102,9 @@ class Coaching extends ChangeNotifier {
 
   /// Holds the account that signed in and has not yet been told who its trainer and clients are.
   late File _asking;
+
+  /// What the service has of the sharing, or will have before anything else, while changes of it wait.
+  late File _had;
 
   /// Holds that [lostWords] have still to be said.
   late File _lost;
@@ -151,7 +155,7 @@ class Coaching extends ChangeNotifier {
     final found = account == null ? null : await store.coachMine(account: account);
     final changed = account == null ? <CoachChange>[] : await store.coachChanges(account: account, today: day);
     final held = account == null ? <CoachClient>[] : await store.bookClients(account: account);
-    final queued = account == null ? false : await _queued('/v1/coach/end');
+    final queued = account == null ? false : await _queued(coachEnd);
     final invites = account != null && _inviting.existsSync() && _inviting.readAsStringSync() == account;
     if (account != online.accountId) return;
     _invites = invites;
@@ -251,7 +255,7 @@ class Coaching extends ChangeNotifier {
     if (!_asking.existsSync() || _asking.readAsStringSync() != hold.account) return;
     // An end that waits goes first, or the service would bring back what it ends.
     await online.flush();
-    if (!hold.still() || await _queued('/v1/coach/end') || !hold.still()) return;
+    if (!hold.still() || await _queued(coachEnd) || !hold.still()) return;
     await _mine(hold);
     if (hold.still()) await _list(hold);
     if (!hold.still()) return;
@@ -326,8 +330,10 @@ class Coaching extends ChangeNotifier {
           name: (i['from'] as Map)['name'] as String,
         ),
     ];
+    // What waits for a coaching that has ended is not sent.
+    await online.dropSharing(hold.account, keep: (answer['trainer'] as Map?)?['relation'] as String?);
     // An end that waits to be sent holds here already.
-    if (await _queued('/v1/coach/end')) answer.remove('trainer');
+    if (await _queued(coachEnd)) answer.remove('trainer');
     if (!hold.still()) return;
     await store.coachMineSet(account: hold.account, mine: jsonEncode(answer));
     if (hold.still()) await load();
@@ -467,13 +473,28 @@ class Coaching extends ChangeNotifier {
   Future<Sent> share({required bool history, required bool weight, required bool notes}) async {
     final hold = _need();
     final here = mine!;
-    final sent = await online.change(
-      'What your trainer sees',
+    final waiting = [...(await online.waiting()).where((c) => c.failed == null && c.path == coachSharing)];
+    var had = [here.history, here.weight, here.notes];
+    if (waiting.isNotEmpty && _had.existsSync()) had = (jsonDecode(_had.readAsStringSync()) as List).cast();
+    final wanted = [history, weight, notes];
+    // What the service has and is to keep. It goes ahead of everything, and by itself, so that neither
+    // the day's limit nor something shared anew can hold it back.
+    final less = [for (var i = 0; i < 3; i++) had[i] && wanted[i]];
+    final takes = waiting.isNotEmpty || !listEquals(less, had);
+    for (final change in waiting) {
+      await store.outboxRemove(id: change.id);
+    }
+    _had.writeAsStringSync(jsonEncode(takes ? less : had));
+    Future<Sent> send(String label, List<bool> on) => online.change(
+      label,
       'PUT',
-      '/v1/coach/sharing',
-      body: {'relation': here.relation, 'history': history, 'weight': weight, 'notes': notes},
+      coachSharing,
+      body: {'relation': here.relation, 'history': on[0], 'weight': on[1], 'notes': on[2]},
       account: hold.account,
     );
+    var sent = Sent.now;
+    if (takes) sent = await send(lessLabel, less);
+    if (hold.still() && (!takes || !listEquals(wanted, less))) sent = await send('What your trainer sees', wanted);
     if (!hold.still()) return sent;
     await store.coachMineSet(
       account: hold.account,
@@ -499,7 +520,7 @@ class Coaching extends ChangeNotifier {
     final sent = await online.change(
       '$endLabel${mine!.name}',
       'POST',
-      '/v1/coach/end',
+      coachEnd,
       body: {'relation': mine!.relation},
       account: hold.account,
     );
