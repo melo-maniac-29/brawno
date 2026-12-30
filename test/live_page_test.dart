@@ -31,6 +31,70 @@ Future<int> pair() => saveRoutine([
 void main() {
   useLiveModel();
 
+  testWidgets('what draws the running workout rests while another page covers it, and is right again after', (
+    tester,
+  ) async {
+    await tester.runAsync(() => live.start(null));
+    var drawn = 0;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: LiveBuilder(
+          elapsed: true,
+          builder: (context) {
+            drawn++;
+            return Text('at ${live.elapsed.inSeconds}');
+          },
+        ),
+      ),
+    );
+    clock += 1000;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('at 1'), findsOneWidget);
+    navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Text('over it')));
+    await tester.pumpAndSettle();
+    drawn = 0;
+    clock += 5000;
+    await tester.pump(const Duration(seconds: 5));
+    expect(drawn, 0);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('at 6'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('without a countdown the clock draws nothing, and a rest is drawn to its end', (tester) async {
+    await tester.open();
+    var drawn = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LiveBuilder(
+          builder: (context) {
+            drawn++;
+            return Text('left ${live.restLeft?.inSeconds}');
+          },
+        ),
+      ),
+    );
+    drawn = 0;
+    clock += 5000;
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(drawn, 0);
+    await tester.runAsync(() => live.complete(live.current!.$1.sets[live.current!.$2].id));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('left 90'), findsOneWidget);
+    clock += 89000;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('left 1'), findsOneWidget);
+    clock += 1000;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('left null'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('one tap on Done completes the prefilled set and starts the rest', (tester) async {
     await tester.open();
     expect(find.text('Set 1 of 3'), findsOneWidget);

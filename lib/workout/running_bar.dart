@@ -10,6 +10,7 @@ class RunningBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LiveBuilder(
+    elapsed: true,
     builder: (context) {
       final workout = live.workout;
       if (workout == null) return const SizedBox();

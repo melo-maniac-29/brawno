@@ -176,9 +176,14 @@ void showLiveError(BuildContext context) {
   showError(context, message);
 }
 
-/// Rebuilds with the running workout, the settings and, twice a second, the clock.
+/// Rebuilds with the running workout, the settings and, twice a second, the clock: while a rest or a
+/// hold counts down, or always with [elapsed]. Drawing when nothing moves, or under another page,
+/// costs battery and disturbs screen readers.
 class LiveBuilder extends StatefulWidget {
-  const LiveBuilder({super.key, required this.builder});
+  const LiveBuilder({super.key, this.elapsed = false, required this.builder});
+
+  /// Whether the time since the start is shown.
+  final bool elapsed;
   final WidgetBuilder builder;
 
   @override
@@ -187,11 +192,26 @@ class LiveBuilder extends StatefulWidget {
 
 class _LiveBuilderState extends State<LiveBuilder> {
   Timer? _clock;
+  var _seen = true;
+  var _counting = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _seen = TickerMode.valuesOf(context).enabled;
+  }
 
   @override
   void dispose() {
     _clock?.cancel();
     super.dispose();
+  }
+
+  void _tick() {
+    final counted = _counting;
+    _counting = live.restLeft != null || (live.holdLeft ?? Duration.zero) > Duration.zero;
+    // Once more as it runs out.
+    _seen && (widget.elapsed || _counting || counted) ? setState(() {}) : live.ring();
   }
 
   @override
@@ -204,7 +224,7 @@ class _LiveBuilderState extends State<LiveBuilder> {
         _clock?.cancel();
         _clock = null;
       } else {
-        _clock ??= Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() {}));
+        _clock ??= Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
       }
       return widget.builder(context);
     },

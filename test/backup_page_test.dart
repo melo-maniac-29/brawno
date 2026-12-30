@@ -82,6 +82,14 @@ void main() {
     expect(names(), isEmpty);
   });
 
+  testWidgets('a backup of one day names that day once', (tester) async {
+    picked = await otherPhone(tester, count: 1);
+    await tester.show(const BackupPage());
+    await choose(tester, 'Restore from a file');
+    expect(find.textContaining('The workout is from 1 November'), findsOneWidget);
+    expect(find.textContaining(' to 1 November'), findsNothing);
+  });
+
   testWidgets('restore says what goes, keeps a copy, and can be put back', (tester) async {
     picked = await otherPhone(tester);
     await tester.show(const BackupPage());
