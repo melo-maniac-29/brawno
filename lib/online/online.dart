@@ -383,7 +383,8 @@ class Online extends ChangeNotifier {
         }
         final fault = p.code == 'internal' || p.code == 'bad_answer';
         if (fault) await store.outboxAttempt(id: change.id);
-        if (p.waits && !(fault && change.attempts + 1 >= _faultTries)) {
+        // An end of coaching is never given up: until it arrives, the trainer can read.
+        if (p.waits && !(fault && change.attempts + 1 >= _faultTries && change.path != '/v1/coach/end')) {
           _held = p;
           stopped = true;
           break;

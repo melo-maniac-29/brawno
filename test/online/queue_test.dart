@@ -307,4 +307,18 @@ void main() {
     await online.flush();
     expect(await _waiting(), isEmpty);
   });
+
+  test('an end of coaching is never given up: until it arrives, the trainer can read', () async {
+    final service = FakeService()..answers['POST /v1/coach/end'] = FakeService.error(500, 'internal');
+    final online = await signedIn(service);
+    addTearDown(online.dispose);
+    expect(
+      await online.change('End of coaching with Rahul', 'POST', '/v1/coach/end', body: {'relation': '1'}),
+      Sent.later,
+    );
+    for (var i = 0; i < 25; i++) {
+      await online.flush();
+    }
+    expect((await _waiting()).single.failed, isNull);
+  });
 }

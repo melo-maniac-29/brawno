@@ -203,6 +203,9 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
   and the list's summary. Ending, blocking or deleting either account stops reading at once. The object is emptied in
   the same request. If that fails, and after `./review remove-account`, a job every five minutes does it (20 objects a
   run), and tries a failing one again until it works.
+- On the free plan, writes a day are limited. With those of the objects used up, ending still stops reading at once,
+  but the object is emptied only after 00:00 UTC. With those of D1 used up, ending itself fails until 00:00 UTC and the
+  trainer can read until then; the app never gives an end up, and sends it when it is next open.
 - Cloudflare can restore a SQLite-backed object to any moment of the past 30 days, so what was deleted from one still
   exists in that recovery log for up to 30 days. The privacy notice says so.
 - The object keeps body weight and notes only while they are shared, and workouts from before the first day only when

@@ -144,6 +144,10 @@ line of the notes you shared and your trainer wrote stays until coaching ends. T
 of your trainer's lines that has one of yours in it. What your trainer wrote in their own words about your notes stays
 until coaching ends. Ending, which either of you can do at any time, stops them reading at once
 and deletes everything the service kept of your training for them, normally at once and otherwise within minutes.
+The service runs on Cloudflare's free plan, which allows only so much writing a day for everyone together. If that of
+the stored copies is used up, your trainer still cannot read, but the copy is deleted only after 00:00 UTC. If that of
+the database is used up, the end cannot be recorded: your trainer can read until it is, and the app keeps sending it,
+which works again after 00:00 UTC when the app is open.
 Blocking them or deleting either account does too. Deleted training can still be restored by Cloudflare's recovery
 for up to 30 days.
 The trainer's app also keeps a copy on their phone, to work without internet. When it ends, their app is told to
