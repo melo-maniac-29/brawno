@@ -1081,3 +1081,19 @@ fn what_goes_while_the_clock_is_wrong_goes_again_with_the_services_time() {
         .unwrap();
     assert!(request(&mut s, ahead + 2000).is_none());
 }
+
+#[test]
+fn a_workout_just_past_the_services_limit_is_not_marked_as_sent() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    // Four minutes ahead, too little to count as wrong, and a workout right at the day's edge.
+    let end = NOW + DAY + 120_000;
+    s.start_workout(Some(upper), end - 60_000).unwrap();
+    finish_all(&mut s, end);
+    let (body, first) = request(&mut s, NOW + 240_000).unwrap();
+    assert_eq!(first.workouts.len(), 1);
+    s.coach_apply("a", Some(&body), &told(NOW), TODAY, NOW + 240_000)
+        .unwrap();
+    let (_, later) = request(&mut s, NOW + 600_000).unwrap();
+    assert_eq!(later.workouts.len(), 1);
+}
