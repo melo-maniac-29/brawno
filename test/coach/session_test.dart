@@ -1,9 +1,11 @@
 /// What coaching does when the service ends the session, and whose data the phone keeps.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/online/online.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -146,5 +148,35 @@ void main() {
       expect(file.existsSync(), isFalse);
       folder.deleteSync(recursive: true);
     });
+  });
+
+  testWidgets('after a day’s limit, syncing waits for the time the service says', (tester) async {
+    final service = FakeService();
+    final vault = FakeVault()..text = jsonEncode({'token': 'session-token', 'account': me, 'adult': true});
+    final online = Online(
+      Uri.parse('https://service.test'),
+      google: FakeGoogle(),
+      vault: vault,
+      send: service.send,
+      retryAfter: const Duration(milliseconds: 20),
+    );
+    final (part, folder) = await tester.core(() async {
+      await online.load();
+      final folder = await Directory.systemTemp.createTemp('coach_limit');
+      return ((await coachingIn(online, folder.path))!, folder);
+    });
+    addTearDown(() {
+      part.dispose();
+      folder.deleteSync(recursive: true);
+    });
+    await haveTrainer(tester, part);
+    final tomorrow = DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch;
+    service.answers['POST /v1/coach/sync'] = FakeService.error(429, 'daily_limit', retryAt: tomorrow);
+    await tester.core(() async {
+      await store.coachAsk(key: 'week', ask: true, version: 2);
+      await part.sync();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    expect(service.requests.where((r) => r == 'POST /v1/coach/sync'), hasLength(1));
   });
 }
