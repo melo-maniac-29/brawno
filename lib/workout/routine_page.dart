@@ -10,6 +10,7 @@ import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -149,7 +150,8 @@ class _RoutinePageState extends State<RoutinePage> {
           child: Wrap(
             spacing: 32,
             children: [
-              if (routine.exercises.isNotEmpty)
+              // Left out altogether where there is none: an empty one would still take its space.
+              if (team != null && routine.exercises.isNotEmpty)
                 TeamEntry(
                   quiet: true,
                   label: 'With others',

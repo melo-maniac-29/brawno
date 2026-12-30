@@ -233,15 +233,18 @@ class _SharePageState extends State<SharePage> {
               decoration: const InputDecoration(labelText: 'Name'),
             ),
           ),
+          // Above its field, where a long question can take the lines it needs.
           across(
-            TextField(
-              controller: _about,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [LengthLimitingTextInputFormatter(500)],
-              onChanged: (_) => _described = true,
-              maxLines: 4,
-              minLines: 1,
-              decoration: const InputDecoration(labelText: 'Who is it for? You can leave it out.'),
+            Labelled(
+              'Who is it for? You can leave it out.',
+              child: TextField(
+                controller: _about,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: [LengthLimitingTextInputFormatter(500)],
+                onChanged: (_) => _described = true,
+                maxLines: 4,
+                minLines: 1,
+              ),
             ),
           ),
           ValueRow('Where', value: _place == null ? 'Choose' : placeName(_place!), onTap: _choosePlace),
