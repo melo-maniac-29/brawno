@@ -248,7 +248,7 @@ void main() {
     // The photo leaves the phone once the picture is shared, so it is not said to stay.
     expect(find.text('It becomes part of the picture'), findsOneWidget);
     await t.tapAndAnswer(find.text('A photo of yours'));
-    expect(find.text('That file is not a picture.'), findsOneWidget);
+    expect(find.text('That picture could not be opened'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
   });
 

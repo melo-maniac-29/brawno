@@ -72,7 +72,7 @@ void main() {
     expect(files, contains('ALLOCATOR_SOFTWARE'));
     expect(files, contains('setTargetSize'));
     expect(files, contains('compress(Bitmap.CompressFormat.JPEG'));
-    expect(files, contains('"That file is not a picture."'));
+    expect(files, contains('"That picture could not be opened"'));
   });
 
   test('the release is refused without the fingerprint of its key', () async {

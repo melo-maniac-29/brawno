@@ -159,7 +159,7 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
             } catch (e: CharacterCodingException) {
                 wrong = "This file is not text"
             } catch (e: ImageDecoder.DecodeException) {
-                wrong = "That file is not a picture."
+                wrong = "That picture could not be opened"
             } catch (e: Exception) {
                 // Another app's file can fail in any way; the plain words above say enough.
             } catch (e: OutOfMemoryError) {

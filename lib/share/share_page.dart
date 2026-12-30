@@ -130,13 +130,13 @@ class _SharePageState extends State<SharePage> {
     if (chosen == Ground.photo) {
       Uint8List? bytes;
       if (!await attempt(context, () async => bytes = await choosePhoto()) || bytes == null || !mounted) return;
-      // A file that is not a picture says so here, not as a grey box.
+      // A picture that cannot be shown says so here, not as a grey box.
       final photo = MemoryImage(bytes!);
       var broken = false;
       await precacheImage(photo, context, onError: (_, _) => broken = true);
       if (!mounted) return;
       if (broken) {
-        showNote(ScaffoldMessenger.of(context), 'That file is not a picture.');
+        showNote(ScaffoldMessenger.of(context), 'That picture could not be opened');
         return;
       }
       _photo?.evict();
