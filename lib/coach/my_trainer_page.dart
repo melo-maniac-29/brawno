@@ -44,24 +44,11 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
   });
 
   Future<void> _end(String name) async {
-    final keep = await chooseOption<bool>(
-      context,
-      title: 'End coaching with $name?',
-      about: 'Nothing more of your training is shared.',
-      options: [
-        (false, Icons.delete_outline, 'End, and erase their copy', endWords(name)),
-        (
-          true,
-          Icons.folder_outlined,
-          'End, and let them keep it',
-          'We delete our copy. $name’s app keeps what it already has.',
-        ),
-      ],
-    );
-    if (keep == null || !mounted) return;
+    final yes = await confirm(context, title: 'End coaching with $name?', body: endWords(name), action: 'End coaching');
+    if (!yes || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     await attempt(context, () async {
-      final sent = await coaching!.end(keep: keep);
+      final sent = await coaching!.end();
       showNote(
         messenger,
         sent == Sent.now ? 'Coaching has ended.' : 'Coaching ends when you are connected. Nothing more is sent.',

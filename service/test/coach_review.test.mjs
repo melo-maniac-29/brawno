@@ -47,14 +47,13 @@ async function behind(name, statements) {
   }
 }
 
-test('1: ending, sharing less, taking back leave to keep and blocking are never stopped by the day’s limit', async () => {
+test('1: ending, sharing less and blocking are never stopped by the day’s limit', async () => {
   const two = await pair({ weight: true, notes: true })
   await used(two.client)
   assert.equal((await share(two.client, { weight: true })).status, 200, 'less')
   assert.equal((await share(two.client, {})).status, 200, 'nothing')
   assert.equal((await share(two.client, { notes: true })).code, 'daily_limit', 'more counts')
-  assert.equal((await end(two.client, { keep: true })).status, 204)
-  await ok('DELETE', `/v1/coach/kept/${two.trainer.id}`, { token: two.client.token })
+  assert.equal((await end(two.client)).status, 204)
 
   const three = await pair()
   await used(three.trainer)
@@ -236,28 +235,6 @@ test('13: an alarm that cannot read its state removes nothing', async () => {
   await behind(one.name, 'ALTER TABLE meta RENAME COLUMN ended TO broken; INSERT INTO weights (at_ms, grams) VALUES (5, 5)')
   await wait(2500)
   assert.equal((await one.held()).weights.length, 1)
-})
-
-test('14: many kept copies are told in pages', async () => {
-  const trainer = await person()
-  const add = db.prepare('INSERT INTO accounts (id, adult_month, created_at, updated_at) VALUES (?, 0, 0, 0)')
-  const keep = db.prepare('INSERT INTO coach_kept (client_id, trainer_id, n) VALUES (?, ?, ?)')
-  const ids = Array.from({ length: 250 }, () => hex())
-  await db.batch(ids.map((id) => add.bind(id)))
-  await db.batch(ids.map((id, i) => keep.bind(id, trainer.id, i + 1)))
-  const two = await pair({}, trainer)
-  const seen = []
-  const items = []
-  let cursor = null
-  do {
-    const page = await clients(trainer, cursor)
-    assert.ok(page.kept.length <= 100)
-    seen.push(...page.kept)
-    items.push(...page.items)
-    cursor = page.next
-  } while (cursor)
-  assert.deepEqual([new Set(seen).size, seen.length], [250, 250])
-  assert.deepEqual(items.map((c) => c.person.id), [two.client.id])
 })
 
 test('15: an invitation is renewed at the limit, and a code is withdrawn however it is typed', async () => {

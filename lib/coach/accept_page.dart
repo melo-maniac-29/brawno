@@ -134,6 +134,7 @@ class _AcceptPageState extends State<AcceptPage> {
         Say('${from.name} wants to be your trainer.'),
         const SectionTitle('They will see'),
         words(alwaysShared),
+        words('Their app keeps a copy of it on their phone. When coaching ends, it is told to erase it.'),
         const SectionTitle('They can'),
         words('Change your week and coming days. You see what changed, and you can ask for it back.'),
         const SectionTitle('Also show them, if you like'),

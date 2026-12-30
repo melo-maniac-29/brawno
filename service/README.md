@@ -180,12 +180,11 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 | `GET /v1/coach/invites`, `DELETE /v1/coach/invites/{code}` | Open ones; take back or decline | trainer, or the one invited |
 | `POST /v1/coach/preview` | Who a code is from, before accepting | client |
 | `POST /v1/coach/accept` | Accept, saying what is shared | client |
-| `GET /v1/coach` | Your trainer, invitations, and who may keep a copy | client |
+| `GET /v1/coach` | Your trainer and invitations | client |
 | `PUT /v1/coach/sharing` | Earlier workouts, body weight, notes: on or off | client |
 | `POST /v1/coach/sync` | Week, date changes, finished and removed workouts, weights, asks | client |
 | `GET /v1/coach/training?since=` | The same without sending anything | client |
-| `POST /v1/coach/end` | End it, `{"keep":true}` to let the trainer's phone keep its copy | client |
-| `DELETE /v1/coach/kept/{trainer}` | Take that leave back | client |
+| `POST /v1/coach/end` | End it | client |
 | `GET /v1/clients?cursor=` | Clients, each with last trained and this week's days | trainer |
 | `GET /v1/clients/{id}/training?since=` | Week, date changes, short history, weights | trainer |
 | `GET /v1/clients/{id}/workouts?after=` | Workouts as they arrived, 50 at a time | trainer |
@@ -198,7 +197,7 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
   ask are one item each, from the client and from the trainer. Ten years of workouts take two days. The count is kept
   under the keyed hash of the sign-in, so a new account gets no new one. `daily_limit` with `retry_at` says when to go
   on.
-- What only takes away is never stopped by the day's limit: ending, sharing less, taking back leave to keep, and
+- What only takes away is never stopped by the day's limit: ending, sharing less and
   blocking. The limit per minute holds for them too.
 - What a client shares is in a Durable Object of their own ([`coach_store`](src/coach_store.rs)); D1 has the relation
   and the list's summary. Ending, blocking or deleting either account stops reading at once. The object is emptied in
@@ -208,6 +207,27 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
   exists in that recovery log for up to 30 days. The privacy notice says so.
 - The object keeps body weight and notes only while they are shared, and workouts from before the first day only when
   asked for.
+
+Each line of a note on a planned exercise is one more item, at most 300 a request. The store keeps a mark for at most
+2,000 lines of each side; a line it cannot mark is not kept.
+
+### The most one account can make it write
+
+In one day, by rows written. Whatever a request holds is counted: at most 200 writes and 2,000 items.
+
+| What is sent | Object rows for one item | For 2,000 items |
+|---|---|---|
+| A finished or removed workout (the row and its index) | 2 | 4,000 |
+| A body weight (with the oldest dropped) | 2 | 4,000 |
+| A deleted body weight, or a line of a note | 1 | 2,000 |
+| A plan change (history, its trimming, the mark of it, the slot) | 4, one more for a new date | 10,000 |
+| Asking for a change back, or taking that back | 5 | 10,000 |
+
+So items write at most 10,000 object rows, a tenth of the free 100,000. The 200 requests add at most 400 (the week
+and what the phone has). Sharing less or ending rewrites or deletes what is stored, once: what was stored that same day
+at most doubles the figure to 20,000, and what was stored before costs once the rows it cost to write. Ten years of
+workouts are about 4,000. D1 gets at most about 3,000 rows: 10 for a write such as accepting, 3 for a sync (the day's
+two counts and the list's summary).
 
 ### What a phone must do
 
@@ -221,8 +241,8 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 - An ask carries the slot's `version`; an older one than the slot's is ignored.
 - Send the same `date` for a workout each time, and `removed` when one is deleted.
 - Show a slot the trainer wrote as changed when `value` differs from `was`; `was_as_week` means the week said it.
-- A trainer's phone, having read every page of `clients`, erases what it holds of any relation in neither `items` nor
-  `kept`, both of which run over all the pages. A `workout` of null erases that one.
+- A trainer's phone, having read every page of `clients`, erases what it holds of any relation not in `items`, over all
+  the pages. A `workout` of null erases that one.
 - `not_found` on a sync means coaching has ended.
 
 ### What it costs on the free plan

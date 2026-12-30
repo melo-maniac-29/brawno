@@ -129,3 +129,14 @@ test('a body weight the client deleted goes from the trainer’s view too', asyn
   await synced(client, { unweighed: [9] })
   assert.deepEqual((await training(trainer, client)).weights, [{ at_ms: 5, grams: 70_000 }])
 })
+
+test('ending leaves the trainer nothing, whatever an app asks for', async () => {
+  const { trainer, client } = await pair()
+  await synced(client, { workouts: [workout()] })
+  assert.equal((await end(client, { keep: true })).status, 204)
+  const list = await clients(trainer)
+  assert.deepEqual([list.items, list.kept], [[], undefined])
+  assert.equal((await ok('GET', '/v1/coach', { token: client.token })).kept, undefined)
+  assert.equal((await call('DELETE', `/v1/coach/kept/${trainer.id}`, { token: client.token })).code, 'not_found')
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'coach_kept'").first('n'), 0)
+})

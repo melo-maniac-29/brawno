@@ -6,7 +6,7 @@
 //! longer shared before anything is read.
 use brawno_api::{
     coach::{
-        Accept, Client, Clients, End, Invitation, Invite, Invited, Kept, MyCoaching, Redeem, Share,
+        Accept, Client, Clients, End, Invitation, Invite, Invited, MyCoaching, Redeem, Share,
         Sharing, Summary, Trainer, MAX_CHANGES, MAX_SYNC, MAX_WORKOUTS,
     },
     Code, Person,
@@ -30,7 +30,7 @@ use crate::{
 /// Clients one trainer may have, the same for every plan while all is free. A trigger holds it too.
 const MOST_CLIENTS: i64 = 200;
 /// Items one person may send in a day to a store, whatever they are: ten years of workouts over two
-/// days, and 4% of the rows the objects may write in a day on the free plan.
+/// days, and at most a tenth of the rows the objects may write in a day on the free plan.
 const ITEMS_A_DAY: i64 = 2000;
 /// The largest number a database here holds without losing part of it.
 pub const MOST_EXACT: i64 = (1 << 53) - 1;
@@ -325,10 +325,7 @@ pub async fn accept(call: &mut Call) -> Answer {
         let used = "DELETE FROM coach_invites WHERE code = ?1
                     AND EXISTS (SELECT 1 FROM coaching WHERE client_id = ?2 AND n = ?3)";
         let used = sql!(&call.db, used, code, caller.id, n)?;
-        let kept = "DELETE FROM coach_kept WHERE client_id = ?1
-                    AND trainer_id = (SELECT trainer_id FROM coaching WHERE client_id = ?1)";
-        let kept = sql!(&call.db, kept, caller.id)?;
-        store::once(&call.db, &write, call.now, vec![insert, used, kept])
+        store::once(&call.db, &write, call.now, vec![insert, used])
             .await
             .map_err(|e| {
                 if e.is_taken("coaching.client_id") {
@@ -370,13 +367,6 @@ struct InvitedRow {
     from: Named,
 }
 
-#[derive(Deserialize)]
-struct KeptRow {
-    n: i64,
-    #[serde(flatten)]
-    trainer: Named,
-}
-
 async fn state(call: &Call, caller: &Caller) -> Answer<MyCoaching> {
     let trainer = match relation(call, &caller.id).await? {
         None => None,
@@ -397,8 +387,6 @@ async fn state(call: &Call, caller: &Caller) -> Answer<MyCoaching> {
     } else {
         Vec::new()
     };
-    let query = include_str!("queries/coach_kept_by.sql");
-    let kept: Vec<KeptRow> = store::all(sql!(&call.db, query, caller.id)?).await?;
     Ok(MyCoaching {
         trainer,
         invites: invites
@@ -407,13 +395,6 @@ async fn state(call: &Call, caller: &Caller) -> Answer<MyCoaching> {
                 code: row.code,
                 from: row.from.person(),
                 expires_at: row.expires_at,
-            })
-            .collect(),
-        kept: kept
-            .into_iter()
-            .map(|row| Kept {
-                relation: row.n.to_string(),
-                person: row.trainer.person(),
             })
             .collect(),
     })
@@ -444,33 +425,12 @@ pub async fn leave(call: &mut Call) -> Answer {
         if relation(call, &caller.id).await?.is_some() {
             let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
             same(&found, &end.relation)?;
-            let mut statements = Vec::new();
-            if end.keep {
-                let query = "INSERT OR REPLACE INTO coach_kept (client_id, trainer_id, n)
-                             SELECT client_id, trainer_id, n FROM coaching WHERE client_id = ?1 AND n = ?2";
-                statements.push(sql!(&call.db, query, caller.id, found.n)?);
-            }
             let query = "DELETE FROM coaching WHERE client_id = ?1 AND n = ?2";
-            statements.push(sql!(&call.db, query, caller.id, found.n)?);
-            store::once(&call.db, &write, call.now, statements).await?;
-        }
-    }
-    reconcile(&call.env, &call.db).await;
-    reply::done()
-}
-
-/// A client takes back the leave to keep a copy.
-pub async fn forget(call: &mut Call, trainer: &str) -> Answer {
-    let caller = session::required(call).await?;
-    let write = call.write_to_end(&caller, b"").await?;
-    if !write.done {
-        let query = "SELECT count(*) AS n FROM coach_kept WHERE client_id = ?1 AND trainer_id = ?2";
-        if store::number(sql!(&call.db, query, caller.id, trainer)?).await? != 0 {
-            let query = "DELETE FROM coach_kept WHERE client_id = ?1 AND trainer_id = ?2";
-            let delete = sql!(&call.db, query, caller.id, trainer)?;
+            let delete = sql!(&call.db, query, caller.id, found.n)?;
             store::once(&call.db, &write, call.now, vec![delete]).await?;
         }
     }
+    reconcile(&call.env, &call.db).await;
     reply::done()
 }
 
@@ -785,22 +745,12 @@ struct ClientRow {
     done: u8,
 }
 
-#[derive(Deserialize)]
-struct Number {
-    n: i64,
-}
-
-/// Kept copies told in one page.
-const KEPT: usize = 100;
-
 pub async fn clients(call: &mut Call) -> Answer {
     let caller = people::own(call).await?;
-    // Where the clients and the kept copies each are.
     let cursor = call.query("cursor")?;
-    let [after, kept_after] = check::cursor(cursor.as_deref().or(Some("0.0")))?;
+    let [after] = check::cursor(cursor.as_deref().or(Some("0")))?;
     let query = include_str!("queries/coach_clients.sql");
     let rows: Vec<ClientRow> = store::all(sql!(&call.db, query, caller.id, after)?).await?;
-    let last = rows.last().map_or(after, |r| r.n);
     let page = store::page(
         rows,
         |r| r.n.to_string(),
@@ -825,29 +775,16 @@ pub async fn clients(call: &mut Call) -> Answer {
             },
         },
     );
-    let query = include_str!("queries/coach_kept_of.sql");
-    let mut kept: Vec<Number> = store::all(sql!(&call.db, query, caller.id, kept_after)?).await?;
-    let more_kept = kept.len() > KEPT;
-    kept.truncate(KEPT);
-    let next = (page.next.is_some() || more_kept).then(|| {
-        // A list that has ended gives nothing more.
-        let after = match &page.next {
-            Some(next) => next.clone(),
-            None => last.to_string(),
-        };
-        format!("{after}.{}", kept.last().map_or(kept_after, |k| k.n))
-    });
     reply::json(&Clients {
         items: page.items,
-        next,
-        kept: kept.into_iter().map(|k| k.n.to_string()).collect(),
+        next: page.next,
         active: own_row(call, &caller.id).await?.clients,
     })
 }
 
-/// What blocking ends between two people: coaching either way, invitations and leave to keep.
+/// What blocking ends between two people: coaching either way and invitations.
 pub fn part(db: &D1Database, me: &str, other: &str) -> Answer<Vec<D1PreparedStatement>> {
-    ["coaching", "coach_invites", "coach_kept"]
+    ["coaching", "coach_invites"]
         .iter()
         .map(|table| {
             let query = format!(

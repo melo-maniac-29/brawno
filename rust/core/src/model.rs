@@ -478,8 +478,6 @@ pub struct CoachClient {
     pub week_of: Option<String>,
     pub planned: u8,
     pub done: u8,
-    /// Coaching has ended and the person let the trainer keep this.
-    pub kept: bool,
     /// Changes of the trainer's still to be sent.
     pub waiting: i64,
 }

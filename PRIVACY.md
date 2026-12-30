@@ -144,9 +144,9 @@ line of the notes you shared and your trainer wrote stays until coaching ends. E
 and deletes everything the service kept of your training for them, normally at once and otherwise within minutes.
 Blocking them or deleting either account does too. Deleted training can still be restored by Cloudflare's recovery
 for up to 30 days.
-The trainer's app also keeps a copy on their phone, to work without internet. When it ends, their app erases it,
-unless you say they may keep it. We can ask their app to erase; we cannot undo screenshots, notes they made
-themselves or a changed app.
+The trainer's app also keeps a copy on their phone, to work without internet. When it ends, their app is told to
+erase it, and does the next time it connects. We cannot undo screenshots, notes they made themselves or a changed
+app.
 
 The service also keeps that you are linked, since when, which days of this week had a workout and when you last
 trained, and how many things you sent today.
@@ -165,6 +165,11 @@ published, the plans you are counted on, which team workout you are in, your two
 told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
 you have not said whether to keep. Signing out leaves the team workout first and throws away what has not been sent,
 except a leave the service has not heard of yet, and so does moving to a new phone.
+
+With a trainer, the app's data and so Android's backups also hold: who your trainer is, what you share, what they
+changed, and which of your week, dates, workouts and body weights they have. A trainer's copy of their clients'
+training is in a file of its own that Android's backups leave out. Signing out erases both. If the service ends your
+sign-in instead, they stay until another account signs in.
 
 ## Notifications
 

@@ -113,7 +113,6 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Post, ["v1", "coach", "accept"]) => to!("POST accept", coach::accept(&mut call)),
         (Get, ["v1", "coach"]) => to!("GET coach", coach::mine(&mut call)),
         (Post, ["v1", "coach", "end"]) => to!("POST coach end", coach::leave(&mut call)),
-        (Delete, ["v1", "coach", "kept", id]) => to!("DELETE kept", coach::forget(&mut call, id)),
         (Put, ["v1", "coach", "sharing"]) => to!("PUT sharing", coach::share(&mut call)),
         (Get, ["v1", "coach", "training"]) => to!("GET training", coach::training(&mut call)),
         (Post, ["v1", "coach", "sync"]) => to!("POST sync", coach::sync(&mut call)),

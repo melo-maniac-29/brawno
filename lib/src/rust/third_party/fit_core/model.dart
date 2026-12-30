@@ -134,9 +134,6 @@ class CoachClient {
   final int planned;
   final int done;
 
-  /// Coaching has ended and the person let the trainer keep this.
-  final bool kept;
-
   /// Changes of the trainer's still to be sent.
   final PlatformInt64 waiting;
 
@@ -149,7 +146,6 @@ class CoachClient {
     this.weekOf,
     required this.planned,
     required this.done,
-    required this.kept,
     required this.waiting,
   });
 
@@ -163,7 +159,6 @@ class CoachClient {
       weekOf.hashCode ^
       planned.hashCode ^
       done.hashCode ^
-      kept.hashCode ^
       waiting.hashCode;
 
   @override
@@ -179,7 +174,6 @@ class CoachClient {
           weekOf == other.weekOf &&
           planned == other.planned &&
           done == other.done &&
-          kept == other.kept &&
           waiting == other.waiting;
 }
 

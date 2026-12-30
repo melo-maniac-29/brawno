@@ -173,9 +173,7 @@ class _ClientPageState extends State<ClientPage> {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         words(
-          client.kept
-              ? 'Coaching has ended. They let you keep this.'
-              : last == null
+          last == null
               ? 'No workouts yet.'
               : 'Last trained ${fullDay(DateTime.fromMillisecondsSinceEpoch(last), now)}.',
         ),
@@ -183,30 +181,27 @@ class _ClientPageState extends State<ClientPage> {
           words(
             'Body weight: ${formatWeight(grams, pounds: settings.value.pounds)} ${weightUnit(pounds: settings.value.pounds)}.',
           ),
-        if (client.kept) ...history,
-        if (!client.kept) ...[
-          for (final key in waiting.asked) _asked(context, key),
-          for (final key in waiting.refused)
-            words('Your change to ${_what(key)} was not taken: the day has passed or they changed it first.'),
-          if (waiting.waiting.isNotEmpty) words('Your changes are waiting to be sent.'),
-          const SectionTitle('This week'),
-          for (var day = 0; day < 7; day++) _day(context, data, day),
-          for (final change in week.coming)
-            if (change.date.compareTo(dateText(daysFrom(weekStart(now), 7).last)) > 0)
-              Ruled(
-                onTap: () => _asWeek(change.date),
-                child: Text(
-                  '${fullDay(DateTime.parse(change.date), now)}: '
-                  '${routines[change.routineId]?.name ?? 'Rest'}, only that day',
-                ),
+        for (final key in waiting.asked) _asked(context, key),
+        for (final key in waiting.refused)
+          words('Your change to ${_what(key)} was not taken: the day has passed or they changed it first.'),
+        if (waiting.waiting.isNotEmpty) words('Your changes are waiting to be sent.'),
+        const SectionTitle('This week'),
+        for (var day = 0; day < 7; day++) _day(context, data, day),
+        for (final change in week.coming)
+          if (change.date.compareTo(dateText(daysFrom(weekStart(now), 7).last)) > 0)
+            Ruled(
+              onTap: () => _asWeek(change.date),
+              child: Text(
+                '${fullDay(DateTime.parse(change.date), now)}: '
+                '${routines[change.routineId]?.name ?? 'Rest'}, only that day',
               ),
-          button('Give a week', () => _give(data), icon: Icons.calendar_view_week_outlined),
-          ...history,
-        ],
+            ),
+        button('Give a week', () => _give(data), icon: Icons.calendar_view_week_outlined),
+        ...history,
         if (_offline != null) words(_offline!),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-          child: SlantButton(client.kept ? 'Erase what you kept' : 'End coaching', () => _end(client), wide: true),
+          child: SlantButton('End coaching', () => _end(client), wide: true),
         ),
       ],
     );
@@ -360,12 +355,11 @@ class _ClientPageState extends State<ClientPage> {
   Future<void> _end(CoachClient client) async {
     final yes = await confirm(
       context,
-      title: client.kept ? 'Erase what you kept?' : 'End coaching with ${client.name}?',
-      body: client.kept
-          ? 'What ${client.name} shared is removed from this phone.'
-          : 'We delete our copy, and this app deletes yours. ${client.name} keeps their week. '
-                'We can’t undo what you saved elsewhere.',
-      action: client.kept ? 'Erase' : 'End coaching',
+      title: 'End coaching with ${client.name}?',
+      body:
+          'We delete our copy, and this app deletes yours. ${client.name} keeps their week. '
+          'We can’t undo what you saved elsewhere.',
+      action: 'End coaching',
     );
     if (!yes || !mounted) return;
     final navigator = Navigator.of(context);

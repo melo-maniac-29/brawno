@@ -67,7 +67,6 @@ Map<String, Object?> _clients(List<({String name, int planned, int done})> list,
       },
   ],
   'next': null,
-  'kept': <Object>[],
   'active': list.length,
 };
 
@@ -110,7 +109,6 @@ Future<void> haveTrainer(WidgetTester tester, Coaching part, {String name = 'Rah
           'sharing': {'history': false, 'weight': false, 'notes': false},
         },
         'invites': <Object>[],
-        'kept': <Object>[],
       }),
     );
     final day = today().weekday - 1;

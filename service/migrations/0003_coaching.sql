@@ -66,15 +66,6 @@ BEGIN
   SELECT RAISE(ABORT, 'limit reached');
 END;
 
--- Ended relations whose trainer may keep what their phone already has.
-CREATE TABLE coach_kept (
-  client_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-  trainer_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-  n INTEGER NOT NULL,
-  PRIMARY KEY (client_id, trainer_id)
-) STRICT, WITHOUT ROWID;
-CREATE INDEX coach_kept_trainer ON coach_kept (trainer_id, n);
-
 -- Items sent to a store on a day (days since 1970), under the keyed hash of the sign-in, so that a new
 -- account does not get a new day. Gone the day after.
 CREATE TABLE coach_sent (

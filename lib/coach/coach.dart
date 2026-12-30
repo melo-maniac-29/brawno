@@ -372,7 +372,7 @@ class Coaching extends ChangeNotifier {
   /// A client's page: what waits is sent, then their training is read. Throws the [Problem].
   Future<void> open(CoachClient client) async {
     final hold = online.hold();
-    if (hold == null || client.kept) return;
+    if (hold == null) return;
     await _send(hold, client.relation, client.account);
     if (!hold.still()) return;
     final (since, after) = await store.bookCursors(account: hold.account, relation: client.relation);
@@ -457,7 +457,6 @@ class Coaching extends ChangeNotifier {
           'sharing': {'history': history, 'weight': weight, 'notes': notes},
         },
         'invites': <Object>[],
-        'kept': <Object>[],
       }),
     );
     if (!hold.still()) return sent;
@@ -467,13 +466,13 @@ class Coaching extends ChangeNotifier {
   }
 
   /// Ends coaching. It holds on this phone at once, and reaches the service when it can.
-  Future<Sent> end({required bool keep}) async {
+  Future<Sent> end() async {
     final hold = _need();
     final sent = await online.change(
       'End of coaching',
       'POST',
       '/v1/coach/end',
-      body: {'relation': mine!.relation, 'keep': keep},
+      body: {'relation': mine!.relation},
       account: hold.account,
     );
     if (!hold.still()) return sent;
@@ -502,7 +501,7 @@ class Coaching extends ChangeNotifier {
   /// The trainer ends it. The copy here goes too.
   Future<void> drop(CoachClient client) async {
     final hold = _need();
-    if (!client.kept) await _ask(hold, 'DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
+    await _ask(hold, 'DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
     if (!hold.still()) return;
     await store.bookForget(account: hold.account, relation: client.relation);
     await load();

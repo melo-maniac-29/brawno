@@ -74,10 +74,9 @@ void main() {
           'sharing': {'history': false, 'weight': false, 'notes': false},
         },
         'invites': <Object>[],
-        'kept': <Object>[],
       }
-      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'kept': <Object>[], 'active': 0}
-      ..answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'active': 0}
+      ..answers['GET /v1/coach/invites'] = <Object>[];
     int times(String request) => phone.service.requests.where((r) => r == request).length;
     await tester.core(() async {
       await phone.part.online.signOut();
@@ -91,7 +90,7 @@ void main() {
     });
     expect(phone.part.mine?.name, 'Rahul');
     expect((times('GET /v1/coach'), times('GET /v1/clients')), (1, 1));
-    phone.service.answers['GET /v1/coach'] = {'invites': <Object>[], 'kept': <Object>[]};
+    phone.service.answers['GET /v1/coach'] = {'invites': <Object>[]};
     await tester.core(() async {
       await phone.part.online.signOut();
       await phone.part.online.signIn('google-token');
@@ -100,11 +99,9 @@ void main() {
       await phone.part.sync(pull: true);
     });
     expect(phone.service.requests, isEmpty, reason: 'nothing for someone who has neither');
-    phone.service.answers['GET /v1/coach/invites'] = {
-      'items': [
-        {'code': code, 'expires_at': 0},
-      ],
-    };
+    phone.service.answers['GET /v1/coach/invites'] = [
+      {'code': code, 'expires_at': 0},
+    ];
     await tester.core(() async {
       await phone.part.online.signOut();
       await phone.part.online.signIn('google-token');
@@ -126,12 +123,11 @@ void main() {
           'sharing': {'history': false, 'weight': false, 'notes': false},
         },
         'invites': <Object>[],
-        'kept': <Object>[],
       }
-      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'kept': <Object>[], 'active': 0}
-      ..answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'active': 0}
+      ..answers['GET /v1/coach/invites'] = <Object>[];
     await tester.core(() async {
-      await phone.part.end(keep: false);
+      await phone.part.end();
       await phone.part.refresh();
     });
     expect((phone.part.mine, phone.part.ending), (null, true));

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/main.dart';
@@ -87,6 +88,7 @@ void main() {
     await tester.load(const AcceptPage(code: code));
     expect(find.text('Rahul wants to be your trainer.'), findsOneWidget);
     expect(phone.service.requests, ['POST /v1/coach/preview'], reason: 'nothing is shared by looking');
+    expect(find.textContaining('keeps a copy of it on their phone'), findsOneWidget);
     await tester.hit(find.text('Body weight'));
     await tester.scrollUntilVisible(find.text('Accept'), 200);
     await tester.hit(find.text('Accept'));
@@ -185,7 +187,6 @@ void main() {
         'sharing': {'history': false, 'weight': false, 'notes': false},
       },
       'invites': <Object>[],
-      'kept': <Object>[],
     });
     await tester.answer();
     expect(phone.part.mine, isNull);
@@ -208,7 +209,6 @@ void main() {
         'sharing': {'history': false, 'weight': true, 'notes': false},
       },
       'invites': <Object>[],
-      'kept': <Object>[],
     };
     await tester.core(() => phone.part.sync(pull: true));
     await tester.answer();
@@ -311,5 +311,15 @@ void main() {
     await tester.core(phone.part.load);
     await tester.answer();
     expect(find.text('Update Brawno to see this change.'), findsOneWidget);
+  });
+
+  testWidgets('ending offers only to end, and says what happens to what the trainer has', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    await tester.load(const MyTrainerPage());
+    await tester.scrollUntilVisible(find.text('End coaching'), 200);
+    await tester.hit(find.text('End coaching'));
+    expect(find.text(endWords('Rahul')), findsOneWidget);
+    expect(find.textContaining('keep'), findsNothing);
   });
 }

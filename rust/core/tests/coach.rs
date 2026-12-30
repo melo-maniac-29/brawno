@@ -16,7 +16,7 @@ const NOW: i64 = MONDAY + 2 * DAY;
 fn mine(relation: &str, history: bool, weight: bool, notes: bool) -> String {
     json!({"trainer": {"relation": relation, "person": {"id": "t", "name": "Rahul"},
         "from_ms": MONDAY, "sharing": {"history": history, "weight": weight, "notes": notes}},
-        "invites": [], "kept": []})
+        "invites": []})
     .to_string()
 }
 
@@ -457,7 +457,7 @@ fn a_date_of_the_trainers_is_set_and_taken_back() {
     assert!(s.coach_changes("a", TODAY).unwrap().is_empty());
 }
 
-fn page(clients: &[(&str, &str)], kept: &[&str]) -> String {
+fn page(clients: &[(&str, &str)]) -> String {
     serde_json::to_string(&api::Clients {
         items: clients
             .iter()
@@ -474,7 +474,6 @@ fn page(clients: &[(&str, &str)], kept: &[&str]) -> String {
             })
             .collect(),
         next: None,
-        kept: kept.iter().map(|k| (*k).into()).collect(),
         active: clients.len() as i64,
     })
     .unwrap()
@@ -485,8 +484,7 @@ fn book(folder: &std::path::Path) -> Book {
     let (mut s, _) = client();
     let sent = compose(&mut s).unwrap();
     let mut book = Book::open(folder.join("clients.db").to_str().unwrap()).unwrap();
-    book.save_clients("t", &[page(&[("1", "Anu")], &[])])
-        .unwrap();
+    book.save_clients("t", &[page(&[("1", "Anu")])]).unwrap();
     let week: Value = serde_json::from_str(sent.changes[0].value.as_ref().unwrap().get()).unwrap();
     let mut held = slot("week", 1, week, Value::Null);
     held["author"] = json!("client");
@@ -648,38 +646,26 @@ fn a_week_is_given_and_an_ask_answered() {
 }
 
 #[test]
-fn whoever_is_gone_is_erased_unless_kept() {
+fn whoever_is_gone_is_erased() {
     let folder = tempfile::tempdir().unwrap();
     let mut book = book(folder.path());
     let own = store();
     // Not the whole list: nothing is judged by it.
-    let partial = page(&[], &[]).replace("\"next\":null", "\"next\":\"5\"");
+    let partial = page(&[]).replace("\"next\":null", "\"next\":\"5\"");
     assert!(book.save_clients("t", &[partial]).is_err());
     assert_eq!(book.clients("t").unwrap().len(), 1);
     book.set_day(&own, "t", "1", 1, None, TODAY).unwrap();
-    book.save_clients("t", &[page(&[], &["1"])]).unwrap();
-    let kept = &book.clients("t").unwrap()[0];
-    assert!(kept.kept && kept.waiting == 0);
-    assert_eq!(
-        book.view(&own, "t", "1")
-            .unwrap()
-            .workouts(None, 10)
-            .unwrap()
-            .len(),
-        1
-    );
-    book.save_clients("t", &[page(&[], &[])]).unwrap();
+    book.save_clients("t", &[page(&[])]).unwrap();
     assert!(book.clients("t").unwrap().is_empty());
     // Coaching the same person again starts from nothing.
-    book.save_clients("t", &[page(&[("2", "Anu")], &[])])
-        .unwrap();
+    book.save_clients("t", &[page(&[("2", "Anu")])]).unwrap();
     assert!(book
         .view(&own, "t", "2")
         .unwrap()
         .workouts(None, 10)
         .unwrap()
         .is_empty());
-    book.save_clients("u", &[page(&[], &[])]).unwrap();
+    book.save_clients("u", &[page(&[])]).unwrap();
     assert!(book.clients("t").unwrap().is_empty(), "another account");
 }
 
@@ -765,8 +751,7 @@ fn warm_up_and_stretch_stay_what_they_are_for_the_trainer() {
     let sent: api::Sync = serde_json::from_str(&body).unwrap();
     let folder = tempfile::tempdir().unwrap();
     let mut book = Book::open(folder.path().join("c.db").to_str().unwrap()).unwrap();
-    book.save_clients("t", &[page(&[("1", "Anu")], &[])])
-        .unwrap();
+    book.save_clients("t", &[page(&[("1", "Anu")])]).unwrap();
     let items: Vec<Value> = sent
         .workouts
         .iter()
@@ -997,4 +982,20 @@ fn an_answer_is_taken_whole_or_not_at_all() {
     assert_eq!(s.weeks().unwrap().len(), 1);
     drop(s);
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn a_client_no_longer_on_the_list_is_erased_even_if_an_old_service_says_to_keep() {
+    let mut book = Book::open(":memory:").unwrap();
+    let client = json!({"relation": "1", "person": {"id": "c", "name": "Anu"}, "from_ms": MONDAY,
+        "sharing": {"history": false, "weight": false, "notes": false},
+        "summary": {"planned": 0, "done": 0}});
+    book.save_clients("t", &[json!({"items": [client], "active": 1}).to_string()])
+        .unwrap();
+    book.save_clients(
+        "t",
+        &[json!({"items": [], "kept": ["1"], "active": 0}).to_string()],
+    )
+    .unwrap();
+    assert!(book.clients("t").unwrap().is_empty());
 }

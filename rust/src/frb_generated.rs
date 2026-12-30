@@ -4736,7 +4736,6 @@ const _: fn() = || {
         let _: Option<String> = CoachClient.week_of;
         let _: u8 = CoachClient.planned;
         let _: u8 = CoachClient.done;
-        let _: bool = CoachClient.kept;
         let _: i64 = CoachClient.waiting;
     }
     {
@@ -5106,7 +5105,6 @@ impl SseDecode for fit_core::model::CoachClient {
         let mut var_weekOf = <Option<String>>::sse_decode(deserializer);
         let mut var_planned = <u8>::sse_decode(deserializer);
         let mut var_done = <u8>::sse_decode(deserializer);
-        let mut var_kept = <bool>::sse_decode(deserializer);
         let mut var_waiting = <i64>::sse_decode(deserializer);
         return fit_core::model::CoachClient {
             relation: var_relation,
@@ -5117,7 +5115,6 @@ impl SseDecode for fit_core::model::CoachClient {
             week_of: var_weekOf,
             planned: var_planned,
             done: var_done,
-            kept: var_kept,
             waiting: var_waiting,
         };
     }
@@ -6677,7 +6674,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::CoachClient> 
             self.0.week_of.into_into_dart().into_dart(),
             self.0.planned.into_into_dart().into_dart(),
             self.0.done.into_into_dart().into_dart(),
-            self.0.kept.into_into_dart().into_dart(),
             self.0.waiting.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -7717,7 +7713,6 @@ impl SseEncode for fit_core::model::CoachClient {
         <Option<String>>::sse_encode(self.week_of, serializer);
         <u8>::sse_encode(self.planned, serializer);
         <u8>::sse_encode(self.done, serializer);
-        <bool>::sse_encode(self.kept, serializer);
         <i64>::sse_encode(self.waiting, serializer);
     }
 }

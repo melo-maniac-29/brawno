@@ -4851,8 +4851,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoachClient dco_decode_coach_client(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return CoachClient(
       relation: dco_decode_String(arr[0]),
       account: dco_decode_String(arr[1]),
@@ -4862,8 +4862,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weekOf: dco_decode_opt_String(arr[5]),
       planned: dco_decode_u_8(arr[6]),
       done: dco_decode_u_8(arr[7]),
-      kept: dco_decode_bool(arr[8]),
-      waiting: dco_decode_i_64(arr[9]),
+      waiting: dco_decode_i_64(arr[8]),
     );
   }
 
@@ -5948,7 +5947,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_weekOf = sse_decode_opt_String(deserializer);
     var var_planned = sse_decode_u_8(deserializer);
     var var_done = sse_decode_u_8(deserializer);
-    var var_kept = sse_decode_bool(deserializer);
     var var_waiting = sse_decode_i_64(deserializer);
     return CoachClient(
       relation: var_relation,
@@ -5959,7 +5957,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weekOf: var_weekOf,
       planned: var_planned,
       done: var_done,
-      kept: var_kept,
       waiting: var_waiting,
     );
   }
@@ -7372,7 +7369,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.weekOf, serializer);
     sse_encode_u_8(self.planned, serializer);
     sse_encode_u_8(self.done, serializer);
-    sse_encode_bool(self.kept, serializer);
     sse_encode_i_64(self.waiting, serializer);
   }
 

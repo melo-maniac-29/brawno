@@ -20,7 +20,6 @@ CREATE TABLE clients (
     data TEXT NOT NULL,
     seq INTEGER NOT NULL DEFAULT 0,
     after INTEGER NOT NULL DEFAULT 0,
-    kept INTEGER NOT NULL DEFAULT 0,
     refused TEXT NOT NULL DEFAULT '[]',
     weight INTEGER
 );
@@ -91,8 +90,7 @@ impl Book {
         Ok(())
     }
 
-    /// Takes in every page of the list of clients. Whoever is in neither its items nor what may be
-    /// kept is erased.
+    /// Takes in every page of the list of clients. Whoever is not in it is erased.
     pub fn save_clients(&mut self, account: &str, pages: &[String]) -> Result<()> {
         let pages = pages
             .iter()
@@ -109,25 +107,16 @@ impl Book {
             there.push(client.relation.clone());
             tx.execute(
                 "INSERT INTO clients (relation, account, data) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (relation) DO UPDATE SET data = ?3, kept = 0",
+                 ON CONFLICT (relation) DO UPDATE SET data = ?3",
                 params![client.relation, account, to_json(client)?],
             )?;
         }
-        let kept: Vec<&String> = pages.iter().flat_map(|p| &p.kept).collect();
         let held: Vec<String> = tx
             .prepare("SELECT relation FROM clients")?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         for relation in held.iter().filter(|r| !there.contains(r)) {
-            if kept.contains(&relation) {
-                tx.execute(
-                    "UPDATE clients SET kept = 1 WHERE relation = ?1",
-                    [relation],
-                )?;
-                tx.execute("DELETE FROM changes WHERE relation = ?1", [relation])?;
-            } else {
-                tx.execute("DELETE FROM clients WHERE relation = ?1", [relation])?;
-            }
+            tx.execute("DELETE FROM clients WHERE relation = ?1", [relation])?;
         }
         tx.commit()?;
         Ok(())
@@ -143,18 +132,14 @@ impl Book {
 
     pub fn clients(&self, account: &str) -> Result<Vec<CoachClient>> {
         let mut statement = self.db.prepare(
-            "SELECT data, kept, (SELECT count(*) FROM changes x WHERE x.relation = c.relation)
+            "SELECT data, (SELECT count(*) FROM changes x WHERE x.relation = c.relation)
              FROM clients c WHERE account = ?1",
         )?;
         let rows = statement.query_map([account], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, bool>(1)?,
-                r.get::<_, i64>(2)?,
-            ))
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
         })?;
         rows.map(|row| {
-            let (data, kept, waiting) = row?;
+            let (data, waiting) = row?;
             let client: api::Client = from_json(&data)?;
             Ok(CoachClient {
                 relation: client.relation,
@@ -165,7 +150,6 @@ impl Book {
                 week_of: client.summary.week_of,
                 planned: client.summary.planned,
                 done: client.summary.done,
-                kept,
                 waiting,
             })
         })

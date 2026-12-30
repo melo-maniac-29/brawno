@@ -290,7 +290,7 @@ void main() {
 
       // The client ends it: the trainer's copy goes, and nothing of the client's does.
       await client.use((part) async {
-        await part.end(keep: false);
+        await part.end();
         expect(part.mine, isNull);
         expect(await store.workouts(limit: 10), hasLength(3));
         expect((await _names())[other], 'Legs');

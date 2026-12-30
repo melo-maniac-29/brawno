@@ -97,10 +97,6 @@ pub struct Accept {
 pub struct End {
     /// [`Trainer::relation`] of the one that ends.
     pub relation: String,
-    /// The trainer's phone may keep what it already has. Otherwise it erases it. Either way the
-    /// service deletes what it holds.
-    #[serde(default)]
-    pub keep: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -112,19 +108,11 @@ pub struct Trainer {
     pub sharing: Sharing,
 }
 
-/// A trainer who was allowed to keep their copy.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Kept {
-    pub relation: String,
-    pub person: Person,
-}
-
 /// Your coaching as a client.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct MyCoaching {
     pub trainer: Option<Trainer>,
     pub invites: Vec<Invitation>,
-    pub kept: Vec<Kept>,
 }
 
 /// What a trainer's list shows of one client. Bit 0 of the masks is Monday.
@@ -147,12 +135,11 @@ pub struct Client {
 }
 
 /// One page of your clients. A trainer's phone that has read every page erases what it holds of any
-/// relation that is neither here nor in `kept`. Both are paged by `next`.
+/// relation that is not here. Paged by `next`.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Clients {
     pub items: Vec<Client>,
     pub next: Option<String>,
-    pub kept: Vec<String>,
     /// How many clients you have.
     pub active: i64,
 }

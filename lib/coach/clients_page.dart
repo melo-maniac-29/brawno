@@ -24,7 +24,6 @@ typedef Standing = ({String words, int rank});
 
 /// How a client is doing this week, in neutral words. [now] is today.
 Standing standing(CoachClient client, DateTime now) {
-  if (client.kept) return (words: 'Ended. You kept what they shared.', rank: 100);
   final last = client.lastTrained;
   final trained = last == null
       ? 'No workouts yet'
@@ -183,7 +182,7 @@ class _Client extends StatelessWidget {
               Icon(Icons.chevron_right, color: c.dim),
             ],
           ),
-          if (!client.kept) _Week(client, now),
+          _Week(client, now),
         ],
       ),
     );

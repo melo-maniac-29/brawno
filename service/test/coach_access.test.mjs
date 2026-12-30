@@ -115,34 +115,26 @@ test('a second trainer is refused until the first has ended', async () => {
   assert.equal((await accept(client, code)).status, 200)
 })
 
-test('ended by the client, reading stops at once, the store is emptied and the copy is erased unless kept', async () => {
-  for (const keep of [false, true]) {
-    const { trainer, client, relation } = await pair({ weight: true })
-    await synced(client, { changes: [change('week', week())], workouts: [workout()], weights: [{ at_ms: Date.now(), grams: 70_000 }] })
-    assert.equal((await kept(client)).workouts.length, 1)
-    assert.equal((await end(client, { keep })).status, 204)
-    for (const answer of await Promise.all(reaches(trainer, client))) assert.equal(answer.code, 'not_found')
-    assert.equal((await sync(client)).code, 'not_found')
-    const left = await kept(client)
-    assert.deepEqual([left.slots, left.workouts, left.weights, left.log], [[], [], [], []])
-    const list = await clients(trainer)
-    assert.deepEqual([list.items, list.active, list.kept], [[], 0, keep ? [relation] : []])
-    if (keep) {
-      // Thought better of.
-      assert.equal((await ok('GET', '/v1/coach', { token: client.token })).kept[0].person.id, trainer.id)
-      await ok('DELETE', `/v1/coach/kept/${trainer.id}`, { token: client.token })
-      assert.deepEqual((await clients(trainer)).kept, [])
-    }
-  }
+test('ended by the client, reading stops at once, the store is emptied and the trainer keeps nothing', async () => {
+  const { trainer, client } = await pair({ weight: true })
+  await synced(client, { changes: [change('week', week())], workouts: [workout()], weights: [{ at_ms: Date.now(), grams: 70_000 }] })
+  assert.equal((await kept(client)).workouts.length, 1)
+  assert.equal((await end(client)).status, 204)
+  for (const answer of await Promise.all(reaches(trainer, client))) assert.equal(answer.code, 'not_found')
+  assert.equal((await sync(client)).code, 'not_found')
+  const left = await kept(client)
+  assert.deepEqual([left.slots, left.workouts, left.weights, left.log], [[], [], [], []])
+  const list = await clients(trainer)
+  assert.deepEqual([list.items, list.active], [[], 0])
 })
 
-test('ended by the trainer, the copy is erased', async () => {
+test('ended by the trainer, the client hears of it', async () => {
   const { trainer, client } = await pair()
   await synced(client, { workouts: [workout()] })
   await ok('DELETE', `/v1/clients/${client.id}`, { token: trainer.token })
   assert.equal((await sync(client)).code, 'not_found')
   assert.deepEqual((await kept(client)).workouts, [])
-  assert.deepEqual((await clients(trainer)).kept, [])
+  assert.deepEqual((await clients(trainer)).items, [])
   assert.equal((await ok('GET', '/v1/coach', { token: client.token })).trainer, null)
 })
 
@@ -156,27 +148,25 @@ test('blocking ends coaching, from either side, and leaves no copy', async () =>
     assert.equal((await clients(two.trainer)).active, 0)
     assert.deepEqual((await kept(two.client)).workouts, [])
   }
-  // A block also takes back what was let be kept, and invitations.
+  // A block also takes back invitations.
   const { trainer, client } = await pair()
-  assert.equal((await end(client, { keep: true })).status, 204)
+  assert.equal((await end(client)).status, 204)
   await follow(trainer, client)
   const { code } = await invite(trainer, { to: client.id })
   await ok('PUT', `/v1/blocks/${trainer.id}`, { token: client.token })
-  assert.deepEqual((await clients(trainer)).kept, [])
   assert.equal((await db.prepare('SELECT count(*) AS n FROM coach_invites WHERE code = ?').bind(code).first()).n, 0)
 })
 
-test('deleting the client removes their store, their relation and the trainer’s leave to keep a copy', async () => {
+test('deleting the client removes their store and their relation, also a second one', async () => {
   const { trainer, client } = await pair()
   await synced(client, { changes: [change('week', week())], workouts: [workout()] })
-  assert.equal((await end(client, { keep: true })).status, 204)
+  assert.equal((await end(client)).status, 204)
   const again = await accept(client, (await invite(trainer)).code)
   assert.equal(again.status, 200)
-  assert.deepEqual((await clients(trainer)).kept, [], 'the old leave is over')
   await synced(client, { workouts: [workout()] })
   await ok('DELETE', '/v1/me', { token: client.token })
   const list = await clients(trainer)
-  assert.deepEqual([list.items, list.kept, list.active], [[], [], 0])
+  assert.deepEqual([list.items, list.active], [[], 0])
   assert.deepEqual((await kept(client)).workouts, [])
   assert.equal((await db.prepare('SELECT count(*) AS n FROM coach_wipe').first()).n, 0)
   assert.equal((await reaches(trainer, client)[0]).code, 'not_found')
@@ -230,15 +220,12 @@ test('the daily limit holds for the sync writes, and a new account does not get 
   assert.equal((await call('POST', '/v1/coach/invites', { token: back.token, body: {} })).code, 'daily_limit')
 })
 
-test('nobody else takes back an invitation or a leave to keep', async () => {
-  const { trainer, client, relation } = await pair()
+test('nobody else takes back an invitation', async () => {
+  const trainer = await person()
   const other = await person()
   const { code } = await invite(trainer)
   await ok('DELETE', `/v1/coach/invites/${code}`, { token: other.token })
   assert.equal((await ok('GET', '/v1/coach/invites', { token: trainer.token })).length, 1)
-  assert.equal((await end(client, { keep: true })).status, 204)
-  await ok('DELETE', `/v1/coach/kept/${trainer.id}`, { token: other.token })
-  assert.deepEqual((await clients(trainer)).kept, [relation])
 })
 
 test('a change of sharing sent again, and ending sent again', async () => {
