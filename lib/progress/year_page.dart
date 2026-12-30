@@ -114,7 +114,7 @@ class YearPage extends StatelessWidget {
             Expanded(
               child: ListView(padding: const EdgeInsets.only(bottom: 16), children: _body(context, data)),
             ),
-            if (data.year != null)
+            if (data.year case final year? when year.count > 0)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: BigButton(
@@ -138,38 +138,42 @@ class YearPage extends StatelessWidget {
       return [const PageTitle('Your year'), line(Text('Your first workout starts this page.', style: AppType.say))];
     }
     return [
-      line(
-        Semantics(
-          container: true,
-          header: true,
-          excludeSemantics: true,
-          label: '${plural(year.count, 'workout')}, ${year.since(now())}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Counted(year.count, number: 96, word: 34),
-              Text(year.since(now()), style: AppType.text.copyWith(color: dim)),
-            ],
+      // After a year away only the earlier years are left to say.
+      if (year.count == 0) const PageTitle('Your year'),
+      if (year.count > 0) ...[
+        line(
+          Semantics(
+            container: true,
+            header: true,
+            excludeSemantics: true,
+            label: '${plural(year.count, 'workout')}, ${year.since(now())}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Counted(year.count, number: 96, word: 34),
+                Text(year.since(now()), style: AppType.text.copyWith(color: dim)),
+              ],
+            ),
           ),
+          8,
         ),
-        8,
-      ),
-      line(
-        Semantics(
-          container: true,
-          label: year.spoken,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 4,
-            children: [
-              YearMarks(year.weeks, current: year.current, height: 88),
-              MarkLabels(year, marksHeight: 88, few: isBigText(context)),
-            ],
+        line(
+          Semantics(
+            container: true,
+            label: year.spoken,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                YearMarks(year.weeks, current: year.current, height: 88),
+                MarkLabels(year, marksHeight: 88, few: isBigText(context)),
+              ],
+            ),
           ),
+          24,
         ),
-        24,
-      ),
+      ],
       if (data.past.isNotEmpty) ...[
         const SectionTitle('Year by year'),
         for (final past in data.past) line(_past(context, past), 8),

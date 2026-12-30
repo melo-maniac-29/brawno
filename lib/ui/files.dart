@@ -14,12 +14,12 @@ const backupBytes = 64 * 1024 * 1024;
 /// Hands [text] to another app as a file called [name], whose ending says what it is: .json or .csv.
 Future<void> shareFile(String name, String text) => _call<void>('share', {'name': name, 'text': text});
 
-/// Hands a PNG picture to another app, with [says] as what it shows.
-Future<void> sharePicture(String name, Uint8List png, {required String says}) =>
-    _call<void>('sharePicture', {'name': name, 'png': png, 'says': says});
+/// Hands a PNG picture to another app. Only the picture: nothing about it is written beside it.
+Future<void> sharePicture(String name, Uint8List png) => _call<void>('sharePicture', {'name': name, 'png': png});
 
-/// A photo the person picks, as the file it is, or null if they pick none.
-Future<Uint8List?> pickPhoto() => _call<Uint8List>('photo', {'maxBytes': backupBytes});
+/// A photo the person picks, or null if they pick none. It comes small, the right way up and
+/// without what its file said about it.
+Future<Uint8List?> pickPhoto() => _call<Uint8List>('photo', const {});
 
 /// The text of a file the person picks, or null if they pick none. Larger files are refused.
 Future<String?> openFile({int maxBytes = planBytes}) => _call<String>('open', {'maxBytes': maxBytes});

@@ -13,12 +13,15 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/painted_body.dart';
 
-/// All workouts that count, as for weeks in a row, from [from] to the end of today. Newest first.
+/// All workouts from [from] to the end of today. Newest first.
+Future<List<WorkoutSummary>> allWorkouts(DateTime now, {DateTime? from}) => store.workoutsBetween(
+  fromMs: from?.millisecondsSinceEpoch ?? 0,
+  toMs: DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch,
+);
+
+/// Those that count, as for weeks in a row.
 Future<List<WorkoutSummary>> countedWorkouts(DateTime now, {DateTime? from}) async => [
-  for (final w in await store.workoutsBetween(
-    fromMs: from?.millisecondsSinceEpoch ?? 0,
-    toMs: DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch,
-  ))
+  for (final w in await allWorkouts(now, from: from))
     if (w.counts) w,
 ];
 
@@ -195,18 +198,25 @@ Future<Grown?> strongestOf(int year) async {
   return found;
 }
 
-String _weight(int grams) => formatWeight(grams, pounds: settings.value.pounds);
+/// Added weight is said with its plus.
+String _weight(Exercise e, int grams) =>
+    '${e.kind == Kind.bodyweightAdded ? '+' : ''}${formatWeight(grams, pounds: settings.value.pounds)}';
 
 /// "Barbell squat: 30 to 75 kg".
 String grownLine(Grown g) =>
-    '${g.exercise.name}: ${_weight(g.then)} to ${_weight(g.now)} ${weightUnit(pounds: settings.value.pounds)}';
+    '${g.exercise.name}: ${_weight(g.exercise, g.then)} to ${_weight(g.exercise, g.now)} '
+    '${weightUnit(pounds: settings.value.pounds)}';
 
-SharedLift sharedLift(Grown g) => SharedLift(
-  exercise: g.exercise.name,
-  now: _weight(g.now),
-  unit: weightUnit(pounds: settings.value.pounds),
-  then: 'In ${monthName(dayOf(g.thenMs), dayOf(g.thenMs))} it was ${_weight(g.then)}.',
-);
+SharedLift sharedLift(Grown g) {
+  final month = monthName(dayOf(g.thenMs), dayOf(g.thenMs));
+  return SharedLift(
+    exercise: g.exercise.name,
+    now: _weight(g.exercise, g.now),
+    unit: weightUnit(pounds: settings.value.pounds),
+    then: 'In $month it was ${_weight(g.exercise, g.then)}.',
+    month: month,
+  );
+}
 
 /// The year looked back on, as one picture.
 SharedYear sharedReview(Review review, DateTime now, {String? lift}) {
@@ -216,7 +226,7 @@ SharedYear sharedReview(Review review, DateTime now, {String? lift}) {
     count: review.count,
     weeksWith: review.weeksWith,
     weeks: marks.weeks,
-    current: marks.current,
+    current: marks.thisWeek,
     lift: lift,
   );
 }

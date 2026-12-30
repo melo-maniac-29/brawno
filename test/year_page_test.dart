@@ -126,6 +126,20 @@ void main() {
     expect(find.text('Share my year'), findsOneWidget);
   });
 
+  testWidgets('after more than a year away there is no "0 workouts", and the earlier years are there', (t) async {
+    await t.core(() => lifted(DateTime(2025, 3, 3, 18)));
+    await t.show(you());
+    await down(t, find.text('Earlier years'));
+    expect(find.byType(YearBlock), findsNothing);
+    expect(find.textContaining('0 workouts'), findsNothing);
+    await t.tapAndAnswer(find.text('Earlier years'));
+    expect(find.byType(YearPage), findsOneWidget);
+    expect(find.text('Year by year'), findsOneWidget);
+    expect(find.text('2025'), findsOneWidget);
+    expect(find.byType(Counted), findsNothing);
+    expect(find.text('Share a picture'), findsNothing);
+  });
+
   testWidgets('everything holds at 320 wide with text at 200%, with less motion', (t) async {
     await train(t, 400);
     final r = await review(t);

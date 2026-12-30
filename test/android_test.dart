@@ -64,6 +64,17 @@ void main() {
     expect(part, contains('"coach" ->'));
   });
 
+  test('a picture goes out with a fixed title, and a photo is read small and without its details', () {
+    final files = File('android/app/src/main/kotlin/app/brawno/Files.kt').readAsStringSync();
+    expect(files, contains('"A picture from Brawno"'));
+    expect(files, isNot(contains('says')));
+    expect(files, contains('ImageDecoder.decodeBitmap'));
+    expect(files, contains('ALLOCATOR_SOFTWARE'));
+    expect(files, contains('setTargetSize'));
+    expect(files, contains('compress(Bitmap.CompressFormat.JPEG'));
+    expect(files, contains('"That file is not a picture."'));
+  });
+
   test('the release is refused without the fingerprint of its key', () async {
     final workflow = File('.github/workflows/release.yml').readAsStringSync();
     final step = workflow.substring(workflow.indexOf('- name: Check the signature'));

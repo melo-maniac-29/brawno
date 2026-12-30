@@ -85,6 +85,16 @@ void main() {
     expect(pastYears([DateTime(2026, 1, 1)], now), isEmpty);
   });
 
+  test('in a year that is over no week is this week', () {
+    final days = [DateTime(2026, 3, 2), DateTime(2026, 12, 28)];
+    final running = YearMarksData.year(days, 2026, DateTime(2026, 12, 30));
+    expect(running.thisWeek, running.current);
+    expect(running.labels().last.$2, 'Now');
+    final over = YearMarksData.year(days, 2026, DateTime(2027, 1, 3));
+    expect(over.thisWeek, -1);
+    expect(over.labels().map((l) => l.$2), ['April', 'July', 'October']);
+  });
+
   test('Your 2026 is there from 27 December to 15 January, from four workouts on', () {
     final days = [for (var i = 1; i <= 4; i++) DateTime(2026, i)];
     expect(yearInReview(days, DateTime(2026, 12, 26)), isNull);

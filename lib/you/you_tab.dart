@@ -97,14 +97,18 @@ class _YouTabState extends State<YouTab> {
     }
     final monday = weekStart(now);
     final current = _thisMonth;
-    // All that count, once: the month, the year and the year looked back on are taken from these.
-    final all = await countedWorkouts(now);
-    List<WorkoutSummary> of(DateTime month) => [
+    // All of them, once. The calendar shows every one; the numbers only those that count.
+    final all = await allWorkouts(now);
+    final counted = [
       for (final w in all)
+        if (w.counts) w,
+    ];
+    List<WorkoutSummary> of(List<WorkoutSummary> list, DateTime month) => [
+      for (final w in list)
         if (dayOf(w.startedMs) case final day when day.year == month.year && day.month == month.month) w,
     ];
-    final days = [for (final w in all) dayOf(w.startedMs)];
-    final inMonth = of(month);
+    final days = [for (final w in counted) dayOf(w.startedMs)];
+    final inMonth = of(all, month);
     final (:stronger, :lifts) = await loadLifts(now);
     return (
       last: last,
@@ -115,7 +119,7 @@ class _YouTabState extends State<YouTab> {
             DateTime(monday.year, monday.month, monday.day - 7 * i).millisecondsSinceEpoch,
         ]),
       ),
-      thisMonth: of(current).length,
+      thisMonth: of(counted, current).length,
       stronger: stronger,
       lifts: lifts,
       month: month,
@@ -276,7 +280,11 @@ class _YouTabState extends State<YouTab> {
           forward: true,
         ),
       // The month says which days, the year says how it goes.
-      if (data.year case final year?) YearBlock(year, onTap: () => _open(YearPage(now: widget.now))),
+      if (data.year case final year?)
+        if (year.count > 0)
+          YearBlock(year, onTap: () => _open(YearPage(now: widget.now)))
+        else
+          ValueRow('Earlier years', onTap: () => _open(YearPage(now: widget.now)), forward: true),
       ValueRow(
         'All workouts',
         under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',

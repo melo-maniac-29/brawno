@@ -7,6 +7,7 @@ import 'package:fit_app/share/choices.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,12 +47,12 @@ void main() {
   setUpAll(loadAppFonts);
 
   late Directory folder;
-  final sent = <(String, Uint8List, String)>[];
+  final sent = <(String, Uint8List)>[];
   setUp(() async {
     folder = await Directory.systemTemp.createTemp('share_test');
     choicesFolder = () async => folder;
     sent.clear();
-    sendPicture = (name, png, {required says}) async => sent.add((name, png, says));
+    sendPicture = (name, png) async => sent.add((name, png));
   });
   tearDown(() {
     choosePhoto = () async => null;
@@ -101,7 +102,13 @@ void main() {
       current: 51,
       lift: 'Barbell squat: 30 to 75 kg',
     );
-    const lift = SharedLift(exercise: 'Barbell squat', now: '75', unit: 'kg', then: 'In January it was 30.');
+    const lift = SharedLift(
+      exercise: 'Barbell squat',
+      now: '75',
+      unit: 'kg',
+      then: 'In January it was 30.',
+      month: 'January',
+    );
     for (final shared in <Shared>[workout, long, week, year, lift]) {
       for (final shape in Shape.values) {
         for (final look in shared is SharedWorkout ? Look.values : [Look.words]) {
@@ -186,7 +193,6 @@ void main() {
     expect(sent, isEmpty);
     expect(await shareAndRead(t), (1080, 1920));
     expect(sent.single.$1, 'picture.png');
-    expect(sent.single.$3, contains('22.5 kg'));
 
     await t.tapAndAnswer(find.text('Shape'));
     await t.tapAndAnswer(find.text('Square'));
@@ -208,7 +214,7 @@ void main() {
     await t.show(SharePage(() => sharedWorkout(id)));
     expect(find.text('3 things'), findsOneWidget);
     await shareAndRead(t);
-    expect(sent.single.$3, isNot(contains('kg')));
+    expect(written(t), isNot(contains(' kg')));
   });
 
   testWidgets('"Your best" is only there with a best', (t) async {
@@ -216,8 +222,8 @@ void main() {
     await t.show(SharePage(() => sharedWorkout(id)));
     expect(find.text('Words'), findsOneWidget);
     expect(find.text('Body'), findsOneWidget);
-    expect(find.text('Your best'), findsNothing);
-    expect(find.text('Your best so far'), findsNothing);
+    expect(find.text('New best'), findsNothing);
+    expect(find.text('A new best'), findsNothing);
   });
 
   testWidgets('the looks stand side by side, and the chosen one is told', (t) async {
@@ -225,7 +231,7 @@ void main() {
     final handle = t.ensureSemantics();
     await t.show(SharePage(() => sharedWorkout(id)));
     final tops = [
-      for (final name in ['Words', 'Your best', 'Body']) t.getTopLeft(find.text(name)).dy,
+      for (final name in ['Words', 'New best', 'Body']) t.getTopLeft(find.text(name)).dy,
     ];
     expect(tops.toSet(), hasLength(1));
     expect(t.getSemantics(find.text('Words')).flagsCollection.isSelected, ui.Tristate.isTrue);
@@ -240,7 +246,7 @@ void main() {
     await t.show(SharePage(() => sharedWorkout(id)));
     await t.tapAndAnswer(find.text('Background'));
     // The photo leaves the phone once the picture is shared, so it is not said to stay.
-    expect(find.text('Nothing is sent until you share'), findsOneWidget);
+    expect(find.text('It becomes part of the picture'), findsOneWidget);
     await t.tapAndAnswer(find.text('A photo of yours'));
     expect(find.text('That file is not a picture.'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
@@ -264,6 +270,78 @@ void main() {
     expect(find.text('2 days'), findsOneWidget);
     expect(find.text('28 December to 3 January 2027'), findsNothing);
     expect(find.textContaining('28 December to 3 January'), findsOneWidget);
+  });
+
+  testWidgets('what is read out is what that picture shows, and no more', (t) async {
+    // Only as many exercises as the shape has room for.
+    for (final (shape, shown) in [(Shape.tall, 5), (Shape.post, 4), (Shape.square, 3)]) {
+      final said = cardSays(workout, Look.words, everything, shape: shape);
+      expect(' kg'.allMatches(said), hasLength(shown), reason: '$shape');
+      expect(said, isNot(contains('Sixth exercise')));
+    }
+    // With a photo there is no list, only the best.
+    final photo = cardSays(workout, Look.words, everything, photo: true);
+    expect(photo, 'Back and biceps, 47 min, 17 sets, Lat pulldown 47.5 kg, a new best');
+    expect(cardSays(workout, Look.best, everything), 'A new best, Lat pulldown, 47.5 kg');
+    final week = SharedWeek([(day: 'Mon', name: 'Legs')], from: _day, to: _day);
+    expect(cardSays(week, Look.words, everything), '1 day, my whole week, Mon Legs');
+  });
+
+  testWidgets('a best is called new, not the best there is: a later one may have beaten it', (t) async {
+    for (final look in [Look.best, Look.words]) {
+      await t.show(card(workout, look: look));
+      expect(written(t), isNot(contains('so far')));
+    }
+    await t.show(card(workout, look: Look.best));
+    expect(find.text('A new best'), findsOneWidget);
+  });
+
+  testWidgets('a very long workout name keeps to its lines, and the body keeps its room', (t) async {
+    final long = SharedWorkout(
+      name: List.filled(14, 'shoulders and chest').join(' '),
+      day: _day,
+      length: '1 h 5 min',
+      sets: 40,
+      rows: workout.rows,
+      best: workout.best,
+      red: {'quads': 1.0},
+      female: false,
+    );
+    for (final shape in Shape.values) {
+      for (final look in Look.values) {
+        await t.show(card(long, look: look, shape: shape));
+        expect(t.takeException(), isNull, reason: '$shape $look');
+      }
+      await t.show(card(long, look: Look.body, shape: shape));
+      expect(t.getSize(find.byType(PaintedBody).first).height, greaterThan(80), reason: '$shape');
+    }
+  });
+
+  testWidgets('the strongest lift obeys "Weights", and offers the switch', (t) async {
+    const lift = SharedLift(
+      exercise: 'Barbell squat',
+      now: '75',
+      unit: 'kg',
+      then: 'In January it was 30.',
+      month: 'January',
+    );
+    const off = (weights: false, best: true, date: true, name: true);
+    await t.show(card(lift, on: off));
+    expect(written(t), isNot(matches(RegExp(r'75|30|kg'))));
+    expect(find.text('Stronger than in January.'), findsOneWidget);
+    expect(cardSays(lift, Look.words, off), 'Barbell squat, Stronger than in January.');
+
+    await t.show(SharePage(() async => lift));
+    await t.tapAndAnswer(find.text('On it'));
+    expect(find.text('Weights'), findsOneWidget);
+  });
+
+  testWidgets('added weight has its plus', (t) async {
+    await t.core(() => lifted(DateTime(2026, 11, 2, 18), exercise: 'chin-ups', grams: 5000));
+    await t.core(() => lifted(DateTime(2026, 12, 2, 18), exercise: 'chin-ups', grams: 10000));
+    final grown = (await t.core(() => strongestOf(2026)))!;
+    expect(grownLine(grown), endsWith(': +5 to +10 kg'));
+    expect((sharedLift(grown).now, sharedLift(grown).then), ('+10', 'In November it was +5.'));
   });
 
   testWidgets('the whole page holds at 320 wide with text at 200%', (t) async {

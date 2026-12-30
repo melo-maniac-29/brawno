@@ -151,7 +151,8 @@ void main() {
     await tester.show(you());
     expect(said('1 workout this month'), findsOneWidget);
     expect(said('Wednesday 2 December, Parts'), findsOneWidget);
-    expect(said('Tuesday 1 December, no workout'), findsOneWidget);
+    // The calendar has every workout; only the numbers leave a warm-up out.
+    expect(said('Tuesday 1 December, Parts'), findsOneWidget);
     handle.dispose();
   });
 

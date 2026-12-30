@@ -18,7 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Seams for tests: nothing leaves the test and no file is picked there.
-Future<void> Function(String name, Uint8List png, {required String says}) sendPicture = sharePicture;
+Future<void> Function(String name, Uint8List png) sendPicture = sharePicture;
 Future<Uint8List?> Function() choosePhoto = pickPhoto;
 
 /// The picture as a PNG, three times what is on the screen: 1080 wide.
@@ -85,6 +85,20 @@ class _SharePageState extends State<SharePage> {
     photoAt: _photoAt,
   );
 
+  String _says(Shared shared) => cardSays(
+    shared,
+    _look(shared),
+    _chosen!.on,
+    shape: _chosen!.shape,
+    photo: _chosen!.ground == Ground.photo && _photo != null,
+  );
+
+  @override
+  void dispose() {
+    _photo?.evict();
+    super.dispose();
+  }
+
   Future<void> _share() async {
     final shared = _shared;
     if (shared == null || _busy) return;
@@ -95,7 +109,7 @@ class _SharePageState extends State<SharePage> {
       if (_photo case final photo? when mounted) await precacheImage(photo, context);
       await WidgetsBinding.instance.endOfFrame;
       final png = await pictureOf(_picture.currentContext!.findRenderObject()! as RenderRepaintBoundary);
-      await sendPicture('picture.png', png, says: cardSays(shared, _look(shared), _chosen!.on));
+      await sendPicture('picture.png', png);
     });
     _busy = false;
   }
@@ -109,7 +123,7 @@ class _SharePageState extends State<SharePage> {
         (Ground.dark, null, 'Dark', null),
         (Ground.light, null, 'Light', null),
         (Ground.none, null, 'None', 'To lay over a photo or film in another app'),
-        if (shared is SharedWorkout) (Ground.photo, null, 'A photo of yours', 'Nothing is sent until you share'),
+        if (shared is SharedWorkout) (Ground.photo, null, 'A photo of yours', 'It becomes part of the picture'),
       ],
     );
     if (chosen == null || !mounted) return;
@@ -125,6 +139,7 @@ class _SharePageState extends State<SharePage> {
         showNote(ScaffoldMessenger.of(context), 'That file is not a picture.');
         return;
       }
+      _photo?.evict();
       _photo = photo;
       _photoAt = Alignment.center;
     }
@@ -151,12 +166,13 @@ class _SharePageState extends State<SharePage> {
     final weights = switch (shared) {
       final SharedWorkout w => w.best?.weight != null || w.rows.any((r) => r.weight != null),
       final SharedYear y => y.lift != null,
-      SharedWeek() || SharedLift() => false,
+      SharedLift() => true,
+      SharedWeek() => false,
     };
     return [
       if (weights) ('Weights', on.weights, (v) => (weights: v, best: on.best, date: on.date, name: on.name)),
       if (shared case SharedWorkout(best: _?))
-        ('Your best so far', on.best, (v) => (weights: on.weights, best: v, date: on.date, name: on.name)),
+        ('A new best', on.best, (v) => (weights: on.weights, best: v, date: on.date, name: on.name)),
       if (shared is SharedWorkout || shared is SharedWeek)
         ('Date', on.date, (v) => (weights: on.weights, best: on.best, date: v, name: on.name)),
       ('The name brawno', on.name, (v) => (weights: on.weights, best: on.best, date: on.date, name: v)),
@@ -246,7 +262,7 @@ class _SharePageState extends State<SharePage> {
       child: Semantics(
         container: true,
         image: true,
-        label: 'The picture: ${cardSays(shared, card.look, card.on)}',
+        label: 'The picture: ${_says(shared)}',
         customSemanticsActions: photo
             ? {
                 const CustomSemanticsAction(label: 'Move the photo up'): () => move(0, 0.25),
@@ -267,9 +283,9 @@ class _SharePageState extends State<SharePage> {
     );
   }
 
-  /// "Words, Your best, Body", with a line under the chosen one.
+  /// "Words, New best, Body", with a line under the chosen one.
   Widget _lookTabs(BuildContext context, Shared shared, List<Look> looks) {
-    const names = {Look.words: 'Words', Look.best: 'Your best', Look.body: 'Body'};
+    const names = {Look.words: 'Words', Look.best: 'New best', Look.body: 'Body'};
     final chosen = _look(shared);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),

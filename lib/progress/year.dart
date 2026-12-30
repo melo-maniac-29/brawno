@@ -14,7 +14,7 @@ int _weeks(DateTime from, DateTime to) {
 
 /// The last weeks, up to a year: one column for each, as many marks as there were workouts.
 class YearMarksData {
-  const YearMarksData._(this.weeks, this.current, this.start);
+  const YearMarksData._(this.weeks, this.current, this.start, {this.over = false});
 
   /// Null with no workout in them. [days] are the days of all workouts that count.
   static YearMarksData? from(List<DateTime> days, DateTime now) {
@@ -46,14 +46,21 @@ class YearMarksData {
     for (final day in days) {
       if (day.year == year) weeks[_weeks(DateTime(year), day)]++;
     }
-    return YearMarksData._(weeks, _weeks(DateTime(year), now.isAfter(end) ? end : now), weekStart(DateTime(year)));
+    final over = now.year > year;
+    return YearMarksData._(weeks, _weeks(DateTime(year), over ? end : now), weekStart(DateTime(year)), over: over);
   }
 
   /// Workouts of each column; those after [current] are still to come.
   final List<int> weeks;
 
-  /// The column of this week.
+  /// The column of this week, or the last one of a year that is over.
   final int current;
+
+  /// A calendar year that has ended: none of its weeks is this one.
+  final bool over;
+
+  /// The column to mark as this week, or -1 for none.
+  int get thisWeek => over ? -1 : current;
 
   /// The Monday of the first column.
   final DateTime start;
@@ -89,7 +96,7 @@ class YearMarksData {
     }
     // "Now" needs its room.
     found.removeWhere((l) => l.$1 > current - 5);
-    return [...few ? found.take(1) : found, (current, 'Now')];
+    return [...few ? found.take(1) : found, if (!over) (current, 'Now')];
   }
 }
 

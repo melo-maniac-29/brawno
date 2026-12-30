@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
@@ -18,10 +20,12 @@ import kotlin.concurrent.thread
 /** The action under which [ReceiveActivity] passes a file on to the app. */
 const val OPEN_FILE = "app.brawno.OPEN_FILE"
 private const val PICK = 4711
+/** The longest side of a photo that is put on a picture 1080 wide and up to 1920 high. */
+private const val LONGEST = 2160
 
 /**
  * Files in and out: the share sheet, the system's file picker and files from other apps.
- * A file from outside is never trusted: only content addresses, read up to a limit, as text or as a picture.
+ * A file from outside is never trusted: only content addresses, a text read up to a limit, a photo decoded small.
  */
 class Files(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "files")
@@ -40,11 +44,10 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
                 "sharePicture" -> sharePicture(
                     call.argument<String>("name")!!,
                     call.argument<ByteArray>("png")!!,
-                    call.argument<String>("says")!!,
                     result,
                 )
                 "open" -> pick(maxBytes, result)
-                "photo" -> pick(maxBytes, result, photo = true)
+                "photo" -> pick(0, result, photo = true)
                 "takeReceived" -> {
                     val uri = received
                     received = null
@@ -66,11 +69,12 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
     private fun share(name: String, text: String, result: MethodChannel.Result) =
         hand(name, null, result) { writeText(text) }
 
-    private fun sharePicture(name: String, png: ByteArray, says: String, result: MethodChannel.Result) =
-        hand(name, says, result) { writeBytes(png) }
+    // A fixed title: nothing of the person's training is written beside the picture.
+    private fun sharePicture(name: String, png: ByteArray, result: MethodChannel.Result) =
+        hand(name, "A picture from Brawno", result) { writeBytes(png) }
 
     /** Written off the main thread, as a backup can be large. Only the latest file is kept. */
-    private fun hand(name: String, says: String?, result: MethodChannel.Result, write: File.() -> Unit) {
+    private fun hand(name: String, title: String?, result: MethodChannel.Result, write: File.() -> Unit) {
         thread {
             var file: File? = null
             var wrong: Exception? = null
@@ -84,7 +88,7 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
             }
             activity.runOnUiThread {
                 try {
-                    send(file ?: throw wrong!!, says)
+                    send(file ?: throw wrong!!, title)
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("share", "The file could not be shared", e.toString())
@@ -94,7 +98,7 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     /** Opens the share sheet for a file in the folder that may be handed out. */
-    private fun send(file: File, says: String?) {
+    private fun send(file: File, title: String?) {
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
         val type = when (file.extension) {
             "json" -> "application/json"
@@ -105,10 +109,10 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
         val send = Intent(Intent.ACTION_SEND)
             .setType(type)
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_TITLE, says ?: file.name)
+            .putExtra(Intent.EXTRA_TITLE, title ?: file.name)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        // The share sheet shows the picture, and reads this out as what it is.
-        send.clipData = ClipData.newUri(activity.contentResolver, says ?: file.name, uri)
+        // The share sheet shows the file, with this as its name.
+        send.clipData = ClipData.newUri(activity.contentResolver, title ?: file.name, uri)
         val chooser = Intent.createChooser(send, null)
             .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, ReceiveActivity::class.java)))
         activity.startActivity(chooser)
@@ -150,37 +154,64 @@ class Files(private val activity: Activity, messenger: BinaryMessenger) {
             try {
                 // Not file addresses: one could point at this app's own data.
                 require(uri.scheme == "content")
-                val bytes = ByteArrayOutputStream()
-                activity.contentResolver.openInputStream(uri)!!.use { input ->
-                    val part = ByteArray(8192)
-                    // One byte more than allowed shows that the file is too large.
-                    while (bytes.size() <= maxBytes) {
-                        val read = input.read(part, 0, minOf(part.size, maxBytes + 1 - bytes.size()))
-                        if (read < 0) break
-                        bytes.write(part, 0, read)
-                    }
-                }
-                if (bytes.size() > maxBytes) {
-                    wrong = "This file is too large"
-                } else {
-                    // A photo goes to the app as it is; anything else as text.
-                    read = if (photo) {
-                        bytes.toByteArray()
-                    } else {
-                        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray()))
-                            .toString().removePrefix("\uFEFF")
-                    }
-                }
+                read = if (photo) smallPhoto(uri) else text(uri, maxBytes)
+                if (read == null) wrong = "This file is too large"
             } catch (e: CharacterCodingException) {
                 wrong = "This file is not text"
+            } catch (e: ImageDecoder.DecodeException) {
+                wrong = "That file is not a picture."
             } catch (e: Exception) {
                 // Another app's file can fail in any way; the plain words above say enough.
             } catch (e: OutOfMemoryError) {
                 wrong = "This file is too large"
             }
             activity.runOnUiThread {
-                if (read != null) result.success(read) else result.error("read", wrong, null)
+                // Handing it over copies it once more.
+                try {
+                    if (read != null) result.success(read) else result.error("read", wrong, null)
+                } catch (e: OutOfMemoryError) {
+                    result.error("read", "This file is too large", null)
+                }
             }
         }
+    }
+
+    /** The text of the file, or null if it is larger than allowed. */
+    private fun text(uri: Uri, maxBytes: Int): String? {
+        val bytes = ByteArrayOutputStream()
+        activity.contentResolver.openInputStream(uri)!!.use { input ->
+            val part = ByteArray(8192)
+            // One byte more than allowed shows that the file is too large.
+            while (bytes.size() <= maxBytes) {
+                val read = input.read(part, 0, minOf(part.size, maxBytes + 1 - bytes.size()))
+                if (read < 0) break
+                bytes.write(part, 0, read)
+            }
+        }
+        if (bytes.size() > maxBytes) return null
+        return Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray()))
+            .toString().removePrefix("\uFEFF")
+    }
+
+    /**
+     * The first frame of a picture, the right way up and no larger than a shared picture needs,
+     * written anew: what the file said about place, date or camera is not in it.
+     */
+    private fun smallPhoto(uri: Uri): ByteArray {
+        val source = ImageDecoder.createSource(activity.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            if (longest > LONGEST) {
+                decoder.setTargetSize(
+                    maxOf(1, info.size.width * LONGEST / longest),
+                    maxOf(1, info.size.height * LONGEST / longest),
+                )
+            }
+        }
+        val bytes = ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, bytes))
+        bitmap.recycle()
+        return bytes.toByteArray()
     }
 }

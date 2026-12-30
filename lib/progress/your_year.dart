@@ -139,7 +139,7 @@ class _YourYearPageState extends State<YourYearPage> {
         ),
       ),
       const SizedBox(height: 32),
-      ExcludeSemantics(child: YearMarks(marks.weeks, current: marks.current, height: 88)),
+      ExcludeSemantics(child: YearMarks(marks.weeks, current: marks.thisWeek, height: 88)),
       const SizedBox(height: 4),
       MarkLabels(marks, marksHeight: 88, few: isBigText(context)),
     ]);
