@@ -58,6 +58,13 @@ fn ten_years_of_training_stay_fast() {
     )
     .unwrap();
     drop(db);
+    // The app waits for the disk with each write. Without this the first one would also wait for the
+    // ten years written just now, which nobody's phone does.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .and_then(|f| f.sync_all())
+        .unwrap();
 
     let opened = Instant::now();
     let mut s = Store::open(path.to_str().unwrap()).unwrap();
