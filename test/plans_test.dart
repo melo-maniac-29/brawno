@@ -16,6 +16,7 @@ import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/rows.dart';
@@ -712,6 +713,8 @@ void main() {
     expect(find.widgetWithText(TextField, 'Push day'), findsOneWidget);
     expect(find.text('Legs'), findsNothing);
 
+    await tester.reach(find.text('Gym'));
+    await tester.hit(find.text('Gym'));
     await tester.hit(find.text('Share plan file'));
     expect(phone.shared.single['name'], 'Push day.json');
     final plan = jsonDecode(phone.shared.single['text']! as String) as Map<String, dynamic>;
@@ -720,6 +723,24 @@ void main() {
     expect((plan['routines'] as List).map((r) => (r as Map)['name']), ['Push day']);
     expect(phone.shared.single['text'], isNot(contains('weight')));
     expect(find.text('Your weights and history are not shared.'), findsOneWidget);
+  });
+
+  testWidgets('nobody is said to train at a gym without saying so', (tester) async {
+    phone.listen(tester);
+    await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
+    final id = await tester.ask(() async => (await store.routines()).single.id);
+    await tester.show(SharePage(routineId: id));
+    await tester.until(find.text('Share plan file'));
+    expect(tester.widget<Segmented<core.Place?>>(find.byType(Segmented<core.Place?>)).chosen, isNull);
+    await tester.hit(find.text('Share plan file'));
+    expect(find.text('First choose where it is done.'), findsOneWidget);
+    expect(phone.shared, isEmpty);
+
+    await tester.reach(find.text('Gym'));
+    await tester.hit(find.text('Gym'));
+    expect(find.text('First choose where it is done.'), findsNothing);
+    await tester.hit(find.text('Share plan file'));
+    expect(phone.shared, hasLength(1));
   });
 
   testWidgets('a week is shared with its days', (tester) async {
@@ -758,6 +779,8 @@ void main() {
     await tester.until(find.text('Share plan file'));
     await tester.reach(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, ' ');
+    await tester.reach(find.text('Gym'));
+    await tester.hit(find.text('Gym'));
     await tester.hit(find.text('Share plan file'));
     expect(find.textContaining('title is missing'), findsOneWidget);
     expect(phone.shared, isEmpty);
