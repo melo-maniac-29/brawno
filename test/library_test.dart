@@ -272,6 +272,65 @@ void main() {
     expect(saved.kind.name, 'bodyweightReps');
   });
 
+  testWidgets('no muscle is filled in by itself, and Save asks for one', (tester) async {
+    await tester.show(const NewExercisePage(name: 'Row on Dad’s machine'));
+    Future<int> saved() async => (await tester.core(() => store.exercises(search: 'dad'))).length;
+    expect(find.text('Choose'), findsOneWidget);
+    await tester.hit(find.text('Save'));
+    expect(find.text('Upper back'), findsOneWidget, reason: 'the sheet of muscles is open');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.answer();
+    expect((await saved(), find.text('Choose').evaluate().length), (0, 1));
+    await tester.hit(find.text('Save'));
+    await tester.hit(find.text('Upper back'));
+    final one = (await tester.core(() => store.exercises(search: 'dad'))).single;
+    expect((one.muscles.single.name, one.clipId), ('Upper Back', null));
+  });
+
+  testWidgets('the muscle comes from the look-alike, unless the person chose one', (tester) async {
+    await tester.show(const NewExercisePage());
+    await tester.enterText(find.byType(TextField), 'Seated cable row');
+    await tester.answer();
+    final like = find.bySemanticsLabel('Borrow Machine seated cable row');
+    final muscle = mainMuscle(await tester.core(() => store.exercise(id: row)));
+    final said = muscle[0] + muscle.substring(1).toLowerCase();
+    expect(find.text('Choose'), findsOneWidget);
+    await tester.hit(like);
+    expect(find.text(said), findsOneWidget);
+    await tester.hit(like);
+    expect(find.text('Choose'), findsOneWidget, reason: 'it goes with the look-alike');
+    await tester.hit(find.text('It works'));
+    await tester.hit(find.text('Biceps'));
+    await tester.hit(find.text('Look for another'));
+    await tester.enterText(find.byType(TextField), 'machine seated cable row');
+    await tester.answer();
+    await tester.hit(find.text('Machine seated cable row'));
+    expect(find.text('Biceps'), findsOneWidget);
+  });
+
+  testWidgets('typed words stand in the middle of a one-line search field at 200%', (tester) async {
+    await tester.show(tab(), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.answer();
+    expect(find.text('Search'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'bench');
+    await tester.answer();
+    expect(tester.getSize(find.byType(TextField)).height, lessThan(90));
+    final words = tester.getCenter(find.byType(EditableText)).dy;
+    final cross = tester.getCenter(find.byTooltip('Clear the search')).dy;
+    expect((words - cross).abs(), lessThan(2));
+  });
+
+  testWidgets('elbows that go wide are said plainly', (tester) async {
+    final all = await tester.core(() => store.exercises(search: ''));
+    final labels = [for (final e in all) ...e.mistakes.map((m) => m.label)];
+    expect(labels, isNot(contains('Elbows flare out')));
+    expect(
+      (await tester.core(() => store.exercise(id: 'barbell-bench-press'))).mistakes.map((m) => m.label),
+      contains('Elbows point out to the sides'),
+    );
+  });
+
   testWidgets('leaving a new exercise with a name asks first', (tester) async {
     await tester.show(
       Builder(

@@ -201,6 +201,21 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
+  testWidgets('a whole page that did not load has Try again at the bottom, a part of one under it', (tester) async {
+    Widget broken() => Loader<int>(load: () async => throw StateError('x'), builder: (_, _) => const SizedBox());
+    await tester.show(Scaffold(body: broken()));
+    double bottom() => tester.getBottomLeft(find.widgetWithText(BigButton, 'Try again')).dy;
+    final screen = tester.view.physicalSize.height;
+    expect(bottom(), screen - 16);
+    await tester.show(Scaffold(body: ListView(children: [broken(), const Text('more')])));
+    final under = tester.getTopLeft(find.widgetWithText(BigButton, 'Try again')).dy;
+    expect(under - tester.getBottomLeft(find.text('Your workouts are safe on this phone.')).dy, lessThan(32));
+    await tester.show(Scaffold(body: broken()), textScale: 2);
+    tester.view.physicalSize = const Size(320, 320);
+    await tester.answer();
+    expect(tester.takeException(), isNull);
+  });
+
   for (final dark in [true, false]) {
     testWidgets('all of them fit 320 px at 200% (dark: $dark)', (tester) async {
       Future<void> fits(Future<Object?> Function(BuildContext) open) async {

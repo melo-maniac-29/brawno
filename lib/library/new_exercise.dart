@@ -51,7 +51,9 @@ class NewExercisePage extends StatefulWidget {
 class _NewExercisePageState extends State<NewExercisePage> {
   late final _name = TextEditingController(text: widget.name);
   var _kind = Kind.weightReps;
-  var _muscle = 'Chest';
+
+  /// What the person chose. None is filled in for them: a wrong one would count unnoticed.
+  String? _chosenMuscle;
   Exercise? _movement;
   var _catalogue = <Exercise>[];
   var _saving = false;
@@ -79,15 +81,20 @@ class _NewExercisePageState extends State<NewExercisePage> {
     super.dispose();
   }
 
-  /// Three movements for the same muscle, those closest to the name first.
+  /// The one chosen, or else that of the movement picked as looking like it.
+  String? get _muscle => _chosenMuscle ?? (_movement == null ? null : mainMuscle(_movement!));
+
+  /// Three movements for the muscle chosen, or before that three whose names share a word; those
+  /// closest to the name first.
   List<Exercise> get _suggested {
     final wanted = _words(_name.text);
     int shared(Exercise e) => _words(e.name).intersection(wanted).length;
-    final same = _catalogue.where((e) => mainMuscle(e) == _muscle).toList()
-      ..sort((a, b) {
-        final closer = shared(b) - shared(a);
-        return closer != 0 ? closer : a.name.length - b.name.length;
-      });
+    final same =
+        _catalogue.where((e) => _chosenMuscle == null ? shared(e) > 0 : mainMuscle(e) == _chosenMuscle).toList()
+          ..sort((a, b) {
+            final closer = shared(b) - shared(a);
+            return closer != 0 ? closer : a.name.length - b.name.length;
+          });
     final three = same.take(3).toList();
     final chosen = _movement;
     if (chosen == null || three.any((e) => e.id == chosen.id)) return three;
@@ -97,9 +104,15 @@ class _NewExercisePageState extends State<NewExercisePage> {
   Future<void> _save() async {
     if (_saving) return;
     _saving = true;
+    if (_muscle == null) await _chooseMuscle();
+    final muscle = _muscle;
+    if (muscle == null || !mounted) {
+      _saving = false;
+      return;
+    }
     final saved = await attempt(context, () async {
       await store.createExercise(
-        new_: NewExercise(name: _name.text, kind: _kind, muscle: _muscle, clipId: _movement?.clipId),
+        new_: NewExercise(name: _name.text, kind: _kind, muscle: muscle, clipId: _movement?.clipId),
       );
     });
     _saving = false;
@@ -150,7 +163,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
         ],
       ]),
     );
-    if (muscle != null && mounted) setState(() => _muscle = muscle);
+    if (muscle != null && mounted) setState(() => _chosenMuscle = muscle);
   }
 
   Future<void> _lookForAnother() async {
@@ -211,7 +224,11 @@ class _NewExercisePageState extends State<NewExercisePage> {
                       ),
                     ),
                     ValueRow('You write down', value: _kinds[_kind]!.$1, onTap: _chooseKind),
-                    ValueRow('It works', value: capitalised(plainMuscle(_muscle)), onTap: _chooseMuscle),
+                    ValueRow(
+                      'It works',
+                      value: _muscle == null ? 'Choose' : capitalised(plainMuscle(_muscle!)),
+                      onTap: _chooseMuscle,
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                       child: Column(
@@ -236,7 +253,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                         children: [for (final e in _suggested) Expanded(child: _still(context, e))],
                       ),
                     ),
-                    left(QuietAction('Look for another', _lookForAnother)),
+                    left(QuietAction(_suggested.isEmpty ? 'Look for one' : 'Look for another', _lookForAnother)),
                   ],
                 ),
               ),

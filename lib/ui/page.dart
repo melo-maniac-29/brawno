@@ -112,7 +112,26 @@ class _LoaderState<T> extends State<Loader<T>> {
   Widget build(BuildContext context) {
     if (_error == null && _data != null) return widget.builder(context, _data!.$1);
     if ((_error, widget.failed) case (final error?, final failed?)) return failed(error, _load);
-    // Shrunk to what it holds, so it can also be one part of a longer page.
+    if (_error == null || _plain || widget.part) return _inPart();
+    // A whole page has its button at the bottom, where every page has its main one.
+    return LayoutBuilder(
+      builder: (context, size) => size.hasBoundedHeight
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?widget.header,
+                const Expanded(child: SingleChildScrollView(child: _NotLoaded())),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: _again()),
+              ],
+            )
+          : _inPart(),
+    );
+  }
+
+  Widget _again() => BigButton('Try again', _load, kind: BigKind.second);
+
+  /// Shrunk to what it holds, so it can also be one part of a longer page.
+  Widget _inPart() {
     return ListView(
       shrinkWrap: true,
       children: [
@@ -123,8 +142,10 @@ class _LoaderState<T> extends State<Loader<T>> {
           ErrorNote(_error!, _load)
         else if (widget.part)
           ErrorNote('That did not load.', _load)
-        else
-          _NotLoaded(_load),
+        else ...[
+          const _NotLoaded(),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _again()),
+        ],
       ],
     );
   }
@@ -164,31 +185,17 @@ class _WaitingState extends State<_Waiting> {
 }
 
 class _NotLoaded extends StatelessWidget {
-  const _NotLoaded(this.again);
-  final VoidCallback again;
+  const _NotLoaded();
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
+    padding: const EdgeInsets.all(24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 20,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 20,
-            children: [
-              Lean('That did not load', AppType.day, header: true),
-              Text('Your workouts are safe on this phone.', style: AppType.say),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: BigButton('Try again', again, kind: BigKind.second),
-        ),
+        Lean('That did not load', AppType.day, header: true),
+        Text('Your workouts are safe on this phone.', style: AppType.say),
       ],
     ),
   );

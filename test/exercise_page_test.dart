@@ -247,6 +247,17 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
+  testWidgets('the longest mistake of the bench press fits its row at 320 px and 200%', (tester) async {
+    fake.download.complete();
+    await tester.show(const ExercisePage('barbell-bench-press'), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.answer();
+    await tester.ensureVisible(find.text('Elbows point out to the sides'));
+    await tester.pump();
+    final words = tester.getRect(find.text('Elbows point out to the sides'));
+    expect((words.left >= 24, words.right <= 320 - 24, tester.takeException()), (true, true, null));
+  });
+
   testWidgets('nothing overflows with text at 200%', (tester) async {
     await tester.show(const ExercisePage(bench), textScale: 2, dark: false);
     fake.download.completeError(Exception('offline'));

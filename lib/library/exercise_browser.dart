@@ -192,7 +192,8 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
                           icon: const Icon(Icons.close),
                           onPressed: () => setState(_text.clear),
                         ),
-                  hintText: 'Search $count exercises',
+                  // Large words leave no room for the count.
+                  hintText: isBigText(context) ? 'Search' : 'Search $count exercises',
                   hintStyle: AppType.text.copyWith(color: c.dim),
                   border: shape,
                   enabledBorder: shape,

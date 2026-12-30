@@ -226,11 +226,14 @@ MISTAKES = {
 }
 assert MISTAKES.keys() <= clips.keys()
 
+# Said more plainly than the source says it.
+PLAINER = {"Elbows flare out": "Elbows point out to the sides"}
+
 def mistakes(e):
     ours = MISTAKES.get(e["id"], {})
     assert ours.keys() <= {m["id"] for m in e["mistakes"]}, e["id"]
     labels = {m["id"]: ours.get(m["id"], m["label"]) for m in e["mistakes"]}
-    return [{"id": id, "label": label} for id, label in labels.items() if label]
+    return [{"id": id, "label": PLAINER.get(label, label)} for id, label in labels.items() if label]
 
 write("catalog.json", [
     {
