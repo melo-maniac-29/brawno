@@ -315,11 +315,16 @@ mod tests {
                  VALUES ('press', 'Press', '\"WeightReps\"', '[]', '[]', 0);
              INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('A', '', 1, 2);
              INSERT INTO workout_exercises (workout_id, position, slot, exercise_id,
-                 planned_exercise_id, notes, alternatives) VALUES (1, 0, 0, 'press', 'press', '', '[]');",
+                 planned_exercise_id, notes, alternatives) VALUES (1, 0, 0, 'press', 'press', '', '[]');
+             INSERT INTO workout_sets (workout_exercise_id, position, set_type, reps, rest_s, done_at_ms)
+                 VALUES (1, 0, '\"Normal\"', 5, 90, 2);",
         )
         .unwrap();
         migrate(&mut db, MIGRATIONS).unwrap();
-        let w = Store { db }.workout(1).unwrap();
+        let store = Store { db };
+        // It did its day and its week before parts, and still does.
+        assert_eq!(store.weeks_in_a_row(vec![0]).unwrap(), 1);
+        let w = store.workout(1).unwrap();
         assert_eq!(
             (w.exercises[0].section, w.exercises[0].skipped),
             (crate::Section::Workout, false)

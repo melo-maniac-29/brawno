@@ -93,6 +93,22 @@ String describeValues(Exercise e, Values? v, {bool units = false}) {
   return text.isEmpty ? '–' : text;
 }
 
+/// Why more weight, or less help, is offered: "Last time 3 × 10. Try 2.5 kg more." Where the step
+/// is not one a bar takes, as after a change of unit, it names the weight: "Try 147.5 lb."
+String stepUpText(Exercise e, StepUp step) {
+  final reps = step.lastReps.toSet();
+  final done = reps.length == 1 ? '${step.lastReps.length} × ${reps.single}' : step.lastReps.join(', ');
+  final pounds = settings.value.pounds;
+  final grams = step.stepGrams.toInt(), less = grams < 0;
+  // Half a kilo or 2.5 lb, give or take the whole grams it is kept in.
+  final grains = grams.abs() / (pounds ? gramsPerPound * 2.5 : 500);
+  final clean = (grains - grains.round()).abs() < 0.01;
+  final shown = clean ? grams.abs() : step.lastWeightGrams.toInt() + grams;
+  final weight = '${formatWeight(shown, pounds: pounds)} ${weightUnit(pounds: pounds)}';
+  final say = clean ? '$weight ${less ? 'less help' : 'more'}' : '$weight${less ? ' of help' : ''}';
+  return 'Last time $done. Try $say.';
+}
+
 /// Whether a set of it says little without a weight. Added weight and help may rightly be none.
 bool needsWeight(Exercise e) => e.kind == Kind.weightReps || isLoadedCarry(e);
 

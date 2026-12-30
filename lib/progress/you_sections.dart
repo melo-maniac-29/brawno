@@ -297,7 +297,7 @@ class _YouLiftsState extends _Kept<YouLifts> {
       final points = measure == null ? const <Point>[] : series(progress, measure);
       // With one time there is nothing to compare, so say what was done.
       final latest = points.length == 1
-          ? await store.exerciseHistory(exerciseId: done.exercise.id, limit: 1)
+          ? await store.exerciseHistory(exerciseId: done.exercise.id, limit: 1, workOnly: true)
           : const <ExerciseSession>[];
       lifts.add((
         exercise: done.exercise,

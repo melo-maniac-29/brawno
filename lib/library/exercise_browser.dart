@@ -164,7 +164,9 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
       key: ValueKey((_search, _group, _equipment)),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: items.length,
-      itemBuilder: (context, i) {
+      // Rows read the theme through this page, not through the list: a change of theme while the
+      // list is open would leave rows that asked the list itself in the old colours.
+      itemBuilder: (_, i) {
         final item = items[i];
         return item is String ? SectionTitle(item) : _row(context, item as Exercise);
       },
