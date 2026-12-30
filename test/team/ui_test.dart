@@ -442,6 +442,7 @@ void main() {
     final rig = Rig();
     await rig.open(tester);
     await tester.load(const TeamPage());
+    expect(find.text('To start one, open a workout under Plans and tap With others.'), findsOneWidget);
     await tester.tapOn(find.text('Hide my weights'));
     expect(team!.hideWeights, true);
     expect(rig.memo.text, contains('"hide_weights":true'));

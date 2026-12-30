@@ -287,7 +287,10 @@ class _TeamPageState extends State<TeamPage> {
             else
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text('To start one, open a routine and tap Train together.', style: TextStyle(color: c.dim)),
+                child: Text(
+                  'To start one, open a workout under Plans and tap With others.',
+                  style: TextStyle(color: c.dim),
+                ),
               ),
             const HideWeightsRow(),
             const SectionTitle('Join with a code'),

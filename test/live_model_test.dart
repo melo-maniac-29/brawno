@@ -65,6 +65,31 @@ void main() {
     expect(alert.log.single, endsWith(' $name, set 2 of 3'));
   });
 
+  test('while the workout page is watched the alert comes without the banner, and only then', () async {
+    live.watch(true);
+    await live.complete(live.benchSets[0].id);
+    await settle();
+    expect((alert.at, alert.quiet), (1090000, true));
+    live.watch(false);
+    await settle();
+    expect((alert.at, alert.quiet), (1090000, false));
+    expect(alert.log, isNot(contains('cancel')), reason: 'moved in one step, never without one');
+    live.watch(true);
+    await settle();
+    expect(alert.quiet, true);
+  });
+
+  test('leaving the page after the rest rang leaves the alert alone', () async {
+    live.watch(true);
+    await live.complete(live.benchSets[0].id);
+    await settle();
+    alert.log.clear();
+    clock = 1090000;
+    live.watch(false);
+    await settle();
+    expect(alert.log, isEmpty);
+  });
+
   test('changes run in order and each sees the one before it', () async {
     final id = live.benchSets[0].id;
     await Future.wait([for (var i = 0; i < 3; i++) live.setValues(id, (v) => v.change(grams: v.weightGrams! + 2500))]);
@@ -179,5 +204,6 @@ void main() {
 
 class _BrokenAlert extends FakeAlert {
   @override
-  Future<void> schedule(int atMs, String body, {required String title}) async => throw StateError('no');
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false}) async =>
+      throw StateError('no');
 }

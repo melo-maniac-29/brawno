@@ -22,7 +22,11 @@ class PagedPlans extends StatefulWidget {
     this.under,
     this.emptyAction,
     this.last,
+    this.nobody,
   });
+
+  /// Said where other people's plans would stand, when none of theirs came.
+  final String? nobody;
 
   /// A line under [heading].
   final String? under;
@@ -155,6 +159,7 @@ class _PagedPlansState extends State<PagedPlans> {
 
   /// What follows the last plan. Coming into view, it asks for the next page.
   Widget _end() {
+    final published = _plans.indexWhere((p) => p.published != null);
     if (_quiet case final reason?) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -191,6 +196,14 @@ class _PagedPlansState extends State<PagedPlans> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Align(alignment: Alignment.centerLeft, child: action),
           ),
+      ],
+      // Not where nothing at all fits: that is said above.
+      if (_plans.isNotEmpty && published < 0 && widget.source != null && widget.nobody != null) ...[
+        SectionTitle(widget.heading),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(widget.nobody!, style: TextStyle(color: context.colors.dim)),
+        ),
       ],
       ?widget.last,
       const SizedBox(height: 24),

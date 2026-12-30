@@ -1,5 +1,8 @@
 // How to do an exercise, inside the live workout: the "How to" sheet, and the first three times.
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/model_view.dart';
+import 'package:flutter/rendering.dart' show BoxDecoration;
+import 'package:flutter/widgets.dart' show DecoratedBox;
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -118,8 +121,17 @@ void main() {
     await tester.howTo();
     final mistake = (await tester.runAsync(() => store.exercise(id: bench)))!.mistakes.first;
     expect(_player(tester).mistake, isNull);
+    // Under the figure nothing is laid over it until it is shown close up.
+    Finder fades() => find.descendant(
+      of: find.byType(ModelView),
+      matching: find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient != null,
+      ),
+    );
+    expect(fades(), findsNothing);
     await tester.hit(find.text(mistake.label));
     expect(_player(tester).mistake, mistake.id);
+    expect(fades(), findsNWidgets(2), reason: 'top and bottom');
     await tester.hit(find.text('The right way'));
     expect(_player(tester).mistake, isNull);
   });

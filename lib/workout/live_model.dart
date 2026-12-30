@@ -82,7 +82,7 @@ class LiveModel extends ChangeNotifier {
 
   Future<void>? _last;
   Future<void>? _alerts;
-  (int, String, String)? _wanted;
+  (int, String, String, bool)? _wanted;
   var _synced = false;
 
   /// Time left to rest, or null when not resting. Counted from the end time, so
@@ -202,13 +202,24 @@ class LiveModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  var _watching = false;
+
+  /// Whether the workout page is in front, where it says itself that a rest is over, so the
+  /// phone need not drop its banner over it.
+  void watch(bool watching) {
+    if (watching == _watching) return;
+    _watching = watching;
+    // Only an alert still waiting is moved; one that rang is left alone.
+    if (_wanted case final wanted? when wanted.$1 > now()) _syncAlert();
+  }
+
   /// Makes the phone's alert match the rest or the hold in [workout].
   void _syncAlert() {
     final rest = workout?.rest, hold = workout?.hold;
     final end = (rest?.endsAtMs ?? hold?.endsAtMs)?.toInt();
     final wanted = end == null || end <= now() || settings.value.noAlerts
         ? null
-        : (end, rest == null ? 'Time is up' : 'Rest is over', _nextUp());
+        : (end, rest == null ? 'Time is up' : 'Rest is over', _nextUp(), _watching);
     if (_synced && wanted == _wanted) return;
     _synced = true;
     _wanted = wanted;
@@ -220,7 +231,7 @@ class LiveModel extends ChangeNotifier {
         if (wanted == null) {
           await _alert.cancel();
         } else if (await _alert.allowed()) {
-          await _alert.schedule(wanted.$1, wanted.$3, title: wanted.$2);
+          await _alert.schedule(wanted.$1, wanted.$3, title: wanted.$2, quiet: wanted.$4);
         }
       } catch (e) {
         _report('The rest alert could not be set: ${errorText(e)}');

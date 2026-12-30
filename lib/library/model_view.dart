@@ -127,9 +127,12 @@ class _ModelViewState extends State<ModelView> {
                       child: TickerMode(enabled: !widget.paused, child: ExerciseImage(widget.clipId, moving: true)),
                     ),
                   ),
-                // The figure fades into the page.
-                if (widget.background == null)
-                  const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
+                // The figure fades into the page. A mistake is shown close up, which cuts the
+                // figure at the top too: the head must not end in a hard line.
+                if (widget.background == null || widget.mistake != null)
+                  Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade(widget.background)),
+                if (widget.mistake != null)
+                  Positioned(left: 0, right: 0, top: 0, height: 56, child: _Fade(widget.background, top: true)),
               ],
             ),
           ),
@@ -205,17 +208,21 @@ class _ModelViewState extends State<ModelView> {
 }
 
 class _Fade extends StatelessWidget {
-  const _Fade();
+  const _Fade(this.color, {this.top = false});
+
+  /// What it fades into; the page's colour when null.
+  final Color? color;
+  final bool top;
 
   @override
   Widget build(BuildContext context) {
-    final bg = context.colors.bg;
+    final bg = color ?? context.colors.bg;
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            begin: top ? Alignment.bottomCenter : Alignment.topCenter,
+            end: top ? Alignment.topCenter : Alignment.bottomCenter,
             colors: [bg.withValues(alpha: 0), bg],
           ),
         ),

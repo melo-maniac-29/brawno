@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // The workout, one set at a time, and the rest between sets.
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/how.dart';
@@ -190,6 +192,32 @@ void main() {
     expect(live.workout!.rest!.endsAtMs, ends);
     expect(alert.at, ends);
     expect(find.text('Go now'), findsOneWidget);
+  });
+
+  testWidgets('the banner is kept back only while the workout page is in front', (tester) async {
+    await tester.open();
+    await tester.hit(done());
+    expect(alert.quiet, true);
+    // The screen goes off, or another app comes in front.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.answer();
+    expect(alert.quiet, false);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.answer();
+    expect(alert.quiet, true);
+    // Another page over it, and then none of the workout.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+    await tester.pumpAndSettle();
+    await tester.answer();
+    expect(alert.quiet, false);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await tester.answer();
+    expect(alert.quiet, true);
+    await tester.pumpWidget(const SizedBox());
+    await tester.answer();
+    expect(alert.quiet, false);
   });
 
   testWidgets('the alert names the set as the page does, also while another is corrected', (tester) async {

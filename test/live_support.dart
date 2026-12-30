@@ -22,6 +22,9 @@ class FakeAlert implements RestAlert {
   var grants = true;
   var asked = 0;
 
+  /// Whether the alert now set comes without Android's banner.
+  var quiet = false;
+
   @override
   Future<bool> allowed() async => permitted;
 
@@ -32,7 +35,8 @@ class FakeAlert implements RestAlert {
   }
 
   @override
-  Future<void> schedule(int atMs, String body, {required String title}) async {
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false}) async {
+    this.quiet = quiet;
     at = atMs;
     log.add('$atMs $body');
   }

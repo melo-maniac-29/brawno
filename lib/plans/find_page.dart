@@ -88,6 +88,7 @@ class _FindPageState extends State<FindPage> {
     title: 'Find a plan',
     filter: (search) => planFilter(place: _place, days: _days, search: search),
     empty: 'No plan like that yet.',
+    filtered: _place != null || _days != null,
     showAll: () => setState(() {
       _place = null;
       _days = null;
@@ -114,8 +115,12 @@ class SearchablePlans extends StatefulWidget {
     required this.row,
     required this.empty,
     required this.showAll,
+    required this.filtered,
     this.last,
   });
+
+  /// Whether any of [filters] is set.
+  final bool filtered;
   final String title, empty;
   final PlanFilter Function(String? search) filter;
   final List<Widget> filters;
@@ -162,6 +167,7 @@ class _SearchablePlansState extends State<SearchablePlans> {
       widget.showAll();
     }),
     last: widget.last,
+    nobody: widget.filtered || _search != null ? 'Nobody has shared one like this yet.' : 'Nobody has shared one yet.',
     leading: [
       PageTitle(widget.title),
       if (online != null)

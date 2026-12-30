@@ -10,8 +10,9 @@ abstract class RestAlert {
   /// a couple of times; after that this is false at once.
   Future<bool> ask();
 
-  /// Sets or moves the alert. It is not shown unless [allowed].
-  Future<void> schedule(int atMs, String body, {required String title});
+  /// Sets or moves the alert. It is not shown unless [allowed]. With [quiet] it rings and
+  /// vibrates as ever, but Android does not drop its banner over what is in front.
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false});
 
   /// Removes it, whether it is still waiting or already showing.
   Future<void> cancel();
@@ -43,10 +44,11 @@ class NotificationRestAlert implements RestAlert {
   }
 
   @override
-  Future<void> schedule(int atMs, String body, {required String title}) async {
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false}) async {
     await _init();
     // Without this Android may ring some minutes late. Android 12 lets people turn it off.
     final exact = await _android.canScheduleExactNotifications() ?? false;
+    final calm = quiet && await _asMade();
     // The rest may be over by now.
     if (atMs <= DateTime.now().millisecondsSinceEpoch) return;
     await _plugin.zonedSchedule(
@@ -54,18 +56,29 @@ class NotificationRestAlert implements RestAlert {
       title: title,
       body: body,
       scheduledDate: TZDateTime.fromMillisecondsSinceEpoch(UTC, atMs),
-      notificationDetails: const NotificationDetails(
+      // Android decides about the banner by the channel. The same id moves the one alert.
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'rest',
-          'Rest timer',
-          channelDescription: 'Tells you when a rest is over',
-          importance: Importance.high,
-          priority: Priority.high,
+          calm ? 'rest_open' : 'rest',
+          calm ? 'Rest timer, app open' : 'Rest timer',
+          channelDescription: calm
+              ? 'The same while you look at your workout, without the banner'
+              : 'Tells you when a rest is over',
+          importance: calm ? Importance.defaultImportance : Importance.high,
+          priority: calm ? Priority.defaultPriority : Priority.high,
           category: AndroidNotificationCategory.alarm,
         ),
       ),
       androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
     );
+  }
+
+  /// Whether "Rest timer" is still as it was made. Someone who silenced it in Android's settings
+  /// must not hear the other one instead.
+  Future<bool> _asMade() async {
+    final channels = await _android.getNotificationChannels() ?? const [];
+    final rest = channels.where((c) => c.id == 'rest').firstOrNull;
+    return rest == null || rest.importance == Importance.high && rest.playSound && rest.enableVibration;
   }
 
   @override

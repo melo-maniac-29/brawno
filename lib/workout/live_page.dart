@@ -48,6 +48,7 @@ class LivePage extends StatefulWidget {
 class _LivePageState extends State<LivePage> implements WorkoutActions {
   final _model = live;
   var _awake = false;
+  late final _app = AppLifecycleListener(onStateChange: (_) => _tellWatching());
 
   /// The rest last seen, by the set it follows, and whether it was made small to look elsewhere.
   int? _restSet;
@@ -74,12 +75,27 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       _keepAwake(true);
     }
     _report();
+    _app;
     WidgetsBinding.instance.addPostFrameCallback((_) => _askOnce());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tellWatching();
+  }
+
+  /// In front means: nothing over this page, and the app what one sees.
+  void _tellWatching() {
+    final app = WidgetsBinding.instance.lifecycleState;
+    _model.watch((ModalRoute.isCurrentOf(context) ?? false) && (app == null || app == AppLifecycleState.resumed));
   }
 
   @override
   void dispose() {
     _model.removeListener(_report);
+    _app.dispose();
+    _model.watch(false);
     _unblock?.cancel();
     if (_awake) _keepAwake(false);
     super.dispose();

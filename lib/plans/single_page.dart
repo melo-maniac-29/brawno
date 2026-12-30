@@ -47,6 +47,7 @@ class _SinglePageState extends State<SinglePage> {
     title: 'Do a single workout',
     filter: (search) => planFilter(oneDay: true, place: _place, muscle: _muscle, minutes: _minutes, search: search),
     empty: 'No workout like that yet.',
+    filtered: _place != null || _minutes != null || _muscle != null,
     showAll: () => setState(() {
       _place = null;
       _minutes = null;

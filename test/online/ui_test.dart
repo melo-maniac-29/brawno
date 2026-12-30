@@ -134,6 +134,26 @@ void main() {
     expect(find.text('From people'), findsNothing);
   });
 
+  testWidgets('with nothing published it says that nobody has shared one', (tester) async {
+    final service = _service()..answers['GET /v1/plans'] = {'items': <Object>[], 'next': null};
+    online = fakeOnline(service);
+    await tester.load(const FindPage());
+    await tester.see('Nobody has shared one yet.');
+    expect(find.text('Nobody has checked these.'), findsNothing);
+    await tester.drag(_page, const Offset(0, 3000));
+    await tester.answer();
+    await tester.tapText('Any days');
+    await tester.tapText('3 days');
+    await tester.see('Nobody has shared one like this yet.');
+    service.offline = true;
+    await tester.drag(_page, const Offset(0, 3000));
+    await tester.answer();
+    await tester.tapText('3 days');
+    await tester.tapText('4 days');
+    await tester.see('Published plans are not shown. You are not connected to the internet.');
+    expect(find.textContaining('Nobody has shared'), findsNothing);
+  });
+
   testWidgets('offline the shipped plans stay, with one quiet line', (tester) async {
     final service = _service()..offline = true;
     online = fakeOnline(service);
