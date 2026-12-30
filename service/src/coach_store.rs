@@ -39,7 +39,7 @@ const WEIGHTS: i64 = 500;
 /// The most one client's store may take: decades of training.
 const MOST_BYTES: usize = 40 * 1024 * 1024;
 /// How long an ended relation is remembered, so that a write that was waiting does not fill the
-/// store again. Tests set `COACH_FORGET_MS` to see it go.
+/// store again.
 const FORGET_MS: u64 = 3_600_000;
 
 const TABLES: [&str; 7] = [
@@ -905,7 +905,6 @@ impl Db<'_> {
 #[durable_object]
 pub struct Coaching {
     ctx: State,
-    env: Env,
 }
 
 impl Coaching {
@@ -929,14 +928,11 @@ impl Coaching {
         db.setup()?;
         let meta = db.meta()?;
         if url.path() == "/end" {
-            self.test_end(head.n).await?;
             // A late end of an old relation leaves a newer one alone.
             if meta.is_none_or(|m| head.n >= m.n) {
                 db.wipe()?;
                 db.keep_meta(head.n, 0, head.n)?;
-                let forget = self.env.var("COACH_FORGET_MS").ok();
-                let forget = forget.and_then(|v| v.to_string().parse().ok());
-                let forget = Duration::from_millis(forget.unwrap_or(FORGET_MS));
+                let forget = Duration::from_millis(FORGET_MS);
                 self.ctx.storage().set_alarm(forget).await?;
             }
             return Ok(Response::empty()?);
@@ -986,22 +982,6 @@ impl Coaching {
         Ok(response)
     }
 
-    /// Tests set `COACH_TEST` to make the emptying of one store fail, or take its time.
-    async fn test_end(&self, n: i64) -> Answer<()> {
-        let Ok(set) = self.env.var("COACH_TEST") else {
-            return Ok(());
-        };
-        for part in set.to_string().split(',') {
-            if part == format!("fail:{n}") {
-                return Err(Fail::internal("made to fail by a test"));
-            }
-            if part == format!("slow:{n}") {
-                worker::Delay::from(Duration::from_millis(1500)).await;
-            }
-        }
-        Ok(())
-    }
-
     /// Everything `work` writes, or nothing of it when it fails.
     fn atomically<T>(&self, db: &Db, work: impl FnOnce(&Db) -> Answer<T>) -> Answer<T> {
         let mut refused = None;
@@ -1022,8 +1002,8 @@ fn with_summary(response: Response, summary: &Listed) -> Answer {
 }
 
 impl DurableObject for Coaching {
-    fn new(ctx: State, env: Env) -> Self {
-        Coaching { ctx, env }
+    fn new(ctx: State, _: Env) -> Self {
+        Coaching { ctx }
     }
 
     async fn fetch(&self, req: Request) -> Result<Response> {

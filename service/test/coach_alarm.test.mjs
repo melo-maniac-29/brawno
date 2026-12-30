@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { test } from 'node:test'
 import { coachServer, hex, monday } from './coach_harness.mjs'
+import { hooks } from './coach_hooks.mjs'
 
-const server = await coachServer({ vars: { COACH_FORGET_MS: '1500' } })
+const server = await coachServer({ entry: hooks })
 const { mf, stored } = server
 
 async function object() {

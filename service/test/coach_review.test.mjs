@@ -6,8 +6,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { test } from 'node:test'
 import { change, coachServer, date, day, DAY, hex, monday, tomorrow, week, workout } from './coach_harness.mjs'
+import { hooks } from './coach_hooks.mjs'
 
-const server = await coachServer({ vars: { COACH_TEST: 'fail:7001,slow:7002', COACH_FORGET_MS: '1500' } })
+const server = await coachServer({ entry: hooks })
 const { ok, call, db, mf, person, follow, invite, accept, pair, end, share, relation, sync, synced, plan, training, logged, clients, stored } = server
 
 const slot = (answer, key) => answer.slots.find((s) => s.key === key)
