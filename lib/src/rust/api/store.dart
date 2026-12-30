@@ -226,8 +226,17 @@ Future<String> writeCsv() => RustLib.instance.api.crateApiStoreWriteCsv();
 
 Future<Settings> settings() => RustLib.instance.api.crateApiStoreSettings();
 
-Future<void> saveSettings({required Settings settings}) =>
+/// Saves them and gives back what was saved, which may be less.
+Future<Settings> saveSettings({required Settings settings}) =>
     RustLib.instance.api.crateApiStoreSaveSettings(settings: settings);
+
+/// The weight one step above or below, for plus and minus. It asks nothing of the store.
+PlatformInt64 steppedWeight({
+  required PlatformInt64 grams,
+  required bool pounds,
+  PlatformInt64? chosen,
+  required bool up,
+}) => RustLib.instance.api.crateApiStoreSteppedWeight(grams: grams, pounds: pounds, chosen: chosen, up: up);
 
 /// The settings, starting with these units if none were ever saved.
 Future<Settings> firstSettings({required bool pounds, required bool miles}) =>

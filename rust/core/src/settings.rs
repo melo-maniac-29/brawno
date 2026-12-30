@@ -41,9 +41,14 @@ impl Store {
         get(&self.db)
     }
 
-    pub fn save_settings(&mut self, settings: Settings) -> Result<()> {
+    /// Saves them and says what was saved: steps of 5 kg mean nothing once weights are in pounds.
+    pub fn save_settings(&mut self, mut settings: Settings) -> Result<Settings> {
         ensure!(settings.rest_s >= 0, "Rest cannot be negative");
-        put(&self.db, &settings)
+        if get(&self.db)?.pounds != settings.pounds {
+            settings.weight_steps.clear();
+        }
+        put(&self.db, &settings)?;
+        Ok(settings)
     }
 
     /// The settings, with these units if none were ever saved: the phone's region picks the units

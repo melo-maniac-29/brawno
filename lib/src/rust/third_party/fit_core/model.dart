@@ -842,6 +842,10 @@ class Settings {
   /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
   final bool noAlerts;
 
+  /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
+  /// unit of weight changes.
+  final Map<String, PlatformInt64> weightSteps;
+
   const Settings({
     required this.theme,
     required this.pounds,
@@ -851,6 +855,7 @@ class Settings {
     required this.femaleBody,
     required this.welcomed,
     required this.noAlerts,
+    required this.weightSteps,
   });
 
   static Future<Settings> default_() => RustLib.instance.api.fitCoreModelSettingsDefault();
@@ -864,7 +869,8 @@ class Settings {
       keepAwake.hashCode ^
       femaleBody.hashCode ^
       welcomed.hashCode ^
-      noAlerts.hashCode;
+      noAlerts.hashCode ^
+      weightSteps.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -878,7 +884,8 @@ class Settings {
           keepAwake == other.keepAwake &&
           femaleBody == other.femaleBody &&
           welcomed == other.welcomed &&
-          noAlerts == other.noAlerts;
+          noAlerts == other.noAlerts &&
+          weightSteps == other.weightSteps;
 }
 
 /// Every working set last time reached the top of its range, so the next weight is due.

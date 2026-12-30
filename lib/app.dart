@@ -23,6 +23,7 @@ final settings = ValueNotifier(
     femaleBody: false,
     welcomed: false,
     noAlerts: false,
+    weightSteps: {},
   ),
 );
 
@@ -44,8 +45,7 @@ final dataChanged = ValueNotifier(0);
 late final ClipStore clips;
 
 Future<void> changeSettings(core.Settings changed) async {
-  await store.saveSettings(settings: changed);
-  _use(changed);
+  _use(await store.saveSettings(settings: changed));
 }
 
 /// Reads the settings again after the core changed them itself, as it does when the welcome is over.
@@ -70,6 +70,7 @@ extension SettingsChange on core.Settings {
     bool? femaleBody,
     bool? welcomed,
     bool? noAlerts,
+    Map<String, int>? weightSteps,
   }) => core.Settings(
     theme: theme ?? this.theme,
     pounds: pounds ?? this.pounds,
@@ -79,6 +80,7 @@ extension SettingsChange on core.Settings {
     femaleBody: femaleBody ?? this.femaleBody,
     welcomed: welcomed ?? this.welcomed,
     noAlerts: noAlerts ?? this.noAlerts,
+    weightSteps: weightSteps ?? this.weightSteps,
   );
 }
 

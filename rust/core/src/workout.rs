@@ -145,13 +145,20 @@ fn after_skipping(state: &mut State, from: usize, skipped: bool) {
     }
 }
 
-/// A tenth off, down to what can be loaded: a step of 2.5 kg or 5 lb, and never below one, unless
-/// the weight was below one already.
-fn lighter(grams: i64, pounds: bool) -> i64 {
-    // In milligrams, which hold 5 lb closely enough; a gram of slack undoes the rounding to grams.
-    let step = if pounds { 2_267_962 } else { 2_500_000 };
-    let steps = (grams.saturating_mul(900).saturating_add(1000) / step).max(1);
-    grams.min((steps * step + 500) / 1000)
+/// Down in steps until a tenth is off, but never below one step.
+fn lighter(grams: i64, pounds: bool, chosen: Option<i64>) -> i64 {
+    // A gram of slack undoes the rounding to grams.
+    let aim = (grams.saturating_mul(9) + 10) / 10;
+    let one = offer::stepped_weight(0, pounds, chosen, true);
+    let mut weight = grams;
+    while weight > aim {
+        let next = offer::stepped_weight(weight, pounds, chosen, false);
+        if next >= weight || next < one {
+            break;
+        }
+        weight = next;
+    }
+    weight
 }
 
 /// Takes the last of three or more working sets of each exercise of the workout part, for a
@@ -255,8 +262,16 @@ pub(crate) fn step_up(
         .filter(|s| offer::is_working(s.set_type))
         .collect();
     let as_planned = row.planned_exercise_id == row.exercise_id;
-    let pounds = settings::get(db)?.pounds;
-    Ok(offer::step_up(kind, &planned, as_planned, last, pounds))
+    let settings = settings::get(db)?;
+    let chosen = settings.weight_steps.get(&row.exercise_id).copied();
+    Ok(offer::step_up(
+        kind,
+        &planned,
+        as_planned,
+        last,
+        settings.pounds,
+        chosen,
+    ))
 }
 
 /// The numbers for each set of the row at `at`, from its plan and last time. For a stand-in, the
@@ -315,11 +330,14 @@ fn refill(db: &Connection, state: &mut State, at: usize) -> Result<()> {
     let less = state.lighter
         && row.section == Section::Workout
         && catalog::get(db, &row.exercise_id)?.kind != Kind::BodyweightAssisted;
-    let pounds = settings::get(db)?.pounds;
+    let settings = settings::get(db)?;
+    let chosen = settings.weight_steps.get(&row.exercise_id).copied();
     for (set, mut values) in row.sets.iter_mut().zip(values) {
         if set.done_at_ms.is_none() {
             if less && set.set_type != SetType::WarmUp {
-                values.weight_grams = values.weight_grams.map(|g| lighter(g, pounds));
+                values.weight_grams = values
+                    .weight_grams
+                    .map(|g| lighter(g, settings.pounds, chosen));
             }
             set.values = values;
         }

@@ -655,7 +655,7 @@ fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
             vec![
                 part(Section::WarmUp, "squat", vec![plan(of(Some(20_000), 10))]),
                 item("press", three),
-                // Two sets stay two; a tenth off 2 kg stays 2 kg.
+                // Two sets stay two. Light weights go by 1 kg, so 2 kg becomes 1 and 3 kg becomes 2.
                 item(
                     "row",
                     vec![plan(of(Some(2_000), 10)), plan(of(Some(2_000), 10))],
@@ -666,7 +666,7 @@ fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
         .unwrap();
     assert_eq!(
         s.offered_weights(id, true).unwrap(),
-        [Some(52_500), Some(2_000), Some(2_500)]
+        [Some(52_500), Some(1_000), Some(2_000)]
     );
     assert_eq!(
         s.offered_weights(id, false).unwrap(),

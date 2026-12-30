@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -224173766;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1574172648;
 
 // Section: executor
 
@@ -2900,6 +2900,41 @@ fn wire__crate__api__store__start_workout_impl(
         },
     )
 }
+fn wire__crate__api__store__stepped_weight_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "stepped_weight",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_grams = <i64>::sse_decode(&mut deserializer);
+            let api_pounds = <bool>::sse_decode(&mut deserializer);
+            let api_chosen = <Option<i64>>::sse_decode(&mut deserializer);
+            let api_up = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::store::stepped_weight(
+                    api_grams, api_pounds, api_chosen, api_up,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__store__stop_hold_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3863,6 +3898,7 @@ const _: fn() = || {
         let _: bool = Settings.female_body;
         let _: bool = Settings.welcomed;
         let _: bool = Settings.no_alerts;
+        let _: std::collections::HashMap<String, i64> = Settings.weight_steps;
     }
     {
         let StepUp = None::<fit_core::model::StepUp>.unwrap();
@@ -3946,6 +3982,14 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <String>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::anyhow::anyhow!("{}", inner);
+    }
+}
+
+impl SseDecode for std::collections::HashMap<String, i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <Vec<(String, i64)>>::sse_decode(deserializer);
+        return inner.into_iter().collect();
     }
 }
 
@@ -4461,6 +4505,18 @@ impl SseDecode for Vec<fit_core::model::RecordKind> {
     }
 }
 
+impl SseDecode for Vec<(String, i64)> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<(String, i64)>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<fit_core::model::Routine> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4911,6 +4967,15 @@ impl SseDecode for fit_core::model::RecordKind {
     }
 }
 
+impl SseDecode for (String, i64) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_field0 = <String>::sse_decode(deserializer);
+        let mut var_field1 = <i64>::sse_decode(deserializer);
+        return (var_field0, var_field1);
+    }
+}
+
 impl SseDecode for fit_core::model::Rest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5011,6 +5076,8 @@ impl SseDecode for fit_core::model::Settings {
         let mut var_femaleBody = <bool>::sse_decode(deserializer);
         let mut var_welcomed = <bool>::sse_decode(deserializer);
         let mut var_noAlerts = <bool>::sse_decode(deserializer);
+        let mut var_weightSteps =
+            <std::collections::HashMap<String, i64>>::sse_decode(deserializer);
         return fit_core::model::Settings {
             theme: var_theme,
             pounds: var_pounds,
@@ -5020,6 +5087,7 @@ impl SseDecode for fit_core::model::Settings {
             female_body: var_femaleBody,
             welcomed: var_welcomed,
             no_alerts: var_noAlerts,
+            weight_steps: var_weightSteps,
         };
     }
 }
@@ -5307,27 +5375,27 @@ fn pde_ffi_dispatcher_primary_impl(
         78 => wire__crate__api__store__start_lighter_impl(port, ptr, rust_vec_len, data_len),
         79 => wire__crate__api__store__start_unsaved_impl(port, ptr, rust_vec_len, data_len),
         80 => wire__crate__api__store__start_workout_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__store__stop_hold_impl(port, ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__store__swaps_without_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__store__unpublished_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
-        91 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__store__stop_hold_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__store__swaps_without_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__store__unpublished_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
+        92 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5340,6 +5408,7 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
+        81 => wire__crate__api__store__stepped_weight_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6064,6 +6133,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Settings> {
             self.0.female_body.into_into_dart().into_dart(),
             self.0.welcomed.into_into_dart().into_dart(),
             self.0.no_alerts.into_into_dart().into_dart(),
+            self.0.weight_steps.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6307,6 +6377,13 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(format!("{:?}", self), serializer);
+    }
+}
+
+impl SseEncode for std::collections::HashMap<String, i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<(String, i64)>>::sse_encode(self.into_iter().collect(), serializer);
     }
 }
 
@@ -6704,6 +6781,16 @@ impl SseEncode for Vec<fit_core::model::RecordKind> {
     }
 }
 
+impl SseEncode for Vec<(String, i64)> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <(String, i64)>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<fit_core::model::Routine> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7067,6 +7154,14 @@ impl SseEncode for fit_core::model::RecordKind {
     }
 }
 
+impl SseEncode for (String, i64) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.0, serializer);
+        <i64>::sse_encode(self.1, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::Rest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7152,6 +7247,7 @@ impl SseEncode for fit_core::model::Settings {
         <bool>::sse_encode(self.female_body, serializer);
         <bool>::sse_encode(self.welcomed, serializer);
         <bool>::sse_encode(self.no_alerts, serializer);
+        <std::collections::HashMap<String, i64>>::sse_encode(self.weight_steps, serializer);
     }
 }
 

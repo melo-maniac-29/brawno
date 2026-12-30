@@ -284,6 +284,97 @@ void main() {
     expect(live.benchSets[0].values.weightGrams, 47627); // 105 lb
   });
 
+  testWidgets('light weights go by 1 kg', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 10000, reps: 10)]),
+      ]),
+    );
+    await tester.hit(find.bySemanticsLabel('Less weight'));
+    expect(live.benchSets[0].values.weightGrams, 9000);
+    await tester.hit(find.bySemanticsLabel('More weight'));
+    await tester.hit(find.bySemanticsLabel('More weight'));
+    expect(live.benchSets[0].values.weightGrams, 12500);
+  });
+
+  group('the steps of weight', () {
+    Finder typed(String unit) => find.bySemanticsLabel(RegExp('$unit, type a number\$'));
+    Finder inPad(Finder finder) => find.descendant(of: find.byType(NumberPad), matching: finder);
+    Finder choice(String says) => inPad(find.bySemanticsLabel('Steps of $says'));
+
+    testWidgets('are chosen on the pad, where the number stays, and kept', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.open();
+      await tester.hit(typed('kilograms'));
+      expect(choice('5 kg'), findsNothing);
+      await tester.hit(inPad(find.text('Steps of 2.5 kg')));
+      expect(inPad(find.text('Steps for this exercise')), findsOneWidget);
+      for (final step in ['1', '2', '2.5', '5', '7', '10']) {
+        final size = tester.getSize(choice('$step kg'));
+        expect(size.width, greaterThanOrEqualTo(48), reason: step);
+        expect(size.height, greaterThanOrEqualTo(48), reason: step);
+      }
+      expect(tester.getSemantics(choice('2.5 kg')), isSemantics(isSelected: true, isButton: true));
+      // All six in one row.
+      expect(tester.getTopLeft(choice('10 kg')).dy, tester.getTopLeft(choice('1 kg')).dy);
+      await tester.hit(choice('5 kg'));
+      expect(inPad(find.text('Steps of 5 kg')), findsOneWidget);
+      expect(choice('1 kg'), findsNothing);
+      expect(live.benchSets[0].values.weightGrams, 22500);
+      // The pad's own plus and minus go by it, and so do those of the page.
+      await tester.hit(inPad(find.bySemanticsLabel('More kg')));
+      await tester.hit(inPad(find.text('OK')));
+      expect(live.benchSets[0].values.weightGrams, 27500);
+      await tester.hit(find.bySemanticsLabel('Less weight'));
+      expect(live.benchSets[0].values.weightGrams, 22500);
+      expect(settings.value.weightSteps, {bench: 5000});
+      semantics.dispose();
+    });
+
+    testWidgets('are in pounds for who lifts in pounds', (tester) async {
+      await tester.runAsync(() => changeSettings(settings.value.change(pounds: true)));
+      await tester.open(
+        routine: () => saveRoutine([
+          item(bench, [planned(grams: 45359, reps: 5)]),
+        ]),
+      );
+      await tester.hit(typed('pounds'));
+      await tester.hit(inPad(find.text('Steps of 5 lb')));
+      for (final step in ['1', '2.5', '5', '10', '15', '20']) {
+        expect(choice('$step lb'), findsOneWidget, reason: step);
+      }
+      await tester.hit(choice('10 lb'));
+      await tester.hit(inPad(find.bySemanticsLabel('More lb')));
+      await tester.hit(inPad(find.text('OK')));
+      expect(live.benchSets[0].values.weightGrams, 49895); // 110 lb
+    });
+
+    testWidgets('are not offered for reps, or while the first weight is chosen', (tester) async {
+      await tester.open(
+        routine: () => saveRoutine([
+          item(bench, [planned(reps: 10)]),
+        ]),
+      );
+      await tester.hit(find.widgetWithText(BigButton, 'Choose a weight'));
+      expect(inPad(find.textContaining('Steps of')), findsNothing);
+      await tester.hit(inPad(find.bySemanticsLabel('More kg')));
+      await tester.hit(inPad(find.text('OK')));
+      await tester.hit(typed('reps'));
+      expect(inPad(find.textContaining('Steps of')), findsNothing);
+    });
+
+    testWidgets('stand three in a row when the words are large', (tester) async {
+      await tester.open(textScale: 2, size: const Size(320, 568));
+      await tester.hit(typed('kilograms'));
+      await tester.hit(inPad(find.text('Steps of 2.5 kg')));
+      expect(tester.getTopLeft(choice('2.5 kg')).dy, tester.getTopLeft(choice('1 kg')).dy);
+      expect(tester.getTopLeft(choice('5 kg')).dy, greaterThan(tester.getTopLeft(choice('1 kg')).dy));
+      await tester.hit(choice('7 kg'));
+      expect(inPad(find.text('Steps of 7 kg')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('the pad says which set it is for, takes a comma and keeps the old value at bad input', (tester) async {
     tester.platformDispatcher.localeTestValue = const Locale('de');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -359,7 +450,7 @@ void main() {
     expect(find.textContaining('Choose a light weight.', findRichText: true), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More kg'));
     await tester.hit(find.text('OK'));
-    expect([for (final set in live.benchSets) set.values.weightGrams], [2500, 2500]);
+    expect([for (final set in live.benchSets) set.values.weightGrams], [1000, 1000]);
     await tester.hit(done());
     expect(live.done, 1);
   });
@@ -525,6 +616,7 @@ void main() {
       femaleBody: false,
       welcomed: true,
       noAlerts: false,
+      weightSteps: {},
     );
     await tester.show(const LivePage());
     await tester.pumpWidget(const SizedBox());

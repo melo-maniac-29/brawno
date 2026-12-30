@@ -1,7 +1,7 @@
 //! Backup, restore and CSV. The file has its own shape, described in docs/backup-format.md, so the
 //! database and the app can change without changing it. A file is never trusted: it is checked whole
 //! before anything is touched.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{anyhow, ensure, Context};
 use fit_plan as file;
@@ -59,6 +59,9 @@ struct FileSettings {
     female_body: bool,
     welcomed: bool,
     no_alerts: bool,
+    /// Exercises named as elsewhere in the file.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    weight_steps: BTreeMap<String, i64>,
 }
 
 impl Default for FileSettings {
@@ -90,6 +93,8 @@ impl From<Settings> for FileSettings {
             female_body: s.female_body,
             welcomed: s.welcomed,
             no_alerts: s.no_alerts,
+            // Filled in once the exercises have their names.
+            weight_steps: BTreeMap::new(),
         }
     }
 }
@@ -109,6 +114,7 @@ impl From<FileSettings> for Settings {
             female_body: c.female_body,
             welcomed: c.welcomed,
             no_alerts: c.no_alerts,
+            weight_steps: c.weight_steps.into_iter().collect(),
         }
     }
 }
@@ -272,6 +278,17 @@ fn names(db: &Connection) -> Result<HashMap<String, String>> {
         Ok((id, name))
     })?;
     Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
+fn file_settings(settings: Settings, names: &HashMap<String, String>) -> FileSettings {
+    let steps = settings.weight_steps.iter();
+    let weight_steps = steps
+        .filter_map(|(id, &grams)| Some((names.get(id)?.clone(), grams)))
+        .collect();
+    FileSettings {
+        weight_steps,
+        ..settings.into()
+    }
 }
 
 /// Visible ones, and hidden ones only where something in the file needs them.
@@ -471,7 +488,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
     Ok(Backup {
         format,
         made_ms,
-        settings: settings::get(db)?.into(),
+        settings: file_settings(settings::get(db)?, &names),
         exercises: own_exercises(db, &names, &used)?,
         routines: plans,
         workouts,
@@ -616,7 +633,6 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
          DELETE FROM routines; DELETE FROM body_weights;
          DELETE FROM exercises WHERE custom = 1; DELETE FROM settings;",
     )?;
-    settings::put(db, &backup.settings.into())?;
 
     // From the file's names back to ids here.
     let mut own = HashMap::new();
@@ -635,6 +651,16 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         own.insert(format!("{}{}", file::OWN, exercise.uid), id);
     }
     let here = |name: String| own.get(&name).cloned().unwrap_or(name);
+
+    // A step for an exercise that is not here is dropped: it is no reason to refuse the file.
+    let shipped = shipped(db)?;
+    let mut settings = Settings::from(backup.settings);
+    settings.weight_steps = std::mem::take(&mut settings.weight_steps)
+        .into_iter()
+        .filter(|(name, grams)| *grams > 0 && (own.contains_key(name) || shipped.contains(name)))
+        .map(|(name, grams)| (here(name), grams))
+        .collect();
+    settings::put(db, &settings)?;
 
     let mut routine_ids = HashMap::new();
     for plan in backup.routines {

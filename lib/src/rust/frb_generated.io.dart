@@ -27,6 +27,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  Map<String, PlatformInt64> dco_decode_Map_String_i_64_None(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
@@ -201,6 +204,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RecordKind> dco_decode_list_record_kind(dynamic raw);
 
   @protected
+  List<(String, PlatformInt64)> dco_decode_list_record_string_i_64(dynamic raw);
+
+  @protected
   List<Routine> dco_decode_list_routine(dynamic raw);
 
   @protected
@@ -303,6 +309,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RecordKind dco_decode_record_kind(dynamic raw);
 
   @protected
+  (String, PlatformInt64) dco_decode_record_string_i_64(dynamic raw);
+
+  @protected
   Rest dco_decode_rest(dynamic raw);
 
   @protected
@@ -361,6 +370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  Map<String, PlatformInt64> sse_decode_Map_String_i_64_None(SseDeserializer deserializer);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -537,6 +549,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RecordKind> sse_decode_list_record_kind(SseDeserializer deserializer);
 
   @protected
+  List<(String, PlatformInt64)> sse_decode_list_record_string_i_64(SseDeserializer deserializer);
+
+  @protected
   List<Routine> sse_decode_list_routine(SseDeserializer deserializer);
 
   @protected
@@ -639,6 +654,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RecordKind sse_decode_record_kind(SseDeserializer deserializer);
 
   @protected
+  (String, PlatformInt64) sse_decode_record_string_i_64(SseDeserializer deserializer);
+
+  @protected
   Rest sse_decode_rest(SseDeserializer deserializer);
 
   @protected
@@ -697,6 +715,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_Map_String_i_64_None(Map<String, PlatformInt64> self, SseSerializer serializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -873,6 +894,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_record_kind(List<RecordKind> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_record_string_i_64(List<(String, PlatformInt64)> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_routine(List<Routine> self, SseSerializer serializer);
 
   @protected
@@ -973,6 +997,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_record_kind(RecordKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record_string_i_64((String, PlatformInt64) self, SseSerializer serializer);
 
   @protected
   void sse_encode_rest(Rest self, SseSerializer serializer);

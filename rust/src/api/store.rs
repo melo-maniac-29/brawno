@@ -313,8 +313,15 @@ pub fn settings() -> Result<Settings> {
     with(|s| s.settings())
 }
 
-pub fn save_settings(settings: Settings) -> Result<()> {
+/// Saves them and gives back what was saved, which may be less.
+pub fn save_settings(settings: Settings) -> Result<Settings> {
     with(|s| s.save_settings(settings))
+}
+
+/// The weight one step above or below, for plus and minus. It asks nothing of the store.
+#[flutter_rust_bridge::frb(sync)]
+pub fn stepped_weight(grams: i64, pounds: bool, chosen: Option<i64>, up: bool) -> i64 {
+    fit_core::stepped_weight(grams, pounds, chosen, up)
 }
 
 /// The settings, starting with these units if none were ever saved.

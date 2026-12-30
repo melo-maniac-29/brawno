@@ -173,6 +173,7 @@ void main() {
       femaleBody: false,
       welcomed: true,
       noAlerts: false,
+      weightSteps: {},
     );
     final id = await tester.routine('Upper', [
       entry(bench, sets: [planned()]),

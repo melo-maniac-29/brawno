@@ -9,7 +9,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
   "settings": {
     "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
     "keep_awake": true, "female_body": false, "welcomed": true,
-    "no_alerts": false
+    "no_alerts": false, "weight_steps": { "lat-pulldown": 5000 }
   },
   "exercises": [
     { "uid": "0123456789abcdef0123456789abcdef", "name": "Towel row", "kind": "bodyweight-added", "muscle": "Lats", "movement": "push-up" }
@@ -60,6 +60,8 @@ A backup is one JSON file with everything a person has in the app: the exercises
   ]
 }
 ```
+
+`weight_steps` holds the steps of weight chosen for exercises, in grams, with the exercises named as in routines. It is left out when there are none, as in older files.
 
 | Field | Meaning |
 |---|---|

@@ -58,6 +58,7 @@ void main() {
         femaleBody: false,
         welcomed: true,
         noAlerts: false,
+        weightSteps: {},
       ),
     );
     settings.value = const Settings(
@@ -69,6 +70,7 @@ void main() {
       femaleBody: true,
       welcomed: true,
       noAlerts: false,
+      weightSteps: {},
     );
     fake.download.complete();
     await tester.show(const ExercisePage(bench));

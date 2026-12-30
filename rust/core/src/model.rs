@@ -1,4 +1,6 @@
 //! Plain data. Weight is in grams, distance in metres, time in seconds, instants in epoch milliseconds.
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -425,6 +427,9 @@ pub struct Settings {
     pub welcomed: bool,
     /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
     pub no_alerts: bool,
+    /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
+    /// unit of weight changes.
+    pub weight_steps: HashMap<String, i64>,
 }
 
 impl Default for Settings {
@@ -438,6 +443,7 @@ impl Default for Settings {
             female_body: false,
             welcomed: false,
             no_alerts: false,
+            weight_steps: HashMap::new(),
         }
     }
 }

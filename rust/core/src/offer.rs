@@ -88,9 +88,10 @@ pub(crate) fn loadable(grams: i64, pounds: bool) -> i64 {
     (round * unit).round() as i64
 }
 
-/// The weight after `grams`, one small step on, as it can be loaded in the person's unit. With
-/// help, the step is towards less of it.
-fn next_weight(kind: Kind, grams: i64, pounds: bool) -> i64 {
+/// The weight one step above or below `grams`: what plus and minus, the offered increase and a
+/// lighter day all go by. With no step chosen it is a small one for light weights, rounded to what
+/// can be loaded in the person's unit. A chosen one is added to what is there as it is.
+pub fn stepped_weight(grams: i64, pounds: bool, chosen: Option<i64>, up: bool) -> i64 {
     // Grams in a unit, the small and the usual step, where the usual one starts, and the finest
     // weight that can be loaded.
     let (unit, small, usual, from, grain) = if pounds {
@@ -99,14 +100,18 @@ fn next_weight(kind: Kind, grams: i64, pounds: bool) -> i64 {
         (1000.0, 1.0, 2.5, 10.0, 0.5)
     };
     // As the screen shows it, so that 20 lb kept in whole grams is 20.
-    let shown = (grams as f64 / unit * 100.0).round() / 100.0;
-    let step = if shown < from { small } else { usual };
-    let step = if kind == Kind::BodyweightAssisted {
-        -step
-    } else {
-        step
+    let shown = |grams: i64| (grams as f64 / unit * 100.0).round() / 100.0;
+    let at = shown(grams);
+    let sign = if up { 1.0 } else { -1.0 };
+    let next = match chosen.filter(|&step| step > 0) {
+        Some(step) => at + sign * shown(step),
+        None => {
+            // Down from where the usual step starts is already a small one: 10 kg, then 9.
+            let light = if up { at < from } else { at <= from };
+            let step = if light { small } else { usual };
+            ((at + sign * step) / grain).round() * grain
+        }
     };
-    let next = ((shown + step) / grain).round() * grain;
     ((next.max(0.0) * unit).round() as i64).min(1_000_000)
 }
 
@@ -119,6 +124,7 @@ pub(crate) fn step_up(
     keep_weight: bool,
     last: &LastTime,
     pounds: bool,
+    chosen: Option<i64>,
 ) -> Option<StepUp> {
     if !matches!(
         kind,
@@ -147,7 +153,9 @@ pub(crate) fn step_up(
                 .filter(|&n| n >= top && set.weight_grams == Some(weight))
         })
         .collect::<Option<_>>()?;
-    let step = next_weight(kind, weight, pounds) - weight;
+    // With help, more to do is less of it.
+    let up = kind != Kind::BodyweightAssisted;
+    let step = stepped_weight(weight, pounds, chosen, up) - weight;
     (step != 0).then_some(StepUp {
         last_weight_grams: weight,
         last_reps: reps,

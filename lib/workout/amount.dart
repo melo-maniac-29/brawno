@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 
@@ -52,10 +53,13 @@ class Amount {
   int step(int? n, int by) {
     switch (field) {
       case Field.weight:
-        final gramsPerUnit = _pounds ? gramsPerPound : 1000.0;
-        final changed = (n ?? 0) / gramsPerUnit + by * (_pounds ? 5 : 2.5);
-        // Shown with two decimals, so keep the number that is shown.
-        return ((changed * 100).round() / 100 * gramsPerUnit).round().clamp(0, 1000000);
+        // One rule for this, the offered increase and a lighter day: the core's.
+        return store.steppedWeight(
+          grams: n ?? 0,
+          pounds: _pounds,
+          chosen: settings.value.weightSteps[exercise.id],
+          up: by > 0,
+        );
       case Field.reps:
         return ((n ?? 0) + by).clamp(1, 9999);
       case Field.duration:

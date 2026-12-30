@@ -1,8 +1,11 @@
 /// The pad for typing a number: it says for which exercise and set.
 library;
 
+import 'package:fit_app/app.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -30,6 +33,76 @@ class _NumberPadState extends State<NumberPad> {
   var _typed = '';
   int? _stepped;
   String? _error;
+
+  /// Whether the steps to choose from are open.
+  var _choosing = false;
+
+  Future<void> _choose(int grams) async {
+    final exercise = widget.amount.exercise.id;
+    final steps = {...settings.value.weightSteps, exercise: grams};
+    await attempt(context, () => changeSettings(settings.value.change(weightSteps: steps)));
+    if (mounted) setState(() => _choosing = false);
+  }
+
+  /// Under the weight: the steps of plus and minus, for where the usual ones do not fit.
+  Widget _steps(BuildContext context, int weight) {
+    final c = context.colors;
+    final pounds = settings.value.pounds;
+    final unit = weightUnit(pounds: pounds);
+    final gramsPerUnit = pounds ? gramsPerPound : 1000.0;
+    // The one in use: the chosen one, or what plus adds to this weight.
+    final chosen = settings.value.weightSteps[widget.amount.exercise.id];
+    final inUse = formatWeight(chosen ?? widget.amount.step(weight, 1) - weight, pounds: pounds);
+    if (!_choosing) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: QuietAction('Steps of $inUse $unit', () => setState(() => _choosing = true)),
+      );
+    }
+    final columns = isBigText(context) || MediaQuery.sizeOf(context).width < 360 ? 3 : 6;
+    final choices = pounds ? const [1, 2.5, 5, 10, 15, 20] : const [1, 2, 2.5, 5, 7, 10];
+    Widget choice(num step) {
+      final grams = (step * gramsPerUnit).round();
+      final says = formatWeight(grams, pounds: pounds);
+      final on = says == inUse;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: on,
+        label: 'Steps of $says $unit',
+        excludeSemantics: true,
+        onTap: () => _choose(grams),
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            backgroundColor: on ? c.ink : c.up2,
+            foregroundColor: on ? c.bg : c.ink,
+            shape: const SlantBorder(),
+            textStyle: AppType.weight(800, 17).copyWith(fontStyle: FontStyle.italic),
+            elevation: 0,
+          ),
+          onPressed: () => _choose(grams),
+          child: Text(says),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text('Steps for this exercise', style: AppType.text.copyWith(color: c.dim)),
+        for (var from = 0; from < choices.length; from += columns)
+          Row(
+            spacing: 4,
+            children: [for (final step in choices.skip(from).take(columns)) Expanded(child: choice(step))],
+          ),
+      ],
+    );
+  }
 
   void _press(String key) {
     final amount = widget.amount;
@@ -153,6 +226,10 @@ class _NumberPadState extends State<NumberPad> {
                 liveRegion: true,
                 child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
               ),
+            if (amount.field == Field.weight && widget.about == null) ...[
+              const SizedBox(height: 8),
+              _steps(context, (_typed.isEmpty ? shown : amount.parse(_typed)) ?? 0),
+            ],
             const SizedBox(height: 12),
             for (final row in rows) ...[
               Row(
