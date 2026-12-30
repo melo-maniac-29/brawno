@@ -3,11 +3,14 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Visibility;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'library_support.dart' show playerSays;
 import 'live_support.dart';
 import 'live_ui.dart';
 import 'support.dart';
@@ -77,7 +80,13 @@ void main() {
     await tester.howTo();
     expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     expect(_player(tester).exercise, bench);
-    expect(find.text('Drag to turn'), findsOneWidget);
+    // Its room is kept while there is nothing to turn, so only whether it shows is asked.
+    bool shows() => tester
+        .widget<Visibility>(find.ancestor(of: find.text('Drag to turn'), matching: find.byType(Visibility)).first)
+        .visible;
+    expect(shows(), isFalse);
+    await playerSays(tester, created.last, 'ready');
+    expect(shows(), isTrue);
     expect(created.length - disposed.length, 1);
 
     await tester.close();
@@ -85,6 +94,23 @@ void main() {
     expect(disposed, hasLength(created.length));
     await tester.hit(done());
     expect(live.done, 1);
+  });
+
+  testWidgets('the picture moves by its own count, and a screen reader can play it again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.page();
+    ExerciseImage picture() => tester.widget<ExerciseImage>(find.byType(ExerciseImage));
+    expect(picture().moving, isTrue);
+    await tester.pump(const Duration(seconds: 20));
+    expect(picture().moving, isTrue, reason: 'no timer takes the movement away: a tap on it plays it again');
+    final before = tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen)));
+    tester.semantics.tap(find.semantics.byLabel('Picture of Dumbbell bench press, play again'));
+    await tester.pump();
+    expect(
+      tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen))),
+      isNot(before),
+    );
+    semantics.dispose();
   });
 
   testWidgets('a mistake is shown in 3D, and Good form returns', (tester) async {

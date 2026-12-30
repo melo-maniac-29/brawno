@@ -1,8 +1,6 @@
 /// One set at a time: its numbers, and one button.
 library;
 
-import 'dart:async';
-
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
@@ -93,40 +91,18 @@ class _Picture extends StatefulWidget {
 }
 
 class _PictureState extends State<_Picture> {
-  Timer? _rest;
-  var _moving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _play();
-  }
-
-  @override
-  void dispose() {
-    _rest?.cancel();
-    super.dispose();
-  }
-
-  void _play() {
-    _rest?.cancel();
-    setState(() => _moving = true);
-    // About three times through a movement.
-    _rest = Timer(const Duration(seconds: 9), () => setState(() => _moving = false));
-  }
+  /// Asked to play again by a screen reader, which cannot tap the picture itself.
+  var _again = 0;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Picture of ${widget.exercise.name}, play again',
     excludeSemantics: true,
-    onTap: _play,
-    child: InkWell(
-      onTap: _play,
-      child: SizedBox(
-        height: widget.height,
-        child: ExerciseImage(pictureId(widget.exercise), moving: _moving, large: true),
-      ),
+    onTap: () => setState(() => _again++),
+    child: SizedBox(
+      height: widget.height,
+      child: ExerciseImage(key: ValueKey(_again), pictureId(widget.exercise), moving: true),
     ),
   );
 }

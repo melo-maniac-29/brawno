@@ -36,6 +36,7 @@ class ExercisePage extends StatefulWidget {
 class _ExercisePageState extends State<ExercisePage> {
   String? _mistake;
   var _scrolledAway = false;
+  var _turnable = false;
   var _deleted = false;
 
   Future<_Data> _load() async {
@@ -108,16 +109,22 @@ class _ExercisePageState extends State<ExercisePage> {
                   children: [
                     Semantics(
                       container: true,
-                      label: '${e.name} in 3D. Drag to turn.',
-                      child: ModelView(clip, mistake: _mistake, paused: _scrolledAway),
-                    ),
-                    Positioned(
-                      left: 24,
-                      top: 16,
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(child: Text('Drag to turn', style: dim)),
+                      label: '${e.name} in 3D.${_turnable ? ' Drag to turn.' : ''}',
+                      child: ModelView(
+                        clip,
+                        mistake: _mistake,
+                        paused: _scrolledAway,
+                        onTurnable: (can) => setState(() => _turnable = can),
                       ),
                     ),
+                    if (_turnable)
+                      Positioned(
+                        left: 24,
+                        top: 16,
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(child: Text('Drag to turn', style: dim)),
+                        ),
+                      ),
                   ],
                 ),
               ),

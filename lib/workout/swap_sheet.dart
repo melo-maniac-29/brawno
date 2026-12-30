@@ -6,6 +6,7 @@ import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/sheet.dart';
@@ -101,10 +102,16 @@ class _SwapState extends State<_Swap> {
               for (final (exercise, note) in loaded.data ?? const <(Exercise, String)>[])
                 SheetRow(
                   onTap: () => Navigator.pop(context, (id: exercise.id)),
+                  minHeight: 92,
                   child: Row(
                     spacing: 16,
                     children: [
-                      SizedBox(width: 72, height: 60, child: ExerciseImage(pictureId(exercise))),
+                      // Large words need the width.
+                      SizedBox(
+                        width: isBigText(context) ? 56 : 88,
+                        height: isBigText(context) ? 56 : 80,
+                        child: ExerciseImage(pictureId(exercise)),
+                      ),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,

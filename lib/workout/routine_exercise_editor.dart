@@ -1,6 +1,5 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -54,8 +53,6 @@ class RoutineExerciseEditor extends StatelessWidget {
               padding: const EdgeInsets.only(left: 24, right: 8),
               child: Row(
                 children: [
-                  SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e))),
-                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

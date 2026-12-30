@@ -12,6 +12,8 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/workout/workout_page.dart';
+import 'package:fit_app/ui/sheet.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -947,6 +949,28 @@ void main() {
     await tester.hit(offered('Seated row'));
     expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
   });
+
+  for (final (scale, size, still) in [
+    (1.0, const Size(360, 780), const Size(88, 80)),
+    (2.0, const Size(320, 568), const Size(56, 56)),
+  ]) {
+    testWidgets('the stills to choose from are ${still.width} wide at ${scale}x, in rows of at least 92', (
+      tester,
+    ) async {
+      await tester.open(textScale: scale, size: size);
+      await tester.hit(find.text('Machine taken?'));
+      await tester.answer();
+      final sheet = find.byType(BottomSheet);
+      final pictures = find.descendant(of: sheet, matching: find.byType(ExerciseImage));
+      expect(pictures, findsWidgets);
+      expect(tester.getSize(pictures.first), still);
+      expect(
+        tester.getSize(find.ancestor(of: pictures.first, matching: find.byType(SheetRow))).height,
+        greaterThanOrEqualTo(92),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('after a set the weight is what it says it changes', (tester) async {
     final semantics = tester.ensureSemantics();

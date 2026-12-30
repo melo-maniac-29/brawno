@@ -1213,6 +1213,10 @@ fn the_apps_dates_go_when_the_start_turns_out_to_be_later_than_today() {
     s.forget_dates_ahead(AHEAD[1].into()).unwrap();
     assert_eq!(march(&s), as_begun);
 
+    // Travelling west on the day it was taken puts the start one day ahead: they stay.
+    s.forget_dates_ahead(AHEAD[0].into()).unwrap();
+    assert_eq!(march(&s), as_begun);
+
     s.forget_dates_ahead(DATES[1].into()).unwrap();
     let written = s.weeks().unwrap().remove(0).days;
     let mut expected = written.clone();
@@ -1298,4 +1302,28 @@ fn a_date_changed_by_hand_goes_back_to_rest_and_not_to_the_apps_workout_once_the
     s.delete_week(id).unwrap();
     s.clear_date(DATES[2].into()).unwrap();
     assert_eq!(view(&s, 1)[2].routine_id, None);
+}
+
+#[test]
+fn a_start_two_days_ahead_is_a_wrong_date_and_its_dates_go() {
+    let mut s = store();
+    let routines = ["A", "B", "C"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, Some(2), None, None];
+    let week = AHEAD.map(String::from).to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, AHEAD[1].into())
+        .unwrap();
+    let changes = |s: &Store| {
+        let starts = (100..108).map(|i| MONDAY + i * DAY).collect();
+        let days = s
+            .week_view(starts, AHEAD.map(String::from).to_vec(), 1)
+            .unwrap();
+        days.iter().map(|d| d.routine_id).collect::<Vec<_>>()
+    };
+    let as_begun = changes(&s);
+    s.forget_dates_ahead("2027-03-01".into()).unwrap();
+    assert_eq!(changes(&s), as_begun);
+    s.forget_dates_ahead("2027-02-28".into()).unwrap();
+    assert_ne!(changes(&s), as_begun);
 }

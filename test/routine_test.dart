@@ -1,6 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,7 @@ void main() {
     await open(tester, RoutinePage(id));
     expect(find.text('Start Upper'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.byType(ExerciseImage), findsNothing, reason: 'words say it here');
     await tester.hit(find.text('Duplicate'));
     await tester.answer();
     expect(find.text('Start Upper copy'), findsOneWidget);
@@ -77,6 +79,13 @@ void main() {
     await tester.hit(find.text('Discard'));
     expect(find.text('open'), findsOneWidget);
     expect(await routines(tester), isEmpty);
+  });
+
+  testWidgets('editing a routine shows no pictures', (tester) async {
+    final id = await tester.routine('Upper', [entry(bench)]);
+    await open(tester, RoutineEditor(id: id));
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.byType(ExerciseImage), findsNothing);
   });
 
   testWidgets('a name is required and the core says so', (tester) async {

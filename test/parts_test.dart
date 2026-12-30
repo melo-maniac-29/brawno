@@ -300,7 +300,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
-    expect(find.byType(ExerciseLine), findsNothing);
+    expect(find.byType(ExerciseImage), findsNothing);
   });
 
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {

@@ -773,14 +773,15 @@ impl Store {
         }))
     }
 
-    /// A start still to come was saved while the phone's date was ahead, and the dates the app
-    /// made for it would turn up when that week comes: they go. Call it with the real date.
+    /// A start more than a day ahead was saved while the phone's date was wrong, and the dates the
+    /// app made for it would turn up when that week comes: they go. One day ahead is only a trip
+    /// west on the day the week was taken. Call it with the real date.
     pub fn forget_dates_ahead(&mut self, today: String) -> Result<()> {
         check_date(&today)?;
         let ahead: Option<String> = self
             .db
             .query_row(
-                "SELECT active_since FROM weeks WHERE active_since > ?1",
+                "SELECT active_since FROM weeks WHERE active_since > date(?1, '+1 day')",
                 [&today],
                 |r| r.get(0),
             )

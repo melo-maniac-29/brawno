@@ -24,9 +24,10 @@ class SheetPage extends StatelessWidget {
 
 /// A row of a sheet: at least 56 high, on the margin.
 class SheetRow extends StatelessWidget {
-  const SheetRow({super.key, required this.onTap, required this.child});
+  const SheetRow({super.key, required this.onTap, required this.child, this.minHeight = 56});
   final VoidCallback? onTap;
   final Widget child;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -35,7 +36,7 @@ class SheetRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
             child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: child),

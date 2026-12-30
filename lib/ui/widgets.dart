@@ -228,14 +228,10 @@ const movementRounds = 3;
 /// Off screen, covered or in a disabled [TickerMode] it waits. The still stays
 /// where there is no file for the movement.
 class ExerciseImage extends StatelessWidget {
-  const ExerciseImage(this.id, {super.key, this.height, this.moving = false, this.large = false});
+  const ExerciseImage(this.id, {super.key, this.height, this.moving = false});
   final String id;
   final double? height;
   final bool moving;
-
-  /// No longer changes anything: there is one file for each movement. It goes
-  /// with the next change to lib/workout, which still passes it.
-  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -465,42 +461,6 @@ class _OnScreenState extends State<OnScreen> {
     if (_scrolls.isNotEmpty) _check();
     return widget.builder(context, _onScreen);
   }
-}
-
-/// Several exercises standing on one floor. Figures shrink when there are many.
-/// Only lib/workout still shows one; it goes with that.
-class ExerciseLine extends StatelessWidget {
-  const ExerciseLine(
-    this.ids, {
-    super.key,
-    this.height = 168,
-    this.padding = const EdgeInsets.symmetric(horizontal: 24),
-  });
-  final List<String> ids;
-  final double height;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    padding: padding,
-    child: Row(
-      // One or two would stand lost at the far sides.
-      mainAxisAlignment: ids.length < 3 ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: ids.length < 3 ? 32 : 8,
-      children: [
-        for (final id in ids)
-          Flexible(
-            child: ConstrainedBox(
-              // Wide machines in a short line would otherwise be tiny.
-              constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: max(height * 0.6, 88)),
-              child: ExerciseImage(id),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// The switch of the design: a slanted block in a slanted slot.

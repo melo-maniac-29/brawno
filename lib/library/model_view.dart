@@ -14,13 +14,17 @@ bool hasClip(String? clipId) => clipId != null && (clips.manifest['clips'] as Ma
 /// paints its own background, so it needs one plain colour behind it: that of
 /// the page, or [background].
 class ModelView extends StatefulWidget {
-  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false, this.background});
+  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false, this.background, this.onTurnable});
   final String clipId;
   final String? mistake;
   final bool paused;
 
   /// The colour behind the figure when it is not the page's.
   final Color? background;
+
+  /// Told whether there is a figure that can be turned by hand: not while it loads, and not when it
+  /// could not be loaded or shown.
+  final ValueChanged<bool>? onTurnable;
 
   @override
   State<ModelView> createState() => _ModelViewState();
@@ -56,9 +60,15 @@ class _ModelViewState extends State<ModelView> {
     _fetch();
   }
 
+  /// After the frame, as this may be asked while the page above is being built.
+  void _tell() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) widget.onTurnable?.call(_ready && !_broken);
+  });
+
   Future<void> _fetch() async {
     final wanted = _wanted!;
     _downloaded = _ready = _offline = _broken = false;
+    _tell();
     final bundle = DefaultAssetBundle.of(context);
     try {
       await clips.ensure(wanted.$1, female: wanted.$2);
@@ -99,8 +109,14 @@ class _ModelViewState extends State<ModelView> {
                     background: widget.background,
                     paused: widget.paused,
                     onlyOnTap: MediaQuery.disableAnimationsOf(context),
-                    onReady: () => setState(() => _ready = true),
-                    onError: (_) => setState(() => _broken = true),
+                    onReady: () {
+                      setState(() => _ready = true);
+                      _tell();
+                    },
+                    onError: (_) {
+                      setState(() => _broken = true);
+                      _tell();
+                    },
                   ),
                 if (!playing || !_ready)
                   IgnorePointer(

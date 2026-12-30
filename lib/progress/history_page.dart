@@ -195,7 +195,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     final (label, value) = switch (record.kind) {
       RecordKind.heaviestWeight => (e.kind == Kind.bodyweightAdded ? 'Most added weight' : 'Heaviest set', set),
       RecordKind.oneRepMax => ('Estimated one rep max', weightText(record.value)),
-      RecordKind.setVolume => ('Most in one set', set),
+      RecordKind.setVolume => ('Most lifted in one set', set),
       RecordKind.mostReps => ('Most reps', set),
       RecordKind.leastAssistance => ('Least help', set),
       RecordKind.longestDuration => ('Longest', set),

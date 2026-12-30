@@ -31,8 +31,8 @@ String? recordText(Exercise e, WorkoutSet set) {
   String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
   return switch (set.records.first) {
     RecordKind.heaviestWeight => 'Heaviest yet, ${weight()}',
-    RecordKind.oneRepMax => 'Best one rep max yet, from ${whole()}',
-    RecordKind.setVolume => 'Most in one set yet, ${whole()}',
+    RecordKind.oneRepMax => 'Best weight and reps together, ${whole()}',
+    RecordKind.setVolume => 'Most lifted in one set, ${whole()}',
     RecordKind.mostReps => 'Most reps yet, ${v.reps}',
     RecordKind.leastAssistance => 'Least help yet, ${weight()}',
     RecordKind.longestDuration => 'Longest yet, ${formatSeconds(v.durationS ?? 0)}',
@@ -47,11 +47,10 @@ String? recordText(Exercise e, WorkoutSet set) {
 String bestText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
   final kind = set.records.first;
   final said = recordText(e, set)!;
-  final value = said.substring(said.indexOf(', ') + 2).replaceFirst('from ', '');
+  final value = said.substring(said.indexOf(', ') + 2);
   // Where it is not plainly the weight, what is best is named.
   final now = switch (kind) {
-    RecordKind.oneRepMax => 'Best weight and reps together, $value',
-    RecordKind.setVolume => 'Most lifted in one set, $value',
+    RecordKind.oneRepMax || RecordKind.setVolume => said,
     RecordKind.longestDuration => 'Longest, $value',
     RecordKind.longestDistance => 'Furthest, $value',
     RecordKind.mostReps => '$value reps',

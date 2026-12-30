@@ -5,6 +5,7 @@ import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Theme;
 
@@ -36,6 +37,33 @@ void main() {
     fake.download.complete();
     await tester.answer();
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).exercise, bench);
+  });
+
+  testWidgets('"Drag to turn" stands there only when there is a figure to turn', (tester) async {
+    Finder hint() => find.text('Drag to turn');
+    var id = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async {
+      if (call.method == 'create') id = (call.arguments as Map)['id'] as int;
+      return call.method == 'create' ? 1 : null;
+    });
+    await tester.show(const ExercisePage(bench), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pump();
+    expect(hint(), findsNothing, reason: 'loading');
+    expect(find.bySemanticsLabel(RegExp('Drag to turn')), findsNothing);
+    fake.download.completeError(Exception('offline'));
+    await tester.answer();
+    expect(hint(), findsNothing, reason: 'without internet');
+
+    fake.reset();
+    await tester.hit(find.text('Try again'));
+    fake.download.complete();
+    await tester.answer();
+    expect(hint(), findsNothing, reason: 'the player is not ready yet');
+    await playerSays(tester, id, 'ready');
+    expect(hint(), findsOneWidget);
+    await playerSays(tester, id, 'error');
+    expect(hint(), findsNothing, reason: 'this phone cannot show it');
   });
 
   testWidgets('without a moving picture, says the movement needs the internet', (tester) async {

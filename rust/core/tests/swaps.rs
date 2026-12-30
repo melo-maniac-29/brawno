@@ -185,12 +185,16 @@ fn who_needs_help_to_pull_up_is_not_told_to_do_it_without() {
     );
 }
 
-/// Every exercise on a machine, bench, rack or cable in our plans, and what is offered for it to
-/// someone with no history. One line for each set of swaps the plans give it.
-#[test]
-fn what_our_plans_offer() {
-    let mut s = store();
+/// Each exercise of our plans on a machine, bench, rack or cable, with the swaps the plan has for
+/// it, and every id the plans name at all.
+fn plan_rows(
+    s: &Store,
+) -> (
+    std::collections::BTreeSet<(String, Vec<String>)>,
+    std::collections::BTreeSet<String>,
+) {
     let mut rows = std::collections::BTreeSet::new();
+    let mut named = std::collections::BTreeSet::new();
     let plans = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/plans");
     for file in std::fs::read_dir(plans).unwrap() {
         let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
@@ -198,6 +202,14 @@ fn what_our_plans_offer() {
         for routine in plan["routines"].as_array().unwrap() {
             for e in routine["exercises"].as_array().unwrap() {
                 let id = e["id"].as_str().unwrap().to_string();
+                let swaps: Vec<String> = e["swaps"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|a| a.as_str().unwrap().to_string())
+                    .collect();
+                named.insert(id.clone());
+                named.extend(swaps.iter().cloned());
                 let station = s.exercise(&id).unwrap().equipment.iter().any(|label| {
                     [
                         "Machine",
@@ -210,17 +222,20 @@ fn what_our_plans_offer() {
                     .contains(&label.as_str())
                 });
                 if station {
-                    let swaps: Vec<String> = e["swaps"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .map(|a| a.as_str().unwrap().to_string())
-                        .collect();
                     rows.insert((id, swaps));
                 }
             }
         }
     }
+    (rows, named)
+}
+
+/// Every exercise on a machine, bench, rack or cable in our plans, and what is offered for it to
+/// someone with no history. One line for each set of swaps the plans give it.
+#[test]
+fn what_our_plans_offer() {
+    let mut s = store();
+    let (rows, _) = plan_rows(&s);
     let mut table = String::new();
     for (id, swaps) in rows {
         let swaps: Vec<&str> = swaps.iter().map(String::as_str).collect();
@@ -235,5 +250,45 @@ fn what_our_plans_offer() {
         table,
         std::fs::read_to_string(file).unwrap_or_default(),
         "read the changes, then: UPDATE_SWAPS=1 cargo test"
+    );
+}
+
+/// `tool/thumbs/offers.json` is what has a moving picture beyond what the plans name: all the rule
+/// accepts for them from someone with no history, also what only comes up when the first three
+/// are in the workout already.
+#[test]
+fn every_offer_is_listed_for_its_picture() {
+    let mut s = store();
+    let (rows, named) = plan_rows(&s);
+    let mut all = std::collections::BTreeSet::new();
+    for (id, swaps) in &rows {
+        let swaps: Vec<&str> = swaps.iter().map(String::as_str).collect();
+        let mut seen: Vec<String> = Vec::new();
+        loop {
+            let mut workout: Vec<(&str, &[&str])> = vec![(id, &swaps)];
+            workout.extend(seen.iter().map(|id| (id.as_str(), &[] as &[&str])));
+            let more = offered(&mut s, &workout);
+            if more.is_empty() {
+                break;
+            }
+            seen.extend(more);
+        }
+        all.extend(seen);
+    }
+    let beyond: Vec<&String> = all.difference(&named).collect();
+    let text = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&beyond)
+            .unwrap()
+            .replace("\n  ", "\n ")
+    );
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tool/thumbs/offers.json");
+    if std::env::var_os("UPDATE_SWAPS").is_some() {
+        std::fs::write(file, &text).unwrap();
+    }
+    assert_eq!(
+        text,
+        std::fs::read_to_string(file).unwrap(),
+        "UPDATE_SWAPS=1 cargo test, then make the pictures: tool/thumbs/README.md"
     );
 }

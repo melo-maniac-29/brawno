@@ -60,7 +60,8 @@ Those in `assets/common.json` and those that open the workout of a routine of a 
 `offers.json` lists what "Machine taken?" can offer in place of a plan exercise that needs a
 machine, cable, rack or bench, beside the plan's own stand-ins, to someone who has done nothing
 else: every exercise the rule in `rust/core/src/swaps.rs` accepts from `assets/common.json`.
-Make it again after a change to that rule, the plans or the common exercises.
+`cargo test` in `rust/core` fails when the list and the rule disagree, after a change to the rule,
+the plans or the common exercises; `UPDATE_SWAPS=1` writes it anew.
 
 To keep the size down the loops are at quality 10
 (`QUALITY`), which is hard to tell from 20 at this size, with transparency in 5 levels.

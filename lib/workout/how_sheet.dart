@@ -38,6 +38,7 @@ class _HowTo extends StatefulWidget {
 
 class _HowToState extends State<_HowTo> {
   String? _mistake;
+  var _turnable = false;
 
   @override
   Widget build(BuildContext context) {
@@ -58,28 +59,41 @@ class _HowToState extends State<_HowTo> {
           height: height,
           child: Semantics(
             container: true,
-            label: '${exercise.name} in 3D. Drag to turn.',
+            label: '${exercise.name} in 3D.${_turnable ? ' Drag to turn.' : ''}',
             // The native view is costly, so there is one only while it can be seen.
             child: OnScreen(
               initially: false,
-              builder: (context, onScreen) =>
-                  onScreen ? ModelView(clip!, mistake: _mistake, background: c.up) : const SizedBox.expand(),
+              builder: (context, onScreen) => onScreen
+                  ? ModelView(
+                      clip!,
+                      mistake: _mistake,
+                      background: c.up,
+                      onTurnable: (can) => setState(() => _turnable = can),
+                    )
+                  : const SizedBox.expand(),
             ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: ExcludeSemantics(
-            child: Text(
-              'Drag to turn',
-              textAlign: TextAlign.center,
-              style: AppType.small.copyWith(color: c.dim),
+            // Its room is kept, so nothing jumps when the figure is there.
+            child: Visibility(
+              visible: _turnable,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Text(
+                'Drag to turn',
+                textAlign: TextAlign.center,
+                style: AppType.small.copyWith(color: c.dim),
+              ),
             ),
           ),
         ),
         FormChoices(exercise, chosen: _mistake, onChoose: (mistake) => setState(() => _mistake = mistake)),
       ] else
-        SizedBox(height: height, child: ExerciseImage(pictureId(exercise), large: true)),
+        SizedBox(height: height, child: ExerciseImage(pictureId(exercise))),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Align(

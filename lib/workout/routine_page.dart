@@ -126,8 +126,6 @@ class _RoutinePageState extends State<RoutinePage> {
             ],
           ),
         ),
-        if (routine.exercises.isNotEmpty)
-          ExerciseLine([for (final e in mainPart(routine).take(5)) pictureId(data.exercises[e.exerciseId]!)]),
         ...inSections(routine.exercises, (e) => e.section, (entry) => _exercise(context, entry, data)),
         Ruled(
           child: SizedBox(
@@ -162,8 +160,6 @@ class _RoutinePageState extends State<RoutinePage> {
       onTap: () => openExercise(context, e.id),
       child: Row(
         children: [
-          SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e))),
-          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
