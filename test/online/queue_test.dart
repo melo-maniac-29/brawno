@@ -377,4 +377,18 @@ void main() {
     await online.change('What your trainer sees', 'PUT', '/v1/coach/sharing', body: {'relation': '1'});
     expect(await _waiting(), isEmpty, reason: 'ended by the other side');
   });
+
+  test('sharing less and blocking are never given up', () async {
+    for (final (label, path) in [(lessLabel, '/v1/coach/sharing'), ('Block Z', '/v1/blocks/z')]) {
+      final service = FakeService()..answers['PUT $path'] = FakeService.error(500, 'internal');
+      final online = await signedIn(service);
+      expect(await online.change(label, 'PUT', path, body: {'relation': '1'}), Sent.later);
+      for (var i = 0; i < 25; i++) {
+        await online.flush();
+      }
+      expect((await _waiting()).single.failed, isNull, reason: label);
+      await store.outboxClear();
+      online.dispose();
+    }
+  });
 }
