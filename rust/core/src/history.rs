@@ -239,6 +239,32 @@ fn workout_row(rows: &[ExerciseRow]) -> Option<ExerciseRow> {
     rows.iter().find(|r| r.section == Section::Workout).cloned()
 }
 
+/// A row for the workout part of the routine this workout came from, when every exercise of it
+/// was taken out: the workout had such a part all the same.
+fn taken_out(db: &Connection, state: &mut State) -> Result<Option<ExerciseRow>> {
+    let stored = match (&state.plan, state.routine_id) {
+        (Some(plan), _) => Some(plan.clone()),
+        (None, Some(id)) => routines::find(db, id)?,
+        (None, None) => None,
+    };
+    let planned = stored.into_iter().flat_map(|r| r.exercises);
+    let Some(first) = planned.into_iter().find(|e| e.section == Section::Workout) else {
+        return Ok(None);
+    };
+    Ok(Some(ExerciseRow {
+        id: state.new_id(),
+        slot: state.rows.iter().map(|r| r.slot + 1).max().unwrap_or(0),
+        planned_exercise_id: first.exercise_id.clone(),
+        exercise_id: first.exercise_id,
+        plan_index: None,
+        notes: String::new(),
+        alternatives: Vec::new(),
+        section: Section::Workout,
+        skipped: false,
+        sets: Vec::new(),
+    }))
+}
+
 /// A finished workout keeps no exercise without sets, so one that trained nothing of its workout
 /// part would look like one that never had one, such as stretches alone. It keeps one empty, skipped
 /// row of that part to say so. Nothing shows it.
@@ -342,7 +368,10 @@ impl Store {
                 }
             }
         }
-        let was = workout_row(&state.rows);
+        let was = match workout_row(&state.rows) {
+            Some(row) => Some(row),
+            None => taken_out(&tx, &mut state)?,
+        };
         for row in &mut state.rows {
             row.sets.retain(|s| s.done_at_ms.is_some());
         }

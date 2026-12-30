@@ -48,6 +48,8 @@ Future<WeekOverview> viewOverview(DateTime day) {
     dates: week.dates,
     nextDates: [for (final d in after) dateText(d)],
     today: week.today,
+    // [day] may be that of an earlier workout.
+    now: dateText(today()),
   );
 }
 

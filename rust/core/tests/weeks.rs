@@ -1222,3 +1222,80 @@ fn the_apps_dates_go_when_the_start_turns_out_to_be_later_than_today() {
     assert_ne!(as_begun, expected);
     assert_eq!(march(&s), expected);
 }
+
+#[test]
+fn a_workout_with_every_exercise_taken_out_does_not_tick_the_day_with_a_stretch() {
+    let mut s = store();
+    let time = Values {
+        duration_s: Some(30),
+        ..Default::default()
+    };
+    let mut stretch = item("plank", vec![plan(time)]);
+    stretch.section = Section::Stretch;
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![item("press", vec![plan(kg(20, 10))]), stretch.clone()],
+        ))
+        .unwrap();
+    let alone = s.save_routine(routine("B", vec![stretch])).unwrap();
+    let w = s.start_workout(Some(id), MONDAY).unwrap();
+    let w = s.remove_exercise(w.exercises[0].id).unwrap();
+    s.complete_set(w.exercises[0].sets[0].id, MONDAY + 1)
+        .unwrap();
+    s.finish_workout("A".into(), "".into(), MONDAY + 2, false)
+        .unwrap();
+    assert_eq!(view(&s, 0)[0].done_workout, None);
+
+    // A routine that only ever had stretches still counts.
+    let w = s.start_workout(Some(alone), MONDAY + DAY).unwrap();
+    s.complete_set(w.exercises[0].sets[0].id, MONDAY + DAY + 1)
+        .unwrap();
+    let done = s
+        .finish_workout("B".into(), "".into(), MONDAY + DAY + 2, false)
+        .unwrap();
+    assert_eq!(view(&s, 1)[1].done_workout, Some(done));
+}
+
+#[test]
+fn the_week_before_the_plan_was_taken_shows_nothing_to_do() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    let before = [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-27",
+    ]
+    .map(String::from)
+    .to_vec();
+    let starts = (-7..1).map(|i| MONDAY + i * DAY).collect();
+    // Looked at with its Tuesday as the day shown, after a workout on it, while it is later now.
+    let seen = s
+        .week_overview_seen(
+            starts,
+            before,
+            DATES.map(String::from).to_vec(),
+            1,
+            DATES[1].into(),
+        )
+        .unwrap();
+    assert!(seen.days.iter().all(|d| d.routine_id.is_none()));
+}
+
+#[test]
+fn a_date_changed_by_hand_goes_back_to_rest_and_not_to_the_apps_workout_once_the_week_is_gone() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    let b = id_of(&s, "B");
+    // The app put A on this Wednesday; somebody puts B there, then the week goes.
+    assert_eq!(called(&s, 1)[2].as_deref(), Some("A"));
+    s.set_date(DATES[2].into(), Some(b)).unwrap();
+    let id = s.weeks().unwrap()[0].id;
+    s.delete_week(id).unwrap();
+    s.clear_date(DATES[2].into()).unwrap();
+    assert_eq!(view(&s, 1)[2].routine_id, None);
+}

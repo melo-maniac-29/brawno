@@ -4616,6 +4616,7 @@ fn wire__crate__api__store__week_overview_impl(
             let api_dates = <Vec<String>>::sse_decode(&mut deserializer);
             let api_next_dates = <Vec<String>>::sse_decode(&mut deserializer);
             let api_today = <u8>::sse_decode(&mut deserializer);
+            let api_now = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -4625,6 +4626,7 @@ fn wire__crate__api__store__week_overview_impl(
                             api_dates,
                             api_next_dates,
                             api_today,
+                            api_now,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),
