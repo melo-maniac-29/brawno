@@ -99,7 +99,7 @@ export async function coachServer(options) {
         const there = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(table)
         return there ? sqlite.prepare(`SELECT * FROM ${table}`).all() : []
       }
-      return Object.fromEntries(['meta', 'slots', 'log', 'workouts', 'weights'].map((t) => [t, rows(t)]))
+      return Object.fromEntries(['meta', 'slots', 'log', 'workouts', 'weights', 'theirs', 'ours'].map((t) => [t, rows(t)]))
     } finally {
       sqlite.close()
     }

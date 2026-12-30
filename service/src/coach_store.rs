@@ -25,6 +25,7 @@ use worker::{
 use crate::{
     catalog, check,
     coach::{Head, Listed, MOST_EXACT},
+    notes::{self, Theirs},
     reply::{Answer, Fail},
 };
 
@@ -41,7 +42,7 @@ const MOST_BYTES: usize = 40 * 1024 * 1024;
 /// store again. Tests set `COACH_FORGET_MS` to see it go.
 const FORGET_MS: u64 = 3_600_000;
 
-const TABLES: [&str; 6] = [
+const TABLES: [&str; 7] = [
     // forgot: the newest entry of the log that is no longer kept. had: the client's phone says it has
     // everything up to here.
     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL,
@@ -56,8 +57,10 @@ const TABLES: [&str; 6] = [
        ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT, gone INTEGER NOT NULL DEFAULT 0,
        PRIMARY KEY (started_ms, uid)) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL)",
-    // Fingerprints of the notes the client has shared, so that they can be told from the trainer's.
-    "CREATE TABLE IF NOT EXISTS theirs (hash INTEGER PRIMARY KEY)",
+    // Marks of the lines of notes, so that the client's can be told from the trainer's (notes.rs):
+    // theirs are the client's, with their number of words; ours the trainer's.
+    "CREATE TABLE IF NOT EXISTS theirs (hash INTEGER PRIMARY KEY, words INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS ours (hash INTEGER PRIMARY KEY)",
 ];
 const INDEX: &str = "CREATE INDEX IF NOT EXISTS workouts_n ON workouts (n)";
 
@@ -101,6 +104,14 @@ struct WorkoutRow {
 #[derive(Deserialize)]
 struct Number {
     v: Option<i64>,
+}
+
+/// Whose lines are whose, while a request's changes are written.
+struct Marks {
+    theirs: Theirs,
+    ours: HashSet<i64>,
+    /// Lines the request may still keep.
+    room: usize,
 }
 
 /// The notes of a workout, kept apart so that they can be deleted alone.
@@ -163,31 +174,20 @@ fn plan(value: &RawValue, date: bool) -> Answer<fit_plan::Plan> {
     Ok(plan)
 }
 
-/// The same on every version: FNV-1a.
-fn fingerprint(note: &str) -> i64 {
-    let hash = note.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    });
-    // Kept exactly by the database.
-    (hash & MOST_EXACT as u64) as i64
-}
-
 /// Which exercise of a plan a note is on: the routine, the exercise and the part of the session.
 type Place = (String, String, fit_plan::Part);
 
-/// The notes of a stored plan that are not the client's: what the trainer wrote.
-fn trainers(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<HashMap<Place, String>> {
+/// The notes of a stored plan without the client's words: what the trainer wrote.
+fn trainers(value: &Option<String>, theirs: &Theirs) -> Answer<HashMap<Place, String>> {
     let Some(plan) = read(value)? else {
         return Ok(HashMap::new());
     };
     let mut notes = HashMap::new();
     for routine in plan.routines {
         for exercise in routine.exercises {
-            if !exercise.notes.is_empty() && !theirs.contains(&fingerprint(&exercise.notes)) {
-                notes.insert(
-                    (routine.name.clone(), exercise.id, exercise.part),
-                    exercise.notes,
-                );
+            let own = theirs.without(&exercise.notes);
+            if !own.is_empty() {
+                notes.insert((routine.name.clone(), exercise.id, exercise.part), own);
             }
         }
     }
@@ -202,15 +202,13 @@ fn read(value: &Option<String>) -> Answer<Option<fit_plan::Plan>> {
     }
 }
 
-/// A stored value without the client's notes. The trainer's stay.
-fn stripped(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<Option<String>> {
+/// A stored value without the client's words. The trainer's stay.
+fn stripped(value: &Option<String>, theirs: &Theirs) -> Answer<Option<String>> {
     let Some(mut plan) = read(value)? else {
         return Ok(value.clone());
     };
     for exercise in plan.routines.iter_mut().flat_map(|r| &mut r.exercises) {
-        if theirs.contains(&fingerprint(&exercise.notes)) {
-            exercise.notes.clear();
-        }
+        exercise.notes = theirs.without(&exercise.notes);
     }
     Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
 }
@@ -325,7 +323,9 @@ impl Db<'_> {
     }
 
     fn wipe(&self) -> Answer<()> {
-        for table in ["meta", "slots", "log", "workouts", "weights", "theirs"] {
+        for table in [
+            "meta", "slots", "log", "workouts", "weights", "theirs", "ours",
+        ] {
             self.run(&format!("DELETE FROM {table}"), vec![])?;
         }
         Ok(())
@@ -358,9 +358,64 @@ impl Db<'_> {
         self.number("SELECT max(n) AS v FROM log", vec![])
     }
 
-    fn theirs(&self) -> Answer<HashSet<i64>> {
-        let rows: Vec<Number> = self.all("SELECT hash AS v FROM theirs", vec![])?;
+    fn theirs(&self) -> Answer<Theirs> {
+        #[derive(Deserialize)]
+        struct Marked {
+            hash: i64,
+            words: i64,
+        }
+        let mut theirs = Theirs::default();
+        for row in self.all::<Marked>("SELECT hash, words FROM theirs", vec![])? {
+            theirs.add(row.hash, usize::try_from(row.words).unwrap_or_default());
+        }
+        Ok(theirs)
+    }
+
+    fn ours(&self) -> Answer<HashSet<i64>> {
+        let rows: Vec<Number> = self.all("SELECT hash AS v FROM ours", vec![])?;
         Ok(rows.into_iter().filter_map(|r| r.v).collect())
+    }
+
+    /// A note as it is kept: each of its lines marked as the writer's. A line beyond what one
+    /// request or one client may mark is left out, and so is the client's where notes are off.
+    fn marked(&self, note: &str, head: &Head, marks: &mut Marks) -> Answer<String> {
+        let mut kept = Vec::new();
+        for line in note.lines() {
+            let Some((hash, words)) = notes::mark(line) else {
+                continue;
+            };
+            if marks.room == 0 {
+                break;
+            }
+            marks.room -= 1;
+            // The client's words in a trainer's line.
+            let own = if head.trainer {
+                marks.theirs.without(line)
+            } else {
+                line.to_string()
+            };
+            if head.trainer && !own.is_empty() && !marks.ours.contains(&hash) {
+                if marks.ours.len() >= notes::PER_CLIENT {
+                    continue;
+                }
+                marks.ours.insert(hash);
+                self.run("INSERT INTO ours (hash) VALUES (?)", vec![int(hash)])?;
+            }
+            // A trainer's line sent back by the client's phone stays the trainer's.
+            let new =
+                !head.trainer && !marks.ours.contains(&hash) && !marks.theirs.marks.contains(&hash);
+            if new {
+                if marks.theirs.marks.len() >= notes::PER_CLIENT {
+                    continue;
+                }
+                marks.theirs.add(hash, words);
+                let query = "INSERT INTO theirs (hash, words) VALUES (?, ?)";
+                self.run(query, vec![int(hash), int(words as i64)])?;
+            }
+            kept.push(if head.notes { line.to_string() } else { own });
+        }
+        kept.retain(|line| !line.is_empty());
+        Ok(kept.join("\n"))
     }
 
     /// Adds to the history and gives the change's number, which is its slot's version. An entry with
@@ -417,7 +472,11 @@ impl Db<'_> {
             checked.push((change.id, change.key, change.base, change.as_week, value));
         }
         let (forgot, had) = self.meta()?.map_or((0, 0), |m| (m.forgot, m.had));
-        let mut theirs = self.theirs()?;
+        let mut marks = Marks {
+            theirs: self.theirs()?,
+            ours: self.ours()?,
+            room: notes::PER_REQUEST,
+        };
         for (id, key, base, as_week, mut plan) in checked {
             let known = "SELECT count(*) AS v FROM log WHERE id = ?";
             if self.number(known, vec![text(&id)])? != 0 {
@@ -428,23 +487,19 @@ impl Db<'_> {
                 // What the client has not shared is left out. What the trainer wrote stays, also
                 // through a change of the client's that could not send it back.
                 let before = match &found {
-                    Some(slot) if !head.trainer && !head.notes => trainers(&slot.value, &theirs)?,
+                    Some(slot) if !head.trainer && !head.notes => {
+                        trainers(&slot.value, &marks.theirs)?
+                    }
                     _ => HashMap::new(),
                 };
                 for routine in &mut plan.routines {
                     for exercise in &mut routine.exercises {
-                        if !head.trainer && !head.notes {
+                        exercise.notes = if !head.trainer && !head.notes {
                             let place = (routine.name.clone(), exercise.id.clone(), exercise.part);
-                            exercise.notes = before.get(&place).cloned().unwrap_or_default();
-                        } else if !head.notes && theirs.contains(&fingerprint(&exercise.notes)) {
-                            exercise.notes.clear();
-                        } else if !head.trainer && !exercise.notes.is_empty() {
-                            let hash = fingerprint(&exercise.notes);
-                            if theirs.insert(hash) {
-                                let query = "INSERT INTO theirs (hash) VALUES (?)";
-                                self.run(query, vec![int(hash)])?;
-                            }
-                        }
+                            before.get(&place).cloned().unwrap_or_default()
+                        } else {
+                            self.marked(&exercise.notes, head, &mut marks)?
+                        };
                     }
                 }
             }

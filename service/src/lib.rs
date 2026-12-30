@@ -9,6 +9,7 @@ mod coach;
 mod coach_store;
 mod google;
 pub mod may;
+mod notes;
 mod page;
 mod people;
 mod plans;

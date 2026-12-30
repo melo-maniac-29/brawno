@@ -38,3 +38,52 @@ test('with the day used up, a trainer invitation is still taken back, and taking
   for (let i = 0; i < 3; i++) await ok('DELETE', `/v1/coach/invites/${code}`, { token: trainer.token })
   assert.equal(await written(), before)
 })
+
+const noted = (notes, title = 'My week') => week(title, notes)
+const noteOf = (slot, which = 'value') => slot?.[which]?.routines[0].exercises[0].notes ?? ''
+
+test('1: notes are counted as items, and only so many are kept from one request and for one client', async () => {
+  const { trainer, client } = await pair({ notes: true })
+  const many = (from, routine) => Array.from({ length: 30 }, (_, i) => ({ id: 'bodyweight-squat', notes: Array.from({ length: 10 }, (_, j) => `line ${from} ${routine} ${i} ${j}`).join('\n'), sets: [{ count: 1, reps: [8, 8], rest: 0 }] }))
+  const plan_ = (from) => ({ ...week(), week: [0, null, null, 1, null, null, null], routines: ['One', 'Two'].map((name, r) => ({ name, exercises: many(from, r) })) })
+  const items = () => db.prepare('SELECT items FROM coach_sent JOIN sign_ins USING (key) WHERE account_id = ?').bind(client.id).first('items')
+
+  await synced(client, { changes: [change('week', plan_(0))] })
+  assert.equal(await items(), 301, 'one change and the 300 lines a request may keep')
+  assert.equal((await stored(client)).theirs.length, 300)
+  const kept = slot(await training(trainer, client), 'week').value.routines.flatMap((r) => r.exercises).flatMap((e) => (e.notes ? e.notes.split('\n') : []))
+  assert.equal(kept.length, 300, 'what is not marked is not kept')
+
+  // Ten days of the same: the client's store takes 2,000 marks and no more.
+  for (let day = 1; day <= 8; day++) {
+    await db.prepare('DELETE FROM coach_sent').run()
+    const seq = (await training(trainer, client)).seq
+    await synced(client, { changes: [change('week', plan_(day), { base: seq })] })
+  }
+  assert.equal((await stored(client)).theirs.length, 2000)
+})
+
+test('2: turning notes off takes the client’s words out of the trainer’s, and leaves the trainer’s own', async () => {
+  const { trainer, client } = await pair({ notes: true })
+  let answer = await synced(client, { changes: [change('week', noted('Seat on 4'))] })
+  // The trainer writes around the client's words.
+  answer = await plan(trainer, client, [change('week', noted('Good: seat on 4, then go slow'), { base: answer.seq })])
+  assert.equal((await share(client, {})).status, 200)
+  const after = slot(await training(trainer, client), 'week')
+  assert.equal(noteOf(after), 'Good: then go slow')
+  assert.equal(noteOf(after, 'was'), '')
+})
+
+test('2: a trainer’s note sent back by the client’s phone stays the trainer’s', async () => {
+  const { trainer, client } = await pair({ notes: true })
+  let answer = await synced(client, { changes: [change('week', noted('Seat on 4'))] })
+  answer = await plan(trainer, client, [change('week', noted('Elbows in'), { base: answer.seq })])
+  // The phone keeps its own note and puts the trainer's under it.
+  answer = await synced(client, { changes: [change('week', noted('Seat on 4\nElbows in'), { base: answer.seq })] })
+  assert.equal((await share(client, {})).status, 200)
+  assert.equal(noteOf(slot(await training(trainer, client), 'week')), 'Elbows in')
+  // Nor does the trainer's phone put the client's words back.
+  answer = await plan(trainer, client, [change('week', noted('seat on 4\nElbows in', 'Next'))])
+  assert.equal(noteOf(slot(answer, 'week')), 'Elbows in')
+  assert.doesNotMatch(JSON.stringify((await stored(client)).theirs), /seat/i, 'only marks are kept')
+})

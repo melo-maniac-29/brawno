@@ -20,7 +20,7 @@ use worker::{
 use crate::{
     check,
     may::{may, About, Action},
-    people,
+    notes, people,
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql},
@@ -627,11 +627,32 @@ fn from_object(response: Response) -> Answer {
 /// The body of a write to a store: meant for this relation, and counted against the day.
 async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<Vec<u8>> {
     type Items = Vec<serde::de::IgnoredAny>;
+    // Each line of a note on a planned exercise is marked in the store: an item of its own.
+    #[derive(Deserialize, Default)]
+    struct Noted {
+        #[serde(default)]
+        notes: String,
+    }
+    #[derive(Deserialize, Default)]
+    struct Holds {
+        #[serde(default)]
+        exercises: Vec<Noted>,
+    }
+    #[derive(Deserialize, Default)]
+    struct Planned {
+        #[serde(default)]
+        routines: Vec<Holds>,
+    }
+    #[derive(Deserialize)]
+    struct Changed {
+        #[serde(default)]
+        value: Option<serde_json::Value>,
+    }
     #[derive(Deserialize)]
     struct Only {
         relation: String,
         #[serde(default)]
-        changes: Items,
+        changes: Vec<Changed>,
         #[serde(default)]
         workouts: Items,
         #[serde(default)]
@@ -647,20 +668,25 @@ async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<V
     same(found, &sent.relation)?;
     call.count_write(&caller.id).await?;
     let lists = [
-        (&sent.changes, MAX_CHANGES),
-        (&sent.workouts, MAX_WORKOUTS),
-        (&sent.removed, MAX_WORKOUTS),
-        (&sent.weights, 100),
-        (&sent.asks, MAX_CHANGES),
+        (sent.changes.len(), MAX_CHANGES),
+        (sent.workouts.len(), MAX_WORKOUTS),
+        (sent.removed.len(), MAX_WORKOUTS),
+        (sent.weights.len(), 100),
+        (sent.asks.len(), MAX_CHANGES),
     ];
     // What the object will refuse anyway is not counted.
-    if lists.iter().all(|(list, most)| list.len() <= *most) {
-        count_items(
-            call,
-            &caller.id,
-            lists.iter().map(|(list, _)| list.len()).sum(),
-        )
-        .await?;
+    if lists.iter().all(|(length, most)| length <= most) {
+        let lines: usize = sent
+            .changes
+            .iter()
+            .filter_map(|c| c.value.as_ref())
+            .filter_map(|v| Planned::deserialize(v).ok())
+            .flat_map(|p| p.routines)
+            .flat_map(|r| r.exercises)
+            .map(|e| notes::lines(&e.notes))
+            .sum();
+        let items: usize = lists.iter().map(|(length, _)| length).sum();
+        count_items(call, &caller.id, items + lines.min(notes::PER_REQUEST)).await?;
     }
     Ok(body)
 }
