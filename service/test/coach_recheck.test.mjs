@@ -122,3 +122,10 @@ test('4: a workout of a day to come or with too many sets is left out, and the r
   await synced(client, { workouts: [early, huge, good], weights: [{ at_ms: 5, grams: 70_000 }] })
   assert.deepEqual((await shown(trainer, client)).map((i) => i.uid), [good.uid])
 })
+
+test('a body weight the client deleted goes from the trainer’s view too', async () => {
+  const { trainer, client } = await pair({ weight: true })
+  await synced(client, { weights: [{ at_ms: 5, grams: 70_000 }, { at_ms: 9, grams: 71_000 }] })
+  await synced(client, { unweighed: [9] })
+  assert.deepEqual((await training(trainer, client)).weights, [{ at_ms: 5, grams: 70_000 }])
+})

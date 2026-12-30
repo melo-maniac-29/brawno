@@ -549,6 +549,14 @@ impl Store {
         } else {
             Vec::new()
         };
+        let unweighed: Vec<i64> = self
+            .db
+            .prepare(
+                "SELECT at_ms FROM coach_weights c WHERE NOT EXISTS
+                     (SELECT 1 FROM body_weights w WHERE w.at_ms = c.at_ms) LIMIT 100",
+            )?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
         let mut statement = self
             .db
             .prepare("SELECT key, ask, version FROM coach_asks ORDER BY key LIMIT ?1")?;
@@ -565,6 +573,7 @@ impl Store {
             && workouts.is_empty()
             && removed.is_empty()
             && weights.is_empty()
+            && unweighed.is_empty()
             && asks.is_empty()
         {
             return Ok(None);
@@ -579,6 +588,7 @@ impl Store {
             workouts,
             removed,
             weights,
+            unweighed,
             asks,
         })?))
     }
@@ -623,6 +633,10 @@ impl Store {
     }
 
     fn coach_sent_off(&mut self, sent: api::Sync, lost: &BTreeSet<&str>) -> Result<()> {
+        for at_ms in &sent.unweighed {
+            self.db
+                .execute("DELETE FROM coach_weights WHERE at_ms = ?1", [at_ms])?;
+        }
         for change in &sent.changes {
             if lost.contains(change.id.as_str()) {
                 continue;

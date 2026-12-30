@@ -880,6 +880,9 @@ impl Db<'_> {
             }
         }
         self.workouts(sync.workouts, sent_ms + 1, head)?;
+        for at_ms in sync.unweighed {
+            self.run("DELETE FROM weights WHERE at_ms = ?", vec![int(at_ms)])?;
+        }
         self.weights(sync.weights, head)?;
         if self.meta()?.and_then(|m| m.week_of).as_deref() != Some(&sync.week_of) {
             let query = "UPDATE meta SET week_of = ? WHERE id = 1";

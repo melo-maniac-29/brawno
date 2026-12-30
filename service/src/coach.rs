@@ -660,6 +660,8 @@ async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<V
         #[serde(default)]
         weights: Items,
         #[serde(default)]
+        unweighed: Items,
+        #[serde(default)]
         asks: Items,
     }
     let body = call.body(MAX_SYNC).await?;
@@ -672,6 +674,7 @@ async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<V
         (sent.workouts.len(), MAX_WORKOUTS),
         (sent.removed.len(), MAX_WORKOUTS),
         (sent.weights.len(), 100),
+        (sent.unweighed.len(), 100),
         (sent.asks.len(), MAX_CHANGES),
     ];
     // What the object will refuse anyway is not counted.

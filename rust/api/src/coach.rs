@@ -312,6 +312,9 @@ pub struct Sync {
     /// Kept only while body weight is shared.
     #[serde(default)]
     pub weights: Vec<Weight>,
+    /// When the body weights deleted since were measured.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unweighed: Vec<i64>,
     #[serde(default)]
     pub asks: Vec<Ask>,
 }

@@ -933,3 +933,16 @@ fn a_plan_with_an_exercise_this_version_lacks_waits_for_an_update_and_the_rest_g
     assert!(!mine.update);
     assert_eq!(mine.seq, 7);
 }
+
+#[test]
+fn a_deleted_body_weight_is_taken_from_the_trainer_too() {
+    let (mut s, _) = client();
+    s.coach_mine_set("a", &mine("1", false, true, false))
+        .unwrap();
+    let id = s.add_body_weight(70_000, MONDAY).unwrap();
+    send(&mut s);
+    s.delete_body_weight(id).unwrap();
+    let next = send(&mut s);
+    assert_eq!(next.unweighed, [MONDAY]);
+    assert!(compose(&mut s).is_none());
+}
