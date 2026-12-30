@@ -1097,3 +1097,22 @@ fn a_workout_just_past_the_services_limit_is_not_marked_as_sent() {
     let (_, later) = request(&mut s, NOW + 600_000).unwrap();
     assert_eq!(later.workouts.len(), 1);
 }
+
+#[test]
+fn a_clock_set_back_never_sends_an_earlier_time() {
+    let (mut s, upper) = client();
+    let (body, first) = request(&mut s, NOW).unwrap();
+    s.coach_apply("a", Some(&body), &told(NOW), TODAY, NOW)
+        .unwrap();
+    // A few minutes back, and the workout just sent is deleted.
+    let gone = s.workouts(None, 10).unwrap()[0].id;
+    s.delete_workout(gone).unwrap();
+    let (body, second) = request(&mut s, NOW - 180_000).unwrap();
+    assert!(second.sent_ms > first.sent_ms, "{}", second.sent_ms);
+    s.coach_apply("a", Some(&body), &told(NOW + 1000), TODAY, NOW - 180_000)
+        .unwrap();
+    s.start_workout(Some(upper), MONDAY + 3_600_000).unwrap();
+    finish_all(&mut s, MONDAY + 7_200_000);
+    let (_, third) = request(&mut s, NOW - 180_000).unwrap();
+    assert!(third.sent_ms > second.sent_ms, "{}", third.sent_ms);
+}

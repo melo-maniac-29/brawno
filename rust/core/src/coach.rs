@@ -582,12 +582,19 @@ impl Store {
         {
             return Ok(None);
         }
+        // Later than the last, also with the clock set back: the service takes an earlier one for a
+        // request that arrives late.
+        let sent_ms = self.db.query_row(
+            "UPDATE coach SET sent = max(?1, sent + 1) WHERE id = 1 RETURNING sent",
+            [now_ms],
+            |r| r.get(0),
+        )?;
         Ok(Some(to_json(&api::Sync {
             v: api::VERSION,
             relation: state.relation,
             since: state.seq,
             week_of: week_of.to_string(),
-            sent_ms: now_ms,
+            sent_ms,
             changes,
             workouts,
             removed,
@@ -649,8 +656,12 @@ impl Store {
             };
             self.coach_sent_off(from_json(request)?, &lost, wrong, latest)?;
         }
-        self.db
-            .execute("UPDATE coach SET shift = ?1 WHERE id = 1", [shift])?;
+        // The service takes no time past its own, so none past it is kept to stay above.
+        self.db.execute(
+            "UPDATE coach SET shift = ?1, sent = CASE ?2 WHEN 0 THEN sent ELSE min(sent, ?2) END
+             WHERE id = 1",
+            [shift, training.now],
+        )?;
         let notes = state.trainer.sharing.notes;
         let mut slots: Vec<&api::Slot> = training.slots.iter().collect();
         // The week first: a new one drops the dates changed for the old.

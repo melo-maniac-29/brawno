@@ -147,7 +147,9 @@ CREATE TABLE coach (
     trainer TEXT NOT NULL,
     seq INTEGER NOT NULL DEFAULT 0,
     -- What the service's clock is ahead of the phone's, as last heard.
-    shift INTEGER NOT NULL DEFAULT 0
+    shift INTEGER NOT NULL DEFAULT 0,
+    -- The latest time a request was sent with: the next one is later, whatever the clock says.
+    sent INTEGER NOT NULL DEFAULT 0
 );
 -- The body weights the trainer has, so that each is sent once.
 CREATE TABLE coach_weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL);
