@@ -391,6 +391,9 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   @override
   Future<void> finish() => finishWorkout(context);
 
+  @override
+  Future<void> finishDone({required bool updatePlan}) => finishWorkout(context, updatePlan: updatePlan);
+
   /// Nothing is lost, so there is nothing to ask.
   @override
   Future<void> discard() async {

@@ -13,6 +13,7 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
+import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -90,7 +91,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
   }
 
   Future<void> _note(Workout workout) async {
-    final note = await openSheet<String>(context, (_) => _Note(workout.notes));
+    final note = (await showNoteSheet(context, workout.notes))?.text;
     if (note == null || !mounted) return;
     final edited = Workout(
       id: workout.id,
@@ -283,51 +284,6 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       children: [
         Text(exercise.name, style: AppType.weight(650, 17)),
         Text(best, style: dim),
-      ],
-    ),
-  );
-}
-
-/// The sheet the note is written on.
-class _Note extends StatefulWidget {
-  const _Note(this.note);
-  final String note;
-
-  @override
-  State<_Note> createState() => _NoteState();
-}
-
-class _NoteState extends State<_Note> {
-  late final _text = TextEditingController(text: widget.note);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.only(top: 24, bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Lean('Note', AppType.sheet, header: true)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: TextField(
-            controller: _text,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 5,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(semanticCounterText: 'Note'),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: BigButton('Save', () => Navigator.pop(context, _text.text)),
-        ),
       ],
     ),
   );

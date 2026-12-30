@@ -11,8 +11,8 @@ import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/workout/set_words.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _Do { select, add, takeOut, note, skip, bringBack, remove }
@@ -68,37 +68,19 @@ Future<void> takeExerciseOut(BuildContext context, WorkoutExercise row) async {
 }
 
 Future<void> _writeNote(BuildContext context, WorkoutExercise row) async {
-  var typed = row.notes;
-  // True to save, false to clear.
-  final kept = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: const Text('Note'),
-      content: TextFormField(
-        initialValue: row.notes,
-        autofocus: true,
-        minLines: 1,
-        maxLines: 4,
-        textCapitalization: TextCapitalization.sentences,
-        inputFormatters: [LengthLimitingTextInputFormatter(500)],
-        decoration: const InputDecoration(hintText: 'Seat height, grip, how it felt'),
-        onChanged: (text) => typed = text,
-      ),
-      actionsOverflowButtonSpacing: 8,
-      actions: [
-        if (row.notes.isNotEmpty || row.lastNote != null) ...[
-          QuietAction('Clear', () => Navigator.pop(context, false)),
-          const SizedBox(width: 16),
-        ],
-        QuietAction('Cancel', () => Navigator.pop(context)),
-        const SizedBox(width: 16),
-        QuietAction('Save', () => Navigator.pop(context, true)),
-      ],
-    ),
+  final kept = await showNoteSheet(
+    context,
+    row.notes,
+    hint: 'Seat height, grip, how it felt',
+    maxLength: 500,
+    clear: row.notes.isNotEmpty || row.lastNote != null,
   );
-  if (kept == true) await live.setNote(row.id, typed);
-  if (kept == false) await live.clearNote(row.id);
+  if (kept == null) return;
+  if (kept.text case final text?) {
+    await live.setNote(row.id, text);
+  } else {
+    await live.clearNote(row.id);
+  }
 }
 
 class _Sets extends StatelessWidget {

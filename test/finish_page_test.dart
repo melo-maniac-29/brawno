@@ -135,13 +135,28 @@ void main() {
     await tester.runAsync(() async => expect((await store.routines()).single.exercises, hasLength(2)));
   });
 
-  testWidgets('a changed workout with everything done is asked about before it is saved', (tester) async {
+  testWidgets('a changed workout with everything done is asked about on All done, off', (tester) async {
     await tester.allDone(change: () => live.addSet(live.workout!.exercises.first.id));
-    await tester.hit(_finish);
     expect(find.text(_switch), findsOneWidget);
-    expect(await tester.savedWorkouts(), 0);
-    await tester.save();
-    expect(await tester.savedWorkouts(), 1);
+    expect(find.text('You changed exercises or sets today.'), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(SwitchRow)).dy, lessThanOrEqualTo(tester.getTopLeft(_finish).dy));
+    await tester.hit(_finish);
+    expect(find.text('Finish now?'), findsNothing);
+    expect(find.byType(DonePage), findsOneWidget);
+    await tester.runAsync(() async => expect((await store.routines()).single.exercises.first.sets, hasLength(3)));
+  });
+
+  testWidgets('turned on there, the plan is as today was', (tester) async {
+    await tester.allDone(change: () => live.addSet(live.workout!.exercises.first.id));
+    await tester.hit(find.text(_switch));
+    await tester.hit(_finish);
+    await tester.runAsync(() async => expect((await store.routines()).single.exercises.first.sets, hasLength(4)));
+  });
+
+  testWidgets('All done with nothing changed has no switch', (tester) async {
+    await tester.allDone();
+    expect(find.text(_switch), findsNothing);
+    expect(find.textContaining('Your last set was'), findsNothing);
   });
 
   testWidgets('Delete it asks first', (tester) async {
@@ -199,11 +214,24 @@ void main() {
     await tester.runAsync(() async => expect((await store.workouts(limit: 1)).single.endedMs, last));
   });
 
-  testWidgets('everything done long ago is told before it is saved', (tester) async {
-    await tester.allDone(later: 3 * 3600000 + 60000);
-    await tester.hit(_finish);
-    expect(find.textContaining('so the workout ends there.'), findsOneWidget);
+  testWidgets('All done long after says where the workout ends, and Finish saves it so', (tester) async {
+    on(3, 18);
+    await tester.allDone(later: 14 * 3600000);
+    final last = clock - 14 * 3600000;
+    expect(
+      find.text('4 sets in 1 min. Your last set was yesterday at 18:00, so the workout ends there.'),
+      findsOneWidget,
+    );
     expect(await tester.savedWorkouts(), 0);
+    await tester.hit(_finish);
+    expect(find.text('Finish now?'), findsNothing);
+    await tester.runAsync(() async => expect((await store.workouts(limit: 1)).single.endedMs, closeTo(last, 10)));
+  });
+
+  testWidgets('"Finish now" asks in its sheet, also when all is done', (tester) async {
+    await tester.allDone();
+    await tester.finishNow();
+    expect(await tester.savedWorkouts(), 1, reason: 'nothing to say: it saves at once, as before');
   });
 
   testWidgets('the sheet fits 320 px at 200% text, with the question about the plan', (tester) async {

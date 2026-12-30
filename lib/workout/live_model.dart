@@ -72,9 +72,6 @@ class LiveModel extends ChangeNotifier {
   /// The end of the rest or hold that was seen running, so it is told once when it is over.
   int? _awaited;
 
-  /// What was typed on the finish page, kept while the workout runs.
-  String? draftName, draftNotes;
-
   /// Whether the live page is showing, so it cannot be opened twice.
   var pageOpen = false;
 
@@ -193,10 +190,7 @@ class LiveModel extends ChangeNotifier {
 
   void _take(Workout? changed) {
     workout = changed;
-    if (changed == null) {
-      editing = openedExercise = undoable = null;
-      draftName = draftNotes = null;
-    }
+    if (changed == null) editing = openedExercise = undoable = null;
     _syncAlert();
     notifyListeners();
   }

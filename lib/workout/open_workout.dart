@@ -74,31 +74,39 @@ Future<void> openWorkout(
   }
 }
 
+/// "yesterday at 18:42", when the workout ends with its last set and not now.
+String? endedEarlier(LiveModel model) {
+  if (model.recent) return null;
+  final end = model.endsAtMs;
+  return '${relativeDay(dayOf(end), dayOf(model.now()), inText: true)} at ${timeOfDayText(end)}';
+}
+
 /// Saves the running workout and shows what was done. When there is something to say or to choose
-/// it asks first, and it can then be thrown away.
-Future<void> finishWorkout(BuildContext context) async {
+/// it asks first, and it can then be thrown away. With [updatePlan] all has been said and chosen
+/// already, and it saves at once.
+Future<void> finishWorkout(BuildContext context, {bool? updatePlan}) async {
   final model = live;
   if (model.finishOpen) return;
   model.finishOpen = true;
   try {
-    await _finish(context, model);
+    await _finish(context, model, updatePlan);
   } finally {
     model.finishOpen = false;
   }
 }
 
-Future<void> _finish(BuildContext context, LiveModel model) async {
+Future<void> _finish(BuildContext context, LiveModel model, bool? chosen) async {
   final check = await model.finishCheck();
   final workout = model.workout;
   if (check == null || workout == null || !context.mounted) return;
   // Held now, as the page of [context] goes with the workout.
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final now = model.now();
   final end = model.endsAtMs;
+  final earlier = endedEarlier(model);
 
-  var updatePlan = false;
-  if (check.done == 0 || check.undone > 0 || check.routineChanged || end != now) {
+  var updatePlan = chosen ?? false;
+  if (chosen == null && (check.done == 0 || check.undone > 0 || check.routineChanged || earlier != null)) {
     final work = [
       for (final e in workout.exercises)
         if (e.section == Section.workout) ...e.sets,
@@ -111,9 +119,7 @@ Future<void> _finish(BuildContext context, LiveModel model) async {
               done: work.where((s) => s.doneAtMs != null).length,
               sets: work.length,
               changed: check.routineChanged,
-              lastSet: end == now
-                  ? null
-                  : '${relativeDay(dayOf(end), dayOf(now), inText: true)} at ${timeOfDayText(end)}',
+              lastSet: earlier,
             ),
     );
     if (ending == null || !navigator.mounted) return;

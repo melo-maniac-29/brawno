@@ -1075,11 +1075,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('is written on a sheet and kept', (tester) async {
+      await tester.open();
+      await tester.hit(marks());
+      await tester.hit(find.text('Note'));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Seat height, grip, how it felt'), findsWidgets);
+      await tester.enterText(find.byType(TextField), 'Seat on 4');
+      await tester.hit(find.widgetWithText(BigButton, 'Save'));
+      expect(live.workout!.exercises.first.notes, 'Seat on 4');
+      // Closed without saving, it stays.
+      await tester.hit(marks());
+      await tester.hit(find.text('Note'));
+      await tester.enterText(find.byType(TextField), 'Other');
+      await tester.tapAt(const Offset(20, 8));
+      await tester.answer();
+      expect(live.workout!.exercises.first.notes, 'Seat on 4');
+    });
+
     testWidgets('can be cleared, and then does not come back', (tester) async {
       var routine = 0;
       await tester.open(routine: () async => routine = await noted('Seat on 4'));
       await tester.hit(marks());
       await tester.hit(find.text('Note'));
+      expect(find.byType(AlertDialog), findsNothing);
       await tester.hit(find.text('Clear'));
       expect(find.textContaining('Last note'), findsNothing);
       await tester.runAsync(() async {

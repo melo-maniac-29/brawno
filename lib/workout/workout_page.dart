@@ -34,6 +34,9 @@ abstract interface class WorkoutActions {
   void chooseWeight(WorkoutExercise row, int at);
   void addSet(WorkoutExercise row);
   void finish();
+
+  /// "Finish" on All done: it saves at once, and changes the plan when asked to.
+  void finishDone({required bool updatePlan});
   void addExercises();
   void discard();
   void moreRest();
