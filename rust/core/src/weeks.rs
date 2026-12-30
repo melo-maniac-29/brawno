@@ -182,14 +182,20 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
     })
 }
 
+/// Whether a workout had any training in it. A warm-up or a stretch alone is kept in history, but
+/// does not do a planned day or count for weeks in a row.
+const TRAINED: &str = "EXISTS (SELECT 1 FROM workout_exercises e
+    JOIN workout_sets s ON s.workout_exercise_id = e.id
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL)";
+
 /// The earliest finished workout that started in `[from_ms, to_ms)`.
 fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id FROM workouts
-             WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2
-             ORDER BY started_ms, id LIMIT 1",
-        )?
+             WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2 AND {TRAINED}
+             ORDER BY started_ms, id LIMIT 1"
+        ))?
         .query_row([from_ms, to_ms], |r| r.get(0))
         .optional()?)
 }
@@ -197,12 +203,12 @@ fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> 
 /// The earliest finished workout of `routine` that started in `[from_ms, to_ms)`.
 fn first_of(db: &Connection, routine: i64, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id FROM workouts
              WHERE routine_id = ?1 AND ended_ms IS NOT NULL
-               AND started_ms >= ?2 AND started_ms < ?3
-             ORDER BY started_ms, id LIMIT 1",
-        )?
+               AND started_ms >= ?2 AND started_ms < ?3 AND {TRAINED}
+             ORDER BY started_ms, id LIMIT 1"
+        ))?
         .query_row([routine, from_ms, to_ms], |r| r.get(0))
         .optional()?)
 }
@@ -215,11 +221,11 @@ fn take_off_made_up(
     today: u8,
     days: &mut [DayPlan],
 ) -> Result<()> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare(&format!(
         "SELECT routine_id FROM workouts
          WHERE ended_ms IS NOT NULL AND routine_id IS NOT NULL
-           AND started_ms >= ?1 AND started_ms < ?2",
-    )?;
+           AND started_ms >= ?1 AND started_ms < ?2 AND {TRAINED}"
+    ))?;
     // The day and routine of each workout that its own day has no use for.
     let mut spare: Vec<(u8, i64)> = Vec::new();
     for day in days.iter().filter(|d| d.day <= today) {
