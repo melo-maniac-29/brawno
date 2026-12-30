@@ -502,11 +502,13 @@ Future<bool> coachApply({
   String? request,
   required String answer,
   required String today,
+  required PlatformInt64 nowMs,
 }) => RustLib.instance.api.crateApiStoreCoachApply(
   account: account,
   request: request,
   answer: answer,
   today: today,
+  nowMs: nowMs,
 );
 
 Future<List<CoachChange>> coachChanges({

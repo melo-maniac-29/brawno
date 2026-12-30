@@ -82,3 +82,45 @@ test('B: turning notes off takes the trainer’s whole line that holds the clien
   const [slot] = (await training(trainer, client)).slots
   assert.equal(noteOf(slot), 'No jumping, no twisting')
 })
+
+const shown = async (trainer, client) => (await logged(trainer, client)).items.filter((i) => i.workout)
+
+test('C: the answer says the service’s time, and what is of a day to come is left out, not refused', async () => {
+  const { trainer, client } = await pair({ weight: true })
+  const ahead = Date.now() + 3 * DAY
+  const answer = await synced(client, {
+    sent_ms: ahead,
+    workouts: [workout(ahead)],
+    weights: [{ at_ms: ahead, grams: 70_000 }, { at_ms: 1000, grams: 71_000 }],
+  })
+  assert.ok(Math.abs(answer.now - Date.now()) < 60_000, `${answer.now}`)
+  assert.deepEqual([(await shown(trainer, client)).length, answer.weights], [0, [{ at_ms: 1000, grams: 71_000 }]])
+})
+
+test('C: a workout deleted by a phone that was ahead comes back when restored later', async () => {
+  const { trainer, client } = await pair()
+  const one = workout()
+  await synced(client, { sent_ms: Date.now(), workouts: [one] })
+  await synced(client, { sent_ms: Date.now() + 3 * DAY, removed: [{ uid: one.uid, started_ms: one.started_ms }] })
+  assert.equal((await shown(trainer, client)).length, 0)
+  await new Promise((done) => setTimeout(done, 5))
+  await synced(client, { sent_ms: Date.now(), workouts: [one] })
+  assert.equal((await shown(trainer, client)).length, 1)
+})
+
+test('E: a request that arrives late changes no newer workout', async () => {
+  const { trainer, client } = await pair()
+  const old = workout()
+  const newer = { ...old, name: 'Pull' }
+  const names = async () => (await shown(trainer, client)).map((i) => i.workout.name)
+  await synced(client, { sent_ms: 1000, workouts: [old] })
+  await synced(client, { sent_ms: 3000, workouts: [newer] })
+  await synced(client, { sent_ms: 2000, workouts: [old] })
+  assert.deepEqual(await names(), ['Pull'])
+  await synced(client, { sent_ms: 2000, removed: [{ uid: old.uid, started_ms: old.started_ms }] })
+  assert.deepEqual(await names(), ['Pull'], 'nor removes it')
+  // The same again, later, is as new: a change from in between does not undo it.
+  await synced(client, { sent_ms: 5000, workouts: [newer] })
+  await synced(client, { sent_ms: 4000, workouts: [old] })
+  assert.deepEqual(await names(), ['Pull'])
+})

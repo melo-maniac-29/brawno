@@ -64,8 +64,14 @@ fn training(relation: &str, seq: i64, slots: Vec<Value>, lost: Vec<String>) -> S
 /// Sends what waits and has the service take all of it.
 fn send(s: &mut Store) -> api::Sync {
     let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
-    s.coach_apply("a", Some(&body), &training("1", 1, vec![], vec![]), TODAY)
-        .unwrap();
+    s.coach_apply(
+        "a",
+        Some(&body),
+        &training("1", 1, vec![], vec![]),
+        TODAY,
+        NOW,
+    )
+    .unwrap();
     serde_json::from_str(&body).unwrap()
 }
 
@@ -209,8 +215,14 @@ fn a_trainers_plan_leaves_the_persons_own_notes() {
     );
     let give = |s: &mut Store, version, after: &Value| {
         let slots = vec![slot("week", version, after.clone(), Value::Null)];
-        s.coach_apply("a", None, &training("1", version, slots, vec![]), TODAY)
-            .unwrap();
+        s.coach_apply(
+            "a",
+            None,
+            &training("1", version, slots, vec![]),
+            TODAY,
+            NOW,
+        )
+        .unwrap();
         let id = active(s).days[0].unwrap();
         let found = s.routines().unwrap().into_iter().find(|r| r.id == id);
         found.unwrap().exercises[0].notes.clone()
@@ -268,9 +280,9 @@ fn a_new_relation_starts_from_nothing() {
         )],
         vec![],
     );
-    assert!(!s.coach_apply("a", None, &old, TODAY).unwrap());
+    assert!(!s.coach_apply("a", None, &old, TODAY, NOW).unwrap());
     assert!(!s
-        .coach_apply("b", None, &old.replace("\"1\"", "\"2\""), TODAY)
+        .coach_apply("b", None, &old.replace("\"1\"", "\"2\""), TODAY, NOW)
         .unwrap());
     assert_eq!(active(&s).name, "Mine");
     assert_eq!(s.coach_mine("a").unwrap().unwrap().seq, 0);
@@ -285,7 +297,7 @@ fn a_week_of_another_name_replaces_the_week_and_keeps_the_old_one() {
     let legs = Some(("Legs", "squat"));
     let given = week_value("Theirs", &[None, legs, None, None, legs, None, None]);
     let answer = training("1", 5, vec![slot("week", 5, given, Value::Null)], vec![]);
-    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    assert!(s.coach_apply("a", None, &answer, TODAY, NOW).unwrap());
     assert_eq!(active(&s).name, "Theirs");
     assert_eq!(s.weeks().unwrap().len(), 2);
     assert!(
@@ -319,7 +331,7 @@ fn a_changed_week_keeps_the_weights_and_shows_old_beside_new() {
         vec![slot("week", 2, after.clone(), before.clone())],
         vec![],
     );
-    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    assert!(s.coach_apply("a", None, &answer, TODAY, NOW).unwrap());
     assert_eq!(active(&s).name, "Mine");
     assert_eq!(s.weeks().unwrap().len(), 1);
     // The routine that did not change is the same one, weights and all.
@@ -359,8 +371,14 @@ fn a_changed_week_keeps_the_weights_and_shows_old_beside_new() {
     s.save_week(week, TODAY.into()).unwrap();
     let mut asked = slot("week", 3, after, before);
     asked["asked"] = json!(true);
-    s.coach_apply("a", None, &training("1", 3, vec![asked], vec![]), TODAY)
-        .unwrap();
+    s.coach_apply(
+        "a",
+        None,
+        &training("1", 3, vec![asked], vec![]),
+        TODAY,
+        NOW,
+    )
+    .unwrap();
     assert!(active(&s).days[5].is_some());
 }
 
@@ -386,7 +404,7 @@ fn a_changed_routine_takes_over_the_weights_it_had() {
     after["routines"][0]["exercises"][0]["sets"] =
         json!([{"count": 4, "reps": [6, 6], "rest": 120}]);
     let answer = training("1", 2, vec![slot("week", 2, after, before)], vec![]);
-    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
     let id = active(&s).days[0].unwrap();
     let new = s
         .routines()
@@ -418,7 +436,8 @@ fn a_change_overtaken_by_the_trainer_gives_way() {
         vec![slot("week", 4, theirs, Value::Null)],
         vec![sent.changes[0].id.clone()],
     );
-    s.coach_apply("a", Some(&body), &answer, TODAY).unwrap();
+    s.coach_apply("a", Some(&body), &answer, TODAY, NOW)
+        .unwrap();
     assert_eq!(names(&s)[2].as_deref(), Some("Legs"));
     assert_eq!(names(&s)[1], None);
     assert!(compose(&mut s).is_none());
@@ -432,8 +451,14 @@ fn a_date_of_the_trainers_is_set_and_taken_back() {
         [{"name": "Legs", "exercises": [{"id": "squat", "sets": [{"reps": [5, 5], "rest": 90}]}]}]});
     let mut given = slot("date:2027-01-01", 2, one, Value::Null);
     given["was_as_week"] = json!(true);
-    s.coach_apply("a", None, &training("1", 2, vec![given], vec![]), TODAY)
-        .unwrap();
+    s.coach_apply(
+        "a",
+        None,
+        &training("1", 2, vec![given], vec![]),
+        TODAY,
+        NOW,
+    )
+    .unwrap();
     assert!(s.has_changes_from(TODAY.into()).unwrap());
     let changes = s.coach_changes("a", TODAY).unwrap();
     assert_eq!(
@@ -451,7 +476,7 @@ fn a_date_of_the_trainers_is_set_and_taken_back() {
     let mut back = slot("date:2027-01-01", 3, Value::Null, Value::Null);
     back["as_week"] = json!(true);
     back["was_as_week"] = json!(true);
-    s.coach_apply("a", None, &training("1", 3, vec![back], vec![]), TODAY)
+    s.coach_apply("a", None, &training("1", 3, vec![back], vec![]), TODAY, NOW)
         .unwrap();
     assert!(!s.has_changes_from(TODAY.into()).unwrap());
     assert!(s.coach_changes("a", TODAY).unwrap().is_empty());
@@ -698,7 +723,7 @@ fn a_week_made_all_rest_stays_the_week() {
     let name = active(&s).name;
     let gone = slot("week", 2, Value::Null, compose_week(&s));
     assert!(s
-        .coach_apply("a", None, &training("1", 2, vec![gone], vec![]), TODAY)
+        .coach_apply("a", None, &training("1", 2, vec![gone], vec![]), TODAY, NOW)
         .unwrap());
     assert_eq!(active(&s).name, name);
     assert!(active(&s).days.iter().all(Option::is_none));
@@ -783,7 +808,7 @@ fn a_trainers_plan_takes_weights_and_notes_from_the_same_part() {
     after["routines"][0]["exercises"][1]["sets"] =
         json!([{"count": 4, "reps": [6, 6], "rest": 120}]);
     let answer = training("1", 2, vec![slot("week", 2, after, Value::Null)], vec![]);
-    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
     let id = active(&s).days[0].unwrap();
     let new = s
         .routines()
@@ -897,7 +922,7 @@ fn a_plan_with_an_exercise_this_version_lacks_waits_for_an_update_and_the_rest_g
         vec![],
     );
     assert!(
-        s.coach_apply("a", None, &answer, TODAY).unwrap(),
+        s.coach_apply("a", None, &answer, TODAY, NOW).unwrap(),
         "the date is taken"
     );
     assert_eq!(names(&s), before, "the week stays");
@@ -915,7 +940,7 @@ fn a_plan_with_an_exercise_this_version_lacks_waits_for_an_update_and_the_rest_g
         &[Some(("Legs", "squat")), None, None, None, None, None, None],
     );
     let answer = training("1", 7, vec![slot("week", 6, known, Value::Null)], vec![]);
-    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
     assert_eq!(active(&s).name, "Next");
     let mine = s.coach_mine("a").unwrap().unwrap();
     assert!(!mine.update);
@@ -950,7 +975,7 @@ fn a_routine_the_trainer_renamed_keeps_the_persons_notes_and_weights() {
     let mut renamed = compose_week(&s);
     renamed["routines"][0]["name"] = json!("Push day");
     let answer = training("1", 2, vec![slot("week", 2, renamed, Value::Null)], vec![]);
-    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    assert!(s.coach_apply("a", None, &answer, TODAY, NOW).unwrap());
     let routines = s.routines().unwrap();
     let given = routines.iter().find(|r| r.name == "Push day").unwrap();
     assert_eq!(given.exercises[0].sets[0].target.weight_grams, Some(20_000));
@@ -977,7 +1002,7 @@ fn an_answer_is_taken_whole_or_not_at_all() {
     );
     let answer = training("1", 3, vec![slot("week", 3, given, Value::Null)], vec![]);
     let (week, routines) = (active(&s), s.routines().unwrap().len());
-    assert!(s.coach_apply("a", None, &answer, TODAY).is_err());
+    assert!(s.coach_apply("a", None, &answer, TODAY, NOW).is_err());
     assert_eq!((active(&s), s.routines().unwrap().len()), (week, routines));
     assert_eq!(s.weeks().unwrap().len(), 1);
     drop(s);
@@ -998,4 +1023,61 @@ fn a_client_no_longer_on_the_list_is_erased_even_if_an_old_service_says_to_keep(
     )
     .unwrap();
     assert!(book.clients("t").unwrap().is_empty());
+}
+
+/// As `training`, with the service's time.
+fn told(now: i64) -> String {
+    json!({"relation": "1", "now": now, "seq": 1, "slots": [], "log": [], "lost": [], "weights": []})
+        .to_string()
+}
+
+fn request(s: &mut Store, phone: i64) -> Option<(String, api::Sync)> {
+    let body = s.coach_compose("a", TODAY, WEEK_OF, phone).unwrap()?;
+    let sync = serde_json::from_str(&body).unwrap();
+    Some((body, sync))
+}
+
+#[test]
+fn a_phone_that_is_ahead_sends_again_what_the_service_would_not_take() {
+    let (mut s, _) = client();
+    let service = NOW - 3 * DAY;
+    // The workout of yesterday, by this phone's clock, is of a day to come for the service.
+    let (body, first) = request(&mut s, NOW).unwrap();
+    assert_eq!(first.workouts.len(), 1);
+    s.coach_apply("a", Some(&body), &told(service), TODAY, NOW)
+        .unwrap();
+    assert!(
+        request(&mut s, NOW).is_none(),
+        "it waits, and is not tried again and again"
+    );
+    // The clock is put right, and time passes.
+    s.coach_apply("a", None, &told(NOW), TODAY, NOW).unwrap();
+    let (body, later) = request(&mut s, NOW).unwrap();
+    assert_eq!(later.workouts.len(), 1);
+    assert_eq!(later.sent_ms, NOW);
+    s.coach_apply("a", Some(&body), &told(NOW), TODAY, NOW)
+        .unwrap();
+    assert!(request(&mut s, NOW).is_none());
+}
+
+#[test]
+fn what_goes_while_the_clock_is_wrong_goes_again_with_the_services_time() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    let ahead = NOW + 3 * DAY;
+    // A workout the service would take, and the deletion of one, sent by a clock ahead.
+    let gone = s.workouts(None, 10).unwrap()[0].id;
+    s.delete_workout(gone).unwrap();
+    s.start_workout(Some(upper), MONDAY + 3_600_000).unwrap();
+    finish_all(&mut s, MONDAY + 7_200_000);
+    let (body, first) = request(&mut s, ahead).unwrap();
+    assert_eq!((first.workouts.len(), first.removed.len()), (1, 1));
+    s.coach_apply("a", Some(&body), &told(NOW), TODAY, ahead)
+        .unwrap();
+    let (body, again) = request(&mut s, ahead + 1000).unwrap();
+    assert_eq!((again.workouts.len(), again.removed.len()), (1, 1));
+    assert_eq!(again.sent_ms, NOW + 1000, "by the service's clock");
+    s.coach_apply("a", Some(&body), &told(NOW + 1000), TODAY, ahead + 1000)
+        .unwrap();
+    assert!(request(&mut s, ahead + 2000).is_none());
 }

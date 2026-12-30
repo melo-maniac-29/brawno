@@ -243,6 +243,11 @@ two counts and the list's summary).
 - Show a slot the trainer wrote as changed when `value` differs from `was`; `was_as_week` means the week said it.
 - A trainer's phone, having read every page of `clients`, erases what it holds of any relation not in `items`, over all
   the pages. A `workout` of null erases that one.
+- Send `sent_ms`, when the request was composed. A workout or removal older than what the store has changes nothing,
+  so a late request cannot undo a newer one; a time past the service's is taken as the service's.
+- Every answer to `sync` and `training` has `now`, the service's time. A workout or body weight more than a day after
+  it is left out: do not mark it as sent, and go by `now` from then on. When `now` shows the clock was wrong, send
+  again what the last request held.
 - `not_found` on a sync means coaching has ended.
 
 ### What it costs on the free plan

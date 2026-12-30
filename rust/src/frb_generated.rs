@@ -975,6 +975,7 @@ fn wire__crate__api__store__coach_apply_impl(
             let api_request = <Option<String>>::sse_decode(&mut deserializer);
             let api_answer = <String>::sse_decode(&mut deserializer);
             let api_today = <String>::sse_decode(&mut deserializer);
+            let api_now_ms = <i64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -984,6 +985,7 @@ fn wire__crate__api__store__coach_apply_impl(
                             api_request,
                             api_answer,
                             api_today,
+                            api_now_ms,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),

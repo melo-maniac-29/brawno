@@ -98,24 +98,26 @@ struct State {
     relation: String,
     trainer: api::Trainer,
     seq: i64,
+    shift: i64,
 }
 
 impl Store {
     fn coach_state(&self, account: &str) -> Result<Option<State>> {
-        let found: Option<(String, String, i64)> = self
+        let found: Option<(String, String, i64, i64)> = self
             .db
             .query_row(
-                "SELECT relation, trainer, seq FROM coach WHERE id = 1 AND account = ?1",
+                "SELECT relation, trainer, seq, shift FROM coach WHERE id = 1 AND account = ?1",
                 [account],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()?;
         found
-            .map(|(relation, trainer, seq)| {
+            .map(|(relation, trainer, seq, shift)| {
                 Ok(State {
                     relation,
                     trainer: from_json(&trainer)?,
                     seq,
+                    shift,
                 })
             })
             .transpose()
@@ -541,6 +543,8 @@ impl Store {
         let Some(state) = self.coach_state(account)? else {
             return Ok(None);
         };
+        // By the service's clock, where the phone's is wrong.
+        let now_ms = now_ms.saturating_add(state.shift);
         let sharing = state.trainer.sharing;
         let changes = self.pending_changes(today, sharing.notes)?;
         let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms, now_ms)?;
@@ -601,11 +605,12 @@ impl Store {
         request: Option<&str>,
         answer: &str,
         today: &str,
+        now_ms: i64,
     ) -> Result<bool> {
         // All of an answer or none of it, also across a crash. What it calls takes savepoints of
         // its own inside this one.
         self.db.execute_batch("SAVEPOINT answer")?;
-        let taken = self.coach_take_in(account, request, answer, today);
+        let taken = self.coach_take_in(account, request, answer, today, now_ms);
         let end = if taken.is_ok() {
             "RELEASE answer"
         } else {
@@ -621,6 +626,7 @@ impl Store {
         request: Option<&str>,
         answer: &str,
         today: &str,
+        now_ms: i64,
     ) -> Result<bool> {
         let training: api::Training = from_json(answer)?;
         let Some(state) = self
@@ -630,9 +636,21 @@ impl Store {
             return Ok(false);
         };
         let lost: BTreeSet<&str> = training.lost.iter().map(String::as_str).collect();
+        let shift = match training.now {
+            0 => state.shift,
+            theirs => theirs.saturating_sub(now_ms),
+        };
+        // What was composed by a clock then found to be wrong goes again.
+        let wrong = shift.abs_diff(state.shift) > 300_000;
         if let Some(request) = request {
-            self.coach_sent_off(from_json(request)?, &lost)?;
+            let latest = match training.now {
+                0 => i64::MAX,
+                theirs => theirs.saturating_add(86_400_000),
+            };
+            self.coach_sent_off(from_json(request)?, &lost, wrong, latest)?;
         }
+        self.db
+            .execute("UPDATE coach SET shift = ?1 WHERE id = 1", [shift])?;
         let notes = state.trainer.sharing.notes;
         let mut slots: Vec<&api::Slot> = training.slots.iter().collect();
         // The week first: a new one drops the dates changed for the old.
@@ -652,7 +670,23 @@ impl Store {
         Ok(changed)
     }
 
-    fn coach_sent_off(&mut self, sent: api::Sync, lost: &BTreeSet<&str>) -> Result<()> {
+    /// Notes what the service has. With `again`, or for what ends after `latest`, which it left
+    /// out, a workout or weight is not marked and so goes again.
+    fn coach_sent_off(
+        &mut self,
+        mut sent: api::Sync,
+        lost: &BTreeSet<&str>,
+        again: bool,
+        latest: i64,
+    ) -> Result<()> {
+        if again {
+            sent.workouts.clear();
+            sent.removed.clear();
+            sent.weights.clear();
+            sent.unweighed.clear();
+        }
+        sent.workouts.retain(|w| w.ended_ms <= latest);
+        sent.weights.retain(|w| w.at_ms <= latest);
         for at_ms in &sent.unweighed {
             self.db
                 .execute("DELETE FROM coach_weights WHERE at_ms = ?1", [at_ms])?;

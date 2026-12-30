@@ -282,6 +282,7 @@ class Coaching extends ChangeNotifier {
       request: request,
       answer: jsonEncode(answer),
       today: dateText(today()),
+      nowMs: DateTime.now().millisecondsSinceEpoch,
     );
     if (changed && hold.still()) dataChanged.value++;
   }

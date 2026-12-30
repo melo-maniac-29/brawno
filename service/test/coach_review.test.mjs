@@ -207,9 +207,9 @@ test('11: what the client removed is not filled again by a late sync; what shari
   assert.deepEqual(await there(), [old.uid])
 })
 
-test('12: a body weight of a day to come is refused, and no extreme value breaks the service', async () => {
+test('12: a body weight of a day to come is not kept, and no extreme value breaks the service', async () => {
   const { trainer, client } = await pair({ weight: true })
-  assert.equal((await sync(client, { weights: [{ at_ms: Date.now() + 3 * DAY, grams: 70_000 }] })).code, 'bad_request')
+  assert.deepEqual((await synced(client, { weights: [{ at_ms: Date.now() + 3 * DAY, grams: 70_000 }] })).weights, [])
   const huge = 9_200_000_000_000_000_000
   const answers = [
     await sync(client, { weights: [{ at_ms: huge, grams: 70_000 }] }),

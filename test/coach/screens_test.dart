@@ -317,6 +317,7 @@ void main() {
           'weights': <Object>[],
         }),
         today: dateText(today()),
+        nowMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
     await tester.core(phone.part.load);

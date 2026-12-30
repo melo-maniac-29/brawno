@@ -512,8 +512,9 @@ pub fn coach_apply(
     request: Option<String>,
     answer: String,
     today: String,
+    now_ms: i64,
 ) -> Result<bool> {
-    with(|s| s.coach_apply(&account, request.as_deref(), &answer, &today))
+    with(|s| s.coach_apply(&account, request.as_deref(), &answer, &today, now_ms))
 }
 
 pub fn coach_changes(account: String, today: String) -> Result<Vec<CoachChange>> {

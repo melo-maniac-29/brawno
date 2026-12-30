@@ -138,6 +138,7 @@ Future<void> haveTrainer(WidgetTester tester, Coaching part, {String name = 'Rah
           'weights': <Object>[],
         }),
         today: dateText(today()),
+        nowMs: DateTime.now().millisecondsSinceEpoch,
       );
     }
     await part.load();

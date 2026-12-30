@@ -216,6 +216,9 @@ pub struct Training {
     pub lost: Vec<String>,
     /// The latest 100, only while the client shares them.
     pub weights: Vec<Weight>,
+    /// The service's time, for a phone whose clock is wrong.
+    #[serde(default)]
+    pub now: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

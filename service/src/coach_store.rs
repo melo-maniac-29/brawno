@@ -52,10 +52,11 @@ const TABLES: [&str; 7] = [
        at INTEGER NOT NULL, value TEXT, was TEXT, asked INTEGER NOT NULL) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY, id TEXT NOT NULL, key TEXT NOT NULL,
        trainer INTEGER NOT NULL, at INTEGER NOT NULL)",
-    // By its id alone: its start can be changed. body: NULL once removed. gone: 0, or when the
-    // client removed it (`sent_ms`), so that only a later sync fills it again.
+    // By its id alone: its start can be changed. body: NULL once no longer there. gone: the client
+    // removed it. at: how new what wrote it is, so that a late request changes nothing newer.
     "CREATE TABLE IF NOT EXISTS workouts (uid TEXT PRIMARY KEY, started_ms INTEGER NOT NULL, n INTEGER NOT NULL,
-       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT, gone INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID",
+       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT,
+       gone INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL)",
     // Marks of the lines of notes, so that the client's can be told from the trainer's (notes.rs):
     // theirs are the client's, with their number of words; ours the trainer's.
@@ -583,7 +584,7 @@ impl Db<'_> {
         self.run(query, vec![text(format!("date:{}", &first[..10]))])
     }
 
-    fn workouts(&self, sync: Vec<Workout>, sent_ms: i64, head: &Head) -> Answer<()> {
+    fn workouts(&self, sync: Vec<Workout>, at: i64, head: &Head) -> Answer<()> {
         let mut checked = Vec::new();
         for workout in sync {
             // Before the first day only when asked for.
@@ -610,21 +611,28 @@ impl Db<'_> {
                 body: Option<String>,
                 notes: Option<String>,
                 gone: i64,
+                at: i64,
             }
-            let query = "SELECT body, notes, gone FROM workouts WHERE uid = ?";
+            let query = "SELECT body, notes, gone, at FROM workouts WHERE uid = ?";
             let there: Option<There> = self.all(query, vec![text(&uid)])?.pop();
-            if there.is_some_and(|t| {
-                // Removed, and this was composed before that; or nothing new.
-                (t.gone != 0 && sent_ms <= t.gone)
-                    || (t.body.as_deref() == Some(&body) && t.notes == notes)
-            }) {
-                continue;
+            if let Some(t) = there {
+                // Older than what is there.
+                if at < t.at {
+                    continue;
+                }
+                // Nothing new, but newer: what was composed in between stays older.
+                if t.gone == 0 && t.body.as_deref() == Some(&body) && t.notes == notes {
+                    let query = "UPDATE workouts SET at = ? WHERE uid = ? AND at < ?";
+                    self.run(query, vec![int(at), text(uid), int(at)])?;
+                    continue;
+                }
             }
             n += 1;
-            let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, body, notes)
-                         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO UPDATE SET
+            let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, body, notes, at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO UPDATE SET
                          started_ms = excluded.started_ms, n = excluded.n, ended_ms = excluded.ended_ms,
-                         date = excluded.date, body = excluded.body, notes = excluded.notes, gone = 0";
+                         date = excluded.date, body = excluded.body, notes = excluded.notes, gone = 0,
+                         at = excluded.at";
             self.run(
                 query,
                 vec![
@@ -635,6 +643,7 @@ impl Db<'_> {
                     text(date),
                     text(body),
                     optional(&notes),
+                    int(at),
                 ],
             )?;
         }
@@ -649,23 +658,24 @@ impl Db<'_> {
 
     /// The client's own removal, noted also when the workout has not arrived, so that a sync which
     /// comes late does not bring it.
-    fn removed(&self, started_ms: i64, uid: &str, n: i64, gone: i64) -> Answer<()> {
-        let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, gone) VALUES (?1, ?2, ?3, ?1, '', ?4)
-                     ON CONFLICT (uid) DO UPDATE SET n = excluded.n, body = NULL, notes = NULL,
-                     gone = excluded.gone WHERE gone < excluded.gone";
-        self.run(query, vec![int(started_ms), text(uid), int(n), int(gone)])
+    fn removed(&self, started_ms: i64, uid: &str, n: i64, at: i64) -> Answer<()> {
+        let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, gone, at)
+                     VALUES (?1, ?2, ?3, ?1, '', 1, ?4) ON CONFLICT (uid) DO UPDATE SET n = excluded.n,
+                     body = NULL, notes = NULL, gone = 1, at = excluded.at WHERE at < excluded.at";
+        self.run(query, vec![int(started_ms), text(uid), int(n), int(at)])
     }
 
     fn weights(&self, weights: Vec<Weight>, head: &Head) -> Answer<()> {
         let latest = now() + DAY_MS;
-        let ok = |w: &Weight| (1..=latest).contains(&w.at_ms) && (1..=1_000_000).contains(&w.grams);
+        let ok = |w: &Weight| w.at_ms >= 1 && (1..=1_000_000).contains(&w.grams);
         if !weights.iter().all(ok) {
             return Err(bad("body weight"));
         }
         if !head.weight || weights.is_empty() {
             return Ok(());
         }
-        for weight in weights {
+        // One of a day to come is left out: the phone's clock is ahead, and it sends it again.
+        for weight in weights.into_iter().filter(|w| w.at_ms <= latest) {
             let query = "INSERT INTO weights (at_ms, grams) VALUES (?, ?)
                          ON CONFLICT (at_ms) DO UPDATE SET grams = excluded.grams WHERE grams <> excluded.grams";
             self.run(query, vec![int(weight.at_ms), int(weight.grams)])?;
@@ -756,6 +766,7 @@ impl Db<'_> {
                 .collect(),
             lost,
             weights,
+            now: now(),
         })
     }
 
@@ -864,9 +875,10 @@ impl Db<'_> {
         }
         let lost = self.change(sync.changes, head)?;
         self.ask(sync.asks)?;
-        // Removals first: one that is also among the workouts is there. That is why a workout
-        // composed with the removal counts as composed after it.
-        let sent_ms = sync.sent_ms.clamp(0, MOST_EXACT - 1);
+        // When the phone composed this, never later than it can have been. Removals first: one
+        // that is also among the workouts is there, so a workout ranks just above a removal of the
+        // same moment.
+        let sent_ms = sync.sent_ms.clamp(0, now());
         if !sync.removed.is_empty() {
             let mut n = self.workout_n()?;
             let latest = now() + DAY_MS;
@@ -876,10 +888,10 @@ impl Db<'_> {
                     return Err(bad("removed workout"));
                 }
                 n += 1;
-                self.removed(removed.started_ms, &removed.uid, n, sent_ms.max(1))?;
+                self.removed(removed.started_ms, &removed.uid, n, 2 * sent_ms.max(1))?;
             }
         }
-        self.workouts(sync.workouts, sent_ms + 1, head)?;
+        self.workouts(sync.workouts, 2 * sent_ms + 1, head)?;
         for at_ms in sync.unweighed {
             self.run("DELETE FROM weights WHERE at_ms = ?", vec![int(at_ms)])?;
         }
