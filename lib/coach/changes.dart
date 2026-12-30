@@ -24,7 +24,11 @@ String _now(CoachDay day) {
 
 /// The changes not yet looked at. Nothing at all without any.
 class ChangeNotes extends StatelessWidget {
-  const ChangeNotes({super.key});
+  const ChangeNotes({super.key, this.side = 24, this.below = 0});
+
+  /// The margin left and right, where the page does not have one of its own, and the room under
+  /// the last one.
+  final double side, below;
 
   @override
   Widget build(BuildContext context) {
@@ -32,24 +36,31 @@ class ChangeNotes extends StatelessWidget {
     if (part == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: part,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final change in part.changes.where((c) => !c.seen && !c.asked)) _Note(change)],
-      ),
+      builder: (context, _) {
+        final fresh = part.changes.where((c) => !c.seen && !c.asked).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final change in fresh) _Note(change, side),
+            if (fresh.isNotEmpty) SizedBox(height: below),
+          ],
+        );
+      },
     );
   }
 }
 
 class _Note extends StatelessWidget {
-  const _Note(this.change);
+  const _Note(this.change, this.side);
   final CoachChange change;
+  final double side;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final title = changeTitle(change, coaching!.mine?.name ?? 'Your trainer');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      padding: EdgeInsets.fromLTRB(side, 8, side, 0),
       child: Material(
         color: c.up,
         borderRadius: BorderRadius.circular(3),

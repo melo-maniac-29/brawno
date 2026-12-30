@@ -1,6 +1,4 @@
-// How to do an exercise, played inside the live workout.
-import 'dart:async';
-
+// How to do an exercise, inside the live workout: the "How to" sheet, and the first three times.
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -9,16 +7,14 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Visibility;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
+import 'library_support.dart' show playerSays;
 import 'live_support.dart';
+import 'live_ui.dart';
 import 'support.dart';
 
-const benchName = 'Dumbbell bench press', pulldownName = 'Lat pulldown';
-
-Finder open(String name) => find.bySemanticsLabel('How to do $name');
-Finder shut(String name) => find.bySemanticsLabel('Close how to do $name');
 Finder _view() => find.byType(PlayerView, skipOffstage: false);
 PlayerView _player(WidgetTester tester) => tester.widget<PlayerView>(_view());
 
@@ -28,43 +24,31 @@ extension on WidgetTester {
     double textScale = 1,
     bool dark = true,
     bool downloaded = true,
-    Size? size,
+    Size size = const Size(360, 780),
   }) async {
     if (downloaded) fakeClips.download.complete();
-    await runAsync(() async => live.start(await (routine ?? upper)()));
-    await show(const LivePage(), textScale: textScale, dark: dark);
-    if (size != null) view.physicalSize = size;
+    await open(routine: routine, textScale: textScale, dark: dark, size: size);
+  }
+
+  Future<void> howTo() => hit(find.text('How to'));
+
+  Future<void> close() async {
+    await tapAt(const Offset(20, 8));
     await answer();
-    await pump(Settle.time);
+    await pump(const Duration(seconds: 1));
   }
-
-  Future<void> hit(Finder finder) async {
-    await tap(finder);
-    await answer();
-    await pump(Settle.time);
-  }
-
-  /// Scrolls to [finder], no further than needed, and taps it.
-  Future<void> reach(Finder finder) async {
-    for (final policy in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      await Scrollable.ensureVisible(element(finder), alignmentPolicy: policy);
-    }
-    await pump();
-    await hit(finder);
-  }
-
-  ScrollPosition get list => state<ScrollableState>(find.byType(Scrollable).first).position;
 }
 
-Future<int> _long() => saveRoutine([
-  item(bench, List.filled(4, planned(grams: 22500, reps: 10))),
-  item(pulldown, List.filled(4, planned(grams: 45000, reps: 12))),
-  item('dumbbell-curl', List.filled(4, planned(grams: 10000, reps: 10))),
-  item('barbell-squat', List.filled(4, planned(grams: 60000, reps: 8))),
-]);
+/// Bench press three times before, so it is no longer new.
+Future<int> _known() async {
+  final routine = await upper(rest: 0);
+  for (var i = 0; i < 3; i++) {
+    final workout = await store.startWorkout(routineId: routine, nowMs: i * 1000);
+    await store.completeSet(setId: workout.exercises.first.sets.first.id, nowMs: i * 1000);
+    await store.finishWorkout(name: 'Upper', notes: '', endedMs: i * 1000 + 1, updateRoutine: false);
+  }
+  return routine;
+}
 
 void main() {
   useLiveModel();
@@ -82,148 +66,88 @@ void main() {
     );
   });
 
-  testWidgets('the picture opens the 3D in place and closes it again', (tester) async {
+  testWidgets('the first three times show the picture and how to do it', (tester) async {
     await tester.page();
-    expect(find.text('How to do it'), findsNothing);
+    expect(find.bySemanticsLabel('Picture of Dumbbell bench press, play again'), findsOneWidget);
+    expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     expect(_view(), findsNothing);
+  });
 
-    await tester.hit(open(benchName));
-    expect(find.byType(LivePage), findsOneWidget);
-    expect(find.byType(ExercisePage), findsNothing);
+  testWidgets('after three times they are one tap away, in "How to"', (tester) async {
+    await tester.page(routine: _known);
+    expect(find.bySemanticsLabel(RegExp('^Picture of')), findsNothing);
+    expect(find.textContaining('Sit with the dumbbells'), findsNothing);
+    await tester.howTo();
+    expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     expect(_player(tester).exercise, bench);
-    expect(tester.getSize(_view()).width, 360);
-    expect(tester.getSize(_view()).height, 216);
-    expect(find.text('Drag to turn'), findsOneWidget);
-    expect(open(benchName), findsNothing);
-    // The sets below stay usable.
-    await tester.reach(find.bySemanticsLabel('$benchName, set 1 not done'));
-    expect(live.done, 1);
-    // A rest does not close it.
-    expect(live.restLeft, isNotNull);
-    expect(_view(), findsOneWidget);
+    // Its room is kept while there is nothing to turn, so only whether it shows is asked.
+    bool shows() => tester
+        .widget<Visibility>(find.ancestor(of: find.text('Drag to turn'), matching: find.byType(Visibility)).first)
+        .visible;
+    expect(shows(), isFalse);
+    await playerSays(tester, created.last, 'ready');
+    expect(shows(), isTrue);
+    expect(created.length - disposed.length, 1);
 
-    await tester.reach(shut(benchName));
+    await tester.close();
     expect(_view(), findsNothing);
     expect(disposed, hasLength(created.length));
+    await tester.hit(done());
+    expect(live.done, 1);
   });
 
-  testWidgets('the line about a first weight stands clear of the picture and of the open demo', (tester) async {
-    await tester.page(
-      routine: () => saveRoutine([
-        item(bench, [planned(reps: 10)]),
-      ]),
+  testWidgets('the picture moves by its own count, and a screen reader can play it again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.page();
+    ExerciseImage picture() => tester.widget<ExerciseImage>(find.byType(ExerciseImage));
+    expect(picture().moving, isTrue);
+    await tester.pump(const Duration(seconds: 20));
+    expect(picture().moving, isTrue, reason: 'no timer takes the movement away: a tap on it plays it again');
+    final before = tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen)));
+    tester.semantics.tap(find.semantics.byLabel('Picture of Dumbbell bench press, play again'));
+    await tester.pump();
+    expect(
+      tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen))),
+      isNot(before),
     );
-    final tip = find.textContaining('Pick a weight');
-    expect(tester.getRect(tip).top - tester.getRect(open(benchName)).bottom, greaterThanOrEqualTo(8));
-    await tester.hit(open(benchName));
-    final demo = find.ancestor(of: find.text('Good form'), matching: find.byType(SingleChildScrollView));
-    expect(tester.getRect(tip).top - tester.getRect(demo).bottom, greaterThanOrEqualTo(8));
-  });
-
-  testWidgets('a muscle is written in sentence case', (tester) async {
-    await tester.page(
-      routine: () => saveRoutine([
-        item('machine-seated-cable-row', [planned(grams: 40000, reps: 10)]),
-      ]),
-    );
-    expect(find.text('Upper back'), findsOneWidget);
-    expect(find.text('Upper Back'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('a mistake is shown in 3D, and Good form returns', (tester) async {
     await tester.page();
-    await tester.hit(open(benchName));
+    await tester.howTo();
     final mistake = (await tester.runAsync(() => store.exercise(id: bench)))!.mistakes.first;
     expect(_player(tester).mistake, isNull);
-    await tester.reach(find.text(mistake.label));
+    await tester.hit(find.text(mistake.label));
     expect(_player(tester).mistake, mistake.id);
-    await tester.reach(find.text('Good form'));
+    await tester.hit(find.text('Good form'));
     expect(_player(tester).mistake, isNull);
   });
 
-  testWidgets('one is open at a time, and there is one native view', (tester) async {
-    await tester.page(routine: _long);
-    await tester.hit(open(benchName));
-    await tester.scrollUntilVisible(open(pulldownName), 100, scrollable: find.byType(Scrollable).first);
-    await tester.pump();
-    final before = tester.getTopLeft(open(pulldownName)).dy;
-    await tester.hit(open(pulldownName));
-    expect(_view(), findsOneWidget);
-    expect(_player(tester).exercise, pulldown);
-    expect(open(benchName).evaluate().length + shut(benchName).evaluate().length, lessThan(2));
-    expect(created.length - disposed.length, 1);
-    // The one above closed, and the tapped one did not jump away. It may move up to show its demo.
-    expect(tester.getTopLeft(shut(pulldownName)).dy, lessThanOrEqualTo(before + 0.5));
-    expect(tester.getTopLeft(shut(pulldownName)).dy, greaterThanOrEqualTo(tester.getTopLeft(find.byType(ListView)).dy));
-  });
-
-  testWidgets('opening brings a cut off demo into view and keeps the place', (tester) async {
-    await tester.page(routine: _long);
-    final list = tester.getRect(find.byType(ListView));
-    tester.list.jumpTo(tester.getTopLeft(open(pulldownName)).dy - list.bottom + 100);
-    await tester.pump();
-    final before = tester.list.pixels;
-    await tester.hit(open(pulldownName));
-    expect(tester.list.pixels, greaterThan(before));
-    expect(tester.getRect(_view()).top, greaterThanOrEqualTo(list.top));
-    expect(tester.getRect(_view()).bottom, lessThanOrEqualTo(list.bottom));
-    // Only as far as needed.
-    expect(tester.getRect(shut(pulldownName)).top, greaterThan(list.top));
-
-    // One that fits does not move the page.
-    await tester.hit(shut(pulldownName));
-    tester.list.jumpTo(0);
-    await tester.pump();
-    await tester.hit(open(benchName));
-    expect(tester.list.pixels, 0);
-  });
-
-  testWidgets('the 3D is let go when scrolled out of the list, and comes back', (tester) async {
-    await tester.page(routine: _long);
-    await tester.hit(open(benchName));
-    final mistake = (await tester.runAsync(() => store.exercise(id: bench)))!.mistakes.first;
-    await tester.reach(find.text(mistake.label));
-    tester.list.jumpTo(450);
-    await tester.pump();
-    await tester.pump();
-    expect(_view(), findsNothing);
-    expect(disposed, hasLength(created.length));
-    tester.list.jumpTo(0);
-    await tester.answer();
-    expect(_player(tester).mistake, mistake.id);
-    expect(created.length - disposed.length, 1);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    expect(disposed, hasLength(created.length));
-  });
-
-  testWidgets('dragging on the model turns it, dragging elsewhere scrolls', (tester) async {
-    await tester.page(routine: _long);
-    await tester.hit(open(benchName));
-    await tester.drag(_view(), const Offset(0, -100), warnIfMissed: false);
-    await tester.pump();
-    expect(tester.list.pixels, 0);
-    await tester.drag(find.text('Drag to turn'), const Offset(0, -100));
-    await tester.pump();
-    expect(tester.list.pixels, greaterThan(0));
+  testWidgets('dragging on the model turns it and leaves the sheet open', (tester) async {
+    await tester.page();
+    await tester.howTo();
+    final before = tester.getTopLeft(_view());
+    await tester.drag(_view(), const Offset(0, 200), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_view()), before);
   });
 
   testWidgets('shows the download, offline and Try again in the same place', (tester) async {
     await tester.page(downloaded: false);
-    await tester.hit(open(benchName));
-    expect(find.text('Downloading 3D'), findsOneWidget);
+    await tester.howTo();
+    expect(find.text('Loading the movement'), findsOneWidget);
     expect(_view(), findsNothing);
     fakeClips.download.completeError(Exception('offline'));
     await tester.answer();
-    expect(find.textContaining('could not be downloaded'), findsOneWidget);
+    expect(find.textContaining('internet', findRichText: true), findsOneWidget);
     fakeClips.reset();
     fakeClips.download.complete();
-    await tester.reach(find.text('Try again'));
+    await tester.hit(find.text('Try again'));
     expect(_view(), findsOneWidget);
   });
 
-  testWidgets('without a clip there is no play mark, and the picture opens the exercise page', (tester) async {
+  testWidgets('without a clip there is the picture, and the way to the exercise page', (tester) async {
     await tester.page(
       routine: () async {
         final mine = await store.createExercise(
@@ -234,54 +158,34 @@ void main() {
         ]);
       },
     );
-    expect(find.byIcon(Icons.play_arrow), findsNothing);
-    await tester.hit(open('My press'));
-    expect(find.byType(ExercisePage), findsOneWidget);
+    await tester.howTo();
     expect(_view(), findsNothing);
+    await tester.hit(find.text('More about it'));
+    expect(find.byType(ExercisePage), findsOneWidget);
   });
 
-  testWidgets('More opens the exercise page, and closes the demo first', (tester) async {
+  testWidgets('"More about it" opens the exercise page with one native view', (tester) async {
     await tester.page();
-    await tester.hit(open(benchName));
-    await tester.reach(find.byTooltip('More, $benchName'));
-    await tester.reach(find.text('Exercise details'));
+    await tester.howTo();
+    await tester.hit(find.text('More about it'));
     expect(find.byType(ExercisePage), findsOneWidget);
     // The page's own is the only one.
     expect(created.length - disposed.length, 1);
     await tester.hit(find.byTooltip('Back'));
     expect(_view(), findsNothing);
-    expect(open(benchName), findsOneWidget);
+    expect(find.byType(LivePage), findsOneWidget);
   });
 
   for (final (dark, scale) in [(true, 1.0), (false, 2.0), (false, 1.0), (true, 2.0)]) {
     testWidgets('fits 320 px at ${scale}x with labelled 48 px targets (dark: $dark)', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.page(textScale: scale, dark: dark, size: const Size(320, 700));
-      await tester.reach(open(benchName));
+      expect(tester.takeException(), isNull);
+      await tester.howTo();
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await tester.reach(find.bySemanticsLabel('$benchName, set 1 not done'));
-      expect(tester.takeException(), isNull);
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       semantics.dispose();
     });
   }
-
-  testWidgets('a page laid over the workout closes its demo', (tester) async {
-    await tester.page();
-    await tester.hit(open(benchName));
-    expect(_view(), findsOneWidget);
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
-    await tester.pump(Settle.time);
-    await tester.pump(Settle.time);
-    expect(_view(), findsNothing);
-    navigator.pop();
-    for (var frame = 0; frame < 4; frame++) {
-      await tester.pump(Settle.time);
-    }
-    expect(open(benchName), findsOneWidget);
-    expect(_view(), findsNothing);
-  });
 }

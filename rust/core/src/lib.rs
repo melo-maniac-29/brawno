@@ -14,10 +14,12 @@ pub mod records;
 pub mod routines;
 pub mod settings;
 mod state;
+mod swaps;
 pub mod weeks;
 pub mod workout;
 
 pub use db::Store;
 pub use model::*;
+pub use offer::stepped_weight;
 
 pub type Result<T> = anyhow::Result<T>;

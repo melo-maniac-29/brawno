@@ -9,9 +9,9 @@ import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/team/words.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/ui/shapes.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,11 +27,20 @@ extension on WidgetTester {
   /// A person in the strip, by name.
   Future<void> person(String name) => tapOn(find.text(name));
 
-  Future<void> tickFirst() => tapOn(find.byWidgetPredicate((w) => w is SetTick).first);
+  /// Does the set in hand.
+  Future<void> tickFirst() => tapOn(find.widgetWithText(BigButton, 'Done'));
+
+  Future<void> finishNow() async {
+    await tapOn(find.bySemanticsLabel(RegExp(r', see all$')));
+    await tapOn(find.text('Finish now'));
+  }
 
   Future<void> tapOn(Finder found) async {
+    // What has just appeared ignores taps for a moment.
+    await pump(Settle.time);
     await ensureVisible(found.first);
-    await pump();
+    // A sheet still scrolling would take the tap as a stop.
+    await pump(const Duration(milliseconds: 500));
     await tap(found.first);
     await answer();
   }
@@ -50,14 +59,12 @@ void main() {
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
   });
 
-  testWidgets('the way in on Today is a button like its neighbours', (tester) async {
+  testWidgets('the way in on Today is written like the other second choices', (tester) async {
     final rig = Rig();
     await rig.open(tester);
     await tester.core(upper);
     await tester.load(const Material(child: TodayPage()));
-    final entry = find.widgetWithText(SlantButton, 'Train together');
-    final other = find.widgetWithText(SlantButton, 'Start empty workout');
-    expect(tester.getSize(entry).width, tester.getSize(other).width);
+    expect(find.widgetWithText(QuietAction, 'Train together'), findsOneWidget);
     await rig.close(tester);
   });
 
@@ -78,7 +85,7 @@ void main() {
     await tester.answer();
     // Three others: letters and one short state each.
     expect(find.text('0:47'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TeamStrip), matching: find.text('Done')), findsOneWidget);
     expect(find.text('Joined'), findsOneWidget);
     // Ticking a set is as ever.
     await tester.tickFirst();
@@ -375,8 +382,8 @@ void main() {
     await rig.join(tester);
     await tester.load(const LivePage());
     await tester.tickFirst();
-    await tester.tapOn(find.text('Finish'));
-    await tester.tapOn(find.text('Save workout'));
+    await tester.finishNow();
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(find.text('Trained with Asha Menon, Ravi and Meera Krishnan.'), findsOneWidget);
     await rig.close(tester);
   });
@@ -389,13 +396,13 @@ void main() {
     expect(await tester.core(store.routines), isEmpty);
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
     await tester.tickFirst();
-    await tester.tapOn(find.text('Finish'));
-    await tester.tapOn(find.text('Save workout'));
+    await tester.finishNow();
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(await tester.core(store.routines), isEmpty);
-    await tester.tapOn(find.text('Keep this routine'));
+    await tester.tapOn(find.text('Keep this workout'));
     expect((await tester.core(store.routines)).single.name, 'Push together');
-    expect(find.text('Kept in your routines.'), findsOneWidget);
-    expect(find.text('Keep this routine'), findsNothing);
+    expect(find.text('Kept. It is under Mine.'), findsOneWidget);
+    expect(find.text('Keep this workout'), findsNothing);
     await rig.close(tester);
   });
 
@@ -406,10 +413,10 @@ void main() {
     await tester.tapOn(find.text('Join').last);
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
     await tester.tickFirst();
-    await tester.tapOn(find.text('Finish'));
-    await tester.tapOn(find.text('Save workout'));
+    await tester.finishNow();
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(rig.memo.text, contains('"offer"'));
-    await tester.tapOn(find.text('Done'));
+    await tester.tapOn(find.text('Close'));
     await tester.pumpAndSettle();
     await tester.answer();
     expect(team!.keepOffer, null);
@@ -459,8 +466,8 @@ void main() {
     expect(find.text(othersLater), findsOneWidget);
     Navigator.pop(tester.element(find.text('Hide my weights')));
     await tester.answer();
-    await tester.tapOn(find.text('Finish'));
-    await tester.tapOn(find.text('Save workout'));
+    await tester.finishNow();
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(find.text(othersLater), findsOneWidget);
     await rig.close(tester);
   });
@@ -478,9 +485,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
     await tester.answer();
-    await tester.tapOn(find.text('Finish'));
-    await tester.tapOn(find.text('Discard'));
-    await tester.tapOn(find.text('Discard').last);
+    await tester.finishNow();
+    await tester.tapOn(find.text('Delete it'));
+    await tester.tapOn(find.text('Delete'));
     expect(find.text(othersLater), findsOneWidget);
     await rig.close(tester);
   });

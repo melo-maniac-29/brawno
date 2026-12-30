@@ -37,26 +37,33 @@ Look over the pictures after any change.
 
 ## Moving pictures
 
-`assets/loops/<id>.webp` is the whole clip as an endless, transparent animated WebP, 240 px on
-its longest side, with the thumbnail's angle and one crop box for all frames. It also needs
-`img2webp` (`brew install webp`).
+`assets/loops/<id>.webp` is the whole clip as an endless, transparent animated WebP, with the
+thumbnail's angle and one crop box for all frames. It also needs `img2webp` (`brew install webp`).
+The app plays it three times and then stands still.
+
+Only some exercises have one: those of the ready plans, their stand-ins, and those in
+`offers.json`. `test/pictures_test.dart` fails if one is missing or one too many is there.
 
 ```sh
-node tool/thumbs/loops.mjs ../upstream                   # about 10 minutes, about 40 MB
+node tool/thumbs/loops.mjs ../upstream                   # what is missing
 node tool/thumbs/loops.mjs ../upstream barbell-squat     # only these
-LARGE=1 node tool/thumbs/loops.mjs ../upstream           # assets/loops_large, about 9 MB
-node tool/thumbs/check_loops.mjs                         # all there, animated and endless
+node tool/thumbs/check_loops.mjs                         # all sound, animated and endless
 ```
 
 A file that exists is skipped, so a stopped run can simply be started again. After changing
-`views.json`, the page or the settings, delete the files to be made again.
+`views.json`, the page or the settings, delete the files to be made again. The script never
+deletes, so after plans are replaced remove the files no longer wanted.
 
-`assets/loops_large/` holds sharper ones, 480 px at 12 frames a second, for the exercises in
-`assets/common.json` and those that open the workout of a routine of a ready plan.
-The script never deletes, so after plans are replaced remove the files no longer wanted. The app shows them where the
-figure is big, and the small loop for every other exercise.
+Those in `assets/common.json` and those that open the workout of a routine of a ready plan are
+480 px on their longest side at 12 frames a second, the others 240 px at 10.
 
-The loops run at 10 frames a second (`RATE`). To keep the size down they are at quality 10
+`offers.json` lists what "Machine taken?" can offer in place of a plan exercise that needs a
+machine, cable, rack or bench, beside the plan's own stand-ins, to someone who has done nothing
+else: every exercise the rule in `rust/core/src/swaps.rs` accepts from `assets/common.json`.
+`cargo test` in `rust/core` fails when the list and the rule disagree, after a change to the rule,
+the plans or the common exercises; `UPDATE_SWAPS=1` writes it anew.
+
+To keep the size down the loops are at quality 10
 (`QUALITY`), which is hard to tell from 20 at this size, with transparency in 5 levels.
 
 `assets/kinds.json` is not generated. It was written by reading all the exercises and lists

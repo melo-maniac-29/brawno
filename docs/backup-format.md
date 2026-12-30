@@ -9,7 +9,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
   "settings": {
     "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
     "keep_awake": true, "female_body": false, "welcomed": true,
-    "no_alerts": false
+    "no_alerts": false, "weight_steps": { "lat-pulldown": 5000 }
   },
   "exercises": [
     { "uid": "0123456789abcdef0123456789abcdef", "name": "Towel row", "kind": "bodyweight-added", "muscle": "Lats", "movement": "push-up" }
@@ -61,6 +61,11 @@ A backup is one JSON file with everything a person has in the app: the exercises
 }
 ```
 
+`weight_steps` holds the steps of weight chosen for exercises, in grams, with the exercises named as in routines. It is left out when there are none, as in older files.
+
+`notes_cleared` says, for an exercise whose note was cleared, when the workout it was cleared in started, in
+milliseconds. Notes of earlier workouts are not offered again. It is left out when there are none.
+
 | Field | Meaning |
 |---|---|
 | `format` | 2 for a file with `weeks` or `day_changes`, otherwise 1. An app that is too old for a file asks for an update. |
@@ -77,6 +82,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
 | `weeks` | Optional. `days` are seven routine uids from Monday, null for rest. |
 | `active_since` | Only on the one week in use: the local date it started being used. |
 | `day_changes` | Optional. What to do on one local date instead of the week; without `routine`, rest. |
+| `app_routine` | Optional, on a changed date: the uid of what the app itself put there, as when a first week begins with its first workout. A date whose `routine` is the same is not a change somebody made. |
 
 Weights are grams, distances metres, durations and rests seconds, instants milliseconds since 1970 in UTC. A number that was never entered is left out, as are empty `notes` and `swaps` and false flags.
 

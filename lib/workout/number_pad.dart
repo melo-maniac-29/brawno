@@ -1,15 +1,29 @@
+/// The pad for typing a number: it says for which exercise and set.
+library;
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Returns the chosen value and whether to advance to the next field.
+/// Where a comma is what stands between a number and its parts.
+const _commas = {'cs', 'da', 'de', 'es', 'fi', 'fr', 'id', 'it', 'nb', 'nl', 'pl', 'pt', 'ru', 'sv', 'tr', 'uk', 'vi'};
+
+/// Returns the chosen number, or null to keep the old one.
 class NumberPad extends StatefulWidget {
-  const NumberPad(this.amount, this.old, this.number, {super.key});
+  const NumberPad(this.amount, this.old, {super.key, this.title = '', this.about});
   final Amount amount;
   final int? old;
-  final int number;
+  final String title;
+
+  /// Instead of the title, when the first weight is chosen.
+  final Widget? about;
 
   @override
   State<NumberPad> createState() => _NumberPadState();
@@ -20,10 +34,80 @@ class _NumberPadState extends State<NumberPad> {
   int? _stepped;
   String? _error;
 
+  /// Whether the steps to choose from are open.
+  var _choosing = false;
+
+  Future<void> _choose(int grams) async {
+    final exercise = widget.amount.exercise.id;
+    final steps = {...settings.value.weightSteps, exercise: grams};
+    await attempt(context, () => changeSettings(settings.value.change(weightSteps: steps)));
+    if (mounted) setState(() => _choosing = false);
+  }
+
+  /// Under the weight: the steps of plus and minus, for where the usual ones do not fit.
+  Widget _steps(BuildContext context, int weight) {
+    final c = context.colors;
+    final pounds = settings.value.pounds;
+    final unit = weightUnit(pounds: pounds);
+    final gramsPerUnit = pounds ? gramsPerPound : 1000.0;
+    // The one in use: the chosen one, or what plus adds to this weight.
+    final chosen = settings.value.weightSteps[widget.amount.exercise.id];
+    final inUse = formatWeight(chosen ?? widget.amount.step(weight, 1) - weight, pounds: pounds);
+    if (!_choosing) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: QuietAction('Steps of $inUse $unit', () => setState(() => _choosing = true)),
+      );
+    }
+    final columns = isBigText(context) || MediaQuery.sizeOf(context).width < 360 ? 3 : 6;
+    final choices = pounds ? const [1, 2.5, 5, 10, 15, 20] : const [1, 2, 2.5, 5, 7, 10];
+    Widget choice(num step) {
+      final grams = (step * gramsPerUnit).round();
+      final says = formatWeight(grams, pounds: pounds);
+      final on = says == inUse;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: on,
+        label: 'Steps of $says $unit',
+        excludeSemantics: true,
+        onTap: () => _choose(grams),
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            backgroundColor: on ? c.ink : c.up2,
+            foregroundColor: on ? c.bg : c.ink,
+            shape: const SlantBorder(),
+            textStyle: AppType.weight(800, 17).copyWith(fontStyle: FontStyle.italic),
+            elevation: 0,
+          ),
+          onPressed: () => _choose(grams),
+          child: Text(says),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text('Steps for this exercise', style: AppType.text.copyWith(color: c.dim)),
+        for (var from = 0; from < choices.length; from += columns)
+          Row(
+            spacing: 4,
+            children: [for (final step in choices.skip(from).take(columns)) Expanded(child: choice(step))],
+          ),
+      ],
+    );
+  }
+
   void _press(String key) {
     final amount = widget.amount;
     final value = _typed.isEmpty ? _stepped : amount.parse(_typed);
-    if (_typed.isNotEmpty && value == null && const ['OK', 'Next', '+', '−'].contains(key)) {
+    if (_typed.isNotEmpty && value == null && const ['OK', '+', '−'].contains(key)) {
       setState(
         () => _error = switch (amount.field) {
           Field.reps => 'Enter 1 to 9999 reps.',
@@ -33,8 +117,8 @@ class _NumberPadState extends State<NumberPad> {
       );
       return;
     }
-    if (key == 'OK' || key == 'Next') {
-      Navigator.pop(context, (value, key == 'Next'));
+    if (key == 'OK') {
+      Navigator.pop(context, value);
       return;
     }
     setState(() {
@@ -52,82 +136,124 @@ class _NumberPadState extends State<NumberPad> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final amount = widget.amount;
     final large = isBigText(context);
-    final value = _typed.isEmpty ? amount.text(_stepped ?? widget.old) : _typed;
+    final shown = _stepped ?? widget.old;
+    final number = _typed.isNotEmpty
+        ? _typed
+        : shown == null
+        ? '0'
+        : amount.text(shown);
+    final unit = amount.field == Field.duration ? '' : amount.unit;
+    // The point of the person's own language.
+    final point = _commas.contains(View.of(context).platformDispatcher.locale.languageCode) ? ',' : '.';
     final extra = switch (amount.field) {
-      Field.duration => [':'],
-      Field.reps => <String>[],
-      _ => ['.', ','],
+      Field.duration => ':',
+      Field.reps => '',
+      _ => point,
     };
     final rows = [
       ['1', '2', '3', '−'],
       ['4', '5', '6', '+'],
       ['7', '8', '9', '⌫'],
-      [...extra, '0', 'Next', 'OK'],
+      [extra, '0', 'OK'],
     ];
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+    Widget key(String key) => key.isEmpty
+        ? const SizedBox()
+        : FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 60),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+              backgroundColor: key == 'OK' ? c.ink : c.up2,
+              foregroundColor: key == 'OK' ? c.bg : c.ink,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
+              textStyle: AppType.weight(750, 20),
+              elevation: 0,
+            ),
+            onPressed: () => _press(key),
+            child: key == '⌫' ? Glyph(Glyphs.erase, color: c.ink) : FittedBox(fit: BoxFit.scaleDown, child: Text(key)),
+          );
+    String? says(String key) => switch (key) {
+      '−' => 'Less ${amount.unit}',
+      '+' => 'More ${amount.unit}',
+      '⌫' => 'Delete',
+      '.' => 'Point',
+      ',' => 'Comma',
+      ':' => 'Colon',
+      _ => null,
+    };
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.4,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
           children: [
-            // The row being typed into may be behind this pad.
-            Text(
-              amount.exercise.name,
-              maxLines: large ? null : 1,
-              overflow: large ? null : TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim),
-            ),
+            widget.about ?? Text(widget.title, style: AppType.text.copyWith(color: c.dim)),
+            const SizedBox(height: 4),
             Semantics(
+              container: true,
               liveRegion: true,
-              child: Text(
-                'Set ${widget.number}, $value ${amount.unit}',
-                style: Theme.of(context).textTheme.titleMedium,
+              label: '$number $unit'.trim(),
+              excludeSemantics: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  Flexible(
+                    child: Lean(
+                      number,
+                      AppType.number(
+                        number.length,
+                        large: large,
+                      ).copyWith(color: _typed.isEmpty && widget.old == null && _stepped == null ? c.dim : null),
+                    ),
+                  ),
+                  if (unit.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(unit, style: AppType.weight(600, 18).copyWith(color: c.dim)),
+                    ),
+                ],
               ),
             ),
             if (_error != null)
               Semantics(
                 liveRegion: true,
-                child: Text(_error!, style: TextStyle(color: context.colors.hotText)),
+                child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
               ),
-            for (final row in rows)
+            if (amount.field == Field.weight && widget.about == null) ...[
+              const SizedBox(height: 8),
+              _steps(context, (_typed.isEmpty ? shown : amount.parse(_typed)) ?? 0),
+            ],
+            const SizedBox(height: 12),
+            for (final row in rows) ...[
               Row(
                 spacing: 8,
                 children: [
-                  for (final key in row)
+                  for (final k in row)
                     Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 56),
-                          padding: EdgeInsets.zero,
-                          backgroundColor: key == 'OK' ? context.colors.ink : context.colors.up2,
-                          foregroundColor: key == 'OK' ? context.colors.bg : context.colors.ink,
-                          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
-                        ),
-                        onPressed: () => _press(key),
-                        child: key == '⌫'
-                            ? const Icon(Icons.backspace_outlined, semanticLabel: 'Delete')
-                            : FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  key,
-                                  semanticsLabel: switch (key) {
-                                    '−' => 'Less ${amount.unit}',
-                                    '+' => 'More ${amount.unit}',
-                                    '.' => 'Point',
-                                    ',' => 'Comma',
-                                    ':' => 'Colon',
-                                    _ => null,
-                                  },
-                                ),
-                              ),
-                      ),
+                      // OK is two keys wide.
+                      flex: k == 'OK' ? 2 : 1,
+                      child: says(k) == null
+                          ? key(k)
+                          : Semantics(
+                              container: true,
+                              button: true,
+                              label: says(k),
+                              excludeSemantics: true,
+                              onTap: () => _press(k),
+                              child: key(k),
+                            ),
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
+            ],
           ],
         ),
       ),

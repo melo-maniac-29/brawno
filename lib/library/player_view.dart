@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -12,7 +13,8 @@ import 'package:flutter/widgets.dart';
 
 /// The Android 3D player. It draws on its own surface, so it needs hybrid composition.
 ///
-/// The files of [exercise] must already be in [folder] (see ClipStore).
+/// The files of [exercise] must already be in [folder] (see ClipStore). The
+/// movement plays three times and then stands still; a tap plays it again.
 class PlayerView extends StatefulWidget {
   const PlayerView({
     super.key,
@@ -23,6 +25,7 @@ class PlayerView extends StatefulWidget {
     this.mistake,
     this.background,
     this.paused = false,
+    this.onlyOnTap = false,
     this.onReady,
     this.onError,
   });
@@ -42,6 +45,9 @@ class PlayerView extends StatefulWidget {
   /// while tickers are off, and while another route or sheet covers this one.
   final bool paused;
 
+  /// The movement waits for a tap, for a phone asked to move less.
+  final bool onlyOnTap;
+
   final VoidCallback? onReady;
   final ValueChanged<String>? onError;
 
@@ -53,10 +59,67 @@ class _PlayerViewState extends State<PlayerView> {
   MethodChannel? _channel;
   var _paused = false;
 
+  /// Freezes it from outside: hidden, covered or asked to.
+  var _held = false;
+
+  /// The player only plays or stands, so the rounds are counted here, a picture at a time.
+  late var _asked = !widget.onlyOnTap;
+  ({Duration round, int fps})? _length;
+  var _played = 0;
+  Timer? _count;
+  Offset? _down;
+
+  bool get _done {
+    final length = _length;
+    if (!_asked) return true;
+    return length != null && _played >= length.round.inMicroseconds * length.fps ~/ 1000000 * movementRounds;
+  }
+
   @override
   void didUpdateWidget(PlayerView old) {
     super.didUpdateWidget(old);
-    if (old.mistake != widget.mistake) _sendMistake();
+    if (old.onlyOnTap != widget.onlyOnTap) {
+      _asked = !widget.onlyOnTap;
+      _played = 0;
+    }
+    if (old.mistake != widget.mistake) {
+      _sendMistake();
+      if (!widget.onlyOnTap) _again();
+    }
+  }
+
+  @override
+  void dispose() {
+    _count?.cancel();
+    super.dispose();
+  }
+
+  /// Plays it again from the first picture. While it is moving there is nothing to do.
+  void _again() {
+    if (!_done) return;
+    setState(() {
+      _asked = true;
+      _played = 0;
+    });
+  }
+
+  /// Counts while it moves, and tells the player when to stand.
+  void _sync() {
+    final length = _length;
+    if (_held || _done || length == null) {
+      _count?.cancel();
+      _count = null;
+    } else {
+      _count ??= Timer.periodic(Duration(microseconds: 1000000 ~/ length.fps), (_) {
+        _played++;
+        if (_done) setState(() {});
+      });
+    }
+    final paused = _held || _done;
+    if (paused != _paused) {
+      _paused = paused;
+      _send('paused', paused);
+    }
   }
 
   void _sendMistake() => _send('mistake', widget.mistake);
@@ -74,8 +137,15 @@ class _PlayerViewState extends State<PlayerView> {
     final folder = widget.folder, exercise = widget.exercise, female = widget.female;
     final ratio = size.height / size.width;
     // Megabytes to read and measure: not where the screen is drawn.
-    final fit = await Isolate.run(() => viewFit(Directory(folder), exercise, female: female, ratio: ratio));
-    if (fit != null && mounted && exercise == widget.exercise) {
+    final (fit, length) = await Isolate.run(
+      () => (
+        viewFit(Directory(folder), exercise, female: female, ratio: ratio),
+        movementLength(Directory(folder), exercise),
+      ),
+    );
+    if (!mounted || exercise != widget.exercise) return;
+    _length = length;
+    if (fit != null) {
       final camera = fit.camera;
       await _send('fit', {
         'box': fit.box,
@@ -87,16 +157,20 @@ class _PlayerViewState extends State<PlayerView> {
   @override
   Widget build(BuildContext context) => OnScreen(
     builder: (context, onScreen) {
-      final paused =
+      _held =
           widget.paused ||
           !onScreen ||
           !TickerMode.valuesOf(context).enabled ||
           !(ModalRoute.isCurrentOf(context) ?? true);
-      if (paused != _paused) {
-        _paused = paused;
-        _send('paused', paused);
-      }
-      return _view();
+      _sync();
+      // A tap, not a drag: the drag turns the figure, and the native view has it too.
+      return Listener(
+        onPointerDown: (event) => _down = event.position,
+        onPointerUp: (event) {
+          if (_down case final down? when (event.position - down).distance < kTouchSlop) _again();
+        },
+        child: _view(),
+      );
     },
   );
 
@@ -110,6 +184,12 @@ class _PlayerViewState extends State<PlayerView> {
       gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
     ),
     onCreatePlatformView: (params) {
+      // A new player starts from the first picture.
+      _count?.cancel();
+      _count = null;
+      _length = null;
+      _played = 0;
+      _asked = !widget.onlyOnTap;
       _channel = MethodChannel('player/${params.id}')
         ..setMethodCallHandler((call) async {
           if (!mounted) return;
@@ -119,6 +199,8 @@ class _PlayerViewState extends State<PlayerView> {
             if (!mounted) return;
             _sendMistake();
             _send('paused', _paused);
+            // The length is known now: the next build starts to count.
+            setState(() {});
             widget.onReady?.call();
           } else if (call.method == 'error') {
             widget.onError?.call('${call.arguments}');

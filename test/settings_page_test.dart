@@ -52,8 +52,11 @@ void main() {
 
     await tester.tapAndAnswer(find.text('Rest between sets'));
     await tester.tapAndAnswer(find.text('2:00'));
+    final kept = await reopened(tester);
+    // A map is equal only to itself, so it is looked at apart.
+    expect(kept.weightSteps, isEmpty);
     expect(
-      await reopened(tester),
+      kept.change(weightSteps: const {}),
       const core.Settings(
         theme: core.Theme.dark,
         pounds: true,
@@ -63,6 +66,7 @@ void main() {
         femaleBody: true,
         welcomed: false,
         noAlerts: false,
+        weightSteps: {},
       ),
     );
     expect(find.text('2:00'), findsOneWidget);

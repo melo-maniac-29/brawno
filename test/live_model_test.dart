@@ -1,6 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'live_support.dart';
@@ -46,7 +47,22 @@ void main() {
     await settle();
     expect(live.done, 1);
     expect(live.workout!.rest!.endsAtMs, 1090500);
-    expect(alert.log, ['1090500 Dumbbell bench press, set 2']);
+    expect(alert.log, ['1090500 Dumbbell press, set 2 of 3']);
+  });
+
+  test('the rest alert names the exercise as the page does', () async {
+    await live.discard();
+    await live.start(
+      await saveRoutine([item('machine-horizontal-leg-press', List.filled(3, planned(grams: 40000, reps: 10)))]),
+    );
+    await settle();
+    alert.log.clear();
+    final row = live.workout!.exercises.single;
+    await live.complete(row.sets.first.id);
+    await settle();
+    final name = headingName(live.workout!, row.exercise);
+    expect(name, isNot(row.exercise.name));
+    expect(alert.log.single, endsWith(' $name, set 2 of 3'));
   });
 
   test('changes run in order and each sees the one before it', () async {
@@ -55,14 +71,9 @@ void main() {
     expect(live.benchSets[0].values.weightGrams, 30000);
   });
 
-  test('undo, skip, select and removing the set cancel the alert; +15 moves it', () async {
+  test('undo, skip and removing the set cancel the alert; +15 moves it', () async {
     final id = live.benchSets[0].id;
-    for (final stop in [
-      () => live.undo(id),
-      live.skipRest,
-      () => live.select(live.benchSets[2].id),
-      () => live.removeSet(live.benchSets[0].id),
-    ]) {
+    for (final stop in [() => live.undo(id), live.skipRest, () => live.removeSet(live.benchSets[0].id)]) {
       await live.complete(live.benchSets[0].id);
       await settle();
       expect(alert.at, 1090000);
@@ -75,6 +86,14 @@ void main() {
       expect(alert.log.last, 'cancel');
       if (live.benchSets.length == 3 && live.benchSets[0].doneAtMs != null) await live.undo(live.benchSets[0].id);
     }
+  });
+
+  test('going to another set keeps the rest, and the alert names the set gone to', () async {
+    await live.complete(live.benchSets[0].id);
+    await live.select(live.workout!.exercises[1].sets.first.id);
+    await settle();
+    expect(alert.at, 1090000);
+    expect(alert.log.last, '1090000 Lat pulldown');
   });
 
   test('−15 past the end stops the rest and its alert', () async {
@@ -160,5 +179,5 @@ void main() {
 
 class _BrokenAlert extends FakeAlert {
   @override
-  Future<void> schedule(int atMs, String body) async => throw StateError('no');
+  Future<void> schedule(int atMs, String body, {required String title}) async => throw StateError('no');
 }

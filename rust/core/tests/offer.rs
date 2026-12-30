@@ -371,3 +371,48 @@ fn a_weight_from_the_other_unit_is_offered_as_it_can_be_loaded() {
         assert_eq!(values(&again, 0), [grams(next, 8)], "again {pounds} {last}");
     }
 }
+
+#[test]
+fn a_lighter_day_starts_from_the_offer_and_never_asks_for_more() {
+    let mut s = store();
+    let r = saved(&mut s, "press", vec![range(6, 10); 3]);
+    // Every set at the top, so more weight is due.
+    train(&mut s, r, &[0; 3].map(|_| Some(kg(60, 10))), 100);
+    assert_eq!(s.offered_weights(r, false).unwrap(), [Some(62_500)]);
+    assert_eq!(s.offered_weights(r, true).unwrap(), [Some(52_500)]);
+    let w = s.start_lighter(r, 200).unwrap();
+    // The reps of last time, not the bottom of the range that more weight would bring.
+    assert_eq!(values(&w, 0), [grams(52_500, 10), grams(52_500, 10)]);
+    assert_eq!(w.exercises[0].step_up, None);
+}
+
+#[test]
+fn what_is_swapped_in_or_added_on_a_lighter_day_is_lighter_too() {
+    let mut s = store();
+    let row = saved(&mut s, "row", vec![range(6, 10); 3]);
+    train(&mut s, row, &[0; 3].map(|_| Some(kg(40, 10))), 100);
+    let r = saved(&mut s, "press", vec![range(6, 10); 3]);
+    let w = s.start_lighter(r, 200).unwrap();
+    let id = w.exercises[0].id;
+    let w = s.swap_exercise(id, "row".into()).unwrap();
+    assert_eq!(values(&w, 0), [grams(35_000, 10), grams(35_000, 10)]);
+    assert_eq!(w.exercises[0].step_up, None);
+    let w = s.add_exercises(vec!["row".into()]).unwrap();
+    assert_eq!(values(&w, 1), [0; 3].map(|_| grams(35_000, 10)));
+    assert!(!s.finish_check().unwrap().routine_changed);
+    // Another day is as usual.
+    s.discard_workout().unwrap();
+    assert_eq!(s.offered_weights(row, false).unwrap(), [Some(42_500)]);
+}
+
+#[test]
+fn back_on_the_planned_exercise_of_a_lighter_day_the_weight_is_not_cut_twice() {
+    let mut s = store();
+    let fixed = vec![plan(grams(60_000, 10)); 3];
+    let r = saved(&mut s, "press", fixed);
+    let w = s.start_lighter(r, 200).unwrap();
+    let id = w.exercises[0].id;
+    s.swap_exercise(id, "row".into()).unwrap();
+    let w = s.swap_exercise(id, "press".into()).unwrap();
+    assert_eq!(values(&w, 0), [grams(52_500, 10), grams(52_500, 10)]);
+}

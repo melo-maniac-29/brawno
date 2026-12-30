@@ -52,8 +52,6 @@ Future<Choice?> pickWorkout(
               muscleLine(routine, routines.exercises),
               routineSummary(routine, routines.exercises),
             ].where((line) => line.isNotEmpty).join('. '),
-            picture: routinePicture(routine, routines.exercises),
-            pictureFirst: true,
             trailing: Icons.chevron_right,
             onTap: () => pick((routine: routine, plan: null)),
           ),
@@ -222,6 +220,7 @@ Future<void> takeWeek(
   required Future<void> Function() use,
   Future<void> Function()? later,
   bool keepBelow = false,
+  bool quiet = false,
 }) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -231,12 +230,12 @@ Future<void> takeWeek(
   if (!await attempt(context, () async {
     final now = today();
     old = await activeWeek();
-    changes = await store.hasChangesFrom(todayDate: dateText(now));
+    // Only dates the person changed: those a first week was begun with are not told.
+    final shown = await viewOverview(now);
+    changes = shown.coming.isNotEmpty || shown.days.skip(now.weekday - 1).any((d) => d.changed);
     if (old == null && !changes) return;
     final routines = (await loadRoutines()).byId;
-    names = old != null
-        ? weekNames(old!, routines)
-        : [for (final day in await viewWeek(now)) routines[day.routineId]?.name];
+    names = old != null ? weekNames(old!, routines) : [for (final day in shown.days) routines[day.routineId]?.name];
   })) {
     return;
   }
@@ -257,7 +256,7 @@ Future<void> takeWeek(
     if (chosen != Take.now) return;
   }
   if (!context.mounted || !await attempt(context, use)) return;
-  showNote(messenger, old == null ? 'Your new week is on.' : 'Your new week is on. The old one is kept.');
+  if (!quiet) showNote(messenger, old == null ? 'Your new week is on.' : 'Your new week is on. The old one is kept.');
   if (!keepBelow) return goHome(navigator);
   dataChanged.value++;
   navigator.pop();

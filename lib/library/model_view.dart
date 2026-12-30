@@ -7,19 +7,24 @@ import 'package:material_ui/material_ui.dart';
 /// Whether there is 3D for this movement.
 bool hasClip(String? clipId) => clipId != null && (clips.manifest['clips'] as Map).containsKey(clipId);
 
-/// The 3D player of one movement, with its still picture until that is ready.
+/// The 3D player of one movement. Until it is ready there is the moving picture,
+/// or the still where there is none.
 ///
-/// It can be turned by hand, and says when it is downloading or could not. It
+/// It can be turned by hand, and says under the picture when it is loading or could not. It
 /// paints its own background, so it needs one plain colour behind it: that of
 /// the page, or [background].
 class ModelView extends StatefulWidget {
-  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false, this.background});
+  const ModelView(this.clipId, {super.key, this.mistake, this.paused = false, this.background, this.onTurnable});
   final String clipId;
   final String? mistake;
   final bool paused;
 
   /// The colour behind the figure when it is not the page's.
   final Color? background;
+
+  /// Told whether there is a figure that can be turned by hand: not while it loads, and not when it
+  /// could not be loaded or shown.
+  final ValueChanged<bool>? onTurnable;
 
   @override
   State<ModelView> createState() => _ModelViewState();
@@ -29,7 +34,12 @@ class _ModelViewState extends State<ModelView> {
   (String, bool)? _wanted;
   var _downloaded = false;
   var _ready = false;
-  String? _failed;
+
+  /// The files did not arrive, or the phone could not show them.
+  var _offline = false, _broken = false;
+
+  /// Whether there is a moving picture to watch meanwhile.
+  var _moves = false;
 
   @override
   void didChangeDependencies() {
@@ -50,66 +60,104 @@ class _ModelViewState extends State<ModelView> {
     _fetch();
   }
 
+  /// After the frame, as this may be asked while the page above is being built.
+  void _tell() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) widget.onTurnable?.call(_ready && !_broken);
+  });
+
   Future<void> _fetch() async {
     final wanted = _wanted!;
-    _downloaded = _ready = false;
-    _failed = null;
+    _downloaded = _ready = _offline = _broken = false;
+    _tell();
+    final bundle = DefaultAssetBundle.of(context);
     try {
       await clips.ensure(wanted.$1, female: wanted.$2);
       if (mounted && wanted == _wanted) setState(() => _downloaded = true);
     } on Object {
+      var moves = true;
+      try {
+        await bundle.load('assets/loops/${wanted.$1}.webp');
+      } on Object {
+        moves = false;
+      }
       if (mounted && wanted == _wanted) {
-        setState(() => _failed = 'The 3D could not be downloaded. Check your connection and try again.');
+        setState(() {
+          _offline = true;
+          _moves = moves;
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final playing = _downloaded && _failed == null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (playing)
-          PlayerView(
-            folder: clips.folder.path,
-            exercise: _wanted!.$1,
-            dark: Theme.of(context).brightness == Brightness.dark,
-            female: _wanted!.$2,
-            mistake: widget.mistake,
-            background: widget.background,
-            paused: widget.paused || MediaQuery.disableAnimationsOf(context),
-            onReady: () => setState(() => _ready = true),
-            onError: (_) => setState(() => _failed = 'The 3D could not be shown on this phone.'),
-          ),
-        if (!playing || !_ready)
-          IgnorePointer(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: ExerciseImage(widget.clipId, moving: !widget.paused, large: true),
+    final playing = _downloaded && !_broken;
+    return LayoutBuilder(
+      builder: (context, room) => Column(
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (playing)
+                  PlayerView(
+                    folder: clips.folder.path,
+                    exercise: _wanted!.$1,
+                    dark: Theme.of(context).brightness == Brightness.dark,
+                    female: _wanted!.$2,
+                    mistake: widget.mistake,
+                    background: widget.background,
+                    paused: widget.paused,
+                    onlyOnTap: MediaQuery.disableAnimationsOf(context),
+                    onReady: () {
+                      setState(() => _ready = true);
+                      _tell();
+                    },
+                    onError: (_) {
+                      setState(() => _broken = true);
+                      _tell();
+                    },
+                  ),
+                if (!playing || !_ready)
+                  IgnorePointer(
+                    // Over the player, taps and drags are for the player.
+                    ignoring: playing,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: TickerMode(enabled: !widget.paused, child: ExerciseImage(widget.clipId, moving: true)),
+                    ),
+                  ),
+                // The figure fades into the page.
+                if (widget.background == null)
+                  const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
+              ],
             ),
           ),
-        // The figure fades into the page. Under the status, which must stay clear.
-        if (widget.background == null) const Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade()),
-        if (_failed != null || !_downloaded) Align(alignment: Alignment.bottomCenter, child: _status(context)),
-      ],
+          if (_offline || _broken || !_downloaded)
+            ConstrainedBox(
+              // With large words they scroll, and some of the picture stays.
+              constraints: BoxConstraints(maxHeight: room.maxHeight * 0.6),
+              child: _status(context),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _status(BuildContext context) {
     final c = context.colors;
     return Container(
-      color: (widget.background ?? c.bg).withValues(alpha: 0.92),
+      color: widget.background ?? c.bg,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       width: double.infinity,
       child: SingleChildScrollView(
         child: Semantics(
           liveRegion: true,
-          child: _failed != null
+          child: _offline || _broken
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_failed!, textAlign: TextAlign.center),
+                    _failure(context),
                     TextAction(
                       'Try again',
                       () => setState(() {
@@ -124,22 +172,34 @@ class _ModelViewState extends State<ModelView> {
     );
   }
 
+  Widget _failure(BuildContext context) {
+    if (_broken) return const Text('The 3D could not be shown on this phone.', textAlign: TextAlign.center);
+    if (_moves && !MediaQuery.disableAnimationsOf(context)) {
+      return const Text('To turn the figure by hand, connect to the internet once.', textAlign: TextAlign.center);
+    }
+    return const Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: 'The movement needs internet the first time.',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          TextSpan(text: ' After that it stays on your phone.'),
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
   Widget _progress(BuildContext context, int _, Widget? _) {
     final (:got, :total) = clips.progress(_wanted!.$1, female: _wanted!.$2);
     String megabytes(int bytes) => (bytes / 1000000).toStringAsFixed(1);
     // The files are only counted once the download has looked at them.
     final counted = total > 0 && got > 0;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          counted ? 'Downloading 3D, ${megabytes(got)} of ${megabytes(total)} MB' : 'Downloading 3D',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: context.colors.dim),
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(value: total > 0 ? got / total : 0),
-      ],
+    return Text(
+      counted ? 'Loading the movement, ${megabytes(got)} of ${megabytes(total)} MB' : 'Loading the movement',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: context.colors.dim),
     );
   }
 }

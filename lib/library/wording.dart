@@ -121,10 +121,6 @@ String routineMuscles(Routine routine, Map<String, Exercise> exercises) => {
       capitalised(muscle.toLowerCase()),
 }.take(3).join(', ');
 
-/// The picture that stands for a routine: that of the first exercise of its workout.
-String? routinePicture(Routine routine, Map<String, Exercise> exercises) =>
-    routine.exercises.isEmpty ? null : pictureId(exercises[mainPart(routine).first.exerciseId]!);
-
 /// [routineMuscles], unless that only says the routine's name again.
 String muscleLine(Routine routine, Map<String, Exercise> exercises) {
   final muscles = routineMuscles(routine, exercises);

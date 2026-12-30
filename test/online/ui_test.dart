@@ -269,6 +269,7 @@ void main() {
       return null;
     };
     await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Gym');
     await tester.tapText('Publish for others to find');
     await tester.see('Others will see');
     expect(find.textContaining('Your notes, weights and history are left out'), findsOneWidget);
@@ -359,7 +360,7 @@ void main() {
     });
     await tester.load(SharePage(routineId: routine));
     expect(typed(tester), ['Push for beginners', 'For anyone new.']);
-    expect(tester.widget<Segmented<core.Place>>(find.byType(Segmented<core.Place>)).chosen, core.Place.dumbbells);
+    expect(tester.widget<Segmented<core.Place?>>(find.byType(Segmented<core.Place?>)).chosen, core.Place.dumbbells);
   });
 
   testWidgets('a published plan that cannot be read is not overwritten with blanks', (tester) async {
@@ -405,6 +406,7 @@ void main() {
     final (routine, id) = await published(tester);
     service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Push for beginners'));
     await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Gym');
     await tester.tapText('Publish for others to find');
     await tester.tapText('Publish');
     await tester.tapText('Continue with Google');
@@ -429,7 +431,7 @@ void main() {
     hanging.complete(detail({...summary(id: id, title: 'Push for beginners'), 'place': 'dumbbells'}));
     await tester.answer();
     expect(typed(tester), ['Push for beginners', 'My own words']);
-    expect(tester.widget<Segmented<core.Place>>(find.byType(Segmented<core.Place>)).chosen, core.Place.none);
+    expect(tester.widget<Segmented<core.Place?>>(find.byType(Segmented<core.Place?>)).chosen, core.Place.none);
     expect(publish().onPressed, isNotNull);
   });
 
@@ -438,6 +440,7 @@ void main() {
     online = await signedIn(service);
     final routine = await tester.routine('Push', [entry(bench)]);
     await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Gym');
     await tester.tapText('Publish for others to find');
     await tester.tapText('Publish');
     final queued = await tester.core(() => store.outbox(account: FakeService.myId));
@@ -486,6 +489,7 @@ void main() {
       ),
     ]);
     await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Gym');
     await tester.tapText('Publish for others to find');
     await tester.see('Others will see');
     expect(find.textContaining('Or Barbell squat, My cable press'), findsOneWidget);
@@ -519,6 +523,7 @@ void main() {
     online = await signedIn(service);
     final routine = await tester.routine('Push', [entry(bench)]);
     await tester.load(SharePage(routineId: routine));
+    await tester.tapText('Gym');
     await tester.tapText('Publish for others to find');
     await tester.tapText('Publish');
     await tester.see('This needs you to be 18 or older.');
@@ -531,6 +536,7 @@ void main() {
       online = await signedIn(service);
       final routine = await tester.routine('Push', [entry(bench)]);
       await tester.load(SharePage(routineId: routine));
+      await tester.tapText('Gym');
       await tester.tapText('Publish for others to find');
       await tester.tapText('Publish');
       await tester.see('Others see your name and handle with your plan.');

@@ -2,11 +2,11 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import 'live_support.dart';
 import 'support.dart';
@@ -51,7 +51,8 @@ void main() {
       );
     });
     await tester.show(const LivePage());
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.pump(Settle.time);
+    await tester.tap(find.text('Machine taken?'));
     await tester.answer();
     expect(find.text('Last time 65 kg × 10'), findsOneWidget);
   });

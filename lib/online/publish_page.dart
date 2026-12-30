@@ -225,9 +225,8 @@ class _PublishPageState extends State<PublishPage> {
             final e = data.exercises[entry.exerciseId];
             if (e == null) return null;
             final swaps = [for (final id in entry.alternatives) ?data.exercises[id]?.name];
-            return PictureRow(
+            return NameRow(
               line: false,
-              picture: pictureId(e),
               name: e.name,
               under: [workSummary(e, entry), if (swaps.isNotEmpty) 'Or ${swaps.join(', ')}'].join('\n'),
             );

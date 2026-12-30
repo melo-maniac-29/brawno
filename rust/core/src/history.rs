@@ -1,9 +1,12 @@
 //! Finishing a workout, and everything about finished ones.
+use std::collections::HashSet;
+
 use anyhow::{ensure, Context};
 use rusqlite::{params, Connection};
 
 use crate::db::from_json;
 use crate::offer::{self, LastTime};
+use crate::settings;
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
     catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
@@ -98,9 +101,40 @@ pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Re
     })
 }
 
+/// What the person wrote on this exercise the latest time they wrote anything, unless they cleared
+/// it since. A note that was only the one of that workout's plan is not theirs.
+pub(crate) fn last_note(db: &Connection, exercise_id: &str) -> Result<Option<String>> {
+    let since = settings::notes_cleared(db)?.get(exercise_id).copied();
+    let mut query = db.prepare_cached(
+        "SELECT e.notes, w.id FROM workout_exercises e JOIN workouts w ON w.id = e.workout_id
+         WHERE e.exercise_id = ?1 AND e.notes <> '' AND w.ended_ms IS NOT NULL AND w.started_ms >= ?2
+         ORDER BY w.started_ms DESC, w.id DESC, e.position",
+    )?;
+    let mut plan_of = db.prepare_cached("SELECT plan FROM workouts WHERE id = ?1")?;
+    let mut found = query.query(params![exercise_id, since.unwrap_or(i64::MIN)])?;
+    // A plan's note comes with every workout of it. Each text is looked up in one plan only, or
+    // years of them would be read before a workout could start.
+    let mut coached = HashSet::new();
+    while let Some(row) = found.next()? {
+        let note: String = row.get(0)?;
+        if coached.contains(&note) {
+            continue;
+        }
+        let plan: Option<String> = plan_of.query_row([row.get::<_, i64>(1)?], |r| r.get(0))?;
+        let plan: Option<Routine> = plan.map(|p| from_json(&p)).transpose()?;
+        let mut planned = plan.iter().flat_map(|p| &p.exercises);
+        if !planned.any(|e| e.exercise_id == exercise_id && e.notes == note) {
+            return Ok(Some(note));
+        }
+        coached.insert(note);
+    }
+    Ok(None)
+}
+
 /// The routine a workout came from, if it is still exactly as it was at the start.
 fn untouched_routine(db: &Connection, state: &State) -> Result<Option<Routine>> {
-    let (Some(id), Some(plan)) = (state.routine_id, &state.plan) else {
+    // A lighter day is for that day only: nothing of it is offered to the routine.
+    let (Some(id), Some(plan), false) = (state.routine_id, &state.plan, state.lighter) else {
         return Ok(None);
     };
     Ok(routines::find(db, id)?.filter(|stored| stored == plan))
@@ -141,12 +175,20 @@ fn updated_routine(state: &State, plan: &Routine) -> Routine {
             let planned = first.plan_index.and_then(|i| plan.exercises.get(i));
             let sets: Vec<PlannedSet> = rows
                 .iter()
-                .flat_map(|r| &r.sets)
-                .map(|set| {
+                .flat_map(|r| r.sets.iter().map(move |set| (r, set)))
+                .map(|(row, set)| {
+                    let stood_in = row.exercise_id != row.planned_exercise_id;
                     let old = set.plan_set.and_then(|i| planned?.sets.get(i));
+                    // A set added to a stand-in says nothing of what was planned: its numbers are
+                    // for another exercise. It asks what the last planned set does.
+                    let old = old.or_else(|| planned?.sets.last().filter(|_| stood_in));
                     old.cloned().unwrap_or_else(|| PlannedSet {
                         set_type: set.set_type,
-                        target: set.values.clone(),
+                        target: if stood_in {
+                            Values::default()
+                        } else {
+                            set.values.clone()
+                        },
                         reps_max: None,
                         rest_s: set.rest_s,
                     })
@@ -228,6 +270,32 @@ fn summaries(
 /// The first row of the workout part, to tell later that there was one.
 fn workout_row(rows: &[ExerciseRow]) -> Option<ExerciseRow> {
     rows.iter().find(|r| r.section == Section::Workout).cloned()
+}
+
+/// A row for the workout part of the routine this workout came from, when every exercise of it
+/// was taken out: the workout had such a part all the same.
+fn taken_out(db: &Connection, state: &mut State) -> Result<Option<ExerciseRow>> {
+    let stored = match (&state.plan, state.routine_id) {
+        (Some(plan), _) => Some(plan.clone()),
+        (None, Some(id)) => routines::find(db, id)?,
+        (None, None) => None,
+    };
+    let planned = stored.into_iter().flat_map(|r| r.exercises);
+    let Some(first) = planned.into_iter().find(|e| e.section == Section::Workout) else {
+        return Ok(None);
+    };
+    Ok(Some(ExerciseRow {
+        id: state.new_id(),
+        slot: state.rows.iter().map(|r| r.slot + 1).max().unwrap_or(0),
+        planned_exercise_id: first.exercise_id.clone(),
+        exercise_id: first.exercise_id,
+        plan_index: None,
+        notes: String::new(),
+        alternatives: Vec::new(),
+        section: Section::Workout,
+        skipped: false,
+        sets: Vec::new(),
+    }))
 }
 
 /// A finished workout keeps no exercise without sets, so one that trained nothing of its workout
@@ -333,13 +401,17 @@ impl Store {
                 }
             }
         }
-        let was = workout_row(&state.rows);
+        let was = match workout_row(&state.rows) {
+            Some(row) => Some(row),
+            None => taken_out(&tx, &mut state)?,
+        };
         for row in &mut state.rows {
             row.sets.retain(|s| s.done_at_ms.is_some());
         }
         state.rows.retain(|r| !r.sets.is_empty());
         keep_mark(&mut state.rows, was);
         state.rest = None;
+        state.hold = None;
         state.current_set = None;
         state.ended_ms = Some(ended_ms.max(state.started_ms));
         state.name = tidy_name(name);

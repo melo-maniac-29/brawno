@@ -180,12 +180,18 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final picking = widget._showChecks || widget.chosen.isNotEmpty;
     return Ruled(
       key: ValueKey(e.id),
+      minHeight: 92,
       selected: picking ? selected : null,
       onTap: () => widget.onTap(e),
       child: Row(
         spacing: 16,
         children: [
-          SizedBox.square(dimension: 56, child: ExerciseImage(pictureId(e))),
+          // Large words need the width.
+          SizedBox(
+            width: isBigText(context) ? 56 : 88,
+            height: isBigText(context) ? 56 : 80,
+            child: ExerciseImage(pictureId(e)),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

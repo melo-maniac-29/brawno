@@ -32,6 +32,7 @@ flutter:
     - assets/catalog.json
     - assets/kinds.json
     - assets/common.json
+    - assets/how.json
     - assets/manifest.json
     - assets/plans/
     - assets/3d/
@@ -41,8 +42,6 @@ flutter:
     - assets/3d/skins/
     - assets/thumbs/
     - assets/loops/
-    - assets/loops_large/
-    - assets/hero/
     - assets/fonts/OFL.txt
     - assets/licences/
   fonts:

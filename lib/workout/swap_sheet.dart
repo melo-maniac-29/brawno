@@ -1,25 +1,42 @@
-import 'package:fit_app/library/wording.dart';
-import 'package:fit_app/workout/amount.dart';
+/// The machine is taken: others that do without it, this one later, or any exercise.
+library;
+
 import 'package:fit_app/library/exercise_picker.dart';
+import 'package:fit_app/library/how.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Offers the routine's alternatives, then any exercise, for today only.
+/// The exercise after [row] in its part with a set still to do, which one can go on with.
+WorkoutExercise? laterThan(Workout workout, WorkoutExercise row) {
+  final at = workout.exercises.indexWhere((e) => e.id == row.id);
+  final others = [...workout.exercises.skip(at + 1), ...workout.exercises.take(at)];
+  return others
+      .where((e) => e.section == row.section && !e.skipped && e.sets.any((s) => s.doneAtMs == null))
+      .firstOrNull;
+}
+
 Future<void> showSwapSheet(BuildContext context, WorkoutExercise row) async {
-  final chosen = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => _SwapSheet(row),
-  );
+  // Empty for "Choose another exercise", null for "Do it later".
+  final chosen = await openSheet<({String? id})>(context, (_) => _Swap(row));
   if (chosen == null) return;
-  var id = chosen;
+  var id = chosen.id;
+  if (id == null) {
+    final later = laterThan(live.workout!, row);
+    if (later != null) await live.open(later);
+    return;
+  }
   if (id.isEmpty) {
     if (!context.mounted) return;
     final picked = await pickExercises(context, single: true);
@@ -29,102 +46,104 @@ Future<void> showSwapSheet(BuildContext context, WorkoutExercise row) async {
   await live.swap(row.id, id);
 }
 
-class _SwapSheet extends StatefulWidget {
-  const _SwapSheet(this.row);
+class _Swap extends StatefulWidget {
+  const _Swap(this.row);
   final WorkoutExercise row;
 
   @override
-  State<_SwapSheet> createState() => _SwapSheetState();
+  State<_Swap> createState() => _SwapState();
 }
 
-class _SwapSheetState extends State<_SwapSheet> {
+class _SwapState extends State<_Swap> {
   late final Future<List<(Exercise, String)>> _alternatives = _load();
 
   Future<List<(Exercise, String)>> _load() async {
-    final here = {for (final e in live.workout!.exercises) e.exercise.id};
-    return [
-      for (final id in widget.row.alternatives)
-        if (!here.contains(id)) await _describe(id),
-    ];
+    final row = widget.row;
+    final List<Exercise> offered;
+    if (usesAMachine(row.exercise)) {
+      offered = await store.swapsWithout(workoutExerciseId: row.id);
+    } else {
+      // Nothing is taken: the plan's own swaps, close as they may be.
+      final here = {for (final e in live.workout!.exercises) e.exercise.id};
+      offered = [
+        for (final id in row.alternatives)
+          if (!here.contains(id)) await store.exercise(id: id),
+      ];
+    }
+    return [for (final exercise in offered) await _describe(exercise)];
   }
 
-  Future<(Exercise, String)> _describe(String id) async {
-    final exercise = await store.exercise(id: id);
-    final set = await store.lastWorkingSet(exerciseId: id);
+  Future<(Exercise, String)> _describe(Exercise exercise) async {
+    final set = await store.lastWorkingSet(exerciseId: exercise.id);
     return (exercise, set == null ? 'Not done before' : 'Last time ${describeValues(exercise, set, units: true)}');
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final dim = text.bodySmall!.copyWith(color: c.dim);
-    final bench = widget.row.exercise.name.toLowerCase().contains('bench');
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Row(
-              spacing: 16,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final small = AppType.small.copyWith(color: c.dim);
+    final later = laterThan(live.workout!, widget.row);
+    return SheetPage(usesAMachine(widget.row.exercise) ? 'Machine taken?' : 'Another exercise', [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: Text('Just for today.', style: AppType.text.copyWith(color: c.dim)),
+      ),
+      FutureBuilder(
+        future: _alternatives,
+        builder: (context, loaded) {
+          if (loaded.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(errorText(loaded.error!), style: AppType.text.copyWith(color: c.hotText)),
+            );
+          }
+          return Column(
+            children: [
+              for (final (exercise, note) in loaded.data ?? const <(Exercise, String)>[])
+                SheetRow(
+                  onTap: () => Navigator.pop(context, (id: exercise.id)),
+                  minHeight: 92,
+                  child: Row(
+                    spacing: 16,
                     children: [
-                      Text(bench ? 'Bench taken?' : 'Machine taken?', style: text.titleMedium),
-                      Text('Swap it just for today', style: dim),
+                      // Large words need the width.
+                      SizedBox(
+                        width: isBigText(context) ? 56 : 88,
+                        height: isBigText(context) ? 56 : 80,
+                        child: ExerciseImage(pictureId(exercise)),
+                      ),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(listName(exercise), style: AppType.weight(600, 16)),
+                            Text(note, style: small),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                TextAction('Cancel', () => Navigator.pop(context), end: true),
-              ],
-            ),
-          ),
-          FutureBuilder(
-            future: _alternatives,
-            builder: (context, loaded) {
-              if (loaded.hasError) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(errorText(loaded.error!), style: TextStyle(color: c.hotText)),
-                );
-              }
-              return Column(
-                children: [
-                  for (final (exercise, note) in loaded.data ?? const <(Exercise, String)>[])
-                    Ruled(
-                      line: false,
-                      minHeight: 128,
-                      onTap: () => Navigator.pop(context, exercise.id),
-                      child: Row(
-                        spacing: 16,
-                        children: [
-                          SizedBox(width: 120, height: 112, child: ExerciseImage(pictureId(exercise))),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(exercise.name, style: text.titleMedium),
-                                Text(note, style: dim),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          Ruled(line: false, child: TextAction('Choose another exercise', () => Navigator.pop(context, ''))),
-        ],
+            ],
+          );
+        },
       ),
-    );
+      if (later != null)
+        SheetRow(
+          onTap: () => Navigator.pop(context, (id: null)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Do it later', style: AppType.weight(650, 16)),
+              Text('Go on with ${listName(later.exercise)}', style: small),
+            ],
+          ),
+        ),
+      SheetRow(
+        onTap: () => Navigator.pop(context, (id: '')),
+        child: Text('Choose another exercise', style: AppType.weight(650, 16)),
+      ),
+    ]);
   }
 }

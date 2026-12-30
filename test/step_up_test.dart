@@ -2,9 +2,9 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
-import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
@@ -32,21 +32,22 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  for (final (reps, line) in [
-    ([10, 10, 10], 'Last time 3 × 10. Try 2.5 kg more.'),
-    ([11, 10, 12], 'Last time 11, 10, 12. Try 2.5 kg more.'),
+  for (final (reps, last, why) in [
+    ([10, 10, 10], 'Last time 65 kg: 10, 10, 10', '10 every time. Try 2.5 kg more.'),
+    ([11, 10, 12], 'Last time 65 kg: 11, 10, 12', 'You reached the top. Try 2.5 kg more.'),
   ]) {
-    testWidgets('says "$line"', (tester) async {
+    testWidgets('says "$why"', (tester) async {
       await tester.runAsync(() => again(reps));
       await tester.show(const LivePage());
-      expect(find.text(line), findsOneWidget);
+      expect(find.text(last), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
     });
   }
 
   testWidgets('says nothing otherwise', (tester) async {
     await tester.runAsync(() => again([10, 10, 9]));
     await tester.show(const LivePage());
-    expect(find.textContaining('Last time 1'), findsNothing);
+    expect(find.text('Last time 65 kg: 10, 10, 9'), findsOneWidget);
     expect(find.textContaining('more.'), findsNothing);
   });
 
@@ -60,7 +61,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     await tester.pump();
     // 65 kg is 143.3 lb, and 147.5 can be loaded.
-    expect(find.text('Last time 3 × 10. Try 147.5 lb.'), findsOneWidget);
+    expect(find.text('10 every time. Try 147.5 lb.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -68,14 +69,14 @@ void main() {
     final press = await store.exercise(id: bench);
     final help = await store.exercise(id: 'machine-assisted-pull-up');
     String said(Exercise e, int last, int step) =>
-        stepUpText(e, StepUp(lastWeightGrams: last, lastReps: Int64List.fromList([10]), stepGrams: step));
+        reasonFor(e, StepUp(lastWeightGrams: last, lastReps: Int64List.fromList([10]), stepGrams: step));
     int pounds(num n) => (n * 453.59237).round();
-    expect(said(press, 65000, 2500), 'Last time 1 × 10. Try 2.5 kg more.');
-    expect(said(press, 22200, 2300), 'Last time 1 × 10. Try 24.5 kg.');
-    expect(said(help, 30000, -2500), 'Last time 1 × 10. Try 2.5 kg less help.');
+    expect(said(press, 65000, 2500), '10 every time. Try 2.5 kg more.');
+    expect(said(press, 22200, 2300), '10 every time. Try 24.5 kg.');
+    expect(said(help, 30000, -2500), '10 every time. Try 2.5 kg less help.');
     await changeSettings(settings.value.change(pounds: true));
-    expect(said(press, pounds(135), pounds(140) - pounds(135)), 'Last time 1 × 10. Try 5 lb more.');
-    expect(said(press, 43000, pounds(100) - 43000), 'Last time 1 × 10. Try 100 lb.');
-    expect(said(help, 30000, pounds(60) - 30000), 'Last time 1 × 10. Try 60 lb of help.');
+    expect(said(press, pounds(135), pounds(140) - pounds(135)), '10 every time. Try 5 lb more.');
+    expect(said(press, 43000, pounds(100) - 43000), '10 every time. Try 100 lb.');
+    expect(said(help, 30000, pounds(60) - 30000), '10 every time. Try 60 lb of help.');
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -29,6 +30,7 @@ String get storePath => '${_folder.path}/data.db';
 void useRealStore() {
   late String catalog, kinds, common;
   setUpAll(() async {
+    useHowTexts(await File('assets/how.json').readAsString());
     final name = Platform.isMacOS ? 'librust_lib_fit_app.dylib' : 'librust_lib_fit_app.so';
     await RustLib.init(handler: _core, externalLibrary: ExternalLibrary.open('rust/target/debug/$name'));
     catalog = await File('assets/catalog.json').readAsString();

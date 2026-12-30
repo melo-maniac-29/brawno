@@ -543,6 +543,8 @@ impl Store {
         let Some(state) = self.coach_state(account)? else {
             return Ok(None);
         };
+        // Not to be sent: a date the app made while the phone's date was ahead.
+        self.forget_dates_ahead(today.to_string())?;
         // By the service's clock, where the phone's is wrong.
         let now_ms = now_ms.saturating_add(state.shift);
         let sharing = state.trainer.sharing;
@@ -921,7 +923,7 @@ impl Store {
         keep: Option<Option<&str>>,
     ) -> Result<()> {
         if as_week {
-            return self.clear_date(date.to_string());
+            return self.drop_date(date);
         }
         let routine = match value {
             Some(value) => self.coach_routines(value, keep)?.1.first().copied(),
@@ -956,7 +958,7 @@ impl Store {
         let active = weeks::all(&self.db)?.into_iter().find(|w| w.active);
         match active.filter(|w| w.name == plan.title) {
             Some(week) => {
-                self.save_week(Week { days, ..week }, today.to_string())?;
+                self.save_trainers_week(Week { days, ..week }, today.to_string())?;
             }
             None => {
                 let same = weeks::all(&self.db)?

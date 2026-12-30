@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/form_choices.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/graph.dart';
@@ -35,6 +36,7 @@ class ExercisePage extends StatefulWidget {
 class _ExercisePageState extends State<ExercisePage> {
   String? _mistake;
   var _scrolledAway = false;
+  var _turnable = false;
   var _deleted = false;
 
   Future<_Data> _load() async {
@@ -83,7 +85,11 @@ class _ExercisePageState extends State<ExercisePage> {
     final text = Theme.of(context).textTheme;
     final e = data.exercise;
     final clip = hasClip(e.clipId) ? e.clipId : null;
-    final stage = (MediaQuery.sizeOf(context).height * 0.385).clamp(240.0, 420.0);
+    // Large words under the picture need room of their own.
+    final stage = max(
+      (MediaQuery.sizeOf(context).height * 0.385).clamp(240.0, 420.0),
+      min(MediaQuery.textScalerOf(context).scale(200), 400.0),
+    );
     final dim = text.bodySmall!.copyWith(color: c.dim);
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (scroll) {
@@ -103,16 +109,22 @@ class _ExercisePageState extends State<ExercisePage> {
                   children: [
                     Semantics(
                       container: true,
-                      label: '${e.name} in 3D. Drag to turn.',
-                      child: ModelView(clip, mistake: _mistake, paused: _scrolledAway),
-                    ),
-                    Positioned(
-                      left: 24,
-                      top: 16,
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(child: Text('Drag to turn', style: dim)),
+                      label: '${e.name} in 3D.${_turnable ? ' Drag to turn.' : ''}',
+                      child: ModelView(
+                        clip,
+                        mistake: _mistake,
+                        paused: _scrolledAway,
+                        onTurnable: (can) => setState(() => _turnable = can),
                       ),
                     ),
+                    if (_turnable)
+                      Positioned(
+                        left: 24,
+                        top: 16,
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(child: Text('Drag to turn', style: dim)),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -123,6 +135,10 @@ class _ExercisePageState extends State<ExercisePage> {
                 children: [
                   Semantics(header: true, child: Text(e.name, style: text.headlineLarge!.copyWith(fontSize: 32))),
                   const SizedBox(height: 8),
+                  if (howText(e) case final how?) ...[
+                    Text(how, style: text.bodyLarge!.copyWith(fontSize: 18)),
+                    const SizedBox(height: 6),
+                  ],
                   Text(
                     muscleText(e.muscles),
                     style: TextStyle(color: c.hotText, fontWeight: FontWeight.w700),

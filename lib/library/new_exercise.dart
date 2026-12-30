@@ -184,7 +184,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
             borderRadius: BorderRadius.circular(3),
             border: Border.all(color: selected ? c.ink : c.line, width: selected ? 2 : 1),
           ),
-          child: Center(child: ExerciseImage(pictureId(e))),
+          child: Center(child: SizedBox(width: 88, height: 80, child: ExerciseImage(pictureId(e)))),
         ),
       ),
     );

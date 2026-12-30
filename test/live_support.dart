@@ -32,7 +32,7 @@ class FakeAlert implements RestAlert {
   }
 
   @override
-  Future<void> schedule(int atMs, String body) async {
+  Future<void> schedule(int atMs, String body, {required String title}) async {
     at = atMs;
     log.add('$atMs $body');
   }

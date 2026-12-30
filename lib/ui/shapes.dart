@@ -58,81 +58,26 @@ class SlantBorder extends OutlinedBorder {
   int get hashCode => Object.hash(side, radius, lean);
 }
 
-/// The mark for a set: filled with a tick when done, outlined when not.
-class SetTick extends StatelessWidget {
-  const SetTick({super.key, required this.done, this.current = false, this.large = false});
-  final bool done, current;
+/// A small block leaning about its middle: its sides reach past the box by half the lean, so
+/// that it stands as far from its neighbours at the top as at the bottom.
+class SkewBorder extends SlantBorder {
+  const SkewBorder({super.radius = 2, this.inset = EdgeInsets.zero});
 
-  /// In the live workout, where it is pressed with tired hands.
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      width: large ? 32 : 28,
-      height: large ? 26 : 20,
-      decoration: ShapeDecoration(
-        color: done ? c.hot : null,
-        shape: SlantBorder(
-          radius: 2,
-          side: done ? BorderSide.none : BorderSide(color: current ? c.ink : c.dim, width: large ? 2 : 1.5),
-        ),
-      ),
-      child: done ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
-    );
-  }
-}
-
-/// The three nested curves of the logo. They empty from the outside in as [part] goes from 1 to 0.
-class Bowls extends StatelessWidget {
-  const Bowls(this.part, {super.key, this.tail = 160});
-  final double part;
-
-  /// Length of the straight lines before the curve.
-  final double tail;
+  /// Kept free inside the box.
+  final EdgeInsets inset;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: AspectRatio(
-      aspectRatio: (tail + 136) / 183,
-      child: CustomPaint(painter: _BowlsPainter(part.clamp(0, 1).toDouble(), tail, context.colors)),
-    ),
-  );
-}
-
-class _BowlsPainter extends CustomPainter {
-  _BowlsPainter(this.part, this.tail, this.colors);
-  final double part, tail;
-  final AppColors colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const radii = [82.0, 56.0, 30.0];
-    canvas
-      ..scale(size.height / 183)
-      ..translate(39, 0)
-      ..skew(-tan(12 * pi / 180), 0);
-    final brush = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 19;
-    for (final (i, r) in radii.indexed) {
-      final start = 14.0 + i * 34;
-      final line = Path()
-        ..moveTo(start, 91.5 - r)
-        ..lineTo(tail, 91.5 - r)
-        ..arcToPoint(Offset(tail, 91.5 + r), radius: Radius.circular(r))
-        ..lineTo(start - 14, 91.5 + r);
-      canvas.drawPath(line, brush..color = colors.up2);
-      final left = (part * 3 - (2 - i)).clamp(0.0, 1.0);
-      if (left == 0) continue;
-      final metric = line.computeMetrics().single;
-      canvas.drawPath(metric.extractPath(0, metric.length * left), brush..color = colors.hot);
-    }
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final inner = inset.deflateRect(rect);
+    final half = inner.height * tan(_lean) / 2;
+    return super.getOuterPath(Rect.fromLTRB(inner.left - half, inner.top, inner.right + half, inner.bottom));
   }
 
   @override
-  bool shouldRepaint(_BowlsPainter old) => old.part != part || old.tail != tail || old.colors != colors;
+  bool operator ==(Object other) => other is SkewBorder && other.radius == radius && other.inset == inset;
+
+  @override
+  int get hashCode => Object.hash(radius, inset);
 }
 
 /// The logo. The shapes are those of docs/design/logo/mark.svg.

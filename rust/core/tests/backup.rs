@@ -578,3 +578,91 @@ fn a_damaged_week_is_refused_and_changes_nothing() {
     assert!(error.contains("damaged"), "{error}");
     assert_eq!((seen(&s), planned(&s)), before);
 }
+
+#[test]
+fn a_cleared_note_stays_cleared_in_a_restored_backup() {
+    let mut s = store();
+    let day = upper(&mut s);
+    let w = s.start_workout(Some(day), 1000).unwrap();
+    s.set_note(w.exercises[0].id, "Seat on 4".into()).unwrap();
+    finish_all(&mut s, 2000);
+    let w = s.start_workout(Some(day), 3000).unwrap();
+    s.clear_note(w.exercises[0].id).unwrap();
+    finish_all(&mut s, 4000);
+    let text = s.write_backup(1).unwrap();
+
+    let note = |s: &mut Store| {
+        let day = s.routines().unwrap()[0].id;
+        let w = s.start_workout(Some(day), 9000).unwrap();
+        s.discard_workout().unwrap();
+        w.exercises[0].last_note.clone()
+    };
+    let mut fresh = store();
+    fresh.restore_backup(&text).unwrap();
+    assert_eq!(note(&mut fresh), None);
+    assert_eq!(fresh.write_backup(1).unwrap(), text);
+
+    // A file from before has none.
+    let mut file: Value = serde_json::from_str(&text).unwrap();
+    let settings = file["settings"].as_object_mut().unwrap();
+    assert!(settings.remove("notes_cleared").is_some());
+    fresh.restore_backup(&file.to_string()).unwrap();
+    assert_eq!(note(&mut fresh).as_deref(), Some("Seat on 4"));
+}
+
+/// A first week: it began on Wednesday the 30th with its first workout, on two dates of the app's.
+fn first_week(s: &mut Store) {
+    let routines = ["A", "B"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, None, None, None];
+    let week = [
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-03",
+    ]
+    .map(String::from)
+    .to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, "2026-12-30".into())
+        .unwrap();
+}
+
+#[test]
+fn a_restore_keeps_which_dates_the_app_made() {
+    let mut old = store();
+    first_week(&mut old);
+    let b = old.routines().unwrap()[1].id;
+    // Somebody puts another workout on the app's date.
+    old.set_date("2026-12-30".into(), Some(b)).unwrap();
+    let backup = old.write_backup(9000).unwrap();
+    let file: Value = serde_json::from_str(&backup).unwrap();
+    assert_eq!(
+        file["day_changes"][0]["app_routine"],
+        file["routines"][0]["uid"]
+    );
+
+    let mut new = store();
+    new.restore_backup(&backup).unwrap();
+    assert_eq!(planned(&new), planned(&old));
+    assert_eq!(new.write_backup(9000).unwrap(), backup);
+    new.clear_date("2026-12-30".into()).unwrap();
+    old.clear_date("2026-12-30".into()).unwrap();
+    assert_eq!(planned(&new), planned(&old));
+    assert_eq!(planned(&new)[1][2], json!(["A", false, true]));
+
+    // A file from before the mark: its dates are somebody's.
+    let mut before = file;
+    for change in before["day_changes"].as_array_mut().unwrap() {
+        change.as_object_mut().unwrap().remove("app_routine");
+    }
+    new.restore_backup(&before.to_string()).unwrap();
+    assert_eq!(planned(&new)[1][2], json!(["B", true, true]));
+
+    // A routine the file does not hold is not taken.
+    before["day_changes"][0]["app_routine"] = json!("0".repeat(32));
+    assert!(new.restore_backup(&before.to_string()).is_err());
+}

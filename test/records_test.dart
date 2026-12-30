@@ -1,6 +1,7 @@
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'live_support.dart';
+import 'live_ui.dart';
 import 'progress_data.dart';
 import 'support.dart';
 
@@ -40,12 +42,12 @@ void main() {
     final id = live.benchSets.first.id;
     await act(tester, () => live.complete(id));
     expect(live.restLeft, isNull);
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     await tester.pump(Settle.time);
-    await tester.tap(find.bySemanticsLabel(RegExp(', set 1 done, tap to undo\$')));
+    await tester.tap(find.text('Undo'));
     await tester.answer();
     expect(live.setById(id)!.doneAtMs, isNull);
-    expect(find.textContaining('heaviest yet'), findsNothing);
+    expect(find.textContaining('eaviest yet'), findsNothing);
   });
 
   testWidgets('a new record shows once under its set through rest and goes on undo', (tester) async {
@@ -53,32 +55,32 @@ void main() {
     await heavier(tester);
     expect(find.textContaining('yet'), findsNothing);
     await act(tester, () => live.complete(live.benchSets.first.id));
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     // Said once, by a region that speaks up when it appears.
     final spoken = find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true);
-    expect(find.descendant(of: spoken, matching: find.textContaining('heaviest yet, 25 kg')), findsOneWidget);
+    expect(find.descendant(of: spoken, matching: find.textContaining('Heaviest yet, 25 kg')), findsOneWidget);
     await act(tester, live.skipRest);
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     await act(tester, () => live.undo(live.benchSets.first.id));
-    expect(find.textContaining('heaviest yet'), findsNothing);
+    expect(find.textContaining('eaviest yet'), findsNothing);
     handle.dispose();
   });
 
-  testWidgets('the finish and the past workout list it, and 200% text fits', (tester) async {
+  testWidgets('the saved page and the past workout list it, and 200% text fits', (tester) async {
     await heavier(tester, textScale: 2);
     await act(tester, () => live.complete(live.benchSets.first.id));
     expect(tester.takeException(), isNull);
     await act(tester, live.skipRest);
-    await tester.tap(find.text('Finish'));
-    await tester.answer();
+    await tester.pump(Settle.time);
+    await tester.finishNow();
+    await tester.hit(find.widgetWithText(BigButton, 'Finish').last);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
+    expect(find.text('Your best so far'), findsOneWidget);
+    expect(find.text('25 kg, before 20 kg'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final id = await tester.runAsync(() async {
-      await live.finish(name: 'Upper', notes: '', endedMs: clock + 1000, updateRoutine: false);
-      return (await store.workouts(limit: 1)).single.id;
-    });
+    final id = await tester.runAsync(() async => (await store.workouts(limit: 1)).single.id);
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id!), textScale: 2);
     expect(find.byType(NewRecords), findsOneWidget);
     expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
@@ -95,7 +97,7 @@ void main() {
       final both = await lifted(DateTime(2026, 12, 5), grams: 30000);
       return (running, await store.workout(id: both));
     });
-    expect(newRecords(workout!.$1).single.record, startsWith('Best one rep max yet'));
+    expect(newRecords(workout!.$1).single.record, startsWith('Best weight and reps together, '));
     expect(newRecords(workout.$2).single.record, 'Heaviest yet, 30 kg');
   });
 }

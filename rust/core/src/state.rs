@@ -5,25 +5,48 @@ use std::collections::HashMap;
 
 use anyhow::Context;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
 use crate::db::{from_json, to_json};
 use crate::offer::{self, LastTime};
 use crate::{
-    catalog, history, records, workout, Rest, Result, Routine, Section, SetType, Values, Workout,
-    WorkoutExercise, WorkoutSet,
+    catalog, history, records, workout, Hold, Rest, Result, Routine, Section, SetType, Values,
+    Workout, WorkoutExercise, WorkoutSet,
 };
+
+/// The text in the `plan` column: the routine, and whether the day is a lighter one. A plan saved
+/// before there were lighter days has no word about it.
+#[derive(Serialize, Deserialize)]
+struct Kept<P = Routine> {
+    #[serde(flatten)]
+    plan: P,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lighter: bool,
+}
+
+/// The text in the `rest` column: a rest, or the time being held. A rest is written as it always
+/// was.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Clock {
+    Rest(Rest),
+    Hold(Hold),
+}
 
 pub(crate) struct State {
     pub id: i64,
     pub routine_id: Option<i64>,
     /// The routine as it was when the workout started.
     pub plan: Option<Routine>,
+    /// Less to lift today, after a break. Kept with the plan.
+    pub lighter: bool,
     pub name: String,
     pub notes: String,
     pub started_ms: i64,
     pub ended_ms: Option<i64>,
     pub current_set: Option<i64>,
     pub rest: Option<Rest>,
+    pub hold: Option<Hold>,
     pub rows: Vec<ExerciseRow>,
     new_ids: i64,
 }
@@ -66,12 +89,14 @@ impl State {
             id: 0,
             routine_id: None,
             plan: None,
+            lighter: false,
             name,
             notes: String::new(),
             started_ms,
             ended_ms: None,
             current_set: None,
             rest: None,
+            hold: None,
             rows: Vec::new(),
             new_ids: 0,
         }
@@ -119,15 +144,25 @@ impl State {
             })
             .optional()?
             .context("That workout does not exist")?;
-        state.plan = plan.map(|p| from_json(&p)).transpose()?;
-        state.rest = rest.map(|r| from_json(&r)).transpose()?;
+        if let Some(kept) = plan.map(|p| from_json::<Kept>(&p)).transpose()? {
+            state.plan = Some(kept.plan);
+            state.lighter = kept.lighter;
+        }
+        match rest.map(|r| from_json(&r)).transpose()? {
+            Some(Clock::Rest(rest)) => state.rest = Some(rest),
+            Some(Clock::Hold(hold)) => state.hold = Some(hold),
+            None => {}
+        }
         state.rows = load_rows(db, id)?;
         Ok(state)
     }
 
     /// Writes everything and gives new rows their real ids.
     pub fn save(&mut self, db: &Connection) -> Result<()> {
-        let plan = self.plan.as_ref().map(to_json).transpose()?;
+        let lighter = self.lighter;
+        let plan = self.plan.as_ref();
+        let plan = plan.map(|plan| to_json(&Kept { plan, lighter }));
+        let plan = plan.transpose()?;
         if self.id == 0 {
             db.execute(
                 "INSERT INTO workouts (routine_id, plan, name, notes, started_ms, ended_ms)
@@ -161,7 +196,11 @@ impl State {
                 self.started_ms,
                 self.ended_ms,
                 self.current_set,
-                self.rest.as_ref().map(to_json).transpose()?,
+                {
+                    let rest = self.rest.map(Clock::Rest);
+                    let clock = rest.or(self.hold.map(Clock::Hold));
+                    clock.as_ref().map(to_json).transpose()?
+                },
             ],
         )?;
         Ok(())
@@ -218,6 +257,18 @@ impl State {
         Ok(real_ids)
     }
 
+    fn last_note(&self, db: &Connection, row: &ExerciseRow) -> Result<Option<String>> {
+        let planned = (self.plan.iter())
+            .flat_map(|plan| row.plan_index.and_then(|i| plan.exercises.get(i)))
+            .map(|e| e.notes.as_str())
+            .next()
+            .unwrap_or_default();
+        if self.ended_ms.is_some() || !row.notes.is_empty() && row.notes != planned {
+            return Ok(None);
+        }
+        history::last_note(db, &row.exercise_id)
+    }
+
     /// What the app sees. "Last time" is only looked up while the workout is running.
     pub fn view(&self, db: &Connection) -> Result<Workout> {
         // Per exercise: last time's sets, and the kinds of today's sets before this row.
@@ -265,6 +316,7 @@ impl State {
                 section: row.section,
                 skipped: row.skipped,
                 notes: row.notes.clone(),
+                last_note: self.last_note(db, row)?,
                 sets,
                 alternatives: row.alternatives.clone(),
                 step_up,
@@ -280,6 +332,7 @@ impl State {
             exercises,
             current_set: self.current_set,
             rest: self.rest,
+            hold: self.hold,
         })
     }
 }

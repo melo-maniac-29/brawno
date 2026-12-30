@@ -31,8 +31,8 @@ String? recordText(Exercise e, WorkoutSet set) {
   String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
   return switch (set.records.first) {
     RecordKind.heaviestWeight => 'Heaviest yet, ${weight()}',
-    RecordKind.oneRepMax => 'Best one rep max yet, from ${whole()}',
-    RecordKind.setVolume => 'Most in one set yet, ${whole()}',
+    RecordKind.oneRepMax => 'Best weight and reps together, ${whole()}',
+    RecordKind.setVolume => 'Most lifted in one set, ${whole()}',
     RecordKind.mostReps => 'Most reps yet, ${v.reps}',
     RecordKind.leastAssistance => 'Least help yet, ${weight()}',
     RecordKind.longestDuration => 'Longest yet, ${formatSeconds(v.durationS ?? 0)}',
@@ -42,19 +42,30 @@ String? recordText(Exercise e, WorkoutSet set) {
   };
 }
 
-/// ", was 57.5 kg": what the record of [set] beat, or nothing where one number does not say it.
-/// [before] is the best of the exercise before this workout.
-String wasText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
+/// "47.5 kg, before 45 kg": the record of [set] where the page already says it is a best. [before]
+/// is the best of the exercise before this workout; where one number does not say it, it is left out.
+String bestText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
   final kind = set.records.first;
+  final said = recordText(e, set)!;
+  final value = said.substring(said.indexOf(', ') + 2);
+  // Where it is not plainly the weight, what is best is named.
+  final now = switch (kind) {
+    RecordKind.oneRepMax || RecordKind.setVolume => said,
+    RecordKind.longestDuration => 'Longest, $value',
+    RecordKind.longestDistance => 'Furthest, $value',
+    RecordKind.mostReps => '$value reps',
+    RecordKind.leastAssistance => '$value help',
+    _ => value,
+  };
   final old = before.where((r) => r.kind == kind).firstOrNull;
-  if (old == null) return '';
+  if (old == null) return now;
   final pounds = settings.value.pounds;
   return switch (kind) {
     RecordKind.heaviestWeight || RecordKind.leastAssistance =>
-      ', was ${e.kind == Kind.bodyweightAdded ? '+' : ''}'
+      '$now, before ${e.kind == Kind.bodyweightAdded ? '+' : ''}'
           '${formatWeight(old.set_.weightGrams ?? 0, pounds: pounds)} ${weightUnit(pounds: pounds)}',
-    RecordKind.mostReps => ', was ${old.value}',
-    _ => '',
+    RecordKind.mostReps => '$now, before ${old.value}',
+    _ => now,
   };
 }
 

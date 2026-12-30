@@ -174,6 +174,12 @@ CREATE TABLE coach_sent (
 );
 CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL, version INTEGER NOT NULL);
 ",
+    // What the app itself put on a date, as when a first week begins with its first workout. A date
+    // that still holds it is not a change somebody made, and undoing one goes back to it.
+    "
+ALTER TABLE day_changes ADD COLUMN
+    app_routine_id INTEGER REFERENCES routines (id) ON DELETE SET NULL;
+",
 ];
 
 pub struct Store {
@@ -370,7 +376,7 @@ mod tests {
 
     #[test]
     fn a_file_of_every_older_version_is_upgraded_with_its_workout_still_running() {
-        for version in 1..=6 {
+        for version in 1..MIGRATIONS.len() {
             let folder = tempfile::tempdir().unwrap();
             let path = folder.path().join("data.db");
             let path = path.to_str().unwrap();
@@ -393,9 +399,41 @@ mod tests {
                        VALUES (1, 1, '"Normal"', 22500, 5, 90);"#,
             )
             .unwrap();
+            // Changed dates came with weeks, in a later version.
+            let dated: bool = db
+                .query_row(
+                    "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'day_changes')",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            if dated {
+                db.execute_batch(
+                    "INSERT INTO day_changes (date, routine_id) VALUES ('2027-01-01', 1);",
+                )
+                .unwrap();
+            }
             drop(db);
 
             let mut store = Store::open(path).unwrap();
+            // A date changed before the app marked its own is one somebody changed.
+            let friday = |store: &Store| {
+                let dates = ["28", "29", "30", "31"]
+                    .map(|d| format!("2026-12-{d}"))
+                    .into_iter()
+                    .chain(["01", "02", "03"].map(|d| format!("2027-01-{d}")))
+                    .collect();
+                let day = store
+                    .week_view((0..8).collect(), dates, 0)
+                    .unwrap()
+                    .remove(4);
+                (day.routine_id, day.changed)
+            };
+            if dated {
+                assert_eq!(friday(&store), (Some(1), true), "{version}");
+                store.clear_date("2027-01-01".into()).unwrap();
+                assert_eq!(friday(&store), (None, false), "{version}");
+            }
             let w = store.active_workout().unwrap().expect("still running");
             assert_eq!(
                 (w.name.as_str(), w.notes.as_str()),

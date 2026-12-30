@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/publish_page.dart';
@@ -33,7 +32,9 @@ class SharePage extends StatefulWidget {
 class _SharePageState extends State<SharePage> {
   final _title = TextEditingController();
   final _about = TextEditingController();
-  var _place = Place.gym;
+
+  /// As the published plan said, or as chosen here. Never filled in for anybody.
+  Place? _place;
 
   /// What the person has set themselves, which nothing arriving later replaces.
   var _named = false, _described = false, _placed = false;
@@ -117,13 +118,19 @@ class _SharePageState extends State<SharePage> {
     );
   }
 
-  Plan _plan(_Data data) {
+  /// Where it is done, asking for it first when nothing says.
+  Place? _asked() {
+    if (_place == null) setState(() => _failed = 'First choose where it is done.');
+    return _place;
+  }
+
+  Plan _plan(_Data data, Place place) {
     final days = data.week.nonNulls.length;
     return Plan(
       title: _title.text,
       about: _about.text,
       author: '',
-      place: _place,
+      place: place,
       days: days == 0 ? 1 : days,
       week: data.week,
       routines: data.routines,
@@ -132,12 +139,14 @@ class _SharePageState extends State<SharePage> {
 
   Future<void> _share(_Data data) async {
     if (_busy) return;
+    final place = _asked();
+    if (place == null) return;
     setState(() {
       _busy = true;
       _failed = null;
     });
     try {
-      final json = await store.writePlan(plan: _plan(data));
+      final json = await store.writePlan(plan: _plan(data, place));
       await shareFile(fileName(_title.text), json);
     } on Object catch (e) {
       _failed = errorText(e);
@@ -163,7 +172,6 @@ class _SharePageState extends State<SharePage> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     if (!_named && _filled == null && _title.text != data.name) _title.text = data.name;
-    final moving = [for (final r in data.routines.take(4)) ?routinePicture(r, data.exercises)];
     return [
       Expanded(
         child: ListView(
@@ -173,7 +181,7 @@ class _SharePageState extends State<SharePage> {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Semantics(header: true, child: Text('Share ${data.name}', style: text.headlineLarge)),
             ),
-            if (moving.isNotEmpty) ExcludeSemantics(child: ExerciseLine(moving, height: 128)),
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -201,12 +209,13 @@ class _SharePageState extends State<SharePage> {
                   ),
                   Labelled(
                     'Where is it done?',
-                    child: Segmented<Place>(
+                    child: Segmented<Place?>(
                       {for (final p in Place.values) p: placeName(p)},
                       _place,
                       (p) => setState(() {
                         _place = p;
                         _placed = true;
+                        _failed = null;
                       }),
                     ),
                   ),
@@ -250,12 +259,17 @@ class _SharePageState extends State<SharePage> {
                 'Publish for others to find',
                 _reading
                     ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => PublishPage(_plan(data), week: widget.weekId != null, localId: _localId),
-                        ),
-                      ),
+                    : () {
+                        final place = _asked();
+                        if (place == null) return;
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                PublishPage(_plan(data, place), week: widget.weekId != null, localId: _localId),
+                          ),
+                        );
+                      },
                 center: true,
               ),
           ],

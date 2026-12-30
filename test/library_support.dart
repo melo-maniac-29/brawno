@@ -107,3 +107,17 @@ extension LibraryTester on WidgetTester {
     await pump(const Duration(milliseconds: 400));
   }
 }
+
+/// The native player of view [id] says it is ready, or that it could not.
+Future<void> playerSays(WidgetTester tester, int id, String word) async {
+  // The files are read away from the screen, which takes real time.
+  await tester.runAsync(() async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'player/$id',
+      const StandardMethodCodec().encodeMethodCall(MethodCall(word, 'no')),
+      (_) {},
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  });
+  await tester.answer();
+}

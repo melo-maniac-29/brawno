@@ -1,7 +1,7 @@
 //! Backup, restore and CSV. The file has its own shape, described in docs/backup-format.md, so the
 //! database and the app can change without changing it. A file is never trusted: it is checked whole
 //! before anything is touched.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{anyhow, ensure, Context};
 use fit_plan as file;
@@ -59,6 +59,12 @@ struct FileSettings {
     female_body: bool,
     welcomed: bool,
     no_alerts: bool,
+    /// Exercises named as elsewhere in the file.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    weight_steps: BTreeMap<String, i64>,
+    /// Since when the notes of an exercise were cleared, named the same way.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    notes_cleared: BTreeMap<String, i64>,
 }
 
 impl Default for FileSettings {
@@ -90,6 +96,9 @@ impl From<Settings> for FileSettings {
             female_body: s.female_body,
             welcomed: s.welcomed,
             no_alerts: s.no_alerts,
+            // Filled in once the exercises have their names.
+            weight_steps: BTreeMap::new(),
+            notes_cleared: BTreeMap::new(),
         }
     }
 }
@@ -109,6 +118,7 @@ impl From<FileSettings> for Settings {
             female_body: c.female_body,
             welcomed: c.welcomed,
             no_alerts: c.no_alerts,
+            weight_steps: c.weight_steps.into_iter().collect(),
         }
     }
 }
@@ -250,6 +260,9 @@ struct FileDayChange {
     /// The routine's uid; left out for rest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     routine: Option<String>,
+    /// The uid of what the app itself put there, as on a date of a first week.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_routine: Option<String>,
 }
 
 /// Row number to uid.
@@ -272,6 +285,26 @@ fn names(db: &Connection) -> Result<HashMap<String, String>> {
         Ok((id, name))
     })?;
     Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
+fn file_settings(
+    settings: Settings,
+    cleared: BTreeMap<String, i64>,
+    names: &HashMap<String, String>,
+) -> FileSettings {
+    let steps = settings.weight_steps.iter();
+    let weight_steps = steps
+        .filter_map(|(id, &grams)| Some((names.get(id)?.clone(), grams)))
+        .collect();
+    let notes_cleared = cleared
+        .into_iter()
+        .filter_map(|(id, since)| Some((names.get(&id)?.clone(), since)))
+        .collect();
+    FileSettings {
+        notes_cleared,
+        weight_steps,
+        ..settings.into()
+    }
 }
 
 /// Visible ones, and hidden ones only where something in the file needs them.
@@ -450,14 +483,23 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
             active_since,
         });
     }
-    let mut statement = db.prepare("SELECT date, routine_id FROM day_changes ORDER BY date")?;
+    let mut statement =
+        db.prepare("SELECT date, routine_id, app_routine_id FROM day_changes ORDER BY date")?;
+    let uid = |id: Option<i64>| id.and_then(|id| routine_uids.get(&id).cloned());
     let day_changes: Vec<FileDayChange> = statement
-        .query_map([], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?)))?
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get::<_, Option<i64>>(1)?,
+                r.get::<_, Option<i64>>(2)?,
+            ))
+        })?
         .map(|row| {
-            let (date, id) = row?;
+            let (date, id, app) = row?;
             Ok(FileDayChange {
                 date,
-                routine: id.and_then(|id| routine_uids.get(&id).cloned()),
+                routine: uid(id),
+                app_routine: uid(app),
             })
         })
         .collect::<rusqlite::Result<_>>()?;
@@ -471,7 +513,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
     Ok(Backup {
         format,
         made_ms,
-        settings: settings::get(db)?.into(),
+        settings: file_settings(settings::get(db)?, settings::notes_cleared(db)?, &names),
         exercises: own_exercises(db, &names, &used)?,
         routines: plans,
         workouts,
@@ -595,7 +637,7 @@ fn read(db: &Connection, json: &str) -> Result<Backup> {
     let mut dates = HashSet::new();
     for change in &backup.day_changes {
         sound(weeks::is_date(&change.date) && dates.insert(&change.date))?;
-        if let Some(uid) = &change.routine {
+        for uid in change.routine.iter().chain(&change.app_routine) {
             sound(routine_uids.contains(uid.as_str()))?;
         }
     }
@@ -616,7 +658,6 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
          DELETE FROM routines; DELETE FROM body_weights;
          DELETE FROM exercises WHERE custom = 1; DELETE FROM settings;",
     )?;
-    settings::put(db, &backup.settings.into())?;
 
     // From the file's names back to ids here.
     let mut own = HashMap::new();
@@ -635,6 +676,23 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         own.insert(format!("{}{}", file::OWN, exercise.uid), id);
     }
     let here = |name: String| own.get(&name).cloned().unwrap_or(name);
+
+    // A step for an exercise that is not here is dropped: it is no reason to refuse the file.
+    let shipped = shipped(db)?;
+    let mut file = backup.settings;
+    let cleared = std::mem::take(&mut file.notes_cleared)
+        .into_iter()
+        .filter(|(name, _)| own.contains_key(name) || shipped.contains(name))
+        .map(|(name, since)| (here(name), since))
+        .collect();
+    let mut settings = Settings::from(file);
+    settings.weight_steps = std::mem::take(&mut settings.weight_steps)
+        .into_iter()
+        .filter(|(name, grams)| *grams > 0 && (own.contains_key(name) || shipped.contains(name)))
+        .map(|(name, grams)| (here(name), grams))
+        .collect();
+    settings::put(db, &settings)?;
+    settings::set_notes_cleared(db, &cleared)?;
 
     let mut routine_ids = HashMap::new();
     for plan in backup.routines {
@@ -725,12 +783,10 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         )?;
     }
     for change in backup.day_changes {
-        let routine = change
-            .routine
-            .and_then(|uid| routine_ids.get(&uid).copied());
+        let id = |uid: Option<String>| uid.and_then(|uid| routine_ids.get(&uid).copied());
         db.execute(
-            "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)",
-            params![change.date, routine],
+            "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?3)",
+            params![change.date, id(change.routine), id(change.app_routine)],
         )?;
     }
 

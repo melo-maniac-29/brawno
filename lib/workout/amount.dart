@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 
@@ -52,10 +53,13 @@ class Amount {
   int step(int? n, int by) {
     switch (field) {
       case Field.weight:
-        final gramsPerUnit = _pounds ? gramsPerPound : 1000.0;
-        final changed = (n ?? 0) / gramsPerUnit + by * (_pounds ? 5 : 2.5);
-        // Shown with two decimals, so keep the number that is shown.
-        return ((changed * 100).round() / 100 * gramsPerUnit).round().clamp(0, 1000000);
+        // One rule for this, the offered increase and a lighter day: the core's.
+        return store.steppedWeight(
+          grams: n ?? 0,
+          pounds: _pounds,
+          chosen: settings.value.weightSteps[exercise.id],
+          up: by > 0,
+        );
       case Field.reps:
         return ((n ?? 0) + by).clamp(1, 9999);
       case Field.duration:
@@ -93,24 +97,5 @@ String describeValues(Exercise e, Values? v, {bool units = false}) {
   return text.isEmpty ? '–' : text;
 }
 
-/// Why more weight, or less help, is offered: "Last time 3 × 10. Try 2.5 kg more." Where the step
-/// is not one a bar takes, as after a change of unit, it names the weight: "Try 147.5 lb."
-String stepUpText(Exercise e, StepUp step) {
-  final reps = step.lastReps.toSet();
-  final done = reps.length == 1 ? '${step.lastReps.length} × ${reps.single}' : step.lastReps.join(', ');
-  final pounds = settings.value.pounds;
-  final grams = step.stepGrams.toInt(), less = grams < 0;
-  // Half a kilo or 2.5 lb, give or take the whole grams it is kept in.
-  final grains = grams.abs() / (pounds ? gramsPerPound * 2.5 : 500);
-  final clean = (grains - grains.round()).abs() < 0.01;
-  final shown = clean ? grams.abs() : step.lastWeightGrams.toInt() + grams;
-  final weight = '${formatWeight(shown, pounds: pounds)} ${weightUnit(pounds: pounds)}';
-  final say = clean ? '$weight ${less ? 'less help' : 'more'}' : '$weight${less ? ' of help' : ''}';
-  return 'Last time $done. Try $say.';
-}
-
 /// Whether a set of it says little without a weight. Added weight and help may rightly be none.
 bool needsWeight(Exercise e) => e.kind == Kind.weightReps || isLoadedCarry(e);
-
-/// Whether nothing is known from an earlier workout for any set of this exercise.
-bool isFirstTime(WorkoutExercise row) => row.sets.every((s) => s.previous == null);

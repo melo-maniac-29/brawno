@@ -5,6 +5,7 @@ import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Theme;
 
@@ -23,12 +24,13 @@ void main() {
 
   testWidgets('shows the download, its failure and Try again', (tester) async {
     await tester.show(const ExercisePage(bench));
-    expect(find.text('Downloading 3D'), findsOneWidget);
+    expect(find.text('Loading the movement'), findsOneWidget);
     expect(find.byType(PlayerView), findsNothing);
 
     fake.download.completeError(Exception('offline'));
     await tester.answer();
-    expect(find.textContaining('could not be downloaded'), findsOneWidget);
+    // The moving picture plays meanwhile, so only turning is missing.
+    expect(find.text('To turn the figure by hand, connect to the internet once.'), findsOneWidget);
 
     fake.reset();
     await tester.hit(find.text('Try again'));
@@ -37,13 +39,47 @@ void main() {
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).exercise, bench);
   });
 
+  testWidgets('"Drag to turn" stands there only when there is a figure to turn', (tester) async {
+    Finder hint() => find.text('Drag to turn');
+    var id = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async {
+      if (call.method == 'create') id = (call.arguments as Map)['id'] as int;
+      return call.method == 'create' ? 1 : null;
+    });
+    await tester.show(const ExercisePage(bench), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pump();
+    expect(hint(), findsNothing, reason: 'loading');
+    expect(find.bySemanticsLabel(RegExp('Drag to turn')), findsNothing);
+    fake.download.completeError(Exception('offline'));
+    await tester.answer();
+    expect(hint(), findsNothing, reason: 'without internet');
+
+    fake.reset();
+    await tester.hit(find.text('Try again'));
+    fake.download.complete();
+    await tester.answer();
+    expect(hint(), findsNothing, reason: 'the player is not ready yet');
+    await playerSays(tester, id, 'ready');
+    expect(hint(), findsOneWidget);
+    await playerSays(tester, id, 'error');
+    expect(hint(), findsNothing, reason: 'this phone cannot show it');
+  });
+
+  testWidgets('without a moving picture, says the movement needs the internet', (tester) async {
+    await tester.show(const ExercisePage('arc-trainer'));
+    fake.download.completeError(Exception('offline'));
+    await tester.answer();
+    expect(find.textContaining('The movement needs internet the first time.', findRichText: true), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets('says how far the download is, in bytes that have arrived', (tester) async {
     await tester.show(const ExercisePage(bench), textScale: 2);
     fake.bytes = (got: 1400000, total: 3500000);
     clips.received.value++;
     await tester.pump();
-    expect(find.text('Downloading 3D, 1.4 of 3.5 MB'), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.4);
+    expect(find.text('Loading the movement, 1.4 of 3.5 MB'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -58,6 +94,7 @@ void main() {
         femaleBody: false,
         welcomed: true,
         noAlerts: false,
+        weightSteps: {},
       ),
     );
     settings.value = const Settings(
@@ -69,6 +106,7 @@ void main() {
       femaleBody: true,
       welcomed: true,
       noAlerts: false,
+      weightSteps: {},
     );
     fake.download.complete();
     await tester.show(const ExercisePage(bench));

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -196,7 +198,7 @@ class Brand extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22, fontStyle: FontStyle.normal);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       child: Semantics(
         header: true,
         child: Row(
@@ -216,85 +218,164 @@ class Brand extends StatelessWidget {
   }
 }
 
-/// One exercise: the still picture at once, with its moving loop over it.
+/// How often a movement plays before it stands still.
+const movementRounds = 3;
+
+/// One exercise: its still picture, or with [moving] its movement over that.
 ///
-/// The loop is paused while off screen, covered, or in a disabled [TickerMode].
-/// The still stays when [moving] is false, the phone asks for less motion, or
-/// there is no loop file.
-class ExerciseImage extends StatefulWidget {
-  const ExerciseImage(this.id, {super.key, this.height, this.moving = true, this.large = false});
+/// The movement plays three times and then stands on its first picture; a tap
+/// plays it again. When the phone asks for less motion only a tap plays it.
+/// Off screen, covered or in a disabled [TickerMode] it waits. The still stays
+/// where there is no file for the movement.
+class ExerciseImage extends StatelessWidget {
+  const ExerciseImage(this.id, {super.key, this.height, this.moving = false});
   final String id;
   final double? height;
   final bool moving;
 
-  /// Shown big, so the sharper loop is used if this exercise has one.
-  final bool large;
-
-  @override
-  State<ExerciseImage> createState() => _ExerciseImageState();
-}
-
-class _ExerciseImageState extends State<ExerciseImage> {
   @override
   Widget build(BuildContext context) {
     final still = Image.asset(
-      'assets/thumbs/${widget.id}.webp',
-      height: widget.height,
+      'assets/thumbs/$id.webp',
+      height: height,
       fit: BoxFit.contain,
       alignment: Alignment.bottomCenter,
-      // Custom exercises and missing pictures show an empty ring.
-      errorBuilder: (context, _, _) => SizedBox.square(
-        dimension: widget.height ?? 48,
+      // One's own exercise without a movement has a mark in the picture's place.
+      errorBuilder: (context, _, _) => SizedBox(
+        height: height,
         child: Center(
-          child: Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: context.colors.line, width: 2),
+          child: SizedBox(
+            key: const ValueKey('no picture'),
+            width: 34,
+            height: 12,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(color: context.colors.up2, shape: const SlantBorder()),
             ),
           ),
         ),
       ),
     );
-    if (!widget.moving || MediaQuery.disableAnimationsOf(context)) return still;
-
-    Widget layers(Widget? loop, {required bool playing}) => Stack(
-      // The still alone decides the size, so nothing jumps when the loop starts.
-      fit: StackFit.passthrough,
-      children: [
-        Visibility(visible: !playing, maintainSize: true, maintainAnimation: true, maintainState: true, child: still),
-        if (loop != null) Positioned.fill(key: const ValueKey('loop'), child: loop),
-      ],
-    );
-
+    if (!moving) return still;
     return OnScreen(
       builder: (context, onScreen) => TickerMode(
-        // Image stops asking for frames while tickers are off.
         enabled: onScreen && (ModalRoute.isCurrentOf(context) ?? true),
-        child: _loop(
-          widget.large ? 'assets/loops_large' : 'assets/loops',
-          layers,
-          otherwise: widget.large
-              ? _loop('assets/loops', layers, otherwise: layers(null, playing: false))
-              : layers(null, playing: false),
-        ),
+        child: _Movement(id, still, key: ValueKey(id)),
       ),
     );
   }
+}
 
-  Widget _loop(
-    String folder,
-    Widget Function(Widget? loop, {required bool playing}) layers, {
-    required Widget otherwise,
-  }) => Image.asset(
-    '$folder/${widget.id}.webp',
-    fit: BoxFit.contain,
-    alignment: Alignment.bottomCenter,
+/// Plays assets/loops/[id].webp a set number of times. It decodes the file
+/// itself, as an [Image] would go on for ever.
+class _Movement extends StatefulWidget {
+  const _Movement(this.id, this.still, {super.key});
+  final String id;
+  final Widget still;
+
+  @override
+  State<_Movement> createState() => _MovementState();
+}
+
+class _MovementState extends State<_Movement> {
+  ui.Codec? _codec;
+  ui.Image? _image;
+  Timer? _next;
+  var _left = 0;
+  var _on = true;
+  var _reading = false, _decoding = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _on = TickerMode.valuesOf(context).enabled;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _stop();
+    } else if (_codec == null) {
+      _read();
+    }
+    _on ? _step() : _next?.cancel();
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    _image?.dispose();
+    _codec?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    if (_reading) return;
+    _reading = true;
+    try {
+      final data = await DefaultAssetBundle.of(context).load('assets/loops/${widget.id}.webp');
+      final codec = await ui.instantiateImageCodec(Uint8List.sublistView(data));
+      if (!mounted) return codec.dispose();
+      _codec = codec;
+      // And once more the first picture, to stand on.
+      _left = codec.frameCount * movementRounds + 1;
+      _step();
+    } on Object {
+      // No movement for this exercise: the still stays.
+    }
+  }
+
+  /// Shows the next picture and waits for as long as it lasts.
+  Future<void> _step() async {
+    final codec = _codec;
+    if (codec == null || !_on || _left == 0 || _decoding || (_next?.isActive ?? false)) return;
+    _decoding = true;
+    final frame = await codec.getNextFrame();
+    _decoding = false;
+    if (!mounted) return frame.image.dispose();
+    setState(() {
+      _image?.dispose();
+      _image = frame.image;
+    });
+    if (--_left > 0 && _on) _next = Timer(frame.duration, _step);
+  }
+
+  /// The still again, for a phone that was just asked for less motion.
+  void _stop() {
+    _next?.cancel();
+    _left = 0;
+    _image?.dispose();
+    _image = null;
+  }
+
+  void _again() {
+    final codec = _codec;
+    if (codec == null) {
+      _read();
+    } else if (_left == 0) {
+      _left = codec.frameCount * movementRounds;
+      _step();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
-    gaplessPlayback: true,
-    frameBuilder: (_, loop, frame, _) => layers(loop, playing: frame != null),
-    errorBuilder: (_, _, _) => otherwise,
+    onTap: _again,
+    child: Stack(
+      // The still alone decides the size, so nothing jumps when the movement starts.
+      fit: StackFit.passthrough,
+      children: [
+        Visibility(
+          visible: _image == null,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: widget.still,
+        ),
+        if (_image != null)
+          Positioned.fill(
+            key: const ValueKey('loop'),
+            child: RawImage(image: _image, fit: BoxFit.contain, alignment: Alignment.bottomCenter),
+          ),
+      ],
+    ),
   );
 }
 
@@ -313,6 +394,7 @@ class OnScreen extends StatefulWidget {
 
 class _OnScreenState extends State<OnScreen> {
   final _scrolls = <ScrollableState>[];
+  Animation<double>? _arriving;
   late var _onScreen = widget.initially;
   var _checking = false;
 
@@ -325,6 +407,12 @@ class _OnScreenState extends State<OnScreen> {
       above.position.addListener(_check);
       _scrolls.add(above);
     }
+    // A sheet or page sliding in is still off the screen at the first look, and nothing scrolls.
+    _arriving = ModalRoute.of(context)?.animation?..addStatusListener(_arrived);
+  }
+
+  void _arrived(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _scrolls.isNotEmpty) _check();
   }
 
   @override
@@ -337,6 +425,7 @@ class _OnScreenState extends State<OnScreen> {
     for (final scroll in _scrolls) {
       scroll.position.removeListener(_check);
     }
+    _arriving?.removeStatusListener(_arrived);
     _scrolls.clear();
   }
 
@@ -372,41 +461,6 @@ class _OnScreenState extends State<OnScreen> {
     if (_scrolls.isNotEmpty) _check();
     return widget.builder(context, _onScreen);
   }
-}
-
-/// Several exercises standing on one floor. Figures shrink when there are many.
-class ExerciseLine extends StatelessWidget {
-  const ExerciseLine(
-    this.ids, {
-    super.key,
-    this.height = 168,
-    this.padding = const EdgeInsets.symmetric(horizontal: 24),
-  });
-  final List<String> ids;
-  final double height;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    padding: padding,
-    child: Row(
-      // One or two would stand lost at the far sides.
-      mainAxisAlignment: ids.length < 3 ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: ids.length < 3 ? 32 : 8,
-      children: [
-        for (final id in ids)
-          Flexible(
-            child: ConstrainedBox(
-              // Wide machines in a short line would otherwise be tiny.
-              constraints: BoxConstraints(maxHeight: height * 0.8, maxWidth: max(height * 0.6, 88)),
-              child: ExerciseImage(id),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// The switch of the design: a slanted block in a slanted slot.

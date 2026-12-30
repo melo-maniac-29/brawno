@@ -1,4 +1,6 @@
 //! Plain data. Weight is in grams, distance in metres, time in seconds, instants in epoch milliseconds.
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +233,9 @@ pub struct WorkoutExercise {
     /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
     pub skipped: bool,
     pub notes: String,
+    /// What the person wrote on it the last time they did it. Only for the running workout, and
+    /// not once they have written one today. Never stored: it is read from that workout.
+    pub last_note: Option<String>,
     pub sets: Vec<WorkoutSet>,
     pub alternatives: Vec<String>,
     /// Why the running workout offers more than last time. None when it does not.
@@ -266,6 +271,17 @@ pub struct Rest {
     pub after_set: i64,
 }
 
+/// A time being held, or done, against the clock: a set of a warm-up, a stretch or a plank. It
+/// stays with the workout, so the clock runs on while the app is away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold {
+    pub set_id: i64,
+    pub ends_at_ms: i64,
+    pub full_s: i64,
+    /// Of an exercise done on one side and then the other.
+    pub second_side: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Workout {
     pub id: i64,
@@ -276,6 +292,8 @@ pub struct Workout {
     pub exercises: Vec<WorkoutExercise>,
     pub current_set: Option<i64>,
     pub rest: Option<Rest>,
+    /// Never at the same time as a rest.
+    pub hold: Option<Hold>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -409,6 +427,9 @@ pub struct Settings {
     pub welcomed: bool,
     /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
     pub no_alerts: bool,
+    /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
+    /// unit of weight changes.
+    pub weight_steps: HashMap<String, i64>,
 }
 
 impl Default for Settings {
@@ -422,6 +443,7 @@ impl Default for Settings {
             female_body: false,
             welcomed: false,
             no_alerts: false,
+            weight_steps: HashMap::new(),
         }
     }
 }

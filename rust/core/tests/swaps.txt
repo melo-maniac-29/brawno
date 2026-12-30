@@ -1,0 +1,40 @@
+barbell-bench-press: dumbbell-bench-press, machine-chest-press, push-up
+barbell-hip-thrust: single-leg-glute-bridge, cable-pull-through, machine-hip-thrust
+barbell-incline-bench-press: dumbbell-incline-bench-press, push-up, machine-chest-press
+cable-bar-curl: dumbbell-curl, dumbbell-hammer-curl, barbell-curl
+cable-bar-pushdown: single-arm-tricep-extension
+cable-pallof-press: dead-bug
+cable-pec-fly: push-up, dumbbell-bench-press, dumbbell-incline-bench-press
+cable-rope-face-pulls: dumbbell-rear-delt-fly
+cable-rope-hammer-curl: dumbbell-hammer-curl, dumbbell-curl, barbell-curl
+cable-rope-overhead-tricep-extension: single-arm-tricep-extension
+cable-rope-pushdown: dumbbell-tricep-kickback
+cable-wood-chopper: bicycle-crunches
+chest-supported-dumbbell-row: dumbbell-row-unilateral, machine-seated-cable-row
+chest-supported-t-bar-row: chest-supported-dumbbell-row, machine-seated-cable-row, dumbbell-single-arm-row
+dumbbell-bench-press: push-up, machine-chest-press, machine-pec-fly
+dumbbell-incline-bench-press: push-up, machine-chest-press, machine-pec-fly
+elliptical: steady-state-ride, incline-treadmill-walk, steady-state-rowing-machine
+incline-machine-chest-press: dumbbell-incline-bench-press, push-up, dumbbell-bench-press
+kneeling-cable-crunch: reverse-crunch, crunches, dead-bug
+lat-pulldown: dumbbell-row-unilateral, machine-seated-cable-row
+lat-pulldown: machine-seated-cable-row, dumbbell-row-unilateral
+lying-leg-curl: dumbbell-stiff-leg-deadlift, cable-single-leg-laying-leg-curl
+lying-leg-curl: single-leg-glute-bridge, cable-single-leg-laying-leg-curl
+machine-assisted-pull-up: lat-pulldown, dumbbell-row-unilateral, machine-seated-cable-row
+machine-chest-press: dumbbell-bench-press, cable-chest-press, push-up
+machine-hack-squat: dumbbell-goblet-squat, smith-machine-squat, dumbbell-reverse-lunge
+machine-hip-abduction: standing-cable-hip-abduction, bodyweight-hip-abduction
+machine-horizontal-leg-press: dumbbell-goblet-squat, dumbbell-squat, dumbbell-reverse-lunge
+machine-leg-extension: dumbbell-goblet-split-squat, dumbbell-goblet-squat, dumbbell-reverse-lunge
+machine-leg-press: dumbbell-goblet-squat, dumbbell-squat, dumbbell-reverse-lunge
+machine-pec-fly: cable-pec-fly, dumbbell-chest-fly, push-up
+machine-seated-cable-row: dumbbell-row-unilateral, chest-supported-dumbbell-row
+machine-seated-calf-raise: seated-calf-raise
+neutral-grip-lat-pulldown: dumbbell-row-unilateral, machine-seated-cable-row
+reverse-pec-deck: dumbbell-rear-delt-fly, cable-crossover-rear-delt-fly, cable-rope-face-pulls
+seated-leg-curl: dumbbell-stiff-leg-deadlift, cable-single-leg-laying-leg-curl
+seated-leg-curl: single-leg-glute-bridge, cable-single-leg-laying-leg-curl
+selectorized-overhead-press-machine: dumbbell-seated-overhead-press, standing-dumbbell-overhead-press
+standing-calf-raise-machine: dumbbell-single-leg-calf-raise
+treadmill-walk: cycling-warmup, steady-state-rowing-machine

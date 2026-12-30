@@ -250,7 +250,6 @@ class _ClientPageState extends State<ClientPage> {
       day: weekdayNames[day].substring(0, 3),
       name: routine?.name ?? 'Rest',
       under: under.isEmpty ? null : under,
-      picture: routine == null ? null : routinePicture(routine, data.exercises),
       trailing: Icons.more_horiz,
       off: routine == null,
       lifted: day == today().weekday - 1,
@@ -383,8 +382,6 @@ Future<Plan?> pickWeek(BuildContext context, String name) async {
       row: (card) => DayRow(
         name: card.title,
         under: daysAWeek(card.days),
-        picture: card.picture,
-        pictureFirst: true,
         trailing: Icons.chevron_right,
         onTap: () async {
           final plan = await card.open();

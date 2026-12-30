@@ -77,17 +77,23 @@ void main() {
 
   test('a timer goes with the part that is skipped', () async {
     await live.start(await full());
-    live.countdown = (live.workout!.exercises.first.sets.single.id, live.now() + 1000);
+    await live.startHold(live.workout!.exercises.first.sets.single.id);
     await live.skipPart(Section.warmUp, skipped: true);
-    expect(live.countdown, isNull);
+    expect(live.workout!.hold, isNull);
   });
 
   testWidgets('what was done of a skipped exercise stays in sight', (tester) async {
     await tester.open();
-    await tester.touch(find.bySemanticsLabel('Done, Adductor groin stretch'));
-    await tester.touch(find.text('Skip stretching'));
-    expect(find.text('Stretch, skipped'), findsOneWidget);
+    await tester.runAsync(() async {
+      await live.complete(live.workout!.exercises.last.sets.first.id);
+      await live.skipPart(Section.stretch, skipped: true);
+    });
+    await tester.answer();
+    await tester.pump(Settle.time);
+    await tester.touch(find.bySemanticsLabel(RegExp(r', see all$')));
     expect(find.text('Adductor groin stretch'), findsOneWidget);
+    expect(find.text('skipped'), findsOneWidget);
+    expect(live.workout!.exercises.last.sets.first.doneAtMs, isNotNull);
   });
 
   testWidgets('all skipped and nothing done is not "All sets done"', (tester) async {
@@ -114,24 +120,25 @@ void main() {
     expect(find.textContaining('0 sets'), findsNothing);
   });
 
-  testWidgets('Today counts the sets trained, and a warm-up alone is not the day done', (tester) async {
+  testWidgets('on Today a warm-up alone is not the day done', (tester) async {
     clock = DateTime.now().millisecondsSinceEpoch;
     // Today shows what was done only in a week, or on a date that was changed.
     final date = DateTime.now().toIso8601String().substring(0, 10);
     await tester.runAsync(() => store.setDate(date: date));
     await tester.runAsync(() => done([0]));
     await tester.show(const Scaffold(body: TodayPage()));
-    expect(find.textContaining('0 sets'), findsNothing);
-    expect(find.textContaining('Done today'), findsNothing);
+    expect(find.text('Done'), findsNothing);
+    expect(find.text('Rest'), findsOneWidget);
     await tester.runAsync(() => done([0, 1, 2]));
     dataChanged.value++;
     await tester.answer();
-    expect(find.textContaining('1 set, 1 min'), findsOneWidget);
-    // While one runs, only what is trained is counted too.
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Full, 1 min'), findsOneWidget);
+    // While one runs, the page says where it is.
     await tester.runAsync(() async => live.start(await full()));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('0 of 1 set done'), findsOneWidget);
+    expect(find.text('Treadmill run'), findsOneWidget);
   });
 
   testWidgets('the one thing done of an exercise is not taken from a warm-up', (tester) async {

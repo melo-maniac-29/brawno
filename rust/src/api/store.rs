@@ -78,6 +78,16 @@ pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_workout(routine_id, now_ms))
 }
 
+/// The same with less to lift, for a day after a break.
+pub fn start_lighter(routine_id: i64, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_lighter(routine_id, now_ms))
+}
+
+/// The weight each exercise of the workout part would be offered, with nothing started.
+pub fn offered_weights(routine_id: i64, lighter: bool) -> Result<Vec<Option<i64>>> {
+    with(|s| s.offered_weights(routine_id, lighter))
+}
+
 /// A workout of a routine that is not saved.
 pub fn start_unsaved(routine: Routine, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_unsaved(routine, now_ms))
@@ -125,12 +135,33 @@ pub fn change_rest(delta_s: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.change_rest(delta_s, now_ms))
 }
 
+pub fn clear_note(workout_exercise_id: i64) -> Result<Workout> {
+    with(|s| s.clear_note(workout_exercise_id))
+}
+
 pub fn skip_rest() -> Result<Workout> {
     with(|s| s.skip_rest())
 }
 
-pub fn leave_done_set() -> Result<Workout> {
-    with(|s| s.leave_done_set())
+pub fn start_hold(set_id: i64, second_side: bool, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_hold(set_id, second_side, now_ms))
+}
+
+pub fn stop_hold() -> Result<Workout> {
+    with(|s| s.stop_hold())
+}
+
+/// What can be done without the machine, bench, rack or cable of an exercise in the running workout.
+pub fn swaps_without(workout_exercise_id: i64) -> Result<Vec<Exercise>> {
+    with(|s| s.swaps_without(workout_exercise_id))
+}
+
+pub fn set_note(workout_exercise_id: i64, note: String) -> Result<Workout> {
+    with(|s| s.set_note(workout_exercise_id, note))
+}
+
+pub fn leave_done_set(back: Option<i64>) -> Result<Workout> {
+    with(|s| s.leave_done_set(back))
 }
 
 pub fn add_exercises(exercise_ids: Vec<String>) -> Result<Workout> {
@@ -144,6 +175,10 @@ pub fn remove_exercise(workout_exercise_id: i64) -> Result<Workout> {
 /// Leaves the warm-up or the stretch out for today, or brings it back.
 pub fn skip_part(section: Section, skipped: bool) -> Result<Workout> {
     with(|s| s.skip_part(section, skipped))
+}
+
+pub fn skip_exercise(workout_exercise_id: i64, skipped: bool) -> Result<Workout> {
+    with(|s| s.skip_exercise(workout_exercise_id, skipped))
 }
 
 pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout> {
@@ -282,8 +317,15 @@ pub fn settings() -> Result<Settings> {
     with(|s| s.settings())
 }
 
-pub fn save_settings(settings: Settings) -> Result<()> {
+/// Saves them and gives back what was saved, which may be less.
+pub fn save_settings(settings: Settings) -> Result<Settings> {
     with(|s| s.save_settings(settings))
+}
+
+/// The weight one step above or below, for plus and minus. It asks nothing of the store.
+#[flutter_rust_bridge::frb(sync)]
+pub fn stepped_weight(grams: i64, pounds: bool, chosen: Option<i64>, up: bool) -> i64 {
+    fit_core::stepped_weight(grams, pounds, chosen, up)
 }
 
 /// The settings, starting with these units if none were ever saved.
@@ -337,14 +379,16 @@ pub fn delete_week(id: i64) -> Result<()> {
     with(|s| s.delete_week(id))
 }
 
-/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`.
+/// Adds the routines of a plan and makes them the active week. `days` are indexes into `routines`
+/// and `week` the seven dates of this calendar week.
 pub fn use_plan_week(
     name: String,
     routines: Vec<Routine>,
     days: Vec<Option<u32>>,
+    week: Vec<String>,
     today_date: String,
 ) -> Result<i64> {
-    with(|s| s.use_plan_week(name, routines, days, today_date))
+    with(|s| s.use_plan_week(name, routines, days, week, today_date))
 }
 
 /// The same without making it the active week.
@@ -352,20 +396,16 @@ pub fn save_plan_week(name: String, routines: Vec<Routine>, days: Vec<Option<u32
     with(|s| s.save_plan_week(name, routines, days))
 }
 
-/// Whether any date from `today_date` on was changed apart from the week.
-pub fn has_changes_from(today_date: String) -> Result<bool> {
-    with(|s| s.has_changes_from(today_date))
-}
-
 /// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
-/// of the week after.
+/// of the week after. `today` is the day shown, and `now` the date it really is.
 pub fn week_overview(
     day_starts_ms: Vec<i64>,
     dates: Vec<String>,
     next_dates: Vec<String>,
     today: u8,
+    now: String,
 ) -> Result<WeekOverview> {
-    with(|s| s.week_overview(day_starts_ms, dates, next_dates, today))
+    with(|s| s.week_overview_seen(day_starts_ms, dates, next_dates, today, now))
 }
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.
@@ -387,9 +427,19 @@ pub fn set_date(date: String, routine_id: Option<i64>) -> Result<()> {
     with(|s| s.set_date(date, routine_id))
 }
 
+/// The same for several dates at once: all or nothing.
+pub fn set_dates(changes: Vec<DateChange>) -> Result<()> {
+    with(|s| s.set_dates(changes))
+}
+
 /// Back to what the week says.
 pub fn clear_date(date: String) -> Result<()> {
     with(|s| s.clear_date(date))
+}
+
+/// Takes back the dates the app made for a start still to come. `today` is the real date.
+pub fn forget_dates_ahead(today: String) -> Result<()> {
+    with(|s| s.forget_dates_ahead(today))
 }
 
 /// `week_starts_ms` are local week starts, this week first.
