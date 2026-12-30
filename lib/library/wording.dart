@@ -20,9 +20,57 @@ String mainMuscle(Exercise e) => e.muscles.isEmpty ? '' : e.muscles.reduce((a, b
 /// A muscle as it is written on screen: "Upper back". The data has "Upper Back".
 String muscleName(String stored) => stored.isEmpty ? '' : stored[0] + stored.substring(1).toLowerCase();
 
-/// "Chest, front delts, triceps"
-String muscleText(List<MuscleShare> muscles) =>
-    [for (final (i, m) in muscles.indexed) i == 0 ? muscleName(m.name) : m.name.toLowerCase()].join(', ');
+/// The names of the data that nobody says.
+const _plain = {
+  'Lats': 'sides of the back',
+  'Traps': 'top of the back',
+  'Front Delts': 'front of the shoulders',
+  'Side Delts': 'sides of the shoulders',
+  'Rear Delts': 'back of the shoulders',
+  'Obliques': 'sides of the belly',
+  'Quads': 'front of the thighs',
+  'Hamstrings': 'back of the thighs',
+  'Adductors': 'inner thighs',
+  'Abductors': 'outer hips',
+  'Hip Flexors': 'front of the hips',
+  'Tibialis': 'shins',
+};
+
+/// A muscle as a person says it, in small letters: "front of the thighs".
+String plainMuscle(String stored) => _plain[stored] ?? stored.toLowerCase();
+
+/// The part of the body a muscle belongs to, as the core's filter has it. A test keeps them alike.
+String muscleGroup(String stored) => switch (stored) {
+  'Lats' || 'Upper Back' || 'Lower Back' || 'Traps' => 'Back',
+  'Quads' ||
+  'Glutes' ||
+  'Hamstrings' ||
+  'Calves' ||
+  'Adductors' ||
+  'Abductors' ||
+  'Hip Flexors' ||
+  'Tibialis' => 'Legs',
+  'Front Delts' || 'Side Delts' || 'Rear Delts' => 'Shoulders',
+  'Biceps' || 'Triceps' || 'Forearms' => 'Arms',
+  'Obliques' => 'Core',
+  _ => stored,
+};
+
+/// "Works your chest, also the front of the shoulders and the triceps."
+String worksText(Exercise e) {
+  final main = mainMuscle(e);
+  if (main.isEmpty) return '';
+  final others = [
+    for (final m in e.muscles)
+      if (m.name != main) 'the ${plainMuscle(m.name)}',
+  ];
+  final also = switch (others) {
+    [] => '',
+    [final one] => ', also $one',
+    [...final rest, final last] => ', also ${rest.join(', ')} and $last',
+  };
+  return 'Works your ${plainMuscle(main)}$also.';
+}
 
 /// Time to get ready for an exercise, by what it needs.
 int _setUpSeconds(Exercise e) {
@@ -117,8 +165,7 @@ List<RoutineExercise> mainPart(Routine routine) {
 /// The main muscles a routine trains, in the order it gets to them.
 String routineMuscles(Routine routine, Map<String, Exercise> exercises) => {
   for (final e in mainPart(routine))
-    if (mainMuscle(exercises[e.exerciseId]!) case final muscle when muscle.isNotEmpty)
-      capitalised(muscle.toLowerCase()),
+    if (mainMuscle(exercises[e.exerciseId]!) case final muscle when muscle.isNotEmpty) capitalised(plainMuscle(muscle)),
 }.take(3).join(', ');
 
 /// [routineMuscles], unless that only says the routine's name again.

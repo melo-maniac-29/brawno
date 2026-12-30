@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
@@ -5,42 +7,57 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _kinds = [
-  ('Weight', Kind.weightReps),
-  ('Reps only', Kind.bodyweightReps),
-  ('Time', Kind.duration),
-  ('Added weight', Kind.bodyweightAdded),
-  ('Assisted', Kind.bodyweightAssisted),
-  ('Distance', Kind.distanceDuration),
-];
+/// What is written down, and an exercise it is so for.
+const _kinds = {
+  Kind.weightReps: ('Weight and reps', '40 kg, 10 times'),
+  Kind.bodyweightReps: ('Only reps', 'Push up'),
+  Kind.duration: ('Time', 'Plank'),
+  Kind.bodyweightAdded: ('Extra weight and reps', 'Pull up with a plate'),
+  Kind.bodyweightAssisted: ('Help and reps', 'Pull up on the machine that helps'),
+  Kind.distanceDuration: ('Distance and time', 'Running'),
+};
 
-const _muscles = [
-  'Chest', 'Lats', 'Upper Back', 'Lower Back', 'Traps', 'Front Delts', 'Side Delts', 'Rear Delts', //
-  'Biceps', 'Triceps', 'Forearms', 'Core', 'Obliques', 'Quads', 'Glutes', 'Hamstrings', 'Calves',
-  'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis', 'Neck',
-];
+/// The muscles under the parts of the body. Neck comes last, under none.
+const _muscles = {
+  'Chest': ['Chest'],
+  'Back': ['Lats', 'Upper Back', 'Lower Back', 'Traps'],
+  'Legs': ['Quads', 'Glutes', 'Hamstrings', 'Calves', 'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis'],
+  'Shoulders': ['Front Delts', 'Side Delts', 'Rear Delts'],
+  'Arms': ['Biceps', 'Triceps', 'Forearms'],
+  'Core': ['Core', 'Obliques'],
+  '': ['Neck'],
+};
 
 Set<String> _words(String name) => name.toLowerCase().split(RegExp('[^a-z0-9]+')).where((w) => w.length > 2).toSet();
 
 class NewExercisePage extends StatefulWidget {
-  const NewExercisePage({super.key});
+  const NewExercisePage({super.key, this.name = ''});
+
+  /// Already typed, when one comes from a search that found nothing.
+  final String name;
 
   @override
   State<NewExercisePage> createState() => _NewExercisePageState();
 }
 
 class _NewExercisePageState extends State<NewExercisePage> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.name);
   var _kind = Kind.weightReps;
   var _muscle = 'Chest';
   Exercise? _movement;
   var _catalogue = <Exercise>[];
   var _saving = false;
+
+  /// Saved, or left on purpose: nothing is asked.
+  var _done = false;
 
   @override
   void initState() {
@@ -88,117 +105,175 @@ class _NewExercisePageState extends State<NewExercisePage> {
     _saving = false;
     if (!saved) return;
     dataChanged.value++;
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _done = true);
+    Navigator.pop(context);
+  }
+
+  Future<void> _leave() async {
+    final yes = await confirm(context, title: 'Leave without saving?', action: 'Leave', cancel: 'Go on with it');
+    if (!yes || !mounted) return;
+    setState(() => _done = true);
+    Navigator.pop(context);
+  }
+
+  Future<void> _chooseKind() async {
+    final kind = await chooseOption(
+      context,
+      title: 'What do you write down?',
+      current: _kind,
+      options: [for (final MapEntry(:key, value: (label, example)) in _kinds.entries) (key, null, label, example)],
+    );
+    if (kind != null && mounted) setState(() => _kind = kind);
+  }
+
+  Future<void> _chooseMuscle() async {
+    final muscle = await openSheet<String>(
+      context,
+      (context) => SheetPage('It works', [
+        for (final MapEntry(key: group, value: muscles) in _muscles.entries) ...[
+          if (group.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Semantics(
+                header: true,
+                child: Text(group, style: AppType.weight(700, 14).copyWith(color: context.colors.dim)),
+              ),
+            ),
+          for (final muscle in muscles)
+            SheetOption(
+              null,
+              capitalised(plainMuscle(muscle)),
+              () => Navigator.pop(context, muscle),
+              selected: muscle == _muscle,
+            ),
+        ],
+      ]),
+    );
+    if (muscle != null && mounted) setState(() => _muscle = muscle);
+  }
+
+  Future<void> _lookForAnother() async {
+    final ids = await pickExercises(context, single: true);
+    if (ids.isEmpty || !mounted) return;
+    await attempt(context, () async {
+      final picked = await store.exercise(id: ids.single);
+      if (mounted) setState(() => _movement = picked);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            TopBar(
-              left: SlantButton('Cancel', () => Navigator.pop(context)),
-              right: SlantButton('Save', _save, chosen: true),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                children: [
-                  Text('New exercise', style: text.headlineLarge),
-                  Labelled(
-                    'Name',
-                    child: TextField(
-                      controller: _name,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => setState(() {}),
+    final empty = _name.text.trim().isEmpty;
+    const line = UnderlineInputBorder(borderSide: BorderSide(width: 1));
+    Widget left(Widget child) => Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child),
+    );
+    return PopScope(
+      canPop: _done || empty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_leave());
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHead(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    const PageTitle('New exercise'),
+                    left(
+                      ExcludeSemantics(
+                        child: Text('Name', style: AppType.small.copyWith(color: c.dim)),
+                      ),
                     ),
-                  ),
-                  const _Label('What do you log?'),
-                  Segmented(
-                    {for (final (label, kind) in _kinds) kind: label},
-                    _kind,
-                    (kind) => setState(() => _kind = kind),
-                    columns: isBigText(context) ? 1 : 3,
-                  ),
-                  const _Label('Main muscle'),
-                  TextButton(
-                    onPressed: () async {
-                      final muscle = await choose(context, 'Main muscle', [
-                        for (final m in _muscles) (muscleName(m), m),
-                      ], current: _muscle);
-                      if (muscle != null) setState(() => _muscle = muscle);
-                    },
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      alignment: Alignment.centerLeft,
-                      backgroundColor: c.up2,
-                      foregroundColor: c.ink,
-                      textStyle: text.bodyLarge,
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Semantics(
+                        label: 'Name',
+                        child: TextField(
+                          controller: _name,
+                          autofocus: true,
+                          style: AppType.weight(650, 22),
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            filled: false,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                            enabledBorder: line.copyWith(borderSide: BorderSide(color: c.ink)),
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Text(muscleName(_muscle)),
-                  ),
-                  const _Label('Borrow a 3D movement'),
-                  Text('Pick the closest one, or leave it empty.', style: text.bodySmall!.copyWith(color: c.dim)),
-                  const SizedBox(height: 8),
-                  Row(spacing: 8, children: [for (final e in _suggested) Expanded(child: _movementBox(context, e))]),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextAction('Choose another', () async {
-                      final ids = await pickExercises(context, single: true);
-                      if (ids.isEmpty || !context.mounted) return;
-                      await attempt(context, () async {
-                        final picked = await store.exercise(id: ids.single);
-                        if (mounted) setState(() => _movement = picked);
-                      });
-                    }),
-                  ),
-                ],
+                    ValueRow('You write down', value: _kinds[_kind]!.$1, onTap: _chooseKind),
+                    ValueRow('It works', value: capitalised(plainMuscle(_muscle)), onTap: _chooseMuscle),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text('Which one looks like it?', style: AppType.weight(700, 17)),
+                          ),
+                          Text(
+                            'Then you see that movement. You can leave it out.',
+                            style: AppType.small.copyWith(color: c.dim),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Row(
+                        spacing: 4,
+                        children: [for (final e in _suggested) Expanded(child: _still(context, e))],
+                      ),
+                    ),
+                    left(QuietAction('Look for another', _lookForAnother)),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BigButton('Save', empty ? null : _save),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _movementBox(BuildContext context, Exercise e) {
+  Widget _still(BuildContext context, Exercise e) {
     final c = context.colors;
     final selected = e.id == _movement?.id;
+    void tap() => setState(() => _movement = selected ? null : e);
     return Semantics(
       button: true,
       selected: selected,
       label: 'Borrow ${e.name}',
       excludeSemantics: true,
-      onTap: () => setState(() => _movement = selected ? null : e),
+      onTap: tap,
       child: InkWell(
-        onTap: () => setState(() => _movement = selected ? null : e),
+        onTap: tap,
         child: Container(
-          height: 112,
+          height: 104,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
+            color: c.up,
             borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: selected ? c.ink : c.line, width: selected ? 2 : 1),
+            border: Border.all(color: selected ? c.ink : Colors.transparent, width: 2),
           ),
-          child: Center(child: SizedBox(width: 88, height: 80, child: ExerciseImage(pictureId(e)))),
+          child: ExerciseImage(pictureId(e)),
         ),
       ),
     );
   }
-}
-
-/// A label over a group of choices.
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-  );
 }

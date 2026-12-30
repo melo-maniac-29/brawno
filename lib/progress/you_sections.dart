@@ -175,7 +175,7 @@ class _YouTrainingState extends _Kept<YouTraining> {
         onTap: more ? () => setState(() => _open = open ? null : group) : null,
       ),
       if (open)
-        for (final m in muscles) _bar(context, muscleName(m.muscle), m.sets, most, fine: true),
+        for (final m in muscles) _bar(context, capitalised(plainMuscle(m.muscle)), m.sets, most, fine: true),
     ];
   }
 

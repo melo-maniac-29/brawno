@@ -110,16 +110,16 @@ void main() {
     for (final label in ['Chest, 0 sets', 'Back, 2 sets', 'Legs, 0 sets', 'Arms, 0 sets', 'Core, 0 sets']) {
       await down(tester, said(label));
     }
-    expect(said('Lats, 1 set'), findsNothing);
+    expect(said('Sides of the back, 1 set'), findsNothing);
     await tester.ensureVisible(said('Back, 2 sets'));
     await tester.pump();
     await tester.tap(said('Back, 2 sets'));
     await tester.pump();
-    expect(said('Lats, 1 set'), findsOneWidget);
+    expect(said('Sides of the back, 1 set'), findsOneWidget);
     expect(said('Upper back, 1 set'), findsOneWidget);
     await tester.tap(said('Back, 2 sets'));
     await tester.pump();
-    expect(said('Lats, 1 set'), findsNothing);
+    expect(said('Sides of the back, 1 set'), findsNothing);
     handle.dispose();
   });
 

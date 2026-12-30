@@ -99,6 +99,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     homeTab.value = HomeTab.today.index;
     plansPart.value = PlansPart.week;
+    searchingExercises.value = false;
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
@@ -195,21 +196,20 @@ class _ShellState extends State<Shell> {
         },
       ),
     ),
-    bottomNavigationBar: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ValueListenableBuilder(
-          valueListenable: homeTab,
-          builder: (context, tab, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Today has its own, larger way back into a running workout.
-              if (tab != HomeTab.today.index) const RunningBar(),
-              TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
-            ],
-          ),
-        ),
-      ],
+    bottomNavigationBar: ListenableBuilder(
+      listenable: Listenable.merge([homeTab, searchingExercises]),
+      builder: (context, _) {
+        final tab = homeTab.value;
+        if (tab == HomeTab.exercises.index && searchingExercises.value) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Today has its own, larger way back into a running workout.
+            if (tab != HomeTab.today.index) const RunningBar(),
+            TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
+          ],
+        );
+      },
     ),
   );
 }

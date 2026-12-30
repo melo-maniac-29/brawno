@@ -1,15 +1,17 @@
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
-import 'package:fit_app/ui/widgets.dart';
-import 'package:flutter/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Good form and each common mistake of [exercise], in a sideways row of
-/// buttons. Nothing for a movement without mistakes.
+/// The right way and each common mistake of [exercise], a row each, the one the figure shows
+/// marked. Nothing for a movement without mistakes.
 class FormChoices extends StatefulWidget {
   const FormChoices(this.exercise, {super.key, required this.chosen, required this.onChoose});
   final Exercise exercise;
 
-  /// Id of the mistake shown, or null for good form.
+  /// Id of the mistake shown, or null for the right way.
   final String? chosen;
   final ValueChanged<String?> onChoose;
 
@@ -42,19 +44,41 @@ class _FormChoicesState extends State<FormChoices> {
       final source = await store.exercise(id: clipId);
       if (mounted && id == widget.exercise.id) setState(() => _mistakes = source.mistakes);
     } on Object {
-      // Good form still plays without them.
+      // The right way still plays without them.
     }
+  }
+
+  Widget _choice(String label, String? mistake) {
+    final shown = widget.chosen == mistake;
+    return SheetRow(
+      minHeight: 48,
+      onTap: () => widget.onChoose(mistake),
+      child: Row(
+        spacing: 16,
+        children: [
+          Expanded(child: Text(label, style: AppType.weight(shown ? 700 : 400, 16))),
+          Semantics(
+            label: shown ? 'shown' : '',
+            child: shown ? const ChosenMark() : const SizedBox(width: 28, height: 10),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (_mistakes.isEmpty) return const SizedBox.shrink();
-    Widget choice(String label, String? mistake) =>
-        SlantButton(label, () => widget.onChoose(mistake), chosen: widget.chosen == mistake, small: true);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(children: [choice('Good form', null), for (final m in _mistakes) choice(m.label, m.id)]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+          child: Semantics(header: true, child: Text('Often done wrong', style: AppType.weight(700, 17))),
+        ),
+        _choice('The right way', null),
+        for (final m in _mistakes) _choice(m.label, m.id),
+      ],
     );
   }
 }

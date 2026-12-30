@@ -35,7 +35,7 @@ void main() {
     final card = (await source.find(planFilter(), after: first.next)).plans.single;
     expect((card.title, card.author, card.days, card.oneDay), ('Ten minutes of legs', 'Asha', 2, false));
     expect(card.week, [true, false, false, true, false, false, false]);
-    expect(card.muscles, 'Quads');
+    expect(card.muscles, 'Front of the thighs');
     expect(card.groups, {'Legs'});
     // Set-up 30 s, 3 × 30 s of work and 3 × 90 s of rest.
     expect(card.minutes, 5);

@@ -1,6 +1,7 @@
 /// Published plans, in the same lists as the shipped ones and after them.
 library;
 
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
@@ -68,7 +69,7 @@ class Cards {
     final muscles = {
       for (final e in opening)
         if (exercises[e.id] case final exercise?) mainMuscle(exercise) else plan.own[e.id] ?? '',
-    }.where((m) => m.isNotEmpty).map(muscleName).take(3).join(', ');
+    }.where((m) => m.isNotEmpty).map((m) => capitalised(plainMuscle(m))).take(3).join(', ');
     return PlanCard(
       id: 'online:${plan.id}',
       title: plan.title,

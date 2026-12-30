@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:fit_app/library/filter_line.dart';
+import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,33 +17,77 @@ import 'package:material_ui/material_ui.dart';
 /// What the exercise lists and the workouts can be narrowed to.
 const muscleGroups = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
 
-/// Search and filter the same list in the library and picker.
-class ExerciseBrowser extends StatefulWidget {
-  const ExerciseBrowser({super.key, required this.onTap, this.chosen = const []}) : _showChecks = false;
+typedef _Catalogue = (List<Exercise>, List<String>, List<String>, Set<Object?>);
 
-  /// Show checkboxes even before the first selection.
-  const ExerciseBrowser.multi({super.key, required this.onTap, required this.chosen}) : _showChecks = true;
+/// Search and filter the same list in the library and picker. While searching, the field moves to
+/// the top: what stands above it goes, and a way back comes before it.
+class ExerciseBrowser extends StatefulWidget {
+  const ExerciseBrowser({super.key, required this.onTap, this.top, this.title, this.onSearching}) : chosen = null;
+
+  /// Several can be chosen, and each is marked.
+  const ExerciseBrowser.multi({
+    super.key,
+    required this.onTap,
+    required List<String> this.chosen,
+    this.top,
+    this.title,
+    this.onSearching,
+  });
 
   final ValueChanged<Exercise> onTap;
-  final bool _showChecks;
 
-  /// Ids drawn as selected.
-  final List<String> chosen;
+  /// Ids drawn as chosen, or null where one tap is the answer.
+  final List<String>? chosen;
+
+  /// The way back of a page over another, and its title. Both go while searching.
+  final Widget? top, title;
+  final ValueChanged<bool>? onSearching;
 
   @override
   State<ExerciseBrowser> createState() => _ExerciseBrowserState();
 }
 
 class _ExerciseBrowserState extends State<ExerciseBrowser> {
-  var _search = '';
-  var _group = 'All';
-  var _equipment = 'All';
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  var _searching = false;
+  String? _group, _equipment;
 
-  Future<(List<Exercise>, List<String>, List<String>, Set<Object?>)> _load() async {
+  String get _search => _text.text.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) _setSearching(true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _setSearching(bool searching) {
+    if (searching == _searching) return;
+    setState(() => _searching = searching);
+    widget.onSearching?.call(searching);
+  }
+
+  void _leaveSearch() {
+    _text.clear();
+    _focus.unfocus();
+    _setSearching(false);
+    setState(() {});
+  }
+
+  Future<_Catalogue> _load() async {
     final all = await store.exercises(search: '');
     final recent = await store.recentExerciseIds(limit: all.length);
     final common = jsonDecode(await rootBundle.loadString('assets/common.json', cache: false)) as List;
-    return (all, recent, ['All', ..._equipmentIn(all)], common.toSet());
+    return (all, recent, _equipmentIn(all), common.toSet());
   }
 
   /// No equipment, then what most exercises use, and Other last.
@@ -61,159 +109,247 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   }
 
   @override
-  Widget build(BuildContext context) => Loader(
-    load: _load,
-    builder: (context, data) => Column(
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_searching,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leaveSearch();
+    },
+    child: Loader(load: _load, builder: _body),
+  );
+
+  Widget _body(BuildContext context, _Catalogue data) {
+    final big = isBigText(context);
+    final title = _searching ? null : widget.title;
+    final filters = FilterLine([
+      (name: 'Muscle', options: muscleGroups, chosen: _group, choose: (v) => setState(() => _group = v)),
+      (name: 'Equipment', options: data.$3, chosen: _equipment, choose: (v) => setState(() => _equipment = v)),
+    ]);
+    // With large words these scroll with the list, or nothing of it would be left to see.
+    final above = <Widget>[if (big) filters];
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: TextField(
-            textInputAction: TextInputAction.search,
-            onChanged: (text) => setState(() => _search = text.trim()),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: 'Search ${data.$1.length} exercises',
-            ),
+        // With Reduce motion it is there at once. AnimatedSize cannot take no time at all.
+        if (MediaQuery.disableAnimationsOf(context))
+          _above(title)
+        else
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _above(title),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Wrap(
-            spacing: 16,
-            children: [
-              _filter('Muscle', _group, ['All', ...muscleGroups], (value) => _group = value),
-              _filter('Equipment', _equipment, data.$3, (value) => _equipment = value),
-            ],
-          ),
-        ),
+        _field(context, data.$1.length),
+        if (!big) filters,
         Expanded(
-          child: _search.isEmpty && _group == 'All'
-              ? _list(data.$1, data.$2, data.$4)
+          child: _search.isEmpty && _group == null
+              ? _list(context, data.$1, data, above)
               : Loader(
                   part: true,
                   of: (_search, _group),
-                  load: () => store.exercises(search: _search, group: _group == 'All' ? null : _group),
-                  builder: (context, found) => _list(found, data.$2, data.$4),
+                  load: () => store.exercises(search: _search, group: _group),
+                  builder: (context, found) => _list(context, found, data, above),
                 ),
         ),
       ],
-    ),
-  );
+    );
+  }
 
-  Widget _filter(String title, String current, List<String> choices, ValueChanged<String> update) => Semantics(
-    button: true,
-    label: current == 'All' ? null : title,
-    child: InkWell(
-      onTap: () async {
-        FocusScope.of(context).unfocus();
-        final value = await choose(context, title, [for (final label in choices) (label, label)], current: current);
-        if (mounted && value != null) setState(() => update(value));
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: Text(current == 'All' ? title : current)),
-            const Icon(Icons.expand_more),
-          ],
-        ),
+  Widget _above(Widget? title) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (!_searching) ?widget.top, ?title]);
+
+  Widget _field(BuildContext context, int count) {
+    final c = context.colors;
+    const shape = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(3)), borderSide: BorderSide.none);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(_searching ? 8 : 24, _searching ? 8 : 0, 24, 0),
+      child: Row(
+        children: [
+          if (_searching)
+            IconButton(
+              tooltip: 'Back',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Glyph(Glyphs.back, color: c.ink),
+              onPressed: _leaveSearch,
+            ),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: TextField(
+                controller: _text,
+                focusNode: _focus,
+                textInputAction: TextInputAction.search,
+                style: AppType.text,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  prefixIcon: _searching ? null : Icon(Icons.search, size: 24, color: c.dim),
+                  suffixIcon: _text.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear the search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_text.clear),
+                        ),
+                  hintText: 'Search $count exercises',
+                  hintStyle: AppType.text.copyWith(color: c.dim),
+                  border: shape,
+                  enabledBorder: shape,
+                  focusedBorder: shape,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _list(List<Exercise> found, List<String> recent, Set<Object?> common) {
+  Widget _list(BuildContext context, List<Exercise> found, _Catalogue data, List<Widget> above) {
+    final (_, recent, _, common) = data;
     final matches = {
       for (final e in found)
-        if (_equipment == 'All' || e.equipment.contains(_equipment)) e.id: e,
+        if (_equipment == null || e.equipment.contains(_equipment)) e.id: e,
     };
+    final filtered = _group != null || _equipment != null;
+    final again = Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: QuietAction('Show all again', () => setState(() => _group = _equipment = null)),
+      ),
+    );
+    final items = <Object>[...above];
     if (matches.isEmpty) {
-      return ListView(
-        children: [
-          const Say('Nothing found. Try another name, or create your own exercise.'),
-          if (_group != 'All' || _equipment != 'All')
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: TextAction('Clear filters', () => setState(() => _group = _equipment = 'All')),
-            ),
-        ],
-      );
-    }
-    final items = <Object>[];
-    if (_search.isNotEmpty) {
-      items.addAll(matches.values);
+      items.add(_Nothing(_search, again: filtered ? again : null));
     } else {
-      final latest = recent.where(matches.containsKey).take(3).toList();
-      if (latest.isNotEmpty) {
-        items.add('You did these lately');
-        for (final id in latest) {
-          items.add(matches.remove(id)!);
+      if (filtered) items.add(again);
+      if (_search.isNotEmpty) {
+        items.addAll(matches.values);
+      } else {
+        // With a filter the order stays, and the headings go.
+        final latest = recent.where(matches.containsKey).take(3).toList();
+        if (latest.isNotEmpty) {
+          if (!filtered) items.add('You did these lately');
+          for (final id in latest) {
+            items.add(matches.remove(id)!);
+          }
         }
-      }
-      // Each part keeps the order of the core: most done, then best known, then by name.
-      for (final (heading, known) in [('Most common', true), ('Other exercises', false)]) {
-        final part = matches.values.where((e) => common.contains(e.id) == known);
-        if (part.isNotEmpty) {
-          items
-            ..add(heading)
-            ..addAll(part);
+        // Each part keeps the order of the core: most done, then best known, then by name.
+        for (final (heading, known) in [('Most common', true), ('Other exercises', false)]) {
+          final part = matches.values.where((e) => common.contains(e.id) == known);
+          if (part.isNotEmpty) {
+            if (!filtered) items.add(heading);
+            items.addAll(part);
+          }
         }
       }
     }
     return ListView.builder(
-      key: ValueKey((_search, _group, _equipment)),
+      // The list without a search keeps its place while one searches.
+      key: _search.isEmpty
+          ? PageStorageKey<String>('exercises $_group $_equipment')
+          : ValueKey((_search, _group, _equipment)),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
       itemCount: items.length,
       // Rows read the theme through this page, not through the list: a change of theme while the
       // list is open would leave rows that asked the list itself in the old colours.
-      itemBuilder: (_, i) {
-        final item = items[i];
-        return item is String ? SectionTitle(item) : _row(context, item as Exercise);
+      itemBuilder: (_, i) => switch (items[i]) {
+        final String heading => Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 4),
+          child: Semantics(header: true, child: Text(heading, style: AppType.weight(700, 17))),
+        ),
+        final Exercise e => _row(context, e),
+        final other => other as Widget,
       },
     );
   }
 
   Widget _row(BuildContext context, Exercise e) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final selected = widget.chosen.contains(e.id);
-    final picking = widget._showChecks || widget.chosen.isNotEmpty;
-    return Ruled(
+    final chosen = widget.chosen?.contains(e.id);
+    final big = isBigText(context);
+    return MergeSemantics(
       key: ValueKey(e.id),
-      minHeight: 92,
-      selected: picking ? selected : null,
-      onTap: () => widget.onTap(e),
-      child: Row(
-        spacing: 16,
-        children: [
-          // Large words need the width.
-          SizedBox(
-            width: isBigText(context) ? 56 : 88,
-            height: isBigText(context) ? 56 : 80,
-            child: ExerciseImage(pictureId(e)),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(e.name, style: text.titleSmall),
-                Text(
-                  [
-                    muscleName(mainMuscle(e)),
-                    ...e.equipment.map((s) => s.toLowerCase()),
-                  ].where((s) => s.isNotEmpty).join(', '),
-                  style: text.bodySmall!.copyWith(color: c.dim),
-                ),
-              ],
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => widget.onTap(e),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 92),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+              child: Row(
+                spacing: 16,
+                children: [
+                  // Large words need the width.
+                  SizedBox(width: big ? 56 : 88, height: big ? 56 : 80, child: ExerciseImage(pictureId(e))),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(e.name, style: AppType.weight(650, 17).copyWith(height: 1.25)),
+                        Text(
+                          e.custom ? 'Yours' : capitalised(muscleGroup(mainMuscle(e))),
+                          style: AppType.small.copyWith(color: context.colors.dim),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (chosen != null)
+                    Semantics(
+                      label: chosen ? 'chosen' : 'not chosen',
+                      child: chosen ? const ChosenMark() : const SizedBox(width: 28, height: 10),
+                    ),
+                ],
+              ),
             ),
           ),
-          Icon(
-            picking ? (selected ? Icons.check_box : Icons.check_box_outline_blank) : Icons.chevron_right,
-            color: selected ? c.ink : c.dim,
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Nothing found, and the likely ways on.
+class _Nothing extends StatelessWidget {
+  const _Nothing(this.search, {this.again});
+  final String search;
+  final Widget? again;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Lean(
+            search.isEmpty ? 'Nothing like that' : 'Nothing called “$search”',
+            AppType.question.copyWith(fontSize: 40),
+            header: true,
+          ),
+        ),
+        if (search.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text('Try another word, or make it yourself.', style: AppType.text),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: BigButton(
+              'Make “$search”',
+              () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => NewExercisePage(name: search))),
+              kind: BigKind.second,
+            ),
+          ),
+        ],
+        ?again,
+      ],
+    ),
+  );
 }

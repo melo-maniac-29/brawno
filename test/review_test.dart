@@ -4,7 +4,6 @@ import 'package:fit_app/online/publish_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/team/state.dart';
-import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -163,7 +162,7 @@ void main() {
     await tester.touch(find.text('Add warm-up'));
     await tester.enterText(find.byType(TextField), 'Lat pulldown');
     await tester.answer();
-    await tester.touch(find.widgetWithText(Ruled, 'Lat pulldown').first);
+    await tester.touch(find.byKey(const ValueKey('lat-pulldown')));
     await tester.touch(find.text('Add 1 exercise'));
     expect(find.text('10 reps'), findsOneWidget);
   });

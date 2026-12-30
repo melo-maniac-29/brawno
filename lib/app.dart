@@ -27,6 +27,9 @@ final settings = ValueNotifier(
   ),
 );
 
+/// While the exercises are searched the tabs make room.
+final searchingExercises = ValueNotifier(false);
+
 /// Which tab is shown.
 final homeTab = ValueNotifier(0);
 

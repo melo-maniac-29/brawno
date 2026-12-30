@@ -45,9 +45,12 @@ void main() {
     expect(find.byType(ExercisePage), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.hit(find.byTooltip('Back'));
+    // Still searching: the tabs and the title stay away until the search is left.
+    expect(find.text('dumbbell bench press'), findsOneWidget);
+    expect(find.text('Plans'), findsNothing);
+    await tester.hit(find.byTooltip('Back'));
     expect(find.text('New'), findsOneWidget);
     expect(find.text('Plans'), findsOneWidget);
-    expect(find.text('dumbbell bench press'), findsOneWidget);
   });
 
   for (final (dark, scale) in [(true, 1.0), (false, 2.0)]) {

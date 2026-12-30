@@ -1,11 +1,11 @@
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Theme;
@@ -63,6 +63,11 @@ void main() {
     expect(hint(), findsNothing, reason: 'the player is not ready yet');
     await playerSays(tester, id, 'ready');
     expect(hint(), findsOneWidget);
+    await tester.ensureVisible(find.byType(PlayerView));
+    await tester.pump();
+    await tester.drag(find.byType(PlayerView), const Offset(60, 0));
+    await tester.pump();
+    expect(hint(), findsNothing, reason: 'gone once it has been turned');
     await playerSays(tester, id, 'error');
     expect(hint(), findsNothing, reason: 'this phone cannot show it');
   });
@@ -113,16 +118,35 @@ void main() {
     await tester.show(const ExercisePage(bench));
     expect(fake.asked, contains('$bench female'));
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
-    // The same row of buttons as in the workout, good form first and chosen.
+    // Rows under one heading, the right way first and shown.
+    expect(find.text('Often done wrong'), findsOneWidget);
     Offset at(String text) => tester.getTopLeft(find.text(text));
-    expect(at(mistake.label).dy, at('Good form').dy);
-    expect(at(mistake.label).dx, greaterThan(at('Good form').dx));
-    bool chosen(String text) => tester.widget<SlantButton>(find.widgetWithText(SlantButton, text)).chosen!;
-    expect((chosen('Good form'), chosen(mistake.label)), (true, false));
+    expect(at(mistake.label).dy, greaterThan(at('The right way').dy));
+    expect(at(mistake.label).dx, at('The right way').dx);
+    bool shown(String text) => find
+        .descendant(of: find.widgetWithText(SheetRow, text), matching: find.byType(ChosenMark))
+        .evaluate()
+        .isNotEmpty;
+    expect((shown('The right way'), shown(mistake.label)), (true, false));
     await tester.hit(find.text(mistake.label));
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, mistake.id);
-    await tester.hit(find.text('Good form'));
+    expect((shown('The right way'), shown(mistake.label)), (false, true));
+    await tester.hit(find.text('The right way'));
     expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, isNull);
+  });
+
+  testWidgets('a mistake chosen below brings the figure back into sight', (tester) async {
+    fake.download.complete();
+    final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.last;
+    await tester.show(const ExercisePage(bench));
+    tester.view.physicalSize = const Size(360, 480);
+    await tester.answer();
+    await tester.dragFrom(const Offset(180, 450), const Offset(0, -600));
+    await tester.answer();
+    expect(tester.getTopLeft(find.byType(PlayerView)).dy, lessThan(0));
+    await tester.hit(find.text(mistake.label));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getTopLeft(find.byType(PlayerView)).dy, greaterThanOrEqualTo(0));
   });
 
   testWidgets('a custom exercise borrows the movement and its mistakes', (tester) async {
@@ -144,13 +168,14 @@ void main() {
     await tester.hit(find.text('open'));
     expect(fake.asked, isEmpty);
     expect(find.byType(PlayerView), findsNothing);
-    expect(find.text('Chest'), findsOneWidget);
+    expect(find.text('Works your chest.'), findsOneWidget);
+    expect(find.text('Often done wrong'), findsNothing);
 
-    await tester.hit(find.text('Delete exercise'));
+    await tester.hit(find.text('Delete this exercise'));
     expect(find.text('Delete My press?'), findsOneWidget);
     await tester.hit(find.text('Keep it'));
     expect(await tester.core(() => store.exercises(search: 'my press')), hasLength(1));
-    await tester.hit(find.text('Delete exercise'));
+    await tester.hit(find.text('Delete this exercise'));
     await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(await tester.core(() => store.exercises(search: 'my press')), isEmpty);
     expect(find.text('open'), findsOneWidget);
@@ -170,7 +195,7 @@ void main() {
     await store.finishWorkout(name: 'Push', notes: '', endedMs: at + 1000, updateRoutine: false);
   }
 
-  testWidgets('your best, the change and the graph, and the full history one tap away', (tester) async {
+  testWidgets('your best, how far it has come, and all your times one tap away', (tester) async {
     await tester.core(() async {
       await did(1, 22500, 10);
       await did(8, 30000, 6);
@@ -179,11 +204,10 @@ void main() {
     await tester.show(ExercisePage(bench, now: () => DateTime(2026, 12, 29)));
     expect(find.text('Your best'), findsOneWidget);
     expect(find.text('30 kg'), findsOneWidget);
-    expect(find.text('Heaviest, 6 reps'), findsOneWidget);
-    expect(find.text('+5 kg'), findsOneWidget);
-    expect(find.text('Since October'), findsOneWidget);
-    expect(find.byType(LineGraph), findsOneWidget);
-    await tester.hit(find.text('Full history'));
+    expect(find.text('6 times, on 8 October'), findsOneWidget);
+    expect(find.text('7.5 kg more than in October'), findsOneWidget);
+    expect(find.byType(LineGraph), findsNothing);
+    await tester.hit(find.text('All your times'));
     await tester.scrollUntilVisible(find.text('27.5 kg × 8'), 100, scrollable: find.byType(Scrollable).last);
   });
 
@@ -191,16 +215,15 @@ void main() {
     await tester.core(() => did(1, 22500, 10));
     await tester.show(const ExercisePage(bench));
     expect(find.text('22.5 kg'), findsOneWidget);
-    expect(find.textContaining('Since'), findsNothing);
-    expect(find.byType(LineGraph), findsNothing);
-    expect(find.text('Full history'), findsOneWidget);
+    expect(find.textContaining('than in'), findsNothing);
+    expect(find.text('All your times'), findsOneWidget);
   });
 
-  testWidgets('an exercise never done says so in one line', (tester) async {
+  testWidgets('an exercise never done says nothing about it', (tester) async {
     await tester.show(const ExercisePage(bench));
-    expect(find.text('You have not done this exercise yet.'), findsOneWidget);
-    expect(find.text('Full history'), findsNothing);
-    expect(find.byType(LineGraph), findsNothing);
+    expect(find.textContaining('not done'), findsNothing);
+    expect(find.text('Your best'), findsNothing);
+    expect(find.text('All your times'), findsNothing);
   });
 
   testWidgets('your best fits 320 px at 200%', (tester) async {
@@ -212,7 +235,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 700);
     await tester.answer();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Full history'));
+    await tester.ensureVisible(find.text('All your times'));
     await tester.pump();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

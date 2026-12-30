@@ -6,16 +6,17 @@ import 'package:fit_app/library/form_choices.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
-import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens one exercise: 3D, common mistakes and muscles, with its history a tap away.
@@ -37,7 +38,9 @@ class _ExercisePageState extends State<ExercisePage> {
   String? _mistake;
   var _scrolledAway = false;
   var _turnable = false;
+  var _turned = false;
   var _deleted = false;
+  final _stage = GlobalKey();
 
   Future<_Data> _load() async {
     final exercise = await store.exercise(id: widget.id);
@@ -50,7 +53,7 @@ class _ExercisePageState extends State<ExercisePage> {
     final yes = await confirm(
       context,
       title: 'Delete ${e.name}?',
-      body: 'Past workouts and routines that use it keep it.',
+      body: 'Your workouts that use it keep it.',
       action: 'Delete',
     );
     if (!yes || !mounted) return;
@@ -60,37 +63,45 @@ class _ExercisePageState extends State<ExercisePage> {
     dataChanged.value++;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    const back = PageTop(back: true);
-    return Scaffold(
-      body: SafeArea(
-        child: Loader(
-          header: back,
-          // A deleted exercise is gone; do not look for it while leaving.
-          load: () => _deleted ? Completer<_Data>().future : _load(),
-          builder: (context, data) => Column(
-            children: [
-              back,
-              Expanded(child: _body(context, data)),
-            ],
-          ),
-        ),
+  /// Shows the mistake, and the figure with it if that has left the page above.
+  void _show(String? mistake) {
+    setState(() => _mistake = mistake);
+    final stage = _stage.currentContext;
+    if (stage == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        stage,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       ),
     );
   }
 
+  @override
+  Widget build(BuildContext context) => SubPage(
+    top: const PageHead(),
+    child: Loader(
+      // A deleted exercise is gone; do not look for it while leaving.
+      load: () => _deleted ? Completer<_Data>().future : _load(),
+      builder: _body,
+    ),
+  );
+
+  /// 290 high, 220 on a low screen and half of one on its side. Large words under the picture
+  /// need room of their own.
+  double _stageHeight(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final height = screen.width > screen.height ? screen.height / 2 : (screen.height < 600 ? 220.0 : 290.0);
+    return isBigText(context) ? max(height, min(MediaQuery.textScalerOf(context).scale(200), 400)) : height;
+  }
+
   Widget _body(BuildContext context, _Data data) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
+    final dim = context.colors.dim;
     final e = data.exercise;
     final clip = hasClip(e.clipId) ? e.clipId : null;
-    // Large words under the picture need room of their own.
-    final stage = max(
-      (MediaQuery.sizeOf(context).height * 0.385).clamp(240.0, 420.0),
-      min(MediaQuery.textScalerOf(context).scale(200), 400.0),
-    );
-    final dim = text.bodySmall!.copyWith(color: c.dim);
+    final stage = _stageHeight(context);
+    final works = worksText(e);
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (scroll) {
         final away = scroll.metrics.axis == Axis.vertical && scroll.metrics.pixels > stage * 0.8;
@@ -98,155 +109,168 @@ class _ExercisePageState extends State<ExercisePage> {
         return false;
       },
       child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (clip != null)
               SizedBox(
+                key: _stage,
                 height: stage,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Semantics(
-                      container: true,
-                      label: '${e.name} in 3D.${_turnable ? ' Drag to turn.' : ''}',
-                      child: ModelView(
-                        clip,
-                        mistake: _mistake,
-                        paused: _scrolledAway,
-                        onTurnable: (can) => setState(() => _turnable = can),
+                    Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerMove: (_) {
+                        if (_turnable && !_turned) setState(() => _turned = true);
+                      },
+                      child: Semantics(
+                        container: true,
+                        label: '${e.name} in 3D${_turnable ? ', drag to turn' : ''}',
+                        child: ModelView(
+                          clip,
+                          mistake: _mistake,
+                          paused: _scrolledAway,
+                          onTurnable: (can) => setState(() => _turnable = can),
+                        ),
                       ),
                     ),
-                    if (_turnable)
+                    if (_turnable && !_turned)
                       Positioned(
                         left: 24,
                         top: 16,
                         child: IgnorePointer(
-                          child: ExcludeSemantics(child: Text('Drag to turn', style: dim)),
+                          child: ExcludeSemantics(
+                            child: Text('Drag to turn', style: AppType.small.copyWith(color: dim)),
+                          ),
                         ),
                       ),
                   ],
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Semantics(header: true, child: Text(e.name, style: text.headlineLarge!.copyWith(fontSize: 32))),
-                  const SizedBox(height: 8),
+                  Lean(e.name, AppType.question.copyWith(fontSize: 40), header: true),
                   if (howText(e) case final how?) ...[
-                    Text(how, style: text.bodyLarge!.copyWith(fontSize: 18)),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 12),
+                    Text(how, style: AppType.text.copyWith(fontSize: 18)),
                   ],
-                  Text(
-                    muscleText(e.muscles),
-                    style: TextStyle(color: c.hotText, fontWeight: FontWeight.w700),
-                  ),
-                  if (clip == null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('No 3D movement for this exercise.', style: TextStyle(color: c.dim)),
-                    ),
+                  if (works.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(works, style: AppType.text.copyWith(color: dim)),
+                  ],
                 ],
               ),
             ),
-            if (clip != null) FormChoices(e, chosen: _mistake, onChoose: (m) => setState(() => _mistake = m)),
-            ..._progress(context, data),
-            if (e.custom) Ruled(line: false, child: TextAction('Delete exercise', () => _delete(e))),
-            const SizedBox(height: 16),
+            if (clip != null) FormChoices(e, chosen: _mistake, onChoose: _show),
+            ..._best(context, data),
+            if (e.custom)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: QuietAction('Delete this exercise', () => _delete(e)),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  /// Your best and how far it has come, with every workout a tap away.
-  List<Widget> _progress(BuildContext context, _Data data) {
+  /// Your best, when, and how far it has come, with every time one tap away. Nothing for an
+  /// exercise never done.
+  List<Widget> _best(BuildContext context, _Data data) {
     final e = data.exercise;
-    final dim = Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim);
-    if (data.progress.isEmpty) {
-      return [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-          child: Text('You have not done this exercise yet.', style: TextStyle(color: context.colors.dim)),
-        ),
-      ];
-    }
-    final now = widget.now();
-    final measure = measuresFor(e, data.progress).firstOrNull;
-    final points = measure == null ? const <Point>[] : series(data.progress, measure);
-    final numbers = <Widget>[];
-    if (measure != null) {
-      final lower = lowerIsBetter(measure, e.kind);
-      final best = points.map((p) => p.value).reduce(lower ? min : max);
-      final record = data.records
-          .where((r) => r.kind == (lower ? RecordKind.leastAssistance : RecordKind.heaviestWeight))
-          .firstOrNull;
-      final reps = measure == Measure.weight && record?.value == best ? record?.set_.reps : null;
-      final label = switch (measure) {
-        Measure.weight when lower => 'Least help',
-        Measure.weight when e.kind == Kind.bodyweightAdded => 'Most added',
-        Measure.weight => 'Heaviest',
-        _ => measureName(measure, e.kind),
-      };
-      numbers.add(_number(measureText(measure, e, best), reps == null ? label : '$label, ${plural(reps, 'rep')}', dim));
-      if (points.length > 1) {
-        final since = sinceText(points.first.ms, now);
-        numbers.add(
-          _number(
-            gainText(points, (n) => measureText(measure, e, n)) ?? 'Same',
-            lower ? 'Help since $since' : 'Since $since',
-            dim,
-          ),
-        );
-      }
-    }
-    return [
-      if (numbers.isNotEmpty) ...[
-        const SectionTitle('Your best'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: isBigText(context)
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: numbers)
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    for (final number in numbers) Expanded(child: number),
-                    if (numbers.length == 1) const Spacer(),
-                  ],
-                ),
-        ),
-      ],
-      if (points.length > 1)
-        LineGraph(
-          points,
-          name: measureName(measure!, e.kind),
-          format: (n) => measureText(measure, e, n),
-          now: now,
-          lowerIsBetter: lowerIsBetter(measure, e.kind),
-          bare: true,
-          height: 90,
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-        child: TextAction('Full history', () => openExerciseHistory(context, e.id, now: widget.now)),
+    if (data.progress.isEmpty) return const [];
+    final all = Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+        child: QuietAction('All your times', () => openExerciseHistory(context, e.id, now: widget.now)),
       ),
+    );
+    final measure = measuresFor(e, data.progress).firstOrNull;
+    if (measure == null) return [all];
+    final now = widget.now();
+    final points = series(data.progress, measure);
+    final help = lowerIsBetter(measure, e.kind);
+    final best = points.map((p) => p.value).reduce(help ? min : max);
+    final record = data.records
+        .where((r) => r.kind == (help ? RecordKind.leastAssistance : RecordKind.heaviestWeight))
+        .firstOrNull;
+    final reps = measure == Measure.weight && record?.value == best ? record?.set_.reps : null;
+    final day = relativeDay(dayOf(points.firstWhere((p) => p.value == best).ms), now, inText: true);
+    final when = [
+      if (measure == Measure.weight && help) 'of help',
+      if (measure == Measure.weight && e.kind == Kind.bodyweightAdded) 'added',
+      if (reps != null) plural(reps, 'time'),
+      day == 'today' || day == 'yesterday' ? day : 'on $day',
+    ].join(', ');
+
+    String format(int value) => measureText(measure, e, value);
+    final first = points.first;
+    String? change;
+    // Alike as written is alike.
+    if (format(first.value) != format(best)) {
+      final since = sinceText(first.ms, now);
+      final recent = since.startsWith(RegExp(r'\d'));
+      change =
+          '${format((best - first.value).abs())} ${help ? 'less help' : 'more'} than ${recent ? 'on' : 'in'} $since';
+    }
+
+    // "30 kg": the number large, its unit small beside it.
+    final written = format(best);
+    final space = written.indexOf(' ');
+    final number = space < 0 ? written : written.substring(0, space);
+    final unit = space < 0 ? '' : written.substring(space);
+    final said = switch (unit) {
+      ' kg' => '$number kilograms',
+      ' lb' => '$number pounds',
+      _ => written,
+    };
+    final dim = context.colors.dim;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+        child: MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Your best', style: AppType.weight(700, 17)),
+              const SizedBox(height: 4),
+              Semantics(
+                label: said,
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text.rich(
+                    TextSpan(
+                      text: number,
+                      children: [
+                        TextSpan(
+                          text: unit,
+                          style: AppType.weight(650, 16).copyWith(color: dim),
+                        ),
+                      ],
+                    ),
+                    style: AppType.number(4),
+                    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                  ),
+                ),
+              ),
+              Text(when, style: AppType.text),
+              if (change != null) Text(change, style: AppType.text.copyWith(color: dim)),
+            ],
+          ),
+        ),
+      ),
+      all,
     ];
   }
-
-  Widget _number(String value, String label, TextStyle dim) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: Theme.of(context).textTheme.headlineLarge!.copyWith(fontSize: 36)),
-        ),
-        Text(label, style: dim),
-      ],
-    ),
-  );
 }

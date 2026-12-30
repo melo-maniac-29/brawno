@@ -120,7 +120,7 @@ void main() {
     expect(_player(tester).mistake, isNull);
     await tester.hit(find.text(mistake.label));
     expect(_player(tester).mistake, mistake.id);
-    await tester.hit(find.text('Good form'));
+    await tester.hit(find.text('The right way'));
     expect(_player(tester).mistake, isNull);
   });
 
