@@ -395,9 +395,12 @@ class _PlanPageState extends State<PlanPage> {
     final single = isOneDay(_plan);
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
-    // Said only where no gym is needed and the title does not say so.
-    final home =
-        _plan.place != Place.gym && !RegExp('home|dumbbell|equipment', caseSensitive: false).hasMatch(_plan.title);
+    // Where it is done, unless the words above say so already.
+    bool said(String words, String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(words);
+    final at = switch (_plan.place) {
+      Place.gym => said('${_plan.title} ${widget.offer?.why ?? ''}', 'gym') ? null : 'at the gym',
+      _ => said(_plan.title, 'home|dumbbell|equipment') ? null : 'at home',
+    };
     final minutes = planMinutes(_plan.routines, data.exercises);
     final rest = about.skip(1).join(' ');
     return ListView(
@@ -413,7 +416,9 @@ class _PlanPageState extends State<PlanPage> {
         else if (about.isNotEmpty)
           across(Text(about.first), top: 14),
         if (minutes > 0 && !(single && _plan.title.contains(' min')))
-          across(Text('About $minutes min${single ? '' : ' a day'}${home ? ', at home' : ''}', style: dim)),
+          across(Text(['About $minutes min${single ? '' : ' a day'}', ?at].join(', '), style: dim))
+        else if (at != null)
+          across(Text('${at[0].toUpperCase()}${at.substring(1)}', style: dim)),
         if (published != null) PublishedAbout(published),
         const SizedBox(height: 14),
         if (single)

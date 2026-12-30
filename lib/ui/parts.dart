@@ -112,7 +112,15 @@ class _BigButtonState extends State<BigButton> {
 
 /// A second thing to do, written as words. Two in a row stand 32 apart: `Wrap(spacing: 32)`.
 class QuietAction extends StatelessWidget {
-  const QuietAction(this.label, this.onPressed, {super.key, this.says, this.glyph, this.small = false});
+  const QuietAction(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.says,
+    this.glyph,
+    this.small = false,
+    this.centred = false,
+  });
   final String label;
   final VoidCallback? onPressed;
 
@@ -125,10 +133,13 @@ class QuietAction extends StatelessWidget {
   /// The smaller words beside the day bars.
   final bool small;
 
+  /// Under a button in the middle of the page: every line is in the middle too.
+  final bool centred;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final words = Text(label, semanticsLabel: says);
+    final words = Text(label, semanticsLabel: says, textAlign: centred ? TextAlign.center : null);
     final after = glyph == Glyphs.forward || glyph == Glyphs.list;
     final sign = glyph == null ? null : Glyph(glyph!, size: glyph == Glyphs.forward ? 16 : 20);
     return TextButton(
@@ -139,7 +150,7 @@ class QuietAction extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         shape: const RoundedRectangleBorder(),
-        alignment: Alignment.centerLeft,
+        alignment: centred ? Alignment.center : Alignment.centerLeft,
         foregroundColor: c.ink,
         disabledForegroundColor: c.dim,
         textStyle: AppType.weight(650, small ? 14 : 16),

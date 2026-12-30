@@ -117,6 +117,23 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('every line of the way to a backup is in the middle, also when it breaks', (tester) async {
+    await tester.openApp(textScale: 2, size: const Size(320, 640));
+    final words = tester.renderObject<RenderParagraph>(
+      find.descendant(of: find.text('Bring a backup back'), matching: find.byType(RichText)),
+    );
+    final lines = <double, Rect>{};
+    for (final box in words.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 19))) {
+      final rect = box.toRect().shift(words.localToGlobal(Offset.zero));
+      lines.update(rect.top, (line) => line.expandToInclude(rect), ifAbsent: () => rect);
+    }
+    expect(lines.length, 2);
+    // The space a line breaks at counts to neither side.
+    for (final line in lines.values) {
+      expect(line.center.dx, moreOrLessEquals(160, epsilon: 8), reason: '$lines');
+    }
+  });
+
   for (final (size, font) in [
     (const Size(320, 640), 56.0),
     (const Size(360, 780), 66.0),

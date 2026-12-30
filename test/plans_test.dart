@@ -870,6 +870,32 @@ void main() {
     expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
   });
 
+  testWidgets('a plan says that it needs a gym, unless its title does', (tester) async {
+    Future<void> page(String title, String place, {int days = 2}) async {
+      final routines = [
+        for (var i = 0; i < days; i++)
+          '{"name":"Day $i","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}',
+      ].join(',');
+      final file = '{"format":1,"title":"$title","place":"$place","days":$days,"routines":[$routines]}';
+      final plan = await tester.ask(() => store.readPlan(json: file));
+      await tester.pumpWidget(const SizedBox());
+      await tester.show(PlanPage(plan));
+      await tester.until(find.text(days == 1 ? 'Start' : 'Use this plan'));
+    }
+
+    Finder line(String pattern) => find.textContaining(RegExp(pattern));
+    await page('Mine', 'gym');
+    expect(line(r'^About \d+ min a day, at the gym$'), findsOneWidget);
+    await page('Mine', 'gym', days: 1);
+    expect(line(r'^About \d+ min, at the gym$'), findsOneWidget);
+    await page('Short, 20 min', 'gym', days: 1);
+    expect(find.text('At the gym'), findsOneWidget);
+    await page('My gym week', 'gym');
+    expect(line(r'^About \d+ min a day$'), findsOneWidget);
+    await page('Mine', 'none');
+    expect(line(r'^About \d+ min a day, at home$'), findsOneWidget);
+  });
+
   testWidgets('routines no day uses are shown under the week and saved with it', (tester) async {
     const file =
         '{"format":1,"title":"Spare","place":"gym","days":1,"routines":['

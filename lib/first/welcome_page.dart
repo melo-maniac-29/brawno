@@ -69,7 +69,7 @@ class _WelcomePageState extends State<WelcomePage> {
               child: Column(
                 children: [
                   BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
-                  QuietAction('Bring a backup back', () => _open(const BackupPage(welcome: true))),
+                  QuietAction('Bring a backup back', () => _open(const BackupPage(welcome: true)), centred: true),
                 ],
               ),
             ),
