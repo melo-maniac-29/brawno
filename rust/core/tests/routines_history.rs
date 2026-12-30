@@ -290,3 +290,40 @@ fn settings_have_defaults_and_are_kept() {
         120
     );
 }
+
+#[test]
+fn a_set_added_to_a_stand_in_asks_of_the_planned_exercise_what_its_last_set_did() {
+    let mut s = store();
+    let a = upper(&mut s);
+    let w = s.start_workout(Some(a), 1).unwrap();
+    let w = s
+        .swap_exercise(w.exercises[0].id, "machine".into())
+        .unwrap();
+    s.set_values(w.exercises[0].sets[2].id, kg(60, 5)).unwrap();
+    s.complete_set(w.exercises[0].sets[2].id, 2).unwrap();
+    s.add_set(w.exercises[0].id).unwrap();
+    s.finish_workout("Upper".into(), "".into(), 50, true)
+        .unwrap();
+    let press = &get(&s, a).exercises[0];
+    assert_eq!(press.exercise_id, "press");
+    assert_eq!(press.sets.len(), 4);
+    assert_eq!(press.sets[3], press.sets[2]);
+    assert_eq!(press.sets[3], plan(kg(20, 8)));
+}
+
+#[test]
+fn an_exercise_added_today_and_then_swapped_goes_into_the_routine_without_the_stand_ins_numbers() {
+    let mut s = store();
+    let a = upper(&mut s);
+    s.start_workout(Some(a), 1).unwrap();
+    let w = s.add_exercises(vec!["squat".into()]).unwrap();
+    let added = w.exercises[2].id;
+    let w = s.swap_exercise(added, "machine".into()).unwrap();
+    s.set_values(w.exercises[2].sets[0].id, kg(60, 5)).unwrap();
+    s.complete_set(w.exercises[2].sets[0].id, 2).unwrap();
+    s.finish_workout("Upper".into(), "".into(), 50, true)
+        .unwrap();
+    let squat = &get(&s, a).exercises[2];
+    assert_eq!(squat.exercise_id, "squat");
+    assert!(squat.sets.iter().all(|set| set.target == Values::default()));
+}

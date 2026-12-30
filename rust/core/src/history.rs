@@ -142,12 +142,20 @@ fn updated_routine(state: &State, plan: &Routine) -> Routine {
             let planned = first.plan_index.and_then(|i| plan.exercises.get(i));
             let sets: Vec<PlannedSet> = rows
                 .iter()
-                .flat_map(|r| &r.sets)
-                .map(|set| {
+                .flat_map(|r| r.sets.iter().map(move |set| (r, set)))
+                .map(|(row, set)| {
+                    let stood_in = row.exercise_id != row.planned_exercise_id;
                     let old = set.plan_set.and_then(|i| planned?.sets.get(i));
+                    // A set added to a stand-in says nothing of what was planned: its numbers are
+                    // for another exercise. It asks what the last planned set does.
+                    let old = old.or_else(|| planned?.sets.last().filter(|_| stood_in));
                     old.cloned().unwrap_or_else(|| PlannedSet {
                         set_type: set.set_type,
-                        target: set.values.clone(),
+                        target: if stood_in {
+                            Values::default()
+                        } else {
+                            set.values.clone()
+                        },
                         reps_max: None,
                         rest_s: set.rest_s,
                     })
