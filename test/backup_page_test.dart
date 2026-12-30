@@ -170,7 +170,7 @@ void main() {
       }
     });
     await tester.show(const WelcomePage());
-    await choose(tester, 'Restore from a backup');
+    await choose(tester, 'Bring a backup back');
     expect(find.text('Back up now'), findsNothing);
     await choose(tester, 'Choose a file');
     expect(find.textContaining('On this phone now'), findsNothing);

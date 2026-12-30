@@ -159,6 +159,36 @@ class QuietAction extends StatelessWidget {
   }
 }
 
+/// The top of a page over another: the way back, and at most one thing to do at the right, whose
+/// last letter ends on the margin.
+class PageHead extends StatelessWidget {
+  const PageHead({super.key, this.action});
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 24, 0),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Glyph(Glyphs.back, color: context.colors.ink),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          ?action,
+        ],
+      ),
+    ),
+  );
+}
+
 /// Minus or plus. Holding it repeats.
 class StepButton extends StatefulWidget {
   const StepButton(this.glyph, this.says, this.onStep, {super.key, this.wide = false, this.onLevel = false});
@@ -432,7 +462,7 @@ class _Rising extends CustomClipper<Path> {
 }
 
 /// The thin signs of the frames, drawn on a grid of 24.
-enum Glyphs { check, down, forward, minus, plus, list, undo, erase }
+enum Glyphs { check, down, forward, back, minus, plus, list, undo, erase }
 
 class Glyph extends StatelessWidget {
   const Glyph(this.glyph, {super.key, this.size = 24, this.stroke = 2, this.color});
@@ -469,6 +499,8 @@ class _GlyphPainter extends CustomPainter {
         line([6, 9, 12, 15, 18, 9]);
       case Glyphs.forward:
         line([9, 6, 15, 12, 9, 18]);
+      case Glyphs.back:
+        line([15, 6, 9, 12, 15, 18]);
       case Glyphs.minus:
         line([6, 12, 18, 12]);
       case Glyphs.plus:

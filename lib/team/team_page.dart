@@ -51,7 +51,11 @@ class TeamEntry extends StatelessWidget {
     this.routine,
     this.padding = const EdgeInsets.fromLTRB(24, 8, 24, 0),
     this.quiet = false,
+    this.label = 'Train together',
   });
+
+  /// What leads in, before one is in a team workout.
+  final String label;
 
   /// Written as words, on a page that has one button only.
   final bool quiet;
@@ -65,7 +69,7 @@ class TeamEntry extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([session, live]),
       builder: (context, _) {
-        final label = session.attached ? 'Your team workout' : 'Train together';
+        final label = session.attached ? 'Your team workout' : this.label;
         void open() => session.attached
             ? openWorkout(context)
             : Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TeamPage(routine: routine)));

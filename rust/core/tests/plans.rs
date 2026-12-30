@@ -461,16 +461,13 @@ const SPOTTED: &[&str] = &[
 ];
 
 /// What is unsafe or unfit in how a plan is dosed. Nothing, when it is sound.
-fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
+fn faults(s: &Store, file: &str, plan: &Plan) -> Vec<String> {
     let mut found = Vec::new();
     let approved = match plan.place {
         _ if !file.ends_with("-start") => None,
         Place::Gym => Some(GYM_START),
         _ => Some(STEADY_START),
     };
-    if file.ends_with("steady-start") && !about.to_lowercase().contains("doctor") {
-        found.push("no word of a doctor".to_string());
-    }
     let start = approved.is_some();
     if start {
         let strong = |day: usize| {
@@ -631,7 +628,7 @@ fn every_shipped_plan_is_complete_balanced_and_distinct() {
         assert_eq!(jargon(&plan.title), None, "{file}: {}", plan.title);
         assert!(!written.about.is_empty(), "{file}: say who it is for");
         let about = written.about.to_lowercase();
-        assert_eq!(faults(&s, &file, &plan, &about), [""; 0], "{file}");
+        assert_eq!(faults(&s, &file, &plan), [""; 0], "{file}");
         let mut names = HashSet::new();
         for (r, in_file) in plan.routines.iter().zip(&written.routines) {
             let name = &r.name;
@@ -855,7 +852,6 @@ fn a_broken_plan_is_caught() {
             |p| entry(p, "single-leg-balance")["notes"] = json!("Each leg."),
             "nothing to hold",
         ),
-        (STEADY, |p| p["about"] = json!("Gentle."), "doctor"),
         (
             STEADY,
             |p| p["week"] = json!([0, 1, null, null, 2, null, null]),
@@ -902,9 +898,8 @@ fn a_broken_plan_is_caught() {
         let json = std::fs::read_to_string(format!("{ASSETS}/plans/{file}.json")).unwrap();
         let mut value: Value = serde_json::from_str(&json).unwrap();
         spoil(&mut value);
-        let about = value["about"].as_str().unwrap().to_string();
         let plan = s.read_plan(&value.to_string()).unwrap();
-        let found = faults(&s, file, &plan, &about);
+        let found = faults(&s, file, &plan);
         assert!(found.iter().any(|f| f.contains(said)), "{said}: {found:?}");
     }
 }

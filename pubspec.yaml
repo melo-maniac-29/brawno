@@ -43,7 +43,6 @@ flutter:
     - assets/thumbs/
     - assets/loops/
     - assets/loops_large/
-    - assets/hero/
     - assets/fonts/OFL.txt
     - assets/licences/
   fonts:

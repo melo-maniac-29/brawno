@@ -1,22 +1,34 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/plans/plan_page.dart';
-import 'package:fit_app/plans/plan_row.dart';
+import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:fit_app/ui/page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fonts.dart';
 import 'live_support.dart';
 import 'support.dart';
 
 /// The workouts of the week for those new to the gym.
 const _start = ['Full body 1', 'Full body 2', 'Full body 3'];
+
+const _words = 'Walk in\nknowing\nwhat to do.';
+const _promise = 'Brawno gives you a plan, shows you every exercise and remembers what you lifted.';
+const _safety =
+    'Stop if something hurts, or if you feel chest pain, feel faint or cannot catch your breath. '
+    'Ask a doctor first if you have a health problem.';
+
+/// A large leaning title, which may hold its numbers to their words.
+Finder title(String words) => find.byWidgetPredicate((w) => w is Lean && w.text == words);
 
 extension on WidgetTester {
   Future<T> ask<T>(Future<T> Function() call) async => (await runAsync(call)) as T;
@@ -38,6 +50,7 @@ extension on WidgetTester {
     await ensureVisible(finder);
     await pump();
     await tap(finder);
+    await pump(const Duration(milliseconds: 200));
     await answer();
     await pump(const Duration(seconds: 1));
   }
@@ -49,73 +62,138 @@ extension on WidgetTester {
   }
 
   /// Opens the app as a new person finds it.
-  Future<void> openApp({double textScale = 1, bool dark = true}) =>
-      show(const Shell(), textScale: textScale, dark: dark);
-
-  Future<void> toSetup() => hit(find.text('Start training'));
-
-  /// From the questions to the list of plans that fit them.
-  Future<void> toChoices() async {
-    await hit(find.text('Show plans'));
-    await until(find.byType(PlanRow));
+  Future<void> openApp({double textScale = 1, bool dark = true, Size size = const Size(360, 780)}) async {
+    await show(const Shell(), textScale: textScale, dark: dark);
+    view.physicalSize = size;
+    await pump();
   }
 
-  Future<void> openPlan(String title) async {
-    await scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).last);
-    await hit(find.text(title));
-    await until(find.text('Use this week'));
+  Future<void> toQuestions() => hit(find.text('Find my plan'));
+
+  /// Answers the questions and waits for the plan that is offered.
+  Future<void> toPlan({String place = 'Gym', int days = 3, String lifted = 'I am new to it'}) async {
+    await toQuestions();
+    await hit(find.text(place));
+    await hit(find.bySemanticsLabel('$days days a week'));
+    if (place == 'Gym') await hit(find.text(lifted));
+    await until(find.text('Use this plan'));
   }
 
-  /// The first plan offered for the gym, three days.
-  Future<void> toPlan() async {
-    await toSetup();
-    await toChoices();
-    await openPlan('New to the gym, 3 days');
+  Future<void> reach(Finder finder) async {
+    await scrollUntilVisible(finder, 200, scrollable: _planList);
+    await pump(const Duration(milliseconds: 300));
   }
-
-  /// The routine names on the plan's page, scrolling to each.
-  Future<void> seeRoutine(String name) => scrollUntilVisible(find.text(name), 200, scrollable: _planList);
 }
 
-Finder get _planList => find.descendant(of: find.byType(PlanPage), matching: find.byType(Scrollable)).first;
+Finder get _planList => find
+    .descendant(
+      of: find.byType(PlanPage).last,
+      matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
+    )
+    .first;
 
 void main() {
+  useAppFonts();
   useLiveModel();
   // An asset kept by one test never arrives in the next.
-  setUp(rootBundle.clear);
+  setUp(() {
+    rootBundle.clear();
+    plans = ShippedPlans();
+  });
 
-  testWidgets('a new person is welcomed, with gym and 3 days chosen', (tester) async {
+  testWidgets('a new person is told what the app does, with one button', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.openApp();
-    expect(find.text('Know what to lift next, and how'), findsOneWidget);
-    expect(find.text('Free. No account. Works without internet.'), findsOneWidget);
-    expect(find.bySemanticsLabel('Lat pulldown from behind, back muscles working'), findsOneWidget);
+    expect(find.text(_words), findsOneWidget);
+    expect(find.bySemanticsLabel('Walk in knowing what to do.'), findsOneWidget);
+    expect(find.text(_promise), findsOneWidget);
+    expect(find.text('At the gym or at home. Free, no account.'), findsOneWidget);
+    expect(find.text('Bring a backup back'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
     expect(find.byType(TabNav), findsNothing);
-
-    await tester.toSetup();
-    expect(tester.getSemantics(find.text('Gym')), isSemantics(isSelected: true));
-    expect(tester.getSemantics(find.text('No equipment')), isSemantics(isSelected: false));
-    expect(tester.getSemantics(find.bySemanticsLabel('3 days a week')), isSemantics(isSelected: true));
-    expect(tester.getSemantics(find.bySemanticsLabel('2 days a week')), isSemantics(isSelected: false));
-    expect(find.bySemanticsLabel('1 day a week'), findsNothing);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
   });
 
-  for (final (textScale, height) in [(1.0, 780.0), (1.0, 640.0), (2.0, 640.0)]) {
-    testWidgets('Start training is on screen without scrolling ($textScale, $height)', (tester) async {
-      await tester.openApp(textScale: textScale);
-      tester.view.physicalSize = Size(360, height);
-      await tester.pump();
-      expect(tester.getRect(find.widgetWithText(MainButton, 'Start training')).bottom, lessThanOrEqualTo(height));
+  for (final (size, font) in [
+    (const Size(320, 640), 56.0),
+    (const Size(360, 780), 66.0),
+    (const Size(412, 900), 76.0),
+    (const Size(360, 568), 48.0),
+  ]) {
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('the words are three lines and as large as the page allows ($size, $textScale)', (tester) async {
+        await tester.openApp(textScale: textScale, size: size);
+        final words = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(_words), matching: find.byType(RichText)),
+        );
+        expect(words.text.style!.fontSize, font);
+        expect(words.textScaler, TextScaler.noScaling);
+        expect((words.size.height / (font * 0.94)).round(), 3);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final (textScale, height) in [(1.0, 780.0), (1.0, 568.0), (2.0, 640.0), (2.0, 568.0)]) {
+    testWidgets('Find my plan is on screen without scrolling ($textScale, $height)', (tester) async {
+      await tester.openApp(textScale: textScale, size: Size(360, height));
+      expect(tester.getRect(find.widgetWithText(BigButton, 'Find my plan')).bottom, lessThanOrEqualTo(height));
       expect(tester.takeException(), isNull);
     });
   }
 
+  testWidgets('nothing is chosen for you, and an answer stays marked on the way back', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.openApp();
+    await tester.toQuestions();
+    for (final answer in ['Gym', 'Home, with dumbbells', 'No equipment']) {
+      expect(tester.getSemantics(find.text(answer)), isSemantics(isButton: true, isSelected: false));
+    }
+    await tester.hit(find.text('Gym'));
+    for (var days = 2; days <= 6; days++) {
+      expect(tester.getSemantics(find.bySemanticsLabel('$days days a week')), isSemantics(isSelected: false));
+    }
+    expect(find.text('Not sure? Take 3. You can change it at any time.'), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('4 days a week'));
+    for (final answer in ['I am new to it', 'Yes, I already lift', 'I want to go gently']) {
+      expect(tester.getSemantics(find.text(answer)), isSemantics(isButton: true, isSelected: false));
+    }
+    await tester.systemBack();
+    expect(tester.getSemantics(find.bySemanticsLabel('4 days a week')), isSemantics(isSelected: true));
+    await tester.systemBack();
+    expect(tester.getSemantics(find.text('Gym')), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.text('No equipment')), isSemantics(isSelected: false));
+    await tester.systemBack();
+    expect(find.text('Find my plan'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('an answer is lit for a moment before the page goes, and at once with less motion', (tester) async {
+    await tester.openApp();
+    await tester.toQuestions();
+    await tester.tap(find.text('Gym'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('How many days a week?'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.pump(const Duration(seconds: 1));
+    expect(title('How many days a week?'), findsOneWidget);
+
+    await tester.systemBack();
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    await tester.tap(find.text('Gym'));
+    await tester.pump();
+    await tester.pump();
+    expect(title('How many days a week?'), findsOneWidget);
+  });
+
   testWidgets('the unit changes with one tap and is saved', (tester) async {
     await tester.openApp();
-    await tester.toSetup();
+    await tester.toQuestions();
+    await tester.hit(find.text('No equipment'));
     expect(find.text('Weights in kg'), findsOneWidget);
     await tester.hit(find.text('Use lb'));
     expect(find.text('Weights in lb'), findsOneWidget);
@@ -125,34 +203,156 @@ void main() {
     expect((await tester.ask(store.settings)).pounds, isFalse);
   });
 
-  testWidgets('using a week saves it once and lands on Today', (tester) async {
+  testWidgets('using the plan saves it once and lands on Today, without a note', (tester) async {
     await tester.openApp();
     await tester.toPlan();
+    expect(title('New to the gym, 3 days'), findsOneWidget);
+    expect(find.text('For the gym, 3 days a week, new to lifting.'), findsOneWidget);
+    expect(find.text('Send it'), findsNothing);
     for (final name in _start) {
-      await tester.seeRoutine(name);
+      await tester.reach(find.text(name));
     }
     expect(await tester.names(), isEmpty);
 
     // Two taps before anything has been drawn again.
-    await tester.tap(find.text('Use this week'));
-    await tester.tap(find.text('Use this week'), warnIfMissed: false);
+    await tester.tap(find.text('Use this plan'));
+    await tester.tap(find.text('Use this plan'), warnIfMissed: false);
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), _start);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(await tester.welcomed(), isTrue);
     expect(find.text('Week'), findsOneWidget);
-    expect(find.text('Use this week'), findsNothing);
+    expect(find.text('Use this plan'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('a double tap on the way to a step does not press its button too', (tester) async {
+  testWidgets('at home there are two questions', (tester) async {
     await tester.openApp();
-    await tester.tap(find.text('Start training'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Show plans'), warnIfMissed: false);
+    await tester.toPlan(place: 'No equipment', days: 2);
+    expect(title('No equipment, 2 days'), findsOneWidget);
+    expect(find.text('Two full body days.'), findsOneWidget);
+    expect(find.textContaining('For the gym'), findsNothing);
+  });
+
+  testWidgets('I want to go gently leads to the gentle plan for every number of days', (tester) async {
+    await tester.openApp();
+    await tester.toQuestions();
+    await tester.hit(find.text('Gym'));
+    for (var days = 2; days <= 6; days++) {
+      await tester.hit(find.bySemanticsLabel('$days days a week'));
+      await tester.hit(find.text('I want to go gently'));
+      await tester.until(find.text('Use this plan'));
+      expect(title('Gentle start, 3 days'), findsOneWidget, reason: '$days');
+      expect(
+        find.text(
+          days == 3
+              ? 'Slow and steady. A chair and a wall are enough, at the gym or at home.'
+              : 'You asked for $days days. This plan has 3, with a day of rest in between.',
+        ),
+        findsOneWidget,
+        reason: '$days',
+      );
+      expect(find.text('Older or unsteady?'), findsNothing);
+      await tester.systemBack();
+      await tester.systemBack();
+    }
+  });
+
+  testWidgets('a plan names its days, opens one at a time and shows an exercise', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.openApp();
+    await tester.toPlan();
+    expect(find.text('About 55 min a day'), findsOneWidget);
+    expect(find.text('Leg press, chest press, palms-in pulldown and 4 more'), findsOneWidget);
+    expect(find.text('Machine horizontal leg press'), findsNothing);
+    final monday = find.bySemanticsLabel(RegExp('^Monday, Full body 1, leg press'));
+    expect(tester.getSemantics(monday), isSemantics(isButton: true, hasExpandedState: true, isExpanded: false));
+    await tester.hit(find.text('Full body 1'));
+    await tester.reach(find.text('Machine horizontal leg press'));
+    expect(find.text('2 × 10 to 12'), findsWidgets);
+    expect(find.text('Warm up'), findsOneWidget);
+    await tester.hit(find.text('Machine horizontal leg press'));
+    await tester.until(find.textContaining('Push until almost straight'));
+    await tester.systemBack();
+
+    // Another day closes the first.
+    await tester.reach(find.text('Full body 2'));
+    await tester.hit(find.text('Full body 2'));
+    expect(find.text('Machine horizontal leg press'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('how to train and the safety line stand under the days', (tester) async {
+    await tester.openApp();
+    await tester.toPlan();
+    await tester.reach(find.text(_safety));
+    await tester.reach(find.text('How to train'));
+    await tester.reach(find.textContaining('Machines come first'));
+    expect(find.textContaining('For your first months'), findsNothing, reason: 'the reason takes its place');
+  });
+
+  testWidgets('older or unsteady is one row away, at the gym or at home', (tester) async {
+    await tester.openApp();
+    await tester.toPlan(place: 'Home, with dumbbells', days: 3);
+    await tester.reach(find.text('Older or unsteady?'));
+    expect(find.text('Gentle start, 3 days, at home'), findsOneWidget);
+    await tester.hit(find.text('Older or unsteady?'));
+    await tester.until(title('Gentle start, 3 days'));
+    expect(find.text('Older or unsteady?'), findsNothing);
+    await tester.hit(find.text('Use this plan'));
+    await tester.until(find.byType(TabNav));
+    expect((await tester.ask(store.weeks)).single.name, 'Gentle start, 3 days');
+  });
+
+  testWidgets('other plans are a choice, with the way back to each question', (tester) async {
+    await tester.openApp();
+    await tester.toPlan();
+    await tester.hit(find.text('Other plans'));
+    await tester.until(find.text('At the gym, 3 days a week'));
+    for (final other in ['Already lifting, 3 days', 'Glutes and legs, 3 days', 'Gentle start, 3 days']) {
+      expect(find.text(other.replaceFirst(' days', '\u00a0days')), findsOneWidget);
+    }
+    expect(find.textContaining('New to the gym'), findsNothing);
+    expect(await tester.names(), isEmpty);
+
+    await tester.hit(find.text('Another number of days'));
+    expect(title('How many days a week?'), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('6 days a week'));
+    await tester.hit(find.text('I am new to it'));
+    await tester.until(find.text('Use this plan'));
+    expect(title('New to the gym, 4 days'), findsOneWidget);
+    expect(find.text('You asked for 6 days. For the start, 4 is the most we have.'), findsOneWidget);
+
+    // What is offered beside it has as many days as it, not as many as were asked for.
+    await tester.hit(find.text('Other plans'));
+    await tester.until(find.text('At the gym, 4 days a week'));
+    expect(find.textContaining('6\u00a0days'), findsNothing);
+    await tester.hit(find.text('Another place'));
+    expect(title('Where do you train?'), findsOneWidget);
+  });
+
+  testWidgets('a plan from the other plans can be used', (tester) async {
+    await tester.openApp();
+    await tester.toPlan();
+    await tester.hit(find.text('Other plans'));
+    await tester.until(find.text('Make my own'));
+    await tester.hit(find.text('Glutes and legs, 3\u00a0days'));
+    await tester.until(title('Glutes and legs, 3 days'));
+    expect(find.textContaining('For the gym'), findsNothing);
+    await tester.hit(find.text('Use this plan'));
+    await tester.until(find.byType(TabNav));
+    expect((await tester.ask(store.weeks)).single.name, 'Glutes and legs, 3 days');
+  });
+
+  testWidgets('a double tap on an answer goes one step', (tester) async {
+    await tester.openApp();
+    await tester.toQuestions();
+    await tester.tap(find.text('Gym'));
+    await tester.tap(find.text('Gym'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Where do you train?'), findsOneWidget);
-    expect(find.text('Make my own'), findsNothing);
+    await tester.systemBack();
+    expect(title('Where do you train?'), findsOneWidget);
   });
 
   testWidgets('a plan that could not be saved says so and can be tried again', (tester) async {
@@ -164,36 +364,36 @@ void main() {
     await tester.openApp();
     await tester.toPlan();
     await sql("CREATE TRIGGER full BEFORE INSERT ON routines BEGIN SELECT RAISE(ABORT, 'No room left'); END");
-    await tester.hit(find.text('Use this week'));
+    await tester.hit(find.text('Use this plan'));
     expect(find.textContaining('No room left'), findsOneWidget);
     expect(await tester.names(), isEmpty);
     expect(await tester.welcomed(), isFalse);
 
     await sql('DROP TRIGGER full');
-    await tester.hit(find.text('Use this week'));
+    await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), hasLength(3));
   });
 
-  testWidgets('closing the app midway shows the welcome again, with nothing saved', (tester) async {
+  testWidgets('closing the app midway shows the first screen again, with nothing saved', (tester) async {
     await tester.openApp();
     await tester.toPlan();
     await tester.pumpWidget(const SizedBox());
     await tester.openApp();
-    expect(find.text('Start training'), findsOneWidget);
+    expect(find.text('Find my plan'), findsOneWidget);
     expect(await tester.names(), isEmpty);
   });
 
-  testWidgets('my own routine: cancelled it stays in the welcome, saved it leaves', (tester) async {
+  testWidgets('my own plan: cancelled it stays in the welcome, saved it leaves', (tester) async {
     await tester.openApp();
-    await tester.toSetup();
-    await tester.hit(find.text('I have my own routine'));
+    await tester.toQuestions();
+    await tester.hit(find.text('I have my own plan'));
     await tester.until(find.text('Save'));
     await tester.systemBack();
-    expect(find.text('Where do you train?'), findsOneWidget);
+    expect(title('Where do you train?'), findsOneWidget);
     expect(await tester.welcomed(), isFalse);
 
-    await tester.hit(find.text('I have my own routine'));
+    await tester.hit(find.text('I have my own plan'));
     await tester.until(find.text('Save'));
     await tester.enterText(find.byType(TextField), 'Mine');
     await tester.hit(find.text('Save'));
@@ -204,13 +404,22 @@ void main() {
     expect(await tester.welcomed(), isTrue);
   });
 
-  testWidgets('Just start opens an empty workout over the Workout tab', (tester) async {
+  testWidgets('my own plan is also at the foot of the other plans', (tester) async {
     await tester.openApp();
-    await tester.toSetup();
-    // The same top as the other pages: the way back as an arrow, the action slanted.
-    expect(find.byType(BackArrow), findsOneWidget);
-    expect(find.widgetWithText(SlantButton, 'Just start'), findsOneWidget);
-    expect(find.text('Back'), findsNothing);
+    await tester.toPlan();
+    await tester.hit(find.text('Other plans'));
+    await tester.until(find.text('Make my own'));
+    await tester.hit(find.text('Make my own'));
+    await tester.until(find.text('Save'));
+    await tester.enterText(find.byType(TextField), 'Mine');
+    await tester.hit(find.text('Save'));
+    await tester.until(find.byType(TabNav));
+    expect(await tester.names(), ['Mine']);
+  });
+
+  testWidgets('Just start opens an empty workout over Today', (tester) async {
+    await tester.openApp();
+    await tester.toQuestions();
     await tester.tap(find.text('Just start'));
     await tester.tap(find.text('Just start'), warnIfMissed: false);
     await tester.until(find.text('What are you doing first?'));
@@ -225,7 +434,7 @@ void main() {
   testWidgets('deleting every routine does not bring the welcome back', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    await tester.hit(find.text('Use this week'));
+    await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
     for (final routine in await tester.ask(store.routines)) {
       await tester.ask(() => store.deleteRoutine(id: routine.id));
@@ -235,62 +444,100 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.openApp();
     expect(find.byType(TabNav), findsOneWidget);
-    expect(find.text('Start training'), findsNothing);
-  });
-
-  testWidgets('the plans that fit are a choice, with my own beside them', (tester) async {
-    await tester.openApp();
-    await tester.toSetup();
-    await tester.toChoices();
-    expect(find.text('New to the gym, 3 days'), findsOneWidget);
-    expect(find.text('3 days a week, by Brawno'), findsWidgets);
-    expect(await tester.names(), isEmpty);
-
-    // Picking a plan is the main thing here.
-    expect(find.widgetWithText(TextAction, 'Make my own'), findsOneWidget);
-    expect(find.byType(MainButton), findsNothing);
-
-    await tester.hit(find.text('Make my own'));
-    await tester.until(find.text('Save'));
-    await tester.enterText(find.byType(TextField), 'Mine');
-    await tester.hit(find.text('Save'));
-    await tester.until(find.byType(TabNav));
-    expect(await tester.names(), ['Mine']);
-  });
-
-  testWidgets('with less motion the welcome shows a still picture', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await tester.openApp();
-    final picture = find.bySemanticsLabel('Lat pulldown from behind, back muscles working');
-    expect(TickerMode.valuesOf(tester.element(find.byType(Image).first)).enabled, isFalse);
-    expect(picture, findsOneWidget);
+    expect(find.text('Find my plan'), findsNothing);
   });
 
   for (final dark in [true, false]) {
     testWidgets('each step fits a 320 px phone with text at 200% (dark: $dark)', (tester) async {
-      await tester.openApp(textScale: 2, dark: dark);
-      tester.view.physicalSize = const Size(320, 640);
-      await tester.pump();
-      await tester.toSetup();
-      expect(tester.takeException(), isNull);
-      await tester.toChoices();
-      expect(tester.takeException(), isNull);
-      await tester.openPlan('New to the gym, 3 days');
-      expect(tester.takeException(), isNull);
-      await tester.hit(find.text('Use this week'));
+      final semantics = tester.ensureSemantics();
+      await tester.openApp(textScale: 2, dark: dark, size: const Size(320, 568));
+      Future<void> check() async {
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+
+      await check();
+      await tester.toQuestions();
+      await check();
+      await tester.hit(find.text('Gym'));
+      await check();
+      await tester.hit(find.bySemanticsLabel('6 days a week'));
+      await check();
+      await tester.hit(find.text('I am new to it'));
+      await tester.until(find.text('Use this plan'));
+      await check();
+      await tester.reach(find.text('Full body 1'));
+      await tester.hit(find.text('Full body 1'));
+      await check();
+      await tester.drag(_planList, const Offset(0, -900));
+      await tester.pump(const Duration(seconds: 1));
+      await check();
+      await tester.hit(find.text('Other plans'));
+      await tester.until(find.text('Make my own'));
+      await check();
+      await tester.systemBack();
+      await tester.hit(find.text('Use this plan'));
       await tester.until(find.byType(TabNav));
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     });
   }
 
-  testWidgets('days and places are easy to hit on a 320 px phone', (tester) async {
+  testWidgets('a screen reader hears the question, its answers, the foot and the way back', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.openApp();
-    tester.view.physicalSize = const Size(320, 640);
-    await tester.pump();
-    await tester.toSetup();
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await tester.toQuestions();
+    final heard = [
+      for (final n in tester.semantics.simulatedAccessibilityTraversal())
+        if (n.label != '' || n.tooltip != '') n.label == '' ? n.tooltip : n.label,
+    ];
+    expect(heard, [
+      'Where do you train?',
+      'Gym\nMachines, barbells and dumbbells',
+      'Home, with dumbbells\nNo bench needed',
+      'No equipment\nJust a bit of floor',
+      'I have my own plan',
+      'Just start',
+      'Back',
+    ]);
     semantics.dispose();
+  });
+
+  testWidgets('a screen reader hears a plan from its title down to the other plans', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.openApp(size: const Size(360, 2000));
+    await tester.toPlan();
+    final heard = [
+      for (final n in tester.semantics.simulatedAccessibilityTraversal())
+        if (n.label != '') n.label.split('\n').first,
+    ];
+    final order = [
+      'New to the gym, 3 days',
+      'For the gym, 3 days a week, new to lifting.',
+      'About 55 min a day',
+      'Monday, Full body 1, leg press, chest press, palms-in pulldown and 4 more',
+      'Older or unsteady?',
+      _safety,
+      'How to train',
+      'Use this plan',
+      'Other plans',
+    ];
+    expect(
+      [
+        for (final words in heard)
+          if (order.contains(words)) words,
+      ],
+      order,
+      reason: '$heard',
+    );
+    semantics.dispose();
+  });
+
+  test('no plan of ours names a doctor: the line on every plan does', () {
+    for (final file in Directory('assets/plans').listSync().whereType<File>()) {
+      final plan = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      expect(plan['about'], isNot(contains('doctor')), reason: file.path);
+    }
   });
 }

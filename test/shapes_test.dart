@@ -14,13 +14,6 @@ void main() {
     }
   });
 
-  testWidgets('the curves draw at any point of the rest', (tester) async {
-    for (final part in [-1.0, 0.0, 0.5, 1.0, 9.0]) {
-      await tester.show(Center(child: SizedBox(height: 180, child: Bowls(part))));
-      expect(tester.takeException(), isNull);
-    }
-  });
-
   testWidgets('buttons keep a big enough target and speak their meaning', (tester) async {
     await tester.show(Center(child: SlantButton('−', () {}, semanticLabel: 'Less weight')));
     expect(tester.getSize(find.byType(SlantButton)).height, greaterThanOrEqualTo(48));

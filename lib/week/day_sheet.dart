@@ -160,6 +160,7 @@ Future<void> takeWeek(
   required Future<void> Function() use,
   Future<void> Function()? later,
   bool keepBelow = false,
+  bool quiet = false,
 }) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -195,7 +196,7 @@ Future<void> takeWeek(
     if (chosen != Take.now) return;
   }
   if (!context.mounted || !await attempt(context, use)) return;
-  showNote(messenger, old == null ? 'Your new week is on.' : 'Your new week is on. The old one is kept.');
+  if (!quiet) showNote(messenger, old == null ? 'Your new week is on.' : 'Your new week is on. The old one is kept.');
   if (!keepBelow) return goHome(navigator);
   dataChanged.value++;
   navigator.pop();

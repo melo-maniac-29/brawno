@@ -1,85 +1,142 @@
-import 'package:fit_app/plans/paged_plans.dart';
-import 'package:fit_app/plans/plan_row.dart';
+/// The plan offered at the first start, and the other plans instead of it.
+library;
+
+import 'package:fit_app/first/setup_page.dart';
+import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The weeks that fit a place and a number of days, to pick one from, or to make one's own.
-class ChoosePage extends StatelessWidget {
-  const ChoosePage({super.key, required this.place, required this.days, required this.onOwn});
+/// The page of the one plan offered to the answers given.
+class OfferedPage extends StatelessWidget {
+  const OfferedPage({super.key, required this.place, required this.days, required this.start});
+
+  /// From what was answered. At home nobody is asked whether they lift.
+  factory OfferedPage.of(SetupChoices choices) => OfferedPage(
+    place: choices.place!,
+    days: choices.days!,
+    start: choices.place == Place.gym ? choices.start! : Start.newToIt,
+  );
+
   final Place place;
   final int days;
-  final VoidCallback onOwn;
+  final Start start;
+
+  Future<(PlanCard, Plan)> _load() async {
+    final card = await offeredWeek(place, days, start);
+    return (card, await card.open());
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader(
+    load: _load,
+    failed: (message, again) => PlanFailed(again),
+    header: const Material(child: SafeArea(child: PageHead())),
+    builder: (context, data) {
+      final (card, plan) = data;
+      return PlanPage(
+        plan,
+        offer: PlanOffer(card, place: place, why: offerReason(place, days, start, card.days)),
+      );
+    },
+  );
+}
+
+typedef _Other = ({PlanCard card, Plan plan});
+
+/// The other plans of this place and number of days, and the gentle one.
+class OtherPlansPage extends StatelessWidget {
+  const OtherPlansPage({super.key, required this.place, required this.shown});
+  final Place place;
+
+  /// The plan that was offered.
+  final PlanCard shown;
+
+  Future<List<_Other>> _load() async => [
+    for (final card in await otherWeeks(place, shown)) (card: card, plan: await card.open()),
+  ];
+
+  Future<void> _open(BuildContext context, _Other other) async {
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PlanPage(other.plan, offer: PlanOffer(other.card, place: place, fromOthers: true)),
+      ),
+    );
+  }
+
+  /// Back to one of the questions, past the others.
+  void _backTo(BuildContext context, String name) =>
+      Navigator.popUntil(context, (route) => route.settings.name == name || route.isFirst);
+
+  String _under(_Other other) {
+    final about = sentences(other.plan.about).firstOrNull;
+    final home = other.card.id == gentleFile ? ', at home' : '';
+    return [?about, '${other.card.minutes} min a day$home'].join(' ');
+  }
 
   @override
   Widget build(BuildContext context) {
-    const back = PageTop(back: true);
+    final c = context.colors;
+    final words = placeWords(place);
+    final said = '${words[0].toUpperCase()}${words.substring(1)}, ${daysAWeek(shown.days)}';
     return Scaffold(
       body: SafeArea(
         child: Settle(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              back,
+              const PageHead(),
               Expanded(
-                child: PagedPlans(
-                  filter: planFilter(place: place, near: days),
-                  leading: [Say('Pick a week ${placeWords(place)}.')],
-                  note: (first) => first.days == days
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                          child: Text(
-                            'There is no week with ${plural(days, 'day')} here yet. '
-                            'These have ${plural(first.days, 'day')}.',
-                          ),
+                child: Loader(
+                  load: _load,
+                  builder: (context, others) => ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                        child: Lean('Other plans', AppType.question, header: true),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                        child: Text(said, style: AppType.text.copyWith(color: c.dim)),
+                      ),
+                      for (final other in others)
+                        PlanLink(
+                          title: held(other.card.title),
+                          under: _under(other),
+                          minHeight: 72,
+                          onTap: () => _open(context, other),
                         ),
-                  empty: 'There are no plans here yet. Make your own.',
-                  row: PlanRow.new,
-                  after: _Gentler(place, days),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                        child: Wrap(
+                          spacing: 32,
+                          children: [
+                            QuietAction('Another number of days', () => _backTo(context, daysPageName)),
+                            QuietAction('Another place', () => _backTo(context, wherePageName)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: TextAction('Make my own', onOwn)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Center(child: QuietAction('Make my own', () => makeOwnPlan(context))),
+              ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-/// One quiet row to the gentler week, where the list above does not have it.
-class _Gentler extends StatefulWidget {
-  const _Gentler(this.place, this.days);
-  final Place place;
-  final int days;
-
-  @override
-  State<_Gentler> createState() => _GentlerState();
-}
-
-class _GentlerState extends State<_Gentler> {
-  late final _found = gentlerWeek(widget.place, widget.days);
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: _found,
-    builder: (context, found) {
-      final plan = found.data;
-      if (plan == null) return const SizedBox(height: 24);
-      return Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 24),
-        child: DayRow(
-          name: widget.place == Place.gym ? 'New to the gym?' : 'Older or unsteady?',
-          under: plan.title,
-          trailing: Icons.chevron_right,
-          onTap: () => openPlan(context, plan),
-        ),
-      );
-    },
-  );
 }

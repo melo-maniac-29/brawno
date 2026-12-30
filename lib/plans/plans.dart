@@ -9,21 +9,13 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter/services.dart';
 
 /// Which plans are wanted: whole weeks or, with [oneDay], single workouts. Null means any.
-/// [muscle] is one of [muscleGroups], and [minutes] the longest it may take. [near] asks for the
-/// plans whose days a week are nearest to it, as [nearestDays] says.
+/// [muscle] is one of [muscleGroups], and [minutes] the longest it may take.
 /// [search] is words of the title.
-typedef PlanFilter = ({bool oneDay, Place? place, int? days, int? near, String? muscle, int? minutes, String? search});
+typedef PlanFilter = ({bool oneDay, Place? place, int? days, String? muscle, int? minutes, String? search});
 
 /// Whole weeks, or one-day workouts, for [place].
-PlanFilter planFilter({
-  bool oneDay = false,
-  Place? place,
-  int? days,
-  int? near,
-  String? muscle,
-  int? minutes,
-  String? search,
-}) => (oneDay: oneDay, place: place, days: days, near: near, muscle: muscle, minutes: minutes, search: search);
+PlanFilter planFilter({bool oneDay = false, Place? place, int? days, String? muscle, int? minutes, String? search}) =>
+    (oneDay: oneDay, place: place, days: days, muscle: muscle, minutes: minutes, search: search);
 
 /// The number of days in [there] nearest to [wanted], fewer before more. Null when there are none.
 int? nearestDays(Iterable<int> there, int wanted) {
@@ -96,17 +88,35 @@ final shippedPlans = ShippedPlans();
 /// The plans in use everywhere.
 Plans plans = shippedPlans;
 
-/// The week for someone new or unsteady, when it is not among the weeks listed for [wanted] days
-/// at [place]. Such a week's file name ends in "-start". There is none with dumbbells, so there it is
-/// the one that needs no equipment.
-Future<PlanCard?> gentlerWeek(Place place, int wanted) async {
-  final from = place == Place.dumbbells ? Place.none : place;
-  final weeks = (await shippedPlans.find(planFilter(place: from), limit: 100)).plans;
-  final gentle = weeks.where((p) => p.id.endsWith('-start.json'));
-  final listed = nearestDays(weeks.map((p) => p.days), wanted);
-  if (from == place && gentle.any((p) => p.days == listed)) return null;
-  final days = nearestDays(gentle.map((p) => p.days), wanted);
-  return gentle.where((p) => p.days == days).firstOrNull;
+/// How one stands to lifting, asked at the gym. [gently] is for someone older, unsteady, or back
+/// after a long time.
+enum Start { newToIt, lifts, gently }
+
+/// The plan for those who go gently. It needs a chair and a wall, at the gym as at home.
+const gentleFile = 'assets/plans/none-3-02-steady-start.json';
+
+/// The one week of ours offered to these answers. A week whose file name ends in "-start" is for
+/// someone new; at the gym they get no other, and those who lift none of them. Then comes the
+/// number of days nearest to [days], fewer before more, and the first by file name.
+Future<PlanCard> offeredWeek(Place place, int days, Start start) async {
+  final weeks = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
+  if (start == Start.gently) return weeks.singleWhere((p) => p.id == gentleFile);
+  final fit = weeks.where(
+    (p) => p.place == place && (place != Place.gym || p.id.endsWith('-start.json') == (start == Start.newToIt)),
+  );
+  final nearest = nearestDays(fit.map((p) => p.days), days);
+  return fit.firstWhere((p) => p.days == nearest);
+}
+
+/// The weeks of ours to choose from instead of [shown]: the others of its place and number of days,
+/// and the gentle one.
+Future<List<PlanCard>> otherWeeks(Place place, PlanCard shown) async {
+  final weeks = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
+  return [
+    for (final p in weeks)
+      if (p.id != shown.id && p.id != gentleFile && p.place == place && p.days == shown.days) p,
+    if (shown.id != gentleFile) weeks.singleWhere((p) => p.id == gentleFile),
+  ];
 }
 
 /// Every file in `assets/plans/`. They are read once, the first time they are asked for.
@@ -126,10 +136,6 @@ class ShippedPlans implements Plans {
             (filter.search == null || p.title.toLowerCase().contains(filter.search!.toLowerCase())))
           p,
     ];
-    if (filter.near case final wanted?) {
-      final days = nearestDays(found.map((p) => p.days), wanted);
-      found.removeWhere((p) => p.days != days);
-    }
     // Here the cursor is the last plan of the page before.
     final from = after == null ? 0 : found.indexWhere((p) => p.id == after) + 1;
     final page = found.skip(from).take(limit).toList();

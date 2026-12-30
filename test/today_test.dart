@@ -140,6 +140,7 @@ void main() {
   testWidgets('a rest day offers the missed workout, which counts once made up', (tester) async {
     final semantics = tester.ensureSemantics();
     final ids = await tester.usualWeek();
+    await tester.trained(ids.legs);
     on(2);
     await tester.load(_page);
     expect(find.text('Rest'), findsOneWidget);
@@ -160,6 +161,40 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('before the first workout a free day shows the next one, and doing it now moves it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ids = await tester.usualWeek();
+    // Wednesday is free; the next workout is Thursday's.
+    on(2);
+    await tester.load(_page);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.text('Legs'), findsOneWidget);
+    expect(find.text('Your first workout is on Thursday.'), findsOneWidget);
+    expect(find.text('Or do it now instead. We show you every step.'), findsOneWidget);
+    expect(find.text('1 exercise'), findsOneWidget);
+    expect(find.text('See the exercises'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    expect(await tester.core(store.activeWorkout), isNull);
+
+    await tester.hit(find.widgetWithText(BigButton, 'Do it now'));
+    expect((await tester.core(store.activeWorkout))!.name, 'Legs');
+    final week = await tester.core(() => viewWeek(date(2)));
+    expect((week[2].routineId, week[2].changed), (ids.legs, true));
+    expect((week[3].routineId, week[3].changed), (null, true), reason: 'not the same one twice in two days');
+    semantics.dispose();
+  });
+
+  testWidgets('the first workout may be next week', (tester) async {
+    final ids = await tester.usualWeek();
+    // Saturday: the next is Monday's.
+    on(5);
+    await tester.load(_page);
+    expect(find.text('Your first workout is on Monday.'), findsOneWidget);
+    await tester.hit(find.widgetWithText(BigButton, 'Do it now'));
+    expect((await tester.core(() => viewWeek(date(5))))[5].routineId, ids.push);
+    expect((await tester.core(() => viewWeek(date(7))))[0].routineId, isNull);
   });
 
   testWidgets('a finished day says Done and what comes next', (tester) async {
@@ -242,7 +277,7 @@ void main() {
       await tester.until(find.text('One-day workouts'));
       await tester.scrollUntilVisible(find.text('Gym once a week, 45 min'), 200, scrollable: _list);
       await tester.hit(find.text('Gym once a week, 45 min'));
-      await tester.hit(find.text('Start now'));
+      await tester.hit(find.text('Start'));
       expect(find.byType(LivePage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.core(() => live.discard());

@@ -15,9 +15,7 @@ class PagedPlans extends StatefulWidget {
     required this.filter,
     required this.row,
     this.leading = const [],
-    this.note,
     this.empty,
-    this.after,
     this.shrinkWrap = false,
     this.source,
     this.heading = 'Published by people',
@@ -34,14 +32,9 @@ class PagedPlans extends StatefulWidget {
   /// Above the plans, scrolling with them.
   final List<Widget> leading;
 
-  /// Said above the plans once the first one is here.
-  final Widget? Function(PlanCard first)? note;
-
   /// Shown when no plan fits.
   final String? empty;
 
-  /// Under the last plan.
-  final Widget? after;
   final bool shrinkWrap;
 
   @override
@@ -114,7 +107,7 @@ class _PagedPlansState extends State<PagedPlans> {
 
   @override
   Widget build(BuildContext context) {
-    final leading = [...widget.leading, if (_plans.firstOrNull case final first?) ?widget.note?.call(first)];
+    final leading = widget.leading;
     // The published plans come after the shipped ones, under their own name.
     final published = _plans.indexWhere((p) => p.published != null);
     return ListView.builder(
@@ -168,6 +161,6 @@ class _PagedPlansState extends State<PagedPlans> {
       );
     }
     if (_plans.isEmpty && widget.empty != null) return Say(widget.empty!);
-    return widget.after ?? const SizedBox(height: 24);
+    return const SizedBox(height: 24);
   }
 }

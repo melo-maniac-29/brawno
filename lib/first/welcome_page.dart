@@ -1,7 +1,8 @@
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/progress/backup_page.dart';
-import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,71 +17,62 @@ class WelcomePage extends StatefulWidget {
 class _WelcomePageState extends State<WelcomePage> {
   final _choices = SetupChoices();
 
-  void _start() {
-    // A second tap, before the next step has covered this one.
+  void _open(Widget page, {String? name}) {
+    // A second tap, before the next page has covered this one.
     if (!ModalRoute.of(context)!.isCurrent) return;
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SetupPage(_choices)));
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: name),
+        builder: (_) => page,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // The name is a sign, not something to read: it grows less.
+            MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: const Brand()),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, size) => SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: size.maxHeight),
+                    constraints: BoxConstraints(minHeight: size.maxHeight - 4),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Brand(),
-                            // Leaves room for the words, more of it when they are large.
-                            _Hero((size.maxHeight - MediaQuery.textScalerOf(context).scale(232)).clamp(200, 440)),
-                          ],
+                        const SizedBox(height: 16),
+                        _Words(size.maxWidth - 48),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Brawno gives you a plan, shows you every exercise and remembers what you lifted.',
+                          style: AppType.text.copyWith(fontSize: 18),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  'Know what to lift next, and how',
-                                  style: text.headlineLarge!.copyWith(fontSize: 40, height: 1),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text('Free. No account. Works without internet.', style: TextStyle(color: c.dim)),
-                            ],
-                          ),
-                        ),
+                        const SizedBox(height: 8),
+                        Text('At the gym or at home. Free, no account.', style: AppType.text.copyWith(color: c.dim)),
                       ],
                     ),
                   ),
                 ),
               ),
             ),
-            Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 8), child: MainButton('Start training', _start)),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: TextAction(
-                'Restore from a backup',
-                () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BackupPage(welcome: true))),
-                center: true,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                children: [
+                  BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
+                  QuietAction('Bring a backup back', () => _open(const BackupPage(welcome: true))),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -88,57 +80,36 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 }
 
-/// A lat pulldown from behind, in front of the curves of the logo.
-class _Hero extends StatelessWidget {
-  const _Hero(this.height);
-  final double height;
-
-  /// The picture's side when there is the full height for it.
-  static const _size = 590.0;
+/// The three lines. No word may stand alone anywhere else, so the breaks are written and the size
+/// follows the longest line. It is as large as the page allows, so the phone's text size does not
+/// make it larger.
+class _Words extends StatelessWidget {
+  const _Words(this.room);
+  final double room;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return SizedBox(
-      height: height,
-      child: ClipRect(
-        child: Stack(
-          children: [
-            const Positioned(right: -150, top: 36, height: 383, child: Bowls(0)),
-            // To the right of the middle, so the figure stands before the curves.
-            Positioned(
-              right: -208 * height / 440,
-              top: -20,
-              width: height * _size / 440,
-              height: height * _size / 440,
-              // Without tickers only the first picture of the movement shows.
-              child: TickerMode(
-                enabled: !MediaQuery.disableAnimationsOf(context) && (ModalRoute.isCurrentOf(context) ?? true),
-                child: Image.asset(
-                  'assets/hero/welcome.webp',
-                  semanticLabel: 'Lat pulldown from behind, back muscles working',
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 120,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [c.bg.withValues(alpha: 0), c.bg],
-                    stops: const [0, 0.74],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    var size = 48.0;
+    if (MediaQuery.sizeOf(context).height >= 600) {
+      final style = DefaultTextStyle.of(context).style.merge(AppType.welcome);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'what to do.',
+          style: style.copyWith(fontSize: 100, letterSpacing: 100 * AppType.welcome.letterSpacing! / 48),
         ),
-      ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      // The last dot's own space after it may stand past the margin.
+      size = (50 * (room + 1) / painter.width).floorToDouble() * 2;
+      size = size.clamp(48, 84);
+      painter.dispose();
+    }
+    return Lean(
+      'Walk in\nknowing\nwhat to do.',
+      AppType.welcome.copyWith(fontSize: size, letterSpacing: size * AppType.welcome.letterSpacing! / 48),
+      header: true,
+      fixed: true,
+      semanticsLabel: 'Walk in knowing what to do.',
     );
   }
 }
