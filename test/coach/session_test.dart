@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,5 +135,20 @@ void main() {
       await phone.part.refresh();
     });
     expect((phone.part.mine, phone.part.ending), (null, true));
+  });
+
+  testWidgets('signing out erases a clients file that cannot be opened', (tester) async {
+    final service = FakeService();
+    await tester.core(() async {
+      final online = await signedIn(service);
+      final folder = await Directory.systemTemp.createTemp('coach_broken');
+      final file = File('${folder.path}/coach/clients.db')..createSync(recursive: true);
+      file.writeAsStringSync('not a database ' * 100);
+      expect(await coachingIn(online, folder.path), isNull);
+      expect(file.existsSync(), isTrue, reason: 'kept while signed in');
+      await online.signOut();
+      expect(file.existsSync(), isFalse);
+      folder.deleteSync(recursive: true);
+    });
   });
 }

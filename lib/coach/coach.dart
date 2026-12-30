@@ -26,15 +26,25 @@ Coaching? coaching;
 Future<void> startCoaching() async {
   final part = online;
   if (part == null) return;
-  final made = Coaching(part);
+  coaching = await coachingIn(part, (await getApplicationSupportDirectory()).path);
+}
+
+/// Coaching over [online] with its file of clients under [folder]; null if it cannot start.
+Future<Coaching?> coachingIn(Online online, String folder) async {
+  final made = Coaching(online);
   try {
-    await made.start((await getApplicationSupportDirectory()).path);
+    await made.start(folder);
+    return made;
   } on Object catch (e) {
-    // The app works without it.
+    // The app works without it. Signing out still erases what could not be opened.
     debugPrint('coaching: $e');
-    return;
+    online.onLeave.add(() async {
+      await store.coachReset();
+      final kept = Directory('$folder/coach');
+      if (kept.existsSync()) kept.deleteSync(recursive: true);
+    });
+    return null;
   }
-  coaching = made;
 }
 
 /// One who is, or asks to be, your trainer.
