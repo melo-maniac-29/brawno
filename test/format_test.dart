@@ -42,7 +42,7 @@ void main() {
 
   test('every kind of error reads as plain words', () {
     expect(errorText(AnyhowException('Give it a name\n\nStack backtrace')), 'Give it a name');
-    expect(errorText(StateError('That routine does not exist')), 'That routine does not exist');
+    expect(errorText(StateError('That workout does not exist')), 'That workout does not exist');
     expect(errorText('A workout cannot end before it starts'), 'A workout cannot end before it starts');
     expect(errorText(const FormatException('bad')), 'Something went wrong. FormatException: bad');
     // What a phone says for itself is not for people; what our Android code says is.

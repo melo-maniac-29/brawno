@@ -178,7 +178,7 @@ fn plan(value: &RawValue, date: bool) -> Answer<fit_plan::Plan> {
         Fail::saying(Code::BadPlan, said)
     })?;
     if date && plan.routines.len() != 1 {
-        return Err(Fail::saying(Code::BadPlan, "A date takes one routine"));
+        return Err(Fail::saying(Code::BadPlan, "A date takes one workout"));
     }
     Ok(plan)
 }

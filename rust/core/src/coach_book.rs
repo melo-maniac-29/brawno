@@ -48,7 +48,7 @@ CREATE TABLE changes (
 "];
 
 /// The name of a week made for someone who had none.
-const NEW_WEEK: &str = "My week";
+const NEW_WEEK: &str = "My plan";
 
 pub struct Book {
     db: Connection,
@@ -454,7 +454,7 @@ impl Book {
         weeks::all(&view.db)?
             .into_iter()
             .find(|w| w.id == id)
-            .context("That week does not exist")
+            .context("That plan does not exist")
     }
 
     fn queue_week(&mut self, relation: &str, view: &Store) -> Result<()> {
@@ -472,7 +472,7 @@ impl Book {
         routine: Option<Routine>,
         today: &str,
     ) -> Result<()> {
-        ensure!(day < 7, "A week has 7 days");
+        ensure!(day < 7, "A plan has 7 days");
         let mut view = self.view(own, account, relation)?;
         let routine = match routine {
             Some(routine) => {
@@ -497,7 +497,7 @@ impl Book {
         b: u8,
         today: &str,
     ) -> Result<()> {
-        ensure!(a < 7 && b < 7, "A week has 7 days");
+        ensure!(a < 7 && b < 7, "A plan has 7 days");
         let mut view = self.view(own, account, relation)?;
         let mut week = Self::week_of(&mut view, today)?;
         week.days.swap(usize::from(a), usize::from(b));
@@ -515,7 +515,7 @@ impl Book {
     ) -> Result<()> {
         ensure!(!routine.exercises.is_empty(), "Add an exercise first");
         let mut view = self.view(own, account, relation)?;
-        ensure!(routine.id != 0, "That routine does not exist");
+        ensure!(routine.id != 0, "That workout does not exist");
         copy_missing(&own.db, &view.db, &routine)?;
         view.save_routine(routine)?;
         self.queue_week(relation, &view)
@@ -549,7 +549,7 @@ impl Book {
                 plan.routines
                     .get(*i as usize)
                     .cloned()
-                    .context("That day has no routine")
+                    .context("That day has no workout")
             })
             .collect::<Result<Vec<_>>>()?;
         let count = days.iter().flatten().count() as i64;

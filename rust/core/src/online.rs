@@ -87,9 +87,9 @@ impl Store {
             )
             .optional()?
             .context(if week {
-                "That week does not exist"
+                "That plan does not exist"
             } else {
-                "That routine does not exist"
+                "That workout does not exist"
             })
     }
 

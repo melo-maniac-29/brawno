@@ -280,11 +280,11 @@ fn check(plan: &mut Plan, is_timed: impl Fn(&str) -> Option<bool>) -> Result<()>
     }
     ensure!(
         (1..=MAX_ROUTINES).contains(&plan.routines.len()),
-        "A plan has 1 to {MAX_ROUTINES} routines"
+        "A plan has 1 to {MAX_ROUTINES} workouts"
     );
     let known = |id: &str| own.get(id).copied().or_else(|| is_timed(id));
     for routine in &mut plan.routines {
-        needed(&mut routine.name, "routine name")?;
+        needed(&mut routine.name, "workout name")?;
         let name = &routine.name;
         ensure!(
             (1..=MAX_EXERCISES).contains(&routine.exercises.len()),
@@ -300,7 +300,7 @@ fn check(plan: &mut Plan, is_timed: impl Fn(&str) -> Option<bool>) -> Result<()>
         let training = week.iter().flatten().count() as i64;
         ensure!(
             training == plan.days,
-            "The plan says {} days a week, but its week has {training}",
+            "The plan says {} days a week, but has workouts on {training}",
             plan.days
         );
     }
@@ -308,16 +308,19 @@ fn check(plan: &mut Plan, is_timed: impl Fn(&str) -> Option<bool>) -> Result<()>
 }
 
 fn check_week(week: &[Option<u32>], routines: usize) -> Result<()> {
-    ensure!(week.len() == 7, "A week has 7 days");
+    ensure!(week.len() == 7, "A plan has 7 days");
     let mut used = vec![false; routines];
     for &index in week.iter().flatten() {
         let routine = used.get_mut(index as usize);
-        *routine.with_context(|| format!("The week has no routine {index}"))? = true;
+        *routine.with_context(|| format!("The plan has no workout {index}"))? = true;
     }
-    ensure!(week.iter().any(Option::is_some), "The week is all rest");
+    ensure!(
+        week.iter().any(Option::is_some),
+        "Every day of the plan is rest"
+    );
     ensure!(
         used.iter().all(|&u| u),
-        "Every routine needs a day in the week"
+        "Every workout needs a day in the plan"
     );
     Ok(())
 }
@@ -516,7 +519,7 @@ mod tests {
 
     #[test]
     fn a_name_is_one_line() {
-        for what in ["title", "routine name"] {
+        for what in ["title", "workout name"] {
             assert!(needed(&mut "two\nlines".to_string(), what).is_err());
         }
         assert!(allowed("a note\nof two lines"));

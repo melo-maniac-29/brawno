@@ -389,7 +389,7 @@ impl Store {
     /// Copies what it needs from the routine, so later edits to the routine leave it alone.
     pub fn start_workout(&mut self, routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
         let routine = match routine_id {
-            Some(id) => Some(routines::find(&self.db, id)?.context("That routine does not exist")?),
+            Some(id) => Some(routines::find(&self.db, id)?.context("That workout does not exist")?),
             None => None,
         };
         self.begin(routine_id, routine, now_ms, Start::Usual)
@@ -398,7 +398,7 @@ impl Store {
     /// The same with less to lift, for a day after a break.
     pub fn start_lighter(&mut self, routine_id: i64, now_ms: i64) -> Result<Workout> {
         let routine = routines::find(&self.db, routine_id)?;
-        let routine = routine.context("That routine does not exist")?;
+        let routine = routine.context("That workout does not exist")?;
         self.begin(Some(routine_id), Some(routine), now_ms, Start::Lighter)
     }
 
@@ -406,7 +406,7 @@ impl Store {
     /// none for body weight and a first time. Nothing is started.
     pub fn offered_weights(&mut self, routine_id: i64, lighter: bool) -> Result<Vec<Option<i64>>> {
         let routine = routines::find(&self.db, routine_id)?;
-        let routine = routine.context("That routine does not exist")?;
+        let routine = routine.context("That workout does not exist")?;
         let workout = self.begin(Some(routine_id), Some(routine), 0, Start::Look(lighter))?;
         Ok(workout
             .exercises

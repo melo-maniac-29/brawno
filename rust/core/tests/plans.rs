@@ -968,8 +968,8 @@ fn a_week_that_makes_no_sense_is_refused() {
         ("[0,1]", "7 days"),
         ("[0,1,null,null,null,null,null,null]", "7 days"),
         ("[0,2,1,null,null,null,null]", "no routine 2"),
-        ("[0,0,null,null,null,null,null]", "Every routine"),
-        ("[null,null,null,null,null,null,null]", "all rest"),
+        ("[0,0,null,null,null,null,null]", "Every workout"),
+        ("[null,null,null,null,null,null,null]", "is rest"),
         ("[0,-1,1,null,null,null,null]", "not valid"),
     ] {
         let said = format!(

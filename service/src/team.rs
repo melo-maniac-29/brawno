@@ -172,7 +172,7 @@ pub async fn start(call: &mut Call) -> Answer {
         Fail::saying(Code::BadPlan, said)
     })?;
     if plan.routines.len() != 1 {
-        return Err(Fail::saying(Code::BadPlan, "A team workout is one routine"));
+        return Err(Fail::saying(Code::BadPlan, "A team trains one workout"));
     }
     plan.author = Default::default();
     if current_of(call, &caller.id).await?.is_some() {

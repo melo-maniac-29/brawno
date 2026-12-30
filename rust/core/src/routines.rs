@@ -34,12 +34,12 @@ pub(crate) fn find(db: &Connection, id: i64) -> Result<Option<Routine>> {
 }
 
 fn get(db: &Connection, id: i64) -> Result<Routine> {
-    find(db, id)?.context("That routine does not exist")
+    find(db, id)?.context("That workout does not exist")
 }
 
 /// What every saved routine must be.
 fn check(db: &Connection, routine: &Routine) -> Result<()> {
-    ensure!(!routine.name.trim().is_empty(), "Give the routine a name");
+    ensure!(!routine.name.trim().is_empty(), "Give the workout a name");
     for exercise in &routine.exercises {
         catalog::get(db, &exercise.exercise_id)?;
         for id in &exercise.alternatives {
@@ -79,7 +79,7 @@ pub(crate) fn write(db: &Connection, mut routine: Routine) -> Result<i64> {
         "UPDATE routines SET data = ?1 WHERE id = ?2",
         params![to_json(&routine)?, routine.id],
     )?;
-    ensure!(changed == 1, "That routine does not exist");
+    ensure!(changed == 1, "That workout does not exist");
     Ok(routine.id)
 }
 
@@ -114,7 +114,7 @@ impl Store {
             [id],
         )?;
         let changed = tx.execute("DELETE FROM routines WHERE id = ?1", [id])?;
-        ensure!(changed == 1, "That routine does not exist");
+        ensure!(changed == 1, "That workout does not exist");
         tx.commit()?;
         Ok(())
     }
@@ -125,7 +125,7 @@ impl Store {
         let from = ids
             .iter()
             .position(|&x| x == id)
-            .context("That routine does not exist")?;
+            .context("That workout does not exist")?;
         ids.remove(from);
         ids.insert(to_index.min(ids.len()), id);
         for (position, id) in ids.iter().enumerate() {

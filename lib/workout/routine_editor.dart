@@ -105,11 +105,6 @@ class _RoutineEditorState extends State<RoutineEditor> {
       ],
     );
     if (widget.draft != null) return Navigator.pop(context, routine);
-    if (routine.name.isEmpty) {
-      // Said here: the core has its older word for it.
-      _saving = false;
-      return showNote(ScaffoldMessenger.of(context), 'Give the workout a name');
-    }
     var id = 0;
     final saved = await attempt(context, () async => id = await store.saveRoutine(routine: routine));
     _saving = false;

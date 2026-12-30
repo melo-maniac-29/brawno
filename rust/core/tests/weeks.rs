@@ -660,7 +660,7 @@ fn a_suggested_week_spreads_the_routines() {
     let week = s.suggest_week().unwrap();
     assert_eq!(
         (week.id, week.active, week.name.as_str()),
-        (0, false, "My week")
+        (0, false, "My plan")
     );
     let (a, b, c) = (Some(ids[0]), Some(ids[1]), Some(ids[2]));
     assert_eq!(week.days, [a, None, b, None, c, None, None]);

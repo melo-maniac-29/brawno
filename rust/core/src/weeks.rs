@@ -67,8 +67,8 @@ pub(crate) fn all(db: &Connection) -> Result<Vec<Week>> {
 /// a transaction.
 pub(crate) fn write(db: &Connection, week: &Week) -> Result<i64> {
     let name = week.name.trim();
-    ensure!(!name.is_empty(), "Give the week a name");
-    ensure!(week.days.len() == DAYS, "A week has {DAYS} days");
+    ensure!(!name.is_empty(), "Give the plan a name");
+    ensure!(week.days.len() == DAYS, "A plan has {DAYS} days");
     let id = if week.id == 0 {
         db.execute("INSERT INTO weeks (name) VALUES (?1)", [name])?;
         db.last_insert_rowid()
@@ -77,7 +77,7 @@ pub(crate) fn write(db: &Connection, week: &Week) -> Result<i64> {
             "UPDATE weeks SET name = ?1 WHERE id = ?2",
             params![name, week.id],
         )?;
-        ensure!(changed == 1, "That week does not exist");
+        ensure!(changed == 1, "That plan does not exist");
         week.id
     };
     db.execute("DELETE FROM week_days WHERE week_id = ?1", [id])?;
@@ -85,7 +85,7 @@ pub(crate) fn write(db: &Connection, week: &Week) -> Result<i64> {
         let Some(routine) = routine else { continue };
         ensure!(
             routines::find(db, *routine)?.is_some(),
-            "That routine does not exist"
+            "That workout does not exist"
         );
         db.execute(
             "INSERT INTO week_days (week_id, day, routine_id) VALUES (?1, ?2, ?3)",
@@ -105,7 +105,7 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
             r.get(0)
         })
         .optional()?
-        .context("That week does not exist")?;
+        .context("That plan does not exist")?;
     if since.is_none() {
         db.execute("UPDATE weeks SET active_since = NULL", [])?;
         db.execute(
@@ -192,7 +192,7 @@ fn change_date(db: &Connection, date: &str, routine_id: Option<i64>) -> Result<(
     if let Some(id) = routine_id {
         ensure!(
             routines::find(db, id)?.is_some(),
-            "That routine does not exist"
+            "That workout does not exist"
         );
     }
     db.execute(
@@ -267,7 +267,7 @@ fn plan_week(
         .map(|day| {
             day.map(|i| {
                 let id = ids.get(i as usize);
-                id.copied().context("That day has no routine in the plan")
+                id.copied().context("That day has no workout in the plan")
             })
             .transpose()
         })
@@ -447,7 +447,7 @@ impl Store {
             forget_app_dates(&tx, "")?;
         }
         let changed = tx.execute("DELETE FROM weeks WHERE id = ?1", [id])?;
-        ensure!(changed == 1, "That week does not exist");
+        ensure!(changed == 1, "That plan does not exist");
         tx.commit()?;
         Ok(())
     }
@@ -476,7 +476,7 @@ impl Store {
         activate(&tx, id, &today)?;
         if first {
             let saved = all(&tx)?.into_iter().find(|w| w.id == id);
-            let saved = saved.context("That week does not exist")?;
+            let saved = saved.context("That plan does not exist")?;
             for (day, routine) in from_the_start(&tx, &saved.days, at)? {
                 app_date(&tx, &week[day], routine)?;
             }
@@ -601,7 +601,7 @@ impl Store {
     /// Nothing is saved.
     pub fn suggest_week(&self) -> Result<Week> {
         let ids: Vec<i64> = routines::all(&self.db)?.iter().map(|r| r.id).collect();
-        ensure!(!ids.is_empty(), "Make a routine first");
+        ensure!(!ids.is_empty(), "Make a workout first");
         let count = ids.len().min(DAYS);
         let days = fit_plan::spread(count as i64, count)
             .into_iter()
@@ -609,7 +609,7 @@ impl Store {
             .collect();
         Ok(Week {
             id: 0,
-            name: "My week".into(),
+            name: "My plan".into(),
             days,
             active: false,
         })
