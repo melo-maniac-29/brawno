@@ -266,6 +266,17 @@ pub struct Rest {
     pub after_set: i64,
 }
 
+/// A time being held, or done, against the clock: a set of a warm-up, a stretch or a plank. It
+/// stays with the workout, so the clock runs on while the app is away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold {
+    pub set_id: i64,
+    pub ends_at_ms: i64,
+    pub full_s: i64,
+    /// Of an exercise done on one side and then the other.
+    pub second_side: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Workout {
     pub id: i64,
@@ -276,6 +287,8 @@ pub struct Workout {
     pub exercises: Vec<WorkoutExercise>,
     pub current_set: Option<i64>,
     pub rest: Option<Rest>,
+    /// Never at the same time as a rest.
+    pub hold: Option<Hold>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

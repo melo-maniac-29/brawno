@@ -5,8 +5,8 @@ use rusqlite::Connection;
 use crate::offer::{self, LastTime};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Kind, PlannedSet, Rest, Result, Routine, RunningRow,
-    Section, SetType, StepUp, Store, Values, Workout,
+    catalog, history, routines, settings, Hold, Kind, PlannedSet, Rest, Result, Routine,
+    RunningRow, Section, SetType, StepUp, Store, Values, Workout,
 };
 
 /// How a workout is begun. `Look` only asks what would be offered.
@@ -336,6 +336,16 @@ impl Store {
         let tx = self.db.transaction()?;
         let mut state = State::active(&tx)?;
         edit(&tx, &mut state)?;
+        // A time is held for the set in hand only, and only until that is done.
+        let holds = |id| {
+            state.rows.iter().filter(|r| !r.skipped).any(|r| {
+                let mut sets = r.sets.iter();
+                sets.any(|s| s.id == id && s.done_at_ms.is_none())
+            })
+        };
+        state.hold = state
+            .hold
+            .filter(|h| state.current_set == Some(h.set_id) && holds(h.set_id));
         state.save(&tx)?;
         let workout = state.view(&tx)?;
         tx.commit()?;
@@ -653,6 +663,45 @@ impl Store {
                     ..rest
                 })
             });
+            Ok(())
+        })
+    }
+
+    /// Starts the clock of a set with a time. A rest that is running ends.
+    pub fn start_hold(&mut self, set_id: i64, second_side: bool, now_ms: i64) -> Result<Workout> {
+        self.change(|_, state| {
+            let (r, s) = find_set(state, set_id)?;
+            let row = &mut state.rows[r];
+            let set = &row.sets[s];
+            ensure!(set.done_at_ms.is_none(), "That set is done already");
+            let full_s = set.values.duration_s.filter(|&s| s > 0);
+            let full_s = full_s.context("Enter a time first")?;
+            row.skipped = false;
+            state.current_set = Some(set_id);
+            state.rest = None;
+            state.hold = Some(Hold {
+                set_id,
+                ends_at_ms: now_ms.saturating_add(full_s.saturating_mul(1000)),
+                full_s,
+                second_side,
+            });
+            Ok(())
+        })
+    }
+
+    /// Back without counting the set.
+    pub fn stop_hold(&mut self) -> Result<Workout> {
+        self.change(|_, state| {
+            state.hold = None;
+            Ok(())
+        })
+    }
+
+    /// The note on one exercise of this workout.
+    pub fn set_note(&mut self, workout_exercise_id: i64, note: String) -> Result<Workout> {
+        self.change(|_, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            state.rows[r].notes = note.trim().to_string();
             Ok(())
         })
     }

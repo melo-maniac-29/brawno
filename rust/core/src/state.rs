@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::db::{from_json, to_json};
 use crate::offer::{self, LastTime};
 use crate::{
-    catalog, history, records, workout, Rest, Result, Routine, Section, SetType, Values, Workout,
-    WorkoutExercise, WorkoutSet,
+    catalog, history, records, workout, Hold, Rest, Result, Routine, Section, SetType, Values,
+    Workout, WorkoutExercise, WorkoutSet,
 };
 
 /// The text in the `plan` column: the routine, and whether the day is a lighter one. A plan saved
@@ -22,6 +22,15 @@ struct Kept<P = Routine> {
     plan: P,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     lighter: bool,
+}
+
+/// The text in the `rest` column: a rest, or the time being held. A rest is written as it always
+/// was.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Clock {
+    Rest(Rest),
+    Hold(Hold),
 }
 
 pub(crate) struct State {
@@ -37,6 +46,7 @@ pub(crate) struct State {
     pub ended_ms: Option<i64>,
     pub current_set: Option<i64>,
     pub rest: Option<Rest>,
+    pub hold: Option<Hold>,
     pub rows: Vec<ExerciseRow>,
     new_ids: i64,
 }
@@ -86,6 +96,7 @@ impl State {
             ended_ms: None,
             current_set: None,
             rest: None,
+            hold: None,
             rows: Vec::new(),
             new_ids: 0,
         }
@@ -137,7 +148,11 @@ impl State {
             state.plan = Some(kept.plan);
             state.lighter = kept.lighter;
         }
-        state.rest = rest.map(|r| from_json(&r)).transpose()?;
+        match rest.map(|r| from_json(&r)).transpose()? {
+            Some(Clock::Rest(rest)) => state.rest = Some(rest),
+            Some(Clock::Hold(hold)) => state.hold = Some(hold),
+            None => {}
+        }
         state.rows = load_rows(db, id)?;
         Ok(state)
     }
@@ -181,7 +196,11 @@ impl State {
                 self.started_ms,
                 self.ended_ms,
                 self.current_set,
-                self.rest.as_ref().map(to_json).transpose()?,
+                {
+                    let rest = self.rest.map(Clock::Rest);
+                    let clock = rest.or(self.hold.map(Clock::Hold));
+                    clock.as_ref().map(to_json).transpose()?
+                },
             ],
         )?;
         Ok(())
@@ -300,6 +319,7 @@ impl State {
             exercises,
             current_set: self.current_set,
             rest: self.rest,
+            hold: self.hold,
         })
     }
 }

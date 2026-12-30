@@ -732,3 +732,81 @@ fn a_lighter_day_leaves_help_and_body_weight_and_counts_pounds_in_five() {
     let w = s.start_lighter(id, 1).unwrap();
     assert_eq!((sets(&w, 1).len(), sets(&w, 2).len()), (2, 2));
 }
+
+/// A press, then a plank held for 30 seconds twice.
+fn holding() -> (Store, Workout) {
+    let mut s = store();
+    s.sync_catalog(CATALOG, r#"{"plank":"Duration"}"#, COMMON)
+        .unwrap();
+    let held = PlannedSet {
+        target: Values {
+            duration_s: Some(30),
+            ..Default::default()
+        },
+        ..plan(kg(1, 1))
+    };
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                item("press", vec![plan(kg(20, 10))]),
+                item("plank", vec![held.clone(), held]),
+            ],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    (s, w)
+}
+
+#[test]
+fn a_time_being_held_is_kept_with_the_workout() {
+    let (mut s, w) = holding();
+    let (press, plank) = (w.exercises[0].sets[0].id, w.exercises[1].sets[0].id);
+    s.complete_set(press, 1_000).unwrap();
+    let w = s.start_hold(plank, false, 2_000).unwrap();
+    let held = Hold {
+        set_id: plank,
+        ends_at_ms: 32_000,
+        full_s: 30,
+        second_side: false,
+    };
+    assert_eq!(w.hold, Some(held));
+    assert_eq!(
+        (w.current_set, w.rest),
+        (Some(plank), None),
+        "the rest is over"
+    );
+    // Also after the app was closed, long after the end.
+    assert_eq!(s.active_workout().unwrap().unwrap().hold, Some(held));
+    let w = s.start_hold(plank, true, 40_000).unwrap();
+    assert!(w.hold.unwrap().second_side);
+    assert_eq!(s.stop_hold().unwrap().hold, None);
+    assert!(s.start_hold(press, false, 1).is_err(), "nothing to hold");
+}
+
+#[test]
+fn a_hold_goes_with_its_set() {
+    let (mut s, w) = holding();
+    let (press, plank) = (w.exercises[0].sets[0].id, w.exercises[1].sets[0].id);
+    let row = w.exercises[1].id;
+    let start = |s: &mut Store| s.start_hold(plank, false, 2_000).unwrap().hold.is_some();
+    assert!(start(&mut s));
+    assert_eq!(s.select_set(press).unwrap().hold, None, "gone elsewhere");
+    assert!(start(&mut s));
+    assert_eq!(s.skip_exercise(row, true).unwrap().hold, None, "skipped");
+    s.skip_exercise(row, false).unwrap();
+    assert!(start(&mut s));
+    assert_eq!(s.complete_set(plank, 3_000).unwrap().hold, None, "done");
+    assert!(s.start_hold(plank, false, 4_000).is_err(), "done already");
+}
+
+#[test]
+fn a_note_can_be_written_on_an_exercise_while_training() {
+    let (mut s, w) = holding();
+    let w = s
+        .set_note(w.exercises[0].id, "  Seat at 4 \n".into())
+        .unwrap();
+    assert_eq!(w.exercises[0].notes, "Seat at 4");
+    finish_all(&mut s, 100);
+    assert_eq!(s.workout(w.id).unwrap().exercises[0].notes, "Seat at 4");
+}

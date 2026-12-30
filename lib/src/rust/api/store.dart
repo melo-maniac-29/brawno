@@ -93,6 +93,14 @@ Future<Workout> changeRest({required PlatformInt64 deltaS, required PlatformInt6
 
 Future<Workout> skipRest() => RustLib.instance.api.crateApiStoreSkipRest();
 
+Future<Workout> startHold({required PlatformInt64 setId, required bool secondSide, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStartHold(setId: setId, secondSide: secondSide, nowMs: nowMs);
+
+Future<Workout> stopHold() => RustLib.instance.api.crateApiStoreStopHold();
+
+Future<Workout> setNote({required PlatformInt64 workoutExerciseId, required String note}) =>
+    RustLib.instance.api.crateApiStoreSetNote(workoutExerciseId: workoutExerciseId, note: note);
+
 Future<Workout> leaveDoneSet() => RustLib.instance.api.crateApiStoreLeaveDoneSet();
 
 Future<Workout> addExercises({required List<String> exerciseIds}) =>

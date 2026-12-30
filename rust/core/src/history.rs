@@ -341,6 +341,7 @@ impl Store {
         state.rows.retain(|r| !r.sets.is_empty());
         keep_mark(&mut state.rows, was);
         state.rest = None;
+        state.hold = None;
         state.current_set = None;
         state.ended_ms = Some(ended_ms.max(state.started_ms));
         state.name = tidy_name(name);

@@ -139,6 +139,18 @@ pub fn skip_rest() -> Result<Workout> {
     with(|s| s.skip_rest())
 }
 
+pub fn start_hold(set_id: i64, second_side: bool, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_hold(set_id, second_side, now_ms))
+}
+
+pub fn stop_hold() -> Result<Workout> {
+    with(|s| s.stop_hold())
+}
+
+pub fn set_note(workout_exercise_id: i64, note: String) -> Result<Workout> {
+    with(|s| s.set_note(workout_exercise_id, note))
+}
+
 pub fn leave_done_set() -> Result<Workout> {
     with(|s| s.leave_done_set())
 }
