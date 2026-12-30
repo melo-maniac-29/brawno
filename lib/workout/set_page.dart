@@ -63,6 +63,7 @@ class RestLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 16,
         children: [

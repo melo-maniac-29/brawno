@@ -151,6 +151,10 @@ void main() {
     // The rest runs on, as a line under the header.
     expect(find.text('Lat pulldown'), findsOneWidget);
     expect(find.textContaining('Rest 1:'), findsOneWidget);
+    // The words sit in the middle of their bar.
+    final words = find.textContaining('Rest 1:');
+    final bar = find.ancestor(of: words, matching: find.byType(Container)).first;
+    expect(tester.getCenter(words).dy, moreOrLessEquals(tester.getCenter(bar).dy, epsilon: 1));
     await tester.hit(done());
     expect(find.text('Next'), findsOneWidget, reason: 'the other one again');
     expect(find.text('Dumbbell press'), findsOneWidget);
