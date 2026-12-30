@@ -421,17 +421,18 @@ void main() {
 
   test('behind a block that keeps failing, what is about that person waits', () async {
     final service = FakeService()..answers['PUT /v1/blocks/z'] = FakeService.error(500, 'internal');
-    for (final request in ['PUT /v1/follows/x', 'DELETE /v1/blocks/z']) {
+    for (final request in ['PUT /v1/follows/x', 'PUT /v1/follows/z', 'DELETE /v1/blocks/z']) {
       service.answers[request] = null;
     }
     final online = await signedIn(service);
     addTearDown(online.dispose);
     await online.change('Block Z', 'PUT', '/v1/blocks/z');
     await online.change('Unblock Z', 'DELETE', '/v1/blocks/z');
+    await online.change('Follow Z', 'PUT', '/v1/follows/z');
     await online.change('Follow X', 'PUT', '/v1/follows/x');
     for (var i = 0; i < 5; i++) {
       await online.flush();
     }
-    expect((await _waiting()).map((c) => c.label), ['Block Z', 'Unblock Z']);
+    expect((await _waiting()).map((c) => c.label), ['Block Z', 'Unblock Z', 'Follow Z']);
   });
 }
