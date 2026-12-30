@@ -332,13 +332,14 @@ void main() {
   });
 
   testWidgets('rows are 36 high where there is room, and as close as before where there is not', (tester) async {
-    await tester.usualWeek();
+    final ids = await tester.usualWeek();
+    await tester.trained(ids.legs);
     await tester.load(_page);
     double row() =>
         tester.getSize(find.ancestor(of: find.text('Barbell squat'), matching: find.byType(InkWell))).height;
     expect(row(), 36);
     // A phone too short for the list with room.
-    tester.view.physicalSize = const Size(360, 560);
+    tester.view.physicalSize = const Size(360, 340);
     await tester.answer();
     expect(row(), lessThan(36));
   });
