@@ -33,7 +33,7 @@ it which exercise it is, and the time. GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 applies.
 
-Without internet, everything else works, and you see a still picture instead.
+Without internet, everything else works, and you see a picture instead, a moving one for the exercises of the ready plans.
 
 ## What Android may copy
 
