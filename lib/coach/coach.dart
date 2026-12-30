@@ -288,6 +288,9 @@ class Coaching extends ChangeNotifier {
           name: (i['from'] as Map)['name'] as String,
         ),
     ];
+    // An end that waits to be sent holds here already.
+    if (await _queued('/v1/coach/end')) answer.remove('trainer');
+    if (!hold.still()) return;
     await store.coachMineSet(account: hold.account, mine: jsonEncode(answer));
     if (hold.still()) await load();
   }

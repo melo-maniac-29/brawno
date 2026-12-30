@@ -111,4 +111,28 @@ void main() {
     });
     expect(phone.part.isTrainer, isTrue, reason: 'someone is still invited');
   });
+
+  testWidgets('an end that has not gone yet does not bring the trainer back', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    phone.service
+      ..answers['POST /v1/coach/end'] = FakeService.error(429, 'daily_limit')
+      ..answers['GET /v1/coach'] = {
+        'trainer': {
+          'relation': '1',
+          'person': {'id': other, 'name': 'Rahul'},
+          'from_ms': 0,
+          'sharing': {'history': false, 'weight': false, 'notes': false},
+        },
+        'invites': <Object>[],
+        'kept': <Object>[],
+      }
+      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'kept': <Object>[], 'active': 0}
+      ..answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+    await tester.core(() async {
+      await phone.part.end(keep: false);
+      await phone.part.refresh();
+    });
+    expect((phone.part.mine, phone.part.ending), (null, true));
+  });
 }
