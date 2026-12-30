@@ -12,6 +12,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -64,10 +65,12 @@ class _RoutinePageState extends State<RoutinePage> {
   }
 
   Future<void> _delete(Routine routine) async {
+    var plans = <Week>[];
+    if (!await attempt(context, () async => plans = await store.weeks()) || !mounted) return;
     final yes = await confirm(
       context,
       title: 'Delete ${routine.name}?',
-      body: 'Your past workouts stay.',
+      body: _whatGoes(routine.id, plans),
       action: 'Delete',
     );
     if (!yes || !mounted) return;
@@ -76,6 +79,29 @@ class _RoutinePageState extends State<RoutinePage> {
     if (mounted) Navigator.pop(context);
     dataChanged.value++;
   }
+
+  /// What deleting the workout [id] does: the days of [plans] that have it, and what they become.
+  static String _whatGoes(int id, List<Week> plans) {
+    final on = <String>[];
+    var count = 0;
+    for (final plan in plans) {
+      final days = [
+        for (var i = 0; i < 7; i++)
+          if (plan.days[i] == id) '${weekdayNames[i]}s',
+      ];
+      if (days.isEmpty) continue;
+      count += days.length;
+      on.add('on ${_and(days)} in “${plan.name}”');
+    }
+    const past = 'Your past workouts stay.';
+    if (count == 0) return past;
+    final after = count == 1 ? 'That day becomes a rest day.' : 'Those days become rest days.';
+    return 'It is ${_and(on)}. $after $past';
+  }
+
+  /// "a, b and c".
+  static String _and(List<String> all) =>
+      all.length < 2 ? all.join() : '${all.sublist(0, all.length - 1).join(', ')} and ${all.last}';
 
   Future<void> _start(Workout? active) async {
     await openWorkout(context, routineId: active == null ? widget.id : null);

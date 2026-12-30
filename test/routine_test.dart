@@ -85,6 +85,47 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  testWidgets('deleting a workout of a plan says on which days, and what becomes of them', (tester) async {
+    final id = await tester.routine('Upper', [entry(bench)]);
+    await tester.core(() async {
+      await store.saveWeek(
+        week: Week(id: 0, name: 'Mine', days: [id, null, id, null, id, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+      await store.saveWeek(
+        week: Week(id: 0, name: 'Later', days: [null, id, null, null, null, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+    });
+    await open(tester, RoutinePage(id));
+    await tester.hit(find.text('Delete'));
+    expect(
+      find.text(
+        'It is on Mondays, Wednesdays and Fridays in “Mine” and on Tuesdays in “Later”. '
+        'Those days become rest days. Your past workouts stay.',
+      ),
+      findsOneWidget,
+    );
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
+    expect([for (final w in await tester.core(store.weeks)) w.days.nonNulls.length], [0, 0]);
+  });
+
+  testWidgets('one day of one plan is said as one', (tester) async {
+    final id = await tester.routine('Upper', [entry(bench)]);
+    await tester.core(
+      () => store.saveWeek(
+        week: Week(id: 0, name: 'Mine', days: [null, null, null, id, null, null, null], active: false),
+        todayDate: '2026-12-28',
+      ),
+    );
+    await open(tester, RoutinePage(id));
+    await tester.hit(find.text('Delete'));
+    expect(
+      find.text('It is on Thursdays in “Mine”. That day becomes a rest day. Your past workouts stay.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('leaving with changes asks first, without changes it does not', (tester) async {
     await open(tester, const RoutineEditor());
     await tester.hit(find.byTooltip('Back'));
