@@ -506,6 +506,19 @@ void main() {
     expect(find.text('Plan 0'), findsNothing);
   });
 
+  testWidgets('a filter of the single workouts is taken off by choosing any', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.hit(find.text('Do a single workout'));
+    for (final (any, one) in [('Any muscle', 'Chest'), ('Any place', 'No equipment')]) {
+      await tester.hit(find.text(any));
+      await tester.hit(find.text(one).last);
+      await tester.hit(find.text(one).first);
+      await tester.hit(find.text(any));
+      expect(find.text(any), findsOneWidget);
+    }
+  });
+
   testWidgets('a week is filtered, looked through and used, ending on Today', (tester) async {
     await tester.openApp();
     await tester.toFind();
