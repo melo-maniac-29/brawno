@@ -45,7 +45,11 @@ class PlanCard {
     required this.groups,
     required this.open,
     this.published,
+    this.about = '',
   });
+
+  /// What the plan says of itself. Empty for a published one, whose list does not carry it.
+  final String about;
 
   /// What the service says of a published plan; null for one that ships with the app.
   final Published? published;
@@ -205,6 +209,7 @@ class ShippedPlans implements Plans {
         for (final MapEntry(:key, :value) in counts.entries)
           if (value * 4 >= total) key,
       },
+      about: plan.about,
       open: () async => plan,
     );
   }

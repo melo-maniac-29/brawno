@@ -166,7 +166,7 @@ void main() {
     expect(find.textContaining(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
     await tester.hit(find.text('Train anyway'));
-    expect(find.text('Empty workout'), findsOneWidget);
+    expect(find.text('Start with nothing in it'), findsOneWidget);
   });
 
   testWidgets('a rest day offers the missed workout, which counts once made up', (tester) async {
@@ -270,7 +270,7 @@ void main() {
     expect(find.textContaining(RegExp(r'^Friday: Push, \d+ min$')), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
     await tester.hit(find.text('Train something else'));
-    expect(find.text('Empty workout'), findsOneWidget);
+    expect(find.text('Start with nothing in it'), findsOneWidget);
   });
 
   testWidgets('after three weeks it welcomes, and after 20 days says nothing', (tester) async {
@@ -321,7 +321,7 @@ void main() {
     await tester.load(_page);
     await tester.hit(find.text('Something else'));
     expect(find.text('Only this day changes.'), findsOneWidget);
-    expect(find.text('Empty workout'), findsOneWidget);
+    expect(find.text('Start with nothing in it'), findsOneWidget);
     await tester.hit(find.text('Pull'));
     await tester.hit(find.text('Put it on Thursday'));
     expect(find.text('Seated row'), findsOneWidget);
@@ -338,9 +338,9 @@ void main() {
     await tester.load(_page);
     for (var time = 0; time < 2; time++) {
       await tester.hit(find.text('Something else'));
-      await tester.until(find.text('One-day workouts'));
-      await tester.scrollUntilVisible(find.text('Gym once a week, 45 min'), 200, scrollable: _list);
-      await tester.hit(find.text('Gym once a week, 45 min'));
+      await tester.until(find.text('Single workouts'));
+      await tester.scrollUntilVisible(find.text('Gym once a week, 45\u00a0min'), 200, scrollable: _list);
+      await tester.hit(find.text('Gym once a week, 45\u00a0min'));
       await tester.hit(find.text('Start'));
       expect(find.byType(LivePage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -380,10 +380,10 @@ void main() {
     expect(await tester.core(store.weeks), isEmpty, reason: 'nothing is saved yet');
     // Push moves from Monday to Wednesday before it is saved.
     await tester.hit(find.text('Mon'));
-    await tester.hit(find.text('Move to another day'));
+    await tester.hit(find.text('Move it to another day'));
     await tester.hit(find.text('Wednesday'));
     expect(await tester.core(store.weeks), isEmpty);
-    await tester.hit(find.text('Use this week'));
+    await tester.hit(find.text('Use this plan'));
     expect((await tester.activeWeek()).days, [null, null, push, pull, null, null, null]);
   });
 

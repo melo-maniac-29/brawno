@@ -19,7 +19,19 @@ class PagedPlans extends StatefulWidget {
     this.shrinkWrap = false,
     this.source,
     this.heading = 'Published by people',
+    this.under,
+    this.emptyAction,
+    this.last,
   });
+
+  /// A line under [heading].
+  final String? under;
+
+  /// Under [empty].
+  final Widget? emptyAction;
+
+  /// After the last plan.
+  final Widget? last;
 
   /// Over the first published plan.
   final String heading;
@@ -122,7 +134,18 @@ class _PagedPlansState extends State<PagedPlans> {
             key: ValueKey(plan.id),
             child: i - leading.length != published
                 ? row
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SectionTitle(widget.heading), row]),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionTitle(widget.heading),
+                      if (widget.under case final under?)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                          child: Text(under, style: TextStyle(color: context.colors.dim)),
+                        ),
+                      row,
+                    ],
+                  ),
           );
         }
         return _end();
@@ -160,7 +183,18 @@ class _PagedPlansState extends State<PagedPlans> {
         child: Text('Loading…', style: TextStyle(color: context.colors.dim)),
       );
     }
-    if (_plans.isEmpty && widget.empty != null) return Say(widget.empty!);
-    return const SizedBox(height: 24);
+    final after = <Widget>[
+      if (_plans.isEmpty && widget.empty != null) ...[
+        Say(widget.empty!),
+        if (widget.emptyAction case final action?)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Align(alignment: Alignment.centerLeft, child: action),
+          ),
+      ],
+      ?widget.last,
+      const SizedBox(height: 24),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: after);
   }
 }

@@ -19,9 +19,9 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/files.dart';
-import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,20 +128,30 @@ extension on WidgetTester {
 
   Future<void> toPlans() async {
     await hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
+    await until(find.text('Do a single workout'));
+  }
+
+  /// "Find a plan", or "Find another plan" with one in use.
+  Future<void> toFind() async {
+    await toPlans();
+    await hit(find.textContaining(RegExp(r'^Find (a|another) plan$')));
+    for (var i = 0; i < 20 && find.byType(PlanRow).evaluate().isEmpty; i++) {
+      await answer();
+    }
     await until(find.byType(PlanRow));
   }
 
-  Future<void> toMine() async {
+  Future<void> toSingle() async {
     await toPlans();
-    await hit(find.text('Mine'));
-    await until(find.text('Open a plan file'));
+    await hit(find.text('Do a single workout'));
+    await until(find.byType(WorkoutRow));
   }
 }
 
 /// The list that scrolls up and down on the page on top.
 Finder get _page => find
     .descendant(
-      of: find.byType(ListView),
+      of: find.byWidgetPredicate((w) => w is ListView || w is CustomScrollView),
       matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
     )
     .first;
@@ -223,7 +233,6 @@ void main() {
   late _Phone phone;
   setUp(() {
     rootBundle.clear();
-    plansPart.value = PlansPart.week;
     homeTab.value = 0;
     phone = _Phone();
   });
@@ -500,17 +509,18 @@ void main() {
 
   testWidgets('a week is filtered, looked through and used, ending on Today', (tester) async {
     await tester.openApp();
-    await tester.toPlans();
-    expect(find.text('Whole week'), findsOneWidget);
+    await tester.toFind();
 
     await tester.hit(find.text('Any place'));
     await tester.hit(find.text('No equipment'));
     await tester.hit(find.text('Any days'));
     await tester.hit(find.text('2 days'));
-    await tester.until(find.text('No equipment, 2 days'));
-    expect(find.text('2 days a week, by Brawno'), findsOneWidget, reason: 'the chosen place is not repeated');
+    await tester.until(find.text(held('No equipment, 2 days')));
+    final row = tester.widget<PlanRow>(find.byType(PlanRow));
+    expect(row.showPlace, isFalse, reason: 'the chosen place is not repeated');
+    expect(find.textContaining(RegExp(r'\d+ min a day$')), findsOneWidget);
 
-    await tester.hit(find.text('No equipment, 2 days'));
+    await tester.hit(find.text(held('No equipment, 2 days')));
     await tester.until(find.text('Use this plan'));
     expect(find.text('By Brawno'), findsNothing);
     expect(find.text('Send it'), findsOneWidget);
@@ -531,7 +541,7 @@ void main() {
     expect(homeTab.value, HomeTab.today.index);
   });
 
-  testWidgets('a week that replaces one is shown beside it first', (tester) async {
+  testWidgets('a plan that replaces one says what starts and what is kept', (tester) async {
     await tester.openApp();
     await tester.ask(() async {
       final id = await store.saveRoutine(routine: _routine('Mine'));
@@ -544,20 +554,21 @@ void main() {
     phone
       ..picked = _friendsWeek
       ..listen(tester);
-    await tester.toMine();
+    await tester.toPlans();
     await tester.hit(find.text('Open a plan file'));
     await tester.until(find.text('Use this plan'));
 
     await tester.hit(find.text('Use this plan'));
-    expect(find.text('Replace your week?'), findsOneWidget);
-    expect(find.text('Legs at home'), findsWidgets);
-    expect(find.text('Old'), findsOneWidget, reason: 'the week being left');
+    expect(find.text('Change your plan?'), findsOneWidget);
+    expect(find.text('“Ana twice” starts today, on Tue and Sat.'), findsOneWidget);
+    expect(find.text('“Old” is kept in Plans. What you did stays.'), findsOneWidget);
+    expect(find.textContaining('single days'), findsNothing);
     await tester.hit(find.text('Not now'));
     expect((await tester.ask(store.weeks)).single.name, 'Old');
     expect(await tester.names(), ['Mine']);
 
     await tester.hit(find.text('Use this plan'));
-    await tester.hit(find.text('Replace my week'));
+    await tester.hit(find.text('Change it'));
     await tester.until(find.text('Week'));
     final weeks = await tester.ask(store.weeks);
     expect({for (final w in weeks) w.name: w.active}, {'Old': false, 'Ana twice': true});
@@ -569,22 +580,20 @@ void main() {
 
   testWidgets('a one-day workout is saved, put on a day or started', (tester) async {
     await tester.openApp();
-    await tester.toPlans();
-    await tester.hit(find.text('One day'));
-    await tester.until(find.text('Gym once a week, 45 min'));
+    await tester.toSingle();
     // The name says how long; the line under it does not say it again.
-    for (final row in tester.widgetList<DayRow>(find.byType(DayRow))) {
-      expect(row.name, endsWith(' min'));
+    for (final row in tester.widgetList<WorkoutRow>(find.byType(WorkoutRow))) {
+      expect(row.plan.title, endsWith(' min'));
       expect(row.under, isNot(contains(' min')));
     }
-    await tester.hit(find.text('Gym once a week, 45 min'));
+    await tester.hit(find.text(held('Gym once a week, 45 min')));
     await tester.until(find.text('Start'));
     expect(find.textContaining(', about '), findsNothing);
     await tester.reach(find.text('Barbell bench press'));
     expect(await tester.names(), isEmpty);
 
     await tester.hit(find.text('Save'));
-    expect(find.text('Saved. It is under Mine.'), findsOneWidget);
+    expect(find.text('Saved. It is in Plans, under Your workouts.'), findsOneWidget);
     expect(await tester.names(), ['Full body at the gym']);
 
     // The note is above the buttons, so the next tap needs no wait.
@@ -594,9 +603,8 @@ void main() {
     expect(await tester.names(), ['Full body at the gym'], reason: 'kept once');
     expect(find.byType(PlanPage), findsNothing);
 
-    await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
-    await tester.until(find.text('Gym once a week, 45 min'));
-    await tester.hit(find.text('Gym once a week, 45 min'));
+    await tester.toSingle();
+    await tester.hit(find.text(held('Gym once a week, 45 min')));
     await tester.until(find.text('Start'));
     await tester.hit(find.text('Start'));
     await tester.until(find.byType(LivePage));
@@ -607,7 +615,7 @@ void main() {
   testWidgets('a picked plan file is shown first and saved only when asked', (tester) async {
     phone.listen(tester);
     await tester.openApp();
-    await tester.toMine();
+    await tester.toPlans();
 
     await tester.hit(find.text('Open a plan file')); // picks nothing
     expect(find.byType(PlanPage), findsNothing);
@@ -628,7 +636,7 @@ void main() {
   testWidgets('a bad file says why and saves nothing', (tester) async {
     phone.listen(tester);
     await tester.openApp();
-    await tester.toMine();
+    await tester.toPlans();
     for (final (file, why) in [
       ('hello', 'not valid'),
       (_friends.replaceFirst('"format":1', '"format":9'), 'newer version'),
@@ -653,7 +661,7 @@ void main() {
     await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
     final backup = await tester.ask(() => store.writeBackup(nowMs: 1));
     await tester.openApp();
-    await tester.toMine();
+    await tester.toPlans();
     // Most backups are larger than any plan.
     phone.picked = backup + ' ' * planBytes;
     await tester.hit(find.text('Open a plan file'));
@@ -692,7 +700,7 @@ void main() {
     await phone.send(tester, _friendsWeek);
     await tester.until(find.text('Use this plan'));
     await tester.hit(find.text('Use this plan'));
-    await tester.until(find.text('Your new week is on.'));
+    await tester.until(find.text('Your new plan is on.'));
     expect(find.byType(PlanPage), findsNothing);
     expect(find.byType(LivePage), findsOneWidget);
     expect(await tester.names(), ['Mine', 'Floor', 'Legs at home']);
@@ -790,7 +798,9 @@ void main() {
   });
 
   for (final dark in [true, false]) {
-    testWidgets('plans, one plan and Mine fit 320 px with text at 200% (dark: $dark)', (tester) async {
+    testWidgets('the tab, finding a plan, a plan and a single workout fit 320 px at 200% (dark: $dark)', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
       await tester.openApp(textScale: 2, dark: dark);
@@ -803,7 +813,15 @@ void main() {
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       }
 
+      final tab = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;
       await check();
+      await tester.scrollUntilVisible(find.text('Open a plan file'), 200, scrollable: tab);
+      await check();
+      await tester.scrollUntilVisible(find.text('Find a plan'), -200, scrollable: tab);
+      await tester.hit(find.text('Find a plan'));
+      await tester.until(find.byType(PlanRow));
+      await check();
+      await tester.reach(find.byType(PlanRow).first);
       await tester.hit(find.descendant(of: find.byType(PlanRow).first, matching: find.byType(Text)).first);
       await tester.until(find.text('Use this plan'));
       await check();
@@ -812,21 +830,13 @@ void main() {
       await check();
 
       await tester.hit(find.byTooltip('Back'));
-      await tester.hit(find.text('One day'));
-      await tester.until(find.byType(DayRow));
-      await check();
-      await tester.hit(find.descendant(of: find.byType(DayRow).first, matching: find.byType(Text)).first);
-      await tester.until(find.text('Start'));
-      await check();
       await tester.hit(find.byTooltip('Back'));
-      await tester.hit(find.text('Mine'));
-      await tester.until(find.text('My weeks'));
+      await tester.hit(find.text('Do a single workout'));
+      await tester.until(find.byType(WorkoutRow));
       await check();
-      await tester.scrollUntilVisible(
-        find.text('Open a plan file'),
-        200,
-        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
-      );
+      await tester.reach(find.byType(WorkoutRow).first);
+      await tester.hit(find.descendant(of: find.byType(WorkoutRow).first, matching: find.byType(Text)).first);
+      await tester.until(find.text('Start'));
       await check();
       semantics.dispose();
     });
@@ -861,10 +871,8 @@ void main() {
 
   testWidgets('a day is kept by Put on a day, and shows on Today without a week', (tester) async {
     await tester.openApp();
-    await tester.toPlans();
-    await tester.hit(find.text('One day'));
-    await tester.until(find.text('Gym once a week, 45 min'));
-    await tester.hit(find.text('Gym once a week, 45 min'));
+    await tester.toSingle();
+    await tester.hit(find.text(held('Gym once a week, 45 min')));
     await tester.until(find.text('Start'));
     await tester.hit(find.text('Put on a day'));
     await tester.hit(find.text('Saturday'));
@@ -878,14 +886,13 @@ void main() {
   testWidgets('the replace sheet can keep a week for later, and warns of changed dates', (tester) async {
     await tester.openApp();
     await tester.ask(() => store.setDate(date: dateText(today()), routineId: null));
-    await tester.toPlans();
-    await tester.until(find.byType(PlanRow));
+    await tester.toFind();
     await tester.hit(find.byType(PlanRow).first);
     await tester.until(find.text('Use this plan'));
     await tester.hit(find.text('Use this plan'));
-    expect(find.textContaining('changes to single days'), findsOneWidget);
-    await tester.hit(find.text('Save for later'));
-    expect(find.text('Saved. It is under My weeks.'), findsOneWidget);
+    expect(find.textContaining('changes for single days go'), findsOneWidget);
+    await tester.hit(find.text('Keep for later'));
+    expect(find.text('Kept for later. It is in Plans.'), findsOneWidget);
     final weeks = await tester.ask(store.weeks);
     expect((weeks.length, weeks.single.active), (1, false));
     expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
@@ -931,17 +938,17 @@ void main() {
         todayDate: dateText(today()),
       ),
     );
-    await tester.toPlans();
-    await tester.hit(find.byType(PlanRow).first);
+    await tester.toFind();
+    await tester.hit(find.byType(PlanRow).at(1));
     await tester.until(find.text('Use this plan'));
     await tester.hit(find.text('Use this plan'));
-    expect(find.text('Replace your week?'), findsOneWidget);
-    expect(find.textContaining('changes to single days'), findsNothing);
+    expect(find.text('Change your plan?'), findsOneWidget);
+    expect(find.textContaining('changes for single days go'), findsNothing);
 
     await tester.hit(find.text('Not now'));
     await tester.ask(() => store.setDate(date: dateText(today()), routineId: null));
     await tester.hit(find.text('Use this plan'));
-    expect(find.textContaining('changes to single days'), findsOneWidget);
+    expect(find.textContaining('changes for single days go'), findsOneWidget);
   });
 
   testWidgets('routines no day uses are shown under the week and saved with it', (tester) async {
@@ -976,11 +983,11 @@ void main() {
     );
     final other = await tester.ask(() => store.readPlan(json: file('"part":"warm-up",')));
     await tester.show(PlanPage(other));
-    await tester.hit(find.text('Use this plan'));
-    expect(find.text('This is already your week.'), findsNothing);
+    await tester.until(find.text('Use this plan'));
+    expect(find.text('You follow this one.'), findsNothing);
   });
 
-  testWidgets('using the week that is already yours asks nothing and changes nothing', (tester) async {
+  testWidgets('the plan that is already yours says so and has no button', (tester) async {
     const file =
         '{"format":1,"title":"Mine already","place":"gym","days":2,"week":[0,null,0,null,null,null,null],'
         '"routines":[{"name":"Press day","exercises":[{"id":"barbell-bench-press","sets":[{"reps":[5,5],"rest":60}]}]}]}';
@@ -1019,12 +1026,85 @@ void main() {
       await store.setDate(date: dateText(today()), routineId: null);
     });
     await tester.show(PlanPage(plan));
-    await tester.until(find.text('Use this plan'));
-    await tester.hit(find.text('Use this plan'));
-    expect(find.text('This is already your week.'), findsOneWidget);
-    expect(find.textContaining('your week?'), findsNothing);
-    expect((await tester.ask(store.weeks)).length, 1);
-    expect(await tester.names(), ['Press day']);
-    expect((await tester.ask(() => viewWeek(today()))).where((d) => d.changed), hasLength(1));
+    await tester.until(find.text('You follow this one.'));
+    expect(find.text('Use this plan'), findsNothing);
+  });
+
+  testWidgets('your plan stands first, with its days; without one the tab says so', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.openApp();
+    await tester.toPlans();
+    expect(find.text('You have no plan yet.'), findsOneWidget);
+    expect(find.text('Find a plan'), findsOneWidget);
+    expect(find.text('Your workouts'), findsNothing);
+    expect(find.text('Kept for later'), findsNothing);
+
+    await tester.ask(() async {
+      final id = await store.saveRoutine(routine: _routine('Press day'));
+      final week = await store.saveWeek(
+        week: core.Week(id: 0, name: 'Mine', days: [id, null, id, null, null, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+      await store.useWeek(id: week, todayDate: '2026-12-28');
+      await store.saveWeek(
+        week: core.Week(id: 0, name: 'Old one', days: [null, id, null, null, null, null, null], active: false),
+        todayDate: '2026-12-28',
+      );
+    });
+    dataChanged.value++;
+    await tester.settle();
+    expect(find.bySemanticsLabel('Your plan, Mine, Monday, Wednesday'), findsOneWidget);
+    expect(find.text('Mon, Wed'), findsOneWidget);
+    expect(find.text('Find another plan'), findsOneWidget);
+    await tester.reach(find.text('Old one'));
+    expect(find.text('Kept for later'), findsOneWidget);
+    expect(find.text('Your workouts'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^1 exercise, \d+ min$')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('"Make my own" asks: a plan or a workout', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    await tester.reach(find.text('Make my own'));
+    await tester.hit(find.text('Make my own'));
+    expect(find.text('Workouts for the days of a week'), findsOneWidget);
+    await tester.hit(find.text('A workout'));
+    await tester.until(find.byType(RoutineEditor));
+  });
+
+  testWidgets('the filters begin with the place and days of the plan in use, which says you follow it', (tester) async {
+    await tester.openApp();
+    final card = await tester.ask(() => offeredWeek(core.Place.none, 3, Start.newToIt));
+    final plan = await tester.ask(card.open);
+    await tester.ask(
+      () => store.usePlanWeek(
+        name: plan.title,
+        routines: plan.routines,
+        days: plan.week,
+        week: weekDates(today()),
+        todayDate: dateText(today()),
+      ),
+    );
+    await tester.toFind();
+    expect(find.text('No equipment'), findsOneWidget);
+    expect(find.text('${card.days} days'), findsOneWidget);
+    expect(find.text('You follow this one.'), findsOneWidget);
+    await tester.hit(find.text(held(card.title)));
+    await tester.until(find.text('You follow this one.'));
+    expect(find.text('Use this plan'), findsNothing);
+  });
+
+  testWidgets('no plan like that: everything can be shown again', (tester) async {
+    await tester.openApp();
+    await tester.toFind();
+    await tester.hit(find.text('Any place'));
+    await tester.hit(find.text('Dumbbells'));
+    await tester.hit(find.text('Any days'));
+    await tester.hit(find.text('6 days'));
+    await tester.until(find.text('No plan like that yet.'));
+    await tester.hit(find.text('Show all again'));
+    await tester.until(find.byType(PlanRow));
+    expect((find.text('Any place').evaluate().length, find.text('Any days').evaluate().length), (1, 1));
   });
 }

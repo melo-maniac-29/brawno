@@ -45,10 +45,11 @@ String? offerReason(Place place, int asked, Start start, int offered) {
 /// How many are counted as training with a published plan.
 String trainWithIt(int people) {
   if (people == 1) return '1 person trains with it';
-  // Thousands apart: "1,240".
-  final number = '$people'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
-  return '$number people train with it';
+  return '${thousands(people)} people train with it';
 }
+
+/// Thousands apart: "1,240".
+String thousands(int number) => '$number'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
 
 /// Where a published plan stands, shortly.
 String statusName(PlanStatus status) => switch (status) {

@@ -11,7 +11,8 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/plans/plans.dart';
-import 'package:fit_app/plans/plans_tab.dart';
+import 'package:fit_app/plans/find_page.dart';
+import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -70,15 +71,20 @@ List<MethodCall> _phone(WidgetTester tester) {
 }
 
 /// The page's own list, not the chips or a text field.
-Finder get _page =>
-    find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first;
+Finder get _page => find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
 
 extension on WidgetTester {
+  /// Scrolls until [found] is built, waiting for the pages of a list on the way.
+  Future<void> reach(Finder found) async {
+    for (var i = 0; i < 30 && found.evaluate().isEmpty; i++) {
+      await drag(_page, const Offset(0, -200));
+      await answer();
+    }
+  }
+
   Future<void> tapText(String text) async {
     final found = find.text(text);
-    if (found.evaluate().isEmpty) {
-      await scrollUntilVisible(found, 200, scrollable: _page);
-    }
+    await reach(found);
     await ensureVisible(found.first);
     await pump();
     await tap(found.first);
@@ -90,17 +96,9 @@ extension on WidgetTester {
     for (var i = 0; i < 20 && find.text(text).evaluate().isEmpty; i++) {
       await answer();
     }
-    if (find.text(text).evaluate().isEmpty) {
-      await scrollUntilVisible(find.text(text), 200, scrollable: _page);
-    }
+    await reach(find.text(text));
     expect(find.text(text), findsWidgets);
   }
-}
-
-class _NoneShipped implements Plans {
-  @override
-  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async =>
-      (plans: <PlanCard>[], next: null);
 }
 
 void main() {
@@ -111,14 +109,15 @@ void main() {
   testWidgets('built without the online part, nothing shows of it', (tester) async {
     final routine = await tester.routine('Push', [entry(bench)]);
     for (final page in [
-      const Material(child: PlansTab()),
+      const FindPage(),
+      const SinglePage(),
       const Material(child: YouTab()),
       SharePage(routineId: routine),
     ]) {
       await tester.load(page);
       for (final words in [
-        'Search plans',
-        'Published by people',
+        'Search by name',
+        'From other people',
         'Profile and publishing',
         'Publish for others to find',
       ]) {
@@ -128,26 +127,20 @@ void main() {
     }
   });
 
-  testWidgets('published plans come after the shipped ones, by name', (tester) async {
+  testWidgets('other people\'s plans stand in one list with ours, after ours, and say nobody checked', (tester) async {
     online = fakeOnline(_service());
-    plans = _NoneShipped();
-    await tester.load(const Material(child: PlansTab()));
-    await tester.see('Published by people');
+    await tester.load(const FindPage());
+    await tester.see('From other people');
+    await tester.see('Nobody has checked these.');
     await tester.see('Ten minutes of legs');
-    expect(find.textContaining('by Asha, 1,240 people train with it'), findsOneWidget);
-  });
-
-  testWidgets('"From people" shows only the published ones, without scrolling past the rest', (tester) async {
-    online = fakeOnline(_service());
-    await tester.load(const Material(child: PlansTab()));
-    await tester.tapText('From people');
-    expect(find.text('Ten minutes of legs'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'By Asha\. \d+ min a day\. 1,240 follow it$')), findsOneWidget);
+    expect(find.text('From people'), findsNothing);
   });
 
   testWidgets('offline the shipped plans stay, with one quiet line', (tester) async {
     final service = _service()..offline = true;
     online = fakeOnline(service);
-    await tester.load(const Material(child: PlansTab()));
+    await tester.load(const FindPage());
     await tester.see('Published plans are not shown. You are not connected to the internet.');
     service.offline = false;
     await tester.tapText('Try again');
@@ -157,7 +150,7 @@ void main() {
   testWidgets('searching asks the service for the words and keeps the shipped ones that fit', (tester) async {
     final service = _service();
     online = fakeOnline(service);
-    await tester.load(const Material(child: PlansTab()));
+    await tester.load(const FindPage());
     await tester.enterText(find.byType(TextField), 'legs');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.answer();
@@ -176,8 +169,7 @@ void main() {
     service.answers['POST /v1/plans/$_plan/use'] = null;
     final google = FakeGoogle();
     online = fakeOnline(service, google: google);
-    await tester.load(const Material(child: PlansTab()));
-    await tester.tapText('From people');
+    await tester.load(const FindPage());
     await tester.tapText('Ten minutes of legs');
     await tester.see('1,240 people train with it');
     await tester.tapText('Count me as training with it');
@@ -462,8 +454,7 @@ void main() {
       }
       ..answers['POST /v1/plans/$_plan/use'] = FakeService.error(401, 'signed_out');
     online = await signedIn(service);
-    await tester.load(const Material(child: PlansTab()));
-    await tester.tapText('From people');
+    await tester.load(const FindPage());
     await tester.tapText('Ten minutes of legs');
     await tester.tapText('Count me as training with it');
     expect(online!.signedIn, isFalse);
@@ -555,8 +546,7 @@ void main() {
         'next': null,
       };
     online = fakeOnline(service);
-    await tester.load(const Material(child: PlansTab()));
-    await tester.tapText('From people');
+    await tester.load(const FindPage());
     await tester.tapText('Ten minutes of legs');
     await tester.tapText('Count me as training with it');
     await tester.tapText('Continue with Google');
@@ -689,7 +679,7 @@ void main() {
     online = await signedIn(service);
     final routine = await tester.routine('Push', [entry(bench)]);
     final screens = <String, Widget>{
-      'plans': const Material(child: PlansTab()),
+      'plans': const FindPage(),
       'person': const PersonPage('asha'),
       'profile': const ProfilePage(),
       'share': SharePage(routineId: routine),

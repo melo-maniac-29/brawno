@@ -20,7 +20,7 @@ void main() {
     await tester.tap(find.descendant(of: nav, matching: find.text('Plans')));
     await tester.pumpAndSettle();
     expect(homeTab.value, HomeTab.plans.index);
-    expect(find.text('Whole week'), findsOneWidget);
+    expect(find.byType(PlansTab), findsOneWidget);
   });
 
   testWidgets('nothing overflows with text at 200% on a small phone', (tester) async {

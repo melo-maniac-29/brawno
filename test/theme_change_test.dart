@@ -1,7 +1,9 @@
 // The phone goes from dark to light, or back, while a page is open: nothing keeps the old colours.
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercises_tab.dart';
+import 'package:fit_app/plans/find_page.dart';
 import 'package:fit_app/plans/plans_tab.dart';
+import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -41,7 +43,6 @@ void main() {
   late int routine;
   setUp(() async {
     settings.value = await store.settings();
-    plansPart.value = PlansPart.week;
     routine = await upper();
     await finished('Monday', DateTime(2026, 12, 28, 18));
     await store.addBodyWeight(grams: 80000, atMs: DateTime(2026, 12, 28).millisecondsSinceEpoch);
@@ -49,15 +50,9 @@ void main() {
 
   final pages = <String, Widget Function()>{
     'Today': () => const Scaffold(body: TodayPage()),
-    'Plans, a week': () => const Scaffold(body: PlansTab()),
-    'Plans, one day': () {
-      plansPart.value = PlansPart.day;
-      return const Scaffold(body: PlansTab());
-    },
-    'Plans, mine': () {
-      plansPart.value = PlansPart.mine;
-      return const Scaffold(body: PlansTab());
-    },
+    'Plans': () => const Scaffold(body: PlansTab()),
+    'finding a plan': () => const FindPage(),
+    'a single workout': () => const SinglePage(),
     'Exercises': () => const Scaffold(body: ExercisesTab()),
     'You': () => const Scaffold(body: YouTab()),
     'history of an exercise': () => const ExerciseHistoryPage(bench),

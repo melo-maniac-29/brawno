@@ -172,7 +172,7 @@ void main() {
     expect(find.text('Body weight: 72.5 kg.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Push').first, 200);
     await tester.hit(find.text('Push').first);
-    await tester.hit(find.text('Make it a rest day'));
+    await tester.hit(find.textContaining(RegExp(r'^Rest on \w+s$')));
     await tester.scrollUntilVisible(find.text('Your changes are waiting to be sent.'), -200);
     expect(phone.part.clients.firstWhere((c) => c.name == 'Anu').waiting, 1);
     expect(

@@ -1,23 +1,28 @@
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/exercise_browser.dart';
-import 'package:fit_app/online/online.dart';
-import 'package:fit_app/online/published.dart';
-import 'package:fit_app/plans/mine.dart';
-import 'package:fit_app/plans/paged_plans.dart';
-import 'package:fit_app/plans/plan_row.dart';
-import 'package:fit_app/plans/plans.dart';
-import 'package:fit_app/plans/wording.dart';
+import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/plans/find_page.dart';
+import 'package:fit_app/plans/open_plan.dart';
+import 'package:fit_app/plans/single_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
-import 'package:flutter/services.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/routine_page.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Whole weeks, one-day workouts and the person's own, each a part of one tab.
+typedef _Data = ({Week? plan, List<Week> kept, Routines routines});
+
+/// Your plan first; the rest is one tap further: finding a plan, a single workout, your own
+/// workouts and the plans kept for later.
 class PlansTab extends StatefulWidget {
   const PlansTab({super.key});
 
@@ -26,242 +31,167 @@ class PlansTab extends StatefulWidget {
 }
 
 class _PlansTabState extends State<PlansTab> {
-  Place? _place;
-  int? _days, _minutes;
-  String? _muscle;
-
-  /// Words of a title, asked for on pressing the keyboard's search. Only with published plans.
-  String? _search;
-  final _typed = TextEditingController();
-
-  late final _everyone = online == null ? null : WithPublished(online!, plans);
-  late final _published = online == null ? null : WithPublished(online!, const _NoPlans());
-
-  /// Only the published ones: after all the shipped plans they are a long way down.
-  var _people = false;
-
-  Plans? get _source => _people ? _published : _everyone;
-
-  Widget _peopleChip() => SlantButton('From people', () => setState(() => _people = !_people), chosen: _people);
-
-  @override
-  void dispose() {
-    _typed.dispose();
-    super.dispose();
+  Future<_Data> _load() async {
+    final weeks = await store.weeks();
+    return (
+      plan: weeks.where((w) => w.active).firstOrNull,
+      // The newest first.
+      kept: weeks.reversed.where((w) => !w.active).toList(),
+      routines: await loadRoutines(),
+    );
   }
 
-  /// The parts seen so far, which stay as they were left.
-  final _seen = <PlansPart>{};
+  Future<void> _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-  Future<void> _makeOne() async {
-    final week = await chooseOption<bool>(
+  /// Puts the workout at [from] where [to] is. Shown at once, then read again.
+  Future<void> _move(List<Routine> routines, int from, int to) async {
+    if (to < 0 || to >= routines.length || to == from) return;
+    final moved = routines[from];
+    setState(() => routines.insert(to, routines.removeAt(from)));
+    await attempt(context, () => store.moveRoutine(id: moved.id, toIndex: to));
+    dataChanged.value++;
+  }
+
+  Future<void> _makeOwn() async {
+    final plan = await chooseOption<bool>(
       context,
-      title: 'Make one',
+      title: 'Make my own',
       options: const [
-        (true, Icons.calendar_view_week_outlined, 'A week', 'Monday to Sunday'),
-        (false, Icons.fitness_center, 'A workout', 'Exercises and sets for one day'),
+        (true, null, 'A plan', 'Workouts for the days of a week'),
+        (false, null, 'A workout', 'Exercises for one day'),
       ],
     );
-    if (week == null || !mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => week
-            ? WeekPage(
-                draft: Week(id: 0, name: 'My week', days: List.filled(7, null), active: false),
-              )
-            : const RoutineEditor(),
-      ),
-    );
+    if (plan == null || !mounted) return;
+    await _open(plan ? const WeekPage(draft: ownPlan) : const RoutineEditor());
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: plansPart,
-    builder: (context, part, _) => online == null
-        ? _body(context, part)
-        : ListenableBuilder(listenable: online!, builder: (context, _) => _body(context, part)),
-  );
-
-  Widget _searchField() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-    child: TextField(
-      controller: _typed,
-      textInputAction: TextInputAction.search,
-      inputFormatters: [LengthLimitingTextInputFormatter(100)],
-      onSubmitted: (text) => setState(() => _search = text.trim().isEmpty ? null : text.trim()),
-      decoration: InputDecoration(
-        labelText: 'Search plans',
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: _search == null
-            ? null
-            : IconButton(
-                tooltip: 'Clear search',
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() {
-                  _typed.clear();
-                  _search = null;
-                }),
+  Widget build(BuildContext context) => Loader(
+    load: _load,
+    header: const PageTitle('Plans'),
+    builder: (context, data) {
+      final routines = data.routines.list;
+      final dim = context.colors.dim;
+      return CustomScrollView(
+        slivers: [
+          const SliverToBoxAdapter(child: PageTitle('Plans')),
+          SliverToBoxAdapter(
+            child: data.plan == null
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    child: Text('You have no plan yet.', style: AppType.text.copyWith(fontSize: 20)),
+                  )
+                : _yours(data.plan!),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Column(
+                children: [
+                  ValueRow(
+                    data.plan == null ? 'Find a plan' : 'Find another plan',
+                    under: 'For the gym or at home, 2 to 6 days',
+                    onTap: () => _open(const FindPage()),
+                    forward: true,
+                  ),
+                  ValueRow(
+                    'Do a single workout',
+                    under: 'From 20 to 60 min',
+                    onTap: () => _open(const SinglePage()),
+                    forward: true,
+                  ),
+                ],
               ),
-      ),
-    ),
+            ),
+          ),
+          if (routines.isNotEmpty) const SliverToBoxAdapter(child: SectionTitle('Your workouts')),
+          // Holding one moves it; a screen reader gets "Move up" and "Move down".
+          SliverReorderableList(
+            itemCount: routines.length,
+            onReorderItem: (from, to) => _move(routines, from, to),
+            proxyDecorator: (child, _, _) => Material(child: child),
+            itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
+              key: ValueKey(routines[i].id),
+              index: i,
+              child: Semantics(
+                customSemanticsActions: {
+                  if (i > 0) const CustomSemanticsAction(label: 'Move up'): () => _move(routines, i, i - 1),
+                  if (i < routines.length - 1)
+                    const CustomSemanticsAction(label: 'Move down'): () => _move(routines, i, i + 1),
+                },
+                child: ValueRow(
+                  routines[i].name,
+                  under: _holds(routines[i], data.routines.exercises),
+                  onTap: () => _open(RoutinePage(routines[i].id)),
+                  forward: true,
+                ),
+              ),
+            ),
+          ),
+          if (data.kept.isNotEmpty) const SliverToBoxAdapter(child: SectionTitle('Kept for later')),
+          SliverList.builder(
+            itemCount: data.kept.length,
+            itemBuilder: (context, i) => ValueRow(
+              data.kept[i].name,
+              under: daysOf(data.kept[i].days) ?? 'No workout on any day',
+              onTap: () => _open(WeekPage(id: data.kept[i].id)),
+              forward: true,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: dim),
+                child: Wrap(
+                  spacing: 32,
+                  children: [
+                    QuietAction('Make my own', _makeOwn),
+                    QuietAction('Open a plan file', () => openPlanFile(context)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 
-  Widget _body(BuildContext context, PlansPart part) {
-    _seen.add(part);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageTop(
-          title: 'Plans',
-          action: SlantButton('Make one', _makeOne, icon: Icons.add),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Wrap(
-            spacing: 24,
-            children: [
-              for (final (value, name) in const [
-                (PlansPart.week, 'Whole week'),
-                (PlansPart.day, 'One day'),
-                (PlansPart.mine, 'Mine'),
-              ])
-                _Part(name, chosen: part == value, onTap: () => plansPart.value = value),
-            ],
-          ),
-        ),
-        Expanded(
-          child: IndexedStack(
-            index: part.index,
-            sizing: StackFit.expand,
-            children: [
-              for (final value in PlansPart.values)
-                if (value == part || _seen.contains(value))
-                  TickerMode(enabled: value == part && TickerMode.valuesOf(context).enabled, child: _part(value))
-                else
-                  const SizedBox(),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  /// "7 exercises, 55 min".
+  String _holds(Routine routine, Map<String, Exercise> exercises) => routine.exercises.isEmpty
+      ? 'No exercises'
+      : '${plural(mainPart(routine).length, 'exercise')}, ${routineMinutes(routine, exercises)} min';
 
-  Widget _part(PlansPart part) => switch (part) {
-    PlansPart.week => PagedPlans(
-      key: ValueKey((online?.lists, _people)),
-      source: _source,
-      filter: planFilter(place: _place, days: _days, search: _search),
-      empty: 'No plan like that yet.',
-      leading: [
-        if (online != null) _searchField(),
-        _chips([
-          if (online != null) _peopleChip(),
-          _placeChip(),
-          _chip<int>('Days a week', 'Any days', _days, {
-            for (var d = 2; d <= 6; d++) d: '$d days',
-          }, (days) => _days = days),
-        ]),
-      ],
-      row: (plan) => PlanRow(plan, showPlace: _place == null),
-    ),
-    PlansPart.day => PagedPlans(
-      key: ValueKey((online?.lists, _people)),
-      source: _source,
-      filter: planFilter(oneDay: true, place: _place, muscle: _muscle, minutes: _minutes, search: _search),
-      empty: 'No workout like that yet. Try more time or another muscle.',
-      leading: [
-        if (online != null) _searchField(),
-        _chips([
-          if (online != null) _peopleChip(),
-          _chip<String>('Muscle', 'Any muscle', _muscle, {for (final g in muscleGroups) g: g}, (m) => _muscle = m),
-          _chip<int>(
-            'Time',
-            'Any time',
-            _minutes,
-            {
-              for (final m in [15, 20, 30, 45, 60]) m: '$m min',
-            },
-            (minutes) => _minutes = minutes,
-            says: (m) => 'Up to $m min',
-          ),
-          _placeChip(),
-        ]),
-      ],
-      row: (plan) => Builder(
-        builder: (context) => WorkoutRow(plan, showPlace: _place == null, onTap: () => openPlan(context, plan)),
-      ),
-    ),
-    PlansPart.mine => const Mine(),
-  };
-
-  Widget _placeChip() => _chip<Place>('Place', 'Any place', _place, {
-    for (final p in Place.values) p: placeName(p),
-  }, (place) => _place = place);
-
-  Widget _chips(List<Widget> chips) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-    child: Row(spacing: 8, children: chips),
-  );
-
-  /// One filter: what is chosen, opening the choices. [any] is nothing chosen.
-  Widget _chip<T extends Object>(
-    String title,
-    String any,
-    T? chosen,
-    Map<T, String> choices,
-    ValueChanged<T?> update, {
-    String Function(T)? says,
-  }) => SlantButton(chosen == null ? any : choices[chosen]!, () async {
-    // Wrapped, so that choosing "any" is told from closing the sheet.
-    final picked = await choose<(T?,)>(
-      context,
-      title,
-      [(any, (null,)), for (final MapEntry(:key, :value) in choices.entries) (says?.call(key) ?? value, (key,))],
-      current: (chosen,),
-    );
-    if (mounted && picked != null) setState(() => update(picked.$1));
-  }, trailing: Icons.expand_more);
-}
-
-/// One part of the tab, underlined when it is shown.
-class _Part extends StatelessWidget {
-  const _Part(this.name, {required this.chosen, required this.onTap});
-  final String name;
-  final bool chosen;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final style = Theme.of(context).textTheme.titleSmall!;
+  /// The plan in use: all of it is one button to its page.
+  Widget _yours(Week plan) {
+    final days = daysOf(plan.days);
     return Semantics(
+      container: true,
       button: true,
-      selected: chosen,
-      inMutuallyExclusiveGroup: true,
+      label: [
+        'Your plan',
+        plan.name,
+        for (var i = 0; i < 7; i++)
+          if (plan.days[i] != null) weekdayNames[i],
+      ].join(', '),
+      onTap: () => _open(WeekPage(id: plan.id)),
+      excludeSemantics: true,
       child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: chosen ? c.ink : Colors.transparent, width: 3)),
-          ),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(name, style: style.copyWith(color: chosen ? c.ink : c.dim)),
+        onTap: () => _open(WeekPage(id: plan.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Your plan', style: AppType.text.copyWith(color: context.colors.dim)),
+              Lean(plan.name, AppType.day.copyWith(fontSize: 36)),
+              const SizedBox(height: 8),
+              Text(days ?? 'No workout on any day', style: AppType.text),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-class _NoPlans implements Plans {
-  const _NoPlans();
-
-  @override
-  Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async =>
-      (plans: <PlanCard>[], next: null);
 }

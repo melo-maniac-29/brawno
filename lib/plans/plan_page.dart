@@ -152,7 +152,7 @@ class PlanLink extends StatelessWidget {
   }
 }
 
-typedef _Data = ({Map<String, Exercise> exercises, (PlanCard, Plan)? gentle});
+typedef _Data = ({Map<String, Exercise> exercises, (PlanCard, Plan)? gentle, bool yours});
 
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
@@ -189,7 +189,8 @@ class _PlanPageState extends State<PlanPage> {
       final card = await offeredWeek(offer.place, 3, Start.gently);
       gentle = (card, await card.open());
     }
-    return (exercises: exercises, gentle: gentle);
+    final yours = !isOneDay(_plan) && widget.offer == null && await _isYourWeek();
+    return (exercises: exercises, gentle: gentle, yours: yours);
   }
 
   /// Runs one thing at a time, so a double tap does not do it twice.
@@ -207,10 +208,6 @@ class _PlanPageState extends State<PlanPage> {
       attempt(context, () async => shareFile(fileName(_plan.title), await store.writePlan(plan: _plan)));
 
   Future<void> _useWeek() => _once(() async {
-    final messenger = ScaffoldMessenger.of(context);
-    var yours = false;
-    if (!await attempt(context, () async => yours = await _isYourWeek()) || !mounted) return;
-    if (yours) return showNote(messenger, 'This is already your week.');
     await takeWeek(
       context,
       name: _plan.title,
@@ -256,13 +253,13 @@ class _PlanPageState extends State<PlanPage> {
     return listEquals(parts(planned), parts(mine));
   }
 
-  /// Kept under My weeks, without taking the place of the one in use.
+  /// Kept for later, without taking the place of the one in use.
   Future<void> _saveWeek() async {
     final messenger = ScaffoldMessenger.of(context);
     Future<void> save() => store.savePlanWeek(name: _plan.title, routines: _plan.routines, days: _plan.week);
     if (!await attempt(context, save)) return;
     dataChanged.value++;
-    showNote(messenger, 'Saved. It is under My weeks.');
+    showNote(messenger, 'Kept for later. It is in Plans.');
   }
 
   /// The one-day workout among the person's own routines.
@@ -279,7 +276,7 @@ class _PlanPageState extends State<PlanPage> {
     final messenger = ScaffoldMessenger.of(context);
     if (!await attempt(context, _keep)) return;
     dataChanged.value++;
-    showNote(messenger, 'Saved. It is under Mine.');
+    showNote(messenger, 'Saved. It is in Plans, under Your workouts.');
   });
 
   Future<void> _putOnDay() => _once(() async {
@@ -354,13 +351,13 @@ class _PlanPageState extends State<PlanPage> {
               ],
             ),
           ),
-          bottomNavigationBar: SafeArea(child: _foot(context)),
+          bottomNavigationBar: SafeArea(child: _foot(context, data)),
         ),
       ),
     ),
   );
 
-  Widget _foot(BuildContext context) => Padding(
+  Widget _foot(BuildContext context, _Data data) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -381,7 +378,13 @@ class _PlanPageState extends State<PlanPage> {
               ),
             ]
           : [
-              BigButton('Use this plan', _useWeek),
+              if (data.yours)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text('You follow this one.', textAlign: TextAlign.center, style: AppType.text),
+                )
+              else
+                BigButton('Use this plan', _useWeek),
               if (widget.offer != null) Center(child: QuietAction('Other plans', _others)),
             ],
     ),

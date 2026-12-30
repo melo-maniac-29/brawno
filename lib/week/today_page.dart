@@ -552,14 +552,18 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   }
 
   void _pickAWeek() {
-    plansPart.value = PlansPart.week;
     homeTab.value = HomeTab.plans.index;
   }
 
   Future<void> _makeWeek() async {
     Week? suggested;
     if (!await attempt(context, () async => suggested = await store.suggestWeek()) || !mounted) return;
-    await _open(WeekPage(draft: suggested));
+    final days = suggested!.days;
+    await _open(
+      WeekPage(
+        draft: Week(id: 0, name: ownPlan.name, days: days, active: false),
+      ),
+    );
   }
 
   /// The name of the day, rising into place the first time of a day.

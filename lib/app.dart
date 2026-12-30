@@ -36,11 +36,6 @@ final homeTab = ValueNotifier(0);
 /// The tabs, in order.
 enum HomeTab { today, plans, exercises, you }
 
-/// The parts of the Plans tab: shipped weeks, one-day workouts, and the person's own.
-enum PlansPart { week, day, mine }
-
-final plansPart = ValueNotifier(PlansPart.week);
-
 /// Goes up whenever routines, workouts or exercises were changed, so open lists load again.
 final dataChanged = ValueNotifier(0);
 

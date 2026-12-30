@@ -328,16 +328,11 @@ class _ClientPageState extends State<ClientPage> {
     if (current != null) {
       final yes = await confirmReplace(
         context,
-        weekNames(current, data.routines),
-        [for (var i = 0; i < 7; i++) plan.week.isEmpty ? null : _named(plan, i)],
-        oldName: current.name,
-        nextName: plan.title,
-        replacing: true,
-        changes: false,
-        canSave: false,
-        title: 'Give ${widget.name} this week?',
-        about: 'It takes the place of theirs when their phone next connects. Their history stays.',
-        action: 'Give this week',
+        title: 'Give ${widget.name} this plan?',
+        body:
+            '“${plan.title}” takes the place of “${current.name}” when their phone next connects. '
+            'What they did stays.',
+        action: 'Give this plan',
       );
       if (yes != Take.now || !mounted) return;
     }
@@ -345,11 +340,6 @@ class _ClientPageState extends State<ClientPage> {
       () => store.bookGive(account: _account, relation: widget.relation, plan: plan),
       '${plan.title} is their week now',
     );
-  }
-
-  String? _named(Plan plan, int day) {
-    final at = plan.week[day];
-    return at == null ? null : plan.routines[at].name;
   }
 
   Future<void> _end(CoachClient client) async {

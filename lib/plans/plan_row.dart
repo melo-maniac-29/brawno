@@ -3,9 +3,6 @@ import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/rows.dart';
-import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/week/week_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens a plan's page.
@@ -19,55 +16,32 @@ Future<void> openPlan(BuildContext context, PlanCard plan) async {
   });
 }
 
-/// A whole week in a list: its name, who made it and the days it is trained on.
+/// A plan in a list: its name, and in a line what it is for and how long a day takes.
 class PlanRow extends StatelessWidget {
-  const PlanRow(this.plan, {super.key, this.showPlace = false, this.byline = true});
+  const PlanRow(this.plan, {super.key, this.showPlace = false, this.byline = true, this.followed = false});
   final PlanCard plan;
-  final bool showPlace;
+  final bool showPlace, followed;
 
-  /// Whether to say who made it; not on that person's own page.
+  /// Whether to say who made a published plan; not on that person's own page.
   final bool byline;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final under = [
-      if (showPlace) placeName(plan.place),
-      daysAWeek(plan.days),
-      if (byline && plan.author.isNotEmpty) 'by ${plan.author}',
-      if (plan.published case final p? when p.uses > 0) trainWithIt(p.uses),
-      if (plan.published case final p? when p.status != PlanStatus.listed) statusName(p.status),
-    ].join(', ');
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: () => openPlan(context, plan),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.line)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(plan.title, style: text.headlineSmall),
-                    Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
-                  ],
-                ),
-                DayBars(plan.week),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  String get under {
+    if (followed) return 'You follow this one.';
+    final published = plan.published;
+    return [
+      if (showPlace) '${placeName(plan.place)}.',
+      if (published != null && byline) 'By ${plan.author}.',
+      if (published == null) ?sentences(plan.about).firstOrNull,
+      '${plan.minutes} min a day${published != null && published.uses >= 10 ? '.' : ''}',
+      // Said from 10 on only: a small number says nothing.
+      if (published != null && published.uses >= 10) '${thousands(published.uses)} follow it',
+      if (published != null && published.status != PlanStatus.listed) '(${statusName(published.status)})',
+    ].join(' ');
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      PlanLink(title: held(plan.title), under: under, minHeight: 72, onTap: () => openPlan(context, plan));
 }
 
 /// A one-day workout in a list: what it trains.
@@ -77,16 +51,17 @@ class WorkoutRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool showPlace;
 
+  String get under => [
+    // How long it takes is part of its name.
+    if (showPlace) placeName(plan.place),
+    if (plan.published != null) 'By ${plan.author}' else ?_about,
+  ].join('. ');
+
+  String? get _about {
+    final first = sentences(plan.about).firstOrNull ?? plan.muscles;
+    return first.isEmpty ? null : first.replaceFirst(RegExp(r'\.$'), '');
+  }
+
   @override
-  Widget build(BuildContext context) => DayRow(
-    name: plan.title,
-    under: [
-      // How long it takes is part of its name.
-      if (showPlace) placeName(plan.place),
-      if (plan.muscles.isNotEmpty) plan.muscles,
-      if (plan.published != null) 'By ${plan.author}',
-    ].join('. '),
-    trailing: Icons.chevron_right,
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) => PlanLink(title: held(plan.title), under: under, minHeight: 72, onTap: onTap);
 }

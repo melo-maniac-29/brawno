@@ -98,7 +98,6 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     homeTab.value = HomeTab.today.index;
-    plansPart.value = PlansPart.week;
     searchingExercises.value = false;
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);

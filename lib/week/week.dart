@@ -71,6 +71,18 @@ Future<Routines> routinesWith(List<Routine> list) async => (
 /// The names of a week's routines, Monday first; null is rest.
 List<String?> weekNames(Week week, Map<int, Routine> routines) => [for (final id in week.days) routines[id]?.name];
 
+/// "Mon, Wed, Fri": the days with a workout, or null when no day has one.
+String? daysOf(List<Object?> days) {
+  final names = [
+    for (var i = 0; i < 7; i++)
+      if (days[i] != null) weekdayNames[i].substring(0, 3),
+  ];
+  return names.isEmpty ? null : names.join(', ');
+}
+
+/// Whether [days] has workouts on exactly the days [on].
+bool listedDays(List<int?> days, List<bool> on) => Iterable<int>.generate(7).every((i) => (days[i] != null) == on[i]);
+
 /// The week in use, if any.
 Future<Week?> activeWeek() async => (await store.weeks()).where((w) => w.active).firstOrNull;
 
