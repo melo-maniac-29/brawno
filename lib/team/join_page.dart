@@ -10,6 +10,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 class JoinPage extends StatefulWidget {
@@ -69,8 +70,9 @@ class _JoinPageState extends State<JoinPage> {
                   builder: (context, names) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (i, name) in names.indexed)
-                        MergeSemantics(
+                      ...inSections(names.indexed, (entry) => routine.parts[entry.$1], (entry) {
+                        final (i, name) = entry;
+                        return MergeSemantics(
                           child: Ruled(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +89,8 @@ class _JoinPageState extends State<JoinPage> {
                               ],
                             ),
                           ),
-                        ),
+                        );
+                      }),
                     ],
                   ),
                 ),

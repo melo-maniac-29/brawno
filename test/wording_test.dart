@@ -62,7 +62,7 @@ void main() {
         name: 'R',
         exercises: [
           for (final (e, sets) in work)
-            RoutineExercise(exerciseId: e.id, notes: '', sets: sets, alternatives: const []),
+            RoutineExercise(section: Section.workout, exerciseId: e.id, notes: '', sets: sets, alternatives: const []),
         ],
       ),
       {for (final (e, _) in work) e.id: e},

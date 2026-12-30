@@ -1,0 +1,190 @@
+{
+ "format": 1,
+ "title": "Dumbbells once a week, 55 min",
+ "about": "One full workout, good if you train once a week. New to this? Do 2 sets. No bench needed. Stop each set while you could still do 2 or 3 more. Weights too light? Do more reps, up to 25. Or use one arm or leg at a time, pause at the bottom and lower slowly.",
+ "author": "Brawno",
+ "place": "dumbbells",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Full body with dumbbells",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-goblet-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "floor-press",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-row-unilateral",
+     "notes": "Each arm.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-stiff-leg-deadlift",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "standing-dumbbell-overhead-press",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-curl",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

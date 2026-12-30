@@ -1,0 +1,181 @@
+{
+ "format": 1,
+ "title": "Gym once a week, 45 min",
+ "about": "One full workout, for people who know the basic lifts. Good if you train once a week. Stop each set while you could still do 2 or 3 more.",
+ "author": "Brawno",
+ "place": "gym",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Full body at the gym",
+   "exercises": [
+    {
+     "id": "treadmill-walk",
+     "part": "warm-up",
+     "notes": "Flat and easy. You can still talk in full sentences.",
+     "swaps": [
+      "cycling-warmup",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "machine-leg-press",
+     "swaps": [
+      "dumbbell-goblet-squat",
+      "dumbbell-squat"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
+     "swaps": [
+      "dumbbell-bench-press",
+      "machine-chest-press"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "lat-pulldown",
+     "swaps": [
+      "machine-seated-cable-row",
+      "dumbbell-row-unilateral"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-stiff-leg-deadlift",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "front-plank-on-elbows",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 30,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

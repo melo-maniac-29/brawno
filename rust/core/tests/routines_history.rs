@@ -46,6 +46,7 @@ fn saved_routine_reads_back_the_same() {
         "A",
         vec![RoutineExercise {
             exercise_id: "press".into(),
+            section: Section::Workout,
             notes: "slow".into(),
             alternatives: vec!["machine".into(), "dip".into()],
             sets: vec![PlannedSet {

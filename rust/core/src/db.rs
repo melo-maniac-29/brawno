@@ -132,6 +132,11 @@ CREATE TABLE published (
 );
 CREATE TABLE counted (account TEXT NOT NULL, plan_id TEXT NOT NULL, PRIMARY KEY (account, plan_id));
 ",
+    // Warm up, workout and stretch. The part is written as `Part` is in JSON.
+    "
+ALTER TABLE workout_exercises ADD COLUMN section TEXT NOT NULL DEFAULT '\"Workout\"';
+ALTER TABLE workout_exercises ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0;
+",
 ];
 
 pub struct Store {
@@ -299,5 +304,25 @@ mod tests {
             active: false,
         };
         store.save_week(week, "2026-12-29".into()).unwrap();
+    }
+
+    #[test]
+    fn a_workout_from_before_parts_is_all_workout() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&mut db, &MIGRATIONS[..5]).unwrap();
+        db.execute_batch(
+            "INSERT INTO exercises (id, name, kind, muscles, mistakes, custom)
+                 VALUES ('press', 'Press', '\"WeightReps\"', '[]', '[]', 0);
+             INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('A', '', 1, 2);
+             INSERT INTO workout_exercises (workout_id, position, slot, exercise_id,
+                 planned_exercise_id, notes, alternatives) VALUES (1, 0, 0, 'press', 'press', '', '[]');",
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS).unwrap();
+        let w = Store { db }.workout(1).unwrap();
+        assert_eq!(
+            (w.exercises[0].section, w.exercises[0].skipped),
+            (crate::Section::Workout, false)
+        );
     }
 }

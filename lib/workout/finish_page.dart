@@ -13,6 +13,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Names and saves the workout, or throws it away.
@@ -116,6 +117,11 @@ class _FinishPageState extends State<FinishPage> {
         if (s.doneAtMs != null) s.values,
     ];
     if (done.isEmpty) return 'Not done';
+    // A warm-up or stretch is told by how long or how many, not by how many sets.
+    if (row.section != Section.workout) {
+      if (done.last.durationS case final held?) return shortTime(held);
+      if (done.last.reps case final reps?) return plural(reps, 'rep');
+    }
     // The most of the first thing that is logged: weight, reps, distance or time.
     final amount = Amount(row.exercise, fieldsFor(row.exercise).first);
     final values = [for (final v in done) ?amount.of(v)];
@@ -130,6 +136,12 @@ class _FinishPageState extends State<FinishPage> {
     final check = widget.check;
     final time = timeBetween(_workout.startedMs, widget.endedMs);
     final done = check.done;
+    // Sets are what is trained.
+    final trained = _workout.exercises
+        .where((e) => e.section == Section.workout)
+        .expand((e) => e.sets)
+        .where((s) => s.doneAtMs != null)
+        .length;
     final undone = check.undone;
     const side = EdgeInsets.symmetric(horizontal: 24);
 
@@ -147,7 +159,7 @@ class _FinishPageState extends State<FinishPage> {
                     if (done == 0)
                       const Say('No sets are done yet.')
                     else ...[
-                      Say('${plural(done, 'set')} in $time.'),
+                      Say(trained > 0 ? '${plural(trained, 'set')} in $time.' : '$time.'),
                       NewRecords(_workout),
                       if (undone > 0)
                         Padding(
@@ -169,7 +181,13 @@ class _FinishPageState extends State<FinishPage> {
                             ),
                           ),
                         ),
-                      for (final row in _workout.exercises) _exercise(context, row),
+                      ...inSections(
+                        _workout.exercises.where(
+                          (e) => e.section == Section.workout || e.sets.any((s) => s.doneAtMs != null),
+                        ),
+                        (e) => e.section,
+                        (row) => _exercise(context, row),
+                      ),
                       Padding(
                         padding: side,
                         child: Labelled(

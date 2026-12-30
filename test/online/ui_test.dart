@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
@@ -251,6 +252,7 @@ void main() {
     final service = _service()..signsIn();
     final routine = await tester.routine('Push', [
       core.RoutineExercise(
+        section: Section.workout,
         exerciseId: bench,
         notes: 'my bad shoulder',
         sets: [planned(grams: 42500, reps: 8)],
@@ -474,6 +476,7 @@ void main() {
     );
     final routine = await tester.routine('Push', [
       core.RoutineExercise(
+        section: Section.workout,
         exerciseId: bench,
         notes: '',
         sets: [planned(reps: 8)],

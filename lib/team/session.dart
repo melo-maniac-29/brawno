@@ -1018,6 +1018,7 @@ Future<String> teamPlan(Workout workout, List<RunningRow> rows) async {
       if (group.any((row) => row.sets.isNotEmpty))
         RoutineExercise(
           exerciseId: planned[group.first.id]!.planned,
+          section: group.first.section,
           notes: '',
           alternatives: const [],
           sets: [

@@ -40,6 +40,7 @@ The app shares a plan as a `.json` file through Android's share sheet, and opens
 | `place` | `gym`, `dumbbells` or `none`. |
 | `days` | Days a week, 1 to 7. |
 | `week` | Optional. Seven entries, Monday first: each the index of a routine (0 is the first) or `null` for rest. Every routine has a day, not all are rest, and there are as many training days as `days` says. Without it, `days` spreads the routines in turn: 1 Mon; 2 Mon Thu; 3 Mon Wed Fri; 4 Mon Tue Thu Fri; 5 Mon to Fri; 6 Mon to Sat; 7 all. With more routines than days, those left over are shown as "Also in this plan" and saved with the rest. |
+| `part` | Optional. `warm-up` or `stretch`; left out for the workout itself. A routine is warm-up, then workout, then stretch, whatever the order in the file. This is not the set `type` `warm-up`, a lighter set of a lifting exercise. |
 | `id`, `swaps` | Exercise ids from `assets/catalog.json`, or of an exercise described under `exercises`. |
 | `exercises` | Optional. Exercises the author made, at most 50: see below. |
 | `count` | How many sets like this one. 1 if left out. |
@@ -66,12 +67,17 @@ Limits: 256 KB, 14 routines, 30 exercises in each, 20 sets for each exercise. `r
 
 ## The plans that come with the app
 
-`cargo test --manifest-path rust/core/Cargo.toml --test plans` checks every file in `assets/plans/`:
+Each is a complete session, or a week of them: warm up, workout, stretch (the `part` of each exercise). `cargo test --manifest-path rust/core/Cargo.toml --test plans` computes these rules from the files:
 
-- Titles are unique, and no day is named with a letter (A, B) or "Short workout". Name a day for what it trains, such as "Chest and triceps" or "Heavy legs".
-- Every place has a whole week for 2 to 6 days, and several one-day workouts. At most four weeks have "Full body" days.
-- A whole week trains chest, back, shoulders, arms, legs, glutes and core, or its `about` names what it leaves out.
-- No muscle gets hard work on two days in a row (core aside), and heavy squat or hinge work (barbell squats, deadlifts and bent-over rows, heavy dumbbell squats, deadlifts and unsupported rows) is never on two days in a row.
-- Exercises fit the place, and `about` says who the plan is for.
+- Every routine has the three parts, in this order. The warm-up starts with a few easy minutes (in the gym 5 on a bike or machine, with swaps; at home at least 2), then 2 or 3 loosening moves, at least one for each half of the body the workout trains hard. The first weighted lift has practice sets, with no more reps than the work, and a barbell squat or deadlift is the first or second exercise. It ends with 2 to 4 stretches or slow moves for muscles that were used; a held stretch is 30 seconds.
+- Each week gets enough working sets for every muscle (a whole set for a main muscle, half for a helper), and no more than 24. Where a muscle gets less, `about` names it. What counts is what the app counts: not cardio (carries and sleds do), balance or mobility moves.
+- Lifting has 4 to 30 reps and 30 to 180 s rest, and no set to failure. A swap is counted the same way (reps or time) and trains the same main muscle group.
+- A week whose file name ends in `-start` is for someone new or unsteady. It uses only the exercises on the test's list for it, balance moves say to hold on (hip circles too in the steady one, which also names a doctor), no two strength days are next to each other and no exercise has more than 3 working sets. Where the first start lists no such week, the app offers it in one row under the list; with dumbbells it is the one without equipment. A barbell squat or bench press says to set the safety bars.
+- No muscle gets four hard sets or more on two days in a row (core aside), and heavy squat or hinge work is never on two days in a row.
+- No two sessions of a week are nearly the same. Neither are two plans' sessions, unless one plan is the other with days added.
+- Exercises and swaps fit the place. Every machine but the pulldown has a swap that a small gym has.
+- The gym has a week for 2 to 6 days, dumbbells for 2 to 5, no equipment for 2 to 4; where a number is missing, the app offers the nearest. Every place has a single session for those who train once.
+- Titles are unique, no day is named with a letter (A, B), and `about` says who the plan is for.
+- A title says who and how often, a day says which body parts. Neither uses gym talk such as push, pull, hinge or split.
 
-A title that says how long it takes ("20 min") is checked against the app's own estimate by `test/plans_test.dart`. The estimate is, for each exercise, its set-up (30 s without equipment, 60 s with dumbbells, bands or kettlebells, 120 s with machines or cables, 150 s with a barbell) and each set at 3 s a rep (the middle of its range) or its time, plus its rest; exercises named for one arm or leg count the work twice. Rounded to 5 minutes. The first exercise of each day gives the plan its picture, so prefer one with a picture in `assets/loops_large/`. After changing the plans, run `dart tool/plan_frequency.dart`.
+A title that says how long it takes ("20 min") is checked against the app's own estimate by `test/plans_test.dart`, which also keeps every session under 75 minutes in the gym and 55 at home. The estimate is, for each exercise, its set-up (30 s without equipment, 60 s with dumbbells, bands or kettlebells, 120 s with machines or cables, 150 s with a barbell) and each set at 3 s a rep (the middle of its range) or its time, plus its rest; exercises done for one arm, leg or side and then the other count the work twice. Rounded to 5 minutes. A day's picture is the first exercise of its workout, not of its warm-up; after changing the plans, make the sharper loops for those with `LARGE=1 node tool/thumbs/loops.mjs ../upstream` (see `tool/thumbs/README.md`). The estimate counts all three parts.

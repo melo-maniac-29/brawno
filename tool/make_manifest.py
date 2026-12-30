@@ -1,7 +1,8 @@
 """Writes assets/catalog.json and assets/manifest.json from a clone of the upstream exercises.
 
 Usage: python3 -I tool/make_manifest.py <upstream-clone>
-The clone must be at COMMIT.
+The clone must be at COMMIT. The exercises that tool/motions adds are read from assets/3d, and all
+their files are listed as "bundled": the app takes them from itself instead of downloading them.
 """
 import hashlib, json, re, struct, subprocess, sys
 from pathlib import Path
@@ -11,6 +12,7 @@ BASE = f"https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/{CO
 
 clone = Path(sys.argv[1])
 data, assets = clone / "data", Path(__file__).resolve().parent.parent / "assets"
+bundled = assets / "3d"
 head = subprocess.run(["git", "-C", clone, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 assert head == COMMIT, f"clone is at {head}, not {COMMIT}"
 dirty = subprocess.run(["git", "-C", clone, "status", "--porcelain", "--", "data"], capture_output=True, text=True, check=True).stdout
@@ -41,18 +43,30 @@ def write(name, value):
 
 catalog = json.loads((data / "catalog.json").read_bytes())
 assert len(catalog) == len({e["id"] for e in catalog}) == 680, "expected 680 unique exercises"
+ours = json.loads((bundled / "catalog.json").read_bytes())
+assert ours[:680] == catalog, "assets/3d was built from another catalogue"
+catalog = ours
+assert len(catalog) == len({e["id"] for e in catalog}), "an id is taken"
+
+def read(path):
+    ours = bundled / path
+    if not ours.exists():
+        return (data / path).read_bytes()
+    # A file that the source has too has to be the same, or its own exercises would change.
+    assert path == "catalog.json" or not (data / path).exists() or (data / path).read_bytes() == ours.read_bytes(), path
+    return ours.read_bytes()
 
 files = {}
 
 def need(path):
     if path not in files:
-        content = (data / path).read_bytes()
+        content = read(path)
         files[path] = {"size": len(content), "sha256": hashlib.sha256(content).hexdigest()}
     return path
 
 def clip_files(exercise, sex):
     clip_path = f"clips/{exercise}-{sex}.bin"
-    clip = (data / clip_path).read_bytes()
+    clip = read(clip_path)
     assert clip[:4] == b"TTF1", clip_path
     header = json.loads(clip[8:struct.unpack("<I", clip[4:8])[0]])
     gear = {header.get("stationary"), header.get("prop"), *header.get("rigid", [])}
@@ -192,5 +206,7 @@ write("catalog.json", [
     }
     for e in catalog
 ])
-write("manifest.json", {"base": BASE, "files": files, "clips": clips})
+shipped = sorted(p.relative_to(bundled).as_posix() for p in bundled.rglob("*") if p.is_file() and not p.name.startswith("."))
+assert set(shipped) <= files.keys(), "assets/3d holds a file that no exercise uses"
+write("manifest.json", {"base": BASE, "files": files, "bundled": shipped, "clips": clips})
 print(len(catalog), "exercises,", len(files), "files,", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")

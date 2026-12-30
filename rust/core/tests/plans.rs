@@ -1,6 +1,10 @@
 mod common;
+use std::collections::{BTreeSet, HashMap, HashSet};
+
 use common::*;
+use fit_core::catalog::is_strength;
 use fit_core::*;
+use serde_json::{json, Value};
 
 const GOOD: &str = r#"{"format":1,"title":"Two days","author":"Ana","place":"gym","days":2,"routines":[
  {"name":"A","exercises":[
@@ -118,27 +122,202 @@ fn a_new_extra_field_opens_in_the_app_but_not_for_publishing() {
 fn group(muscle: &str) -> Option<&'static str> {
     Some(match muscle {
         "Chest" => "chest",
-        "Lats" | "Upper Back" | "Lower Back" | "Traps" => "back",
-        "Front Delts" | "Side Delts" | "Rear Delts" => "shoulders",
-        "Biceps" => "biceps",
-        "Triceps" => "triceps",
-        "Quads" => "quads",
-        "Glutes" | "Hamstrings" => "glutes",
+        "Lats" | "Upper Back" => "back",
+        "Front Delts" | "Side Delts" | "Rear Delts" => "shoulder",
+        "Biceps" => "bicep",
+        "Triceps" => "tricep",
+        "Quads" => "quad",
+        "Hamstrings" => "hamstring",
+        "Glutes" => "glute",
+        "Calves" => "calf",
         "Core" | "Obliques" => "core",
         _ => return None,
     })
 }
 
-/// The words for each group that a week must train, one of which its `about` says if it does not.
-const WEEKLY: &[(&[&str], &str)] = &[
-    (&["chest"], "chest"),
-    (&["back"], "back"),
-    (&["shoulders"], "shoulder"),
-    (&["biceps", "triceps"], "arm"),
-    (&["quads"], "leg"),
-    (&["glutes"], "glute"),
-    (&["core"], "core"),
+/// Every group, the fewest weekly sets it should get with one, two, three, four and more days of
+/// strength work, and the words one of which `about` says where it gets fewer.
+const GROUPS: &[(&str, [f64; 5], &[&str])] = &[
+    ("chest", [2., 4., 6., 8., 9.], &["chest"]),
+    ("back", [2., 4., 6., 8., 9.], &["back"]),
+    ("shoulder", [2., 4., 6., 8., 9.], &["shoulder"]),
+    ("quad", [2., 4., 6., 8., 9.], &["leg"]),
+    ("hamstring", [2., 4., 6., 8., 9.], &["leg", "hamstring"]),
+    ("glute", [2., 4., 6., 8., 9.], &["glute"]),
+    ("bicep", [1., 2., 2., 2., 2.], &["arm"]),
+    ("tricep", [1., 2., 2., 2., 2.], &["arm"]),
+    ("calf", [0., 2., 2., 2., 2.], &["calf", "calves"]),
+    ("core", [1., 2., 2., 2., 2.], &["core", "middle"]),
 ];
+
+/// More than this a week is more than the research asks of anyone.
+const MOST_SETS: f64 = 24.;
+
+/// Equipment a small neighbourhood gym has beside its machines.
+const SMALL_GYM: &[&str] = &[
+    "Bench",
+    "Bike",
+    "Cable",
+    "Dumbbells",
+    "No equipment",
+    "Step or box",
+];
+
+/// Whether the app counts its sets for a muscle.
+fn strong(s: &Store, id: &str) -> bool {
+    is_strength(id, s.exercise(id).unwrap().kind)
+}
+
+/// The working sets a session gives each group: a whole one to a main muscle, half to a helper.
+fn lifted(s: &Store, r: &Routine) -> HashMap<&'static str, f64> {
+    let mut sets = HashMap::new();
+    for e in &r.exercises {
+        if e.section != Section::Workout || !strong(s, &e.exercise_id) {
+            continue;
+        }
+        let working = e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+        let working = working.count() as f64;
+        let mut shares = HashMap::new();
+        for m in s.exercise(&e.exercise_id).unwrap().muscles {
+            if let Some(group) = group(&m.name) {
+                let most = shares.entry(group).or_insert(0.0_f64);
+                *most = most.max(m.share);
+            }
+        }
+        for (group, share) in shares {
+            let part = match share {
+                x if x >= 0.9 => 1.,
+                x if x >= 0.5 => 0.5,
+                _ => 0.,
+            };
+            *sets.entry(group).or_insert(0.) += part * working;
+        }
+    }
+    sets
+}
+
+/// The groups a workout gives four sets or more as the main muscle, core aside.
+fn hard(s: &Store, r: &Routine) -> HashSet<&'static str> {
+    let mut sets = HashMap::new();
+    let lifts = r
+        .exercises
+        .iter()
+        .filter(|e| e.section == Section::Workout && strong(s, &e.exercise_id));
+    for e in lifts {
+        let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
+        let main = muscles.iter().max_by(|a, b| a.share.total_cmp(&b.share));
+        if let Some(group) = main.and_then(|m| group(&m.name)) {
+            let working = e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+            *sets.entry(group).or_insert(0) += working.count();
+        }
+    }
+    sets.into_iter()
+        .filter(|&(group, count)| group != "core" && count >= 4)
+        .map(|(group, _)| group)
+        .collect()
+}
+
+/// Whether it is a day of strength work, not an easy one.
+fn strength(sets: &HashMap<&str, f64>) -> bool {
+    sets.values().sum::<f64>() >= 10.
+}
+
+/// Whether any of the exercise's muscles with at least this share is one of these.
+fn works(s: &Store, id: &str, least: f64, muscles: &[&str]) -> bool {
+    let e = s.exercise(id).unwrap();
+    e.muscles
+        .iter()
+        .any(|m| m.share >= least && muscles.contains(&m.name.as_str()))
+}
+
+/// Warm up, workout and stretch, each fit for what the workout trains.
+fn check_parts(s: &Store, r: &Routine, place: Place, shown: &str) {
+    let part = |section| -> Vec<&RoutineExercise> {
+        r.exercises
+            .iter()
+            .filter(|e| e.section == section)
+            .collect()
+    };
+    let (warm, work, stretch) = (
+        part(Section::WarmUp),
+        part(Section::Workout),
+        part(Section::Stretch),
+    );
+    assert!(work.len() >= 3, "{shown}: workout");
+
+    // A few easy minutes, then two or three loosening moves.
+    let (raise, moves) = warm.split_first().expect(shown);
+    let time = raise.sets[0].target.duration_s.expect(shown);
+    if place == Place::Gym {
+        assert_eq!(time, 300, "{shown}: five easy minutes on a machine");
+        let equipment = s.exercise(&raise.exercise_id).unwrap().equipment;
+        assert!(
+            equipment.iter().any(|q| q == "Bike" || q == "Machine"),
+            "{shown}"
+        );
+        assert!(!raise.alternatives.is_empty(), "{shown}: a swap");
+    } else {
+        assert!(time >= 120, "{shown}: get warm first");
+    }
+    assert!((2..=3).contains(&moves.len()), "{shown}: loosening moves");
+
+    // Each half of the body the workout trains hard is moved in the warm-up.
+    const LOWER: &[&str] = &["Quads", "Hamstrings", "Glutes"];
+    const UPPER: &[&str] = &[
+        "Chest",
+        "Lats",
+        "Upper Back",
+        "Front Delts",
+        "Side Delts",
+        "Rear Delts",
+    ];
+    let sets = lifted(s, r);
+    for (groups, muscles) in [
+        (&["quad", "hamstring", "glute"][..], LOWER),
+        (&["chest", "back", "shoulder"][..], UPPER),
+    ] {
+        if groups.iter().any(|g| sets.get(g).is_some_and(|&n| n >= 4.)) {
+            assert!(
+                moves.iter().any(|e| works(s, &e.exercise_id, 0.5, muscles)),
+                "{shown}: nothing warms up {groups:?}"
+            );
+        }
+    }
+
+    // The first lift in reps with a weight comes after practice.
+    if let Some(first) = work.first() {
+        if s.exercise(&first.exercise_id).unwrap().kind == Kind::WeightReps {
+            assert_eq!(first.sets[0].set_type, SetType::WarmUp, "{shown}: practice");
+        }
+    }
+
+    // Two to four stretches or slow moves, for muscles that were used.
+    assert!((2..=4).contains(&stretch.len()), "{shown}: stretches");
+    let used: HashSet<String> = warm
+        .iter()
+        .chain(&work)
+        .flat_map(|e| s.exercise(&e.exercise_id).unwrap().muscles)
+        .filter(|m| m.share >= 0.35)
+        .map(|m| m.name)
+        .collect();
+    for e in &stretch {
+        let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
+        assert!(
+            muscles
+                .iter()
+                .any(|m| m.share >= 0.5 && used.contains(&m.name)),
+            "{shown}: {} stretches nothing used",
+            e.exercise_id
+        );
+        for set in &e.sets {
+            assert!(
+                set.target.duration_s.is_none_or(|t| t == 30) && e.sets.len() <= 2,
+                "{shown}: {}",
+                e.exercise_id
+            );
+        }
+    }
+}
 
 /// Whether the exercise loads the legs and lower back heavily: a squat or a hinge with a barbell,
 /// a barbell row held bent over, or a dumbbell squat, hinge or row in few enough reps to be heavy.
@@ -167,10 +346,226 @@ fn heavy_squat_or_hinge(e: &RoutineExercise) -> bool {
     e.sets.iter().filter(heavy).count() >= 3
 }
 
-#[test]
-fn every_shipped_plan_is_valid_and_distinct() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
-    let read = |p: &str| std::fs::read_to_string(format!("{root}/{p}")).unwrap();
+/// What a start week may have in it, swaps too: nothing else is for someone new.
+const GYM_START: &[&str] = &[
+    "90-90-hip-switches",
+    "arm-circles-front-back",
+    "bird-dog",
+    "bodyweight-alternating-lateral-lunge",
+    "bodyweight-squat-to-stand",
+    "cable-bar-curl",
+    "cable-bar-pushdown",
+    "cable-chest-press",
+    "cable-crossover-rear-delt-fly",
+    "cable-pallof-press",
+    "cable-pec-fly",
+    "cable-rope-pushdown",
+    "cable-single-leg-laying-leg-curl",
+    "cat-camel",
+    "chest-supported-dumbbell-row",
+    "childs-pose",
+    "cycling-warmup",
+    "dead-bug",
+    "dumbbell-bench-press",
+    "dumbbell-chest-fly",
+    "dumbbell-curl",
+    "dumbbell-goblet-split-squat",
+    "dumbbell-goblet-squat",
+    "dumbbell-incline-bench-press",
+    "dumbbell-lateral-raise",
+    "dumbbell-leg-curl",
+    "dumbbell-rear-delt-fly",
+    "dumbbell-row-unilateral",
+    "dumbbell-seated-overhead-press",
+    "dumbbell-single-leg-calf-raise",
+    "dumbbell-squat",
+    "dumbbell-stiff-leg-deadlift",
+    "dumbbell-tricep-kickback",
+    "elliptical",
+    "front-plank-on-elbows",
+    "glute-bridge",
+    "hip-circles",
+    "hip-hinge-drill",
+    "incline-machine-chest-press",
+    "knees-to-chest",
+    "lat-pulldown",
+    "leg-swings-front-to-back",
+    "lying-leg-curl",
+    "machine-chest-press",
+    "machine-horizontal-leg-press",
+    "machine-leg-extension",
+    "machine-leg-press",
+    "machine-pec-fly",
+    "machine-seated-cable-row",
+    "neutral-grip-lat-pulldown",
+    "open-book-rotation",
+    "pilates-mermaid",
+    "quadruped-thoracic-rotation",
+    "reverse-pec-deck",
+    "seated-figure-four-stretch",
+    "seated-leg-curl",
+    "selectorized-overhead-press-machine",
+    "single-arm-tricep-extension",
+    "standing-calf-raise-machine",
+    "standing-dumbbell-overhead-press",
+    "standing-hamstring-stretch",
+    "standing-quad-stretch",
+    "standing-wall-shoulder-opening-stretch",
+    "steady-state-ride",
+    "steady-state-rowing-machine",
+    "treadmill-walk",
+    "wall-calf-stretch",
+];
+const STEADY_START: &[&str] = &[
+    "arm-circles-front-back",
+    "bird-dog",
+    "bodyweight-deadlift",
+    "bodyweight-hip-abduction",
+    "bodyweight-knee-push-ups",
+    "bodyweight-squat",
+    "dead-bug",
+    "glute-bridge",
+    "heel-and-toe-walks",
+    "hip-circles",
+    "marching-on-the-spot",
+    "open-book-rotation",
+    "seated-figure-four-stretch",
+    "shadow-boxing",
+    "single-leg-balance",
+    "single-leg-balance-reach",
+    "standing-hamstring-stretch",
+    "standing-quad-stretch",
+    "standing-wall-shoulder-opening-stretch",
+    "wall-calf-stretch",
+    "wall-sit",
+];
+
+/// Lifts that are done while fresh: first or second in the session.
+const EARLY: &[&str] = &[
+    "barbell-squat",
+    "barbell-deadlift",
+    "barbell-romanian-deadlift",
+];
+
+/// Moves on a small base, where one should have something to hold.
+const BALANCE: &[&str] = &[
+    "heel-and-toe-walks",
+    "single-leg-balance",
+    "single-leg-balance-reach",
+];
+
+/// Lifts that can pin a person under the bar.
+const SPOTTED: &[&str] = &[
+    "barbell-bench-press",
+    "barbell-incline-bench-press",
+    "barbell-squat",
+];
+
+/// What is unsafe or unfit in how a plan is dosed. Nothing, when it is sound.
+fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let approved = match plan.place {
+        _ if !file.ends_with("-start") => None,
+        Place::Gym => Some(GYM_START),
+        _ => Some(STEADY_START),
+    };
+    if file.ends_with("steady-start") && !about.to_lowercase().contains("doctor") {
+        found.push("no word of a doctor".to_string());
+    }
+    let start = approved.is_some();
+    if start {
+        let strong = |day: usize| {
+            let routine = plan.week.get(day).copied().flatten();
+            routine.is_some_and(|i| strength(&lifted(s, &plan.routines[i as usize])))
+        };
+        if (0..7).any(|day| strong(day) && strong((day + 1) % 7)) {
+            found.push("two strength days in a row".to_string());
+        }
+    }
+    for r in &plan.routines {
+        let mut place_in_workout = 0;
+        for e in &r.exercises {
+            let id = e.exercise_id.as_str();
+            let mut fault = |what: &str| found.push(format!("{}, {id}: {what}", r.name));
+            let own = s.exercise(id).unwrap();
+            let working = || e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
+            if let Some(approved) = approved {
+                for one in e.alternatives.iter().map(String::as_str).chain([id]) {
+                    if !approved.contains(&one) {
+                        fault(&format!("{one} is not approved for a start"));
+                    }
+                }
+            }
+            if start && working().count() > 3 {
+                fault("more than 3 sets for a start");
+            }
+            if file.ends_with("steady-start")
+                && id == "hip-circles"
+                && !e.notes.to_lowercase().contains("hold")
+            {
+                fault("nothing to hold");
+            }
+            if SPOTTED.contains(&id) && !e.notes.contains("safety bars") {
+                fault("no word of the safety bars");
+            }
+            if e.sets.iter().any(|s| s.set_type == SetType::Failure) {
+                fault("a set to failure");
+            }
+            let lowest = working().filter_map(|s| s.target.reps).min();
+            let practice = e.sets.iter().filter(|s| s.set_type == SetType::WarmUp);
+            if practice
+                .filter_map(|s| s.target.reps)
+                .any(|reps| lowest.is_some_and(|lowest| reps > lowest))
+            {
+                fault("practice with more reps than the work");
+            }
+            if BALANCE.contains(&id) && !e.notes.to_lowercase().contains("hold") {
+                fault("a balance move with nothing to hold");
+            }
+            if e.section == Section::Workout {
+                if EARLY.contains(&id) && place_in_workout > 1 {
+                    fault("too late in the session");
+                }
+                place_in_workout += 1;
+            }
+            let lifting = e.section == Section::Workout && is_strength(id, own.kind);
+            if lifting {
+                if working().any(|s| !(30..=180).contains(&s.rest_s)) {
+                    fault("rest outside 30 to 180 s");
+                }
+                let reps = working().flat_map(|s| [s.target.reps, s.reps_max]);
+                if reps.flatten().any(|reps| !(4..=30).contains(&reps)) {
+                    fault("reps outside 4 to 30");
+                }
+            }
+            let main = own
+                .muscles
+                .iter()
+                .max_by(|a, b| a.share.total_cmp(&b.share));
+            let main = main.and_then(|m| group(&m.name));
+            for other in &e.alternatives {
+                let swap = s.exercise(other).unwrap();
+                if swap.kind.is_timed() != own.kind.is_timed() {
+                    fault(&format!("{other} is not counted the same way"));
+                }
+                let trains = swap
+                    .muscles
+                    .iter()
+                    .any(|m| m.share >= 0.5 && group(&m.name) == main);
+                if is_strength(id, own.kind) && main.is_some() && !trains {
+                    fault(&format!("{other} trains something else"));
+                }
+            }
+        }
+    }
+    found
+}
+
+const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+
+/// A store with the whole catalogue.
+fn shipped_store() -> Store {
+    let read = |p: &str| std::fs::read_to_string(format!("{ASSETS}/{p}")).unwrap();
     let mut s = Store::open(":memory:").unwrap();
     s.sync_catalog(
         &read("catalog.json"),
@@ -178,118 +573,351 @@ fn every_shipped_plan_is_valid_and_distinct() {
         &read("common.json"),
     )
     .unwrap();
-    let mut titles = std::collections::HashSet::new();
-    let mut found: Vec<(Place, i64, String)> = Vec::new();
-    let mut full_body = 0;
-    for file in std::fs::read_dir(format!("{root}/plans")).unwrap() {
-        let path = file.unwrap().path();
-        let shown = path.display();
+    s
+}
+
+/// The first word of gym talk in a title or a session's name, which say body parts instead.
+fn jargon(name: &str) -> Option<String> {
+    const JARGON: &[&str] = &[
+        "circuit", "compound", "hinge", "incline", "lower", "mobility", "pull", "push", "split",
+        "superset",
+    ];
+    let name = name.to_lowercase().replace("upper body", "");
+    name.split(|c: char| !c.is_alphabetic())
+        .find(|w| JARGON.contains(w) || *w == "upper")
+        .map(String::from)
+}
+
+struct Shipped {
+    file: String,
+    plan: Plan,
+    /// The exercises of each routine's workout.
+    workouts: Vec<BTreeSet<String>>,
+    /// Which routines are strength work.
+    strength: Vec<bool>,
+}
+
+/// How much two sessions have in common, from 0 to 1.
+fn alike(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
+    a.intersection(b).count() as f64 / a.union(b).count() as f64
+}
+
+#[test]
+fn every_shipped_plan_is_complete_balanced_and_distinct() {
+    let root = ASSETS;
+    let mut s = shipped_store();
+    let mut files: Vec<_> = std::fs::read_dir(format!("{root}/plans"))
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .collect();
+    files.sort();
+    let mut titles = HashSet::new();
+    let mut shipped = Vec::new();
+    let mut table = format!("{:32}", "weekly sets");
+    for (group, ..) in GROUPS {
+        table += &format!("{group:>10}");
+    }
+    for path in files {
+        let file = path.file_stem().unwrap().to_string_lossy().into_owned();
         let json = std::fs::read_to_string(&path).unwrap();
         s.check_plan(&json)
-            .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
+            .unwrap_or_else(|e| panic!("{file}: {e:#}"));
         let plan = s.read_plan(&json).unwrap();
         let written = fit_plan::read(&json, |id| Some(s.exercise(id).ok()?.kind.is_timed()))
-            .unwrap_or_else(|e| panic!("{shown}: {e:#}"));
-        assert!(titles.insert(plan.title.clone()), "{shown}: title twice");
-        assert!(!written.about.is_empty(), "{shown}: say who it is for");
-        let mut names = std::collections::HashSet::new();
-        // For each routine: the groups it trains at all, and those it trains hard.
-        let mut trained = Vec::new();
-        for r in &plan.routines {
+            .unwrap_or_else(|e| panic!("{file}: {e:#}"));
+        assert!(titles.insert(plan.title.clone()), "{file}: title twice");
+        assert_eq!(jargon(&plan.title), None, "{file}: {}", plan.title);
+        assert!(!written.about.is_empty(), "{file}: say who it is for");
+        let about = written.about.to_lowercase();
+        assert_eq!(faults(&s, &file, &plan, &about), [""; 0], "{file}");
+        let mut names = HashSet::new();
+        for (r, in_file) in plan.routines.iter().zip(&written.routines) {
             let name = &r.name;
-            assert!(r.exercises.len() >= 4, "{shown} {name}");
-            assert!(names.insert(name), "{shown}: {name} twice");
-            let lettered = name.split_whitespace().any(|w| w.len() == 1 && w != "a");
+            let shown = format!("{file}, {name}");
+            assert!(names.insert(name), "{shown}: twice");
+            assert_eq!(jargon(name), None, "{shown}");
+            let lettered = name
+                .split_whitespace()
+                .any(|w| w.len() == 1 && w.chars().all(char::is_alphabetic) && w != "a");
+            assert!(!lettered, "{shown}");
             assert!(
-                !lettered && !name.to_lowercase().contains("short workout"),
-                "{shown}: {name}"
+                in_file.exercises.is_sorted_by_key(|e| e.part),
+                "{shown}: warm up, workout, stretch, in this order"
             );
-            let mut any = std::collections::HashSet::new();
-            let mut sets = std::collections::HashMap::new();
+            check_parts(&s, r, plan.place, &shown);
             for e in &r.exercises {
+                let there: &[&str] = match plan.place {
+                    Place::Gym => &[],
+                    // The setup screen promises that no bench is needed.
+                    Place::Dumbbells => &["Dumbbells", "No equipment"],
+                    Place::None => &["No equipment"],
+                };
                 for id in e.alternatives.iter().chain([&e.exercise_id]) {
                     let equipment = s.exercise(id).unwrap().equipment;
-                    let there: &[&str] = match plan.place {
-                        Place::Gym => &[],
-                        // The setup screen promises that no bench is needed.
-                        Place::Dumbbells => &["Dumbbells", "No equipment"],
-                        Place::None => &["No equipment"],
-                    };
                     assert!(
                         there.is_empty() || equipment.iter().all(|q| there.contains(&q.as_str())),
                         "{shown}: {id} needs {equipment:?}"
                     );
                 }
-                let muscles = s.exercise(&e.exercise_id).unwrap().muscles;
-                any.extend(
-                    muscles
-                        .iter()
-                        .filter(|m| m.share >= 0.45)
-                        .filter_map(|m| group(&m.name)),
-                );
-                let main = muscles.iter().max_by(|a, b| a.share.total_cmp(&b.share));
-                if let Some(group) = main.and_then(|m| group(&m.name)) {
-                    let working = e.sets.iter().filter(|s| s.set_type != SetType::WarmUp);
-                    *sets.entry(group).or_insert(0) += working.count();
+                // Every machine can be replaced in a small gym, which has a pulldown.
+                let equipment = s.exercise(&e.exercise_id).unwrap().equipment;
+                let machine = equipment
+                    .iter()
+                    .any(|q| q == "Machine" || q == "Smith machine" || q == "Sled");
+                if machine && !e.exercise_id.contains("lat-pulldown") {
+                    assert!(
+                        e.alternatives.iter().any(|id| id == "lat-pulldown"
+                            || s.exercise(id)
+                                .unwrap()
+                                .equipment
+                                .iter()
+                                .all(|q| SMALL_GYM.contains(&q.as_str()))),
+                        "{shown}: no swap for {} in a small gym",
+                        e.exercise_id
+                    );
                 }
             }
-            let hard: std::collections::HashSet<_> = sets
-                .into_iter()
-                .filter(|&(group, count)| group != "core" && count >= 4)
-                .map(|(group, _)| group)
-                .collect();
-            trained.push((any, hard, r.exercises.iter().any(heavy_squat_or_hinge)));
         }
+
+        let sets: Vec<_> = plan.routines.iter().map(|r| lifted(&s, r)).collect();
         let week = written.week_days();
+        // A whole week: how much each group gets, and no hard work twice running.
         if plan.routines.len() > 1 {
-            assert_eq!(plan.routines.len() as i64, plan.days, "{shown}");
-            full_body += usize::from(plan.routines.iter().any(|r| r.name.contains("Full body")));
-            let about = written.about.to_lowercase();
-            for (groups, word) in WEEKLY {
-                let trains = trained
-                    .iter()
-                    .any(|(any, ..)| groups.iter().any(|g| any.contains(g)));
+            assert_eq!(plan.routines.len() as i64, plan.days, "{file}");
+            let days = week.iter().flatten().map(|&i| &sets[i as usize]);
+            let strength_days = days.clone().filter(|d| strength(d)).count();
+            table += &format!("\n{file:32}");
+            for (group, least, words) in GROUPS {
+                let total = days.clone().filter_map(|d| d.get(group)).sum::<f64>() + 0.0;
+                table += &format!("{total:>10}");
+                let least = least[strength_days.clamp(1, 5) - 1];
                 assert!(
-                    trains || about.contains(word),
-                    "{shown}: nothing for {word}"
+                    total >= least || words.iter().any(|w| about.contains(w)),
+                    "{file}: {total} sets of {group}, say so in the description"
                 );
+                assert!(total <= MOST_SETS, "{file}: {total} sets of {group}");
             }
+            let hard: Vec<_> = plan.routines.iter().map(|r| hard(&s, r)).collect();
             for day in 0..7 {
-                let (today, next) = (week[day], week[(day + 1) % 7]);
-                let (Some(today), Some(next)) = (today, next) else {
+                let (Some(a), Some(b)) = (week[day], week[(day + 1) % 7]) else {
                     continue;
                 };
-                let both: Vec<_> = trained[today as usize]
-                    .1
-                    .intersection(&trained[next as usize].1)
-                    .collect();
-                assert!(both.is_empty(), "{shown}: day {day} and the next: {both:?}");
+                let heavy = |i: u32| {
+                    plan.routines[i as usize]
+                        .exercises
+                        .iter()
+                        .any(heavy_squat_or_hinge)
+                };
                 assert!(
-                    !(trained[today as usize].2 && trained[next as usize].2),
-                    "{shown}: heavy squat or hinge work on day {day} and the next"
+                    !(heavy(a) && heavy(b)),
+                    "{file}: heavy squat or hinge work on day {day} and the next"
                 );
+                // No muscle gets four sets or more two days running, core aside.
+                let both: Vec<_> = hard[a as usize].intersection(&hard[b as usize]).collect();
+                assert!(both.is_empty(), "{file}: day {day} and the next: {both:?}");
             }
         }
-        // Names aside: the same exercises and sets in the same order are the same plan.
-        let routines = format!(
-            "{:?}",
-            plan.routines
-                .iter()
-                .map(|r| &r.exercises)
-                .collect::<Vec<_>>()
-        );
-        assert!(
-            !found.iter().any(|f| f.2 == routines),
-            "{shown}: the same as another plan"
-        );
-        found.push((plan.place, plan.days, routines));
+
+        let workouts = plan
+            .routines
+            .iter()
+            .map(|r| {
+                r.exercises
+                    .iter()
+                    .filter(|e| e.section == Section::Workout)
+                    .map(|e| e.exercise_id.clone())
+                    .collect()
+            })
+            .collect();
+        shipped.push(Shipped {
+            file,
+            strength: sets.iter().map(strength).collect(),
+            workouts,
+            plan,
+        });
     }
-    assert!(full_body <= 4, "{full_body} weeks of full body days");
-    for place in [Place::Gym, Place::Dumbbells, Place::None] {
-        for (days, least) in [(1, 7), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1)] {
-            let count = found.iter().filter(|f| (f.0, f.1) == (place, days)).count();
-            assert!(count >= least, "{place:?} {days}: {count}");
+    println!("{table}");
+
+    // No two sessions of a week are nearly the same. Across plans neither, except where one plan is
+    // another with days added.
+    for (i, a) in shipped.iter().enumerate() {
+        for (x, one) in a.workouts.iter().enumerate() {
+            for other in &a.workouts[x + 1..] {
+                assert!(alike(one, other) <= 0.5, "{}: {one:?} {other:?}", a.file);
+            }
         }
+        for b in &shipped[i + 1..] {
+            let within =
+                |a: &Shipped, b: &Shipped| a.workouts.iter().all(|w| b.workouts.contains(w));
+            if within(a, b) || within(b, a) {
+                continue;
+            }
+            for (x, one) in a.workouts.iter().enumerate() {
+                for (y, other) in b.workouts.iter().enumerate() {
+                    if a.strength[x] && b.strength[y] {
+                        let same = alike(one, other);
+                        assert!(same < 0.8, "{} and {}: {one:?} {other:?}", a.file, b.file);
+                    }
+                }
+            }
+        }
+    }
+
+    // What the first start can ask for has a week for two days or more, and every place has one
+    // session for those who train once.
+    for place in [Place::Gym, Place::Dumbbells, Place::None] {
+        let days: BTreeSet<i64> = shipped
+            .iter()
+            .filter(|p| p.plan.place == place)
+            .map(|p| p.plan.days)
+            .collect();
+        let most = match place {
+            Place::Gym => 6,
+            Place::Dumbbells => 5,
+            Place::None => 4,
+        };
+        assert_eq!(days, (1..=most).collect(), "{place:?}");
+    }
+}
+
+/// The first exercise of this id in the plan.
+fn entry<'a>(plan: &'a mut Value, id: &str) -> &'a mut Value {
+    plan["routines"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .flat_map(|r| r["exercises"].as_array_mut().unwrap())
+        .find(|e| e["id"] == id)
+        .unwrap_or_else(|| panic!("no {id}"))
+}
+
+/// Moves the first routine's exercise behind the rest of its workout.
+fn last(plan: &mut Value, id: &str) {
+    let list = plan["routines"][0]["exercises"].as_array_mut().unwrap();
+    let from = list.iter().position(|e| e["id"] == id).unwrap();
+    let moved = list.remove(from);
+    let to = list.iter().position(|e| e["part"] == "stretch").unwrap();
+    list.insert(to, moved);
+}
+
+#[test]
+fn a_broken_plan_is_caught() {
+    const STEADY: &str = "none-3-02-steady-start";
+    const GYM: &str = "gym-2-01-start";
+    const FULL: &str = "gym-2-02-full-body";
+    type Break = fn(&mut Value);
+    let broken: &[(&str, Break, &str)] = &[
+        (
+            STEADY,
+            |p| entry(p, "bird-dog")["id"] = json!("burpee"),
+            "burpee is not approved",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["id"] = json!("barbell-deadlift"),
+            "barbell-deadlift is not approved",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["rest"] = json!(0),
+            "rest outside",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["reps"] = json!([40, 40]),
+            "reps outside",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][0]["reps"] = json!([12, 12]),
+            "practice with more reps",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["sets"][1]["type"] = json!("failure"),
+            "failure",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["swaps"] = json!(["dumbbell-curl"]),
+            "dumbbell-curl trains something else",
+        ),
+        (
+            GYM,
+            |p| entry(p, "seated-leg-curl")["swaps"] = json!(["front-plank-on-elbows"]),
+            "not counted the same way",
+        ),
+        (FULL, |p| last(p, "barbell-squat"), "too late"),
+        (
+            STEADY,
+            |p| entry(p, "single-leg-balance")["notes"] = json!("Each leg."),
+            "nothing to hold",
+        ),
+        (STEADY, |p| p["about"] = json!("Gentle."), "doctor"),
+        (
+            STEADY,
+            |p| p["week"] = json!([0, 1, null, null, 2, null, null]),
+            "two strength days in a row",
+        ),
+        (
+            GYM,
+            |p| p["week"] = json!([0, null, null, null, null, null, 1]),
+            "two strength days in a row",
+        ),
+        (
+            GYM,
+            |p| entry(p, "machine-leg-press")["sets"][1]["count"] = json!(4),
+            "more than 3 sets",
+        ),
+        (
+            STEADY,
+            |p| entry(p, "hip-circles")["notes"] = json!("Each side."),
+            "nothing to hold",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-squat")["notes"] = json!(""),
+            "safety bars",
+        ),
+        (
+            FULL,
+            |p| entry(p, "barbell-bench-press")["notes"] = json!(""),
+            "safety bars",
+        ),
+        (
+            "gym-5-01-split",
+            |p| entry(p, "barbell-incline-bench-press")["notes"] = json!(""),
+            "safety bars",
+        ),
+    ];
+    let mut s = shipped_store();
+    for (file, spoil, said) in broken {
+        let json = std::fs::read_to_string(format!("{ASSETS}/plans/{file}.json")).unwrap();
+        let mut value: Value = serde_json::from_str(&json).unwrap();
+        spoil(&mut value);
+        let about = value["about"].as_str().unwrap().to_string();
+        let plan = s.read_plan(&value.to_string()).unwrap();
+        let found = faults(&s, file, &plan, &about);
+        assert!(found.iter().any(|f| f.contains(said)), "{said}: {found:?}");
+    }
+}
+
+#[test]
+fn gym_talk_is_found_in_a_name() {
+    for name in [
+        "Push, bench first",
+        "Upper and lower, 4 days",
+        "Hinge, row and shoulders",
+        "Five day split",
+    ] {
+        assert!(jargon(name).is_some(), "{name}");
+    }
+    for name in [
+        "Upper body 1",
+        "Chest, shoulders and triceps",
+        "Full body 2",
+    ] {
+        assert_eq!(jargon(name), None, "{name}");
     }
 }
 
@@ -528,4 +1156,33 @@ fn exercises_noted_unseen_from_a_plan_go_again_unless_something_uses_them() {
     s.delete_routine(routine).unwrap();
     s.forget_unseen(std::slice::from_ref(&id)).unwrap();
     assert!(s.exercise(&id).is_ok());
+}
+
+#[test]
+fn only_strength_work_counts_for_a_muscle() {
+    let s = shipped_store();
+    for (id, counts) in [
+        ("barbell-squat", true),
+        ("front-plank-on-elbows", true),
+        ("dumbbell-farmer-carry", true),
+        ("sled-push-pull", true),
+        ("treadmill-walk", false),
+        ("elliptical", false),
+        ("shadow-boxing", false),
+        ("marching-on-the-spot", false),
+        ("jump-rope", false),
+        ("single-leg-balance", false),
+        ("jumping-jack", false),
+        ("romanian-deadlift-hamstring-sweeps", false),
+        ("knee-to-wall-ankle-dorsiflexion-test", false),
+        ("thomas-test-hip-extension", false),
+        ("supine-overhead-shoulder-flexion-test", false),
+        ("knee-flexion-extension-range-of-motion", false),
+        ("banded-ankle-dorsiflexion-mobilization", false),
+        ("cat-camel", false),
+        ("standing-quad-stretch", false),
+    ] {
+        let kind = s.exercise(id).unwrap().kind;
+        assert_eq!(is_strength(id, kind), counts, "{id}");
+    }
 }

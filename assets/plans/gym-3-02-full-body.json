@@ -1,0 +1,686 @@
+{
+ "format": 1,
+ "title": "Already lifting, 3 days",
+ "about": "Build muscle and strength. For people who already lift. You start with a barbell, then use dumbbells, cables and machines. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Want more? Walk or cycle easy for 10 to 20 minutes after the weights. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "gym",
+ "days": 3,
+ "routines": [
+  {
+   "name": "Full body 1",
+   "exercises": [
+    {
+     "id": "treadmill-walk",
+     "part": "warm-up",
+     "notes": "Flat and easy. You can still talk in full sentences.",
+     "swaps": [
+      "cycling-warmup",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "barbell-squat",
+     "notes": "Set the safety bars, or ask someone to watch.",
+     "swaps": [
+      "dumbbell-goblet-squat",
+      "smith-machine-squat"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "type": "warm-up",
+       "reps": [
+        4,
+        4
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 150
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-incline-bench-press",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 120
+      }
+     ]
+    },
+    {
+     "id": "neutral-grip-lat-pulldown",
+     "swaps": [
+      "lat-pulldown",
+      "dumbbell-row-unilateral"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "lying-leg-curl",
+     "swaps": [
+      "dumbbell-leg-curl",
+      "cable-single-leg-laying-leg-curl"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "cable-rope-face-pulls",
+     "swaps": [
+      "dumbbell-rear-delt-fly"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "cable-rope-overhead-tricep-extension",
+     "swaps": [
+      "single-arm-tricep-extension"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-hammer-curl",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Full body 2",
+   "exercises": [
+    {
+     "id": "treadmill-walk",
+     "part": "warm-up",
+     "notes": "Flat and easy. You can still talk in full sentences.",
+     "swaps": [
+      "cycling-warmup",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "barbell-overhead-press",
+     "swaps": [
+      "standing-dumbbell-overhead-press"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "type": "warm-up",
+       "reps": [
+        4,
+        4
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 150
+      }
+     ]
+    },
+    {
+     "id": "barbell-romanian-deadlift",
+     "swaps": [
+      "dumbbell-stiff-leg-deadlift"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 150
+      }
+     ]
+    },
+    {
+     "id": "chest-supported-dumbbell-row",
+     "swaps": [
+      "dumbbell-row-unilateral",
+      "machine-seated-cable-row"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "machine-leg-extension",
+     "swaps": [
+      "dumbbell-goblet-split-squat"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "machine-pec-fly",
+     "swaps": [
+      "cable-pec-fly",
+      "dumbbell-chest-fly"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "standing-calf-raise-machine",
+     "swaps": [
+      "dumbbell-single-leg-calf-raise"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Full body 3",
+   "exercises": [
+    {
+     "id": "treadmill-walk",
+     "part": "warm-up",
+     "notes": "Flat and easy. You can still talk in full sentences.",
+     "swaps": [
+      "cycling-warmup",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-alternating-lateral-lunge",
+     "part": "warm-up",
+     "notes": "Each leg.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "quadruped-thoracic-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "leg-swings-front-to-back",
+     "part": "warm-up",
+     "notes": "Each leg. Hold something.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "barbell-bench-press",
+     "notes": "Set the safety bars, or ask someone to watch.",
+     "swaps": [
+      "dumbbell-bench-press",
+      "machine-chest-press"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "type": "warm-up",
+       "reps": [
+        4,
+        4
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 150
+      }
+     ]
+    },
+    {
+     "id": "barbell-bent-over-row",
+     "swaps": [
+      "chest-supported-dumbbell-row",
+      "machine-seated-cable-row"
+     ],
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 120
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-goblet-split-squat",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "barbell-hip-thrust",
+     "swaps": [
+      "single-leg-glute-bridge",
+      "cable-pull-through"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 90
+      }
+     ]
+    },
+    {
+     "id": "dumbbell-lateral-raise",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "cable-bar-curl",
+     "swaps": [
+      "dumbbell-curl"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "cable-wood-chopper",
+     "notes": "Each side.",
+     "swaps": [
+      "bicycle-crunches"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "childs-pose",
+     "part": "stretch",
+     "notes": "Sit back and reach forward.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

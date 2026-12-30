@@ -48,7 +48,10 @@ Future<Choice?> pickWorkout(
         for (final routine in routines.list)
           DayRow(
             name: routine.name,
-            under: routineSummary(routine, routines.exercises),
+            under: [
+              muscleLine(routine, routines.exercises),
+              routineSummary(routine, routines.exercises),
+            ].where((line) => line.isNotEmpty).join('. '),
             picture: routinePicture(routine, routines.exercises),
             pictureFirst: true,
             trailing: Icons.chevron_right,
@@ -68,6 +71,8 @@ Future<Take?> confirmReplace(
   BuildContext context,
   List<String?> old,
   List<String?> next, {
+  required String oldName,
+  required String nextName,
   required bool replacing,
   required bool changes,
   required bool canSave,
@@ -86,6 +91,23 @@ Future<Take?> confirmReplace(
             if (changes) 'Your changes to single days from today on are dropped.',
             'Your history stays.',
           ].join(' '),
+        ),
+        // Days of two weeks can have the same names, so each column says whose they are.
+        MergeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                const SizedBox(width: 44),
+                Expanded(
+                  child: Text(oldName, style: style.copyWith(color: c.dim)),
+                ),
+                Icon(Icons.chevron_right, color: c.dim, semanticLabel: 'becomes'),
+                Expanded(child: Text(nextName, style: style)),
+              ],
+            ),
+          ),
         ),
         for (var i = 0; i < 7; i++)
           MergeSemantics(
@@ -133,6 +155,7 @@ Future<Take?> confirmReplace(
 /// ends on the Today tab, or with [keepBelow] on what was there before.
 Future<void> takeWeek(
   BuildContext context, {
+  required String name,
   required List<String?> next,
   required Future<void> Function() use,
   Future<void> Function()? later,
@@ -161,6 +184,9 @@ Future<void> takeWeek(
       context,
       names,
       next,
+      // Without a week, only changed days are there to lose.
+      oldName: old?.name ?? 'Now',
+      nextName: name,
       replacing: old != null,
       changes: changes,
       canSave: later != null,

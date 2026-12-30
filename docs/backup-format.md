@@ -67,6 +67,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
 | `made_ms` | When the backup was made. |
 | `uid` | The same thing's name on every phone, 32 hexadecimal digits. Row numbers are never written. |
 | `exercise`, `swaps` | A shipped exercise by its id from `assets/catalog.json`, or one from `exercises` as `own:` and its uid. |
+| `part` | Optional, on an exercise of a routine or workout: `warm-up` or `stretch`, as in [plan files](plan-format.md). Left out for the workout. |
 | `movement` | Optional. The shipped exercise whose 3D movement an own one borrows. |
 | `hidden` | True for a deleted exercise that history or a routine still uses. |
 | `kind`, `type` | The same words as in [plan files](plan-format.md). |

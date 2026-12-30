@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/workout/live_model.dart';
@@ -76,7 +77,7 @@ core.PlannedSet planned({int? grams, int? reps, int? seconds, int? metres, int r
 );
 
 core.RoutineExercise item(String id, List<core.PlannedSet> sets, {List<String> alternatives = const []}) =>
-    core.RoutineExercise(exerciseId: id, notes: '', sets: sets, alternatives: alternatives);
+    core.RoutineExercise(section: Section.workout, exerciseId: id, notes: '', sets: sets, alternatives: alternatives);
 
 Future<int> saveRoutine(List<core.RoutineExercise> exercises, {String name = 'Upper'}) => store.saveRoutine(
   routine: core.Routine(id: 0, name: name, exercises: exercises),
