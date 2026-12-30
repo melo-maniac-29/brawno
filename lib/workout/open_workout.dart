@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,14 +11,25 @@ import 'package:material_ui/material_ui.dart';
 const liveRoute = 'live';
 
 /// Opens the live workout. Starts one first if none is running: from [routineId], as [again] the
-/// finished workout with that id, or empty. [onRunning] is called once it runs, before its page opens.
-Future<void> openWorkout(BuildContext context, {int? routineId, int? again, Future<void> Function()? onRunning}) async {
+/// finished workout with that id, or empty. With [lighter] there is less to lift. [onRunning] is called once it runs, before its page opens.
+Future<void> openWorkout(
+  BuildContext context, {
+  int? routineId,
+  int? again,
+  bool lighter = false,
+  Future<void> Function()? onRunning,
+}) async {
   final model = live;
   if (model.pageOpen) return;
   model.pageOpen = true;
   try {
     final wasRunning = model.workout != null;
-    if (!wasRunning && !await (again == null ? model.start(routineId) : model.startAgain(again))) {
+    Future<bool> start() => again != null
+        ? model.startAgain(again)
+        : lighter
+        ? model.startLighter(routineId!)
+        : model.start(routineId);
+    if (!wasRunning && !await start()) {
       // It may be running already without this app knowing.
       await model.load();
       if (model.workout == null) {
@@ -33,10 +45,21 @@ Future<void> openWorkout(BuildContext context, {int? routineId, int? again, Futu
     final navigator = Navigator.of(context);
     await onRunning?.call();
     if (!navigator.mounted) return;
+    // The workout slides up over the page it was started from.
+    final time = motion(navigator.context, 280);
     await navigator.push(
-      MaterialPageRoute<void>(
+      PageRouteBuilder<void>(
         settings: const RouteSettings(name: liveRoute),
-        builder: (_) => const LivePage(),
+        transitionDuration: time,
+        reverseTransitionDuration: time,
+        pageBuilder: (_, _, _) => const LivePage(),
+        transitionsBuilder: (_, animation, _, page) => SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+          child: page,
+        ),
       ),
     );
   } finally {

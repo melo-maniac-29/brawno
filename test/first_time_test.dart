@@ -140,7 +140,7 @@ void main() {
     expect(await tester.names(), _start);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(await tester.welcomed(), isTrue);
-    expect(find.text('Edit week'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
     expect(find.text('Use this week'), findsNothing);
   });
 
@@ -219,7 +219,7 @@ void main() {
 
     await tester.systemBack();
     expect(find.byType(TabNav), findsOneWidget);
-    expect(find.text('Continue Workout'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testWidgets('deleting every routine does not bring the welcome back', (tester) async {

@@ -4,9 +4,9 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/week/week_page.dart';
-import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,11 +179,15 @@ void main() {
   testWidgets('a missed day is as quiet as any planned one', (tester) async {
     await tester.usualWeek();
     await tester.load(const Scaffold(body: TodayPage()));
-    final colors = tester.element(find.byType(WeekStrip)).colors;
+    final colors = tester.element(find.byType(DayBars2)).colors;
     // Monday was missed, Friday is to come: the same block.
-    final blocks = tester.widgetList<DayBlock>(find.byType(DayBlock)).toList();
-    expect((blocks[0].color, blocks[0].border), (blocks[4].color, blocks[4].border));
-    expect(blocks[0].color, colors.planned);
+    final blocks = [
+      for (final box in tester.widgetList<Container>(
+        find.descendant(of: find.byType(DayBars2), matching: find.byType(Container)),
+      ))
+        (box.decoration! as ShapeDecoration).color,
+    ];
+    expect(blocks, [colors.planned, colors.planned, colors.ink, colors.planned]);
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();
     for (final text in tester.widgetList<Text>(find.byType(Text))) {

@@ -14,6 +14,7 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -45,7 +46,15 @@ typedef Startable = ({String name, Future<int> Function() save});
 
 /// The way in, from Today, a routine or a one-day plan. Nothing in a build without the online part.
 class TeamEntry extends StatelessWidget {
-  const TeamEntry({super.key, this.routine, this.padding = const EdgeInsets.fromLTRB(24, 8, 24, 0)});
+  const TeamEntry({
+    super.key,
+    this.routine,
+    this.padding = const EdgeInsets.fromLTRB(24, 8, 24, 0),
+    this.quiet = false,
+  });
+
+  /// Written as words, on a page that has one button only.
+  final bool quiet;
   final Startable? routine;
   final EdgeInsets padding;
 
@@ -55,17 +64,17 @@ class TeamEntry extends StatelessWidget {
     if (session == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: Listenable.merge([session, live]),
-      builder: (context, _) => Padding(
-        padding: padding,
-        child: SlantButton(
-          session.attached ? 'Your team workout' : 'Train together',
-          wide: true,
-          icon: Icons.group_outlined,
-          () => session.attached
-              ? openWorkout(context)
-              : Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TeamPage(routine: routine))),
-        ),
-      ),
+      builder: (context, _) {
+        final label = session.attached ? 'Your team workout' : 'Train together';
+        void open() => session.attached
+            ? openWorkout(context)
+            : Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TeamPage(routine: routine)));
+        if (quiet) return QuietAction(label, open);
+        return Padding(
+          padding: padding,
+          child: SlantButton(label, open, wide: true, icon: Icons.group_outlined),
+        );
+      },
     );
   }
 }

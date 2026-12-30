@@ -13,6 +13,25 @@ import 'package:material_ui/material_ui.dart';
 Duration motion(BuildContext context, int milliseconds) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duration(milliseconds: milliseconds);
 
+/// Rises 12 into place as it appears. With no time it is there at once.
+class Rise extends StatelessWidget {
+  const Rise({super.key, required this.duration, required this.child});
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween(begin: duration == Duration.zero ? 1.0 : 0.0, end: 1.0),
+    duration: duration,
+    curve: Curves.easeOut,
+    builder: (context, part, child) => Opacity(
+      opacity: part,
+      child: Transform.translate(offset: Offset(0, 12 * (1 - part)), child: child),
+    ),
+    child: child,
+  );
+}
+
 /// The bright button, the grey one, and the grey one standing on the rest's level.
 enum BigKind { main, second, level }
 
@@ -82,7 +101,7 @@ class _BigButtonState extends State<BigButton> {
 
 /// A second thing to do, written as words. Two in a row stand 32 apart: `Wrap(spacing: 32)`.
 class QuietAction extends StatelessWidget {
-  const QuietAction(this.label, this.onPressed, {super.key, this.says, this.glyph});
+  const QuietAction(this.label, this.onPressed, {super.key, this.says, this.glyph, this.small = false});
   final String label;
   final VoidCallback? onPressed;
 
@@ -91,6 +110,9 @@ class QuietAction extends StatelessWidget {
 
   /// Drawn before [label], or after it for [Glyphs.forward].
   final Glyphs? glyph;
+
+  /// The smaller words beside the day bars.
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +131,7 @@ class QuietAction extends StatelessWidget {
         alignment: Alignment.centerLeft,
         foregroundColor: c.ink,
         disabledForegroundColor: c.dim,
-        textStyle: AppType.weight(650, 16),
+        textStyle: AppType.weight(650, small ? 14 : 16),
       ),
       child: sign == null
           ? words

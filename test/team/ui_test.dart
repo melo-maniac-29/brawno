@@ -10,7 +10,7 @@ import 'package:fit_app/team/words.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/shapes.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
@@ -50,14 +50,12 @@ void main() {
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
   });
 
-  testWidgets('the way in on Today is a button like its neighbours', (tester) async {
+  testWidgets('the way in on Today is written like the other second choices', (tester) async {
     final rig = Rig();
     await rig.open(tester);
     await tester.core(upper);
     await tester.load(const Material(child: TodayPage()));
-    final entry = find.widgetWithText(SlantButton, 'Train together');
-    final other = find.widgetWithText(SlantButton, 'Start empty workout');
-    expect(tester.getSize(entry).width, tester.getSize(other).width);
+    expect(find.widgetWithText(QuietAction, 'Train together'), findsOneWidget);
     await rig.close(tester);
   });
 

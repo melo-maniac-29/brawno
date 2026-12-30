@@ -90,6 +90,16 @@ void main() {
     }
   });
 
+  testWidgets('a number at the end of a name does not stand alone on a line', (tester) async {
+    await tester.put(Lean('Full body 1', AppType.day));
+    final words = find.descendant(of: find.byType(Lean), matching: find.byType(RichText));
+    final paragraph = tester.renderObject<RenderParagraph>(words);
+    double top(int at) =>
+        paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
+    expect(top('Full body '.length), top('Full '.length));
+    expect(find.bySemanticsLabel('Full body 1'), findsOneWidget);
+  });
+
   testWidgets('leaning letters grow by a fifth at most, the others with the phone', (tester) async {
     await tester.put(
       Column(

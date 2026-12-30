@@ -15,6 +15,7 @@ import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -28,7 +29,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fit_app/plans/choose_page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/week/week.dart';
-import 'package:fit_app/week/week_strip.dart';
 
 import 'live_support.dart';
 import 'support.dart';
@@ -491,7 +491,7 @@ void main() {
 
     // No week yet, so there is nothing to compare with.
     await tester.hit(find.text('Use this week'));
-    await tester.until(find.text('Edit week'));
+    await tester.until(find.text('Week'));
     expect(await tester.names(), ['Full body 1', 'Full body 2']);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(homeTab.value, HomeTab.today.index);
@@ -523,7 +523,7 @@ void main() {
 
     await tester.hit(find.text('Use this week'));
     await tester.hit(find.text('Replace my week'));
-    await tester.until(find.text('Edit week'));
+    await tester.until(find.text('Week'));
     final weeks = await tester.ask(store.weeks);
     expect({for (final w in weeks) w.name: w.active}, {'Old': false, 'Ana twice': true});
     expect(await tester.names(), ['Mine', 'Floor', 'Legs at home']);
@@ -648,7 +648,10 @@ void main() {
       ], name: 'Mine'),
     );
     await tester.openApp();
-    await tester.hit(find.text('Start'));
+    // Without a week a routine is opened from Today, and started there.
+    await tester.hit(find.text('Mine'));
+    await tester.until(find.text('Start Mine'));
+    await tester.hit(find.text('Start Mine'));
     await tester.until(find.byType(LivePage));
 
     await phone.send(tester, _friendsWeek);
@@ -836,7 +839,7 @@ void main() {
     final days = await tester.ask(() => viewWeek(today()));
     final changed = days.where((d) => d.changed).single;
     expect((changed.day, changed.routineId != null), (5, true));
-    expect(find.byType(WeekStrip), findsOneWidget);
+    expect(find.byType(DayBars2), findsOneWidget);
   });
 
   testWidgets('the replace sheet can keep a week for later, and warns of changed dates', (tester) async {

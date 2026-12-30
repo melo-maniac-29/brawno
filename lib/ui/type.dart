@@ -83,8 +83,10 @@ class Lean extends StatelessWidget {
       // The phone's text size does not reach the spacing, so it is scaled here.
       TextStyle at(double size) => merged.copyWith(fontSize: size, letterSpacing: scaler.scale(size) * spacing);
       var size = style.fontSize!;
+      // "Full body 1": the number stays with its word.
+      final shown = text.replaceFirst(RegExp(r' (?=\d{1,2}$)'), '\u00a0');
       if (constraints.hasBoundedWidth) {
-        final words = text.split(RegExp(r'\s+'));
+        final words = shown.split(' ');
         bool fits(double size) => words.every((word) {
           final painter = TextPainter(
             text: TextSpan(text: word, style: at(size)),
@@ -99,7 +101,12 @@ class Lean extends StatelessWidget {
           size = max(_smallest, size - 2);
         }
       }
-      final words = Text(text, style: at(size), textScaler: scaler, semanticsLabel: semanticsLabel);
+      final words = Text(
+        shown,
+        style: at(size),
+        textScaler: scaler,
+        semanticsLabel: semanticsLabel ?? (shown == text ? null : text),
+      );
       // Flutter puts half of the letter spacing before the first letter as well, which is taken back.
       final bearing = _bearing[text.isEmpty ? '' : text[0]] ?? 0.028;
       return Transform.translate(

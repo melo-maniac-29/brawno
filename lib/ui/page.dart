@@ -14,9 +14,12 @@ bool isBigText(BuildContext context) => MediaQuery.textScalerOf(context).scale(1
 /// the page or app comes back into view, or when [of] changes. The old content
 /// stays while loading; a failure is shown in plain words.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder, this.header, this.of});
+  const Loader({super.key, required this.load, required this.builder, this.header, this.of, this.failed});
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
+
+  /// A failure said in the page's own way, instead of [ErrorNote].
+  final Widget Function(String message, VoidCallback again)? failed;
 
   /// Shown above the loading and failure states.
   final Widget? header;
@@ -86,6 +89,7 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   Widget build(BuildContext context) {
     if (_error == null && _data != null) return widget.builder(context, _data!.$1);
+    if ((_error, widget.failed) case (final error?, final failed?)) return failed(error, _load);
     // Shrunk to what it holds, so it can also be one part of a longer page.
     return ListView(shrinkWrap: true, children: [?widget.header, if (_error != null) ErrorNote(_error!, _load)]);
   }
