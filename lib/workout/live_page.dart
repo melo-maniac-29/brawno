@@ -214,7 +214,9 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     final editing = current != null && _model.editing == workout.currentSet;
     final undo = _model.undoable != null;
     final row = opened ?? current?.$1;
-    if (opened == null && !editing && (allDone || row == null)) {
+    // A warm-up one went back to is shown, though all else is done.
+    final chosen = current != null && !current.$1.skipped && current.$1.sets[current.$2].doneAtMs == null;
+    if (opened == null && !editing && (row == null || allDone && !chosen)) {
       return ('done', AllDonePage(this, last: row ?? exercises.last, undo: undo));
     }
     row!;
@@ -305,6 +307,8 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     final set = row.sets[at];
     if (set.doneAtMs != null) {
       await _model.stopEditing();
+      // Back to the rest, if one runs.
+      if (mounted) showRest();
       return;
     }
     if (isTimed(row.exercise, set.values)) {
@@ -319,6 +323,13 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       if (mounted) await chooseWeight(row, at);
       return;
     }
+    // A new exercise has none yet: ask, rather than only complain.
+    if (fieldsFor(row.exercise).contains(Field.reps) &&
+        set.values.reps == null &&
+        (await _model.settledSet(set.id))?.values.reps == null) {
+      if (mounted) type(row, at, Field.reps);
+      return;
+    }
     await doneAlready(row, at);
   }
 
@@ -326,7 +337,17 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   Future<void> doneAlready(WorkoutExercise row, int at) async {
     _acted();
     _rises = false;
-    if (await _model.complete(row.sets[at].id)) unawaited(HapticFeedback.mediumImpact());
+    if (!await _model.complete(row.sets[at].id)) return;
+    unawaited(HapticFeedback.mediumImpact());
+    _sayDone();
+  }
+
+  /// "Done", and the rest that starts, said as one.
+  void _sayDone() {
+    if (!mounted) return;
+    final rest = _model.workout?.rest;
+    final said = rest == null ? 'Done.' : 'Done. Rest, ${spokenTime(Duration(seconds: rest.fullS))}.';
+    SemanticsService.sendAnnouncement(View.of(context), said, TextDirection.ltr);
   }
 
   @override
@@ -339,7 +360,6 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   void step(WorkoutExercise row, int at, Field field, int by) {
     final amount = Amount(row.exercise, field);
     final set = row.sets[at].id;
-    if (set != _model.undoable) _model.touched();
     _model.setValues(set, (v) => amount.put(v, amount.step(amount.of(v), by)));
   }
 
@@ -362,7 +382,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       context,
       (_) => NumberPad(Amount(row.exercise, Field.weight), null, about: about),
     );
-    if (grams != null) await _model.chooseWeight(row.id, grams);
+    if (grams != null) await _model.chooseWeight(row.id, row.sets[at].setType, grams);
   }
 
   @override

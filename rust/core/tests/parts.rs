@@ -616,14 +616,14 @@ fn leaving_a_done_set_goes_where_ticking_would() {
     // A warm-up passed over.
     tick(&mut s, "press");
     s.select_set(press).unwrap();
-    assert_eq!(current(&s.leave_done_set().unwrap()), "row");
+    assert_eq!(current(&s.leave_done_set(None).unwrap()), "row");
     s.discard_workout().unwrap();
 
     // A warm-up skipped, before anything else was done.
     s.start_workout(Some(id), 2).unwrap();
     let w = s.skip_part(Section::WarmUp, true).unwrap();
     s.select_set(set_of(&w, "press")).unwrap();
-    let w = s.leave_done_set().unwrap();
+    let w = s.leave_done_set(None).unwrap();
     assert_eq!(current(&w), "press");
     assert!(w.exercises[0].skipped);
     // With nothing left to do, one stays.
@@ -631,7 +631,7 @@ fn leaving_a_done_set_goes_where_ticking_would() {
         tick(&mut s, e);
     }
     s.select_set(press_of(&s)).unwrap();
-    assert_eq!(current(&s.leave_done_set().unwrap()), "press");
+    assert_eq!(current(&s.leave_done_set(None).unwrap()), "press");
 }
 
 fn press_of(s: &Store) -> i64 {

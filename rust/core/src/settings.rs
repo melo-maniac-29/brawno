@@ -1,4 +1,6 @@
 //! The user's choices, kept as one row.
+use std::collections::BTreeMap;
+
 use anyhow::ensure;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -15,10 +17,41 @@ pub(crate) fn get(db: &Connection) -> Result<Settings> {
 pub(crate) fn put(db: &Connection, settings: &Settings) -> Result<()> {
     db.execute(
         "INSERT INTO settings (id, data) VALUES (1, ?1)
-         ON CONFLICT (id) DO UPDATE SET data = ?1",
+         ON CONFLICT (id) DO UPDATE SET data =
+             CASE WHEN json_extract(data, '$.notes_cleared') IS NULL THEN ?1
+             ELSE json_set(?1, '$.notes_cleared', json(json_extract(data, '$.notes_cleared'))) END",
         [to_json(settings)?],
     )?;
     Ok(())
+}
+
+/// For each exercise whose notes were cleared, the start of the workout it was done in: notes of
+/// earlier ones do not come along. It is kept beside the settings, which the app saves whole.
+pub(crate) fn notes_cleared(db: &Connection) -> Result<BTreeMap<String, i64>> {
+    let data: Option<Option<String>> = db
+        .query_row(
+            "SELECT json_extract(data, '$.notes_cleared') FROM settings WHERE id = 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    data.flatten()
+        .map_or_else(|| Ok(BTreeMap::new()), |d| from_json(&d))
+}
+
+pub(crate) fn set_notes_cleared(db: &Connection, cleared: &BTreeMap<String, i64>) -> Result<()> {
+    put(db, &get(db)?)?;
+    db.execute(
+        "UPDATE settings SET data = json_set(data, '$.notes_cleared', json(?1)) WHERE id = 1",
+        [to_json(cleared)?],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn clear_note(db: &Connection, exercise_id: &str, since_ms: i64) -> Result<()> {
+    let mut cleared = notes_cleared(db)?;
+    cleared.insert(exercise_id.into(), since_ms);
+    set_notes_cleared(db, &cleared)
 }
 
 /// Called in the same transaction as what the person did, so the two are never apart.

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/done_page.dart';
+import 'package:fit_app/workout/finish_page.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +107,33 @@ void main() {
     expect(find.text('Discard'), findsOneWidget);
     await tester.hit(find.text('Go back'));
     expect(find.text('Set 1 of 3'), findsOneWidget);
+  });
+
+  testWidgets('finished the next morning, it ends where the last set was done', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(await upper());
+      clock += 40 * 60000;
+      await live.complete(live.benchSets.first.id);
+    });
+    final last = clock;
+    clock += 840 * 60000;
+    await tester.show(const Scaffold());
+    unawaited(finishWorkout(tester.element(find.byType(Scaffold))));
+    await tester.answer();
+    await tester.pump(Settle.time);
+    expect(tester.widget<FinishPage>(find.byType(FinishPage)).endedMs, last);
+    expect(find.bySemanticsLabel('1 set in 40 min.'), findsOneWidget);
+  });
+
+  testWidgets('asked for twice at once, one page opens to finish on', (tester) async {
+    await tester.runAsync(() async => live.start(await upper()));
+    await tester.show(const Scaffold());
+    final context = tester.element(find.byType(Scaffold));
+    unawaited(finishWorkout(context));
+    unawaited(finishWorkout(context));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(FinishPage, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('nothing overflows at 200% text, with the routine question', (tester) async {

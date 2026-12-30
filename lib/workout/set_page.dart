@@ -530,20 +530,20 @@ class SetPage extends StatelessWidget {
           if (editing && set != null && set.doneAtMs != null) ...[
             readAt(2, QuietAction('Not done', () => actions.notDone(set.id))),
           ] else ...[
+            if (swappable)
+              readAt(
+                2,
+                QuietAction(
+                  usesAMachine(row.exercise) ? 'Machine taken?' : 'Another exercise',
+                  () => actions.swap(row),
+                ),
+              ),
             if (row.section != Section.workout)
               readAt(
                 2,
                 QuietAction(
                   row.section == Section.warmUp ? 'Skip the warm-up' : 'Skip the stretch',
                   () => actions.skipPart(row.section),
-                ),
-              )
-            else if (swappable)
-              readAt(
-                2,
-                QuietAction(
-                  usesAMachine(row.exercise) ? 'Machine taken?' : 'Another exercise',
-                  () => actions.swap(row),
                 ),
               ),
             if (_timed && open) readAt(3, QuietAction('Done already', () => actions.doneAlready(row, at))),

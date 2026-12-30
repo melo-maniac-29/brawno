@@ -91,6 +91,9 @@ Future<Workout> removeSet({required PlatformInt64 setId}) => RustLib.instance.ap
 Future<Workout> changeRest({required PlatformInt64 deltaS, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreChangeRest(deltaS: deltaS, nowMs: nowMs);
 
+Future<Workout> clearNote({required PlatformInt64 workoutExerciseId}) =>
+    RustLib.instance.api.crateApiStoreClearNote(workoutExerciseId: workoutExerciseId);
+
 Future<Workout> skipRest() => RustLib.instance.api.crateApiStoreSkipRest();
 
 Future<Workout> startHold({required PlatformInt64 setId, required bool secondSide, required PlatformInt64 nowMs}) =>
@@ -105,7 +108,7 @@ Future<List<Exercise>> swapsWithout({required PlatformInt64 workoutExerciseId}) 
 Future<Workout> setNote({required PlatformInt64 workoutExerciseId, required String note}) =>
     RustLib.instance.api.crateApiStoreSetNote(workoutExerciseId: workoutExerciseId, note: note);
 
-Future<Workout> leaveDoneSet() => RustLib.instance.api.crateApiStoreLeaveDoneSet();
+Future<Workout> leaveDoneSet({PlatformInt64? back}) => RustLib.instance.api.crateApiStoreLeaveDoneSet(back: back);
 
 Future<Workout> addExercises({required List<String> exerciseIds}) =>
     RustLib.instance.api.crateApiStoreAddExercises(exerciseIds: exerciseIds);

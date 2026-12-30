@@ -1,9 +1,12 @@
 //! Finishing a workout, and everything about finished ones.
+use std::collections::HashSet;
+
 use anyhow::{ensure, Context};
 use rusqlite::{params, Connection};
 
 use crate::db::from_json;
 use crate::offer::{self, LastTime};
+use crate::settings;
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
     catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
@@ -98,42 +101,32 @@ pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Re
     })
 }
 
-/// What the person wrote on this exercise the last time they did it. A note that was only the one
-/// of that workout's plan is not theirs.
-pub(crate) fn last_note(
-    db: &Connection,
-    exercise_id: &str,
-    part: Section,
-) -> Result<Option<String>> {
-    let work = Some(part == Section::Workout);
-    let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1, work)?.pop();
-    let Some((session, _)) = latest else {
-        return Ok(None);
-    };
-    let plan: Option<String> = db.query_row(
-        "SELECT plan FROM workouts WHERE id = ?1",
-        [session.workout_id],
-        |r| r.get(0),
-    )?;
-    let plan: Option<Routine> = plan.map(|p| from_json(&p)).transpose()?;
+/// What the person wrote on this exercise the latest time they wrote anything, unless they cleared
+/// it since. A note that was only the one of that workout's plan is not theirs.
+pub(crate) fn last_note(db: &Connection, exercise_id: &str) -> Result<Option<String>> {
+    let since = settings::notes_cleared(db)?.get(exercise_id).copied();
     let mut query = db.prepare_cached(
-        "SELECT notes FROM workout_exercises
-         WHERE workout_id = ?1 AND exercise_id = ?2 AND notes <> ''
-             AND (section = '\"Workout\"') = ?3
-         ORDER BY position",
+        "SELECT e.notes, w.id FROM workout_exercises e JOIN workouts w ON w.id = e.workout_id
+         WHERE e.exercise_id = ?1 AND e.notes <> '' AND w.ended_ms IS NOT NULL AND w.started_ms >= ?2
+         ORDER BY w.started_ms DESC, w.id DESC, e.position",
     )?;
-    let found = query.query_map(params![session.workout_id, exercise_id, work], |r| {
-        r.get::<_, String>(0)
-    })?;
-    for note in found {
-        let note = note?;
-        let coached = plan
-            .iter()
-            .flat_map(|p| &p.exercises)
-            .any(|e| e.exercise_id == exercise_id && e.notes == note);
-        if !coached {
+    let mut plan_of = db.prepare_cached("SELECT plan FROM workouts WHERE id = ?1")?;
+    let mut found = query.query(params![exercise_id, since.unwrap_or(i64::MIN)])?;
+    // A plan's note comes with every workout of it. Each text is looked up in one plan only, or
+    // years of them would be read before a workout could start.
+    let mut coached = HashSet::new();
+    while let Some(row) = found.next()? {
+        let note: String = row.get(0)?;
+        if coached.contains(&note) {
+            continue;
+        }
+        let plan: Option<String> = plan_of.query_row([row.get::<_, i64>(1)?], |r| r.get(0))?;
+        let plan: Option<Routine> = plan.map(|p| from_json(&p)).transpose()?;
+        let mut planned = plan.iter().flat_map(|p| &p.exercises);
+        if !planned.any(|e| e.exercise_id == exercise_id && e.notes == note) {
             return Ok(Some(note));
         }
+        coached.insert(note);
     }
     Ok(None)
 }

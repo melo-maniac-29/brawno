@@ -266,7 +266,7 @@ impl State {
         if self.ended_ms.is_some() || !row.notes.is_empty() && row.notes != planned {
             return Ok(None);
         }
-        history::last_note(db, &row.exercise_id, row.section)
+        history::last_note(db, &row.exercise_id)
     }
 
     /// What the app sees. "Last time" is only looked up while the workout is running.

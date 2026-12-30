@@ -69,6 +69,7 @@ Future<void> takeExerciseOut(BuildContext context, WorkoutExercise row) async {
 
 Future<void> _writeNote(BuildContext context, WorkoutExercise row) async {
   var typed = row.notes;
+  // True to save, false to clear.
   final kept = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -86,13 +87,18 @@ Future<void> _writeNote(BuildContext context, WorkoutExercise row) async {
       ),
       actionsOverflowButtonSpacing: 8,
       actions: [
-        QuietAction('Cancel', () => Navigator.pop(context, false)),
+        if (row.notes.isNotEmpty || row.lastNote != null) ...[
+          QuietAction('Clear', () => Navigator.pop(context, false)),
+          const SizedBox(width: 16),
+        ],
+        QuietAction('Cancel', () => Navigator.pop(context)),
         const SizedBox(width: 16),
         QuietAction('Save', () => Navigator.pop(context, true)),
       ],
     ),
   );
   if (kept == true) await live.setNote(row.id, typed);
+  if (kept == false) await live.clearNote(row.id);
 }
 
 class _Sets extends StatelessWidget {

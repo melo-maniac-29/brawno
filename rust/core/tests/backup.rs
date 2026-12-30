@@ -578,3 +578,34 @@ fn a_damaged_week_is_refused_and_changes_nothing() {
     assert!(error.contains("damaged"), "{error}");
     assert_eq!((seen(&s), planned(&s)), before);
 }
+
+#[test]
+fn a_cleared_note_stays_cleared_in_a_restored_backup() {
+    let mut s = store();
+    let day = upper(&mut s);
+    let w = s.start_workout(Some(day), 1000).unwrap();
+    s.set_note(w.exercises[0].id, "Seat on 4".into()).unwrap();
+    finish_all(&mut s, 2000);
+    let w = s.start_workout(Some(day), 3000).unwrap();
+    s.clear_note(w.exercises[0].id).unwrap();
+    finish_all(&mut s, 4000);
+    let text = s.write_backup(1).unwrap();
+
+    let note = |s: &mut Store| {
+        let day = s.routines().unwrap()[0].id;
+        let w = s.start_workout(Some(day), 9000).unwrap();
+        s.discard_workout().unwrap();
+        w.exercises[0].last_note.clone()
+    };
+    let mut fresh = store();
+    fresh.restore_backup(&text).unwrap();
+    assert_eq!(note(&mut fresh), None);
+    assert_eq!(fresh.write_backup(1).unwrap(), text);
+
+    // A file from before has none.
+    let mut file: Value = serde_json::from_str(&text).unwrap();
+    let settings = file["settings"].as_object_mut().unwrap();
+    assert!(settings.remove("notes_cleared").is_some());
+    fresh.restore_backup(&file.to_string()).unwrap();
+    assert_eq!(note(&mut fresh).as_deref(), Some("Seat on 4"));
+}

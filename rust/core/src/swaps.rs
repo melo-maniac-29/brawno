@@ -5,6 +5,9 @@ use anyhow::{Context, Result};
 /// How many are offered.
 const OFFERED: usize = 3;
 
+/// Too much to offer someone who has not done them; a plan may still name them.
+const HARD: [&str; 3] = ["pull-ups", "barbell-squat", "barbell-deadlift"];
+
 /// Equipment that stands in one place, which someone else can have.
 const STATIONS: [&str; 6] = [
     "Machine",
@@ -102,7 +105,8 @@ impl Store {
         }
         // Only what was done or is well known: the rest of the catalogue holds many drills.
         let mut ids = self.recent_exercise_ids(u32::MAX)?;
-        ids.extend(self.common_ids()?);
+        let new = self.common_ids()?;
+        ids.extend(new.into_iter().filter(|id| !HARD.contains(&id.as_str())));
         let main = taken.muscles.first().map(|m| &m.name);
         for id in ids {
             if found.len() == OFFERED {

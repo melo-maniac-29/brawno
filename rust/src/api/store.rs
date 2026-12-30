@@ -135,6 +135,10 @@ pub fn change_rest(delta_s: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.change_rest(delta_s, now_ms))
 }
 
+pub fn clear_note(workout_exercise_id: i64) -> Result<Workout> {
+    with(|s| s.clear_note(workout_exercise_id))
+}
+
 pub fn skip_rest() -> Result<Workout> {
     with(|s| s.skip_rest())
 }
@@ -156,8 +160,8 @@ pub fn set_note(workout_exercise_id: i64, note: String) -> Result<Workout> {
     with(|s| s.set_note(workout_exercise_id, note))
 }
 
-pub fn leave_done_set() -> Result<Workout> {
-    with(|s| s.leave_done_set())
+pub fn leave_done_set(back: Option<i64>) -> Result<Workout> {
+    with(|s| s.leave_done_set(back))
 }
 
 pub fn add_exercises(exercise_ids: Vec<String>) -> Result<Workout> {

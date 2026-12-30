@@ -62,6 +62,9 @@ struct FileSettings {
     /// Exercises named as elsewhere in the file.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     weight_steps: BTreeMap<String, i64>,
+    /// Since when the notes of an exercise were cleared, named the same way.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    notes_cleared: BTreeMap<String, i64>,
 }
 
 impl Default for FileSettings {
@@ -95,6 +98,7 @@ impl From<Settings> for FileSettings {
             no_alerts: s.no_alerts,
             // Filled in once the exercises have their names.
             weight_steps: BTreeMap::new(),
+            notes_cleared: BTreeMap::new(),
         }
     }
 }
@@ -280,12 +284,21 @@ fn names(db: &Connection) -> Result<HashMap<String, String>> {
     Ok(found.collect::<rusqlite::Result<_>>()?)
 }
 
-fn file_settings(settings: Settings, names: &HashMap<String, String>) -> FileSettings {
+fn file_settings(
+    settings: Settings,
+    cleared: BTreeMap<String, i64>,
+    names: &HashMap<String, String>,
+) -> FileSettings {
     let steps = settings.weight_steps.iter();
     let weight_steps = steps
         .filter_map(|(id, &grams)| Some((names.get(id)?.clone(), grams)))
         .collect();
+    let notes_cleared = cleared
+        .into_iter()
+        .filter_map(|(id, since)| Some((names.get(&id)?.clone(), since)))
+        .collect();
     FileSettings {
+        notes_cleared,
         weight_steps,
         ..settings.into()
     }
@@ -488,7 +501,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
     Ok(Backup {
         format,
         made_ms,
-        settings: file_settings(settings::get(db)?, &names),
+        settings: file_settings(settings::get(db)?, settings::notes_cleared(db)?, &names),
         exercises: own_exercises(db, &names, &used)?,
         routines: plans,
         workouts,
@@ -654,13 +667,20 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
 
     // A step for an exercise that is not here is dropped: it is no reason to refuse the file.
     let shipped = shipped(db)?;
-    let mut settings = Settings::from(backup.settings);
+    let mut file = backup.settings;
+    let cleared = std::mem::take(&mut file.notes_cleared)
+        .into_iter()
+        .filter(|(name, _)| own.contains_key(name) || shipped.contains(name))
+        .map(|(name, since)| (here(name), since))
+        .collect();
+    let mut settings = Settings::from(file);
     settings.weight_steps = std::mem::take(&mut settings.weight_steps)
         .into_iter()
         .filter(|(name, grams)| *grams > 0 && (own.contains_key(name) || shipped.contains(name)))
         .map(|(name, grams)| (here(name), grams))
         .collect();
     settings::put(db, &settings)?;
+    settings::set_notes_cleared(db, &cleared)?;
 
     let mut routine_ids = HashMap::new();
     for plan in backup.routines {

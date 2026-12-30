@@ -59,18 +59,14 @@ fn a_taken_pulldown_offers_no_pulldown() {
     );
     assert_eq!(found[0], "dumbbell-row-unilateral", "{found:?}");
     assert!(found.iter().all(|id| !id.contains("pulldown")), "{found:?}");
-    assert_eq!(found.len(), 3, "{found:?}");
+    assert_eq!(found.len(), 2, "{found:?}");
 }
 
 #[test]
 fn the_plans_swaps_come_first_then_the_same_muscle_done_before() {
     let mut s = store();
     let fresh = offered(&mut s, &[("lat-pulldown", &[])]);
-    assert_eq!(
-        fresh,
-        ["pull-ups", "chin-ups"],
-        "the well known ones for the lats"
-    );
+    assert_eq!(fresh, ["chin-ups"], "the well known ones for the lats");
     done_before(&mut s, "band-pullover", 1000);
     done_before(&mut s, "chin-ups", 2000);
     let found = offered(&mut s, &[("lat-pulldown", &["machine-seated-cable-row"])]);
@@ -93,6 +89,25 @@ fn one_station_under_two_names_is_still_one() {
     ] {
         let found = offered(&mut s, &[(taken, &[same])]);
         assert!(!found.contains(&same.to_string()), "{taken}: {found:?}");
+    }
+}
+
+#[test]
+fn the_hard_ones_are_offered_only_to_who_has_done_them() {
+    let mut s = store();
+    for (taken, hard) in [
+        ("lat-pulldown", "pull-ups"),
+        ("machine-leg-extension", "barbell-squat"),
+        ("barbell-hip-thrust", "barbell-deadlift"),
+    ] {
+        let fresh = offered(&mut s, &[(taken, &[])]);
+        assert!(!fresh.contains(&hard.to_string()), "{taken}: {fresh:?}");
+        // A plan that names it knows whom it is for.
+        let planned = offered(&mut s, &[(taken, &[hard])]);
+        assert_eq!(planned[0], hard, "{taken}");
+        done_before(&mut s, hard, 1000);
+        let found = offered(&mut s, &[(taken, &[])]);
+        assert!(found.contains(&hard.to_string()), "{taken}: {found:?}");
     }
 }
 

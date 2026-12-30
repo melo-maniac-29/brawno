@@ -310,6 +310,16 @@ void main() {
     expect(find.text('No plan yet'), findsOneWidget);
   });
 
+  testWidgets('a running workout can be gone on with, also when Today could not be read', (tester) async {
+    await tester.core(() => live.start(null));
+    clock = DateTime(-10, 1, 1).millisecondsSinceEpoch;
+    await tester.load(_page);
+    expect(find.text('That did not load'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    await tester.hit(find.text('Continue'));
+    expect(find.byType(LivePage), findsOneWidget);
+  });
+
   for (final dark in [true, false]) {
     testWidgets('fits 320 px at 200%, with labelled targets (dark: $dark)', (tester) async {
       final semantics = tester.ensureSemantics();

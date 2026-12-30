@@ -549,6 +549,65 @@ fn two_sets_in_a_row_stay_with_that_exercise() {
 }
 
 #[test]
+fn a_drop_set_is_not_pulled_from_its_set_by_taking_turns() {
+    let mut s = store();
+    let drop = PlannedSet {
+        set_type: SetType::Drop,
+        ..plan(kg(10, 10))
+    };
+    let three = |last| vec![plan(kg(20, 10)), plan(kg(20, 10)), last];
+    // One that is left for later comes first: what follows in order is not the other of the two.
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                item("squat", vec![plan(kg(20, 10))]),
+                item("press", three(plan(kg(20, 10)))),
+                item("row", three(drop)),
+            ],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let ids = |e: usize| -> Vec<i64> { w.exercises[e].sets.iter().map(|x| x.id).collect() };
+    let (press, row) = (ids(1), ids(2));
+    s.select_set(row[0]).unwrap();
+    assert_eq!(after(&mut s, row[0], 10), Some(row[1]));
+    s.select_set(press[0]).unwrap();
+    assert_eq!(after(&mut s, press[0], 20), Some(row[1]));
+    // The drop set follows its set at once, and the press has its turn after it.
+    assert_eq!(after(&mut s, row[1], 30), Some(row[2]));
+    assert_eq!(after(&mut s, row[2], 40), Some(press[1]));
+}
+
+#[test]
+fn turns_are_taken_when_the_clock_was_put_back() {
+    let mut s = store();
+    let (_, press, row) = turns(&mut s);
+    after(&mut s, press[0], 5_000_000);
+    s.select_set(row[0]).unwrap();
+    // An hour earlier by the clock, yet done after.
+    assert_eq!(after(&mut s, row[0], 1_400_000), Some(press[1]));
+    assert_eq!(after(&mut s, press[1], 1_500_000), Some(row[1]));
+    assert_eq!(after(&mut s, row[1], 1_600_000), Some(press[2]));
+}
+
+#[test]
+fn a_rest_is_never_longer_than_it_was_set() {
+    let mut s = store();
+    let (_, press, _) = turns(&mut s);
+    s.complete_set(press[0], 5_000_000).unwrap();
+    // The clock was put back an hour: what is left counts from now.
+    let now = 1_400_000;
+    let rest = s.change_rest(0, now).unwrap().rest.unwrap();
+    assert_eq!((rest.ends_at_ms, rest.full_s), (now + 90_000, 90));
+    let more = s.change_rest(30, now - 3_600_000).unwrap().rest.unwrap();
+    assert_eq!(
+        (more.ends_at_ms, more.full_s),
+        (now - 3_600_000 + 120_000, 120)
+    );
+}
+
+#[test]
 fn turns_are_not_taken_across_the_parts_or_with_a_skipped_exercise() {
     let mut s = store();
     let w = in_parts(&mut s);
@@ -580,6 +639,22 @@ fn turns_are_taken_after_the_app_was_closed() {
     let mut s = Store::open(path.to_str().unwrap()).unwrap();
     assert_eq!(after(&mut s, press[1], 30), Some(row[1]));
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn leaving_a_done_set_goes_back_to_where_one_was_and_the_rest_goes_on() {
+    let mut s = store();
+    let (_, press, row) = turns(&mut s);
+    s.select_set(row[0]).unwrap();
+    s.complete_set(row[0], 10).unwrap();
+    let rest = s.select_set(row[1]).unwrap().rest;
+    s.select_set(row[0]).unwrap();
+    let w = s.leave_done_set(Some(row[1])).unwrap();
+    assert_eq!((w.current_set, w.rest), (Some(row[1]), rest));
+    // With no such set any more, the first still to do.
+    s.select_set(row[0]).unwrap();
+    let w = s.leave_done_set(Some(row[0])).unwrap();
+    assert_eq!((w.current_set, w.rest), (Some(press[0]), rest));
 }
 
 /// A warm-up, three sets of press, one of row and a stretch.
@@ -655,7 +730,7 @@ fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
             vec![
                 part(Section::WarmUp, "squat", vec![plan(of(Some(20_000), 10))]),
                 item("press", three),
-                // Two sets stay two. Light weights go by 1 kg, so 2 kg becomes 1 and 3 kg becomes 2.
+                // Two sets stay two. Never under 2 kg where that much was planned, so 3 kg becomes 2.
                 item(
                     "row",
                     vec![plan(of(Some(2_000), 10)), plan(of(Some(2_000), 10))],
@@ -666,7 +741,7 @@ fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
         .unwrap();
     assert_eq!(
         s.offered_weights(id, true).unwrap(),
-        [Some(52_500), Some(1_000), Some(2_000)]
+        [Some(52_500), Some(2_000), Some(2_000)]
     );
     assert_eq!(
         s.offered_weights(id, false).unwrap(),
@@ -690,6 +765,32 @@ fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
         "the plan's own numbers"
     );
     assert_eq!(s.routines().unwrap()[0].exercises[1].sets.len(), 4);
+}
+
+#[test]
+fn a_set_dropped_on_a_lighter_day_is_not_counted_as_missed() {
+    let mut s = store();
+    let range = PlannedSet {
+        reps_max: Some(10),
+        ..plan(of(None, 8))
+    };
+    let mut day = routine("A", vec![item("press", vec![range.clone(); 3])]);
+    day.id = s.save_routine(day.clone()).unwrap();
+    let w = s.start_workout(Some(day.id), 1).unwrap();
+    for set in &w.exercises[0].sets {
+        s.set_values(set.id, kg(60, 8)).unwrap();
+    }
+    finish_all_keeping(&mut s);
+    let w = s.start_lighter(day.id, 10).unwrap();
+    for set in &w.exercises[0].sets {
+        s.set_values(set.id, kg(50, 10)).unwrap();
+    }
+    finish_all_keeping(&mut s);
+    // Since then the routine has two sets, and both were done to the top.
+    day.exercises[0].sets.pop();
+    s.save_routine(day.clone()).unwrap();
+    let w = s.start_workout(Some(day.id), 20).unwrap();
+    assert!(w.exercises[0].step_up.is_some());
 }
 
 fn finish_all_keeping(s: &mut Store) {
@@ -836,9 +937,49 @@ fn the_note_of_the_last_time_comes_along() {
     assert_eq!(last_note(&mut s, day), None);
     noted(&mut s, day, Some("Seat on 4"), 1000);
     assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 4"));
-    // It is the last time's, not one from longer ago.
+    // It stays until another is written.
     noted(&mut s, day, None, 2000);
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 4"));
+    noted(&mut s, day, Some("Seat on 5"), 3000);
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 5"));
+}
+
+#[test]
+fn a_note_from_the_warm_up_comes_along_too() {
+    let mut s = store();
+    let day = upper(&mut s);
+    let mut warm = item("press", vec![plan(kg(10, 10))]);
+    warm.section = Section::WarmUp;
+    let warm = s.save_routine(routine("Warm", vec![warm])).unwrap();
+    noted(&mut s, warm, Some("Seat on 4"), 1000);
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 4"));
+}
+
+#[test]
+fn a_cleared_note_does_not_come_back() {
+    let mut s = store();
+    let day = upper(&mut s);
+    noted(&mut s, day, Some("Seat on 4"), 1000);
+    let w = s.start_workout(Some(day), 2000).unwrap();
+    let id = w.exercises[0].id;
+    s.set_note(id, "Seat on 5".into()).unwrap();
+    let w = s.clear_note(id).unwrap();
+    assert_eq!(w.exercises[0].notes, "");
+    assert_eq!(w.exercises[0].last_note, None);
+    s.discard_workout().unwrap();
+    // Not later either, and saving the settings does not undo it.
+    let mut settings = s.settings().unwrap();
+    settings.rest_s += 1;
+    s.save_settings(settings).unwrap();
     assert_eq!(last_note(&mut s, day), None);
+    // One written afterwards comes along again, also one of the same workout.
+    let w = s.start_workout(Some(day), 3000).unwrap();
+    s.clear_note(w.exercises[0].id).unwrap();
+    s.set_note(w.exercises[0].id, "Seat on 6".into()).unwrap();
+    s.complete_set(w.exercises[0].sets[0].id, 3000).unwrap();
+    s.finish_workout("Day".into(), String::new(), 3001, false)
+        .unwrap();
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 6"));
 }
 
 #[test]

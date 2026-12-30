@@ -90,17 +90,28 @@ fn first_undone(state: &State) -> Option<i64> {
 
 /// Two exercises in turn: when the set done before this one, on the row at `done`, was of another
 /// exercise of the workout part with sets left, that one is next. It follows from the times of the
-/// sets, so nothing is stored.
+/// sets, so nothing is stored. A drop set follows its set at once, and the two count as one.
 fn turn(state: &State, done: usize, set_id: i64) -> Option<i64> {
     if state.rows[done].section != Section::Workout {
         return None;
     }
+    let sets = &state.rows[done].sets;
+    let at = sets.iter().position(|s| s.id == set_id)?;
+    let next = sets[at + 1..].iter().find(|s| s.done_at_ms.is_none());
+    if next.is_some_and(|s| s.set_type == SetType::Drop) {
+        return None;
+    }
+    let mut from = at;
+    while from > 0 && sets[from].set_type == SetType::Drop {
+        from -= 1;
+    }
+    let this = &sets[from..=at];
     let (other, _) = state
         .rows
         .iter()
         .enumerate()
         .flat_map(|(r, row)| row.sets.iter().map(move |s| (r, s)))
-        .filter(|(_, s)| s.id != set_id)
+        .filter(|(_, s)| this.iter().all(|mine| mine.id != s.id))
         .filter_map(|(r, s)| Some((r, s.done_at_ms?)))
         .max_by_key(|&(_, at)| at)?;
     let row = &state.rows[other];
@@ -145,7 +156,7 @@ fn after_skipping(state: &mut State, from: usize, skipped: bool) {
     }
 }
 
-/// Down in steps until a tenth is off, but never below one step.
+/// Down in steps until a tenth is off, but never below one step, nor under 2 kg from as much.
 fn lighter(grams: i64, pounds: bool, chosen: Option<i64>) -> i64 {
     // A gram of slack undoes the rounding to grams.
     let aim = (grams.saturating_mul(9) + 10) / 10;
@@ -153,7 +164,7 @@ fn lighter(grams: i64, pounds: bool, chosen: Option<i64>) -> i64 {
     let mut weight = grams;
     while weight > aim {
         let next = offer::stepped_weight(weight, pounds, chosen, false);
-        if next >= weight || next < one {
+        if next >= weight || next < one || (grams >= 2000 && next < 2000) {
             break;
         }
         weight = next;
@@ -582,7 +593,10 @@ impl Store {
             }
             let kind = catalog::get(db, &state.rows[r].exercise_id)?.kind;
             check_complete(kind, &set.values)?;
-            state.rows[r].sets[s].done_at_ms = Some(now_ms);
+            // Always after the set before, also with a clock that was put back: turns go by it.
+            let last = state.sets().filter_map(|s| s.done_at_ms).max();
+            let at = last.map_or(now_ms, |last| now_ms.max(last.saturating_add(1)));
+            state.rows[r].sets[s].done_at_ms = Some(at);
             state.rows[r].skipped = false;
             // The first time there is nothing to fill in from, so the weight just used is the guess.
             for later in &mut state.rows[r].sets[s + 1..] {
@@ -662,12 +676,15 @@ impl Store {
         })
     }
 
-    /// More or less rest. More of a rest that is over already counts from now.
+    /// More or less rest. More of a rest that is over already counts from now, and what is left of
+    /// one is never more than all of it, whatever the clock did.
     pub fn change_rest(&mut self, delta_s: i64, now_ms: i64) -> Result<Workout> {
         self.change(|_, state| {
             state.rest = state.rest.and_then(|rest| {
-                let over = delta_s > 0 && rest.ends_at_ms <= now_ms;
-                let from = if over { now_ms } else { rest.ends_at_ms };
+                let latest = now_ms.saturating_add(rest.full_s.saturating_mul(1000));
+                let end = rest.ends_at_ms.min(latest);
+                let over = delta_s > 0 && end <= now_ms;
+                let from = if over { now_ms } else { end };
                 let ends_at_ms = from.saturating_add(delta_s.saturating_mul(1000));
                 let full_s = match delta_s {
                     _ if over => delta_s,
@@ -724,6 +741,16 @@ impl Store {
         })
     }
 
+    /// Takes today's note away, and keeps the earlier ones from coming along again.
+    pub fn clear_note(&mut self, workout_exercise_id: i64) -> Result<Workout> {
+        self.change(|db, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            let row = &mut state.rows[r];
+            row.notes.clear();
+            settings::clear_note(db, &row.exercise_id, state.started_ms)
+        })
+    }
+
     pub fn skip_rest(&mut self) -> Result<Workout> {
         self.change(|_, state| {
             state.rest = None;
@@ -758,13 +785,13 @@ impl Store {
         })
     }
 
-    /// Back from a done set that was opened again, to what is still to do. With nothing left, it
-    /// stays.
-    pub fn leave_done_set(&mut self) -> Result<Workout> {
+    /// Back from a done set that was opened again: to `back`, where one was, if it is still to do,
+    /// else to the first that is. With nothing left, it stays. A rest goes on.
+    pub fn leave_done_set(&mut self, back: Option<i64>) -> Result<Workout> {
         self.change(|_, state| {
-            if let Some(next) = first_undone(state) {
+            let back = back.filter(|&id| todo(state).any(|(_, open, set)| open && set == id));
+            if let Some(next) = back.or_else(|| first_undone(state)) {
                 state.current_set = Some(next);
-                state.rest = None;
             }
             Ok(())
         })

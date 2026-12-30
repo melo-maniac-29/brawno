@@ -58,6 +58,26 @@ String current() => live.current?.$1.exercise.id ?? '';
 void main() {
   useLiveModel();
 
+  testWidgets('a warm-up and a stretch can be swapped, or skipped', (tester) async {
+    await tester.openFull();
+    for (final skip in ['Skip the warm-up', 'Skip the stretch']) {
+      final part = live.current!.$1.section;
+      final swap = find.textContaining(RegExp(r'^(Machine taken\?|Another exercise)$'));
+      expect(find.text(skip), findsOneWidget);
+      await tester.touch(swap);
+      expect(find.text('Just for today.'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 8));
+      await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
+      // On to the last part.
+      if (part == core.Section.warmUp) {
+        await tester.runAsync(() => live.select(live.workout!.exercises.last.sets.first.id));
+        await tester.answer();
+        await tester.ready();
+      }
+    }
+  });
+
   testWidgets('the three parts are headed, and one tap does a warm-up', (tester) async {
     await tester.openFull();
     // Only what is trained is numbered.

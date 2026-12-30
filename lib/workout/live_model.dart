@@ -6,6 +6,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/rest_alert.dart';
+import 'package:fit_app/workout/set_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -37,6 +38,9 @@ class LiveModel extends ChangeNotifier {
   /// A done set the user went back to. Screen state only.
   int? editing;
 
+  /// The set one was on before going back to a done one.
+  int? _was;
+
   /// An exercise without sets that the user opened. Screen state only.
   int? openedExercise;
 
@@ -44,13 +48,19 @@ class LiveModel extends ChangeNotifier {
   bool get recent {
     final running = workout;
     if (running == null) return false;
+    return now() - lastActiveMs < const Duration(hours: 3).inMilliseconds;
+  }
+
+  /// When the running workout was last in hand: begun, or a set of it done.
+  int get lastActiveMs {
+    final running = workout!;
     var last = running.startedMs;
     for (final row in running.exercises) {
       for (final set in row.sets) {
         if (set.doneAtMs case final done? when done > last) last = done;
       }
     }
-    return now() - last < const Duration(hours: 3).inMilliseconds;
+    return last;
   }
 
   /// The set "Undo" would take back: the one just done, until something else is tapped.
@@ -74,28 +84,47 @@ class LiveModel extends ChangeNotifier {
   var _synced = false;
 
   /// Time left to rest, or null when not resting. Counted from the end time, so
-  /// it stays right after the app was away.
+  /// it stays right after the app was away. Never more than all of it, whatever the clock did.
   Duration? get restLeft {
     final rest = workout?.rest;
     if (rest == null) return null;
-    final left = rest.endsAtMs - now();
+    final left = min(rest.endsAtMs - now(), rest.fullS * 1000);
     return left > 0 ? Duration(milliseconds: left) : null;
   }
 
   /// Time left of what is being held, never less than none. Null when nothing is held.
   Duration? get holdLeft {
     final hold = workout?.hold;
-    return hold == null ? null : Duration(milliseconds: max(0, hold.endsAtMs - now()));
+    return hold == null ? null : Duration(milliseconds: (hold.endsAtMs - now()).clamp(0, hold.fullS * 1000));
+  }
+
+  /// Whether a rest or a hold is being set right after the clock was put back.
+  var _rewinding = false;
+
+  /// With the clock put back the end is further off than all of it: it is counted from now again,
+  /// so that it goes on counting and the alert is where the page says.
+  Future<void> _rewind() async {
+    final rest = workout?.rest, hold = workout?.hold;
+    final late = rest != null
+        ? rest.endsAtMs - now() > rest.fullS * 1000
+        : hold != null && hold.endsAtMs - now() > hold.fullS * 1000;
+    if (_rewinding || !late) return;
+    _rewinding = true;
+    await (rest != null ? changeRest(0) : startHold(hold!.setId, secondSide: hold.secondSide));
+    _rewinding = false;
   }
 
   /// Vibrates twice as a rest or a hold runs out, also with alerts off. Asked by whatever draws the clock.
   void ring() {
+    unawaited(_rewind());
     final end = (workout?.rest?.endsAtMs ?? workout?.hold?.endsAtMs)?.toInt();
     if (end == null) return;
     if (end > now()) {
       _awaited = end;
     } else if (_awaited == end) {
       _awaited = null;
+      // Not for one that ran out while nobody looked.
+      if (now() - end > 2000) return;
       unawaited(HapticFeedback.vibrate());
       // Two of 200 ms, 150 apart.
       Timer(const Duration(milliseconds: 350), HapticFeedback.vibrate);
@@ -228,9 +257,13 @@ class LiveModel extends ChangeNotifier {
     return allowed;
   }
 
+  /// What the alert names: also while a done set is being corrected, the one to go back to.
   String _nextUp() {
-    final set = current;
-    return set == null ? 'Time for the next set' : '${set.$1.exercise.name}, set ${set.$2 + 1}';
+    final found = (editing == null ? null : _find(_was)) ?? current;
+    if (found == null) return 'Time for the next set';
+    final (row, at) = found;
+    final set = setName(row.sets, at).toLowerCase();
+    return set.isEmpty ? row.exercise.name : '${row.exercise.name}, $set';
   }
 
   /// Reads the running workout, if there is one.
@@ -274,15 +307,16 @@ class LiveModel extends ChangeNotifier {
 
   /// Jumps to a set.
   Future<bool> select(int setId) => _change(() {
+    if (editing == null) _was = workout?.currentSet;
     editing = setById(setId)?.doneAtMs == null ? null : setId;
     openedExercise = null;
     return store.selectSet(setId: setId);
   });
 
-  /// Leaves a done set and goes back to what is still to do.
+  /// Leaves a done set and goes back to where one was. A rest goes on.
   Future<bool> stopEditing() {
     editing = null;
-    return _change(store.leaveDoneSet);
+    return _change(() => store.leaveDoneSet(back: _was));
   }
 
   /// Jumps to an exercise: its first set still to do, or its last one.
@@ -324,12 +358,15 @@ class LiveModel extends ChangeNotifier {
   Future<bool> setNote(int exerciseId, String note) =>
       _change(() => store.setNote(workoutExerciseId: exerciseId, note: note));
 
-  /// The weight for a set, and for those after it that have none yet.
-  Future<bool> chooseWeight(int exerciseId, int grams) => _change(() async {
+  /// Takes the note away for good: earlier ones do not come along either.
+  Future<bool> clearNote(int exerciseId) => _change(() => store.clearNote(workoutExerciseId: exerciseId));
+
+  /// The weight for the sets of one type that have none yet: a warm-up's says nothing of the others.
+  Future<bool> chooseWeight(int exerciseId, SetType type, int grams) => _change(() async {
     var changed = workout!;
     for (final set in changed.exercises.firstWhere((e) => e.id == exerciseId).sets) {
       final values = set.values;
-      if (set.doneAtMs != null || values.weightGrams != null) continue;
+      if (set.setType != type || set.doneAtMs != null || values.weightGrams != null) continue;
       changed = await store.setValues(
         setId: set.id,
         values: Values(weightGrams: grams, reps: values.reps, durationS: values.durationS, distanceM: values.distanceM),
@@ -348,9 +385,6 @@ class LiveModel extends ChangeNotifier {
     final to = (from + by).clamp(0, workout!.exercises.length - 1);
     return store.moveExercise(workoutExerciseId: exerciseId, toIndex: to);
   });
-
-  Future<bool> replace(int exerciseId, String withId) =>
-      _change(() => store.replaceExercise(workoutExerciseId: exerciseId, exerciseId: withId));
 
   /// For today only.
   Future<bool> swap(int exerciseId, String withId) =>

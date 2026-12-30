@@ -147,13 +147,20 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   Widget build(BuildContext context) => Loader(
     of: (today(), _lighter),
     load: _load,
-    failed: (message, again) => _Layout(
-      body: [
-        _title('That did not load'),
-        const SizedBox(height: 20),
-        _read(2, Text('Your workouts are safe on this phone.', style: AppType.say)),
-      ],
-      button: BigButton('Try again', again),
+    // A running workout can be gone on with all the same.
+    failed: (message, again) => ListenableBuilder(
+      listenable: live,
+      builder: (context, _) => _Layout(
+        body: [
+          _title('That did not load'),
+          const SizedBox(height: 20),
+          _read(2, Text('Your workouts are safe on this phone.', style: AppType.say)),
+        ],
+        button: live.workout == null
+            ? BigButton('Try again', again)
+            : BigButton('Continue', () => openWorkout(context)),
+        action: live.workout == null ? null : QuietAction('Try again', again),
+      ),
     ),
     // It counts the minutes of a running workout.
     builder: (context, data) => LiveBuilder(builder: (context) => _page(context, data)),

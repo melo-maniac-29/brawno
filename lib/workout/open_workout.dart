@@ -76,7 +76,9 @@ Future<void> finishWorkout(BuildContext context) async {
   try {
     final check = await model.finishCheck();
     if (check != null && context.mounted) {
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FinishPage(check, model.now())));
+      // Left a while ago, it ended with its last set, not now.
+      final ended = model.recent ? model.now() : model.lastActiveMs;
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FinishPage(check, ended)));
     }
   } finally {
     model.finishOpen = false;

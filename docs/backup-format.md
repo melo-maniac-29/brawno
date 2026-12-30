@@ -63,6 +63,9 @@ A backup is one JSON file with everything a person has in the app: the exercises
 
 `weight_steps` holds the steps of weight chosen for exercises, in grams, with the exercises named as in routines. It is left out when there are none, as in older files.
 
+`notes_cleared` says, for an exercise whose note was cleared, when the workout it was cleared in started, in
+milliseconds. Notes of earlier workouts are not offered again. It is left out when there are none.
+
 | Field | Meaning |
 |---|---|
 | `format` | 2 for a file with `weeks` or `day_changes`, otherwise 1. An app that is too old for a file asks for an update. |

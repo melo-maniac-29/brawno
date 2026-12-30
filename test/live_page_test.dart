@@ -1,5 +1,6 @@
 // The workout, one set at a time, and the rest between sets.
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
@@ -10,6 +11,7 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
+import 'package:fit_app/workout/workout_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -95,6 +97,178 @@ void main() {
     expect(live.benchSets.first.values.reps, 10);
     expect(live.workout!.currentSet, next, reason: 'back where one was');
     expect(live.done, 1);
+  });
+
+  testWidgets('after a corrected set one is back where one was, and the rest goes on', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 22500, reps: 10)]),
+        item(pulldown, List.filled(2, planned(grams: 45000, reps: 12))),
+        item('dumbbell-curl', List.filled(2, planned(grams: 10000, reps: 10))),
+      ]),
+    );
+    await tester.hit(done());
+    final ends = live.workout!.rest!.endsAtMs;
+    final exercises = live.workout!.exercises;
+    Future<void> to(int i) async {
+      await tester.seeAll();
+      await tester.hit(find.text(listName(exercises[i].exercise)).last);
+    }
+
+    // Past the pulldown to the curls, and from there to put the bench press right.
+    await to(2);
+    final there = live.workout!.currentSet;
+    await to(0);
+    await tester.hit(find.text('Save'));
+    expect(live.workout!.currentSet, there);
+    expect(live.workout!.rest!.endsAtMs, ends);
+    expect(alert.at, ends);
+    expect(find.text('Go now'), findsOneWidget);
+  });
+
+  testWidgets('the alert names the set as the page does, also while another is corrected', (tester) async {
+    await tester.open();
+    await tester.hit(done());
+    expect(alert.log.last, endsWith('Dumbbell bench press, set 2 of 3'));
+    await tester.hit(find.text('Go now'));
+    await tester.hit(done());
+    // Over to the set rows while that rest runs, by way of the whole workout.
+    await tester.seeAll();
+    await tester.hit(find.text(listName(live.workout!.exercises.first.exercise)).last);
+    await tester.hit(marks());
+    await tester.hit(find.text('done').first);
+    expect(alert.log.last, endsWith('Dumbbell bench press, set 3 of 3'));
+  });
+
+  testWidgets('opened long after the rest ran out, the phone does not buzz', (tester) async {
+    var buzzes = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate' && call.arguments == null) buzzes++;
+      return null;
+    });
+    await tester.open();
+    await tester.hit(done());
+    buzzes = 0;
+    // Away, and back ten minutes after its end.
+    clock += 690000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Rest is over'), findsOneWidget);
+    expect(buzzes, 0);
+  });
+
+  testWidgets('a clock put back does not make the rest longer than it was set', (tester) async {
+    await tester.open();
+    await tester.hit(done());
+    clock -= 3600000;
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.answer();
+    expect(find.text('1:30'), findsOneWidget);
+    expect(alert.at, clock + 90000);
+    // And it goes on counting.
+    clock += 30000;
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('1:00'), findsOneWidget);
+  });
+
+  testWidgets('Done is said, and the rest it starts, in one announcement', (tester) async {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(SystemChannels.accessibility, (message) async {
+      final map = message! as Map;
+      if (map['type'] == 'announce') said.add((map['data'] as Map)['message'] as String);
+      return null;
+    });
+    await tester.open();
+    await tester.hit(done());
+    expect(said, ['Done. Rest, 1 minute 30 seconds.']);
+    said.clear();
+    await tester.hit(find.text('Go now'));
+    // And where no rest follows.
+    await tester.runAsync(() async {
+      await live.discard();
+      await live.start(await upper(rest: 0));
+    });
+    await tester.answer();
+    await tester.ready();
+    said.clear();
+    await tester.hit(done());
+    expect(said, ['Done.']);
+  });
+
+  testWidgets('a warm-up gone back to after all else shows its set, not the end', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        const core.RoutineExercise(
+          section: core.Section.warmUp,
+          exerciseId: pulldown,
+          notes: '',
+          sets: [
+            core.PlannedSet(setType: core.SetType.normal, target: core.Values(weightGrams: 10000, reps: 10), restS: 0),
+          ],
+          alternatives: [],
+        ),
+        item(bench, [planned(grams: 22500, reps: 10, rest: 0)]),
+      ]),
+    );
+    await tester.hit(done());
+    await tester.runAsync(() => live.undo(live.benchSets.first.id));
+    await tester.runAsync(() => live.complete(live.workout!.exercises.last.sets.first.id));
+    await tester.runAsync(() => live.select(live.benchSets.first.id));
+    await tester.answer();
+    await tester.ready();
+    expect(find.textContaining('All done'), findsNothing);
+    expect(done(), findsOneWidget);
+  });
+
+  testWidgets('a set without reps asks for them', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(grams: 20000)]),
+      ]),
+    );
+    await tester.hit(done());
+    expect(find.byType(NumberPad), findsOneWidget);
+    expect(find.text('Enter the reps first'), findsNothing);
+    expect(live.done, 0);
+  });
+
+  testWidgets('a weight just tapped counts, before the page shows it', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [planned(reps: 10)]),
+      ]),
+    );
+    // No finger gets here: until the weight is in, the button asks for one. So it is called.
+    final page = tester.state(find.byType(LivePage)) as WorkoutActions;
+    final row = live.workout!.exercises.first;
+    await tester.runAsync(() async {
+      page.step(row, 0, Field.weight, 1);
+      page.done(row, 0);
+    });
+    await tester.answer();
+    expect(find.byType(NumberPad), findsNothing);
+    expect(live.done, 1);
+  });
+
+  testWidgets('the weight of a warm-up set is not that of the sets after it', (tester) async {
+    core.PlannedSet blank(core.SetType type) =>
+        core.PlannedSet(setType: type, target: const core.Values(reps: 10), restS: 0);
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [blank(core.SetType.warmUp), blank(core.SetType.normal), blank(core.SetType.normal)]),
+      ]),
+    );
+    Future<void> choose() async {
+      await tester.hit(find.widgetWithText(BigButton, 'Choose a weight'));
+      await tester.hit(find.descendant(of: find.byType(NumberPad), matching: find.bySemanticsLabel('More kg')));
+      await tester.hit(find.text('OK'));
+    }
+
+    await choose();
+    expect([for (final set in live.benchSets) set.values.weightGrams], [1000, null, null]);
+    await tester.hit(done());
+    // Asked again, for the sets that count.
+    await choose();
+    expect([for (final set in live.benchSets) set.values.weightGrams], [1000, 1000, 1000]);
   });
 
   testWidgets('a done set can be taken back, long after', (tester) async {
@@ -225,6 +399,7 @@ void main() {
     await tester.open();
     await tester.hit(done());
     buzzes = 0;
+    said.clear();
     clock += 90000;
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 100));
@@ -533,7 +708,7 @@ void main() {
     );
     await tester.hit(find.widgetWithText(BigButton, 'Start'));
     expect(find.text('0:30'), findsOneWidget);
-    expect(alert.log.last, '${clock + 30000} Side plank, set 1');
+    expect(alert.log.last, '${clock + 30000} Side plank, set 1 of 2');
     clock += 12000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:18'), findsOneWidget);
@@ -767,10 +942,18 @@ void main() {
     Finder offered(Pattern name) => find.descendant(of: sheet, matching: find.textContaining(name));
     expect(offered(RegExp('[Pp]ulldown')), findsNothing);
     expect(offered('Seated row'), findsOneWidget);
-    expect(offered('Pull'), findsOneWidget);
+    expect(offered('Chin'), findsOneWidget);
     expect(offered('Choose another exercise'), findsOneWidget);
     await tester.hit(offered('Seated row'));
     expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
+  });
+
+  testWidgets('after a set the weight is what it says it changes', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.open(routine: () => upper(rest: 90));
+    await tester.hit(done());
+    expect(find.bySemanticsLabel('You did 10 reps, change the weight'), findsOneWidget);
+    semantics.dispose();
   });
 
   group('the note of last time', () {
@@ -811,6 +994,25 @@ void main() {
       await tester.open(routine: () => noted(long), size: const Size(320, 568));
       expect(find.textContaining('Last note'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('can be cleared, and then does not come back', (tester) async {
+      var routine = 0;
+      await tester.open(routine: () async => routine = await noted('Seat on 4'));
+      await tester.hit(marks());
+      await tester.hit(find.text('Note'));
+      await tester.hit(find.text('Clear'));
+      expect(find.textContaining('Last note'), findsNothing);
+      await tester.runAsync(() async {
+        await live.discard();
+        await live.start(routine);
+      });
+      await tester.answer();
+      expect(live.workout!.exercises.first.lastNote, isNull);
+      // With nothing to clear there is no such word.
+      await tester.hit(marks());
+      await tester.hit(find.text('Note'));
+      expect(find.text('Clear'), findsNothing);
     });
 
     testWidgets('is not there when there is none', (tester) async {

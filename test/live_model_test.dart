@@ -46,7 +46,7 @@ void main() {
     await settle();
     expect(live.done, 1);
     expect(live.workout!.rest!.endsAtMs, 1090500);
-    expect(alert.log, ['1090500 Dumbbell bench press, set 2']);
+    expect(alert.log, ['1090500 Dumbbell bench press, set 2 of 3']);
   });
 
   test('changes run in order and each sees the one before it', () async {
@@ -77,7 +77,7 @@ void main() {
     await live.select(live.workout!.exercises[1].sets.first.id);
     await settle();
     expect(alert.at, 1090000);
-    expect(alert.log.last, '1090000 Lat pulldown, set 1');
+    expect(alert.log.last, '1090000 Lat pulldown');
   });
 
   test('−15 past the end stops the rest and its alert', () async {

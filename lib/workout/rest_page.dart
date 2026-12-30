@@ -62,8 +62,6 @@ class RestPage extends StatelessWidget {
     final next = live.current;
     final shown = Duration(seconds: (left.inMilliseconds / 1000).ceil());
     final or = _or(workout, done, next?.$1);
-    final minutes = shown.inMinutes, seconds = shown.inSeconds % 60;
-    final spoken = minutes == 0 ? '$seconds seconds' : '$minutes minute${minutes == 1 ? '' : 's'} $seconds';
 
     Widget what() {
       if (next == null) return const SizedBox();
@@ -105,7 +103,7 @@ class RestPage extends StatelessWidget {
       Semantics(
         container: true,
         header: true,
-        label: 'Rest, $spoken',
+        label: 'Rest, ${spokenTime(shown)}',
         excludeSemantics: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +248,7 @@ class RestPage extends StatelessWidget {
             child: MergeSemantics(
               child: Semantics(
                 button: true,
-                label: 'You did $words, change it',
+                label: 'You did $words, change the ${changes(exercise, typed)}',
                 excludeSemantics: true,
                 onTap: () => actions.type(row, at, typed),
                 child: InkWell(

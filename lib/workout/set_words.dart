@@ -137,3 +137,12 @@ bool usesAMachine(Exercise e) =>
 /// instead. A warm-up on a treadmill is one.
 bool isTimed(Exercise e, Values v) =>
     fieldsFor(e).contains(Field.duration) && v.durationS != null && v.distanceM == null;
+
+/// A time as it is said: "45 seconds", "1 minute 30 seconds", "2 minutes".
+String spokenTime(Duration time) {
+  final minutes = time.inMinutes, seconds = time.inSeconds % 60;
+  return [
+    if (minutes > 0) '$minutes minute${minutes == 1 ? '' : 's'}',
+    if (seconds > 0 || minutes == 0) '$seconds second${seconds == 1 ? '' : 's'}',
+  ].join(' ');
+}
