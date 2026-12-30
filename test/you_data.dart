@@ -2,6 +2,8 @@ import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support.dart';
+
 const bench = 'dumbbell-bench-press';
 
 /// A finished workout with one done set per exercise. Returns its id.
@@ -35,9 +37,6 @@ extension YouTester on WidgetTester {
     await ensureVisible(finder);
     await pump();
     await tap(finder);
-    for (var i = 0; i < 6; i++) {
-      await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await pump(const Duration(milliseconds: 100));
-    }
+    await answer();
   }
 }
