@@ -9,6 +9,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support.dart';
+import '../timers.dart';
 import 'fake.dart';
 
 const _me = FakeService.myId;
@@ -174,52 +175,59 @@ void main() {
     expect(service.requests, ['PUT /v1/follows/x']);
   });
 
+  /// One change that has to wait, and the timer for trying again.
+  Future<(Online, HeldTimer)> waiting(FakeService service) async {
+    const retryAfter = Duration(minutes: 1);
+    final timers = HeldTimers(from: retryAfter);
+    final online = await timers.run(() async {
+      final online = Online(
+        Uri.parse('https://service.test'),
+        google: FakeGoogle(),
+        vault: FakeVault()..text = '{"token":"t","account":"$_me","adult":true}',
+        send: service.send,
+        retryAfter: retryAfter,
+      );
+      addTearDown(online.dispose);
+      await online.load();
+      await online.change('Follow X', 'PUT', '/v1/follows/x');
+      return online;
+    });
+    expect(await _waiting(), hasLength(1));
+    return (online, timers.single);
+  }
+
+  /// Rings [timer], and waits until what it sends has arrived and been dealt with.
+  Future<void> ring(FakeService service, Online online, HeldTimer timer) async {
+    final arrived = Completer<void>();
+    service.answers['PUT /v1/follows/x'] = (Asked _) => arrived.complete();
+    timer.ring();
+    await arrived.future;
+    await online.flush();
+  }
+
   test('what waits is tried again after a while', () async {
-    final service = FakeService()
-      ..offline = true
-      ..answers['PUT /v1/follows/x'] = null;
-    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
-    final online = Online(
-      Uri.parse('https://service.test'),
-      google: FakeGoogle(),
-      vault: vault,
-      send: service.send,
-      retryAfter: const Duration(milliseconds: 50),
-    );
-    addTearDown(online.dispose);
-    await online.load();
-    await online.change('Follow X', 'PUT', '/v1/follows/x');
+    final service = FakeService()..offline = true;
+    final (online, timer) = await waiting(service);
+    expect(timer.duration, const Duration(minutes: 1));
     service.offline = false;
-    for (var i = 0; i < 100 && (await _waiting()).isNotEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await ring(service, online, timer);
     expect(await _waiting(), isEmpty);
   });
 
   test('nothing is asked again before a used-up day is over', () async {
-    final service = FakeService();
-    var reset = DateTime.now().add(const Duration(seconds: 1));
-    service.answers['PUT /v1/follows/x'] = (Asked _) => DateTime.now().isBefore(reset)
-        ? FakeService.error(429, 'daily_limit', retryAt: reset.millisecondsSinceEpoch)
-        : null;
-    final vault = FakeVault()..text = '{"token":"t","account":"$_me","adult":true}';
-    final online = Online(
-      Uri.parse('https://service.test'),
-      google: FakeGoogle(),
-      vault: vault,
-      send: service.send,
-      retryAfter: const Duration(milliseconds: 20),
-    );
-    addTearDown(online.dispose);
-    await online.load();
-    await online.change('Follow X', 'PUT', '/v1/follows/x');
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final before = DateTime.now();
+    final reset = DateTime.fromMillisecondsSinceEpoch(before.millisecondsSinceEpoch + 5 * 3600 * 1000);
+    final service = FakeService()
+      ..answers['PUT /v1/follows/x'] = FakeService.error(429, 'daily_limit', retryAt: reset.millisecondsSinceEpoch);
+    final (online, timer) = await waiting(service);
+    expect(DateTime.now().add(timer.duration).isBefore(reset), isFalse);
+    expect(before.add(timer.duration).isAfter(reset.add(const Duration(milliseconds: 1))), isFalse);
+    // A timer drops the rest, and would ask that much too early.
+    expect(timer.duration.inMicroseconds % 1000, 0);
     expect(service.asked, hasLength(1));
-    for (var i = 0; i < 200 && (await _waiting()).isNotEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    expect(await _waiting(), isEmpty);
+    await ring(service, online, timer);
     expect(service.asked, hasLength(2));
+    expect(await _waiting(), isEmpty);
   });
 
   test('removing an unsent first publish forgets its id; removing a later change keeps it', () async {

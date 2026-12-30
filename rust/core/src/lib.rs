@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod db;
 pub mod history;
 pub mod model;
+mod offer;
 pub mod online;
 pub mod plans;
 pub mod records;

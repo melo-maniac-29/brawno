@@ -310,7 +310,7 @@
     },
     {
      "id": "squat-to-calf-raise",
-     "notes": "Hold your dumbbells.",
+     "notes": "Hold your dumbbells at your sides, arms hanging.",
      "sets": [
       {
        "count": 3,
@@ -358,7 +358,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,
@@ -517,7 +517,7 @@
     },
     {
      "id": "dumbbell-close-grip-push-up",
-     "notes": "On your knees if needed.",
+     "notes": "On your knees if needed. Round dumbbells roll: put your hands on the floor instead.",
      "sets": [
       {
        "count": 2,
@@ -612,6 +612,7 @@
     {
      "id": "bodyweight-alternating-lateral-lunge",
      "part": "warm-up",
+     "notes": "Each leg.",
      "sets": [
       {
        "reps": [
@@ -625,7 +626,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold something if you wobble.",
      "sets": [
       {
        "reps": [
@@ -690,7 +691,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Holding your dumbbells.",
+     "notes": "Hold light dumbbells. Put them down if you wobble.",
      "sets": [
       {
        "count": 3,
@@ -741,7 +742,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,

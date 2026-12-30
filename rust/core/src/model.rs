@@ -233,6 +233,18 @@ pub struct WorkoutExercise {
     pub notes: String,
     pub sets: Vec<WorkoutSet>,
     pub alternatives: Vec<String>,
+    /// Why the running workout offers more than last time. None when it does not.
+    pub step_up: Option<StepUp>,
+}
+
+/// Every working set last time reached the top of its range, so the next weight is due.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepUp {
+    pub last_weight_grams: i64,
+    /// Of each working set of last time.
+    pub last_reps: Vec<i64>,
+    /// Added to the weight; negative where the weight is help.
+    pub step_grams: i64,
 }
 
 /// A row of the running workout as a team sees it: what was planned there, however it was swapped.

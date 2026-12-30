@@ -38,8 +38,7 @@ class _RoutinePageState extends State<RoutinePage> {
     final exercises = await exercisesById([for (final e in routine.exercises) e.exerciseId]);
     final last = <String, Values>{};
     for (final id in exercises.keys) {
-      final session = (await store.exerciseHistory(exerciseId: id, limit: 1)).firstOrNull;
-      if (session?.sets.firstOrNull case final set?) last[id] = set;
+      if (await store.lastWorkingSet(exerciseId: id) case final set?) last[id] = set;
     }
     return (routine: routine, active: await store.activeWorkout(), exercises: exercises, last: last);
   }

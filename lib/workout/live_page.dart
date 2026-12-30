@@ -277,8 +277,8 @@ class _LivePageState extends State<LivePage> {
                         final head = starts && workout.exercises.any((x) => x.section != Section.workout)
                             ? _head(workout, e.section)
                             : null;
-                        // A part left out shows only its heading.
-                        final row = e.skipped
+                        // What is left out shows only its heading; what was done of it stays in sight.
+                        final row = e.skipped && !e.sets.any((s) => s.doneAtMs != null)
                             ? null
                             : LiveExercise(
                                 e,
@@ -380,7 +380,7 @@ class _LivePageState extends State<LivePage> {
     // Nothing of a skipped part is left to do, nor of a warm-up once the training has begun.
     final trained = workout.exercises.any((e) => e.section != Section.warmUp && e.sets.any((s) => s.doneAtMs != null));
     final allDone =
-        workout.exercises.any((e) => e.sets.isNotEmpty) &&
+        workout.exercises.any((e) => e.sets.any((s) => s.doneAtMs != null)) &&
         workout.exercises.every(
           (e) => e.skipped || (trained && e.section == Section.warmUp) || e.sets.every((s) => s.doneAtMs != null),
         );

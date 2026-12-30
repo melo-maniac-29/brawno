@@ -255,6 +255,7 @@ class LiveExercise extends StatelessWidget {
     final tip =
         first && needsWeight(exercise) && row.sets.any((s) => s.values.weightGrams == null && s.doneAtMs == null);
     final stacked = big || amounts.length == 3;
+    final why = row.stepUp;
     final note = text.bodySmall!.copyWith(color: c.dim);
     Widget padded(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
     return DecoratedBox(
@@ -269,7 +270,9 @@ class LiveExercise extends StatelessWidget {
             _top(context, muscleName(mainMuscle(exercise))),
             if (open) _Demo(exercise, key: demoKey, mistake: mistake, onMistake: onMistake),
             // Clear of the picture or the open demo above.
-            if (row.notes.isNotEmpty || tip) const SizedBox(height: 16),
+            if (why != null || row.notes.isNotEmpty || tip) const SizedBox(height: 16),
+            if (why != null) padded(Text(stepUpText(exercise, why), style: text.titleSmall)),
+            if (why != null && (row.notes.isNotEmpty || tip)) const SizedBox(height: 8),
             if (row.notes.isNotEmpty) padded(Text(row.notes, style: note)),
             if (row.notes.isNotEmpty && tip) const SizedBox(height: 8),
             if (tip) padded(Text('Pick a weight you could lift two more times at the end.', style: text.titleSmall)),

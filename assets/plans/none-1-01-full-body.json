@@ -7,7 +7,7 @@
  "days": 1,
  "routines": [
   {
-   "name": "Full body",
+   "name": "Full body, no equipment",
    "exercises": [
     {
      "id": "marching-on-the-spot",
@@ -137,7 +137,7 @@
      ]
     },
     {
-     "id": "supermans",
+     "id": "low-superman",
      "notes": "Hold the top for 2 seconds.",
      "sets": [
       {

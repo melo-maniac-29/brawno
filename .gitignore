@@ -52,6 +52,7 @@ app.*.map.json
 # Rust build output
 target/
 /android/build/
+/android/.kotlin/
 
 # Secrets. Only examples are committed.
 .env*
@@ -59,3 +60,7 @@ target/
 *.p12
 *.pem
 client_secret*.json
+
+# Private working notes, never published
+/notes/
+/.claude/settings.local.json

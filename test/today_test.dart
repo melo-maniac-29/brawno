@@ -221,7 +221,7 @@ void main() {
       await tester.core(() => live.discard());
       await tester.answer();
     }
-    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Full body']);
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Full body at the gym']);
   });
 
   testWidgets('coming back on another day shows that day', (tester) async {

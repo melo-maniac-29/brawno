@@ -96,13 +96,15 @@ final shippedPlans = ShippedPlans();
 /// The plans in use everywhere.
 Plans plans = shippedPlans;
 
-/// The week for someone new or unsteady, when it has another number of days than the weeks listed
-/// for [wanted] days, so it is not among them. Such a week's file name ends in "-start".
+/// The week for someone new or unsteady, when it is not among the weeks listed for [wanted] days
+/// at [place]. Such a week's file name ends in "-start". There is none with dumbbells, so there it is
+/// the one that needs no equipment.
 Future<PlanCard?> gentlerWeek(Place place, int wanted) async {
-  final weeks = (await shippedPlans.find(planFilter(place: place), limit: 100)).plans;
-  final listed = nearestDays(weeks.map((p) => p.days), wanted);
+  final from = place == Place.dumbbells ? Place.none : place;
+  final weeks = (await shippedPlans.find(planFilter(place: from), limit: 100)).plans;
   final gentle = weeks.where((p) => p.id.endsWith('-start.json'));
-  if (gentle.any((p) => p.days == listed)) return null;
+  final listed = nearestDays(weeks.map((p) => p.days), wanted);
+  if (from == place && gentle.any((p) => p.days == listed)) return null;
   final days = nearestDays(gentle.map((p) => p.days), wanted);
   return gentle.where((p) => p.days == days).firstOrNull;
 }

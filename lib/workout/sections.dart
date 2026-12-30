@@ -1,6 +1,7 @@
 /// Warm up, workout and stretch: how the three parts of a session are written.
 library;
 
+import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -20,6 +21,11 @@ String shortTime(int seconds) => seconds < 60
     ? '${seconds ~/ 60} min'
     : formatSeconds(seconds);
 
+String _distance(Exercise e, int metres) {
+  final miles = settings.value.miles, short = isLoadedCarry(e);
+  return '${formatDistance(metres, miles: miles, short: short)} ${distanceUnit(miles: miles, short: short)}';
+}
+
 /// What a warm-up or a stretch asks: "5 min", "30 s, each side", "2 × 10 reps".
 String aroundText(Exercise e, List<PlannedSet> sets) {
   final each = {
@@ -28,6 +34,8 @@ String aroundText(Exercise e, List<PlannedSet> sets) {
         shortTime(held)
       else if (s.target.reps case final reps?)
         plural(reps, 'rep')
+      else if (s.target.distanceM case final metres?)
+        _distance(e, metres)
       else
         '',
   };

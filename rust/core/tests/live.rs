@@ -208,12 +208,9 @@ fn swap_before_any_set_replaces_in_place() {
         .unwrap();
     assert_eq!(w.exercises.len(), 2);
     assert_eq!(w.exercises[0].exercise.id, "machine");
-    // Own last time where there is one; otherwise the planned reps, never the old weight.
-    let reps = |n| Values {
-        reps: Some(n),
-        ..Default::default()
-    };
-    assert_eq!(sets(&w, 0), [kg(50, 9), reps(10), reps(8)]);
+    // Own last time where there is one; otherwise the planned reps with the weight of the last
+    // working set of that time, never the weight planned for the other exercise.
+    assert_eq!(sets(&w, 0), [kg(50, 9), kg(50, 10), kg(50, 8)]);
     assert_eq!(w.current_set, Some(w.exercises[0].sets[0].id));
 }
 

@@ -5,18 +5,32 @@ use std::collections::HashMap;
 
 use anyhow::Context;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
 use crate::db::{from_json, to_json};
+use crate::offer::{self, LastTime};
 use crate::{
-    catalog, history, records, Rest, Result, Routine, Section, SetType, Values, Workout,
+    catalog, history, records, workout, Rest, Result, Routine, Section, SetType, Values, Workout,
     WorkoutExercise, WorkoutSet,
 };
+
+/// The text in the `plan` column: the routine, and whether the day is a lighter one. A plan saved
+/// before there were lighter days has no word about it.
+#[derive(Serialize, Deserialize)]
+struct Kept<P = Routine> {
+    #[serde(flatten)]
+    plan: P,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lighter: bool,
+}
 
 pub(crate) struct State {
     pub id: i64,
     pub routine_id: Option<i64>,
     /// The routine as it was when the workout started.
     pub plan: Option<Routine>,
+    /// Less to lift today, after a break. Kept with the plan.
+    pub lighter: bool,
     pub name: String,
     pub notes: String,
     pub started_ms: i64,
@@ -52,12 +66,20 @@ pub(crate) struct SetRow {
     pub plan_set: Option<usize>,
 }
 
+impl ExerciseRow {
+    /// The empty row a finished workout keeps of a workout part nothing was done of.
+    pub fn is_mark(&self) -> bool {
+        self.skipped && self.sets.is_empty()
+    }
+}
+
 impl State {
     pub fn new(name: String, started_ms: i64) -> State {
         State {
             id: 0,
             routine_id: None,
             plan: None,
+            lighter: false,
             name,
             notes: String::new(),
             started_ms,
@@ -111,7 +133,10 @@ impl State {
             })
             .optional()?
             .context("That workout does not exist")?;
-        state.plan = plan.map(|p| from_json(&p)).transpose()?;
+        if let Some(kept) = plan.map(|p| from_json::<Kept>(&p)).transpose()? {
+            state.plan = Some(kept.plan);
+            state.lighter = kept.lighter;
+        }
         state.rest = rest.map(|r| from_json(&r)).transpose()?;
         state.rows = load_rows(db, id)?;
         Ok(state)
@@ -119,7 +144,10 @@ impl State {
 
     /// Writes everything and gives new rows their real ids.
     pub fn save(&mut self, db: &Connection) -> Result<()> {
-        let plan = self.plan.as_ref().map(to_json).transpose()?;
+        let lighter = self.lighter;
+        let plan = self.plan.as_ref();
+        let plan = plan.map(|plan| to_json(&Kept { plan, lighter }));
+        let plan = plan.transpose()?;
         if self.id == 0 {
             db.execute(
                 "INSERT INTO workouts (routine_id, plan, name, notes, started_ms, ended_ms)
@@ -212,46 +240,54 @@ impl State {
 
     /// What the app sees. "Last time" is only looked up while the workout is running.
     pub fn view(&self, db: &Connection) -> Result<Workout> {
-        // Per exercise: last time's sets, and how many of today's sets came before this row.
-        let mut seen: HashMap<(&str, bool), (Vec<Values>, usize)> = HashMap::new();
+        // Per exercise: last time's sets, and the kinds of today's sets before this row.
+        let mut seen: HashMap<(&str, bool), (LastTime, Vec<SetType>)> = HashMap::new();
         let mut exercises = Vec::new();
-        for row in &self.rows {
+        for row in self.rows.iter().filter(|r| !r.is_mark()) {
             let key = (row.exercise_id.as_str(), row.section == Section::Workout);
-            let (last, position) = match seen.entry(key) {
+            let (last, before) = match seen.entry(key) {
                 Entry::Occupied(found) => found.into_mut(),
                 Entry::Vacant(empty) => {
                     let last = match self.ended_ms {
                         None => history::last_time(db, &row.exercise_id, row.section)?,
-                        Some(_) => Vec::new(),
+                        Some(_) => LastTime::default(),
                     };
-                    empty.insert((last, 0))
+                    empty.insert((last, Vec::new()))
                 }
             };
-            let sets = row
+            let sets: Vec<WorkoutSet> = row
                 .sets
                 .iter()
                 .map(|set| {
-                    let previous = last.get(*position).cloned();
-                    *position += 1;
+                    let place = offer::place(before, set.set_type);
+                    before.push(set.set_type);
                     WorkoutSet {
                         id: set.id,
                         set_type: set.set_type,
                         values: set.values.clone(),
-                        previous,
+                        previous: last.same(set.set_type, place).cloned(),
                         rest_s: set.rest_s,
                         done_at_ms: set.done_at_ms,
                         records: Vec::new(),
                     }
                 })
                 .collect();
+            let exercise = catalog::get(db, &row.exercise_id)?;
+            // Said only while the next weight is in fact what a set holds.
+            let step_up = workout::step_up(db, self, row, exercise.kind, last)?.filter(|step| {
+                let next = Some(step.last_weight_grams + step.step_grams);
+                sets.iter()
+                    .any(|s| offer::is_working(s.set_type) && s.values.weight_grams == next)
+            });
             exercises.push(WorkoutExercise {
                 id: row.id,
-                exercise: catalog::get(db, &row.exercise_id)?,
+                exercise,
                 section: row.section,
                 skipped: row.skipped,
                 notes: row.notes.clone(),
                 sets,
                 alternatives: row.alternatives.clone(),
+                step_up,
             });
         }
         records::mark(db, self.id, self.started_ms, &mut exercises)?;

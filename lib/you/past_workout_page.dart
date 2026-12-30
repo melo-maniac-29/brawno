@@ -114,8 +114,9 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     }
 
     return [
+      // A warm-up or a stretch alone has no sets to speak of.
       Say(
-        '${workout.name} $when. ${plural(sets, 'set')} in '
+        '${workout.name} $when. ${sets == 0 ? '' : '${plural(sets, 'set')} in '}'
         '${timeBetween(workout.startedMs, ended)}.',
       ),
       Padding(

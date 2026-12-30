@@ -128,7 +128,6 @@
      "id": "seated-leg-curl",
      "swaps": [
       "dumbbell-stiff-leg-deadlift",
-      "dumbbell-leg-curl",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [
@@ -394,7 +393,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,

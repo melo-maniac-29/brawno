@@ -1,7 +1,7 @@
 {
  "format": 1,
- "title": "Build muscle, 6 days",
- "about": "For people who have lifted for about a year. Each day has its own body parts, and you train each one twice a week. Also called push, pull, legs. Sleep and eat well. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
+ "title": "Already lifting, 6 days",
+ "about": "Build muscle and strength. For people who have lifted for about a year. Each day has its own body parts, and you train each one twice a week. Also called push, pull, legs. Sleep and eat well. Stop each set while you could still do 2 or 3 more. Got the top number in every set? Add a little weight. Missed a day? Just do the next one.",
  "author": "Brawno",
  "place": "gym",
  "days": 6,
@@ -421,7 +421,7 @@
     {
      "id": "lying-leg-curl",
      "swaps": [
-      "dumbbell-leg-curl",
+      "dumbbell-stiff-leg-deadlift",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [
@@ -492,7 +492,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,
@@ -851,6 +851,7 @@
     {
      "id": "bodyweight-alternating-lateral-lunge",
      "part": "warm-up",
+     "notes": "Each leg.",
      "sets": [
       {
        "reps": [
@@ -864,7 +865,7 @@
     {
      "id": "hip-circles",
      "part": "warm-up",
-     "notes": "Each side.",
+     "notes": "Each side. Hold something if you wobble.",
      "sets": [
       {
        "reps": [
@@ -999,7 +1000,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,

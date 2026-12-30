@@ -357,7 +357,7 @@
     },
     {
      "id": "heel-and-toe-walks",
-     "notes": "Holding your dumbbells.",
+     "notes": "Hold light dumbbells. Put them down if you wobble.",
      "sets": [
       {
        "count": 2,
@@ -372,7 +372,7 @@
     {
      "id": "seated-figure-four-stretch",
      "part": "stretch",
-     "notes": "Each side. Sit tall.",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
      "sets": [
       {
        "seconds": 30,
@@ -424,6 +424,7 @@
     {
      "id": "bodyweight-alternating-lateral-lunge",
      "part": "warm-up",
+     "notes": "Each leg.",
      "sets": [
       {
        "reps": [
@@ -485,7 +486,7 @@
     },
     {
      "id": "single-leg-dumbbell-romanian-deadlift",
-     "notes": "Each leg.",
+     "notes": "Each leg. Wobbly? Keep the toes of the back foot on the floor.",
      "sets": [
       {
        "count": 3,

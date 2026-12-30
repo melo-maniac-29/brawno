@@ -1,4 +1,4 @@
-"""Simple stretches, marching and flat walking, made with the source's motion tool (MIT).
+"""Simple stretches, marching, flat walking and a low superman, made with the source's motion tool (MIT).
 
 An overhead triceps stretch was tried and left out: without a weight to hold it did not read as one.
 
@@ -9,6 +9,7 @@ import numpy as np
 from body import V, unit, pitch, yaw, roll
 from flow import mirror, ease, spread
 from gym import Piece
+from sets.e_glutes import SUP
 from sets.m_core import matf
 from sets.r_cardio import on_deck, cycle, gait, WALK, WALKM
 
@@ -212,3 +213,10 @@ on_deck('Treadmill walk', 1.20, 0, WALKM, **{**WALK, 'L': .29, 'B': .30, 'arms':
 walk = ALL[-1]
 walk['gear'] = lambda g, P=Piece('treadmill', at=(0, 0, .30)): g.place(P, skip=(2,))
 walk['spec']['modes']['raised'] = lambda S: .203
+
+
+# --- 10. a superman that stays low. The source's own goes far higher than coaches ask for and never
+# touches the floor; this one starts on it and lifts hands, chest and feet about a hand's width.
+ex('Low superman', 'lb g.8 ub.5 h.4 rd.4',
+   [dict(u=(.22, 1, .13), hf=7, nod=-2), dict(u=(.22, 1, .11), bend=-9, hf=0, nod=-4)], 3.8, (.06, .36, .56, .90),
+   SUP, root='rest', on=('pelvis', 'chest', 'thigh'), leg='fk', af='c', camera=(1, .25, .4), gear=matf(-1.0, 1.15))
