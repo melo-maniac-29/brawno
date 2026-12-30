@@ -84,7 +84,7 @@ void main() {
       await check(tester, 'routine');
       await show(RoutineEditor(id: id));
       await check(tester, 'editor');
-      await tester.hit(find.text('Dumbbell bench press').first);
+      await tester.hit(find.text('Dumbbell press').first);
       await check(tester, 'sets of an exercise');
       await tester.scrollUntilVisible(
         find.text('Make the sets different'),
