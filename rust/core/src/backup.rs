@@ -799,12 +799,12 @@ impl Store {
         // The mark at the start tells spreadsheets the text is UTF-8.
         let mut csv = String::from(
             "\u{feff}started_utc,workout,exercise,set,set_type,weight_kg,reps,duration_s,\
-             distance_m,rest_s,exercise_notes,workout_notes\r\n",
+             distance_m,rest_s,exercise_notes,workout_notes,part\r\n",
         );
         let mut statement = self.db.prepare(
             "SELECT ifnull(strftime('%Y-%m-%d %H:%M:%S', w.started_ms / 1000, 'unixepoch'), ''),
                  w.name, x.name, e.id, s.set_type, s.weight_grams, s.reps, s.duration_s,
-                 s.distance_m, s.rest_s, e.notes, w.notes
+                 s.distance_m, s.rest_s, e.notes, w.notes, e.section
              FROM workouts w
              CROSS JOIN workout_exercises e ON e.workout_id = w.id
              CROSS JOIN workout_sets s ON s.workout_exercise_id = e.id
@@ -847,6 +847,12 @@ impl Store {
                 count(9)?,
                 text(10)?,
                 text(11)?,
+                match from_json(&r.get::<_, String>(12)?)? {
+                    Section::WarmUp => "warm-up",
+                    Section::Workout => "workout",
+                    Section::Stretch => "stretch",
+                }
+                .to_string(),
             ];
             csv.push_str(&line.join(","));
             csv.push_str("\r\n");

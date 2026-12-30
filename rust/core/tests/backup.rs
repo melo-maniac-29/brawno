@@ -404,10 +404,10 @@ fn csv_has_one_row_for_each_done_set_and_no_formulas() {
     assert_eq!(
         lines,
         [
-            "started_utc,workout,exercise,set,set_type,weight_kg,reps,duration_s,distance_m,rest_s,exercise_notes,workout_notes",
-            r#""1970-01-02 00:00:00","'-Say ""hi"", all","Dumbbell Bench Press",1,normal,22.5,8,,,90,"","'@x""#,
-            r#""1970-01-02 00:00:00","'-Say ""hi"", all","Dumbbell Bench Press",2,normal,0.005,1,,,90,"","'@x""#,
-            r#""1970-01-02 00:00:00","'-Say ""hi"", all","'=1+1",1,normal,,,60,200,90,"","'@x""#,
+            "started_utc,workout,exercise,set,set_type,weight_kg,reps,duration_s,distance_m,rest_s,exercise_notes,workout_notes,part",
+            r#""1970-01-02 00:00:00","'-Say ""hi"", all","Dumbbell Bench Press",1,normal,22.5,8,,,90,"","'@x",workout"#,
+            r#""1970-01-02 00:00:00","'-Say ""hi"", all","Dumbbell Bench Press",2,normal,0.005,1,,,90,"","'@x",workout"#,
+            r#""1970-01-02 00:00:00","'-Say ""hi"", all","'=1+1",1,normal,,,60,200,90,"","'@x",workout"#,
             "",
         ]
     );

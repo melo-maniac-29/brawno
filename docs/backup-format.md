@@ -88,4 +88,4 @@ A restore checks the whole file before it touches anything, and then writes it i
 
 ## CSV
 
-The CSV export is for spreadsheets only and cannot be restored. It has one row for each done set of the finished workouts, oldest first: `started_utc`, `workout`, `exercise`, `set` (counted within the exercise), `set_type`, `weight_kg`, `reps`, `duration_s`, `distance_m`, `rest_s`, `exercise_notes`, `workout_notes`. It is UTF-8 with a byte order mark. Text that a spreadsheet would run as a formula starts with an apostrophe.
+The CSV export is for spreadsheets only and cannot be restored. It has one row for each done set of the finished workouts, oldest first: `started_utc`, `workout`, `exercise`, `set` (counted within the exercise), `set_type`, `weight_kg`, `reps`, `duration_s`, `distance_m`, `rest_s`, `exercise_notes`, `workout_notes`, `part` (`warm-up`, `workout` or `stretch`). It is UTF-8 with a byte order mark. Text that a spreadsheet would run as a formula starts with an apostrophe.
