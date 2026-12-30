@@ -67,10 +67,14 @@ impl Book {
         Ok(Book { db })
     }
 
-    /// Erases every client. For signing out and for another account.
-    pub fn wipe(&mut self) -> Result<()> {
+    /// Erases every client. For the end of a session and for another account. True when changes of
+    /// their plans that were not sent went with them.
+    pub fn wipe(&mut self) -> Result<bool> {
+        let unsent = self
+            .db
+            .query_row("SELECT EXISTS (SELECT 1 FROM changes)", [], |r| r.get(0))?;
         self.db.execute("DELETE FROM clients", [])?;
-        Ok(())
+        Ok(unsent)
     }
 
     /// Erases the clients held for anyone but `account`, who is signed in now.

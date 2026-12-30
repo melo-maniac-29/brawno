@@ -38,10 +38,15 @@ Future<Coaching?> coachingIn(Online online, String folder) async {
   } on Object catch (e) {
     // The app works without it. Signing out still erases what could not be opened.
     debugPrint('coaching: $e');
+    void erase() {
+      final kept = Directory('$folder/coach');
+      if (!online.signedIn && kept.existsSync()) kept.deleteSync(recursive: true);
+    }
+
+    online.addListener(erase);
     online.onLeave.add(() async {
       await store.coachReset();
-      final kept = Directory('$folder/coach');
-      if (kept.existsSync()) kept.deleteSync(recursive: true);
+      erase();
     });
     return null;
   }
@@ -54,6 +59,9 @@ typedef Invitation = ({String code, String trainerId, String name});
 typedef Invited = ({String code, DateTime expires});
 
 const _weekKey = 'week';
+
+/// Said once, after the service ended the session with changes of a client's plan not sent.
+const lostWords = 'Your sign-in ended before some changes to your clients’ plans were sent. They are lost.';
 
 /// What ending coaching does with what the trainer has, said before it is done.
 String endWords(String name) =>
@@ -72,6 +80,7 @@ class Coaching extends ChangeNotifier {
     await Directory('$folder/coach').create(recursive: true);
     _inviting = File('$folder/coach/inviting');
     _asking = File('$folder/coach/asking');
+    _lost = File('$folder/coach/lost');
     await store.openBook(path: '$folder/coach/clients.db');
     online.onLeave.add(_leave);
     online.addListener(_session);
@@ -90,6 +99,9 @@ class Coaching extends ChangeNotifier {
   /// Holds the account that signed in and has not yet been told who its trainer and clients are.
   late File _asking;
 
+  /// Holds that [lostWords] have still to be said.
+  late File _lost;
+
   CoachMine? mine;
   var changes = const <CoachChange>[];
   var clients = const <CoachClient>[];
@@ -102,6 +114,13 @@ class Coaching extends ChangeNotifier {
   /// Shown under You.
   bool get hasTrainer => mine != null || invitations.isNotEmpty || ending;
   bool get isTrainer => clients.isNotEmpty || invited.isNotEmpty || _invites;
+
+  /// Whether plan changes were lost and that has not been said.
+  bool get lost => _lost.existsSync();
+
+  void told() {
+    if (lost) _lost.deleteSync();
+  }
 
   /// Whether anything that was changed is not sent yet.
   bool get waiting => clients.any((c) => c.waiting > 0) || ending;
@@ -119,8 +138,13 @@ class Coaching extends ChangeNotifier {
   Future<void> load() async {
     final account = online.accountId;
     final day = dateText(today());
-    // Kept while signed out, for the same account. It goes when another one signs in.
-    if (account != null) await store.coachKeepOnly(account: account);
+    if (account == null) {
+      // Others' training goes with the session. What is about one's own trainer is kept for the same
+      // account, and goes when another one signs in.
+      if (await store.bookWipe() && !online.leaving) _lost.writeAsStringSync('');
+    } else {
+      await store.coachKeepOnly(account: account);
+    }
     final found = account == null ? null : await store.coachMine(account: account);
     final changed = account == null ? <CoachChange>[] : await store.coachChanges(account: account, today: day);
     final held = account == null ? <CoachClient>[] : await store.bookClients(account: account);

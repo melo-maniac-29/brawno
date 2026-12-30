@@ -16,6 +16,7 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/you_tab.dart';
@@ -110,9 +111,28 @@ class _ShellState extends State<Shell> {
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
       unawaited(coaching?.sync(pull: true));
+      coaching?.addListener(_tell);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }
+  }
+
+  /// Says once that changes of clients' plans were lost with the session.
+  void _tell() {
+    final part = coaching;
+    if (!mounted || part == null || !part.lost) return;
+    part.told();
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          content: const Text(lostWords),
+          actions: [TextAction('OK', () => Navigator.pop(context))],
+        ),
+      ),
+    );
   }
 
   void _link() {
@@ -122,6 +142,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     onFileReceived(null);
+    coaching?.removeListener(_tell);
     if (online != null) onLinkReceived(null);
     _lifecycle?.dispose();
     super.dispose();

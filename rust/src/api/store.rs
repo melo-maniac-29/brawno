@@ -529,7 +529,7 @@ pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<()> {
     with(|s| s.coach_ask(&key, ask, version))
 }
 
-pub fn book_wipe() -> Result<()> {
+pub fn book_wipe() -> Result<bool> {
     write(|b| b.wipe())
 }
 

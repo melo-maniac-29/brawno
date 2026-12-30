@@ -60,6 +60,9 @@ class Online extends ChangeNotifier {
 
   SignIn? _session;
 
+  /// Whether the last session ended because the person left, and not because the service ended it.
+  var leaving = false;
+
   /// Run before signing out here, while the sign-in still works. It must not fail.
   Future<void> Function(SignIn by)? beforeSignOut;
 
@@ -101,6 +104,7 @@ class Online extends ChangeNotifier {
 
   /// Forgets the session, which the service or the person has ended.
   Future<void> _end({bool keepQueue = true}) async {
+    leaving = !keepQueue;
     _session = null;
     _held = null;
     try {

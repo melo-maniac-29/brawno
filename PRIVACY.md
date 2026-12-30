@@ -171,7 +171,8 @@ except a leave the service has not heard of yet, and so does moving to a new pho
 With a trainer, the app's data and so Android's backups also hold: who your trainer is, what you share, what they
 changed, and which of your week, dates, workouts and body weights they have. A trainer's copy of their clients'
 training is in a file of its own that Android's backups leave out. Signing out erases both. If the service ends your
-sign-in instead, they stay until another account signs in.
+sign-in instead, your clients' training is erased at once, with any changes of their plans not yet sent; what is about
+your trainer stays until another account signs in. Signing in again brings your clients back.
 
 ## Notifications
 

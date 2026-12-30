@@ -5,8 +5,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/main.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/week/week.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../library_support.dart';
@@ -44,10 +47,43 @@ void main() {
     expect(await tester.core(() => store.coachMine(account: me)), isNull);
   });
 
-  testWidgets('the same account signing in again finds them', (tester) async {
+  testWidgets('the same account signing in again keeps its trainer and asks for the clients', (tester) async {
     await endedThenSignedIn(tester, me);
-    expect(await tester.core(() => store.bookClients(account: me)), hasLength(3));
+    expect(await tester.core(() => store.bookClients(account: me)), isEmpty);
     expect(await tester.core(() => store.coachMine(account: me)), isNotNull);
+  });
+
+  /// The service ends the session of a trainer, with a change of a plan not sent if [unsent].
+  Future<Coaching> ended(WidgetTester tester, {required bool unsent}) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    await tester.core(() async {
+      if (unsent) await store.bookSetDay(account: me, relation: '1', day: 6, today: dateText(today()));
+      phone.service.answers['PUT /v1/clients/${'1'.padLeft(32, '0')}/plan'] = FakeService.error(401, 'signed_out');
+      phone.service.answers['GET /v1/clients'] = FakeService.error(401, 'signed_out');
+      await phone.part.sync(pull: true);
+      await phone.part.load();
+    });
+    expect(phone.part.online.signedIn, isFalse);
+    expect(await tester.core(() => store.bookClients(account: me)), isEmpty, reason: 'at once');
+    return phone.part;
+  }
+
+  testWidgets('when the service ends the session, plan changes not sent are said to be lost, once', (tester) async {
+    await ended(tester, unsent: true);
+    await tester.load(const Shell());
+    expect(find.text(lostWords), findsOneWidget);
+    await tester.hit(find.text('OK'));
+    expect(find.text(lostWords), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const Shell());
+    expect(find.text(lostWords), findsNothing);
+  });
+
+  testWidgets('with nothing left to send, nothing is said', (tester) async {
+    await ended(tester, unsent: false);
+    await tester.load(const Shell());
+    expect(find.text(lostWords), findsNothing);
   });
 
   testWidgets('a sync that fails does not stop the next one', (tester) async {

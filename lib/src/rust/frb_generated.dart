@@ -189,7 +189,7 @@ abstract class RustLibApi extends BaseApi {
     required String relation,
   });
 
-  Future<void> crateApiStoreBookWipe();
+  Future<bool> crateApiStoreBookWipe();
 
   Future<void> crateApiStoreChangeBodyWeight({required BodyWeight weight});
 
@@ -1295,7 +1295,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiStoreBookWipe() {
+  Future<bool> crateApiStoreBookWipe() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -1308,7 +1308,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
+          decodeSuccessData: sse_decode_bool,
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreBookWipeConstMeta,

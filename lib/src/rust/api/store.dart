@@ -532,7 +532,7 @@ Future<void> coachAsk({
   version: version,
 );
 
-Future<void> bookWipe() => RustLib.instance.api.crateApiStoreBookWipe();
+Future<bool> bookWipe() => RustLib.instance.api.crateApiStoreBookWipe();
 
 Future<void> bookSaveClients({
   required String account,
