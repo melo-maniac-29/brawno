@@ -161,6 +161,12 @@ fn rest_can_be_off_changed_and_skipped() {
     assert_eq!((longer.ends_at_ms, longer.full_s), (1_105_000, 105));
     assert!(s.change_rest(-9999, 1_010_000).unwrap().rest.is_none());
     s.complete_set(ids[2], 2_000_000).unwrap();
+    // Over since a minute: more rest counts from now, and is all there is to fill.
+    let over = s.change_rest(30, 2_150_000).unwrap().rest.unwrap();
+    assert_eq!((over.ends_at_ms, over.full_s), (2_180_000, 30));
+    // Part gone by: the whole gets longer by what was added.
+    let more = s.change_rest(30, 2_170_000).unwrap().rest.unwrap();
+    assert_eq!((more.ends_at_ms, more.full_s), (2_210_000, 60));
     assert!(s.skip_rest().unwrap().rest.is_none());
 }
 
@@ -337,7 +343,7 @@ fn swap_with_every_set_done_is_refused() {
 }
 
 #[test]
-fn choosing_another_set_selects_it_and_ends_the_rest() {
+fn choosing_another_set_selects_it_and_keeps_the_rest() {
     let mut s = store();
     let r = upper(&mut s);
     let w = s.start_workout(Some(r), 1).unwrap();
@@ -345,7 +351,10 @@ fn choosing_another_set_selects_it_and_ends_the_rest() {
     assert!(w.rest.is_some());
     let other = w.exercises[1].sets[1].id;
     let w = s.select_set(other).unwrap();
-    assert_eq!((w.current_set, w.rest), (Some(other), None));
+    assert_eq!(
+        (w.current_set, w.rest.unwrap().ends_at_ms),
+        (Some(other), 90_002)
+    );
     assert!(s.select_set(9999).is_err());
     assert_eq!(s.active_workout().unwrap().unwrap(), w);
 }
@@ -487,4 +496,242 @@ fn a_routine_can_be_done_without_being_saved() {
     // Kept afterwards, it is found again.
     let id = s.keep_routine(shown.clone()).unwrap();
     assert_eq!(s.saved_routine(&shown).unwrap(), Some(id));
+}
+
+/// Press and row with three sets each, started.
+fn turns(s: &mut Store) -> (Workout, Vec<i64>, Vec<i64>) {
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                item(
+                    "press",
+                    vec![plan(kg(20, 10)), plan(kg(20, 10)), plan(kg(20, 10))],
+                ),
+                item(
+                    "row",
+                    vec![plan(kg(40, 10)), plan(kg(40, 10)), plan(kg(40, 10))],
+                ),
+            ],
+        ))
+        .unwrap();
+    let w = s.start_workout(Some(id), 1).unwrap();
+    let ids = |e: usize| w.exercises[e].sets.iter().map(|x| x.id).collect();
+    let (press, row) = (ids(0), ids(1));
+    (w, press, row)
+}
+
+fn after(s: &mut Store, set: i64, now: i64) -> Option<i64> {
+    s.complete_set(set, now).unwrap().current_set
+}
+
+#[test]
+fn two_exercises_in_turn_are_offered_one_after_the_other() {
+    let mut s = store();
+    let (_, press, row) = turns(&mut s);
+    assert_eq!(after(&mut s, press[0], 10), Some(press[1]));
+    // Gone over to the row: from now on the other one comes after each set, at its right set.
+    s.select_set(row[0]).unwrap();
+    assert_eq!(after(&mut s, row[0], 20), Some(press[1]));
+    assert_eq!(after(&mut s, press[1], 30), Some(row[1]));
+    assert_eq!(after(&mut s, row[1], 40), Some(press[2]));
+    // Press is done: the row to its end.
+    assert_eq!(after(&mut s, press[2], 50), Some(row[2]));
+}
+
+#[test]
+fn two_sets_in_a_row_stay_with_that_exercise() {
+    let mut s = store();
+    let (_, press, row) = turns(&mut s);
+    after(&mut s, press[0], 10);
+    s.select_set(row[0]).unwrap();
+    assert_eq!(after(&mut s, row[0], 20), Some(press[1]));
+    // "or": back to the row, and another of it.
+    s.select_set(row[1]).unwrap();
+    assert_eq!(after(&mut s, row[1], 30), Some(row[2]));
+}
+
+#[test]
+fn turns_are_not_taken_across_the_parts_or_with_a_skipped_exercise() {
+    let mut s = store();
+    let w = in_parts(&mut s);
+    let (warm, press) = (w.exercises[0].sets[0].id, &w.exercises[1].sets);
+    s.select_set(press[0].id).unwrap();
+    s.complete_set(press[0].id, 10).unwrap();
+    s.select_set(warm).unwrap();
+    assert_eq!(after(&mut s, warm, 20), Some(press[1].id));
+    assert_eq!(after(&mut s, press[1].id, 30), Some(press[2].id));
+
+    let mut s = store();
+    let (w, press, row) = turns(&mut s);
+    after(&mut s, press[0], 10);
+    s.skip_exercise(w.exercises[0].id, true).unwrap();
+    assert_eq!(after(&mut s, row[0], 20), Some(row[1]));
+}
+
+#[test]
+fn turns_are_taken_after_the_app_was_closed() {
+    let path = std::env::temp_dir().join(format!("turns-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut s = Store::open(path.to_str().unwrap()).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
+    let (_, press, row) = turns(&mut s);
+    after(&mut s, press[0], 10);
+    s.select_set(row[0]).unwrap();
+    after(&mut s, row[0], 20);
+    drop(s);
+    let mut s = Store::open(path.to_str().unwrap()).unwrap();
+    assert_eq!(after(&mut s, press[1], 30), Some(row[1]));
+    std::fs::remove_file(path).unwrap();
+}
+
+/// A warm-up, three sets of press, one of row and a stretch.
+fn in_parts(s: &mut Store) -> Workout {
+    let part = |section, id: &str, sets| RoutineExercise {
+        section,
+        ..item(id, sets)
+    };
+    let held = plan(Values {
+        duration_s: Some(30),
+        ..Default::default()
+    });
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                part(Section::WarmUp, "squat", vec![plan(kg(10, 10))]),
+                item(
+                    "press",
+                    vec![plan(kg(20, 10)), plan(kg(20, 10)), plan(kg(20, 10))],
+                ),
+                item("row", vec![plan(kg(40, 10))]),
+                part(Section::Stretch, "plank", vec![held]),
+            ],
+        ))
+        .unwrap();
+    s.start_workout(Some(id), 1).unwrap()
+}
+
+#[test]
+fn one_exercise_is_skipped_and_brought_back() {
+    let mut s = store();
+    let (w, press, row) = turns(&mut s);
+    s.complete_set(press[0], 1_000).unwrap();
+    let (first, second) = (w.exercises[0].id, w.exercises[1].id);
+    let skipped = s.skip_exercise(first, true).unwrap();
+    assert!(skipped.exercises[0].skipped);
+    assert_eq!((skipped.current_set, skipped.rest), (Some(row[0]), None));
+    assert_eq!(skipped.exercises[0].sets.len(), 3, "nothing is removed");
+    let back = s.skip_exercise(first, false).unwrap();
+    assert!(!back.exercises[0].skipped);
+    assert_eq!(back.current_set, Some(press[1]));
+    // Doing a set of a skipped one brings it back.
+    s.skip_exercise(second, true).unwrap();
+    assert!(!s.complete_set(row[0], 2_000).unwrap().exercises[1].skipped);
+    assert!(s.skip_exercise(9999, true).is_err());
+}
+
+fn of(grams: Option<i64>, reps: i64) -> Values {
+    Values {
+        weight_grams: grams,
+        reps: Some(reps),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_lighter_day_takes_a_tenth_off_and_a_set_away() {
+    let mut s = store();
+    let typed = |set_type, grams| PlannedSet {
+        set_type,
+        ..plan(of(grams, 10))
+    };
+    let part = |section, id: &str, sets| RoutineExercise {
+        section,
+        ..item(id, sets)
+    };
+    let mut three = vec![typed(SetType::WarmUp, Some(30_000))];
+    three.extend([0; 3].map(|_| typed(SetType::Normal, Some(60_000))));
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                part(Section::WarmUp, "squat", vec![plan(of(Some(20_000), 10))]),
+                item("press", three),
+                // Two sets stay two; a tenth off 2 kg stays 2 kg.
+                item(
+                    "row",
+                    vec![plan(of(Some(2_000), 10)), plan(of(Some(2_000), 10))],
+                ),
+                item("squat", vec![plan(of(Some(3_000), 10))]),
+            ],
+        ))
+        .unwrap();
+    assert_eq!(
+        s.offered_weights(id, true).unwrap(),
+        [Some(52_500), Some(2_000), Some(2_500)]
+    );
+    assert_eq!(
+        s.offered_weights(id, false).unwrap(),
+        [Some(60_000), Some(2_000), Some(3_000)]
+    );
+    assert_eq!(s.active_workout().unwrap(), None, "looking starts nothing");
+
+    let w = s.start_lighter(id, 1).unwrap();
+    assert_eq!(sets(&w, 0), [of(Some(20_000), 10)], "the warm-up stays");
+    let press = of(Some(52_500), 10);
+    assert_eq!(
+        sets(&w, 1),
+        [of(Some(30_000), 10), press.clone(), press.clone()]
+    );
+    assert_eq!(sets(&w, 2).len(), 2);
+    // Only today: the plan is as it was, and nothing is offered to be written into it.
+    finish_all_keeping(&mut s);
+    assert_eq!(
+        s.offered_weights(id, false).unwrap()[0],
+        Some(60_000),
+        "the plan's own numbers"
+    );
+    assert_eq!(s.routines().unwrap()[0].exercises[1].sets.len(), 4);
+}
+
+fn finish_all_keeping(s: &mut Store) {
+    let w = s.active_workout().unwrap().unwrap();
+    for set in w.exercises.iter().flat_map(|e| &e.sets) {
+        s.complete_set(set.id, 2).unwrap();
+    }
+    assert!(!s.finish_check().unwrap().routine_changed);
+    s.finish_workout(w.name, String::new(), 3, true).unwrap();
+}
+
+#[test]
+fn a_lighter_day_leaves_help_and_body_weight_and_counts_pounds_in_five() {
+    let mut s = store();
+    s.sync_catalog(
+        CATALOG,
+        r#"{"plank":"Duration","dip":"BodyweightAssisted","row":"BodyweightReps"}"#,
+        COMMON,
+    )
+    .unwrap();
+    let mut settings = s.settings().unwrap();
+    settings.pounds = true;
+    s.save_settings(settings).unwrap();
+    // 100 lb.
+    let id = s
+        .save_routine(routine(
+            "A",
+            vec![
+                item("press", vec![plan(of(Some(45_359), 8))]),
+                item("dip", [0; 3].map(|_| plan(of(Some(45_359), 8))).to_vec()),
+                item("row", [0; 3].map(|_| plan(of(None, 8))).to_vec()),
+            ],
+        ))
+        .unwrap();
+    // 90 lb, and the help as it was.
+    assert_eq!(
+        s.offered_weights(id, true).unwrap(),
+        [Some(40_823), Some(45_359), None]
+    );
+    let w = s.start_lighter(id, 1).unwrap();
+    assert_eq!((sets(&w, 1).len(), sets(&w, 2).len()), (2, 2));
 }

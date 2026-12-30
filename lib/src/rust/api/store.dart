@@ -52,6 +52,14 @@ Future<void> moveRoutine({required PlatformInt64 id, required int toIndex}) =>
 Future<Workout> startWorkout({PlatformInt64? routineId, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreStartWorkout(routineId: routineId, nowMs: nowMs);
 
+/// The same with less to lift, for a day after a break.
+Future<Workout> startLighter({required PlatformInt64 routineId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStartLighter(routineId: routineId, nowMs: nowMs);
+
+/// The weight each exercise of the workout part would be offered, with nothing started.
+Future<List<PlatformInt64?>> offeredWeights({required PlatformInt64 routineId, required bool lighter}) =>
+    RustLib.instance.api.crateApiStoreOfferedWeights(routineId: routineId, lighter: lighter);
+
 /// A workout of a routine that is not saved.
 Future<Workout> startUnsaved({required Routine routine, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreStartUnsaved(routine: routine, nowMs: nowMs);
@@ -94,6 +102,9 @@ Future<Workout> removeExercise({required PlatformInt64 workoutExerciseId}) =>
 /// Leaves the warm-up or the stretch out for today, or brings it back.
 Future<Workout> skipPart({required Section section, required bool skipped}) =>
     RustLib.instance.api.crateApiStoreSkipPart(section: section, skipped: skipped);
+
+Future<Workout> skipExercise({required PlatformInt64 workoutExerciseId, required bool skipped}) =>
+    RustLib.instance.api.crateApiStoreSkipExercise(workoutExerciseId: workoutExerciseId, skipped: skipped);
 
 Future<Workout> moveExercise({required PlatformInt64 workoutExerciseId, required int toIndex}) =>
     RustLib.instance.api.crateApiStoreMoveExercise(workoutExerciseId: workoutExerciseId, toIndex: toIndex);

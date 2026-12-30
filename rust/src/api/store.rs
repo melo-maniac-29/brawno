@@ -78,6 +78,16 @@ pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_workout(routine_id, now_ms))
 }
 
+/// The same with less to lift, for a day after a break.
+pub fn start_lighter(routine_id: i64, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_lighter(routine_id, now_ms))
+}
+
+/// The weight each exercise of the workout part would be offered, with nothing started.
+pub fn offered_weights(routine_id: i64, lighter: bool) -> Result<Vec<Option<i64>>> {
+    with(|s| s.offered_weights(routine_id, lighter))
+}
+
 /// A workout of a routine that is not saved.
 pub fn start_unsaved(routine: Routine, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_unsaved(routine, now_ms))
@@ -140,6 +150,10 @@ pub fn remove_exercise(workout_exercise_id: i64) -> Result<Workout> {
 /// Leaves the warm-up or the stretch out for today, or brings it back.
 pub fn skip_part(section: Section, skipped: bool) -> Result<Workout> {
     with(|s| s.skip_part(section, skipped))
+}
+
+pub fn skip_exercise(workout_exercise_id: i64, skipped: bool) -> Result<Workout> {
+    with(|s| s.skip_exercise(workout_exercise_id, skipped))
 }
 
 pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout> {

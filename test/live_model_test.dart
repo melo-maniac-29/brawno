@@ -55,14 +55,9 @@ void main() {
     expect(live.benchSets[0].values.weightGrams, 30000);
   });
 
-  test('undo, skip, select and removing the set cancel the alert; +15 moves it', () async {
+  test('undo, skip and removing the set cancel the alert; +15 moves it', () async {
     final id = live.benchSets[0].id;
-    for (final stop in [
-      () => live.undo(id),
-      live.skipRest,
-      () => live.select(live.benchSets[2].id),
-      () => live.removeSet(live.benchSets[0].id),
-    ]) {
+    for (final stop in [() => live.undo(id), live.skipRest, () => live.removeSet(live.benchSets[0].id)]) {
       await live.complete(live.benchSets[0].id);
       await settle();
       expect(alert.at, 1090000);
@@ -75,6 +70,14 @@ void main() {
       expect(alert.log.last, 'cancel');
       if (live.benchSets.length == 3 && live.benchSets[0].doneAtMs != null) await live.undo(live.benchSets[0].id);
     }
+  });
+
+  test('going to another set keeps the rest, and the alert names the set gone to', () async {
+    await live.complete(live.benchSets[0].id);
+    await live.select(live.workout!.exercises[1].sets.first.id);
+    await settle();
+    expect(alert.at, 1090000);
+    expect(alert.log.last, '1090000 Lat pulldown, set 1');
   });
 
   test('−15 past the end stops the rest and its alert', () async {
