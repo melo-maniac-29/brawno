@@ -192,6 +192,20 @@ class SetPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
           child: readAt(3, Text(row.notes, style: AppType.text.copyWith(color: context.colors.dim))),
         ),
+      // With large words there is no room to spare: the sets sheet has it.
+      if (row.lastNote case final note? when at == 0 && !_large(context))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          child: readAt(
+            3,
+            Text(
+              'Last note: ${note.split(RegExp(r'\s+')).join(' ')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.text.copyWith(color: context.colors.dim),
+            ),
+          ),
+        ),
     ];
     final large = _large(context);
     Widget scroll(List<Widget> above, List<Widget> centred, {double pad = 12, Widget? below}) => LayoutBuilder(

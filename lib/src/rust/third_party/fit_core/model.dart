@@ -1083,6 +1083,10 @@ class WorkoutExercise {
   /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
   final bool skipped;
   final String notes;
+
+  /// What the person wrote on it the last time they did it. Only for the running workout, and
+  /// not once they have written one today. Never stored: it is read from that workout.
+  final String? lastNote;
   final List<WorkoutSet> sets;
   final List<String> alternatives;
 
@@ -1095,6 +1099,7 @@ class WorkoutExercise {
     required this.section,
     required this.skipped,
     required this.notes,
+    this.lastNote,
     required this.sets,
     required this.alternatives,
     this.stepUp,
@@ -1107,6 +1112,7 @@ class WorkoutExercise {
       section.hashCode ^
       skipped.hashCode ^
       notes.hashCode ^
+      lastNote.hashCode ^
       sets.hashCode ^
       alternatives.hashCode ^
       stepUp.hashCode;
@@ -1121,6 +1127,7 @@ class WorkoutExercise {
           section == other.section &&
           skipped == other.skipped &&
           notes == other.notes &&
+          lastNote == other.lastNote &&
           sets == other.sets &&
           alternatives == other.alternatives &&
           stepUp == other.stepUp;

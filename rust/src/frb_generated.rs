@@ -3913,6 +3913,7 @@ const _: fn() = || {
         let _: fit_core::model::Section = WorkoutExercise.section;
         let _: bool = WorkoutExercise.skipped;
         let _: String = WorkoutExercise.notes;
+        let _: Option<String> = WorkoutExercise.last_note;
         let _: Vec<fit_core::model::WorkoutSet> = WorkoutExercise.sets;
         let _: Vec<String> = WorkoutExercise.alternatives;
         let _: Option<fit_core::model::StepUp> = WorkoutExercise.step_up;
@@ -5157,6 +5158,7 @@ impl SseDecode for fit_core::model::WorkoutExercise {
         let mut var_section = <fit_core::model::Section>::sse_decode(deserializer);
         let mut var_skipped = <bool>::sse_decode(deserializer);
         let mut var_notes = <String>::sse_decode(deserializer);
+        let mut var_lastNote = <Option<String>>::sse_decode(deserializer);
         let mut var_sets = <Vec<fit_core::model::WorkoutSet>>::sse_decode(deserializer);
         let mut var_alternatives = <Vec<String>>::sse_decode(deserializer);
         let mut var_stepUp = <Option<fit_core::model::StepUp>>::sse_decode(deserializer);
@@ -5166,6 +5168,7 @@ impl SseDecode for fit_core::model::WorkoutExercise {
             section: var_section,
             skipped: var_skipped,
             notes: var_notes,
+            last_note: var_lastNote,
             sets: var_sets,
             alternatives: var_alternatives,
             step_up: var_stepUp,
@@ -6229,6 +6232,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::WorkoutExerci
             self.0.section.into_into_dart().into_dart(),
             self.0.skipped.into_into_dart().into_dart(),
             self.0.notes.into_into_dart().into_dart(),
+            self.0.last_note.into_into_dart().into_dart(),
             self.0.sets.into_into_dart().into_dart(),
             self.0.alternatives.into_into_dart().into_dart(),
             self.0.step_up.into_into_dart().into_dart(),
@@ -7252,6 +7256,7 @@ impl SseEncode for fit_core::model::WorkoutExercise {
         <fit_core::model::Section>::sse_encode(self.section, serializer);
         <bool>::sse_encode(self.skipped, serializer);
         <String>::sse_encode(self.notes, serializer);
+        <Option<String>>::sse_encode(self.last_note, serializer);
         <Vec<fit_core::model::WorkoutSet>>::sse_encode(self.sets, serializer);
         <Vec<String>>::sse_encode(self.alternatives, serializer);
         <Option<fit_core::model::StepUp>>::sse_encode(self.step_up, serializer);

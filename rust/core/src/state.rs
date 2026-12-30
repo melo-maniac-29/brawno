@@ -257,6 +257,18 @@ impl State {
         Ok(real_ids)
     }
 
+    fn last_note(&self, db: &Connection, row: &ExerciseRow) -> Result<Option<String>> {
+        let planned = (self.plan.iter())
+            .flat_map(|plan| row.plan_index.and_then(|i| plan.exercises.get(i)))
+            .map(|e| e.notes.as_str())
+            .next()
+            .unwrap_or_default();
+        if self.ended_ms.is_some() || !row.notes.is_empty() && row.notes != planned {
+            return Ok(None);
+        }
+        history::last_note(db, &row.exercise_id, row.section)
+    }
+
     /// What the app sees. "Last time" is only looked up while the workout is running.
     pub fn view(&self, db: &Connection) -> Result<Workout> {
         // Per exercise: last time's sets, and the kinds of today's sets before this row.
@@ -304,6 +316,7 @@ impl State {
                 section: row.section,
                 skipped: row.skipped,
                 notes: row.notes.clone(),
+                last_note: self.last_note(db, row)?,
                 sets,
                 alternatives: row.alternatives.clone(),
                 step_up,

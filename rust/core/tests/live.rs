@@ -810,3 +810,57 @@ fn a_note_can_be_written_on_an_exercise_while_training() {
     finish_all(&mut s, 100);
     assert_eq!(s.workout(w.id).unwrap().exercises[0].notes, "Seat at 4");
 }
+
+/// A finished workout of the plan `routine`, with `note` typed on its first exercise.
+fn noted(s: &mut Store, routine: i64, note: Option<&str>, at_ms: i64) {
+    let w = s.start_workout(Some(routine), at_ms).unwrap();
+    if let Some(note) = note {
+        s.set_note(w.exercises[0].id, note.into()).unwrap();
+    }
+    s.complete_set(w.exercises[0].sets[0].id, at_ms).unwrap();
+    s.finish_workout("Day".into(), String::new(), at_ms + 1, false)
+        .unwrap();
+}
+
+fn last_note(s: &mut Store, routine: i64) -> Option<String> {
+    let w = s.start_workout(Some(routine), 9_000_000).unwrap();
+    let note = w.exercises[0].last_note.clone();
+    s.discard_workout().unwrap();
+    note
+}
+
+#[test]
+fn the_note_of_the_last_time_comes_along() {
+    let mut s = store();
+    let day = upper(&mut s);
+    assert_eq!(last_note(&mut s, day), None);
+    noted(&mut s, day, Some("Seat on 4"), 1000);
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Seat on 4"));
+    // It is the last time's, not one from longer ago.
+    noted(&mut s, day, None, 2000);
+    assert_eq!(last_note(&mut s, day), None);
+}
+
+#[test]
+fn a_plans_own_note_is_not_said_again_as_one_of_last_time() {
+    let mut s = store();
+    let mut coached = item("press", vec![plan(kg(20, 10))]);
+    coached.notes = "Slow.".into();
+    let coached = s.save_routine(routine("Coached", vec![coached])).unwrap();
+    let day = upper(&mut s);
+    noted(&mut s, coached, None, 1000);
+    assert_eq!(last_note(&mut s, day), None);
+    noted(&mut s, coached, Some("Bench on 2"), 2000);
+    assert_eq!(last_note(&mut s, coached).as_deref(), Some("Bench on 2"));
+    assert_eq!(last_note(&mut s, day).as_deref(), Some("Bench on 2"));
+}
+
+#[test]
+fn a_note_written_today_takes_the_place_of_the_last_one() {
+    let mut s = store();
+    let day = upper(&mut s);
+    noted(&mut s, day, Some("Seat on 4"), 1000);
+    let w = s.start_workout(Some(day), 2000).unwrap();
+    let w = s.set_note(w.exercises[0].id, "Seat on 5".into()).unwrap();
+    assert_eq!(w.exercises[0].last_note, None);
+}

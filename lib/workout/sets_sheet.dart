@@ -165,7 +165,11 @@ class _Sets extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Note', style: AppType.weight(650, 16)),
-                  Text(row.notes.isEmpty ? 'Seat height, grip, how it felt' : row.notes, style: small),
+                  if (row.notes.isNotEmpty) Text(row.notes, style: small),
+                  if (row.lastNote case final note?)
+                    Text('Last note: $note', style: small)
+                  else if (row.notes.isEmpty)
+                    Text('Seat height, grip, how it felt', style: small),
                 ],
               ),
             ),

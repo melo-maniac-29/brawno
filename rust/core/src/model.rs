@@ -231,6 +231,9 @@ pub struct WorkoutExercise {
     /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
     pub skipped: bool,
     pub notes: String,
+    /// What the person wrote on it the last time they did it. Only for the running workout, and
+    /// not once they have written one today. Never stored: it is read from that workout.
+    pub last_note: Option<String>,
     pub sets: Vec<WorkoutSet>,
     pub alternatives: Vec<String>,
     /// Why the running workout offers more than last time. None when it does not.

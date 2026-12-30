@@ -681,6 +681,55 @@ void main() {
     expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
   });
 
+  group('the note of last time', () {
+    const long = 'Seat on 4, knee pad on 2, and the wide bar from the rack by the window';
+
+    Future<int> noted(String note) async {
+      final routine = await upper(rest: 0);
+      final workout = await store.startWorkout(routineId: routine, nowMs: 1000);
+      await store.setNote(workoutExerciseId: workout.exercises.first.id, note: note);
+      await store.completeSet(setId: workout.exercises.first.sets.first.id, nowMs: 1000);
+      await store.finishWorkout(name: 'Upper', notes: '', endedMs: 2000, updateRoutine: false);
+      return routine;
+    }
+
+    testWidgets('is one line on the first set, and whole with the sets', (tester) async {
+      await tester.open(routine: () => noted('$long\nSecond line'));
+      final line = find.text('Last note: $long Second line');
+      expect(tester.widget<Text>(line).maxLines, 1);
+      expect(tester.widget<Text>(line).overflow, TextOverflow.ellipsis);
+      await tester.hit(marks());
+      expect(find.text('Last note: $long\nSecond line'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 8));
+      await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.hit(done());
+      expect(find.textContaining('Last note'), findsNothing);
+    });
+
+    testWidgets('is only with the sets when the words are large', (tester) async {
+      await tester.open(routine: () => noted('Seat on 4'), textScale: 2, size: const Size(320, 568));
+      expect(find.textContaining('Last note'), findsNothing);
+      await tester.hit(marks());
+      expect(find.text('Last note: Seat on 4'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('fits on a small phone', (tester) async {
+      await tester.open(routine: () => noted(long), size: const Size(320, 568));
+      expect(find.textContaining('Last note'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is not there when there is none', (tester) async {
+      await tester.open(routine: () => noted(''));
+      expect(find.textContaining('Last note'), findsNothing);
+      await tester.hit(marks());
+      expect(find.textContaining('Last note'), findsNothing);
+      expect(find.text('Seat height, grip, how it felt'), findsOneWidget);
+    });
+  });
+
   testWidgets('a screen reader reads the set page in the order of the work', (tester) async {
     final semantics = tester.ensureSemantics();
     // Tall enough for all of it: a screen reader skips what has scrolled out of sight.

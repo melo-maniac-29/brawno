@@ -98,6 +98,46 @@ pub(crate) fn last_time(db: &Connection, exercise_id: &str, part: Section) -> Re
     })
 }
 
+/// What the person wrote on this exercise the last time they did it. A note that was only the one
+/// of that workout's plan is not theirs.
+pub(crate) fn last_note(
+    db: &Connection,
+    exercise_id: &str,
+    part: Section,
+) -> Result<Option<String>> {
+    let work = Some(part == Section::Workout);
+    let latest = sessions(db, exercise_id, (i64::MAX, i64::MAX), 1, work)?.pop();
+    let Some((session, _)) = latest else {
+        return Ok(None);
+    };
+    let plan: Option<String> = db.query_row(
+        "SELECT plan FROM workouts WHERE id = ?1",
+        [session.workout_id],
+        |r| r.get(0),
+    )?;
+    let plan: Option<Routine> = plan.map(|p| from_json(&p)).transpose()?;
+    let mut query = db.prepare_cached(
+        "SELECT notes FROM workout_exercises
+         WHERE workout_id = ?1 AND exercise_id = ?2 AND notes <> ''
+             AND (section = '\"Workout\"') = ?3
+         ORDER BY position",
+    )?;
+    let found = query.query_map(params![session.workout_id, exercise_id, work], |r| {
+        r.get::<_, String>(0)
+    })?;
+    for note in found {
+        let note = note?;
+        let coached = plan
+            .iter()
+            .flat_map(|p| &p.exercises)
+            .any(|e| e.exercise_id == exercise_id && e.notes == note);
+        if !coached {
+            return Ok(Some(note));
+        }
+    }
+    Ok(None)
+}
+
 /// The routine a workout came from, if it is still exactly as it was at the start.
 fn untouched_routine(db: &Connection, state: &State) -> Result<Option<Routine>> {
     // A lighter day is for that day only: nothing of it is offered to the routine.

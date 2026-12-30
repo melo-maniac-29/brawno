@@ -3332,16 +3332,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkoutExercise dco_decode_workout_exercise(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return WorkoutExercise(
       id: dco_decode_i_64(arr[0]),
       exercise: dco_decode_exercise(arr[1]),
       section: dco_decode_section(arr[2]),
       skipped: dco_decode_bool(arr[3]),
       notes: dco_decode_String(arr[4]),
-      sets: dco_decode_list_workout_set(arr[5]),
-      alternatives: dco_decode_list_String(arr[6]),
-      stepUp: dco_decode_opt_box_autoadd_step_up(arr[7]),
+      lastNote: dco_decode_opt_String(arr[5]),
+      sets: dco_decode_list_workout_set(arr[6]),
+      alternatives: dco_decode_list_String(arr[7]),
+      stepUp: dco_decode_opt_box_autoadd_step_up(arr[8]),
     );
   }
 
@@ -4534,6 +4535,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_section = sse_decode_section(deserializer);
     var var_skipped = sse_decode_bool(deserializer);
     var var_notes = sse_decode_String(deserializer);
+    var var_lastNote = sse_decode_opt_String(deserializer);
     var var_sets = sse_decode_list_workout_set(deserializer);
     var var_alternatives = sse_decode_list_String(deserializer);
     var var_stepUp = sse_decode_opt_box_autoadd_step_up(deserializer);
@@ -4543,6 +4545,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       section: var_section,
       skipped: var_skipped,
       notes: var_notes,
+      lastNote: var_lastNote,
       sets: var_sets,
       alternatives: var_alternatives,
       stepUp: var_stepUp,
@@ -5509,6 +5512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_section(self.section, serializer);
     sse_encode_bool(self.skipped, serializer);
     sse_encode_String(self.notes, serializer);
+    sse_encode_opt_String(self.lastNote, serializer);
     sse_encode_list_workout_set(self.sets, serializer);
     sse_encode_list_String(self.alternatives, serializer);
     sse_encode_opt_box_autoadd_step_up(self.stepUp, serializer);
