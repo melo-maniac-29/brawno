@@ -879,3 +879,57 @@ fn a_workout_the_service_would_not_take_stays_until_it_would() {
         [NOW + 3 * DAY]
     );
 }
+
+#[test]
+fn a_plan_with_an_exercise_this_version_lacks_waits_for_an_update_and_the_rest_goes_on() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    let before = names(&s);
+    let lacking = week_value(
+        "Next",
+        &[
+            Some(("Legs", "from-a-newer-app")),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
+    );
+    let date = json!({"format": 1, "title": "Legs", "place": "gym", "days": 1, "routines":
+        [{"name": "Legs", "exercises": [{"id": "squat", "sets": [{"count": 3, "reps": [8, 8], "rest": 90}]}]}]});
+    let answer = training(
+        "1",
+        7,
+        vec![
+            slot("week", 6, lacking.clone(), Value::Null),
+            slot("date:2026-12-31", 7, date, Value::Null),
+        ],
+        vec![],
+    );
+    assert!(
+        s.coach_apply("a", None, &answer, TODAY).unwrap(),
+        "the date is taken"
+    );
+    assert_eq!(names(&s), before, "the week stays");
+    let mine = s.coach_mine("a").unwrap().unwrap();
+    assert!(mine.update);
+    assert_eq!(mine.seq, 1, "asked for again, for after the update");
+    // What the person changes in the meantime must not go over the plan they have not seen.
+    let mut week = active(&s);
+    week.days[1] = Some(upper);
+    s.save_week(week, TODAY.into()).unwrap();
+    assert!(compose(&mut s).is_none_or(|c| c.changes.iter().all(|c| c.key != "week")));
+    // The app now knows the exercise.
+    let known = week_value(
+        "Next",
+        &[Some(("Legs", "squat")), None, None, None, None, None, None],
+    );
+    let answer = training("1", 7, vec![slot("week", 6, known, Value::Null)], vec![]);
+    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    assert_eq!(active(&s).name, "Next");
+    let mine = s.coach_mine("a").unwrap().unwrap();
+    assert!(!mine.update);
+    assert_eq!(mine.seq, 7);
+}

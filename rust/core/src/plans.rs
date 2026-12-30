@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Whether a shipped exercise is timed. None for people's own.
-fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
+pub(crate) fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
     |id| {
         let exercise = catalog::get(db, id).ok()?;
         (!exercise.custom).then(|| exercise.kind.is_timed())

@@ -176,6 +176,11 @@ impl Store {
     }
 
     pub fn coach_mine(&self, account: &str) -> Result<Option<CoachMine>> {
+        let update = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM coach_slots WHERE unread)",
+            [],
+            |r| r.get(0),
+        )?;
         Ok(self.coach_state(account)?.map(|s| CoachMine {
             relation: s.relation,
             trainer_id: s.trainer.person.id,
@@ -185,6 +190,7 @@ impl Store {
             weight: s.trainer.sharing.weight,
             notes: s.trainer.sharing.notes,
             seq: s.seq,
+            update,
         }))
     }
 
@@ -294,6 +300,15 @@ impl Store {
         let mut changes = Vec::new();
         // The week first: it may drop dates.
         for key in keys.iter().rev() {
+            // Not over a plan the person has not seen.
+            let unread: bool = self.db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM coach_slots WHERE key = ?1 AND unread)",
+                [key],
+                |r| r.get(0),
+            )?;
+            if unread {
+                continue;
+            }
             let local = match key.strip_prefix("date:") {
                 Some(date) => self.date_value(date, notes),
                 None => self.coach_week_value(notes).map(Some),
@@ -579,12 +594,18 @@ impl Store {
         let mut slots: Vec<&api::Slot> = training.slots.iter().collect();
         // The week first: a new one drops the dates changed for the old.
         slots.sort_by_key(|s| s.key != api::WEEK);
+        // What cannot be seen yet is in every answer until it can, or is gone at the service.
+        self.db.execute("UPDATE coach_slots SET unread = 0", [])?;
         let mut changed = false;
         for slot in slots {
             changed |= self.coach_take(slot, today, notes)?;
         }
-        self.db
-            .execute("UPDATE coach SET seq = ?1 WHERE id = 1", [training.seq])?;
+        // Held back while something cannot be seen, so that it comes again after an update.
+        self.db.execute(
+            "UPDATE coach SET seq = ?1 WHERE id = 1
+             AND NOT EXISTS (SELECT 1 FROM coach_slots WHERE unread)",
+            [training.seq],
+        )?;
         Ok(changed)
     }
 
@@ -665,6 +686,16 @@ impl Store {
         let theirs = slot.author == api::Author::Trainer;
         // A new version may only say that the person has asked, or had a no.
         let apply = theirs && server != now;
+        // An exercise this version lacks, or a newer format: left for later, not an end to syncing.
+        let lacking = |v: &str| fit_plan::read(v, crate::plans::shipped(&self.db)).is_err();
+        if apply && value.as_deref().is_some_and(lacking) {
+            self.db.execute(
+                "INSERT INTO coach_slots (key, unread) VALUES (?1, 1)
+                 ON CONFLICT (key) DO UPDATE SET unread = 1",
+                [&slot.key],
+            )?;
+            return Ok(false);
+        }
         if apply {
             let last: Option<String> = self
                 .db

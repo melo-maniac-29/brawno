@@ -4721,6 +4721,7 @@ const _: fn() = || {
         let _: bool = CoachMine.weight;
         let _: bool = CoachMine.notes;
         let _: i64 = CoachMine.seq;
+        let _: bool = CoachMine.update;
     }
     {
         let CoachWaiting = None::<fit_core::model::CoachWaiting>.unwrap();
@@ -5114,6 +5115,7 @@ impl SseDecode for fit_core::model::CoachMine {
         let mut var_weight = <bool>::sse_decode(deserializer);
         let mut var_notes = <bool>::sse_decode(deserializer);
         let mut var_seq = <i64>::sse_decode(deserializer);
+        let mut var_update = <bool>::sse_decode(deserializer);
         return fit_core::model::CoachMine {
             relation: var_relation,
             trainer_id: var_trainerId,
@@ -5123,6 +5125,7 @@ impl SseDecode for fit_core::model::CoachMine {
             weight: var_weight,
             notes: var_notes,
             seq: var_seq,
+            update: var_update,
         };
     }
 }
@@ -6690,6 +6693,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::CoachMine> {
             self.0.weight.into_into_dart().into_dart(),
             self.0.notes.into_into_dart().into_dart(),
             self.0.seq.into_into_dart().into_dart(),
+            self.0.update.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7703,6 +7707,7 @@ impl SseEncode for fit_core::model::CoachMine {
         <bool>::sse_encode(self.weight, serializer);
         <bool>::sse_encode(self.notes, serializer);
         <i64>::sse_encode(self.seq, serializer);
+        <bool>::sse_encode(self.update, serializer);
     }
 }
 

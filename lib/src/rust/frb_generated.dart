@@ -4855,8 +4855,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoachMine dco_decode_coach_mine(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return CoachMine(
       relation: dco_decode_String(arr[0]),
       trainerId: dco_decode_String(arr[1]),
@@ -4866,6 +4866,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weight: dco_decode_bool(arr[5]),
       notes: dco_decode_bool(arr[6]),
       seq: dco_decode_i_64(arr[7]),
+      update: dco_decode_bool(arr[8]),
     );
   }
 
@@ -5954,6 +5955,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_weight = sse_decode_bool(deserializer);
     var var_notes = sse_decode_bool(deserializer);
     var var_seq = sse_decode_i_64(deserializer);
+    var var_update = sse_decode_bool(deserializer);
     return CoachMine(
       relation: var_relation,
       trainerId: var_trainerId,
@@ -5963,6 +5965,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weight: var_weight,
       notes: var_notes,
       seq: var_seq,
+      update: var_update,
     );
   }
 
@@ -7363,6 +7366,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.weight, serializer);
     sse_encode_bool(self.notes, serializer);
     sse_encode_i_64(self.seq, serializer);
+    sse_encode_bool(self.update, serializer);
   }
 
   @protected

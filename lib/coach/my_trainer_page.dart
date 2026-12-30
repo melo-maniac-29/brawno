@@ -90,6 +90,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
         if (mine != null) ...[
           Say(mine.name),
           words('Your trainer since ${fullDay(DateTime.fromMillisecondsSinceEpoch(mine.fromMs), DateTime.now())}.'),
+          if (mine.update) words('Update Brawno to see this change.'),
           const SectionTitle('What they see'),
           words(alwaysShared.replaceFirst('from today', 'since that day')),
           for (final (i, (choice, on)) in [

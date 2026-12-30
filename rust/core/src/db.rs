@@ -157,7 +157,9 @@ CREATE TABLE coach_slots (
     theirs TEXT,
     change_id TEXT,
     change_value TEXT,
-    seen INTEGER NOT NULL DEFAULT 0
+    seen INTEGER NOT NULL DEFAULT 0,
+    -- The trainer's plan here needs a newer app.
+    unread INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE coach_sent (
     uid TEXT PRIMARY KEY,

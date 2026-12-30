@@ -224,6 +224,9 @@ class CoachMine {
   /// What the service has told of the training so far.
   final PlatformInt64 seq;
 
+  /// The trainer's plan needs a newer app to be seen.
+  final bool update;
+
   const CoachMine({
     required this.relation,
     required this.trainerId,
@@ -233,6 +236,7 @@ class CoachMine {
     required this.weight,
     required this.notes,
     required this.seq,
+    required this.update,
   });
 
   @override
@@ -244,7 +248,8 @@ class CoachMine {
       history.hashCode ^
       weight.hashCode ^
       notes.hashCode ^
-      seq.hashCode;
+      seq.hashCode ^
+      update.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -258,7 +263,8 @@ class CoachMine {
           history == other.history &&
           weight == other.weight &&
           notes == other.notes &&
-          seq == other.seq;
+          seq == other.seq &&
+          update == other.update;
 }
 
 /// What the trainer's page of a client needs besides the week.

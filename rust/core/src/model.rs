@@ -439,6 +439,8 @@ pub struct CoachMine {
     pub notes: bool,
     /// What the service has told of the training so far.
     pub seq: i64,
+    /// The trainer's plan needs a newer app to be seen.
+    pub update: bool,
 }
 
 /// One day a trainer changed: what was there and what is now. None is rest.

@@ -3,11 +3,13 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -273,4 +275,41 @@ void main() {
       });
     }
   }
+
+  testWidgets('a trainer’s plan this version cannot read says to update', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    await tester.load(const MyTrainerPage());
+    expect(find.textContaining('Update Brawno'), findsNothing);
+    final plan = {'format': 99, 'title': 'Strength', 'routines': <Object>[]};
+    await tester.core(
+      () => store.coachApply(
+        account: me,
+        answer: jsonEncode({
+          'relation': '1',
+          'seq': 3,
+          'slots': [
+            {
+              'key': 'week',
+              'version': 3,
+              'author': 'trainer',
+              'at': 0,
+              'value': plan,
+              'as_week': false,
+              'was': null,
+              'was_as_week': false,
+              'asked': false,
+            },
+          ],
+          'log': <Object>[],
+          'lost': <Object>[],
+          'weights': <Object>[],
+        }),
+        today: dateText(today()),
+      ),
+    );
+    await tester.core(phone.part.load);
+    await tester.answer();
+    expect(find.text('Update Brawno to see this change.'), findsOneWidget);
+  });
 }
