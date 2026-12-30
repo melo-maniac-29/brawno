@@ -123,7 +123,9 @@ void main() {
             Routine(
               id: 0,
               name: name,
-              exercises: [entry(bench, sets: [planned(grams: 20000, reps: 8)])],
+              exercises: [
+                entry(bench, sets: [planned(grams: 20000, reps: 8)]),
+              ],
             ),
         ],
         days: [0, 1, null, null, null, null, null],
