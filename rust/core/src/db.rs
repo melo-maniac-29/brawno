@@ -363,4 +363,64 @@ mod tests {
             (crate::Section::Workout, false)
         );
     }
+
+    #[test]
+    fn a_file_of_every_older_version_is_upgraded_with_its_workout_still_running() {
+        for version in 1..=6 {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("data.db");
+            let path = path.to_str().unwrap();
+            let mut db = Connection::open(path).unwrap();
+            migrate(&mut db, &MIGRATIONS[..version]).unwrap();
+            db.execute_batch(
+                r#"INSERT INTO exercises (id, name, kind, muscles, mistakes, custom)
+                       VALUES ('press', 'Press', '"WeightReps"', '[]', '[]', 0);
+                   INSERT INTO routines (position, data) VALUES (0, '{"id":0,"name":"Upper","exercises":[]}');
+                   INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('Old', '', 1, 2);
+                   INSERT INTO workouts (name, notes, started_ms) VALUES ('Now', 'mine', 10);
+                   INSERT INTO workout_exercises (workout_id, position, slot, exercise_id,
+                       planned_exercise_id, notes, alternatives)
+                       VALUES (2, 0, 0, 'press', 'press', 'seat on 4', '[]');
+                   INSERT INTO workout_sets
+                       (workout_exercise_id, position, set_type, weight_grams, reps, rest_s, done_at_ms)
+                       VALUES (1, 0, '"Normal"', 20000, 5, 90, 11);
+                   INSERT INTO workout_sets
+                       (workout_exercise_id, position, set_type, weight_grams, reps, rest_s)
+                       VALUES (1, 1, '"Normal"', 22500, 5, 90);"#,
+            )
+            .unwrap();
+            drop(db);
+
+            let mut store = Store::open(path).unwrap();
+            let w = store.active_workout().unwrap().expect("still running");
+            assert_eq!(
+                (w.name.as_str(), w.notes.as_str()),
+                ("Now", "mine"),
+                "{version}"
+            );
+            let press = &w.exercises[0];
+            assert_eq!(
+                (press.notes.as_str(), press.section),
+                ("seat on 4", crate::Section::Workout)
+            );
+            let done: Vec<_> = press
+                .sets
+                .iter()
+                .map(|s| (s.values.weight_grams, s.done_at_ms))
+                .collect();
+            assert_eq!(
+                done,
+                [(Some(20000), Some(11)), (Some(22500), None)],
+                "{version}"
+            );
+            // Nothing of coaching came of it, and the workout goes on to its end.
+            assert!(store.coach_mine("a").unwrap().is_none());
+            store.complete_set(press.sets[1].id, 12).unwrap();
+            store
+                .finish_workout("Now".into(), String::new(), 13, false)
+                .unwrap();
+            assert_eq!(store.workouts(None, 10).unwrap().len(), 2, "{version}");
+            assert_eq!(store.routines().unwrap()[0].name, "Upper");
+        }
+    }
 }
