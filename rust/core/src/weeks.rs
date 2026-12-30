@@ -525,7 +525,7 @@ impl Store {
             return Ok(false);
         };
         let mut back = now.clone();
-        for day in 0..DAYS {
+        for (day, slot) in back.days.iter_mut().enumerate() {
             let (was, made) = (before.days.get(day), after.days.get(day));
             if was == made {
                 continue;
@@ -537,7 +537,7 @@ impl Store {
             if now.days.get(day) != made || !there {
                 return Ok(false);
             }
-            back.days[day] = was.copied().flatten();
+            *slot = was.copied().flatten();
         }
         if before.name != after.name && now.name == after.name {
             back.name = before.name;
