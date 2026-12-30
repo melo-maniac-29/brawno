@@ -344,7 +344,7 @@
      "id": "machine-hack-squat",
      "swaps": [
       "dumbbell-goblet-squat",
-      "barbell-squat"
+      "smith-machine-squat"
      ],
      "sets": [
       {
@@ -385,7 +385,7 @@
     {
      "id": "lying-leg-curl",
      "swaps": [
-      "dumbbell-leg-curl",
+      "single-leg-glute-bridge",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [
@@ -911,7 +911,7 @@
     {
      "id": "seated-leg-curl",
      "swaps": [
-      "dumbbell-leg-curl",
+      "dumbbell-stiff-leg-deadlift",
       "cable-single-leg-laying-leg-curl"
      ],
      "sets": [

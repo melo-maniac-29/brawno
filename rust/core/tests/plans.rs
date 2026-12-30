@@ -373,7 +373,6 @@ const GYM_START: &[&str] = &[
     "dumbbell-goblet-squat",
     "dumbbell-incline-bench-press",
     "dumbbell-lateral-raise",
-    "dumbbell-leg-curl",
     "dumbbell-rear-delt-fly",
     "dumbbell-row-unilateral",
     "dumbbell-seated-overhead-press",
@@ -505,8 +504,11 @@ fn faults(s: &Store, file: &str, plan: &Plan, about: &str) -> Vec<String> {
             {
                 fault("nothing to hold");
             }
-            if SPOTTED.contains(&id) && !e.notes.contains("safety bars") {
-                fault("no word of the safety bars");
+            // A swap is done with the note of the exercise it stands in for.
+            for one in e.alternatives.iter().map(String::as_str).chain([id]) {
+                if SPOTTED.contains(&one) && !e.notes.contains("safety bars") {
+                    fault(&format!("{one}: no word of the safety bars"));
+                }
             }
             if e.sets.iter().any(|s| s.set_type == SetType::Failure) {
                 fault("a set to failure");
@@ -887,6 +889,11 @@ fn a_broken_plan_is_caught() {
         (
             "gym-5-01-split",
             |p| entry(p, "barbell-incline-bench-press")["notes"] = json!(""),
+            "safety bars",
+        ),
+        (
+            "gym-5-01-split",
+            |p| entry(p, "machine-hack-squat")["swaps"] = json!(["barbell-squat"]),
             "safety bars",
         ),
     ];
