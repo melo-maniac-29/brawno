@@ -393,16 +393,7 @@ void main() {
   });
 
   testWidgets('steppers move 5 lb', (tester) async {
-    settings.value = const core.Settings(
-      theme: core.Theme.system,
-      pounds: true,
-      miles: false,
-      restS: 90,
-      keepAwake: true,
-      femaleBody: false,
-      welcomed: true,
-      noAlerts: false,
-    );
+    await tester.runAsync(() => changeSettings(settings.value.change(pounds: true)));
     await tester.open(
       routine: () => saveRoutine([
         item(bench, [planned(grams: 45359, reps: 5)]),

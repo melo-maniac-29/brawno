@@ -86,7 +86,8 @@ class _PeoplePageState extends State<PeoplePage> {
     top: PageTop(back: true, title: widget.blocked ? 'Blocked' : 'Following'),
     child: ListView.builder(
       itemCount: _people.length + 1,
-      itemBuilder: (context, i) {
+      // Not the list's own context: a row that asks it for colours misses a change of theme.
+      itemBuilder: (_, i) {
         if (i < _people.length) return _row(_people[i]);
         if (_failed case final reason?) return ErrorNote(reason, () => setState(() => unawaited(_more())));
         if (!_complete) {

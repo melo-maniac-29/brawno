@@ -223,18 +223,10 @@ class LiveModel extends ChangeNotifier {
     return store.selectSet(setId: setId);
   });
 
-  /// Leaves a done set and goes back to the first one still to do.
-  Future<void> stopEditing() async {
+  /// Leaves a done set and goes back to what is still to do.
+  Future<bool> stopEditing() {
     editing = null;
-    for (final e in workout?.exercises ?? const <WorkoutExercise>[]) {
-      for (final s in e.sets) {
-        if (s.doneAtMs == null) {
-          await select(s.id);
-          return;
-        }
-      }
-    }
-    notifyListeners();
+    return _change(store.leaveDoneSet);
   }
 
   /// Jumps to an exercise: its first set still to do, or its last one.
