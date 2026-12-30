@@ -60,6 +60,9 @@ typedef Invited = ({String code, DateTime expires});
 
 const _weekKey = 'week';
 
+/// The name of a queued end of coaching, before the trainer's: the phone forgets them at once.
+const endLabel = 'End of coaching with ';
+
 /// Said once, after the service ended the session with changes of a client's plan not sent.
 const lostWords = 'Your sign-in ended before some changes to your clients’ plans were sent. They are lost.';
 
@@ -494,7 +497,7 @@ class Coaching extends ChangeNotifier {
   Future<Sent> end() async {
     final hold = _need();
     final sent = await online.change(
-      'End of coaching',
+      '$endLabel${mine!.name}',
       'POST',
       '/v1/coach/end',
       body: {'relation': mine!.relation},

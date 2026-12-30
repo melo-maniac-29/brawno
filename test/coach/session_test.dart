@@ -7,7 +7,9 @@ import 'dart:io';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,4 +217,37 @@ void main() {
     });
     expect(service.requests.where((r) => r == 'POST /v1/coach/sync'), hasLength(1));
   });
+
+  for (final way in ['Sign out', 'Sign out everywhere']) {
+    testWidgets('$way first sends an end that waits, and says who still reads if it cannot', (tester) async {
+      final phone = await coachingPhone(tester);
+      await haveTrainer(tester, phone.part);
+      await tester.core(() async {
+        phone.service.offline = true;
+        await phone.part.end();
+      });
+      const words =
+          'Rahul can still see your training, because ending has not been sent. Connect to the internet first.';
+      Future<void> signOut() async {
+        await tester.load(const AccountPage());
+        await tester.hit(find.text(way));
+      }
+
+      await signOut();
+      expect(find.text(words), findsOneWidget);
+      expect(find.widgetWithText(SlantButton, 'Stay signed in'), findsOneWidget);
+      await tester.hit(find.text('Stay signed in'));
+      expect((phone.part.online.signedIn, phone.part.ending), (true, true));
+
+      phone.service
+        ..offline = false
+        ..answers['DELETE /v1/sessions'] = <String, Object>{}
+        ..asked.clear();
+      await tester.pumpWidget(const SizedBox());
+      await signOut();
+      expect(find.text(words), findsNothing);
+      expect(phone.service.requests.first, 'POST /v1/coach/end', reason: 'sent before the session ends');
+      expect(phone.part.online.signedIn, isFalse);
+    });
+  }
 }

@@ -166,7 +166,9 @@ so in Android's backups but not in a Brawno backup file: changes not yet sent, w
 published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
 told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
 you have not said whether to keep. Signing out leaves the team workout first and throws away what has not been sent,
-except a leave the service has not heard of yet, and so does moving to a new phone.
+except a leave the service has not heard of yet, and so does moving to a new phone. An end of coaching that has not
+been sent is tried once more first; if it cannot go, you are told who can still see your training, and can stay signed
+in.
 
 With a trainer, the app's data and so Android's backups also hold: who your trainer is, what you share, what they
 changed, and which of your week, dates, workouts and body weights they have. A trainer's copy of their clients'
