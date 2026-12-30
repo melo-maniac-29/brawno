@@ -295,28 +295,6 @@ class BackArrow extends StatelessWidget {
   );
 }
 
-/// The two ways out of a form: leave it, or keep what was made.
-class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.left, this.right});
-  final Widget left;
-  final Widget? right;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-    child: SizedBox(
-      width: double.infinity,
-      // Large words put one under the other.
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        children: [left, ?right],
-      ),
-    ),
-  );
-}
-
 /// A page opened over the tabs.
 class SubPage extends StatelessWidget {
   const SubPage({super.key, required this.top, required this.child, this.foot});
@@ -456,60 +434,4 @@ class Labelled extends StatelessWidget {
       Semantics(label: label, child: child),
     ],
   );
-}
-
-/// A few options side by side on one strip, the chosen one a solid block.
-class Segmented<T> extends StatelessWidget {
-  const Segmented(this.options, this.chosen, this.onChoose, {super.key, this.columns});
-  final Map<T, String> options;
-  final T chosen;
-  final ValueChanged<T> onChoose;
-
-  /// How many to a row; by default all, or one when large text has three or more.
-  final int? columns;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final perRow = columns ?? (isBigText(context) && options.length > 2 ? 1 : options.length);
-    const sharp = BorderRadius.all(Radius.circular(3));
-    Widget option(MapEntry<T, String> o) {
-      final selected = o.key == chosen;
-      return Semantics(
-        button: true,
-        selected: selected,
-        inMutuallyExclusiveGroup: true,
-        child: InkWell(
-          onTap: () => onChoose(o.key),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.all(4),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: selected ? c.ink : null, borderRadius: sharp),
-            child: Text(
-              o.value,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium!
-                  .copyWith(color: selected ? c.bg : c.ink, fontWeight: selected ? FontWeight.w700 : null),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(color: c.up2, borderRadius: sharp),
-      child: Column(
-        children: [
-          for (var row = 0; row < options.length; row += perRow)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [for (final o in options.entries.skip(row).take(perRow)) Expanded(child: option(o))],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
