@@ -39,7 +39,8 @@ class CoachRows extends StatelessWidget {
   }
 }
 
-/// On the profile, for an adult: where either side begins.
+/// On the profile, for an adult: where a side one does not have yet begins. What one has is under
+/// You alone.
 class CoachStart extends StatelessWidget {
   const CoachStart({super.key});
 
@@ -51,10 +52,8 @@ class CoachStart extends StatelessWidget {
       listenable: part,
       builder: (context, _) => Column(
         children: [
-          part.hasTrainer
-              ? _row(context, 'My trainer', () => const MyTrainerPage())
-              : _row(context, 'I have a trainer’s code', () => const AcceptPage()),
-          _row(context, part.isTrainer ? 'My clients' : 'Coach someone', () => const ClientsPage()),
+          if (!part.hasTrainer) _row(context, 'I have a trainer’s code', () => const AcceptPage()),
+          if (!part.isTrainer) _row(context, 'Coach someone', () => const ClientsPage()),
         ],
       ),
     );

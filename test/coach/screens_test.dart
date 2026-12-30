@@ -9,6 +9,7 @@ import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/main.dart';
@@ -321,5 +322,22 @@ void main() {
     await tester.hit(find.text('End coaching'));
     expect(find.text(endWords('Rahul')), findsOneWidget);
     expect(find.textContaining('keep'), findsNothing);
+  });
+
+  testWidgets('what one has stands under You alone; the profile only offers what one has not', (tester) async {
+    final phone = await coachingPhone(tester);
+    Future<void> profile(List<String> shown) async {
+      await tester.load(const Material(child: SingleChildScrollView(child: CoachStart())));
+      for (final words in ['My trainer', 'My clients', 'I have a trainer’s code', 'Coach someone']) {
+        expect(find.text(words), shown.contains(words) ? findsOneWidget : findsNothing, reason: words);
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await profile(['I have a trainer’s code', 'Coach someone']);
+    await haveTrainer(tester, phone.part);
+    await profile(['Coach someone']);
+    await haveClients(tester, phone.part);
+    await profile([]);
   });
 }
