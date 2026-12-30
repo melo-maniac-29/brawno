@@ -113,3 +113,12 @@ test('3: a removed workout may come back with a later sync, and removals are tak
   await synced(client, { sent_ms: 4000, removed, workouts: [one] })
   assert.equal((await shown(trainer, client)).length, 1)
 })
+
+test('4: a workout of a day to come or with too many sets is left out, and the rest is taken', async () => {
+  const { trainer, client } = await pair({ weight: true })
+  const good = workout()
+  const early = workout(Date.now() + 3 * DAY)
+  const huge = workout(Date.now() - 7200_000, { exercises: [{ id: 'bodyweight-squat', name: 'Squat', sets: Array(201).fill({ type: 'normal' }) }] })
+  await synced(client, { workouts: [early, huge, good], weights: [{ at_ms: 5, grams: 70_000 }] })
+  assert.deepEqual((await shown(trainer, client)).map((i) => i.uid), [good.uid])
+})

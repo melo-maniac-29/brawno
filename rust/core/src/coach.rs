@@ -418,6 +418,7 @@ impl Store {
         &self,
         sharing: api::Sharing,
         from_ms: i64,
+        now_ms: i64,
     ) -> Result<(Vec<api::Workout>, Vec<api::Removed>)> {
         let mut statement = self.db.prepare(
             "SELECT w.id, w.uid,
@@ -443,6 +444,11 @@ impl Store {
         for row in rows {
             let (id, uid, date, sent) = row?;
             let workout = self.shared_workout(id, uid, date, sharing.notes)?;
+            // One the service would not take waits: it is not marked as sent.
+            let sets: usize = workout.exercises.iter().map(|e| e.sets.len()).sum();
+            if sets > api::MAX_SETS || workout.ended_ms > now_ms + 86_400_000 {
+                continue;
+            }
             let text = to_json(&workout)?;
             if sent == Some(digest(&text)) {
                 continue;
@@ -509,7 +515,7 @@ impl Store {
         };
         let sharing = state.trainer.sharing;
         let changes = self.pending_changes(today, sharing.notes)?;
-        let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms)?;
+        let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms, now_ms)?;
         let weights = if sharing.weight {
             self.weights_to_send(now_ms)?
         } else {

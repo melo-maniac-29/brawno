@@ -16,6 +16,8 @@ pub const VERSION: u32 = 1;
 pub const MAX_SYNC: usize = 256 * 1024;
 /// Workouts in one [`Sync`], and in one page of them.
 pub const MAX_WORKOUTS: usize = 50;
+/// Sets in one workout. One with more is not sent, and left out if it is.
+pub const MAX_SETS: usize = 200;
 /// Plan changes in one request.
 pub const MAX_CHANGES: usize = 20;
 /// The largest week or routine of one [`Change`].

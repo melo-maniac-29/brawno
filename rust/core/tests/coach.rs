@@ -834,3 +834,48 @@ fn a_changed_start_is_the_same_workout_changed() {
     assert_ne!(next.workouts[0].date, first.date, "its day moved with it");
     assert!(next.sent_ms > 0);
 }
+
+#[test]
+fn a_workout_the_service_would_not_take_stays_until_it_would() {
+    let (mut s, upper) = client();
+    send(&mut s);
+    // More sets than one workout may send, and one of a day to come by the phone's own clock.
+    let long = s
+        .start_workout(Some(upper), MONDAY + DAY + 7_200_000)
+        .unwrap();
+    for _ in 0..200 {
+        s.add_set(long.exercises[0].id).unwrap();
+    }
+    finish_all(&mut s, MONDAY + DAY + 9_000_000);
+    s.start_workout(Some(upper), NOW + 3 * DAY).unwrap();
+    finish_all(&mut s, NOW + 3 * DAY + 3_600_000);
+    s.start_workout(Some(upper), MONDAY + 3_600_000).unwrap();
+    finish_all(&mut s, MONDAY + 7_200_000);
+    let sent = send(&mut s);
+    assert_eq!(
+        sent.workouts
+            .iter()
+            .map(|w| w.started_ms)
+            .collect::<Vec<_>>(),
+        [MONDAY + 3_600_000]
+    );
+    assert!(sent.removed.is_empty());
+    assert!(
+        compose(&mut s).is_none(),
+        "nothing is tried again and again"
+    );
+    // The day has come.
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW + 3 * DAY)
+        .unwrap()
+        .unwrap();
+    let later: api::Sync = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        later
+            .workouts
+            .iter()
+            .map(|w| w.started_ms)
+            .collect::<Vec<_>>(),
+        [NOW + 3 * DAY]
+    );
+}

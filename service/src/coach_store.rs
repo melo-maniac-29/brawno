@@ -11,7 +11,7 @@ use std::{
 use brawno_api::{
     coach::{
         Ask, Author, Change, Entry, Log, Logged, PlanChanges, Slot, Sync, Training, Weight,
-        Workout, MAX_CHANGES, MAX_VALUE, MAX_WORKOUTS, VERSION, WEEK,
+        Workout, MAX_CHANGES, MAX_SETS, MAX_VALUE, MAX_WORKOUTS, VERSION, WEEK,
     },
     Code,
 };
@@ -223,8 +223,9 @@ fn trained(workout: &Workout) -> bool {
     }
 }
 
-/// Refuses a workout that cannot be. The limits keep any that can within one request.
-fn possible(workout: &Workout) -> Answer<()> {
+/// Refuses a workout that is not well formed. False for one to leave out while the rest is taken:
+/// a real phone can have it, ahead by its clock or with more sets than are kept.
+fn possible(workout: &Workout) -> Answer<bool> {
     let within = |v: Option<i64>, most: i64| v.is_none_or(|v| (0..=most).contains(&v));
     let short =
         |v: &Option<String>, most: usize| v.as_ref().is_none_or(|v| v.chars().count() <= most);
@@ -233,12 +234,10 @@ fn possible(workout: &Workout) -> Answer<()> {
     let ok = check::id(&workout.uid)
         && workout.started_ms > 0
         && workout.ended_ms >= workout.started_ms
-        && workout.ended_ms <= now() + DAY_MS
         && day.is_some_and(|d| (d - workout.started_ms / DAY_MS).abs() <= 1)
         && workout.name.chars().count() <= 100
         && short(&workout.notes, 1000)
         && workout.exercises.len() <= 40
-        && sets <= 200
         && workout.exercises.iter().all(|e| {
             (1..=80).contains(&e.id.len())
                 && e.name.chars().count() <= 100
@@ -254,7 +253,7 @@ fn possible(workout: &Workout) -> Answer<()> {
                 })
         });
     if ok {
-        Ok(())
+        Ok(workout.ended_ms <= now() + DAY_MS && sets <= MAX_SETS)
     } else {
         Err(bad("workout"))
     }
@@ -585,9 +584,8 @@ impl Db<'_> {
     fn workouts(&self, sync: Vec<Workout>, sent_ms: i64, head: &Head) -> Answer<()> {
         let mut checked = Vec::new();
         for workout in sync {
-            possible(&workout)?;
             // Before the first day only when asked for.
-            if head.history || workout.ended_ms >= head.from_ms {
+            if possible(&workout)? && (head.history || workout.ended_ms >= head.from_ms) {
                 checked.push((
                     workout.started_ms,
                     workout.uid.clone(),
