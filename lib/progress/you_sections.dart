@@ -17,7 +17,6 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,7 +86,6 @@ class _YouTrainingState extends _Kept<YouTraining> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 16),
-          const ExerciseLine(['dumbbell-bench-press', 'barbell-squat', 'dumbbell-curl']),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text('Finish a workout and it shows up here.', style: TextStyle(color: context.colors.dim)),
@@ -358,8 +356,7 @@ class _YouLiftsState extends _Kept<YouLifts> {
     }
     final won = gain == null ? null : Text(gain, style: Theme.of(context).textTheme.titleSmall);
     final large = isBigText(context);
-    return PictureRow(
-      picture: pictureId(e),
+    return NameRow(
       name: e.name,
       under: says,
       onTap: () => openExercise(context, e.id),

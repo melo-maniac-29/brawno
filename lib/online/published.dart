@@ -69,7 +69,6 @@ class Cards {
       for (final e in opening)
         if (exercises[e.id] case final exercise?) mainMuscle(exercise) else plan.own[e.id] ?? '',
     }.where((m) => m.isNotEmpty).map(muscleName).take(3).join(', ');
-    final picture = exercises[opening.firstOrNull?.id];
     return PlanCard(
       id: 'online:${plan.id}',
       title: plan.title,
@@ -84,7 +83,6 @@ class Cards {
         for (final MapEntry(:key, :value) in counts.entries)
           if (value * 4 >= total) key,
       },
-      picture: picture == null ? null : pictureId(picture),
       published: plan,
       open: () async => store.readPlan(json: (await online.ask((api) => api.plan(plan.id))).file),
     );

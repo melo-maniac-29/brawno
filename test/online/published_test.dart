@@ -39,7 +39,6 @@ void main() {
     expect(card.groups, {'Legs'});
     // Set-up 30 s, 3 × 30 s of work and 3 × 90 s of rest.
     expect(card.minutes, 5);
-    expect(card.picture, isNotNull);
     expect(service.asked.single.query, <String, String>{});
   });
 

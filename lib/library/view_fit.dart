@@ -24,6 +24,21 @@ final _slope = tan(pi / 60);
 /// How much of half the picture the exercise may take once it has been moved.
 const _room = 0.96;
 
+/// How long one round of the movement lasts and how many pictures a second it has, or null
+/// when the catalogue in [folder] does not say.
+({Duration round, int fps})? movementLength(Directory folder, String exerciseId) {
+  try {
+    final catalog = jsonDecode(File('${folder.path}/catalog.json').readAsStringSync()) as List;
+    final entry = catalog.cast<Map<String, dynamic>>().firstWhere((e) => e['id'] == exerciseId);
+    final fps = (entry['fps'] as num).toInt();
+    return (round: Duration(microseconds: (entry['frames'] as num) * 1000000 ~/ fps), fps: fps);
+  } on Exception {
+    return null;
+  } on Error {
+    return null;
+  }
+}
+
 /// Null when the files cannot be read or there is nothing to measure.
 /// The files of [exerciseId] must be in [folder]; [ratio] is the height of the picture by its width.
 ViewFit? viewFit(Directory folder, String exerciseId, {required bool female, required double ratio}) {

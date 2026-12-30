@@ -52,8 +52,6 @@ Future<Choice?> pickWorkout(
               muscleLine(routine, routines.exercises),
               routineSummary(routine, routines.exercises),
             ].where((line) => line.isNotEmpty).join('. '),
-            picture: routinePicture(routine, routines.exercises),
-            pictureFirst: true,
             trailing: Icons.chevron_right,
             onTap: () => pick((routine: routine, plan: null)),
           ),

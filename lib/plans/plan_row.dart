@@ -3,7 +3,6 @@ import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/week/week_strip.dart';
@@ -20,7 +19,7 @@ Future<void> openPlan(BuildContext context, PlanCard plan) async {
   });
 }
 
-/// A whole week in a list: its name, who made it, a picture and the days it is trained on.
+/// A whole week in a list: its name, who made it and the days it is trained on.
 class PlanRow extends StatelessWidget {
   const PlanRow(this.plan, {super.key, this.showPlace = false, this.byline = true});
   final PlanCard plan;
@@ -54,20 +53,11 @@ class PlanRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
               children: [
-                Row(
-                  spacing: 12,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(plan.title, style: text.headlineSmall),
-                          Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
-                        ],
-                      ),
-                    ),
-                    // Large text needs the whole width.
-                    if (!isBigText(context)) rowPicture(plan.picture, width: 96, height: 72),
+                    Text(plan.title, style: text.headlineSmall),
+                    Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
                   ],
                 ),
                 DayBars(plan.week),
@@ -96,8 +86,6 @@ class WorkoutRow extends StatelessWidget {
       if (plan.muscles.isNotEmpty) plan.muscles,
       if (plan.published != null) 'By ${plan.author}',
     ].join('. '),
-    picture: plan.picture,
-    pictureFirst: true,
     trailing: Icons.chevron_right,
     onTap: onTap,
   );

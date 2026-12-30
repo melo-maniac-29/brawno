@@ -171,7 +171,6 @@ PlanCard _fake(String id, String title, {core.Place place = core.Place.gym, int 
   minutes: 30,
   muscles: 'Chest',
   groups: const {},
-  picture: null,
   open: () => throw UnimplementedError(),
 );
 
@@ -336,7 +335,6 @@ void main() {
     // Every week has as many days as it says, each with a workout.
     for (final card in await all(planFilter())) {
       expect(card.week.where((on) => on).length, card.days, reason: card.title);
-      expect(card.picture, isNotNull);
     }
 
     // Every session is as long as a visit can be, warm-up and stretch counted.
