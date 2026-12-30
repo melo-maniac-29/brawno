@@ -58,8 +58,9 @@ extension RealStoreTester on WidgetTester {
 
   /// Lets real calls into the core finish, then draws. Widget tests stop real time otherwise.
   Future<void> answer() async {
-    // A busy computer needs longer. An answer may lead to the next question, so a few quiet turns must follow.
-    for (var quiet = 0, turns = 0; quiet < 5 && turns < 250; turns++) {
+    // A busy computer needs longer. An answer may lead to the next question or close a page, which takes six
+    // turns to leave, so some quiet turns must follow.
+    for (var quiet = 0, turns = 0; quiet < 7 && turns < 250; turns++) {
       quiet = _core.waiting == 0 ? quiet + 1 : 0;
       await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await pump(const Duration(milliseconds: 100));
