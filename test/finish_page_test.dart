@@ -281,8 +281,9 @@ void main() {
     expect(heard.first, 'Done, Upper, 52 minutes, 2 sets');
     expect(heard[1], 'Next');
     expect(heard[2], startsWith('Friday: Push, '));
-    expect(heard.sublist(3, 6), ['Add a note', 'Correct it', 'Close']);
-    expect(heard[6], startsWith('This week, '));
+    expect(heard.sublist(3, 7), ['Add a note', 'Correct it', 'Share a picture', 'Close']);
+    expect(heard[7], startsWith('This week, '));
+    expect(heard, isNot(contains('Share your week')), reason: 'the week is not whole yet');
     handle.dispose();
   });
 
@@ -295,6 +296,7 @@ void main() {
     await tester.finishAfter(1);
     await tester.save();
     expect(find.text('1 set. That is your whole week.'), findsOneWidget);
+    expect(find.text('Share your week'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Monday: Push, ')), findsOneWidget);
   });
 

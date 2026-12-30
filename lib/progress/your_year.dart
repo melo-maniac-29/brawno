@@ -1,0 +1,167 @@
+/// "Your 2026", at the turn of the year: how many, and what got strongest. A page without something
+/// true to say is left out.
+library;
+
+import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/share/card.dart';
+import 'package:fit_app/share/load.dart';
+import 'package:fit_app/share/share_page.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:material_ui/material_ui.dart';
+
+class YourYearPage extends StatefulWidget {
+  const YourYearPage(this.review, {super.key, this.now = DateTime.now});
+  final Review review;
+  final DateTime Function() now;
+
+  @override
+  State<YourYearPage> createState() => _YourYearPageState();
+}
+
+class _YourYearPageState extends State<YourYearPage> {
+  var _page = 0;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Loader(
+        load: () async => (grown: await strongestOf(widget.review.year)),
+        builder: (context, data) => _body(context, data.grown),
+      ),
+    ),
+  );
+
+  Widget _body(BuildContext context, Grown? grown) {
+    final review = widget.review;
+    final pages = [_howMany(context), if (grown != null) _lift(context, grown)];
+    final at = _page.clamp(0, pages.length - 1);
+    final last = at == pages.length - 1;
+    void share(Shared shared) => openShare(context, () async => shared);
+    final year = sharedReview(review, widget.now(), lift: grown == null ? null : grownLine(grown));
+    final time = motion(context, 240);
+    // Back goes to the page before.
+    return PopScope(
+      canPop: at == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(() => _page = at - 1);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (pages.length > 1)
+            Semantics(
+              container: true,
+              label: 'Page ${at + 1} of ${pages.length}',
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    for (var i = 0; i < pages.length; i++)
+                      Expanded(child: Container(height: 3, color: i <= at ? context.colors.ink : context.colors.up2)),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: time,
+              layoutBuilder: (child, before) => Stack(fit: StackFit.expand, children: [...before, ?child]),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, child) =>
+                      Transform.translate(offset: Offset(24 * (1 - animation.value), 0), child: child),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(key: ValueKey(at), child: pages[at]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: BigButton(
+              last ? 'Share my year' : 'Next',
+              last ? () => share(year) : () => setState(() => _page = at + 1),
+            ),
+          ),
+          Center(
+            child: last
+                ? QuietAction('Close', () => Navigator.of(context).pop(), centred: true)
+                : QuietAction(
+                    'Share this page',
+                    // The first page alone: how many, without the lift.
+                    () => share(at == 0 ? sharedReview(review, widget.now()) : sharedLift(grown!)),
+                    centred: true,
+                  ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
+  /// Words on the margin, in the middle of the page's height.
+  Widget _words(List<Widget> children) => FillScroll(
+    children: [
+      const SizedBox.shrink(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+      const SizedBox.shrink(),
+    ],
+  );
+
+  Widget _howMany(BuildContext context) {
+    final review = widget.review;
+    final marks = YearMarksData.year(review.days, review.year, widget.now());
+    final said = '${review.count == 1 ? 'workout' : 'workouts'}, in ${plural(review.weeksWith, 'week')}';
+    return _words([
+      Text('Your ${review.year}', style: AppType.say.copyWith(color: context.colors.dim)),
+      const SizedBox(height: 12),
+      Semantics(
+        label: '${review.count} $said',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Lean('${review.count}', AppType.time),
+            const SizedBox(height: 12),
+            Text(said, style: AppType.say),
+          ],
+        ),
+      ),
+      const SizedBox(height: 32),
+      ExcludeSemantics(child: YearMarks(marks.weeks, current: marks.current, height: 88)),
+      const SizedBox(height: 4),
+      MarkLabels(marks, marksHeight: 88, few: isBigText(context)),
+    ]);
+  }
+
+  Widget _lift(BuildContext context, Grown grown) {
+    final lift = sharedLift(grown);
+    return _words([
+      Text(lift.exercise, style: AppType.say.copyWith(color: context.colors.dim)),
+      const SizedBox(height: 12),
+      Semantics(
+        label: '${lift.now} ${lift.unit}. ${lift.then}',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Lean(lift.now, AppType.time),
+            const SizedBox(height: 12),
+            Text('${lift.unit}. ${lift.then}', style: AppType.say),
+          ],
+        ),
+      ),
+    ]);
+  }
+}

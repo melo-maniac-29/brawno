@@ -4,6 +4,10 @@ import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
+import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_page.dart';
+import 'package:fit_app/progress/your_year.dart';
+import 'package:fit_app/share/load.dart';
 import 'package:fit_app/progress/you_sections.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -36,14 +40,9 @@ typedef _Data = ({
   List<WorkoutSummary> inMonth,
   ThisWeek week,
   BodyWeight? weight,
+  YearMarksData? year,
+  Review? review,
 });
-
-/// The workouts that count, as for weeks in a row: not those where only the warm-up or a stretch of a
-/// workout was done.
-Future<List<WorkoutSummary>> _counted(DateTime from, DateTime to) async => [
-  for (final w in await store.workoutsBetween(fromMs: from.millisecondsSinceEpoch, toMs: to.millisecondsSinceEpoch))
-    if (w.counts) w,
-];
 
 /// The number rises once a day.
 DateTime? _rose;
@@ -92,11 +91,20 @@ class _YouTabState extends State<YouTab> {
         inMonth: <WorkoutSummary>[],
         week: week,
         weight: weight,
+        year: null,
+        review: null,
       );
     }
     final monday = weekStart(now);
     final current = _thisMonth;
-    final inMonth = await _counted(month, DateTime(month.year, month.month + 1));
+    // All that count, once: the month, the year and the year looked back on are taken from these.
+    final all = await countedWorkouts(now);
+    List<WorkoutSummary> of(DateTime month) => [
+      for (final w in all)
+        if (dayOf(w.startedMs) case final day when day.year == month.year && day.month == month.month) w,
+    ];
+    final days = [for (final w in all) dayOf(w.startedMs)];
+    final inMonth = of(month);
     final (:stronger, :lifts) = await loadLifts(now);
     return (
       last: last,
@@ -107,15 +115,15 @@ class _YouTabState extends State<YouTab> {
             DateTime(monday.year, monday.month, monday.day - 7 * i).millisecondsSinceEpoch,
         ]),
       ),
-      thisMonth: month == current
-          ? inMonth.length
-          : (await _counted(current, DateTime(current.year, current.month + 1))).length,
+      thisMonth: of(current).length,
       stronger: stronger,
       lifts: lifts,
       month: month,
       inMonth: inMonth,
       week: week,
       weight: weight,
+      year: YearMarksData.from(days, now),
+      review: yearInReview(days, now),
     );
   }
 
@@ -260,6 +268,15 @@ class _YouTabState extends State<YouTab> {
       // The month on screen may be newer than what is loaded.
       _Calendar(month: month, now: now, workouts: data.month == month ? data.inMonth : const [], open: _openDay),
       const SizedBox(height: 10),
+      if (data.review case final review?)
+        ValueRow(
+          'Your ${review.year}',
+          under: plural(review.count, 'workout'),
+          onTap: () => _open(YourYearPage(review, now: widget.now)),
+          forward: true,
+        ),
+      // The month says which days, the year says how it goes.
+      if (data.year case final year?) YearBlock(year, onTap: () => _open(YearPage(now: widget.now))),
       ValueRow(
         'All workouts',
         under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',

@@ -5,6 +5,8 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/progress/source.dart';
+import 'package:fit_app/share/load.dart';
+import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
@@ -123,6 +125,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
                         .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
               ),
               QuietAction('Do it again', () => openWorkout(context, again: widget.id)),
+              QuietAction('Share a picture', () => openShare(context, () => sharedWorkout(widget.id))),
               QuietAction('Delete', _delete),
             ],
           ),

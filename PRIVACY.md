@@ -48,6 +48,10 @@ backup file.
   A backup holds everything, so treat it as private.
 - **Share a plan**: a file with the exercises, sets, notes, title and author name goes where you send it. It has
   no weights and no history.
+- **Share a picture**: a picture of a workout, a week or your year goes where you send it, with what you see on it
+  and nothing else. A photo of yours that you put on it is part of the picture, without the place, date or anything
+  else its file said. The app keeps the last picture it handed over until the next file you share; your photo stays
+  where it was.
 
 ## Online features
 

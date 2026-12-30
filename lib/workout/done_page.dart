@@ -1,6 +1,8 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/share/load.dart';
+import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/session.dart';
@@ -246,6 +248,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           children: [
             QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
             QuietAction('Correct it', _correct),
+            QuietAction('Share a picture', () => openShare(context, () => sharedWorkout(widget.id))),
+            if (whole)
+              QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
             if (_team?.keepOffer?.workout == widget.id) QuietAction('Keep this workout', _keep),
           ],
         ),

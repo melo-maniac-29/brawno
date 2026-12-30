@@ -68,7 +68,8 @@ void main() {
     expect(find.text('“Felt good”'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('22.5 kg: 10'), findsOneWidget);
-    expect(find.text('Share a picture'), findsNothing, reason: 'that comes with task 11a');
+    await tester.scrollUntilVisible(find.text('Share a picture'), 100);
+    expect(find.text('Share a picture'), findsOneWidget);
   });
 
   testWidgets('a tap on an exercise opens it', (tester) async {
