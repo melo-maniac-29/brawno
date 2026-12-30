@@ -44,7 +44,13 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
   });
 
   Future<void> _end(String name) async {
-    final yes = await confirm(context, title: 'End coaching with $name?', body: endWords(name), action: 'End coaching');
+    final yes = await confirm(
+      context,
+      title: 'End coaching with $name?',
+      body: endWords(name),
+      action: 'End coaching',
+      cancel: 'Keep coaching',
+    );
     if (!yes || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     await attempt(context, () async {

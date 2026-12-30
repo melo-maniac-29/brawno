@@ -1,9 +1,13 @@
 /// The parts a page is built from.
 library;
 
+import 'dart:async';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +18,18 @@ bool isBigText(BuildContext context) => MediaQuery.textScalerOf(context).scale(1
 /// the page or app comes back into view, or when [of] changes. The old content
 /// stays while loading; a failure is shown in plain words.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder, this.header, this.of, this.failed});
+  const Loader({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.header,
+    this.of,
+    this.failed,
+    this.part = false,
+  });
+
+  /// One part of a longer page: what did not load is said in a line.
+  final bool part;
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
 
@@ -34,6 +49,9 @@ class Loader<T> extends StatefulWidget {
 class _LoaderState<T> extends State<Loader<T>> {
   (T,)? _data;
   String? _error;
+
+  /// The error is a sentence a person can act on.
+  var _plain = false;
   var _latest = 0;
   bool? _visible;
   late final AppLifecycleListener _lifecycle;
@@ -73,16 +91,20 @@ class _LoaderState<T> extends State<Loader<T>> {
     final mine = ++_latest;
     (T,)? data;
     String? error;
+    var plain = false;
     try {
       data = (await widget.load(),);
     } on Object catch (e) {
+      debugPrint('Not loaded: $e');
       error = errorText(e);
+      plain = e is Plain;
     }
     // A later load has the newer answer.
     if (!mounted || mine != _latest) return;
     setState(() {
       _data = data ?? _data;
       _error = error;
+      _plain = plain;
     });
   }
 
@@ -91,11 +113,88 @@ class _LoaderState<T> extends State<Loader<T>> {
     if (_error == null && _data != null) return widget.builder(context, _data!.$1);
     if ((_error, widget.failed) case (final error?, final failed?)) return failed(error, _load);
     // Shrunk to what it holds, so it can also be one part of a longer page.
-    return ListView(shrinkWrap: true, children: [?widget.header, if (_error != null) ErrorNote(_error!, _load)]);
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        ?widget.header,
+        if (_error == null)
+          const _Waiting()
+        else if (_plain)
+          ErrorNote(_error!, _load)
+        else if (widget.part)
+          ErrorNote('That did not load.', _load)
+        else
+          _NotLoaded(_load),
+      ],
+    );
   }
 }
 
-/// What went wrong, and another go.
+/// Nothing for a moment, then one quiet line.
+class _Waiting extends StatefulWidget {
+  const _Waiting();
+
+  @override
+  State<_Waiting> createState() => _WaitingState();
+}
+
+class _WaitingState extends State<_Waiting> {
+  Timer? _wait;
+  var _long = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(const Duration(milliseconds: 300), () => setState(() => _long = true));
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _long
+      ? Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('One moment', style: AppType.text.copyWith(color: context.colors.dim)),
+        )
+      : const SizedBox.shrink();
+}
+
+class _NotLoaded extends StatelessWidget {
+  const _NotLoaded(this.again);
+  final VoidCallback again;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
+            children: [
+              Lean('That did not load', AppType.day, header: true),
+              Text('Your workouts are safe on this phone.', style: AppType.say),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: BigButton('Try again', again, kind: BigKind.second),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What went wrong with one part of a page, and another go.
 class ErrorNote extends StatelessWidget {
   const ErrorNote(this.message, this.onRetry, {super.key});
   final String message;
@@ -107,8 +206,8 @@ class ErrorNote extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(message, style: TextStyle(color: context.colors.hotText)),
-        TextAction('Try again', onRetry),
+        Text(message, style: AppType.text),
+        QuietAction('Try again', onRetry),
       ],
     ),
   );
@@ -213,9 +312,12 @@ class TopBar extends StatelessWidget {
 
 /// A page opened over the tabs.
 class SubPage extends StatelessWidget {
-  const SubPage({super.key, required this.top, required this.child});
+  const SubPage({super.key, required this.top, required this.child, this.foot});
   final Widget top;
   final Widget child;
+
+  /// The button at the bottom. A note stands above it.
+  final Widget? foot;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -227,6 +329,11 @@ class SubPage extends StatelessWidget {
         ],
       ),
     ),
+    bottomNavigationBar: foot == null
+        ? null
+        : SafeArea(
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: foot),
+          ),
   );
 }
 
@@ -311,9 +418,8 @@ class SwitchRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label),
-                    if (under != null)
-                      Text(under!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim)),
+                    Text(label, style: AppType.weight(650, 17)),
+                    if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                   ],
                 ),
               ),

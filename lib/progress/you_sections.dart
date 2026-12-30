@@ -76,7 +76,7 @@ class _YouTrainingState extends _Kept<YouTraining> {
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Loader(load: _load, builder: _body);
+    return Loader(part: true, load: _load, builder: _body);
   }
 
   Widget _body(BuildContext context, _Training data) {
@@ -124,7 +124,7 @@ class _YouTrainingState extends _Kept<YouTraining> {
         if (data.muscles.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text('No sets yet since Monday.', style: _dim(context)),
+            child: Text('Nothing yet since Monday.', style: _dim(context)),
           )
         else ...[
           for (final MapEntry(key: group, value: count) in sets.entries)
@@ -317,6 +317,7 @@ class _YouLiftsState extends _Kept<YouLifts> {
   Widget build(BuildContext context) {
     super.build(context);
     return Loader(
+      part: true,
       load: _load,
       builder: (context, lifts) => lifts == null
           ? const SizedBox.shrink()
@@ -381,6 +382,7 @@ class _YouWeightState extends _Kept<YouWeight> {
   Widget build(BuildContext context) {
     super.build(context);
     return Loader(
+      part: true,
       load: () => latestWeights(rangeStart(3, widget.now())),
       builder: (context, weights) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

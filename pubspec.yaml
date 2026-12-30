@@ -44,6 +44,7 @@ flutter:
     - assets/loops/
     - assets/fonts/OFL.txt
     - assets/licences/
+    - PRIVACY.md
   fonts:
     - family: HankenGrotesk
       fonts:

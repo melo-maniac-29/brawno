@@ -1,3 +1,4 @@
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/player_view.dart';
@@ -147,10 +148,10 @@ void main() {
 
     await tester.hit(find.text('Delete exercise'));
     expect(find.text('Delete My press?'), findsOneWidget);
-    await tester.hit(find.text('Cancel'));
+    await tester.hit(find.text('Keep it'));
     expect(await tester.core(() => store.exercises(search: 'my press')), hasLength(1));
     await tester.hit(find.text('Delete exercise'));
-    await tester.hit(find.text('Delete'));
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(await tester.core(() => store.exercises(search: 'my press')), isEmpty);
     expect(find.text('open'), findsOneWidget);
   });
@@ -219,7 +220,8 @@ void main() {
 
   testWidgets('an unknown exercise says so in plain words', (tester) async {
     await tester.show(const ExercisePage('nothing'));
-    expect(find.text('That exercise does not exist'), findsOneWidget);
+    expect(find.text('That did not load'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('nothing overflows with text at 200%', (tester) async {

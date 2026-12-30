@@ -45,6 +45,7 @@ Future<bool> takeDown(BuildContext context, Published plan) async {
     title: 'Take down ${plan.title}?',
     body: 'Nobody can find or open it any more. Phones that saved it keep their copy.',
     action: 'Take down',
+    cancel: 'Leave it up',
   );
   if (!sure || !context.mounted) return false;
   final sent = await send(

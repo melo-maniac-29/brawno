@@ -93,7 +93,7 @@ void main() {
     await tester.usualWeek();
     await tester.openWeek();
     await tester.hit(find.widgetWithText(SlantButton, 'Rename'));
-    await tester.enterText(find.byType(TextFormField), 'Winter');
+    await tester.enterText(find.byType(TextField), 'Winter');
     await tester.hit(find.text('Save'));
     expect((await tester.activeWeek()).name, 'Winter');
     expect(find.text('Winter'), findsOneWidget);
@@ -104,14 +104,12 @@ void main() {
     }
     await tester.hit(find.text('Delete'));
     expect(find.textContaining('no week until you pick one'), findsOneWidget);
-    // Red is for muscles, finished work and errors.
-    final answer = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Delete'));
-    final colors = tester.element(find.byType(AlertDialog)).colors;
-    expect(answer.style!.foregroundColor!.resolve({}), colors.ink);
-    await tester.hit(find.text('Cancel'));
+    // What takes something away is never the bright button.
+    expect(tester.widget<BigButton>(find.widgetWithText(BigButton, 'Delete')).kind, BigKind.second);
+    await tester.hit(find.text('Keep it'));
     expect(await tester.core(store.weeks), hasLength(1));
     await tester.hit(find.text('Delete'));
-    await tester.hit(find.text('Delete').last);
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(await tester.core(store.weeks), isEmpty);
     expect(await tester.routineNames(), ['Push', 'Pull', 'Legs']);
   });

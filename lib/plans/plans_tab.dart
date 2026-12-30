@@ -152,7 +152,7 @@ class _PlansTabState extends State<PlansTab> {
       key: ValueKey((online?.lists, _people)),
       source: _source,
       filter: planFilter(place: _place, days: _days, search: _search),
-      empty: 'No plan like that yet. Try other days, or make your own.',
+      empty: 'No plan like that yet.',
       leading: [
         if (online != null) _searchField(),
         _chips([

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -64,7 +65,14 @@ class BigButton extends StatefulWidget {
 }
 
 class _BigButtonState extends State<BigButton> {
-  final _states = WidgetStatesController();
+  late final _states = WidgetStatesController()..addListener(_press);
+  var _pressed = false;
+
+  /// Only for a press: the button also tells, while it is being built, that it was turned off.
+  void _press() {
+    final pressed = _states.value.contains(WidgetState.pressed);
+    if (pressed != _pressed) setState(() => _pressed = pressed);
+  }
 
   @override
   void dispose() {
@@ -80,10 +88,8 @@ class _BigButtonState extends State<BigButton> {
       BigKind.second => (c.up2, c.ink),
       BigKind.level => (c.bg, c.ink),
     };
-    return ListenableBuilder(
-      listenable: _states,
-      builder: (context, button) =>
-          Transform.scale(scaleX: _states.value.contains(WidgetState.pressed) ? 0.98 : 1, child: button),
+    return Transform.scale(
+      scaleX: _pressed ? 0.98 : 1,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
         child: FilledButton(
@@ -198,6 +204,100 @@ class PageHead extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The mark of the one in use.
+class ChosenMark extends StatelessWidget {
+  const ChosenMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 28,
+    height: 10,
+    child: DecoratedBox(
+      decoration: ShapeDecoration(color: context.colors.ink, shape: const SkewBorder()),
+    ),
+  );
+}
+
+/// The title of a page, large and leaning, with at most one thing to do at its right.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, {super.key, this.action});
+  final String title;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+    child: action == null
+        ? Lean(title, AppType.question, header: true)
+        : Row(
+            spacing: 16,
+            children: [
+              Expanded(child: Lean(title, AppType.question, header: true)),
+              action!,
+            ],
+          ),
+  );
+}
+
+/// A row with a name and, at the right, how it is now. With large words that goes below.
+class ValueRow extends StatelessWidget {
+  const ValueRow(this.name, {super.key, this.value, this.under, this.onTap, this.forward = false, this.pale = false});
+  final String name;
+  final String? value, under;
+  final VoidCallback? onTap;
+
+  /// It leads to another page.
+  final bool forward;
+
+  /// Not to be had just now.
+  final bool pale;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(name, style: AppType.weight(650, 17).copyWith(color: pale ? dim : null)),
+        if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
+      ],
+    );
+    final now = value == null ? null : Text(value!, style: AppType.weight(650, 16));
+    final end = forward ? Glyph(Glyphs.forward, size: 16, color: dim) : null;
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: now != null && isBigText(context)
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [words, now],
+              )
+            : Row(
+                spacing: 16,
+                children: [
+                  Expanded(child: words),
+                  ?now,
+                  ?end,
+                ],
+              ),
+      ),
+    );
+    // A width of its own, also where the page gives none.
+    final wide = SizedBox(width: double.infinity, child: row);
+    if (onTap == null) return MergeSemantics(child: wide);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        onTapHint: value == null ? null : 'change',
+        child: InkWell(onTap: onTap, child: wide),
+      ),
+    );
+  }
 }
 
 /// Minus or plus. Holding it repeats.

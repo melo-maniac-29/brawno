@@ -512,7 +512,7 @@ void main() {
     await tester.load(const AccountPage());
     await tester.tapText('Sign out');
     expect(find.textContaining('One change has not been sent'), findsOneWidget);
-    await tester.tapText('Cancel');
+    await tester.tapText('Stay signed in');
     expect(online!.signedIn, isTrue);
     expect(await tester.core(() => store.outbox(account: FakeService.myId)), hasLength(1));
     online!.dispose();

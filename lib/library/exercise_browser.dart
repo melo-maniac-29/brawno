@@ -91,6 +91,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
           child: _search.isEmpty && _group == 'All'
               ? _list(data.$1, data.$2, data.$4)
               : Loader(
+                  part: true,
                   of: (_search, _group),
                   load: () => store.exercises(search: _search, group: _group == 'All' ? null : _group),
                   builder: (context, found) => _list(found, data.$2, data.$4),

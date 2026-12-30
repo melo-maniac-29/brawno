@@ -264,6 +264,7 @@ class _ClientPageState extends State<ClientPage> {
       title: fullDay(DateTime.parse(date), today()),
       body: 'This day was changed just once. Go back to what the week says?',
       action: 'Back to the week',
+      cancel: 'Keep the change',
     );
     if (!yes || !mounted) return;
     await _change(() => store.bookAsWeek(account: _account, relation: widget.relation, date: date));
@@ -359,6 +360,7 @@ class _ClientPageState extends State<ClientPage> {
           'We delete our copy, and this app deletes yours. ${client.name} keeps their week. '
           'We can’t undo what you saved elsewhere.',
       action: 'End coaching',
+      cancel: 'Keep coaching',
     );
     if (!yes || !mounted) return;
     final navigator = Navigator.of(context);

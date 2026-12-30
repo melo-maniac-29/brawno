@@ -84,6 +84,7 @@ Future<bool> block(BuildContext context, {required String id, required String na
     title: 'Block $name?',
     body: 'You will not see each other’s plans or profile, and you stop following each other.',
     action: 'Block',
+    cancel: 'Do not block',
   );
   if (!sure || !context.mounted) return false;
   return send(context, 'Block $name', 'PUT', '/v1/blocks/$id', done: '$name is blocked.');

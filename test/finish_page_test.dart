@@ -170,7 +170,7 @@ void main() {
     expect(live.workout, isNotNull);
     await tester.finishNow();
     await tester.hit(find.text('Delete it'));
-    await tester.hit(find.widgetWithText(TextButton, 'Delete'));
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(live.workout, null);
     expect(await tester.savedWorkouts(), 0);
     expect(find.byType(DonePage), findsNothing);
@@ -477,7 +477,7 @@ void main() {
     await tester.hit(find.text('Correct it'));
     expect(find.byType(PastWorkoutPage), findsOneWidget);
     await tester.hit(find.text('Delete'));
-    await tester.hit(find.widgetWithText(TextButton, 'Delete'));
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(find.byType(PastWorkoutPage), findsNothing);
     expect(find.byType(DonePage), findsNothing);
     expect(await tester.savedWorkouts(), 0);

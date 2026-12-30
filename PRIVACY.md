@@ -27,7 +27,7 @@ The files that draw the 3D figure, and in a build with online features what is u
 
 The files of a few simple stretches and walks come inside the app and are not downloaded.
 
-Each file is downloaded once, checked, and kept until you choose **Clear downloads**. The app sends nothing about
+Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Loaded movements**. The app sends nothing about
 you with these requests. As with any download, GitHub receives your IP address, the name of the file, which tells
 it which exercise it is, and the time. GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
@@ -44,7 +44,7 @@ backup file.
 
 ## What leaves your phone when you say so
 
-- **Backup** and **Export**: a file with your data goes to the app or place you choose. It is not encrypted.
+- **Make a backup** and **A table of all sets**: a file with your data goes to the app or place you choose. It is not encrypted.
   A backup holds everything, so treat it as private.
 - **Share a plan**: a file with the exercises, sets, notes, title and author name goes where you send it. It has
   no weights and no history.

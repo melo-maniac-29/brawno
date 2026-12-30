@@ -87,7 +87,7 @@ void main() {
     await tester.hit(done());
     expect(alert.at, isNotNull);
     await tester.show(const SettingsPage());
-    const label = 'Alert when rest is over';
+    const label = 'Tell me when rest is over';
     bool on() => tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, label)).value;
     expect(on(), isTrue);
 
@@ -101,9 +101,9 @@ void main() {
     alert.permitted = false;
     alert.grants = false;
     await tester.show(const SettingsPage());
-    await tester.hit(find.text('Alert when rest is over'));
+    await tester.hit(find.text('Tell me when rest is over'));
     expect(alert.asked, 1);
-    expect(find.textContaining('phone settings'), findsOneWidget);
-    expect(tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, 'Alert when rest is over')).value, isFalse);
+    expect(find.textContaining("phone's settings"), findsOneWidget);
+    expect(tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, 'Tell me when rest is over')).value, isFalse);
   });
 }

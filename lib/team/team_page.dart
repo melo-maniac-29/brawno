@@ -123,6 +123,7 @@ Future<void> leavingTheOther(BuildContext context, Future<void> Function() job) 
       title: 'Leave your other team workout?',
       body: 'You can be in one at a time.',
       action: 'Leave it',
+      cancel: 'Stay in it',
     );
     // The question was asked of whoever was signed in then.
     if (!sure || !identical(by, online!.current)) return;

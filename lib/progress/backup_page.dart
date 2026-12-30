@@ -5,8 +5,8 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,12 +21,12 @@ String _day(int ms) {
   return '${day.day} ${monthName(day, DateTime.now())}';
 }
 
-/// "12 workouts, 3 routines and 2 body weights".
+/// "12 workouts, 3 plans and 2 body weights". A routine is a saved workout, a week a plan.
 String _holds(BackupSummary s) {
   final parts = [
     if (s.workouts > 0) plural(s.workouts, 'workout'),
-    if (s.routines > 0) plural(s.routines, 'routine'),
-    if (s.weeks > 0) plural(s.weeks, 'week'),
+    if (s.routines > 0) plural(s.routines, 'saved workout'),
+    if (s.weeks > 0) plural(s.weeks, 'plan'),
     if (s.exercises > 0) plural(s.exercises, 'own exercise'),
     if (s.bodyWeights > 0) plural(s.bodyWeights, 'body weight'),
   ];
@@ -69,42 +69,12 @@ class _BackupRowState extends State<BackupRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final last = _last;
-    return MergeSemantics(
-      child: Ruled(
-        line: false,
-        minHeight: 72,
-        onTap: _open,
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Backup'),
-                  Text(
-                    'Save, restore or export',
-                    style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim),
-                  ),
-                ],
-              ),
-              if (last != null)
-                Text(
-                  capitalised(relativeDay(dayOf(last), DateTime.now(), inText: true)),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ValueRow(
+    'Backup',
+    under: 'Your workouts are only on this phone',
+    value: _last == null ? 'Never' : capitalised(relativeDay(dayOf(_last!), DateTime.now(), inText: true)),
+    onTap: _open,
+  );
 }
 
 /// Back up, restore and export. With [welcome], for a phone with nothing on it yet: restore only.
@@ -168,20 +138,20 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _restore() => _do(() async {
     _refuseWhileRunning();
     final json = await pickFile(maxBytes: maxBackupBytes);
-    if (json != null) await _replaceWith(json, 'This file');
+    if (json != null) await _replaceWith(json);
   });
 
   Future<void> _putBack() => _do(() async {
     _refuseWhileRunning();
     final json = await safetyCopy();
-    if (json != null) await _replaceWith(json, 'The copy');
+    if (json != null) await _replaceWith(json);
   });
 
   void _refuseWhileRunning() {
-    if (live.workout != null) throw StateError('Finish or discard the running workout first.');
+    if (live.workout != null) throw StateError('Finish the running workout first.');
   }
 
-  Future<void> _replaceWith(String json, String what) async {
+  Future<void> _replaceWith(String json) async {
     final file = await store.lookAtBackup(json: json);
     final here = await presentData();
     if (!mounted) return;
@@ -192,103 +162,103 @@ class _BackupPageState extends State<BackupPage> {
         : first == last
         ? ' ${file.workouts == 1 ? 'The workout is' : 'The workouts are'} from $first.'
         : ' The workouts are from $first to $last.';
-    final replaced = _empty(here)
-        ? ''
-        : '\n\nOn this phone now: ${_holds(here)}. All of it is replaced, settings too. '
-              'A copy is kept first, so you can put it back.';
+    final inFile = '**In the file**, from ${_day(file.madeMs)}: ${_holds(file)}.$dates';
+    final nothingHere = _empty(here);
     final yes = await confirm(
       context,
-      title: _empty(here) ? 'Restore this backup?' : 'Replace everything on this phone?',
-      body: '$what, made ${_when(file.madeMs)}, holds ${_holds(file)}.$dates$replaced',
-      action: _empty(here) ? 'Restore' : 'Replace everything',
-      cancel: _empty(here) ? 'Cancel' : 'Keep what I have',
+      title: nothingHere ? 'Bring this back?' : 'Replace everything?',
+      body: nothingHere
+          ? inFile
+          : '$inFile\n\n**On this phone now:** ${_holds(here)}. They go, your settings too.'
+                '\n\nWe keep a copy first, so you can go back.',
+      action: nothingHere ? 'Bring it back' : 'Replace everything',
+      cancel: nothingHere ? 'Not now' : 'Keep what I have',
+      takes: !nothingHere,
+      grave: !nothingHere,
     );
     if (!yes || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     await restoreBackup(json);
-    // Restored from here on, whatever happens while showing it.
-    messenger.showSnackBar(SnackBar(content: Text('Restored ${_holds(file)}.')));
+    // Back from here on, whatever happens while showing it.
+    showNote(messenger, 'Back again: ${_holds(file)}');
     await reloadApp();
     if (widget.welcome) navigator.popUntil((route) => route.isFirst);
   }
 
+  Future<void> _make() => _do(() async {
+    await shareBackup();
+    // The app cannot know whether it did.
+    if (mounted) showNote(ScaffoldMessenger.of(context), 'Check that it arrived.');
+  });
+
   @override
   Widget build(BuildContext context) {
-    final dim = TextStyle(color: context.colors.dim);
     final last = _last;
     final before = _before;
-
-    Widget row(String label, String under, VoidCallback onTap) => MergeSemantics(
-      child: Ruled(
-        line: false,
-        minHeight: 72,
-        onTap: _busy ? null : onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label),
-            Text(under, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.dim)),
-          ],
-        ),
-      ),
-    );
-
     return SubPage(
-      top: const PageTop(back: true, title: 'Backup'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListenableBuilder(
-              listenable: live,
-              builder: (context, _) => ListView(
-                children: [
-                  Say(
-                    widget.welcome
-                        ? 'Bring your training back.'
-                        : last == null
-                        ? 'No backup shared yet.'
-                        : 'Backup shared ${_when(last)}.',
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: Text(
-                      widget.welcome
-                          ? 'Choose a backup file you made with Brawno. You see what is in it before anything happens.'
-                          : 'A backup is one file with your workouts, routines, weeks, exercises, body weight and settings. '
-                                'Send it somewhere other than this phone, and check that it arrived.',
-                      style: dim,
-                    ),
-                  ),
-                  if (!widget.welcome) ...[
-                    row(
-                      'Restore from a file',
-                      live.workout == null
-                          ? 'Replaces what is on this phone'
-                          : 'Finish or discard your running workout first',
-                      _restore,
-                    ),
-                    row('Export workouts', 'A CSV file for spreadsheets. It cannot be restored.', () => _do(shareCsv)),
-                    if (before != null)
-                      row(
-                        'Put back what was here before',
-                        '${capitalised(_holds(before))}, saved ${_when(before.madeMs)}',
-                        _putBack,
-                      ),
-                  ],
-                ],
+      top: const PageHead(),
+      foot: BigButton(
+        widget.welcome ? 'Choose a file' : 'Make a backup',
+        _busy ? null : (widget.welcome ? _restore : _make),
+      ),
+      child: ListenableBuilder(
+        listenable: live,
+        builder: (context, _) {
+          final running = live.workout != null;
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              const PageTitle('Backup'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+                child: Text(
+                  widget.welcome
+                      ? 'Bring your training back.'
+                      : last == null
+                      ? 'None yet.'
+                      : 'The last one was on ${_day(last)}.',
+                  style: AppType.say,
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: widget.welcome
-                ? MainButton('Choose a file', _busy ? null : _restore)
-                : MainButton('Back up now', _busy ? null : () => _do(shareBackup)),
-          ),
-        ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Text(
+                  widget.welcome
+                      ? 'Choose the backup file you made with Brawno. You see what is in it before anything happens.'
+                      : 'Your workouts are only on this phone. A backup is one file with all of them. '
+                            'Send it somewhere else, for example to yourself.',
+                  style: AppType.text,
+                ),
+              ),
+              if (!widget.welcome) ...[
+                ValueRow(
+                  'Bring a backup back',
+                  under: running ? 'Finish the running workout first' : 'It replaces what is on this phone',
+                  forward: true,
+                  pale: running,
+                  onTap: _busy || running ? null : _restore,
+                ),
+                ValueRow(
+                  'A table of all sets',
+                  under: 'For a spreadsheet. It cannot be brought back',
+                  forward: true,
+                  onTap: _busy ? null : () => _do(shareCsv),
+                ),
+                if (before != null)
+                  ValueRow(
+                    'Go back to before',
+                    under: running
+                        ? 'Finish the running workout first'
+                        : '${capitalised(_holds(before))}, from ${_when(before.madeMs)}',
+                    forward: true,
+                    pale: running,
+                    onTap: _busy || running ? null : _putBack,
+                  ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

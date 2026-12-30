@@ -83,7 +83,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  widget.source.own ? 'No workouts yet. Finish one and it shows up here.' : 'No workouts yet.',
+                  widget.source.own ? 'None yet. Do one and it stands here.' : 'None yet.',
                   style: TextStyle(color: context.colors.dim),
                 ),
               ),

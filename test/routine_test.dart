@@ -1,3 +1,4 @@
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
@@ -55,10 +56,10 @@ void main() {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutinePage(id));
     await tester.hit(find.text('Delete'));
-    await tester.hit(find.text('Cancel'));
+    await tester.hit(find.text('Keep it'));
     expect(await routines(tester), hasLength(1));
     await tester.hit(find.text('Delete'));
-    await tester.hit(find.widgetWithText(TextButton, 'Delete').last);
+    await tester.hit(find.widgetWithText(BigButton, 'Delete'));
     expect(await routines(tester), isEmpty);
     expect(find.text('open'), findsOneWidget);
   });

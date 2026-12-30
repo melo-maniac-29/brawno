@@ -65,7 +65,7 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
 
   Widget _body(BuildContext context, List<BodyWeight> all) {
     if (all.isEmpty) {
-      return ListView(children: const [Say('Nothing logged yet. Add your weight to see it over time.')]);
+      return ListView(children: const [Say('Write it down now and then. You see how it changes.')]);
     }
     final now = widget.now();
     final points = [for (final w in all) (ms: w.atMs, value: w.grams)];

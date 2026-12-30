@@ -1,3 +1,4 @@
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
@@ -87,7 +88,7 @@ void main() {
 
     final before = dataChanged.value;
     await tester.tapAndAnswer(find.text('Delete'));
-    await tester.tapAndAnswer(find.widgetWithText(TextButton, 'Delete').last);
+    await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Delete'));
     expect(find.byType(PastWorkoutPage), findsNothing);
     expect(await tester.core(() => workouts(limit: 10)), isEmpty);
     expect(dataChanged.value, before + 1);

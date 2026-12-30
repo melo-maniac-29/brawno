@@ -112,6 +112,7 @@ class _TeamSheet extends StatelessWidget {
                 title: 'End it for everyone?',
                 body: 'Everyone keeps their own workout.',
                 action: 'End it',
+                cancel: 'Go on training',
               );
               if (!sure || !context.mounted) return;
               if (await attempt(page, session.end) && context.mounted) close();
@@ -169,6 +170,7 @@ class _PersonSheet extends StatelessWidget {
                 title: 'Remove ${member.name}?',
                 body: 'They will not be able to join this one again.',
                 action: 'Remove',
+                cancel: 'Let them stay',
               );
               if (!sure || !context.mounted) return;
               if (await attempt(page, () => session.remove(id)) && context.mounted) Navigator.pop(context);

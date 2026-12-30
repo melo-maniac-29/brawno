@@ -291,6 +291,7 @@ class _AccountPageState extends State<AccountPage> {
               ? 'One change has not been sent. Signing out throws it away.'
               : '$unsent changes have not been sent. Signing out throws them away.',
           action: 'Sign out',
+          cancel: 'Stay signed in',
         );
         if (!sure || !mounted) return;
       }
@@ -312,6 +313,7 @@ class _AccountPageState extends State<AccountPage> {
           'Your profile, your published plans, whom you follow and whom you block are removed for good. '
           'Plans other people saved stay on their phones. Your training on this phone is not touched.',
       action: 'Delete account',
+      cancel: 'Keep my account',
     );
     if (sure && mounted) await _leave(online!.deleteAccount, ask: false);
   }

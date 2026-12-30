@@ -6,6 +6,7 @@ import 'package:fit_app/src/rust/api/store.dart' as api;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/you/licences.dart';
+import 'package:fit_app/you/licences_page.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,21 +38,27 @@ void main() {
 
   testWidgets('each setting survives reopening the data file', (tester) async {
     await tester.show(const SettingsPage());
-    await tester.tapAndAnswer(find.text('Dark'));
+    Future<void> set(String row, String value) async {
+      await tester.scrollUntilVisible(find.text(row), 80, scrollable: find.byType(Scrollable).first);
+      await tester.tapAndAnswer(find.text(row));
+      await tester.tapAndAnswer(find.text(value).last);
+    }
+
+    expect(find.text('As the phone'), findsOneWidget);
+    await set('Colours', 'Dark');
     expect((await reopened(tester)).theme, core.Theme.dark);
     expect(themeMode.value, ThemeMode.dark);
+    expect(find.text('Dark'), findsOneWidget, reason: 'the value shown is the one in use');
 
-    await tester.tapAndAnswer(find.text('lb'));
+    await set('Weight', 'lb');
     expect((await reopened(tester)).pounds, isTrue);
-    await tester.tapAndAnswer(find.text('miles'));
+    await set('Distance', 'miles');
     expect((await reopened(tester)).miles, isTrue);
-    await tester.tapAndAnswer(find.text('Female'));
+    await set('The figure', 'Woman');
     expect((await reopened(tester)).femaleBody, isTrue);
-    await tester.tapAndAnswer(find.text('Keep screen on'));
+    await tester.tapAndAnswer(find.text('Screen stays on while I train'));
     expect((await reopened(tester)).keepAwake, isFalse);
-
-    await tester.tapAndAnswer(find.text('Rest between sets'));
-    await tester.tapAndAnswer(find.text('2:00'));
+    await set('Rest between sets', '2:00');
     final kept = await reopened(tester);
     // A map is equal only to itself, so it is looked at apart.
     expect(kept.weightSteps, isEmpty);
@@ -72,22 +79,82 @@ void main() {
     expect(find.text('2:00'), findsOneWidget);
   });
 
-  testWidgets('clear downloads says how much, asks, and removes the files', (tester) async {
+  testWidgets('the loaded movements say how much, and are deleted only after asking', (tester) async {
     final file = File('${downloads.path}/clips/a.bin');
     await tester.core(() async {
       await file.create(recursive: true);
       await file.writeAsBytes(List.filled(2500000, 0));
     });
     await tester.show(const SettingsPage());
-    await tester.scrollUntilVisible(find.text('Clear downloads'), 100, scrollable: find.byType(Scrollable).first);
-    expect(find.text('2.5 MB on this phone'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Clear downloads'));
+    Future<void> row() =>
+        tester.scrollUntilVisible(find.text('Loaded movements'), 80, scrollable: find.byType(Scrollable).first);
+    await row();
+    expect(find.text('2.5 MB'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('Loaded movements'));
+    expect(find.text('They load again when you open them. That needs internet.'), findsOneWidget);
     await tester.tapAndAnswer(find.text('Keep them'));
     expect(file.existsSync(), isTrue);
-    await tester.tapAndAnswer(find.text('Clear downloads'));
-    await tester.tapAndAnswer(find.text('Clear'));
+    await tester.tapAndAnswer(find.text('Loaded movements'));
+    await tester.tapAndAnswer(find.text('Delete'));
     expect(file.existsSync(), isFalse);
-    expect(find.text('Nothing downloaded'), findsOneWidget);
+    await row();
+    expect(find.text('None'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('Loaded movements'));
+    expect(find.text('Delete loaded movements?'), findsNothing, reason: 'nothing to delete, so no button');
+  });
+
+  testWidgets('the backup row says when, and that the workouts are only here', (tester) async {
+    await tester.show(const SettingsPage());
+    await tester.scrollUntilVisible(find.text('Backup'), 80, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Never'), findsOneWidget);
+    expect(find.text('Your workouts are only on this phone'), findsOneWidget);
+  });
+
+  testWidgets('privacy opens from the app itself, and says what the file says', (tester) async {
+    await tester.show(const SettingsPage());
+    await tester.scrollUntilVisible(find.text('Privacy'), 80, scrollable: find.byType(Scrollable).first);
+    await tester.tapAndAnswer(find.text('Privacy'));
+    expect(find.text('What stays on your phone'), findsOneWidget);
+    expect(find.textContaining('**', findRichText: true), findsNothing);
+    expect(find.textContaining('](', findRichText: true), findsNothing);
+  });
+
+  testWidgets('it says that no coach has checked the plans', (tester) async {
+    await tester.show(const SettingsPage());
+    final words = find.textContaining('No coach has checked them.', findRichText: true);
+    await tester.scrollUntilVisible(words, 100, scrollable: find.byType(Scrollable).first);
+    expect(words, findsOneWidget);
+  });
+
+  testWidgets('every licence is in the list, and its text on the next page', (tester) async {
+    addLicences();
+    final names = await tester.core(
+      () async => {for (final l in await LicenseRegistry.licenses.toList()) ...l.packages},
+    );
+    await tester.show(const LicencesPage());
+    // The texts are read from the app's files, which takes real time.
+    for (var i = 0; i < 100 && find.byType(Scrollable).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    for (final name in ['gym3d (exercise equipment)', 'Hanken Grotesk (font)']) {
+      expect(names, contains(name));
+    }
+    final list = find.byType(Scrollable).first;
+    final seen = <String>[];
+    for (var turns = 0; turns < 300; turns++) {
+      for (final text in tester.widgetList<Text>(find.descendant(of: list, matching: find.byType(Text)))) {
+        if (!seen.contains(text.data)) seen.add(text.data!);
+      }
+      final at = tester.state<ScrollableState>(list).position;
+      if (at.pixels >= at.maxScrollExtent) break;
+      await tester.drag(list, const Offset(0, -300));
+      await tester.pump();
+    }
+    expect(names.difference(seen.toSet()), isEmpty);
+    expect(seen.length, names.length + 1, reason: 'each once, under the title');
+    await tester.tapAndAnswer(find.text(seen.last));
+    expect(find.byType(LicenceTextPage), findsOneWidget);
   });
 
   testWidgets('licences list the player and the gym3d exercise data', (tester) async {

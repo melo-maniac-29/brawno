@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/coach.dart';
@@ -16,7 +19,6 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -131,12 +133,21 @@ class _ShellState extends State<Shell> {
     if (!mounted || part == null || !part.lost) return;
     part.told();
     unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          content: const Text(lostWords),
-          actions: [TextAction('OK', () => Navigator.pop(context))],
+      openSheet<void>(
+        context,
+        (context) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(lostWords, style: AppType.text),
+              ),
+              BigButton('Close', () => Navigator.pop(context)),
+            ],
+          ),
         ),
       ),
     );

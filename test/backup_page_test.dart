@@ -6,6 +6,7 @@ import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Week;
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,30 +63,31 @@ void main() {
   testWidgets('backing up and exporting hand over a file, and only a backup is noted', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 20)));
     await tester.show(const BackupPage());
-    expect(find.text('No backup shared yet.'), findsOneWidget);
-    await choose(tester, 'Export workouts');
+    expect(find.text('None yet.'), findsOneWidget);
+    await choose(tester, 'A table of all sets');
     expect(sent.single.$1, endsWith('.csv'));
     expect(sent.single.$2, contains('Dumbbell bench press'));
-    expect(find.text('No backup shared yet.'), findsOneWidget);
-    await choose(tester, 'Back up now');
+    expect(find.text('None yet.'), findsOneWidget);
+    await choose(tester, 'Make a backup');
     expect(sent.last.$1, matches(r'^brawno-backup-\d{4}-\d\d-\d\d\.json$'));
     expect(sent.last.$2, contains('"format":1'));
-    expect(find.textContaining('Backup shared today at'), findsOneWidget);
+    expect(find.textContaining('The last one was on '), findsOneWidget);
+    expect(find.text('Check that it arrived.'), findsOneWidget);
   });
 
   testWidgets('a failed share says why and notes nothing', (tester) async {
     sendFile = (_, _) async => throw StateError('No app can take the file');
     await tester.show(const BackupPage());
-    await choose(tester, 'Back up now');
+    await choose(tester, 'Make a backup');
     expect(find.text('No app can take the file'), findsOneWidget);
-    expect(find.text('No backup shared yet.'), findsOneWidget);
+    expect(find.text('None yet.'), findsOneWidget);
     expect(names(), isEmpty);
   });
 
   testWidgets('a backup of one day names that day once', (tester) async {
     picked = await otherPhone(tester, count: 1);
     await tester.show(const BackupPage());
-    await choose(tester, 'Restore from a file');
+    await choose(tester, 'Bring a backup back');
     expect(find.textContaining('The workout is from 1 November'), findsOneWidget);
     expect(find.textContaining(' to 1 November'), findsNothing);
   });
@@ -93,21 +95,27 @@ void main() {
   testWidgets('restore says what goes, keeps a copy, and can be put back', (tester) async {
     picked = await otherPhone(tester);
     await tester.show(const BackupPage());
-    await choose(tester, 'Restore from a file');
-    expect(find.textContaining('holds 2 workouts'), findsOneWidget);
+    await choose(tester, 'Bring a backup back');
+    expect(find.textContaining('In the file, from 5 November: 2 workouts.'), findsOneWidget);
     expect(find.textContaining('On this phone now: 1 workout.'), findsOneWidget);
+    expect(tester.widget<BigButton>(find.byType(BigButton).last).label, 'Keep what I have');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.answer();
+    expect(await workouts(tester), 1, reason: 'a tap outside changes nothing');
+    await choose(tester, 'Bring a backup back');
     await choose(tester, 'Keep what I have');
     expect(await workouts(tester), 1);
     expect(names(), isEmpty);
 
-    await choose(tester, 'Restore from a file');
+    await choose(tester, 'Bring a backup back');
     final changes = dataChanged.value;
     await choose(tester, 'Replace everything');
+    expect(find.text('Back again: 2 workouts'), findsOneWidget);
     expect(await workouts(tester), 2);
     expect(dataChanged.value, greaterThan(changes));
     expect(names(), ['before-restore.json']);
 
-    await choose(tester, 'Put back what was here before');
+    await choose(tester, 'Go back to before');
     await choose(tester, 'Replace everything');
     expect(await workouts(tester), 1);
     // Only the latest copy is kept: what was there just now.
@@ -127,10 +135,10 @@ void main() {
       return store.writeBackup(nowMs: DateTime(2026, 11, 5).millisecondsSinceEpoch);
     });
     await tester.show(const BackupPage());
-    await choose(tester, 'Restore from a file');
+    await choose(tester, 'Bring a backup back');
     // A phone with only weeks is not empty.
-    expect(find.textContaining('holds 2 weeks'), findsOneWidget);
-    expect(find.textContaining('On this phone now: 2 weeks.'), findsOneWidget);
+    expect(find.textContaining('2 plans.'), findsWidgets);
+    expect(find.textContaining('On this phone now: 2 plans.'), findsOneWidget);
   });
 
   testWidgets('a file that is refused changes nothing, not the earlier copy either', (tester) async {
@@ -139,8 +147,8 @@ void main() {
     for (final bad in ['not a backup', '{"format": 99}']) {
       picked = bad;
       await tester.show(const BackupPage());
-      await choose(tester, 'Restore from a file');
-      expect(find.byType(AlertDialog), findsNothing);
+      await choose(tester, 'Bring a backup back');
+      expect(find.byType(BottomSheet), findsNothing);
       expect(await tester.runAsync(() => restoreBackup(bad).then((_) => false, onError: (_) => true)), isTrue);
     }
     expect(await workouts(tester), 1);
@@ -161,10 +169,9 @@ void main() {
     picked = await otherPhone(tester);
     await tester.runAsync(() => live.start(null));
     await tester.show(const BackupPage());
-    expect(find.text('Finish or discard your running workout first'), findsOneWidget);
-    await choose(tester, 'Restore from a file');
-    expect(find.text('Finish or discard the running workout first.'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Finish the running workout first'), findsOneWidget);
+    await choose(tester, 'Bring a backup back');
+    expect(find.byType(BottomSheet), findsNothing, reason: 'the row is pale and takes no tap');
     final refused = await tester.runAsync(() => restoreBackup(picked!).then((_) => '', onError: (Object e) => '$e'));
     expect(refused, contains('running workout'));
     expect(names(), isEmpty);
@@ -179,10 +186,11 @@ void main() {
     });
     await tester.show(const WelcomePage());
     await choose(tester, 'Bring a backup back');
-    expect(find.text('Back up now'), findsNothing);
+    expect(find.text('Make a backup'), findsNothing);
     await choose(tester, 'Choose a file');
     expect(find.textContaining('On this phone now'), findsNothing);
-    await choose(tester, 'Restore');
+    expect(find.text('Bring this back?'), findsOneWidget);
+    await choose(tester, 'Bring it back');
     expect(await workouts(tester), 2);
     expect(settings.value.welcomed, isTrue);
     expect(find.byType(BackupPage), findsNothing);

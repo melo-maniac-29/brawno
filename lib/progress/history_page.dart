@@ -104,7 +104,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   Widget _body(BuildContext context, _Data data) {
     final e = data.exercise;
     if (data.latest.isEmpty) {
-      final said = widget.source.own ? 'You have not done ${e.name} yet.' : '${e.name} has not been done yet.';
+      final said = widget.source.own ? 'You have not done this yet.' : '${e.name} has not been done yet.';
       return ListView(children: [Say(said)]);
     }
 

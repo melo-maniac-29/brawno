@@ -72,6 +72,7 @@ class _InvitePageState extends State<InvitePage> {
               ],
               const SectionTitle('Invite someone you follow'),
               Loader(
+                part: true,
                 load: _load,
                 builder: (context, friends) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

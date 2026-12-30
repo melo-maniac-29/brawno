@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('an exercise never done says so in one line', (tester) async {
     await tester.show(history());
-    expect(find.text('You have not done Dumbbell bench press yet.'), findsOneWidget);
+    expect(find.text('You have not done this yet.'), findsOneWidget);
     expect(find.byType(LineGraph), findsNothing);
   });
 
@@ -144,12 +144,12 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    await down(tester, find.text('No sets yet since Monday.'));
+    await down(tester, find.text('Nothing yet since Monday.'));
   });
 
   testWidgets('body weight is added with a comma, changed and deleted', (tester) async {
     await tester.show(BodyWeightPage(now: () => now));
-    expect(find.textContaining('Nothing logged yet'), findsOneWidget);
+    expect(find.textContaining('Write it down now and then'), findsOneWidget);
 
     Future<void> save(String typed) async {
       await tester.enterText(find.byType(TextField), typed);

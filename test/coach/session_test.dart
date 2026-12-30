@@ -75,7 +75,7 @@ void main() {
     await ended(tester, unsent: true);
     await tester.load(const Shell());
     expect(find.text(lostWords), findsOneWidget);
-    await tester.hit(find.text('OK'));
+    await tester.hit(find.text('Close'));
     expect(find.text(lostWords), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.load(const Shell());

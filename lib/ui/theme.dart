@@ -214,10 +214,10 @@ abstract final class AppTheme {
         elevation: 0,
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.ink,
-        contentTextStyle: style(15, semi).copyWith(color: c.bg),
+        contentTextStyle: style(16, semi).copyWith(color: c.bg),
         actionTextColor: c.bg,
         shape: const RoundedRectangleBorder(borderRadius: sharp),
-        insetPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       ),
     );
   }

@@ -180,7 +180,7 @@ void main() {
     await tester.tapOn(find.text('Join').last);
     expect(find.text('Leave your other team workout?'), findsOneWidget);
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}')));
-    await tester.tapOn(find.text('Cancel'));
+    await tester.tapOn(find.text('Stay in it'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}')));
     expect(team!.attached, false);
     tries = 0;
@@ -278,7 +278,7 @@ void main() {
     await tester.person('AM');
     await tester.tapOn(find.text('Remove from the team workout'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/$asha')));
-    await tester.tapOn(find.text('Cancel'));
+    await tester.tapOn(find.text('Let them stay'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/$asha')));
     await tester.tapOn(find.text('Remove from the team workout'));
     await tester.tapOn(find.text('Remove'));
@@ -286,7 +286,7 @@ void main() {
     await tester.tapOn(find.byTooltip('Team workout'));
     await tester.tapOn(find.text('End it for everyone'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId')));
-    await tester.tapOn(find.text('Cancel'));
+    await tester.tapOn(find.text('Go on training'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId')));
     await tester.tapOn(find.text('End it for everyone'));
     await tester.tapOn(find.text('End it'));

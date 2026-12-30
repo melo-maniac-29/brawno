@@ -66,6 +66,7 @@ class _JoinPageState extends State<JoinPage> {
                   ),
                 ),
                 Loader(
+                  part: true,
                   load: _names,
                   builder: (context, names) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

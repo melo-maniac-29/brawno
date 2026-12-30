@@ -47,8 +47,7 @@ class _MineState extends State<Mine> {
       return CustomScrollView(
         slivers: [
           const SliverToBoxAdapter(child: SectionTitle('My weeks')),
-          if (weeks.isEmpty)
-            const SliverToBoxAdapter(child: _Line('No week yet. Pick one under Whole week, or make your own.')),
+          if (weeks.isEmpty) const SliverToBoxAdapter(child: _Line('You have no plan yet.')),
           SliverList.builder(itemCount: weeks.length, itemBuilder: (context, i) => _week(weeks[i])),
           SliverToBoxAdapter(
             child: Padding(

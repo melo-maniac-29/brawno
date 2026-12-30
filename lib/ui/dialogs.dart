@@ -1,16 +1,21 @@
 /// Questions, choices and messages shown over a page.
 library;
 
+import 'dart:async';
+
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Says what went wrong.
-void showError(BuildContext context, Object error) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(error))));
+void showError(BuildContext context, Object error) => showNote(ScaffoldMessenger.of(context), errorText(error));
 
 /// Runs a change, saying why if the core refuses it.
 Future<bool> attempt(BuildContext context, Future<void> Function() change) async {
@@ -19,34 +24,84 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change) async
     await change();
     return true;
   } on Object catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    showNote(messenger, errorText(e));
     return false;
   }
 }
 
-/// Asks before something that cannot be taken back.
+/// Asks before something is done: true only for [action]. Back and a tap outside keep everything.
+///
+/// What [takes] something away is never the bright button. Where it could take away years of training
+/// ([grave]), keeping is the bright one and [action] is only words. Words in [body] between `**` are
+/// bold.
 Future<bool> confirm(
   BuildContext context, {
   required String title,
   String? body,
   required String action,
-  String cancel = 'Cancel',
+  String cancel = 'Keep it',
+  bool takes = true,
+  bool grave = false,
 }) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(title),
-        content: body == null ? null : Text(body),
-        actionsOverflowButtonSpacing: 8,
-        actions: [
-          TextAction(cancel, () => Navigator.pop(context, false)),
-          const SizedBox(width: 16),
-          TextAction(action, () => Navigator.pop(context, true)),
-        ],
-      ),
-    ) ??
+    await openSheet<bool>(context, (context) {
+      // The answer that keeps is read first, wherever it stands.
+      Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
+      void answer(bool yes) => Navigator.pop(context, yes);
+      final keep = read(
+        1,
+        grave
+            ? BigButton(cancel, () => answer(false))
+            : Center(child: QuietAction(cancel, () => answer(false), centred: true)),
+      );
+      final other = read(
+        2,
+        grave
+            ? Center(child: QuietAction(action, () => answer(true), centred: true))
+            : BigButton(action, () => answer(true), kind: takes ? BigKind.second : BigKind.main),
+      );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 24, bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            read(0, _Asked(title, body)),
+            const SizedBox(height: 16),
+            for (final button in grave ? [keep, other] : [other, keep])
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: button),
+          ],
+        ),
+      );
+    }) ??
     false;
+
+/// The title and sentences of a question.
+class _Asked extends StatelessWidget {
+  const _Asked(this.title, this.body);
+  final String title;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Lean(title, AppType.sheet, header: true),
+        for (final paragraph in body?.split('\n\n') ?? const <String>[])
+          Text.rich(
+            TextSpan(
+              children: [
+                for (final (i, words) in paragraph.split('**').indexed)
+                  TextSpan(text: words, style: i.isOdd ? AppType.weight(700, 16) : null),
+              ],
+            ),
+            style: AppType.text,
+          ),
+      ],
+    ),
+  );
+}
 
 /// A sheet over the lower part of the page.
 Future<T?> openSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
@@ -66,22 +121,19 @@ class SheetTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 22)),
-        ),
-        if (about != null) Text(about!, style: TextStyle(color: context.colors.dim)),
+        Lean(title, AppType.sheet, header: true),
+        if (about != null) Text(about!, style: AppType.text.copyWith(color: context.colors.dim)),
       ],
     ),
   );
 }
 
-/// One thing to do, with its sign.
+/// One thing to do, with its sign. The one in use of several has the slanted mark.
 class SheetOption extends StatelessWidget {
   const SheetOption(this.icon, this.label, this.onTap, {super.key, this.under, this.selected});
   final IconData? icon;
@@ -93,14 +145,12 @@ class SheetOption extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: Ruled(
-        line: false,
-        minHeight: icon == null ? 48 : 60,
-        selected: selected,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      selected: selected,
+      child: SheetRow(
         onTap: onTap,
+        minHeight: 48,
         child: Row(
           spacing: 16,
           children: [
@@ -110,16 +160,17 @@ class SheetOption extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: selected == false ? text.bodyLarge : text.titleSmall),
-                  if (under != null) Text(under!, style: text.bodySmall!.copyWith(color: context.colors.dim)),
+                  Text(label, style: AppType.weight(selected == false ? 400 : 650, 17)),
+                  if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                 ],
               ),
             ),
+            if (selected == true) const ChosenMark(),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// A few things to do, under [title]. The one chosen is the answer.
@@ -158,34 +209,80 @@ Future<T?> choose<T>(BuildContext context, String title, List<(String, T)> optio
   options: [for (final (label, value) in options) (value, null, label, null)],
 );
 
-/// A short note at the bottom of the page about what was just done.
-void showNote(ScaffoldMessengerState messenger, String text) => messenger
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text)));
-
-/// Asks for a name, starting with [name]. Null when cancelled.
-Future<String?> askName(BuildContext context, {required String title, required String name}) async {
-  var typed = name;
-  final kept = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: TextFormField(
-        initialValue: name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        inputFormatters: [LengthLimitingTextInputFormatter(80)],
-        onChanged: (text) => typed = text,
-        onFieldSubmitted: (_) => Navigator.pop(context, true),
+/// A short note at the bottom of the page about what was just done, one at a time. With a screen
+/// reader it stays until the next tap. [undo] takes it back.
+void showNote(ScaffoldMessengerState messenger, String text, {VoidCallback? undo}) {
+  final stays = MediaQuery.accessibleNavigationOf(messenger.context);
+  messenger.hideCurrentSnackBar();
+  final note = messenger.showSnackBar(
+    SnackBar(
+      // At least 56 high, with the padding of the bar.
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 28),
+        child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: Text(text)),
       ),
-      actionsOverflowButtonSpacing: 8,
-      actions: [
-        TextAction('Cancel', () => Navigator.pop(context, false)),
-        const SizedBox(width: 16),
-        TextAction('Save', () => Navigator.pop(context, true)),
+      duration: const Duration(seconds: 6),
+      persist: stays,
+      action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
+    ),
+  );
+  if (!stays) return;
+  void tapped(PointerEvent event) {
+    if (event is PointerUpEvent) note.close();
+  }
+
+  // From the next pointer on: not the tap that showed it.
+  final router = GestureBinding.instance.pointerRouter;
+  scheduleMicrotask(() => router.addGlobalRoute(tapped));
+  note.closed.whenComplete(() => scheduleMicrotask(() => router.removeGlobalRoute(tapped)));
+}
+
+/// Asks for a name in a sheet above the keyboard, starting with [name]. Null when closed.
+Future<String?> askName(BuildContext context, {required String title, required String name}) =>
+    openSheet<String>(context, (_) => _Name(title, name));
+
+class _Name extends StatefulWidget {
+  const _Name(this.title, this.name);
+  final String title, name;
+
+  @override
+  State<_Name> createState() => _NameState();
+}
+
+class _NameState extends State<_Name> {
+  late final _text = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.pop(context, _text.text.trim());
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(top: 24, bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: Lean(widget.title, AppType.sheet, header: true),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: TextField(
+            controller: _text,
+            autofocus: true,
+            style: AppType.weight(650, 20),
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: [LengthLimitingTextInputFormatter(80)],
+            onSubmitted: (_) => _save(),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: BigButton('Save', _save)),
       ],
     ),
   );
-  return kept == true ? typed.trim() : null;
 }
