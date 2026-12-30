@@ -10,8 +10,9 @@ import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
-import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/week/week.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -141,6 +142,15 @@ void main() {
     await tester.answer();
     expect(find.text('Meera Krishnan'), findsOneWidget);
     expect(find.text('Anu'), findsNothing);
+  });
+
+  testWidgets('days without a workout are named, without calling them missed', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    final everyDay = phone.part.clients.firstWhere((c) => c.name == 'Vishnu');
+    DateTime day(int n) => daysFrom(weekStart(today()), 7)[n];
+    expect(standing(everyDay, day(2)).words, 'No workout on Monday and Tuesday');
+    expect(standing(everyDay, day(4)).words, 'No workout on 4 days');
   });
 
   testWidgets('another account sees none of it', (tester) async {

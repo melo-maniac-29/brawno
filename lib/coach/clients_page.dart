@@ -28,15 +28,15 @@ Standing standing(CoachClient client, DateTime now) {
   final trained = last == null
       ? 'No workouts yet'
       : 'Last trained ${fullDay(DateTime.fromMillisecondsSinceEpoch(last), now)}';
-  // Their phone has not said anything of this week, so nothing is known to be missed.
+  // Their phone has not said anything of this week, so nothing is known of it.
   if (client.weekOf != dateText(weekStart(now))) return (words: trained, rank: 20);
   final missed = [
     for (var day = 0; day < now.weekday - 1; day++)
       if (client.planned & (1 << day) != 0 && client.done & (1 << day) == 0) weekdayNames[day],
   ];
   if (missed.isNotEmpty) {
-    final words = missed.length > 2 ? 'Missed ${missed.length} days' : 'Missed ${missed.join(' and ')}';
-    return (words: words, rank: 10 - missed.length);
+    final which = missed.length > 2 ? '${missed.length} days' : missed.join(' and ');
+    return (words: 'No workout on $which', rank: 10 - missed.length);
   }
   final planned = _ones(client.planned);
   if (planned == 0) return (words: trained, rank: 30);
