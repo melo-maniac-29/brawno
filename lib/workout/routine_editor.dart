@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -196,6 +197,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
     MaterialPageRoute<void>(
       builder: (_) => SetsPage(
         entry,
+        name: nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
         onChange: _change,
         onRemove: () => _change(() => _entries.remove(entry)),
         weights: widget.draft == null,
@@ -284,7 +286,10 @@ class _RoutineEditorState extends State<RoutineEditor> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(entry.exercise.name, style: AppType.weight(650, 17)),
+                          Text(
+                            nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
+                            style: AppType.weight(650, 17),
+                          ),
                           Text(entry.line, style: AppType.small.copyWith(color: dim)),
                         ],
                       ),

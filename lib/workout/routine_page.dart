@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/plans/share_page.dart';
@@ -239,7 +240,7 @@ class _RoutinePageState extends State<RoutinePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(e.name, style: AppType.list),
+        Text(nameAmong(e, data.exercises.values), style: AppType.list),
         if (last != null) Text('Last time ${_lastTime(e, last)}', style: AppType.small.copyWith(color: dim)),
       ],
     );

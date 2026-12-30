@@ -53,7 +53,7 @@ void main() {
     await open(tester, RoutinePage(id));
     expect(find.widgetWithText(BigButton, 'Start'), findsOneWidget);
     expect(find.text('2 exercises'), findsOneWidget);
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.byType(ExerciseImage), findsNothing, reason: 'words say it here');
     await tester.hit(find.text('Copy'));
     await tester.answer();
@@ -126,6 +126,29 @@ void main() {
     );
   });
 
+  testWidgets('lists say the short names, the full one where two would be the same', (tester) async {
+    const press = 'machine-horizontal-leg-press';
+    final id = await tester.routine('Legs', [entry(press)]);
+    await open(tester, RoutinePage(id));
+    expect(find.text('Leg press'), findsOneWidget);
+    await tester.hit(find.text('Change'));
+    await tester.answer();
+    expect(find.text('Leg press'), findsOneWidget);
+    await exercise(tester, 'Leg press');
+    expect(find.text('Leg press'), findsOneWidget);
+
+    final own = await tester.core(
+      () => store.createExercise(
+        new_: NewExercise(name: 'Leg press', kind: Kind.weightReps, muscle: 'Quads'),
+      ),
+    );
+    final both = await tester.routine('Both', [entry(press), entry(own.id)]);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, RoutinePage(both));
+    expect(find.text('Machine horizontal leg press'), findsOneWidget);
+    expect(find.text('Leg press'), findsOneWidget);
+  });
+
   testWidgets('leaving with changes asks first, without changes it does not', (tester) async {
     await open(tester, const RoutineEditor());
     await tester.hit(find.byTooltip('Back'));
@@ -148,7 +171,7 @@ void main() {
   testWidgets('changing a workout shows no pictures', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutineEditor(id: id));
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.byType(ExerciseImage), findsNothing);
   });
 
@@ -185,7 +208,7 @@ void main() {
     ].join(' ');
     final before = all((await routines(tester)).single);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     await done(tester);
     await save(tester);
     expect(all((await routines(tester)).single), before);
@@ -196,7 +219,7 @@ void main() {
       entry(bench, sets: [planned(reps: 10, max: 12), planned(reps: 10, max: 12)]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     expect(find.text('10 to 12'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More, Reps'));
     expect(find.text('11 to 13'), findsOneWidget);
@@ -212,7 +235,7 @@ void main() {
       entry(bench, sets: [planned(grams: 20000, reps: 8)]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     await tester.hit(find.text('Weight'));
     await type(tester, 'Weight in kg', '22,5');
     await done(tester);
@@ -232,7 +255,7 @@ void main() {
       entry(bench, sets: [planned(reps: 8)]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     await tester.hit(find.text('Reps'));
     await type(tester, 'To', '5');
     await done(tester);
@@ -255,7 +278,7 @@ void main() {
       ),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     expect(find.text('Warm-up set'), findsOneWidget);
     expect(find.text('Set 2, drop set'), findsOneWidget);
     await tester.hit(find.text('Make them all the same'));
@@ -272,7 +295,7 @@ void main() {
   testWidgets('equal sets open as two rows', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     expect(find.text('Sets'), findsOneWidget);
     expect(find.text('Make the sets different'), findsOneWidget);
     expect(find.text('Set 1'), findsNothing);
@@ -281,7 +304,7 @@ void main() {
   testWidgets('sets, type, rest, note, stand-ins and taking out', (tester) async {
     final id = await tester.routine('Upper', [entry(bench), entry(row)]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     await tester.hit(find.text('Rest'));
     await tester.hit(find.text('2:00'));
     await tester.hit(find.text('Make the sets different'));
@@ -297,7 +320,7 @@ void main() {
     await tester.answer();
     await tester.hit(find.text('Machine chest press'));
     await done(tester);
-    await exercise(tester, 'Machine seated cable row');
+    await exercise(tester, 'Seated row');
     await tester.scrollUntilVisible(find.text('Take the exercise out'), 100, scrollable: find.byType(Scrollable).last);
     await tester.hit(find.text('Take the exercise out'));
     await save(tester);
@@ -327,7 +350,7 @@ void main() {
       entry(bench, sets: [planned()]),
     ]);
     await open(tester, RoutineEditor(id: id));
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     await tester.hit(find.text('Weight'));
     await type(tester, 'Weight in lb', '100');
     await done(tester);
@@ -402,7 +425,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.hit(find.text('Change'));
     expect(tester.takeException(), isNull);
-    await exercise(tester, 'Dumbbell bench press');
+    await exercise(tester, 'Dumbbell press');
     expect(tester.takeException(), isNull);
     final list = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(find.text('Make the sets different'), 100, scrollable: list);

@@ -150,8 +150,4 @@ String spokenTime(Duration time) {
 
 /// The name over the numbers: the short one, and the full one where another exercise of the workout
 /// has the same short one.
-String headingName(Workout workout, Exercise e) {
-  final short = listName(e);
-  final twin = workout.exercises.any((r) => r.exercise.id != e.id && listName(r.exercise) == short);
-  return twin ? e.name : short;
-}
+String headingName(Workout workout, Exercise e) => nameAmong(e, workout.exercises.map((r) => r.exercise));

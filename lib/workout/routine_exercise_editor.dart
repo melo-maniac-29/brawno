@@ -33,7 +33,17 @@ typedef _Amount = ({
 });
 
 class SetsPage extends StatefulWidget {
-  const SetsPage(this.entry, {super.key, required this.onChange, required this.onRemove, this.weights = true});
+  const SetsPage(
+    this.entry, {
+    super.key,
+    required this.name,
+    required this.onChange,
+    required this.onRemove,
+    this.weights = true,
+  });
+
+  /// The name over the numbers: the short one, or the full one beside another with the same.
+  final String name;
 
   /// What a trainer sends has no weights: they are the client's own.
   final bool weights;
@@ -372,7 +382,7 @@ class _SetsPageState extends State<SetsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: Lean(exercise.name, AppType.question.copyWith(fontSize: 40), header: true),
+            child: Lean(widget.name, AppType.question.copyWith(fontSize: 40), header: true),
           ),
           if (!_each) ...[
             _Step(
