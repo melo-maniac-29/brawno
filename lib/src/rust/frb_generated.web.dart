@@ -50,6 +50,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
+  CoachMine dco_decode_box_autoadd_coach_mine(dynamic raw);
+
+  @protected
   Hold dco_decode_box_autoadd_hold(dynamic raw);
 
   @protected
@@ -101,6 +104,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout dco_decode_box_autoadd_workout(dynamic raw);
 
   @protected
+  CoachChange dco_decode_coach_change(dynamic raw);
+
+  @protected
+  CoachClient dco_decode_coach_client(dynamic raw);
+
+  @protected
+  CoachDay dco_decode_coach_day(dynamic raw);
+
+  @protected
+  CoachMine dco_decode_coach_mine(dynamic raw);
+
+  @protected
+  CoachWaiting dco_decode_coach_waiting(dynamic raw);
+
+  @protected
   DateChange dco_decode_date_change(dynamic raw);
 
   @protected
@@ -144,6 +162,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BodyWeight> dco_decode_list_body_weight(dynamic raw);
+
+  @protected
+  List<CoachChange> dco_decode_list_coach_change(dynamic raw);
+
+  @protected
+  List<CoachClient> dco_decode_list_coach_client(dynamic raw);
+
+  @protected
+  List<CoachDay> dco_decode_list_coach_day(dynamic raw);
 
   @protected
   List<DateChange> dco_decode_list_date_change(dynamic raw);
@@ -257,6 +284,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
+  CoachMine? dco_decode_opt_box_autoadd_coach_mine(dynamic raw);
+
+  @protected
   Hold? dco_decode_opt_box_autoadd_hold(dynamic raw);
 
   @protected
@@ -273,6 +303,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
+
+  @protected
+  Routine? dco_decode_opt_box_autoadd_routine(dynamic raw);
 
   @protected
   StepUp? dco_decode_opt_box_autoadd_step_up(dynamic raw);
@@ -306,6 +339,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProgressPoint dco_decode_progress_point(dynamic raw);
+
+  @protected
+  (PlatformInt64, PlatformInt64) dco_decode_record_i_64_i_64(dynamic raw);
 
   @protected
   RecordKind dco_decode_record_kind(dynamic raw);
@@ -395,6 +431,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  CoachMine sse_decode_box_autoadd_coach_mine(SseDeserializer deserializer);
+
+  @protected
   Hold sse_decode_box_autoadd_hold(SseDeserializer deserializer);
 
   @protected
@@ -446,6 +485,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout sse_decode_box_autoadd_workout(SseDeserializer deserializer);
 
   @protected
+  CoachChange sse_decode_coach_change(SseDeserializer deserializer);
+
+  @protected
+  CoachClient sse_decode_coach_client(SseDeserializer deserializer);
+
+  @protected
+  CoachDay sse_decode_coach_day(SseDeserializer deserializer);
+
+  @protected
+  CoachMine sse_decode_coach_mine(SseDeserializer deserializer);
+
+  @protected
+  CoachWaiting sse_decode_coach_waiting(SseDeserializer deserializer);
+
+  @protected
   DateChange sse_decode_date_change(SseDeserializer deserializer);
 
   @protected
@@ -489,6 +543,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BodyWeight> sse_decode_list_body_weight(SseDeserializer deserializer);
+
+  @protected
+  List<CoachChange> sse_decode_list_coach_change(SseDeserializer deserializer);
+
+  @protected
+  List<CoachClient> sse_decode_list_coach_client(SseDeserializer deserializer);
+
+  @protected
+  List<CoachDay> sse_decode_list_coach_day(SseDeserializer deserializer);
 
   @protected
   List<DateChange> sse_decode_list_date_change(SseDeserializer deserializer);
@@ -602,6 +665,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  CoachMine? sse_decode_opt_box_autoadd_coach_mine(SseDeserializer deserializer);
+
+  @protected
   Hold? sse_decode_opt_box_autoadd_hold(SseDeserializer deserializer);
 
   @protected
@@ -618,6 +684,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
+
+  @protected
+  Routine? sse_decode_opt_box_autoadd_routine(SseDeserializer deserializer);
 
   @protected
   StepUp? sse_decode_opt_box_autoadd_step_up(SseDeserializer deserializer);
@@ -651,6 +720,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProgressPoint sse_decode_progress_point(SseDeserializer deserializer);
+
+  @protected
+  (PlatformInt64, PlatformInt64) sse_decode_record_i_64_i_64(SseDeserializer deserializer);
 
   @protected
   RecordKind sse_decode_record_kind(SseDeserializer deserializer);
@@ -740,6 +812,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_coach_mine(CoachMine self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_hold(Hold self, SseSerializer serializer);
 
   @protected
@@ -791,6 +866,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_workout(Workout self, SseSerializer serializer);
 
   @protected
+  void sse_encode_coach_change(CoachChange self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_coach_client(CoachClient self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_coach_day(CoachDay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_coach_mine(CoachMine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_coach_waiting(CoachWaiting self, SseSerializer serializer);
+
+  @protected
   void sse_encode_date_change(DateChange self, SseSerializer serializer);
 
   @protected
@@ -834,6 +924,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_body_weight(List<BodyWeight> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_coach_change(List<CoachChange> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_coach_client(List<CoachClient> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_coach_day(List<CoachDay> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_date_change(List<DateChange> self, SseSerializer serializer);
@@ -947,6 +1046,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_coach_mine(CoachMine? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_hold(Hold? self, SseSerializer serializer);
 
   @protected
@@ -963,6 +1065,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_routine(Routine? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_step_up(StepUp? self, SseSerializer serializer);
@@ -996,6 +1101,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_progress_point(ProgressPoint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record_i_64_i_64((PlatformInt64, PlatformInt64) self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_kind(RecordKind self, SseSerializer serializer);

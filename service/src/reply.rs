@@ -115,8 +115,19 @@ impl From<worker::Error> for Fail {
         if cause.contains("limit reached") {
             return Fail::new(Code::TooMany);
         }
+        if let Some(at) = full(&cause, worker::Date::now().as_millis() as i64) {
+            return Fail::daily_limit(at);
+        }
         Fail::internal(cause)
     }
+}
+
+/// When the database takes writes again, if `cause` says that the day's are used up.
+fn full(cause: &str, now: i64) -> Option<i64> {
+    let day = 86_400_000;
+    cause
+        .contains("daily row write limit")
+        .then(|| (now / day + 1) * day)
 }
 
 pub fn json<T: Serialize>(value: &T) -> Answer {
@@ -150,6 +161,18 @@ impl From<crate::may::No> for Fail {
             No::NotFound => Code::NotFound,
             No::Forbidden => Code::Forbidden,
             No::AdultsOnly => Code::AdultsOnly,
+            No::Full => Code::TooMany,
         })
+    }
+}
+
+#[cfg(test)]
+mod full_tests {
+    #[test]
+    fn a_database_out_of_writes_is_a_daily_limit_until_midnight_utc() {
+        let day = 86_400_000;
+        let cause = "D1_ERROR: Your account has exceeded D1's free tier daily row write limit.";
+        assert_eq!(super::full(cause, 5 * day + 7), Some(6 * day));
+        assert_eq!(super::full("D1_ERROR: no such table", 5 * day), None);
     }
 }

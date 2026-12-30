@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/first/welcome_page.dart';
 import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/online/links.dart';
@@ -15,6 +16,7 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -30,6 +32,7 @@ Future<void> main() async {
   online = configuredOnline();
   await online?.load();
   if (online case final part?) await (team = TeamSession(part)).load();
+  await startCoaching();
   runApp(const FitApp());
 }
 
@@ -105,15 +108,38 @@ class _ShellState extends State<Shell> {
     }
     if (online case final part?) {
       _lifecycle = AppLifecycleListener(
-        onResume: part.flush,
+        onResume: () {
+          part.flush();
+          coaching?.sync(pull: true);
+        },
         onHide: () => team?.inView = false,
         onShow: () => team?.inView = true,
       );
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
+      unawaited(coaching?.sync(pull: true));
+      coaching?.addListener(_tell);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }
+  }
+
+  /// Says once that changes of clients' plans were lost with the session.
+  void _tell() {
+    final part = coaching;
+    if (!mounted || part == null || !part.lost) return;
+    part.told();
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          content: const Text(lostWords),
+          actions: [TextAction('OK', () => Navigator.pop(context))],
+        ),
+      ),
+    );
   }
 
   void _link() {
@@ -123,6 +149,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     onFileReceived(null);
+    coaching?.removeListener(_tell);
     if (online != null) onLinkReceived(null);
     _lifecycle?.dispose();
     super.dispose();

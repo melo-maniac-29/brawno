@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
@@ -113,6 +114,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   Future<_Data> _load() async {
     final now = today();
+    await store.forgetDatesAhead(today: dateText(now));
     final week = await viewOverview(now);
     final routines = week.week == null ? await loadRoutines() : await routinesWith(week.routines);
     final running = await store.activeWorkout();
@@ -180,6 +182,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     // Today's own workout stays until it is done itself, whatever else was.
     if (routine != null && !day.plannedDone) return _training(context, data, day, routine, finished);
     if (finished != null) return _finished(context, data, day, finished);
+    // Before anything was ever trained, a day without a workout is no day of rest yet.
+    final ahead = data.last == null && routine == null ? nextWorkout(data.week, data.routines.byId, todays) : null;
+    if (ahead != null) return _firstDay(context, data, day, ahead);
     return _rest(context, data, day);
   }
 
@@ -191,12 +196,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       for (final e in routine.exercises)
         if (e.section == Section.workout) e,
     ];
-    bool has(Section part) => routine.exercises.any((e) => e.section == part);
-    final parts = [
-      if (has(Section.warmUp)) 'Warm-up',
-      plural(mainPart(routine).length, 'exercise'),
-      if (has(Section.stretch)) 'stretch',
-    ].join(', ');
+    final parts = _parts(routine);
     final first = data.last == null;
     final since = data.last == null ? 0 : _daysBetween(dayOf(data.last!.endedMs), data.today);
     final back = since >= _away;
@@ -257,6 +257,65 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       action: first
           ? QuietAction('See the exercises', () => _open(RoutinePage(routine.id)))
           : QuietAction('Something else', () => somethingElse(context, date, todays: true)),
+    );
+  }
+
+  /// "Warm-up, 6 exercises, stretch".
+  String _parts(Routine routine) {
+    bool has(Section part) => routine.exercises.any((e) => e.section == part);
+    return [
+      if (has(Section.warmUp)) 'Warm-up',
+      plural(mainPart(routine).length, 'exercise'),
+      if (has(Section.stretch)) 'stretch',
+    ].join(', ');
+  }
+
+  /// The plan has its first workout on a later day. It can be done now instead, and is then moved
+  /// here, so that nobody does the same one twice in two days.
+  Widget _firstDay(BuildContext context, _Data data, DayPlan day, Next next) {
+    final dim = AppType.text.copyWith(color: context.colors.dim);
+    final routine = next.routine;
+    final date = daysFrom(weekStart(data.today), 14)[next.day + (next.thisWeek ? 0 : 7)];
+    return _Layout(
+      bars: _bars(context, data),
+      body: [
+        _title(routine.name),
+        const SizedBox(height: 20),
+        _read(
+          2,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Your first workout is on ${weekdayNames[next.day]}.', style: AppType.say),
+              const SizedBox(height: 6),
+              Text('Or do it now instead. We show you every step.', style: AppType.text),
+              const SizedBox(height: 14),
+              Text(_parts(routine), style: dim),
+              Text('About ${routineMinutes(routine, data.routines.exercises)} min', style: dim),
+              ..._lines(context, data, day),
+            ],
+          ),
+        ),
+      ],
+      button: BigButton(
+        'Do it now',
+        () => openWorkout(
+          context,
+          routineId: routine.id,
+          onRunning: () => changeDates(
+            context,
+            () => store.setDates(
+              changes: [
+                DateChange(date: dateText(data.today), routineId: routine.id),
+                DateChange(date: dateText(date), routineId: null),
+              ],
+            ),
+          ),
+        ),
+        kind: BigKind.second,
+      ),
+      action: QuietAction('See the exercises', () => _open(RoutinePage(routine.id))),
+      entry: const TeamEntry(quiet: true),
     );
   }
 
@@ -460,10 +519,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   Widget _bars(BuildContext context, _Data data) {
     final todays = data.today.weekday - 1;
-    final days = [
-      for (final d in data.week.days)
-        if (d.routineId != null || d.doneWorkout != null || d.madeUp) d,
-    ];
+    final days = barDays(data.week);
     final filled = days.indexWhere((d) => d.day == todays);
     void week() => showWeek(context, (
       today: data.today,
@@ -478,10 +534,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
             child: DayBars2(
-              [
-                for (final d in days)
-                  (day: weekdayNames[d.day], done: d.doneWorkout != null || d.madeUp, today: d.day == todays),
-              ],
+              barMarks(days, todays),
               onTap: week,
               filling: still || filled < 0 ? null : (bar: filled, part: _fill),
             ),
@@ -603,6 +656,8 @@ class _LayoutState extends State<_Layout> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // What a trainer changed stands above the day, and scrolls with it.
+                const ChangeNotes(side: 0, below: 16),
                 ...body,
                 // The buttons at the foot are read here.
                 Semantics(

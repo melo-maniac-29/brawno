@@ -14,6 +14,7 @@ use crate::{
 const LASTS_MS: i64 = 90 * 86_400_000;
 
 /// Who a request is from, once their session is checked.
+#[derive(Clone)]
 pub struct Caller {
     pub id: String,
     pub adult: bool,

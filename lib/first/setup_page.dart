@@ -2,185 +2,293 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/plans/choose_page.dart';
+import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What was chosen, kept while going back and forth between the steps.
+/// The names of the pages of the questions, to go back to one.
+const wherePageName = 'setup/where', daysPageName = 'setup/days';
+
+/// What was answered, kept while going back and forth. Nothing is chosen for anyone.
 class SetupChoices {
-  Place place = Place.gym;
-  var days = 3;
+  Place? place;
+  int? days;
+  Start? start;
 }
 
-/// The first time in the app: where and how often, which picks the weeks to choose from, and the
-/// ways round a ready one.
-class SetupPage extends StatefulWidget {
-  const SetupPage(this.choices, {super.key});
-  final SetupChoices choices;
-
-  @override
-  State<SetupPage> createState() => _SetupPageState();
+/// Builds the editor for one's own plan; saved, it ends the first time.
+Future<void> makeOwnPlan(BuildContext context) async {
+  if (!ModalRoute.of(context)!.isCurrent) return;
+  final navigator = Navigator.of(context);
+  final saved = await navigator.push<int>(MaterialPageRoute(builder: (_) => const RoutineEditor()));
+  if (saved != null) await goHome(navigator);
 }
 
-class _SetupPageState extends State<SetupPage> {
-  SetupChoices get _choices => widget.choices;
-
-  /// A second tap, before the next page has covered this one.
-  bool get _covered => !ModalRoute.of(context)!.isCurrent;
-
-  void _showPlans() {
-    if (_covered) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ChoosePage(place: _choices.place, days: _choices.days, onOwn: _ownRoutine),
-      ),
-    );
-  }
-
-  Future<void> _ownRoutine() async {
-    // It is asked for here or on the list of plans, whichever is on top.
-    final navigator = Navigator.of(context);
-    final saved = await navigator.push<int>(MaterialPageRoute(builder: (_) => const RoutineEditor()));
-    if (saved != null) await goHome(navigator);
-  }
-
-  Future<void> _justStart() async {
-    if (_covered) return;
-    final navigator = Navigator.of(context);
-    await openWorkout(context, onRunning: () => goHome(navigator));
-  }
-
-  Future<void> _useUnit({required bool pounds}) =>
-      attempt(context, () => changeSettings(settings.value.change(pounds: pounds)));
+/// One question on a page. A tap is the answer and goes on.
+class _Question extends StatelessWidget {
+  const _Question(this.words, this.answers, {this.foot, this.gap = 20});
+  final String words;
+  final List<Widget> answers;
+  final Widget? foot;
+  final double gap;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    // Large words on a short screen leave no room to hold the foot down: it follows the answers.
+    final follows = isBigText(context) && MediaQuery.sizeOf(context).height < 700;
+    final foot = this.foot == null
+        ? null
+        : _read(2, Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 12), child: this.foot));
+    return _page(context, follows ? foot : null, follows ? null : foot);
+  }
+
+  Widget _page(BuildContext context, Widget? within, Widget? below) => Scaffold(
     body: SafeArea(
-      // The button of the step before was about here; a double tap must not press this one.
+      // The tap that brought this page was about here; a double tap must not answer it.
       child: Settle(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PageTop(back: true, action: SlantButton('Just start', _justStart)),
-            Expanded(child: ListView(children: _questions(context))),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  MainButton('Show plans', _showPlans),
-                  Center(child: TextAction('I have my own routine', () => _covered ? null : _ownRoutine())),
-                ],
+            // The way back is read last, after the question, its answers and the foot.
+            _read(3, const PageHead()),
+            Expanded(
+              child: _read(
+                1,
+                ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(24, 12, 24, gap),
+                      child: Lean(words, AppType.question, header: true),
+                    ),
+                    ...answers,
+                    ?within,
+                  ],
+                ),
               ),
             ),
+            ?below,
           ],
         ),
       ),
     ),
   );
 
-  List<Widget> _questions(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    Widget question(String words, {double top = 24}) => Padding(
-      padding: EdgeInsets.fromLTRB(24, top, 24, 16),
-      child: Semantics(header: true, child: Text(words, style: text.headlineLarge!.copyWith(fontSize: 32))),
+  static Widget _read(double order, Widget child) =>
+      Semantics(container: true, explicitChildNodes: true, sortKey: OrdinalSortKey(order), child: child);
+}
+
+/// Lights the answer that was tapped, then goes on once.
+mixin _Answering<T extends StatefulWidget> on State<T> {
+  Object? lit;
+
+  Future<void> answer(Object value, VoidCallback keep, {required Widget Function() next, String? name}) async {
+    if (lit != null || !ModalRoute.of(context)!.isCurrent) return;
+    keep();
+    final shown = motion(context, 120);
+    setState(() => lit = value);
+    if (shown != Duration.zero) await Future<void>.delayed(shown);
+    if (!mounted) return;
+    // Back was pressed while the answer was lit: this page is on its way out.
+    if (!ModalRoute.of(context)!.isCurrent) return setState(() => lit = null);
+    final gone = Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: name),
+        builder: (_) => next(),
+      ),
     );
-    return [
-      question('Where do you train?'),
-      for (final (place, name, under) in const [
-        (Place.gym, 'Gym', 'Machines, barbells and dumbbells'),
-        (Place.dumbbells, 'Home, with dumbbells', 'No bench needed'),
-        (Place.none, 'No equipment', 'Just a bit of floor'),
-      ])
-        _PlaceRow(name, under, chosen: _choices.place == place, onTap: () => setState(() => _choices.place = place)),
-      question('Days a week?', top: 40),
+    await gone;
+    if (mounted) setState(() => lit = null);
+  }
+}
+
+class WherePage extends StatefulWidget {
+  const WherePage(this.choices, {super.key});
+  final SetupChoices choices;
+
+  @override
+  State<WherePage> createState() => _WherePageState();
+}
+
+class _WherePageState extends State<WherePage> with _Answering<WherePage> {
+  Future<void> _justStart() async {
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    final navigator = Navigator.of(context);
+    await openWorkout(context, onRunning: () => goHome(navigator));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = widget.choices;
+    return _Question(
+      'Where do you train?',
+      [
+        for (final (place, name, under) in const [
+          (Place.gym, 'Gym', 'Machines, barbells and dumbbells'),
+          (Place.dumbbells, 'Home, with dumbbells', 'No bench needed'),
+          (Place.none, 'No equipment', 'Just a bit of floor'),
+        ])
+          _Answer(
+            name,
+            under,
+            marked: choices.place == place,
+            lit: lit == place,
+            onTap: () => answer(place, () => choices.place = place, next: () => DaysPage(choices), name: daysPageName),
+          ),
+      ],
+      foot: Wrap(
+        spacing: 32,
+        children: [
+          QuietAction('I have my own plan', () => makeOwnPlan(context)),
+          QuietAction('Just start', _justStart),
+        ],
+      ),
+    );
+  }
+}
+
+class DaysPage extends StatefulWidget {
+  const DaysPage(this.choices, {super.key});
+  final SetupChoices choices;
+
+  @override
+  State<DaysPage> createState() => _DaysPageState();
+}
+
+class _DaysPageState extends State<DaysPage> with _Answering<DaysPage> {
+  Future<void> _useUnit({required bool pounds}) =>
+      attempt(context, () => changeSettings(settings.value.change(pounds: pounds)));
+
+  void _answer(int days) {
+    final choices = widget.choices;
+    answer(days, () => choices.days = days, next: () => LiftedPage(choices));
+  }
+
+  @override
+  Widget build(BuildContext context) => _Question(
+    'How many days a week?',
+    gap: 28,
+    [
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
+          spacing: 4,
           children: [
             for (var days = 2; days <= 6; days++)
               Expanded(
-                child: _Day(days, chosen: _choices.days == days, onTap: () => setState(() => _choices.days = days)),
+                child: _Day(days, marked: widget.choices.days == days, lit: lit == days, onTap: () => _answer(days)),
               ),
           ],
         ),
       ),
-      ValueListenableBuilder(
-        valueListenable: settings,
-        builder: (context, now, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            children: [
-              Text(
-                'Weights in ${weightUnit(pounds: now.pounds)}',
-                style: TextStyle(color: context.colors.dim),
-              ),
-              TextAction('Use ${weightUnit(pounds: !now.pounds)}', () => _useUnit(pounds: !now.pounds), end: true),
-            ],
-          ),
-        ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
+        child: Text('Not sure? Take 3. You can change it at any time.'),
       ),
-    ];
+    ],
+    foot: ValueListenableBuilder(
+      valueListenable: settings,
+      builder: (context, now, _) => Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [
+          Text(
+            'Weights in ${weightUnit(pounds: now.pounds)}',
+            style: AppType.text.copyWith(color: context.colors.dim),
+          ),
+          QuietAction('Use ${weightUnit(pounds: !now.pounds)}', () => _useUnit(pounds: !now.pounds)),
+        ],
+      ),
+    ),
+  );
+}
+
+class LiftedPage extends StatefulWidget {
+  const LiftedPage(this.choices, {super.key});
+  final SetupChoices choices;
+
+  @override
+  State<LiftedPage> createState() => _LiftedPageState();
+}
+
+class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
+  @override
+  Widget build(BuildContext context) {
+    final choices = widget.choices;
+    // Without equipment there is nothing to lift.
+    final lifting = choices.place != Place.none;
+    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', [
+      for (final (start, name, under) in [
+        (Start.newToIt, 'I am new to it', 'Or starting again'),
+        (Start.lifts, 'Yes, I already ${lifting ? 'lift' : 'train'}', 'For a few months or longer'),
+        (Start.gently, 'I want to go gently', 'Older, unsteady, or back after a long time'),
+      ])
+        _Answer(
+          name,
+          under,
+          marked: choices.start == start,
+          lit: lit == start,
+          onTap: () => answer(start, () => choices.start = start, next: () => OfferedPage.of(choices)),
+        ),
+    ]);
   }
 }
 
-/// One place to train. The chosen one is lifted and marked.
-class _PlaceRow extends StatelessWidget {
-  const _PlaceRow(this.name, this.under, {required this.chosen, required this.onTap});
+/// One answer. The one given before has the slanted mark.
+class _Answer extends StatelessWidget {
+  const _Answer(this.name, this.under, {required this.marked, required this.lit, required this.onTap});
   final String name, under;
-  final bool chosen;
+  final bool marked, lit;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
     return MergeSemantics(
       child: Semantics(
-        inMutuallyExclusiveGroup: true,
+        button: true,
+        selected: marked,
         child: ColoredBox(
-          color: chosen ? c.up : Colors.transparent,
-          child: Ruled(
-            line: false,
-            minHeight: 80,
-            selected: chosen,
+          color: lit ? c.up2 : Colors.transparent,
+          child: InkWell(
             onTap: onTap,
-            child: Row(
-              spacing: 16,
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: text.titleMedium!.copyWith(
-                          fontSize: 20,
-                          color: chosen ? c.ink : c.dim,
-                          fontWeight: chosen ? FontWeight.w700 : null,
-                        ),
-                      ),
-                      Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
-                    ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 80),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              alignment: Alignment.centerLeft,
+              child: Row(
+                spacing: 16,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: AppType.weight(700, 22).copyWith(height: 1.2)),
+                        Text(under, style: AppType.text.copyWith(color: c.dim)),
+                      ],
+                    ),
                   ),
-                ),
-                if (chosen)
-                  DecoratedBox(
-                    decoration: ShapeDecoration(color: c.ink, shape: const SlantBorder(radius: 0, lean: 0.56)),
-                    child: const SizedBox(width: 28, height: 10),
-                  ),
-              ],
+                  if (marked)
+                    DecoratedBox(
+                      decoration: ShapeDecoration(color: c.ink, shape: const SkewBorder()),
+                      child: const SizedBox(width: 28, height: 10),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -191,52 +299,38 @@ class _PlaceRow extends StatelessWidget {
 
 /// One number of days, a slanted block.
 class _Day extends StatelessWidget {
-  const _Day(this.days, {required this.chosen, required this.onTap});
+  const _Day(this.days, {required this.marked, required this.lit, required this.onTap});
   final int days;
-  final bool chosen;
+  final bool marked, lit;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final on = marked || lit;
     return Semantics(
       button: true,
-      selected: chosen,
-      inMutuallyExclusiveGroup: true,
+      selected: marked,
       label: '${plural(days, 'day')} a week',
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: 72,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Leaning as a whole, so neighbours stay close along their slanted sides.
-              Positioned.fill(
-                left: 3,
-                right: 3,
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.skewX(-14 * pi / 180),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: chosen ? c.ink : c.up2,
-                      borderRadius: const BorderRadius.all(Radius.circular(3)),
-                    ),
-                  ),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: on ? c.ink : c.up2, shape: const SkewBorder(radius: 3)),
+          child: SizedBox(
+            height: 88,
+            child: Center(
+              child: Text(
+                '$days',
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                style: AppType.day.copyWith(
+                  fontSize: 34,
+                  letterSpacing: max(-1.2, AppType.day.letterSpacing!),
+                  color: on ? c.bg : c.ink,
                 ),
               ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$days',
-                  style: Theme.of(context).textTheme.headlineLarge!
-                      .copyWith(fontSize: 32, color: chosen ? c.bg : c.dim),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

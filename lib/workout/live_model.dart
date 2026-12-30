@@ -44,6 +44,9 @@ class LiveModel extends ChangeNotifier {
   /// An exercise without sets that the user opened. Screen state only.
   int? openedExercise;
 
+  /// When the running workout ends if it is saved now: one left a while ago ended with its last set.
+  int get endsAtMs => recent ? now() : lastActiveMs;
+
   /// Whether a workout runs that was in hand lately: begun, or a set of it done, within three hours.
   bool get recent {
     final running = workout;

@@ -7,7 +7,7 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
 
 /// What a backup file holds, to say before it replaces anything.
 class BackupSummary {
@@ -77,6 +77,207 @@ class BodyWeight {
           id == other.id &&
           grams == other.grams &&
           atMs == other.atMs;
+}
+
+class CoachChange {
+  /// `week` or `date:YYYY-MM-DD`.
+  final String key;
+  final PlatformInt64 version;
+  final PlatformInt64 atMs;
+
+  /// The person has asked for what was before.
+  final bool asked;
+  final bool seen;
+  final List<CoachDay> days;
+
+  const CoachChange({
+    required this.key,
+    required this.version,
+    required this.atMs,
+    required this.asked,
+    required this.seen,
+    required this.days,
+  });
+
+  @override
+  int get hashCode => key.hashCode ^ version.hashCode ^ atMs.hashCode ^ asked.hashCode ^ seen.hashCode ^ days.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoachChange &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          version == other.version &&
+          atMs == other.atMs &&
+          asked == other.asked &&
+          seen == other.seen &&
+          days == other.days;
+}
+
+/// One of a trainer's clients, as the list shows them.
+class CoachClient {
+  final String relation;
+  final String account;
+  final String name;
+  final PlatformInt64 fromMs;
+  final PlatformInt64? lastTrained;
+
+  /// The Monday the masks are about; bit 0 is Monday.
+  final String? weekOf;
+  final int planned;
+  final int done;
+
+  /// Changes of the trainer's still to be sent.
+  final PlatformInt64 waiting;
+
+  const CoachClient({
+    required this.relation,
+    required this.account,
+    required this.name,
+    required this.fromMs,
+    this.lastTrained,
+    this.weekOf,
+    required this.planned,
+    required this.done,
+    required this.waiting,
+  });
+
+  @override
+  int get hashCode =>
+      relation.hashCode ^
+      account.hashCode ^
+      name.hashCode ^
+      fromMs.hashCode ^
+      lastTrained.hashCode ^
+      weekOf.hashCode ^
+      planned.hashCode ^
+      done.hashCode ^
+      waiting.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoachClient &&
+          runtimeType == other.runtimeType &&
+          relation == other.relation &&
+          account == other.account &&
+          name == other.name &&
+          fromMs == other.fromMs &&
+          lastTrained == other.lastTrained &&
+          weekOf == other.weekOf &&
+          planned == other.planned &&
+          done == other.done &&
+          waiting == other.waiting;
+}
+
+/// One day a trainer changed: what was there and what is now. None is rest.
+class CoachDay {
+  /// 0 is Monday.
+  final int day;
+
+  /// Set for a change of one date, not of the week.
+  final String? date;
+  final String? old;
+  final String? new_;
+
+  const CoachDay({required this.day, this.date, this.old, this.new_});
+
+  @override
+  int get hashCode => day.hashCode ^ date.hashCode ^ old.hashCode ^ new_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoachDay &&
+          runtimeType == other.runtimeType &&
+          day == other.day &&
+          date == other.date &&
+          old == other.old &&
+          new_ == other.new_;
+}
+
+/// The person's trainer and what they share.
+class CoachMine {
+  /// Another one means coaching started anew.
+  final String relation;
+  final String trainerId;
+  final String name;
+  final PlatformInt64 fromMs;
+  final bool history;
+  final bool weight;
+  final bool notes;
+
+  /// What the service has told of the training so far.
+  final PlatformInt64 seq;
+
+  /// The trainer's plan needs a newer app to be seen.
+  final bool update;
+
+  const CoachMine({
+    required this.relation,
+    required this.trainerId,
+    required this.name,
+    required this.fromMs,
+    required this.history,
+    required this.weight,
+    required this.notes,
+    required this.seq,
+    required this.update,
+  });
+
+  @override
+  int get hashCode =>
+      relation.hashCode ^
+      trainerId.hashCode ^
+      name.hashCode ^
+      fromMs.hashCode ^
+      history.hashCode ^
+      weight.hashCode ^
+      notes.hashCode ^
+      seq.hashCode ^
+      update.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoachMine &&
+          runtimeType == other.runtimeType &&
+          relation == other.relation &&
+          trainerId == other.trainerId &&
+          name == other.name &&
+          fromMs == other.fromMs &&
+          history == other.history &&
+          weight == other.weight &&
+          notes == other.notes &&
+          seq == other.seq &&
+          update == other.update;
+}
+
+/// What the trainer's page of a client needs besides the week.
+class CoachWaiting {
+  /// Keys changed here and not yet sent.
+  final List<String> waiting;
+
+  /// Keys the service did not take: the date passed or is too far off.
+  final List<String> refused;
+
+  /// Keys the client asks to have back as before.
+  final List<String> asked;
+
+  const CoachWaiting({required this.waiting, required this.refused, required this.asked});
+
+  @override
+  int get hashCode => waiting.hashCode ^ refused.hashCode ^ asked.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoachWaiting &&
+          runtimeType == other.runtimeType &&
+          waiting == other.waiting &&
+          refused == other.refused &&
+          asked == other.asked;
 }
 
 /// A date on which something else is to be done than the week says.

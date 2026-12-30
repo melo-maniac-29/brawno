@@ -32,6 +32,9 @@ abstract final class AppType {
   /// The name of a workout, of an exercise, what comes next, and the title of a sheet.
   static final day = _lean(68), exercise = _lean(36), next = _lean(32), sheet = _lean(30);
 
+  /// A page's title and a question; and the first screen's words, whose size the page sets.
+  static final question = _lean(46, height: 1), welcome = _lean(48, height: 0.94);
+
   /// Weight, reps or time, smaller the more [characters] it has. [large] is for large text.
   static TextStyle number(int characters, {bool large = false}) => _lean(
     switch (characters) {
@@ -66,27 +69,30 @@ const _bearing = {
 /// Large leaning words, moved left so that their ink begins where all other words do. They grow
 /// with the phone's text size by a fifth at most, and get smaller rather than break inside a word.
 class Lean extends StatelessWidget {
-  const Lean(this.text, this.style, {super.key, this.header = false, this.semanticsLabel});
+  const Lean(this.text, this.style, {super.key, this.header = false, this.semanticsLabel, this.fixed = false});
   final String text;
   final TextStyle style;
   final bool header;
   final String? semanticsLabel;
+
+  /// As large as it is, whatever the phone's text size: for words already as large as fits.
+  final bool fixed;
 
   static const _grows = 1.2, _smallest = 28.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _grows);
+      final scaler = fixed ? TextScaler.noScaling : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _grows);
       final spacing = style.letterSpacing! / style.fontSize!;
       final merged = DefaultTextStyle.of(context).style.merge(style);
       // The phone's text size does not reach the spacing, so it is scaled here.
       TextStyle at(double size) => merged.copyWith(fontSize: size, letterSpacing: scaler.scale(size) * spacing);
       var size = style.fontSize!;
-      // "Full body 1": the number stays with its word.
-      final shown = text.replaceFirst(RegExp(r' (?=\d{1,2}$)'), '\u00a0');
+      // "Full body 1" and "3 days": the number stays with its word.
+      final shown = text.replaceFirst(RegExp(r' (?=\d{1,2}$)|(?<=\d) (?=(days|min)\b)'), '\u00a0');
       if (constraints.hasBoundedWidth) {
-        final words = shown.split(' ');
+        final words = shown.split(RegExp(r'[ \n]'));
         bool fits(double size) => words.every((word) {
           final painter = TextPainter(
             text: TextSpan(text: word, style: at(size)),
@@ -105,6 +111,8 @@ class Lean extends StatelessWidget {
         shown,
         style: at(size),
         textScaler: scaler,
+        softWrap: !fixed,
+        overflow: fixed ? TextOverflow.visible : null,
         semanticsLabel: semanticsLabel ?? (shown == text ? null : text),
       );
       // Flutter puts half of the letter spacing before the first letter as well, which is taken back.

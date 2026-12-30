@@ -196,7 +196,7 @@ class Brand extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22, fontStyle: FontStyle.normal);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       child: Semantics(
         header: true,
         child: Row(

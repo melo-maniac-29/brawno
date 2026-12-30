@@ -112,7 +112,15 @@ class _BigButtonState extends State<BigButton> {
 
 /// A second thing to do, written as words. Two in a row stand 32 apart: `Wrap(spacing: 32)`.
 class QuietAction extends StatelessWidget {
-  const QuietAction(this.label, this.onPressed, {super.key, this.says, this.glyph, this.small = false});
+  const QuietAction(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.says,
+    this.glyph,
+    this.small = false,
+    this.centred = false,
+  });
   final String label;
   final VoidCallback? onPressed;
 
@@ -125,10 +133,13 @@ class QuietAction extends StatelessWidget {
   /// The smaller words beside the day bars.
   final bool small;
 
+  /// Under a button in the middle of the page: every line is in the middle too.
+  final bool centred;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final words = Text(label, semanticsLabel: says);
+    final words = Text(label, semanticsLabel: says, textAlign: centred ? TextAlign.center : null);
     final after = glyph == Glyphs.forward || glyph == Glyphs.list;
     final sign = glyph == null ? null : Glyph(glyph!, size: glyph == Glyphs.forward ? 16 : 20);
     return TextButton(
@@ -139,7 +150,7 @@ class QuietAction extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         shape: const RoundedRectangleBorder(),
-        alignment: Alignment.centerLeft,
+        alignment: centred ? Alignment.center : Alignment.centerLeft,
         foregroundColor: c.ink,
         disabledForegroundColor: c.dim,
         textStyle: AppType.weight(650, small ? 14 : 16),
@@ -157,6 +168,36 @@ class QuietAction extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The top of a page over another: the way back, and at most one thing to do at the right, whose
+/// last letter ends on the margin.
+class PageHead extends StatelessWidget {
+  const PageHead({super.key, this.action});
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 24, 0),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Glyph(Glyphs.back, color: context.colors.ink),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          ?action,
+        ],
+      ),
+    ),
+  );
 }
 
 /// Minus or plus. Holding it repeats.
@@ -294,7 +335,9 @@ typedef DayBar = ({String day, bool done, bool today});
 class DayBars2 extends StatelessWidget {
   const DayBars2(this.days, {super.key, required this.onTap, this.filling});
   final List<DayBar> days;
-  final VoidCallback onTap;
+
+  /// Null where the bars only show.
+  final VoidCallback? onTap;
 
   /// The day whose workout was just finished, and how much of its bar is filled.
   final ({int bar, Animation<double> part})? filling;
@@ -338,7 +381,8 @@ class DayBars2 extends StatelessWidget {
     }
 
     return Semantics(
-      button: true,
+      container: true,
+      button: onTap != null,
       label: says,
       onTap: onTap,
       excludeSemantics: true,
@@ -432,7 +476,7 @@ class _Rising extends CustomClipper<Path> {
 }
 
 /// The thin signs of the frames, drawn on a grid of 24.
-enum Glyphs { check, down, forward, minus, plus, list, undo, erase }
+enum Glyphs { check, down, forward, back, minus, plus, list, undo, erase }
 
 class Glyph extends StatelessWidget {
   const Glyph(this.glyph, {super.key, this.size = 24, this.stroke = 2, this.color});
@@ -469,6 +513,8 @@ class _GlyphPainter extends CustomPainter {
         line([6, 9, 12, 15, 18, 9]);
       case Glyphs.forward:
         line([9, 6, 15, 12, 9, 18]);
+      case Glyphs.back:
+        line([15, 6, 9, 12, 15, 18]);
       case Glyphs.minus:
         line([6, 12, 18, 12]);
       case Glyphs.plus:

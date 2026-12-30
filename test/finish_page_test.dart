@@ -1,25 +1,38 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/done_page.dart';
-import 'package:fit_app/workout/finish_page.dart';
+import 'package:fit_app/workout/finish_sheet.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/you/past_workout_page.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fonts.dart';
 import 'live_support.dart';
 import 'live_ui.dart';
 import 'support.dart';
 import 'week_support.dart' show WeekTester, on;
 
+const _switch = 'Do it like this next time too';
+
+Finder get _finish => find.widgetWithText(BigButton, 'Finish');
+
 extension on WidgetTester {
-  /// Starts from a routine, does [done] bench sets and opens the finish page.
-  Future<void> finishAfter(int done, {double textScale = 1, Future<void> Function()? change}) async {
+  /// Starts from a routine, does [done] bench sets and opens the live page [later] milliseconds on.
+  Future<void> workedOut(
+    int done, {
+    double textScale = 1,
+    Future<void> Function()? change,
+    int later = 52 * 60000,
+  }) async {
     await runAsync(() async {
       await live.start(await upper());
       for (var i = 0; i < done; i++) {
@@ -28,101 +41,134 @@ extension on WidgetTester {
       await live.skipRest();
       await change?.call();
     });
-    clock += 52 * 60000;
+    clock += later;
     await show(const LivePage(), textScale: textScale);
     await pump(Settle.time);
+  }
+
+  /// The same, then "Finish now" from the whole workout.
+  Future<void> finishAfter(int done, {double textScale = 1, Future<void> Function()? change, int? later}) async {
+    await workedOut(done, textScale: textScale, change: change, later: later ?? 52 * 60000);
     await finishNow();
   }
+
+  /// Saves from the sheet that is open.
+  Future<void> save() => hit(_finish.last);
+
+  /// Does every set, so that "All done" is there.
+  Future<void> allDone({int later = 52 * 60000, Future<void> Function()? change}) async {
+    await runAsync(() async {
+      await live.start(await upper());
+      await change?.call();
+      for (final row in live.workout!.exercises) {
+        for (final set in row.sets) {
+          await live.complete(set.id);
+        }
+      }
+      await live.skipRest();
+    });
+    clock += later;
+    await show(const LivePage());
+    await pump(Settle.time);
+    expect(find.text('All done'), findsOneWidget);
+  }
+
+  Future<int> savedWorkouts() async => (await runAsync(() => store.workouts(limit: 10)))!.length;
 }
 
 void main() {
+  useAppFonts();
   useLiveModel();
 
-  testWidgets('says what was done and what was not, and saves', (tester) async {
+  testWidgets('finishing with sets left says how many are done, and saves', (tester) async {
     await tester.finishAfter(2);
-    // A giant number with its words beside it, read out as one sentence.
-    expect(find.bySemanticsLabel('2 sets in 52 min.'), findsOneWidget);
-    expect(find.text('2 sets are not done'), findsOneWidget);
-    expect(find.text('2 × 22.5 kg'), findsOneWidget);
-    expect(find.text('Not done'), findsOneWidget);
-    expect(find.text('Update the routine?'), findsNothing);
+    expect(find.text('Finish now?'), findsOneWidget);
+    final sets = (await tester.runAsync(live.finishCheck))!;
+    expect(find.text('2 of ${2 + sets.undone} sets are done. They are saved.'), findsOneWidget);
+    expect(find.text(_switch), findsNothing);
 
-    await tester.hit(find.text('Go back'));
-    expect(find.text('Set 3 of 3'), findsOneWidget);
+    await tester.hit(find.text('Go on'));
+    expect(find.text('Finish now?'), findsNothing);
+    expect(live.workout, isNotNull);
     await tester.finishNow();
-    await tester.enterText(
-      find.descendant(of: find.widgetWithText(Labelled, 'Name'), matching: find.byType(TextField)),
-      'Chest day',
-    );
-    await tester.hit(find.text('Add a note'));
-    await tester.enterText(
-      find.descendant(of: find.widgetWithText(Labelled, 'Note'), matching: find.byType(TextField)),
-      'Felt good',
-    );
-    // The cursor handle of the note hangs over the button until the keyboard is closed.
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.hit(find.text('Save workout'));
+    await tester.save();
 
     expect(live.workout, null);
+    expect(find.byType(DonePage), findsOneWidget);
     await tester.runAsync(() async {
       final saved = (await store.workouts(limit: 10)).single;
-      expect(saved.name, 'Chest day');
-      expect(saved.sets, 2);
-      expect(saved.endedMs, clock);
-      expect((await store.workout(id: saved.id)).notes, 'Felt good');
+      expect((saved.name, saved.sets, saved.endedMs), ('Upper', 2, clock));
     });
   });
 
-  testWidgets('asks about the routine only when it changed, and updates it when told to', (tester) async {
+  testWidgets('with everything done, Finish saves at once', (tester) async {
+    await tester.allDone();
+    await tester.hit(_finish);
+    expect(find.text('Finish now?'), findsNothing);
+    expect(find.byType(DonePage), findsOneWidget);
+    expect(await tester.savedWorkouts(), 1);
+  });
+
+  testWidgets('a double tap on Finish saves once', (tester) async {
+    await tester.allDone();
+    await tester.tap(_finish);
+    await tester.tap(_finish, warnIfMissed: false);
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(await tester.savedWorkouts(), 1);
+    expect(find.byType(DonePage), findsOneWidget);
+  });
+
+  testWidgets('asks about the plan only when the workout changed, and changes it when told to', (tester) async {
     await tester.finishAfter(1, change: () => live.addExercises(['dumbbell-curl']));
-    expect(find.text('Update the routine?'), findsOneWidget);
-    await tester.hit(find.byType(SlantSwitch));
-    await tester.hit(find.text('Save workout'));
+    expect(find.text(_switch), findsOneWidget);
+    expect(find.text('You changed exercises or sets today.'), findsOneWidget);
+    expect(tester.getSize(find.byType(SwitchRow)).height, greaterThanOrEqualTo(64));
+    await tester.hit(find.text(_switch));
+    await tester.save();
     await tester.runAsync(() async => expect((await store.routines()).single.exercises, hasLength(3)));
   });
 
-  testWidgets('leaves the routine alone unless told', (tester) async {
+  testWidgets('leaves the plan alone unless told', (tester) async {
     await tester.finishAfter(1, change: () => live.addExercises(['dumbbell-curl']));
-    await tester.hit(find.text('Save workout'));
+    await tester.save();
     await tester.runAsync(() async => expect((await store.routines()).single.exercises, hasLength(2)));
   });
 
-  testWidgets('Discard asks first', (tester) async {
+  testWidgets('a changed workout with everything done is asked about before it is saved', (tester) async {
+    await tester.allDone(change: () => live.addSet(live.workout!.exercises.first.id));
+    await tester.hit(_finish);
+    expect(find.text(_switch), findsOneWidget);
+    expect(await tester.savedWorkouts(), 0);
+    await tester.save();
+    expect(await tester.savedWorkouts(), 1);
+  });
+
+  testWidgets('Delete it asks first', (tester) async {
     await tester.finishAfter(1);
-    await tester.hit(find.text('Discard'));
-    expect(find.text('Discard this workout?'), findsOneWidget);
+    await tester.hit(find.text('Delete it'));
+    expect(find.text('Delete this workout?'), findsOneWidget);
     await tester.hit(find.text('Keep it'));
     expect(live.workout, isNotNull);
-    await tester.hit(find.text('Discard'));
-    await tester.hit(find.widgetWithText(TextButton, 'Discard').last);
+    await tester.finishNow();
+    await tester.hit(find.text('Delete it'));
+    await tester.hit(find.widgetWithText(TextButton, 'Delete'));
     expect(live.workout, null);
-    await tester.runAsync(() async => expect(await store.workouts(limit: 10), isEmpty));
+    expect(await tester.savedWorkouts(), 0);
+    expect(find.byType(DonePage), findsNothing);
   });
 
-  testWidgets('with no sets done there is only Discard and Go back', (tester) async {
+  testWidgets('with nothing done there is nothing to save', (tester) async {
     await tester.finishAfter(0);
-    expect(find.text('No sets are done yet.'), findsOneWidget);
-    expect(find.text('Save workout'), findsNothing);
-    expect(find.text('Discard'), findsOneWidget);
-    await tester.hit(find.text('Go back'));
+    expect(find.text('Nothing done yet'), findsOneWidget);
+    expect(find.text('There is nothing to save. End this workout?'), findsOneWidget);
+    expect(_finish, findsNothing);
+    await tester.hit(find.widgetWithText(BigButton, 'Go on'));
     expect(find.text('Set 1 of 3'), findsOneWidget);
-  });
-
-  testWidgets('finished the next morning, it ends where the last set was done', (tester) async {
-    await tester.runAsync(() async {
-      await live.start(await upper());
-      clock += 40 * 60000;
-      await live.complete(live.benchSets.first.id);
-    });
-    final last = clock;
-    clock += 840 * 60000;
-    await tester.show(const Scaffold());
-    unawaited(finishWorkout(tester.element(find.byType(Scaffold))));
-    await tester.answer();
-    await tester.pump(Settle.time);
-    expect(tester.widget<FinishPage>(find.byType(FinishPage)).endedMs, last);
-    expect(find.bySemanticsLabel('1 set in 40 min.'), findsOneWidget);
+    await tester.finishNow();
+    await tester.hit(find.text('End it'));
+    expect(live.workout, null);
+    expect(await tester.savedWorkouts(), 0);
   });
 
   testWidgets('asked for twice at once, one page opens to finish on', (tester) async {
@@ -133,42 +179,79 @@ void main() {
     unawaited(finishWorkout(context));
     await tester.answer();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(FinishPage, skipOffstage: false), findsOneWidget);
+    expect(find.byType(FinishSheet, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('nothing overflows at 200% text, with the routine question', (tester) async {
+  testWidgets('2:59 after the last set the workout ends now', (tester) async {
+    await tester.finishAfter(1, later: 2 * 3600000 + 59 * 60000);
+    expect(find.textContaining('Your last set was'), findsNothing);
+    await tester.save();
+    await tester.runAsync(() async => expect((await store.workouts(limit: 1)).single.endedMs, clock));
+  });
+
+  testWidgets('3:01 after the last set it ends at that set, and says so', (tester) async {
+    // Yesterday evening.
+    on(3, 18);
+    await tester.finishAfter(1, later: 14 * 3600000);
+    final last = clock - 14 * 3600000;
+    expect(find.textContaining('Your last set was yesterday at 18:00, so the workout ends there.'), findsOneWidget);
+    await tester.save();
+    await tester.runAsync(() async => expect((await store.workouts(limit: 1)).single.endedMs, last));
+  });
+
+  testWidgets('everything done long ago is told before it is saved', (tester) async {
+    await tester.allDone(later: 3 * 3600000 + 60000);
+    await tester.hit(_finish);
+    expect(find.textContaining('so the workout ends there.'), findsOneWidget);
+    expect(await tester.savedWorkouts(), 0);
+  });
+
+  testWidgets('the sheet fits 320 px at 200% text, with the question about the plan', (tester) async {
     await tester.finishAfter(1, textScale: 2, change: () => live.addExercises(['dumbbell-curl']));
-    final e = tester.takeException();
-    if (e is FlutterError) debugPrint(e.toStringDeep());
-    expect(e, isNull);
-    expect(tester.getRect(find.text('Save workout')).bottom, lessThanOrEqualTo(780));
-    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -800));
+    tester.view.physicalSize = const Size(320, 640);
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(_finish);
+    await tester.ensureVisible(find.text('Delete it'));
+    expect(tester.takeException(), isNull);
   });
-
-  /// Saves from the finish page that is open.
-  Future<void> save(WidgetTester tester) => tester.hit(find.text('Save workout'));
 
   testWidgets('after saving: what was done, today ticked, and what comes next', (tester) async {
     on(3);
     await tester.usualWeek();
     await tester.finishAfter(2);
     final handle = tester.ensureSemantics();
-    await save(tester);
+    await tester.save();
 
-    expect(find.text('Upper done'), findsOneWidget);
-    expect(find.text('1 left this week'), findsOneWidget);
-    expect(find.bySemanticsLabel('Thursday, Legs, done'), findsOneWidget);
-    expect(find.bySemanticsLabel('52 min, Time'), findsOneWidget);
-    expect(find.bySemanticsLabel('2, Sets'), findsOneWidget);
-    expect(find.text('Trained: chest.'), findsOneWidget);
-    expect(find.text('Next, Friday'), findsOneWidget);
-    expect(find.text('Push'), findsOneWidget);
+    expect(find.bySemanticsLabel('Done, Upper, 52 minutes, 2 sets'), findsOneWidget);
+    expect(find.text('Upper, 52\u00a0min'), findsOneWidget);
+    expect(find.text('2 sets'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^This week, .*Thursday done')), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Friday: Push, \d+\smin$')), findsOneWidget);
+    expect(find.textContaining('Trained'), findsNothing);
+    expect(find.text('Your best so far'), findsNothing);
 
-    await tester.hit(find.text('Done'));
-    expect(find.text('Upper done'), findsNothing);
-    expect(find.text('Save workout'), findsNothing);
+    await tester.hit(find.widgetWithText(BigButton, 'Close'));
+    expect(find.byType(DonePage), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('a screen reader hears the page from Done down to the week', (tester) async {
+    on(3);
+    await tester.usualWeek();
+    await tester.finishAfter(2);
+    final handle = tester.ensureSemantics();
+    await tester.save();
+    final heard = [
+      for (final n in tester.semantics.simulatedAccessibilityTraversal())
+        if (n.label != '') n.label.split('\n').first,
+    ];
+    expect(heard.first, 'Done, Upper, 52 minutes, 2 sets');
+    expect(heard[1], 'Next');
+    expect(heard[2], startsWith('Friday: Push, '));
+    expect(heard.sublist(3, 6), ['Add a note', 'Correct it', 'Close']);
+    expect(heard[6], startsWith('This week, '));
     handle.dispose();
   });
 
@@ -179,28 +262,26 @@ void main() {
       await tester.done(routine, day);
     }
     await tester.finishAfter(1);
-    await save(tester);
-    expect(find.text('That is your whole week'), findsOneWidget);
-    expect(find.text('Next, Monday'), findsOneWidget);
+    await tester.save();
+    expect(find.text('1 set. That is your whole week.'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Monday: Push, ')), findsOneWidget);
   });
 
-  testWidgets('a missed day is not nagged about after saving', (tester) async {
+  testWidgets('a missed day is not mentioned after saving', (tester) async {
     on(4);
     await tester.usualWeek();
     await tester.finishAfter(1);
-    await save(tester);
+    await tester.save();
     expect(find.textContaining('whole week'), findsNothing);
     expect(find.textContaining('missed'), findsNothing);
-    expect(find.textContaining('left this week'), findsNothing);
   });
 
-  testWidgets('without a week there is the tick but nothing next', (tester) async {
+  testWidgets('without a plan there are no bars and nothing next', (tester) async {
     on(3);
     await tester.finishAfter(1);
-    await save(tester);
-    expect(find.byType(WeekStrip), findsOneWidget);
-    expect(find.textContaining('left this week'), findsNothing);
-    expect(find.textContaining('Next,'), findsNothing);
+    await tester.save();
+    expect(find.byType(DayBars2), findsNothing);
+    expect(find.text('Next'), findsNothing);
     expect(find.text('Done'), findsOneWidget);
   });
 
@@ -219,16 +300,84 @@ void main() {
         await live.complete(set.id);
       },
     );
-    await save(tester);
-    expect(find.text('New best'), findsOneWidget);
-    expect(find.text('Heaviest yet, 25 kg, was 22.5 kg'), findsOneWidget);
+    final handle = tester.ensureSemantics();
+    await tester.save();
+    expect(find.text('Your best so far'), findsOneWidget);
+    expect(find.text('25 kg, before 22.5 kg'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell bench press, 25 kilograms, before 22.5 kilograms'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a note is added after saving, shown, and can be changed', (tester) async {
+    await tester.finishAfter(1);
+    await tester.save();
+    await tester.hit(find.text('Add a note'));
+    await tester.enterText(find.byType(TextField), 'Left shoulder felt better.');
+    await tester.hit(find.widgetWithText(BigButton, 'Save'));
+    expect(find.text('“Left shoulder felt better.”'), findsOneWidget);
+    expect(find.text('Add a note'), findsNothing);
+    await tester.hit(find.text('Change the note'));
+    expect(find.widgetWithText(TextField, 'Left shoulder felt better.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Better.');
+    await tester.hit(find.widgetWithText(BigButton, 'Save'));
+    await tester.runAsync(() async {
+      final saved = (await store.workouts(limit: 1)).single;
+      final workout = await store.workout(id: saved.id);
+      expect((workout.notes, saved.sets, saved.endedMs), ('Better.', 1, clock));
+    });
+  });
+
+  testWidgets('Correct it opens the workout, and deleting it there closes this page too', (tester) async {
+    await tester.finishAfter(1);
+    await tester.save();
+    await tester.hit(find.text('Correct it'));
+    expect(find.byType(PastWorkoutPage), findsOneWidget);
+    await tester.hit(find.text('Delete'));
+    await tester.hit(find.widgetWithText(TextButton, 'Delete'));
+    expect(find.byType(PastWorkoutPage), findsNothing);
+    expect(find.byType(DonePage), findsNothing);
+    expect(await tester.savedWorkouts(), 0);
+  });
+
+  testWidgets('a save that fails leaves the workout running, with the reason', (tester) async {
+    await tester.allDone();
+    await tester.runAsync(() async {
+      final result = await Process.run('sqlite3', [
+        storePath,
+        "CREATE TRIGGER full BEFORE UPDATE ON workouts BEGIN SELECT RAISE(ABORT, 'No room left'); END",
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+    });
+    await tester.hit(_finish);
+    expect(find.textContaining('No room left'), findsOneWidget);
+    expect(live.workout, isNotNull);
+    expect(find.byType(DonePage), findsNothing);
+  });
+
+  testWidgets('one short vibration when the page comes, also with reduced motion', (tester) async {
+    final felt = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') felt.add('${call.arguments}');
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    on(3);
+    await tester.usualWeek();
+    await tester.finishAfter(2);
+    felt.clear();
+    await tester.save();
+    expect(felt, ['HapticFeedbackType.mediumImpact']);
+    // Nothing moves: the bar is full as soon as it is there.
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('the saved page fits 320 px at 200% in both themes, with 48 px targets', (tester) async {
     on(3);
     await tester.usualWeek();
     await tester.finishAfter(2);
-    await save(tester);
+    await tester.save();
     final handle = tester.ensureSemantics();
     final saved = tester.widget(find.byType(DonePage));
     for (final dark in [true, false]) {
@@ -236,8 +385,9 @@ void main() {
       await tester.show(saved, textScale: 2, dark: dark);
       tester.view.physicalSize = const Size(320, 640);
       await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.text('Done')).bottom, lessThanOrEqualTo(640));
+      expect(tester.getRect(find.widgetWithText(BigButton, 'Close')).bottom, lessThanOrEqualTo(640));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
@@ -248,17 +398,9 @@ void main() {
   });
 
   testWidgets('a part of a minute is counted the same way before and after saving', (tester) async {
-    await tester.runAsync(() async {
-      await live.start(await upper());
-      await live.complete(live.benchSets.first.id);
-      await live.skipRest();
-    });
-    clock += 90000;
-    await tester.show(const LivePage());
-    await tester.pump(Settle.time);
-    await tester.finishNow();
-    expect(find.bySemanticsLabel('1 set in 1 min.'), findsOneWidget);
-    await tester.hit(find.text('Save workout'));
-    expect(find.text('1 min'), findsOneWidget);
+    await tester.allDone(later: 90000);
+    expect(find.textContaining(RegExp(r' in 1 min$')), findsOneWidget);
+    await tester.hit(_finish);
+    expect(find.text('Upper, 1\u00a0min'), findsOneWidget);
   });
 }

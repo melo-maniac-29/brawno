@@ -1,6 +1,7 @@
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -65,21 +66,21 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the finish and the past workout list it, and 200% text fits', (tester) async {
+  testWidgets('the saved page and the past workout list it, and 200% text fits', (tester) async {
     await heavier(tester, textScale: 2);
     await act(tester, () => live.complete(live.benchSets.first.id));
     expect(tester.takeException(), isNull);
     await act(tester, live.skipRest);
     await tester.pump(Settle.time);
     await tester.finishNow();
+    await tester.hit(find.widgetWithText(BigButton, 'Finish').last);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
+    expect(find.text('Your best so far'), findsOneWidget);
+    expect(find.text('25 kg, before 20 kg'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final id = await tester.runAsync(() async {
-      await live.finish(name: 'Upper', notes: '', endedMs: clock + 1000, updateRoutine: false);
-      return (await store.workouts(limit: 1)).single.id;
-    });
+    final id = await tester.runAsync(() async => (await store.workouts(limit: 1)).single.id);
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id!), textScale: 2);
     expect(find.byType(NewRecords), findsOneWidget);
     expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);

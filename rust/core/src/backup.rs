@@ -260,6 +260,9 @@ struct FileDayChange {
     /// The routine's uid; left out for rest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     routine: Option<String>,
+    /// The uid of what the app itself put there, as on a date of a first week.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_routine: Option<String>,
 }
 
 /// Row number to uid.
@@ -480,14 +483,23 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
             active_since,
         });
     }
-    let mut statement = db.prepare("SELECT date, routine_id FROM day_changes ORDER BY date")?;
+    let mut statement =
+        db.prepare("SELECT date, routine_id, app_routine_id FROM day_changes ORDER BY date")?;
+    let uid = |id: Option<i64>| id.and_then(|id| routine_uids.get(&id).cloned());
     let day_changes: Vec<FileDayChange> = statement
-        .query_map([], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?)))?
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get::<_, Option<i64>>(1)?,
+                r.get::<_, Option<i64>>(2)?,
+            ))
+        })?
         .map(|row| {
-            let (date, id) = row?;
+            let (date, id, app) = row?;
             Ok(FileDayChange {
                 date,
-                routine: id.and_then(|id| routine_uids.get(&id).cloned()),
+                routine: uid(id),
+                app_routine: uid(app),
             })
         })
         .collect::<rusqlite::Result<_>>()?;
@@ -625,7 +637,7 @@ fn read(db: &Connection, json: &str) -> Result<Backup> {
     let mut dates = HashSet::new();
     for change in &backup.day_changes {
         sound(weeks::is_date(&change.date) && dates.insert(&change.date))?;
-        if let Some(uid) = &change.routine {
+        for uid in change.routine.iter().chain(&change.app_routine) {
             sound(routine_uids.contains(uid.as_str()))?;
         }
     }
@@ -771,12 +783,10 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         )?;
     }
     for change in backup.day_changes {
-        let routine = change
-            .routine
-            .and_then(|uid| routine_ids.get(&uid).copied());
+        let id = |uid: Option<String>| uid.and_then(|uid| routine_ids.get(&uid).copied());
         db.execute(
-            "INSERT INTO day_changes (date, routine_id) VALUES (?1, ?2)",
-            params![change.date, routine],
+            "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?3)",
+            params![change.date, id(change.routine), id(change.app_routine)],
         )?;
     }
 

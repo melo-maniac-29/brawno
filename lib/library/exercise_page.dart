@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/form_choices.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/graph.dart';
@@ -123,6 +124,10 @@ class _ExercisePageState extends State<ExercisePage> {
                 children: [
                   Semantics(header: true, child: Text(e.name, style: text.headlineLarge!.copyWith(fontSize: 32))),
                   const SizedBox(height: 8),
+                  if (howText(e) case final how?) ...[
+                    Text(how, style: text.bodyLarge!.copyWith(fontSize: 18)),
+                    const SizedBox(height: 6),
+                  ],
                   Text(
                     muscleText(e.muscles),
                     style: TextStyle(color: c.hotText, fontWeight: FontWeight.w700),

@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android's cloud backup takes 25 MB and nothing at all over that. The 3D clips alone can be more,
      and are downloaded again when wanted, so they stay out: the database is what must get through.
-     What is kept from being copied by where it lies (noBackupFilesDir, caches) needs no rule. -->
+     What is kept from being copied by where it lies (noBackupFilesDir, caches) needs no rule.
+     coach/ holds a trainer's copy of their clients' training, which is not theirs to copy.
+     backup_rules_old.xml says the same to Android 11 and older. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="clips/"/>
+        <exclude domain="file" path="coach/"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="clips/"/>
+        <exclude domain="file" path="coach/"/>
     </device-transfer>
 </data-extraction-rules>

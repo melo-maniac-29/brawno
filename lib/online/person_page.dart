@@ -129,13 +129,36 @@ class _PersonPageState extends State<PersonPage> {
   }
 }
 
+/// The first letters of a name in a square, where a picture would be.
+class Initials extends StatelessWidget {
+  const Initials(this.name, {super.key, this.size = 72});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final letters = name.split(' ').where((w) => w.isNotEmpty).take(2);
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: context.colors.up2, borderRadius: BorderRadius.circular(3)),
+        child: Text(
+          letters.map((w) => w.characters.first.toUpperCase()).join(),
+          textScaler: TextScaler.noScaling,
+          style: size < 72 ? text.titleSmall : text.headlineMedium,
+        ),
+      ),
+    );
+  }
+}
+
 /// The initials, name, line and town.
 class ProfileHead extends StatelessWidget {
   const ProfileHead(this.profile, {super.key});
   final Profile profile;
-
-  String get _initials =>
-      profile.name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w.characters.first.toUpperCase()).join();
 
   @override
   Widget build(BuildContext context) {
@@ -156,16 +179,7 @@ class ProfileHead extends StatelessWidget {
         spacing: 16,
         children: [
           // Large text needs the whole width.
-          if (!isBigText(context))
-            ExcludeSemantics(
-              child: Container(
-                width: 72,
-                height: 72,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.up2, borderRadius: BorderRadius.circular(3)),
-                child: Text(_initials, textScaler: TextScaler.noScaling, style: text.headlineMedium),
-              ),
-            ),
+          if (!isBigText(context)) Initials(profile.name),
           Expanded(child: words),
         ],
       ),

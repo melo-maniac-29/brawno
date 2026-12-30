@@ -3,7 +3,7 @@ use brawno_api::{Code, Me, Person, Profile, ProfileEdit};
 use serde::Deserialize;
 
 use crate::{
-    check,
+    check, coach,
     may::{may, About, Action, Who},
     reply::{self, Answer, Fail},
     session::{self, Caller},
@@ -57,6 +57,24 @@ pub fn who(caller: &Option<Caller>) -> Option<Who<'_>> {
         id: &c.id,
         adult: c.adult,
     })
+}
+
+/// Whether a block stands in the way of this action. A report still arrives from the one who made the
+/// block: it is often sent along with it. The one who was blocked hears the same as ever.
+pub async fn stands(
+    call: &Call,
+    caller: &Option<Caller>,
+    action: Action,
+    other: &str,
+) -> Answer<bool> {
+    match (caller, action) {
+        (Some(caller), Action::Report) => {
+            let query =
+                "SELECT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2) AS n";
+            Ok(store::number(sql!(&call.db, query, other, caller.id)?).await? != 0)
+        }
+        _ => between(call, caller, other).await,
+    }
 }
 
 /// Whether either of the two has blocked the other. Nobody signed out is blocked.
@@ -174,6 +192,8 @@ pub async fn delete_me(call: &mut Call) -> Answer {
         sql!(&call.db, delete, caller.id)?,
     ];
     call.db.batch(batch).await?;
+    // The stores of everyone who was coached by or through this account.
+    coach::reconcile(&call.env, &call.db).await;
     reply::done()
 }
 
@@ -207,7 +227,7 @@ pub async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &
     let about = About::Person {
         id: &found.id,
         public: found.public(call.month()),
-        blocked: between(call, caller, &found.id).await?,
+        blocked: stands(call, caller, action, &found.id).await?,
     };
     Ok(may(who(caller).as_ref(), action, about)?)
 }
@@ -254,12 +274,19 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
 /// seen at that moment, and any id can be blocked, so that neither tells anything.
 pub async fn block(call: &mut Call, id: &str) -> Answer {
     let caller = session::required(call).await?;
-    let write = call.write(&caller, b"").await?;
+    // Never stopped by the day's limit: it is how someone is got rid of.
+    let write = call.write_to_end(&caller, b"").await?;
     if !check::id(id) {
         return Err(Fail::new(Code::NotFound));
     }
     let me = caller.id.clone();
-    if !write.done {
+    // Past the limit only what is there to block is written, and only once.
+    let new = !write.done && {
+        let query = "SELECT count(*) AS n FROM accounts WHERE id = ?2
+                     AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)";
+        !write.over || store::number(sql!(&call.db, query, caller.id, id)?).await? != 0
+    };
+    if new {
         let caller = Some(caller);
         may(who(&caller).as_ref(), Action::Block, itself(id))?;
         let (handle, name) = match seen_id(call, &caller, id).await? {
@@ -271,12 +298,15 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
                      ON CONFLICT (account_id, other_id) DO NOTHING";
         let unfollow = "DELETE FROM follows WHERE (account_id = ?1 AND other_id = ?2)
                         OR (account_id = ?2 AND other_id = ?1)";
-        let statements = vec![
+        let mut statements = vec![
             sql!(&call.db, block, me, id, call.order_number()?, handle, name)?,
             sql!(&call.db, unfollow, me, id)?,
         ];
+        statements.extend(coach::part(&call.db, &me, id)?);
         store::once(&call.db, &write, call.now, statements).await?;
     }
+    // Also when sent again: emptying the store may have failed the first time.
+    coach::reconcile(&call.env, &call.db).await;
     // Also when sent again: it may have failed here the first time.
     team::part(call, &me, id).await?;
     reply::done()
