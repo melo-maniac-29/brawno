@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -489,45 +488,4 @@ class SlantSwitch extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The name as large as it can be without breaking a word.
-class BigName extends StatelessWidget {
-  const BigName(this.name, {super.key});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    // Already huge.
-    maxScaleFactor: 1.3,
-    child: LayoutBuilder(
-      builder: (context, size) {
-        final wanted = name.length > 9 ? 42.0 : 60.0;
-        final style = Theme.of(context).textTheme.displaySmall!
-            .copyWith(fontSize: wanted, letterSpacing: wanted * -0.035);
-        final scaler = MediaQuery.textScalerOf(context);
-        var widest = 0.0;
-        for (final word in name.split(' ')) {
-          final painter = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-          )..layout();
-          widest = max(widest, painter.width);
-          painter.dispose();
-        }
-        // A little room to spare, as the lean reaches past the measured width.
-        final fit = min(1.0, (size.maxWidth - 8) / widest);
-        return Semantics(
-          header: true,
-          child: Text(
-            name,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(fontSize: wanted * fit, height: 1.05),
-          ),
-        );
-      },
-    ),
-  );
 }
