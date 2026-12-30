@@ -251,6 +251,72 @@ void main() {
     });
   }
 
+  testWidgets('a limit’s time already past by this phone’s clock does not make syncing run on and on', (tester) async {
+    final service = FakeService();
+    final vault = FakeVault()..text = jsonEncode({'token': 'session-token', 'account': me, 'adult': true});
+    final online = Online(
+      Uri.parse('https://service.test'),
+      google: FakeGoogle(),
+      vault: vault,
+      send: service.send,
+      retryAfter: const Duration(minutes: 1),
+    );
+    final (part, folder) = await tester.core(() async {
+      await online.load();
+      final folder = await Directory.systemTemp.createTemp('coach_limit');
+      return ((await coachingIn(online, folder.path))!, folder);
+    });
+    addTearDown(() {
+      part.dispose();
+      folder.deleteSync(recursive: true);
+    });
+    await haveTrainer(tester, part);
+    final tomorrow = DateTime.now().subtract(const Duration(days: 1)).millisecondsSinceEpoch;
+    service.answers['POST /v1/coach/sync'] = FakeService.error(429, 'daily_limit', retryAt: tomorrow);
+    await tester.core(() async {
+      await store.coachAsk(key: 'week', ask: true, version: 2);
+      await part.sync();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // Ends a loop, so that a failure is reported and not waited for.
+      service.answers['POST /v1/coach/sync'] = FakeService.error(400, 'bad_request');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    expect(service.requests.where((r) => r == 'POST /v1/coach/sync'), hasLength(1));
+  });
+
+  for (final way in ['Sign out', 'Sign out everywhere']) {
+    testWidgets('$way first sends an end that waits, and says who still reads if it cannot', (tester) async {
+      final phone = await coachingPhone(tester);
+      await haveTrainer(tester, phone.part);
+      await tester.core(() async {
+        phone.service.offline = true;
+        await phone.part.end();
+      });
+      const words =
+          'Rahul can still see your training, because ending has not been sent. Connect to the internet first.';
+      Future<void> signOut() async {
+        await tester.load(const AccountPage());
+        await tester.hit(find.text(way));
+      }
+
+      await signOut();
+      expect(find.text(words), findsOneWidget);
+      expect(find.widgetWithText(SlantButton, 'Stay signed in'), findsOneWidget);
+      await tester.hit(find.text('Stay signed in'));
+      expect((phone.part.online.signedIn, phone.part.ending), (true, true));
+
+      phone.service
+        ..offline = false
+        ..answers['DELETE /v1/sessions'] = <String, Object>{}
+        ..asked.clear();
+      await tester.pumpWidget(const SizedBox());
+      await signOut();
+      expect(find.text(words), findsNothing);
+      expect(phone.service.requests.first, 'POST /v1/coach/end', reason: 'sent before the session ends');
+      expect(phone.part.online.signedIn, isFalse);
+    });
+  }
+
   testWidgets('sharing less takes over from sharing more that still waits', (tester) async {
     final phone = await coachingPhone(tester);
     await haveTrainer(tester, phone.part);

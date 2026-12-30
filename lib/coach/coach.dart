@@ -232,9 +232,8 @@ class Coaching extends ChangeNotifier {
     } on Problem catch (p) {
       if (!hold.still()) return;
       problem = p;
-      final at = p.retryAt;
       // After a day's limit, the next day.
-      if (p.waits) _retry = Timer(at == null ? online.retryAfter : at.difference(DateTime.now()), sync);
+      if (p.waits) _retry = Timer(online.waitFor(p), sync);
     } on Object catch (e) {
       debugPrint('coaching: $e');
     }

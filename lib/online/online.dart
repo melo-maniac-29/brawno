@@ -288,6 +288,16 @@ class Online extends ChangeNotifier {
     _ => 'Something went wrong at our end. It will be tried again.',
   };
 
+  /// How long to wait before asking again. Nothing is gained by asking before a used-up day is over.
+  /// Never less than [retryAfter]: by a phone whose clock is ahead, that time has passed already.
+  Duration waitFor(Problem? problem) {
+    final left = problem?.retryAt?.difference(DateTime.now());
+    // A timer drops what is less than a millisecond, so round up: just before the time, the service
+    // would refuse again.
+    final until = left == null ? null : Duration(milliseconds: left.inMilliseconds + 1);
+    return until != null && until > retryAfter ? until : retryAfter;
+  }
+
   /// What to say when an end of coaching cannot be sent.
   String whyNotEnded() {
     final held = _held;
@@ -445,11 +455,7 @@ class Online extends ChangeNotifier {
     _retry?.cancel();
     // While the app is open. It also tries when the app comes back into view.
     if (stopped) {
-      // Nothing is gained by asking before a used-up day is over. A timer drops what is less than a
-      // millisecond, so round up: just before the time, the service would refuse again.
-      final left = _held?.retryAt?.difference(DateTime.now());
-      final until = left == null ? null : Duration(milliseconds: left.inMilliseconds + 1);
-      _retry = Timer(until != null && until > retryAfter ? until : retryAfter, flush);
+      _retry = Timer(waitFor(_held), flush);
     }
     if (changed) notifyListeners();
   }
