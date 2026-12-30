@@ -69,3 +69,16 @@ test('A: a plan written as a list of its fields has its note lines counted too',
   assert.equal((await stored(client)).theirs.length, 3, 'it was taken, and marked')
   assert.equal(await items(client), 4)
 })
+
+const noted = (notes) => week('My week', notes)
+const noteOf = (slot) => slot.value.routines[0].exercises[0].notes ?? ''
+
+test('B: turning notes off takes the trainer’s whole line that holds the client’s, and turns no advice around', async () => {
+  const { trainer, client } = await pair({ notes: true })
+  const first = await synced(client, { changes: [change('week', noted('no\nSeat on 4'))] })
+  const advice = 'Good, seat on 4 is right\nNo jumping, no twisting'
+  await plan(trainer, client, [change('week', noted(advice), { base: first.seq })])
+  assert.equal((await share(client, {})).status, 200)
+  const [slot] = (await training(trainer, client)).slots
+  assert.equal(noteOf(slot), 'No jumping, no twisting')
+})

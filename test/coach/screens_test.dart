@@ -350,4 +350,11 @@ void main() {
     await haveClients(tester, phone.part);
     await profile([]);
   });
+
+  testWidgets('where notes are turned off, it says what stays', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    await tester.load(const MyTrainerPage());
+    expect(find.text('Your trainer’s own words about your notes stay until coaching ends.'), findsOneWidget);
+  });
 }

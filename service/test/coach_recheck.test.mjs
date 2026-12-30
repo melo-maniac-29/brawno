@@ -70,7 +70,7 @@ test('2: turning notes off takes the client’s words out of the trainer’s, an
   answer = await plan(trainer, client, [change('week', noted('Good: seat on 4, then go slow'), { base: answer.seq })])
   assert.equal((await share(client, {})).status, 200)
   const after = slot(await training(trainer, client), 'week')
-  assert.equal(noteOf(after), 'Good: then go slow')
+  assert.equal(noteOf(after), '', 'the whole line')
   assert.equal(noteOf(after, 'was'), '')
 })
 
