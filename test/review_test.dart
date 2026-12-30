@@ -183,6 +183,18 @@ void main() {
     expect(aroundText(run, [set]), '0.8 km');
   });
 
+  test('a warm-up passed by does not keep the others from seeing "Finished"', () async {
+    await live.start(await full());
+    for (final row in live.workout!.exercises.skip(1)) {
+      for (final set in row.sets) {
+        await live.complete(set.id);
+      }
+    }
+    final rows = await store.runningRows();
+    final said = stateOf(live.workout!, rows, [treadmill, bench, stretch], (e) => e.id, hideWeights: false, nowMs: 0);
+    expect(said.finished, isTrue);
+  });
+
   test('a skipped set does not keep the others from seeing "Finished"', () async {
     await live.start(await full());
     await live.complete(live.workout!.exercises[1].sets.single.id);

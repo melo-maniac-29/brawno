@@ -48,6 +48,7 @@ TeamState stateOf(
   (WorkoutExercise, int, int)? current;
   WorkoutExercise? last;
   var sets = 0, finished = 0;
+  final trained = workout.exercises.any((e) => e.section != Section.warmUp && e.sets.any((s) => s.doneAtMs != null));
   for (final row in workout.exercises) {
     final place = at[row.id];
     if (place == null) continue;
@@ -55,8 +56,9 @@ TeamState stateOf(
     counted[place] = first + row.sets.length;
     final there = <TeamSet>[];
     for (final (i, set) in row.sets.indexed) {
-      // A skipped set is not waited for.
-      if (!row.skipped || set.doneAtMs != null) sets++;
+      // A skipped set is not waited for, nor a warm-up that was passed by.
+      final over = row.skipped || trained && row.section == Section.warmUp;
+      if (!over || set.doneAtMs != null) sets++;
       if (set.id == workout.currentSet) current = (row, place, first + i);
       if (set.doneAtMs == null) continue;
       finished++;
