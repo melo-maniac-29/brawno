@@ -46,7 +46,7 @@ backup file.
 
 - **Make a backup** and **A table of all sets**: a file with your data goes to the app or place you choose. It is not encrypted.
   A backup holds everything, so treat it as private.
-- **Share a plan**: a file with the exercises, sets, notes, title and author name goes where you send it. It has
+- **Send a plan**: a file with the exercises, sets, notes, title and author name goes where you send it. It has
   no weights and no history.
 - **Share a picture**: a picture of a workout, a week or your year goes where you send it, with what you see on it
   and the title "A picture from Brawno", and nothing else. A photo of yours that you put on it is part of the

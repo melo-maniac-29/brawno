@@ -6,21 +6,23 @@ import 'package:fit_app/online/publish_page.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The routines to share and the days of the week they are done on; empty for a single routine.
+/// The workouts to send and the days of the week they are done on; empty for a single workout.
 typedef _Data = ({String name, List<Routine> routines, List<int?> week, Map<String, Exercise> exercises});
 
-/// Makes a plan file of one routine or a whole week and hands it to the share sheet.
+/// Makes a plan file of one workout or a whole plan and hands it to the phone to send.
 class SharePage extends StatefulWidget {
-  /// Of one routine with [routineId], or of the week with [weekId].
+  /// Of one workout with [routineId], or of the plan with [weekId].
   const SharePage({super.key, this.routineId, this.weekId});
   final int? routineId;
   final int? weekId;
@@ -105,7 +107,7 @@ class _SharePageState extends State<SharePage> {
     final all = await loadRoutines();
     if (widget.weekId == null) {
       final routine = all.byId[widget.routineId];
-      if (routine == null) throw StateError('That routine does not exist');
+      if (routine == null) throw StateError('That workout does not exist');
       return (name: routine.name, routines: [routine], week: const <int?>[], exercises: all.exercises);
     }
     final week = (await store.weeks()).firstWhere((w) => w.id == widget.weekId);
@@ -154,127 +156,108 @@ class _SharePageState extends State<SharePage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    const back = PageTop(back: true);
-    return Scaffold(
-      body: SafeArea(
-        child: Loader(
-          header: back,
-          load: _load,
-          builder: (context, data) => Column(children: [back, ..._form(context, data)]),
-        ),
-      ),
-    );
+  Future<void> _choosePlace() async {
+    final chosen = await choose<Place>(context, 'Where is it done?', [
+      for (final p in Place.values) (placeName(p), p),
+    ], current: _place);
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _place = chosen;
+      _placed = true;
+      _failed = null;
+    });
   }
 
-  List<Widget> _form(BuildContext context, _Data data) {
+  @override
+  Widget build(BuildContext context) => Loader(
+    header: const SafeArea(child: PageHead()),
+    load: _load,
+    builder: _page,
+  );
+
+  Widget _page(BuildContext context, _Data data) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
+    final dim = TextStyle(color: c.dim);
     if (!_named && _filled == null && _title.text != data.name) _title.text = data.name;
-    return [
-      Expanded(
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          children: [
+    Widget across(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: child);
+    return SubPage(
+      top: const PageHead(),
+      foot: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BigButton('Send as a file', _busy ? null : () => _share(data)),
+          if (online != null && _unread)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Semantics(header: true, child: Text('Share ${data.name}', style: text.headlineLarge)),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Labelled(
-                    'Title',
-                    child: TextField(
-                      controller: _title,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                      onChanged: (_) => _named = true,
-                    ),
-                  ),
-                  Labelled(
-                    'Who is it for? (optional)',
-                    child: TextField(
-                      controller: _about,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: [LengthLimitingTextInputFormatter(500)],
-                      onChanged: (_) => _described = true,
-                      minLines: 2,
-                      maxLines: 4,
-                    ),
-                  ),
-                  Labelled(
-                    'Where is it done?',
-                    child: Segmented<Place?>(
-                      {for (final p in Place.values) p: placeName(p)},
-                      _place,
-                      (p) => setState(() {
-                        _place = p;
-                        _placed = true;
-                        _failed = null;
-                      }),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'Your weights and history are not shared.',
-                      style: text.bodyMedium!.copyWith(color: c.dim),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Connect to the internet to change what you published.',
+                textAlign: TextAlign.center,
+                style: dim,
               ),
+            )
+          else if (online != null)
+            QuietAction(
+              'Let everyone find it',
+              _reading
+                  ? null
+                  : () {
+                      final place = _asked();
+                      if (place == null) return;
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PublishPage(_plan(data, place), week: widget.weekId != null, localId: _localId),
+                        ),
+                      );
+                    },
+              centred: true,
             ),
-          ],
-        ),
+        ],
       ),
-      if (_failed != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(_failed!, style: TextStyle(color: c.hotText)),
+      child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+            child: Lean('Send ${data.name}', AppType.question, header: true),
           ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-        child: Column(
-          children: [
-            MainButton('Share plan file', _busy ? null : () => _share(data)),
-            if (online != null && _unread)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Connect to the internet to change what you published.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: c.dim),
-                ),
-              )
-            else if (online != null)
-              TextAction(
-                'Publish for others to find',
-                _reading
-                    ? null
-                    : () {
-                        final place = _asked();
-                        if (place == null) return;
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                PublishPage(_plan(data, place), week: widget.weekId != null, localId: _localId),
-                          ),
-                        );
-                      },
-                center: true,
+          across(
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: [LengthLimitingTextInputFormatter(80)],
+              onChanged: (_) => _named = true,
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+          ),
+          across(
+            TextField(
+              controller: _about,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: [LengthLimitingTextInputFormatter(500)],
+              onChanged: (_) => _described = true,
+              maxLines: 4,
+              minLines: 1,
+              decoration: const InputDecoration(labelText: 'Who is it for? You can leave it out.'),
+            ),
+          ),
+          ValueRow('Where', value: _place == null ? 'Choose' : placeName(_place!), onTap: _choosePlace),
+          if (_failed != null)
+            across(
+              Semantics(
+                liveRegion: true,
+                child: Text(_failed!, style: TextStyle(color: c.hotText)),
               ),
-          ],
-        ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Text('Your weights and what you did are not sent.', style: dim),
+          ),
+        ],
       ),
-    ];
+    );
   }
 }

@@ -16,7 +16,6 @@ import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
-import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -714,21 +713,22 @@ void main() {
     await tester.show(RoutinePage(first));
     await tester.reach(find.text('Send it'));
     await tester.hit(find.text('Send it'));
-    await tester.until(find.text('Share plan file'));
-    expect(find.text('Share Push day'), findsOneWidget);
+    await tester.until(find.text('Send as a file'));
+    expect(find.text('Send Push day'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Push day'), findsOneWidget);
     expect(find.text('Legs'), findsNothing);
 
-    await tester.reach(find.text('Gym'));
+    await tester.reach(find.text('Where'));
+    await tester.hit(find.text('Where'));
     await tester.hit(find.text('Gym'));
-    await tester.hit(find.text('Share plan file'));
+    await tester.hit(find.text('Send as a file'));
     expect(phone.shared.single['name'], 'Push day.json');
     final plan = jsonDecode(phone.shared.single['text']! as String) as Map<String, dynamic>;
     expect((plan['title'], plan['days'], plan['place']), ('Push day', 1, 'gym'));
     expect(plan.containsKey('about'), isFalse);
     expect((plan['routines'] as List).map((r) => (r as Map)['name']), ['Push day']);
     expect(phone.shared.single['text'], isNot(contains('weight')));
-    expect(find.text('Your weights and history are not shared.'), findsOneWidget);
+    expect(find.text('Your weights and what you did are not sent.'), findsOneWidget);
   });
 
   testWidgets('nobody is said to train at a gym without saying so', (tester) async {
@@ -736,16 +736,17 @@ void main() {
     await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
     final id = await tester.ask(() async => (await store.routines()).single.id);
     await tester.show(SharePage(routineId: id));
-    await tester.until(find.text('Share plan file'));
-    expect(tester.widget<Segmented<core.Place?>>(find.byType(Segmented<core.Place?>)).chosen, isNull);
-    await tester.hit(find.text('Share plan file'));
+    await tester.until(find.text('Send as a file'));
+    expect(find.text('Choose'), findsOneWidget);
+    await tester.hit(find.text('Send as a file'));
     expect(find.text('First choose where it is done.'), findsOneWidget);
     expect(phone.shared, isEmpty);
 
-    await tester.reach(find.text('Gym'));
+    await tester.reach(find.text('Where'));
+    await tester.hit(find.text('Where'));
     await tester.hit(find.text('Gym'));
     expect(find.text('First choose where it is done.'), findsNothing);
-    await tester.hit(find.text('Share plan file'));
+    await tester.hit(find.text('Send as a file'));
     expect(phone.shared, hasLength(1));
   });
 
@@ -760,13 +761,14 @@ void main() {
       );
     });
     await tester.show(SharePage(weekId: id));
-    await tester.until(find.text('Share plan file'));
+    await tester.until(find.text('Send as a file'));
     await tester.reach(find.widgetWithText(TextField, 'Mine'));
     await tester.enterText(find.widgetWithText(TextField, 'Mine'), 'Week: A/B');
-    await tester.reach(find.text('No equipment'));
     await tester.enterText(find.byType(TextField).last, 'For beginners');
+    await tester.reach(find.text('Where'));
+    await tester.hit(find.text('Where'));
     await tester.hit(find.text('No equipment'));
-    await tester.hit(find.text('Share plan file'));
+    await tester.hit(find.text('Send as a file'));
     expect(phone.shared.single['name'], 'Week A B.json');
     final text = phone.shared.single['text']! as String;
     final plan = jsonDecode(text) as Map<String, dynamic>;
@@ -782,18 +784,19 @@ void main() {
     await tester.ask(() => store.saveRoutine(routine: _routine('Push day')));
     final id = await tester.ask(() async => (await store.routines()).single.id);
     await tester.show(SharePage(routineId: id));
-    await tester.until(find.text('Share plan file'));
+    await tester.until(find.text('Send as a file'));
     await tester.reach(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, ' ');
-    await tester.reach(find.text('Gym'));
+    await tester.reach(find.text('Where'));
+    await tester.hit(find.text('Where'));
     await tester.hit(find.text('Gym'));
-    await tester.hit(find.text('Share plan file'));
+    await tester.hit(find.text('Send as a file'));
     expect(find.textContaining('title is missing'), findsOneWidget);
     expect(phone.shared, isEmpty);
 
     await tester.enterText(find.byType(TextField).first, 'Push');
     phone.failure = PlatformException(code: 'share', message: 'No app can take this file');
-    await tester.hit(find.text('Share plan file'));
+    await tester.hit(find.text('Send as a file'));
     expect(find.text('No app can take this file'), findsOneWidget);
   });
 
