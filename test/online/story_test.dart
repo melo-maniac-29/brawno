@@ -121,7 +121,10 @@ void main() {
       // Ravi finds it in the same list as the shipped plans, and by searching.
       final lists = WithPublished(ravi, ShippedPlans());
       final found = (await lists.find(planFilter(oneDay: true), after: 'p:')).plans.single;
-      expect((found.title, found.author, found.days, found.muscles), ('Legs for starters', 'Asha Menon', 1, 'Quads'));
+      expect(
+        (found.title, found.author, found.days, found.muscles),
+        ('Legs for starters', 'Asha Menon', 1, 'Front of the thighs'),
+      );
       expect((await ravi.api.plans(search: 'starter')).items.single.id, id);
       final shared = (await found.open()).routines.single.exercises;
       expect(
