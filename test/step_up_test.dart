@@ -2,8 +2,10 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
 
@@ -48,7 +50,7 @@ void main() {
     expect(find.textContaining('more.'), findsNothing);
   });
 
-  testWidgets('in pounds, and whole at 200% on a small phone', (tester) async {
+  testWidgets('a step that is not a clean number names the weight, whole at 200% on a small phone', (tester) async {
     await tester.runAsync(() async {
       await changeSettings(settings.value.change(pounds: true));
       await again([10, 10, 10]);
@@ -58,7 +60,22 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     await tester.pump();
     // 65 kg is 143.3 lb, and 147.5 can be loaded.
-    expect(find.text('Last time 3 × 10. Try 4.2 lb more.'), findsOneWidget);
+    expect(find.text('Last time 3 × 10. Try 147.5 lb.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('the step is named where it is clean, and the weight where it is not', () async {
+    final press = await store.exercise(id: bench);
+    final help = await store.exercise(id: 'machine-assisted-pull-up');
+    String said(Exercise e, int last, int step) =>
+        stepUpText(e, StepUp(lastWeightGrams: last, lastReps: Int64List.fromList([10]), stepGrams: step));
+    int pounds(num n) => (n * 453.59237).round();
+    expect(said(press, 65000, 2500), 'Last time 1 × 10. Try 2.5 kg more.');
+    expect(said(press, 22200, 2300), 'Last time 1 × 10. Try 24.5 kg.');
+    expect(said(help, 30000, -2500), 'Last time 1 × 10. Try 2.5 kg less help.');
+    await changeSettings(settings.value.change(pounds: true));
+    expect(said(press, pounds(135), pounds(140) - pounds(135)), 'Last time 1 × 10. Try 5 lb more.');
+    expect(said(press, 43000, pounds(100) - 43000), 'Last time 1 × 10. Try 100 lb.');
+    expect(said(help, 30000, pounds(60) - 30000), 'Last time 1 × 10. Try 60 lb of help.');
   });
 }

@@ -69,6 +69,25 @@ pub(crate) fn offer(target: Values, reps_max: Option<i64>, last: Option<&Values>
     }
 }
 
+/// `grams` as it can be loaded, when it was plainly logged in the other unit: 65 kg is 143.3 lb,
+/// which no bar holds, so 142.5 lb. A weight that may have been typed in the person's unit stays.
+pub(crate) fn loadable(grams: i64, pounds: bool) -> i64 {
+    const POUND: f64 = 453.59237;
+    let (unit, other, grain) = if pounds {
+        (POUND, 1000.0, 2.5)
+    } else {
+        (1000.0, POUND, 0.5)
+    };
+    // As a screen shows it, and whether that is a whole number of quarters.
+    let shown = |unit: f64| (grams as f64 / unit * 100.0).round() / 100.0;
+    let quarters = |unit: f64| (shown(unit) * 4.0).fract() == 0.0;
+    if grams <= 0 || quarters(unit) || !quarters(other) {
+        return grams;
+    }
+    let round = (shown(unit) / grain).round().max(1.0) * grain;
+    (round * unit).round() as i64
+}
+
 /// The weight after `grams`, one small step on, as it can be loaded in the person's unit. With
 /// help, the step is towards less of it.
 fn next_weight(kind: Kind, grams: i64, pounds: bool) -> i64 {

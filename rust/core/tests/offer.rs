@@ -339,3 +339,35 @@ fn doing_it_again_takes_the_same_kind_of_set_from_last_time() {
     let w = s.repeat_workout(old, 300).unwrap();
     assert_eq!(values(&w, 0), [kg(30, 10), kg(70, 7)]);
 }
+
+#[test]
+fn a_weight_from_the_other_unit_is_offered_as_it_can_be_loaded() {
+    let pound = |n: f64| (n * 453.59237).round() as i64;
+    for (pounds, last, next) in [
+        // 143.3 lb and 134.48 lb are on no bar.
+        (true, 65_000, pound(142.5)),
+        (true, 61_000, pound(135.0)),
+        // 9.98 kg.
+        (false, pound(22.0), 10_000),
+        // Typed in this unit, or in neither: as it was.
+        (true, pound(22.0), pound(22.0)),
+        (false, 61_250, 61_250),
+        (false, 22_200, 22_200),
+    ] {
+        let mut s = store();
+        s.save_settings(Settings {
+            pounds,
+            ..Default::default()
+        })
+        .unwrap();
+        let r = saved(&mut s, "press", vec![plan(reps(8))]);
+        train(&mut s, r, &[Some(grams(last, 8))], 100);
+        let w = s.start_workout(Some(r), 200).unwrap();
+        assert_eq!(values(&w, 0), [grams(next, 8)], "{pounds} {last}");
+        assert_eq!(w.exercises[0].sets[0].previous, Some(grams(last, 8)));
+        s.discard_workout().unwrap();
+        let old = s.workouts(None, 1).unwrap()[0].id;
+        let again = s.repeat_workout(old, 300).unwrap();
+        assert_eq!(values(&again, 0), [grams(next, 8)], "again {pounds} {last}");
+    }
+}

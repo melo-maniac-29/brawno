@@ -195,7 +195,16 @@ fn offered(db: &Connection, state: &State, at: usize) -> Result<Vec<Values>> {
             _ => offer::offer(target, reps_max, mine),
         }
     });
-    Ok(values.collect())
+    let pounds = settings::get(db)?.pounds;
+    Ok(values.map(|v| in_unit(v, pounds)).collect())
+}
+
+/// The offered numbers with a weight that can be loaded in the person's unit.
+fn in_unit(values: Values, pounds: bool) -> Values {
+    Values {
+        weight_grams: values.weight_grams.map(|g| offer::loadable(g, pounds)),
+        ..values
+    }
 }
 
 /// Fills the undone sets of the row at `at` for the exercise it now has.
@@ -306,6 +315,7 @@ impl Store {
         ensure!(old.ended_ms.is_some(), "That workout is not finished");
         let mut state = State::new(old.name, now_ms);
         state.routine_id = old.routine_id;
+        let pounds = settings::get(&tx)?.pounds;
         for done in old.rows {
             let mark = done.is_mark();
             let last = history::last_time(&tx, &done.exercise_id, done.section)?;
@@ -320,7 +330,7 @@ impl Store {
                     SetRow {
                         id: state.new_id(),
                         set_type: set.set_type,
-                        values: offer::offer(mine, None, Some(&set.values)),
+                        values: in_unit(offer::offer(mine, None, Some(&set.values)), pounds),
                         rest_s: set.rest_s,
                         done_at_ms: None,
                         plan_set: None,
