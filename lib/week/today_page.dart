@@ -114,6 +114,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   Future<_Data> _load() async {
     final now = today();
+    await store.forgetDatesAhead(today: dateText(now));
     final week = await viewOverview(now);
     final routines = week.week == null ? await loadRoutines() : await routinesWith(week.routines);
     final running = await store.activeWorkout();

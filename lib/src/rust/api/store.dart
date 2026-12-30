@@ -314,6 +314,10 @@ Future<void> setDates({required List<DateChange> changes}) =>
 /// Back to what the week says.
 Future<void> clearDate({required String date}) => RustLib.instance.api.crateApiStoreClearDate(date: date);
 
+/// Takes back the dates the app made for a start still to come. `today` is the real date.
+Future<void> forgetDatesAhead({required String today}) =>
+    RustLib.instance.api.crateApiStoreForgetDatesAhead(today: today);
+
 /// `week_starts_ms` are local week starts, this week first.
 Future<int> weeksInARow({required Int64List weekStartsMs}) =>
     RustLib.instance.api.crateApiStoreWeeksInARow(weekStartsMs: weekStartsMs);

@@ -543,6 +543,8 @@ impl Store {
         let Some(state) = self.coach_state(account)? else {
             return Ok(None);
         };
+        // Not to be sent: a date the app made while the phone's date was ahead.
+        self.forget_dates_ahead(today.to_string())?;
         // By the service's clock, where the phone's is wrong.
         let now_ms = now_ms.saturating_add(state.shift);
         let sharing = state.trainer.sharing;

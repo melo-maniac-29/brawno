@@ -420,6 +420,11 @@ pub fn clear_date(date: String) -> Result<()> {
     with(|s| s.clear_date(date))
 }
 
+/// Takes back the dates the app made for a start still to come. `today` is the real date.
+pub fn forget_dates_ahead(today: String) -> Result<()> {
+    with(|s| s.forget_dates_ahead(today))
+}
+
 /// `week_starts_ms` are local week starts, this week first.
 pub fn weeks_in_a_row(week_starts_ms: Vec<i64>) -> Result<u32> {
     with(|s| s.weeks_in_a_row(week_starts_ms))

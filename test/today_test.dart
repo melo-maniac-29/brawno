@@ -5,6 +5,7 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Routine;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/today_page.dart';
@@ -16,6 +17,7 @@ import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -108,6 +110,32 @@ void main() {
     expect(find.text('Continue'), findsOneWidget);
     await tester.hit(find.text('Finish it'));
     expect(find.byType(FinishSheet), findsOneWidget);
+  });
+
+  testWidgets('a plan taken while the date was ahead leaves no dates of the app’s behind', (tester) async {
+    settings.value = settings.value.change(welcomed: true);
+    final ahead = [for (var day = 1; day <= 7; day++) '2027-03-0$day'];
+    await tester.core(
+      () => store.usePlanWeek(
+        name: 'Plan',
+        routines: [
+          for (final name in ['A', 'B'])
+            Routine(
+              id: 0,
+              name: name,
+              exercises: [entry(bench, sets: [planned(grams: 20000, reps: 8)])],
+            ),
+        ],
+        days: [0, 1, null, null, null, null, null],
+        week: ahead,
+        todayDate: ahead[1],
+      ),
+    );
+    await tester.load(const Shell());
+    final week = await tester.core(
+      () => store.weekView(dayStartsMs: Int64List.fromList([for (var i = 0; i < 8; i++) i]), dates: ahead, today: 1),
+    );
+    expect(week[1].routineId, (await tester.core(store.weeks)).single.days[1]);
   });
 
   testWidgets('a running workout is continued, not started again', (tester) async {

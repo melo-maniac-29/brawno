@@ -366,7 +366,7 @@ impl Store {
         let tx = self.db.savepoint()?;
         let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
         let id = write(&tx, &week)?;
-        if before.is_some_and(|w| w.active && w.days != week.days) {
+        if let Some(before) = before.filter(|w| w.active && w.days != week.days) {
             forget_app_dates(&tx, &today)?;
             tx.execute(
                 "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
@@ -689,6 +689,26 @@ impl Store {
             day,
             routine,
         }))
+    }
+
+    /// A start still to come was saved while the phone's date was ahead, and the dates the app
+    /// made for it would turn up when that week comes: they go. Call it with the real date.
+    pub fn forget_dates_ahead(&mut self, today: String) -> Result<()> {
+        check_date(&today)?;
+        let ahead: Option<String> = self
+            .db
+            .query_row(
+                "SELECT active_since FROM weeks WHERE active_since > ?1",
+                [&today],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(since) = ahead {
+            let tx = self.db.savepoint()?;
+            forget_app_dates(&tx, &since)?;
+            tx.commit()?;
+        }
+        Ok(())
     }
 
     /// What to do on one date instead of what the week says. None is rest.

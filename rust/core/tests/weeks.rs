@@ -1177,3 +1177,48 @@ fn warm_up_sets_are_not_hard_work() {
     // Two working sets: Sunday may take Monday's chest.
     assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "A"]));
 }
+
+const AHEAD: [&str; 7] = [
+    "2027-03-01",
+    "2027-03-02",
+    "2027-03-03",
+    "2027-03-04",
+    "2027-03-05",
+    "2027-03-06",
+    "2027-03-07",
+];
+
+#[test]
+fn the_apps_dates_go_when_the_start_turns_out_to_be_later_than_today() {
+    let mut s = store();
+    let routines = ["A", "B", "C"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, Some(2), None, None];
+    let week = AHEAD.map(String::from).to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, AHEAD[1].into())
+        .unwrap();
+    let c = id_of(&s, "C");
+    s.set_date(AHEAD[5].into(), Some(c)).unwrap();
+    // The routine of each day of that week, when it has come.
+    let march = |s: &Store| {
+        let starts = (100..108).map(|i| MONDAY + i * DAY).collect();
+        let days = s
+            .week_view(starts, AHEAD.map(String::from).to_vec(), 1)
+            .unwrap();
+        days.iter().map(|d| d.routine_id).collect::<Vec<_>>()
+    };
+    let as_begun = march(&s);
+    // On the day it was taken, and later, they stay.
+    s.forget_dates_ahead(AHEAD[1].into()).unwrap();
+    assert_eq!(march(&s), as_begun);
+
+    s.forget_dates_ahead(DATES[1].into()).unwrap();
+    let written = s.weeks().unwrap().remove(0).days;
+    let mut expected = written.clone();
+    // Somebody's own change stays, and Monday is before the start as before.
+    expected[5] = Some(c);
+    expected[0] = None;
+    assert_ne!(as_begun, expected);
+    assert_eq!(march(&s), expected);
+}
