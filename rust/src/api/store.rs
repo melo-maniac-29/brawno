@@ -380,11 +380,6 @@ pub fn save_plan_week(name: String, routines: Vec<Routine>, days: Vec<Option<u32
     with(|s| s.save_plan_week(name, routines, days))
 }
 
-/// Whether any date from `today_date` on was changed apart from the week.
-pub fn has_changes_from(today_date: String) -> Result<bool> {
-    with(|s| s.has_changes_from(today_date))
-}
-
 /// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
 /// of the week after.
 pub fn week_overview(

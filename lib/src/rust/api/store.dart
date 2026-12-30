@@ -281,10 +281,6 @@ Future<PlatformInt64> usePlanWeek({
 Future<PlatformInt64> savePlanWeek({required String name, required List<Routine> routines, required List<int?> days}) =>
     RustLib.instance.api.crateApiStoreSavePlanWeek(name: name, routines: routines, days: days);
 
-/// Whether any date from `today_date` on was changed apart from the week.
-Future<bool> hasChangesFrom({required String todayDate}) =>
-    RustLib.instance.api.crateApiStoreHasChangesFrom(todayDate: todayDate);
-
 /// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
 /// of the week after.
 Future<WeekOverview> weekOverview({

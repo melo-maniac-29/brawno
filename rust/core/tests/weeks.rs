@@ -41,6 +41,12 @@ fn view(s: &Store, today: u8) -> Vec<DayPlan> {
         .unwrap()
 }
 
+/// Whether the person has a changed date from `today` on, as Today tells it.
+fn changes(s: &Store, today: u8) -> bool {
+    let o = overview(s, today);
+    o.days[usize::from(today)..].iter().any(|d| d.changed) || !o.coming.is_empty()
+}
+
 fn missed(s: &Store, today: u8) -> Vec<u8> {
     let days = view(s, today);
     days.iter().filter(|d| d.missed).map(|d| d.day).collect()
@@ -726,11 +732,11 @@ fn without_a_week_the_overview_still_shows_changed_dates() {
     let mut s = store();
     let push = named(&mut s, "Push");
     let see = |s: &Store| overview(s, 1);
-    assert!(!s.has_changes_from(DATES[1].into()).unwrap());
+    assert!(!changes(&s, 1));
     s.set_date(DATES[0].into(), Some(push)).unwrap();
-    assert!(!s.has_changes_from(DATES[1].into()).unwrap(), "gone by");
+    assert!(!changes(&s, 1), "gone by");
     s.set_date(DATES[3].into(), Some(push)).unwrap();
-    assert!(s.has_changes_from(DATES[1].into()).unwrap());
+    assert!(changes(&s, 1));
     let o = see(&s);
     assert!(o.week.is_none());
     assert!(o.days[3].changed);
@@ -752,7 +758,7 @@ fn a_plan_is_saved_as_a_week_without_replacing_the_one_in_use() {
     let saved = weeks.iter().find(|w| w.id == id).unwrap();
     assert!(!saved.active && saved.days[2].is_some());
     assert!(weeks.iter().find(|w| w.id == used).unwrap().active);
-    assert!(s.has_changes_from(DATES[0].into()).unwrap());
+    assert!(changes(&s, 0));
 }
 
 #[test]
@@ -865,7 +871,7 @@ fn a_plan_taken_twice_makes_no_second_week_or_routines() {
     assert_eq!(using(&mut s, DATES[0]), id);
     s.set_date(DATES[3].into(), None).unwrap();
     assert_eq!(using(&mut s, DATES[2]), id);
-    assert!(!s.has_changes_from(DATES[2].into()).unwrap());
+    assert!(!changes(&s, 2));
     assert_eq!(
         (s.weeks().unwrap().len(), s.routines().unwrap().len()),
         (1, 2)
@@ -948,7 +954,6 @@ fn a_first_plan_taken_midweek_begins_with_its_first_workout() {
     assert_eq!(overview.coming, vec![]);
     // From Monday it runs as written.
     assert_eq!(overview.week.unwrap().days.iter().flatten().count(), 3);
-    assert!(!s.has_changes_from(NEXT_DATES[0].into()).unwrap());
 
     // What somebody changes afterwards is theirs, and shown.
     s.set_date(DATES[4].into(), None).unwrap();
@@ -961,7 +966,14 @@ fn a_first_plan_keeps_its_days_when_nothing_was_passed() {
     for today in [DATES[0], DATES[5]] {
         let mut s = store();
         take_up(&mut s, THREE, 4, today);
-        assert!(!s.has_changes_from(DATES[0].into()).unwrap(), "{today}");
+        let monday = called(&s, 0);
+        assert!(
+            monday
+                .iter()
+                .flatten()
+                .all(|n| monday.iter().flatten().filter(|m| *m == n).count() == 1),
+            "{today}"
+        );
     }
 }
 
@@ -985,7 +997,6 @@ fn a_first_plan_never_puts_one_muscle_on_two_days_in_a_row() {
     let mut s = store();
     take_up(&mut s, &slots, 4, DATES[1]);
     assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "B"]));
-    assert!(!s.has_changes_from(DATES[0].into()).unwrap());
 
     // Three sets are not hard.
     let mut s = store();

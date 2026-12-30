@@ -413,17 +413,6 @@ impl Store {
         Ok(id)
     }
 
-    /// Whether any date from `today` on was changed apart from the week. Taking a week into use
-    /// drops those changes.
-    pub fn has_changes_from(&self, today: String) -> Result<bool> {
-        check_date(&today)?;
-        Ok(self.db.query_row(
-            "SELECT EXISTS (SELECT 1 FROM day_changes WHERE date >= ?1)",
-            [today],
-            |r| r.get(0),
-        )?)
-    }
-
     /// One calendar week with what the Today page needs about it. Takes what `week_view` takes,
     /// and the seven dates of the week after, whose days can be next.
     pub fn week_overview(

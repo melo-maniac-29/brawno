@@ -896,6 +896,33 @@ void main() {
     expect(line(r'^About \d+ min a day, at home$'), findsOneWidget);
   });
 
+  testWidgets('switching the first week names changed days only when the person changed some', (tester) async {
+    await tester.openApp();
+    // A first week taken on a Thursday: its Friday is dated, by the app and not by anyone.
+    final first = (await tester.ask(() => offeredWeek(core.Place.gym, 3, Start.newToIt)));
+    final plan = await tester.ask(first.open);
+    await tester.ask(
+      () => store.usePlanWeek(
+        name: plan.title,
+        routines: plan.routines,
+        days: plan.week,
+        week: weekDates(today()),
+        todayDate: dateText(today()),
+      ),
+    );
+    await tester.toPlans();
+    await tester.hit(find.byType(PlanRow).first);
+    await tester.until(find.text('Use this plan'));
+    await tester.hit(find.text('Use this plan'));
+    expect(find.text('Replace your week?'), findsOneWidget);
+    expect(find.textContaining('changes to single days'), findsNothing);
+
+    await tester.hit(find.text('Not now'));
+    await tester.ask(() => store.setDate(date: dateText(today()), routineId: null));
+    await tester.hit(find.text('Use this plan'));
+    expect(find.textContaining('changes to single days'), findsOneWidget);
+  });
+
   testWidgets('routines no day uses are shown under the week and saved with it', (tester) async {
     const file =
         '{"format":1,"title":"Spare","place":"gym","days":1,"routines":['

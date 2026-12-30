@@ -170,12 +170,12 @@ Future<void> takeWeek(
   if (!await attempt(context, () async {
     final now = today();
     old = await activeWeek();
-    changes = await store.hasChangesFrom(todayDate: dateText(now));
+    // Only dates the person changed: those a first week was begun with are not told.
+    final shown = await viewOverview(now);
+    changes = shown.coming.isNotEmpty || shown.days.skip(now.weekday - 1).any((d) => d.changed);
     if (old == null && !changes) return;
     final routines = (await loadRoutines()).byId;
-    names = old != null
-        ? weekNames(old!, routines)
-        : [for (final day in await viewWeek(now)) routines[day.routineId]?.name];
+    names = old != null ? weekNames(old!, routines) : [for (final day in shown.days) routines[day.routineId]?.name];
   })) {
     return;
   }
