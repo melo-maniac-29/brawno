@@ -17,7 +17,7 @@ Future<void> openAccept(BuildContext context, {String? code}) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AcceptPage(code: code)));
 
 /// What is shared from the start, without a choice.
-const alwaysShared = 'Your week, the days you change in it, and the workouts you finish from today.';
+const alwaysShared = 'Your plan, the days you change in it, and the workouts you finish from today.';
 
 /// The three choices, in the words both pages use.
 const choices = ['Earlier workouts', 'Body weight', 'Notes'];
@@ -136,7 +136,7 @@ class _AcceptPageState extends State<AcceptPage> {
         words(alwaysShared),
         words('Their app keeps a copy of it on their phone. When coaching ends, it is told to erase it.'),
         const SectionTitle('They can'),
-        words('Change your week and coming days. You see what changed, and you can ask for it back.'),
+        words('Change your plan and coming days. You see what changed, and you can ask for it back.'),
         const SectionTitle('Also show them, if you like'),
         for (final (i, choice) in choices.indexed)
           SwitchRow(choice, value: _shared[i], onChanged: (on) => setState(() => _shared = [..._shared]..[i] = on)),

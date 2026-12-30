@@ -114,8 +114,9 @@ void main() {
   testWidgets('a name is required and the core says so', (tester) async {
     await open(tester, const RoutineEditor());
     await save(tester);
-    // The core's words.
-    expect(find.text('Give the routine a name'), findsOneWidget);
+    expect(find.text('Give the workout a name'), findsOneWidget);
+    expect(find.text('open'), findsNothing);
+    expect(await routines(tester), isEmpty);
   });
 
   testWidgets('an old workout saved without a change loses nothing', (tester) async {

@@ -91,7 +91,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final chosen = await chooseOption<SharePage>(
       context,
       title: 'Publish',
-      about: weeks.isEmpty && routines.isEmpty ? 'Make a week or a workout first, under Plans.' : null,
+      about: weeks.isEmpty && routines.isEmpty ? 'Make a plan or a workout first, under Plans.' : null,
       options: [
         for (final w in weeks)
           (SharePage(weekId: w.id), Icons.calendar_view_week_outlined, w.name, daysAWeek(w.days.nonNulls.length)),
@@ -193,7 +193,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 8),
                 ],
               ],
-              if (adult) ...[row('Publish a week or workout', _publish), const CoachStart()],
+              if (adult) ...[row('Publish a plan or workout', _publish), const CoachStart()],
               row('Following', () => _open(const PeoplePage(blocked: false))),
               row('Blocked', () => _open(const PeoplePage(blocked: true))),
               row('Sign out or delete account', () => _open(const AccountPage())),

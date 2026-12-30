@@ -482,7 +482,7 @@ void main() {
     await tester.hit(find.text('Save'));
     await tester.until(find.byType(TabNav));
     expect(await tester.names(), ['Mine']);
-    await tester.until(find.text('Make a week from these'));
+    await tester.until(find.text('Make a plan from these'));
     expect(find.text('Mine'), findsOneWidget);
     expect(await tester.welcomed(), isTrue);
   });

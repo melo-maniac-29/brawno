@@ -293,7 +293,7 @@ void main() {
     await tester.load(const ProfilePage());
     expect(find.textContaining('You are under 18'), findsOneWidget);
     expect(find.text('Edit'), findsNothing);
-    expect(find.text('Publish a week or workout'), findsNothing);
+    expect(find.text('Publish a plan or workout'), findsNothing);
     expect(find.text('Following'), findsOneWidget);
   });
 

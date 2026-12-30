@@ -64,13 +64,13 @@ List<(_Do, String)> _options(WeekShown shown, int i) {
     if (routine != null) (_Do.today, 'Do it today'),
     (_Do.another, routine == null ? 'A workout on $name' : 'Another workout on $name'),
     if (routine != null) (_Do.rest, 'Rest on $name'),
-    if (day.changed && !day.plannedDone) (_Do.undo, shown.week.week == null ? 'Undo this change' : 'As the week says'),
+    if (day.changed && !day.plannedDone) (_Do.undo, shown.week.week == null ? 'Undo this change' : 'As the plan says'),
   ];
 }
 
 /// The seven days, then what was chosen about one of them.
 Future<void> showWeek(BuildContext context, WeekShown shown) async {
-  // -1 is "Change my week".
+  // -1 is "Change my plan".
   final picked = await openSheet<int>(context, (context) => _Week(shown));
   if (picked == null || !context.mounted) return;
   Future<void> open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -161,7 +161,7 @@ class _Week extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: QuietAction('Change my week', () => Navigator.pop(context, -1)),
+            child: QuietAction('Change my plan', () => Navigator.pop(context, -1)),
           ),
         ),
     ]);

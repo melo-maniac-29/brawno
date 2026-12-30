@@ -375,7 +375,7 @@ void main() {
     expect(find.byType(RoutinePage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.answer();
-    await tester.hit(find.text('Make a week from these'));
+    await tester.hit(find.text('Make a plan from these'));
     expect(find.byType(WeekPage), findsOneWidget);
     expect(await tester.core(store.weeks), isEmpty, reason: 'nothing is saved yet');
     // Push moves from Monday to Wednesday before it is saved.
@@ -565,11 +565,11 @@ void main() {
     expect(find.byType(DayBars2), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     await tester.hit(find.text('Week'));
-    expect(find.text('Change my week'), findsNothing);
+    expect(find.text('Change my plan'), findsNothing);
     await tester.tapAt(const Offset(180, 20));
     await tester.answer();
     expect(find.text('Choose a plan'), findsOneWidget);
-    expect(find.text('Make a week from these'), findsOneWidget);
+    expect(find.text('Make a plan from these'), findsOneWidget);
   });
 
   testWidgets('a changed date is not offered back once its workout is done', (tester) async {

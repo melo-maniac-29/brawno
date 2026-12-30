@@ -431,7 +431,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               ),
             ),
           ),
-        if (routines.isNotEmpty) QuietAction('Make a week from these', _makeWeek),
+        if (routines.isNotEmpty) QuietAction('Make a plan from these', _makeWeek),
         const TeamEntry(quiet: true),
       ],
       button: BigButton('Choose a plan', _pickAWeek),
@@ -488,7 +488,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         Wrap(
           spacing: 32,
           children: [
-            if (data.routines.list.isNotEmpty) QuietAction('Make a week from these', _makeWeek),
+            if (data.routines.list.isNotEmpty) QuietAction('Make a plan from these', _makeWeek),
             QuietAction('Choose a plan', _pickAWeek),
           ],
         ),

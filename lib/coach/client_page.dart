@@ -196,7 +196,7 @@ class _ClientPageState extends State<ClientPage> {
                 '${routines[change.routineId]?.name ?? 'Rest'}, only that day',
               ),
             ),
-        button('Give a week', () => _give(data), icon: Icons.calendar_view_week_outlined),
+        button('Give a plan', () => _give(data), icon: Icons.calendar_view_week_outlined),
         ...history,
         if (_offline != null) words(_offline!),
         Padding(
@@ -208,7 +208,7 @@ class _ClientPageState extends State<ClientPage> {
   }
 
   String _what(String key) =>
-      key.startsWith('date:') ? fullDay(DateTime.parse(key.substring(5)), today()) : 'their week';
+      key.startsWith('date:') ? fullDay(DateTime.parse(key.substring(5)), today()) : 'their plan';
 
   /// "Ask for it back": give what was there, or keep the change.
   Widget _asked(BuildContext context, String key) {
@@ -262,8 +262,8 @@ class _ClientPageState extends State<ClientPage> {
     final yes = await confirm(
       context,
       title: fullDay(DateTime.parse(date), today()),
-      body: 'This day was changed just once. Go back to what the week says?',
-      action: 'Back to the week',
+      body: 'This day was changed just once. Go back to what the plan says?',
+      action: 'Back to the plan',
       cancel: 'Keep the change',
     );
     if (!yes || !mounted) return;
@@ -338,7 +338,7 @@ class _ClientPageState extends State<ClientPage> {
     }
     await _change(
       () => store.bookGive(account: _account, relation: widget.relation, plan: plan),
-      '${plan.title} is their week now',
+      '${plan.title} is their plan now',
     );
   }
 
@@ -347,7 +347,7 @@ class _ClientPageState extends State<ClientPage> {
       context,
       title: 'End coaching with ${client.name}?',
       body:
-          'We delete our copy, and this app deletes yours. ${client.name} keeps their week. '
+          'We delete our copy, and this app deletes yours. ${client.name} keeps their plan. '
           'We can’t undo what you saved elsewhere.',
       action: 'End coaching',
       cancel: 'Keep coaching',
@@ -381,8 +381,8 @@ Future<Plan?> pickWeek(BuildContext context, String name) async {
         },
       ),
       leading: [
-        SheetTitle('A week for $name', about: 'One of yours, or a plan.'),
-        if (own.isNotEmpty) const SectionTitle('My weeks'),
+        SheetTitle('A plan for $name', about: 'One of yours, or a plan.'),
+        if (own.isNotEmpty) const SectionTitle('My plans'),
         for (final week in own)
           DayRow(
             name: week.name,

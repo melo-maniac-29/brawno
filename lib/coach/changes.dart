@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 /// "Rahul changed Thursday"
 String changeTitle(CoachChange change, String name) {
   final days = [for (final d in change.days) weekdayNames[d.day]];
-  final what = days.length > 2 ? 'your week' : days.join(' and ');
+  final what = days.length > 2 ? 'your plan' : days.join(' and ');
   return '$name changed $what';
 }
 

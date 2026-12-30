@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Rest'), findsNWidgets(3));
     expect(find.text('done'), findsOneWidget);
     expect(find.text('today'), findsOneWidget);
-    expect(find.text('Change my week'), findsOneWidget);
+    expect(find.text('Change my plan'), findsOneWidget);
     for (final row in ['Monday', 'Friday', 'Sunday']) {
       final box = find.ancestor(of: find.text(row), matching: find.byType(InkWell)).first;
       expect(tester.getSize(box).height, greaterThanOrEqualTo(56), reason: row);
@@ -87,7 +87,7 @@ void main() {
     expect((days[4].routineId, days[4].changed), (null, true));
     await tester.hit(find.text('Week'));
     await tester.hit(find.text('Friday'));
-    await tester.hit(find.text('As the week says'));
+    await tester.hit(find.text('As the plan says'));
     days = await tester.core(() => viewWeek(date(3)));
     expect((days[4].routineId, days[4].changed), (ids.push, false));
   });
@@ -124,11 +124,11 @@ void main() {
     expect(find.byType(RoutinePage), findsOneWidget);
   });
 
-  testWidgets('Change my week opens the week page', (tester) async {
+  testWidgets('Change my plan opens the week page', (tester) async {
     await tester.usualWeek();
     await tester.openSheet();
-    await tester.scrollUntilVisible(find.text('Change my week'), 100, scrollable: find.byType(Scrollable).last);
-    await tester.hit(find.text('Change my week'));
+    await tester.scrollUntilVisible(find.text('Change my plan'), 100, scrollable: find.byType(Scrollable).last);
+    await tester.hit(find.text('Change my plan'));
     expect(find.byType(WeekPage), findsOneWidget);
   });
 
@@ -139,7 +139,7 @@ void main() {
     await tester.answer();
     await tester.hit(find.text('Week'));
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(find.text('Change my week'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(find.text('Change my plan'), 200, scrollable: find.byType(Scrollable).last);
     expect(tester.takeException(), isNull);
   });
 }
