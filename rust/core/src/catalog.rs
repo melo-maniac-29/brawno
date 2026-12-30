@@ -258,7 +258,12 @@ impl Store {
         let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
         let uses: HashMap<String, i64> = self
             .db
-            .prepare("SELECT exercise_id, count(*) FROM workout_exercises GROUP BY exercise_id")?
+            .prepare(
+                "SELECT exercise_id, count(*) FROM workout_exercises e
+                 WHERE EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = e.id)
+                     OR NOT skipped
+                 GROUP BY exercise_id",
+            )?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut statement = self.db.prepare(&sql)?;

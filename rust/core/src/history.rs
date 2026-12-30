@@ -207,7 +207,7 @@ fn summaries(
     let mut rows = db.prepare(
         // Sets of the workout part, and its exercises first: they stand for the workout.
         "SELECT e.exercise_id, iif(e.section = '\"Workout\"', count(s.done_at_ms), 0)
-         FROM workout_exercises e LEFT JOIN workout_sets s ON s.workout_exercise_id = e.id
+         FROM workout_exercises e JOIN workout_sets s ON s.workout_exercise_id = e.id
          WHERE e.workout_id = ?1 GROUP BY e.id ORDER BY e.section <> '\"Workout\"', e.position",
     )?;
     for summary in &mut list {
@@ -223,6 +223,22 @@ fn summaries(
         }
     }
     Ok(list)
+}
+
+/// The first row of the workout part, to tell later that there was one.
+fn workout_row(rows: &[ExerciseRow]) -> Option<ExerciseRow> {
+    rows.iter().find(|r| r.section == Section::Workout).cloned()
+}
+
+/// A finished workout keeps no exercise without sets, so one that trained nothing of its workout
+/// part would look like one that never had one, such as stretches alone. It keeps one empty, skipped
+/// row of that part to say so. Nothing shows it.
+fn keep_mark(rows: &mut Vec<ExerciseRow>, was: Option<ExerciseRow>) {
+    if let Some(mut mark) = was.filter(|_| workout_row(rows).is_none()) {
+        mark.sets.clear();
+        mark.skipped = true;
+        rows.push(mark);
+    }
 }
 
 /// Rows as edited by the user. Ids are kept only if they already belong to this workout.
@@ -317,10 +333,12 @@ impl Store {
                 }
             }
         }
+        let was = workout_row(&state.rows);
         for row in &mut state.rows {
             row.sets.retain(|s| s.done_at_ms.is_some());
         }
         state.rows.retain(|r| !r.sets.is_empty());
+        keep_mark(&mut state.rows, was);
         state.rest = None;
         state.current_set = None;
         state.ended_ms = Some(ended_ms.max(state.started_ms));
@@ -366,7 +384,9 @@ impl Store {
         state.ended_ms = Some(ended_ms);
         state.name = tidy_name(edited.name.clone());
         state.notes = edited.notes.clone();
+        let was = workout_row(&state.rows);
         state.rows = edited_rows(&tx, &mut state, edited, ended_ms)?;
+        keep_mark(&mut state.rows, was);
         state.save(&tx)?;
         tx.commit()?;
         Ok(())

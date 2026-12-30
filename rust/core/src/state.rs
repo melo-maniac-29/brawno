@@ -53,6 +53,13 @@ pub(crate) struct SetRow {
     pub plan_set: Option<usize>,
 }
 
+impl ExerciseRow {
+    /// The empty row a finished workout keeps of a workout part nothing was done of.
+    pub fn is_mark(&self) -> bool {
+        self.skipped && self.sets.is_empty()
+    }
+}
+
 impl State {
     pub fn new(name: String, started_ms: i64) -> State {
         State {
@@ -216,7 +223,7 @@ impl State {
         // Per exercise: last time's sets, and the kinds of today's sets before this row.
         let mut seen: HashMap<(&str, bool), (LastTime, Vec<SetType>)> = HashMap::new();
         let mut exercises = Vec::new();
-        for row in &self.rows {
+        for row in self.rows.iter().filter(|r| !r.is_mark()) {
             let key = (row.exercise_id.as_str(), row.section == Section::Workout);
             let (last, before) = match seen.entry(key) {
                 Entry::Occupied(found) => found.into_mut(),

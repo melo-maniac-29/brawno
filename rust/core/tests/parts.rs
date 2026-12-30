@@ -753,3 +753,97 @@ fn the_csv_says_which_part_each_set_belongs_to() {
         .collect();
     assert_eq!(parts, ["part", "warm-up", "workout", "workout", "stretch"]);
 }
+
+const MONDAY: i64 = 1_798_416_000_000;
+
+/// Starts `id` on Monday, ticks these exercises, finishes, and says how many weeks in a row that is.
+fn weeks_after(s: &mut Store, id: i64, ticked: &[&str]) -> u32 {
+    s.start_workout(Some(id), MONDAY).unwrap();
+    for e in ticked {
+        tick(s, e);
+    }
+    s.finish_workout("x".into(), String::new(), MONDAY + 10, false)
+        .unwrap();
+    s.weeks_in_a_row(vec![MONDAY]).unwrap()
+}
+
+#[test]
+fn a_routine_with_no_workout_part_is_done_by_any_set_of_it() {
+    const DAY: i64 = 86_400_000;
+    let starts: Vec<i64> = (0..8).map(|i| MONDAY + i * DAY).collect();
+    let dates: Vec<String> = (1..8).map(|d| format!("2027-03-{d:02}")).collect();
+    let mut s = store();
+    let id = s
+        .save_routine(routine(
+            "Loosen up",
+            vec![stretch("doorway", timed(30)), warm("treadmill", timed(60))],
+        ))
+        .unwrap();
+    s.set_date(dates[0].clone(), Some(id)).unwrap();
+    assert_eq!(weeks_after(&mut s, id, &["doorway"]), 1);
+    let view = s.week_view(starts.clone(), dates.clone(), 0).unwrap();
+    assert!(view[0].planned_done && view[0].done_workout.is_some());
+
+    // Also after a restore, which keeps no plan, and done again.
+    let backup = s.write_backup(MONDAY + 20).unwrap();
+    let mut other = store();
+    other.restore_backup(&backup).unwrap();
+    assert_eq!(other.weeks_in_a_row(vec![MONDAY]).unwrap(), 1);
+    let old = other.workouts(None, 1).unwrap()[0].id;
+    other.repeat_workout(old, MONDAY + 7 * DAY).unwrap();
+    tick(&mut other, "doorway");
+    other
+        .finish_workout("x".into(), String::new(), MONDAY + 7 * DAY + 1, false)
+        .unwrap();
+    let weeks = vec![MONDAY + 7 * DAY, MONDAY];
+    assert_eq!(other.weeks_in_a_row(weeks).unwrap(), 2);
+}
+
+#[test]
+fn a_warm_up_alone_stays_not_done_after_a_restore_and_done_again() {
+    let mut s = store();
+    let id = full(&mut s);
+    assert_eq!(weeks_after(&mut s, id, &["treadmill"]), 0);
+    let backup = s.write_backup(MONDAY + 20).unwrap();
+    let mut other = store();
+    other.restore_backup(&backup).unwrap();
+    assert_eq!(other.weeks_in_a_row(vec![MONDAY]).unwrap(), 0);
+    let old = other.workouts(None, 1).unwrap()[0].id;
+    assert_eq!(ids(&other.workout(old).unwrap()), ["treadmill"]);
+    other.repeat_workout(old, MONDAY + 30).unwrap();
+    tick(&mut other, "treadmill");
+    other
+        .finish_workout("x".into(), String::new(), MONDAY + 40, false)
+        .unwrap();
+    assert_eq!(other.weeks_in_a_row(vec![MONDAY]).unwrap(), 0);
+}
+
+#[test]
+fn what_is_kept_to_say_nothing_was_trained_never_shows() {
+    let mut s = store();
+    let id = full(&mut s);
+    assert_eq!(weeks_after(&mut s, id, &["treadmill"]), 0);
+    let done = s.workouts(None, 1).unwrap().remove(0);
+    assert_eq!(done.exercise_ids, ["treadmill"]);
+    let past = s.workout(done.id).unwrap();
+    assert_eq!(ids(&past), ["treadmill"]);
+    // Editing it does not turn it into training.
+    s.edit_workout(past).unwrap();
+    assert_eq!(s.weeks_in_a_row(vec![MONDAY]).unwrap(), 0);
+    assert_eq!(
+        ids(&s.repeat_workout(done.id, MONDAY + 30).unwrap()),
+        ["treadmill"]
+    );
+    assert_eq!(s.running_rows().unwrap().len(), 1);
+}
+
+#[test]
+fn taking_the_training_out_of_a_past_workout_takes_the_day_with_it() {
+    let mut s = store();
+    let id = full(&mut s);
+    assert_eq!(weeks_after(&mut s, id, &["treadmill", "press"]), 1);
+    let mut past = s.workout(s.workouts(None, 1).unwrap()[0].id).unwrap();
+    past.exercises.retain(|e| e.section != Section::Workout);
+    s.edit_workout(past).unwrap();
+    assert_eq!(s.weeks_in_a_row(vec![MONDAY]).unwrap(), 0);
+}

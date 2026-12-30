@@ -182,11 +182,14 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
     })
 }
 
-/// Whether a workout had any training in it. A warm-up or a stretch alone is kept in history, but
-/// does not do a planned day or count for weeks in a row.
-const TRAINED: &str = "EXISTS (SELECT 1 FROM workout_exercises e
+/// Whether a finished workout does a planned day and counts for weeks in a row: a set of its
+/// workout part was done, or it has no such part, as stretches alone. A warm-up or a stretch done
+/// of a workout that had one is kept in history only.
+const TRAINED: &str = "(EXISTS (SELECT 1 FROM workout_exercises e
     JOIN workout_sets s ON s.workout_exercise_id = e.id
-    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL)";
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL)
+    OR NOT EXISTS (SELECT 1 FROM workout_exercises e
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"'))";
 
 /// The earliest finished workout that started in `[from_ms, to_ms)`.
 fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {

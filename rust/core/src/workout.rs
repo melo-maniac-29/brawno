@@ -307,6 +307,7 @@ impl Store {
         let mut state = State::new(old.name, now_ms);
         state.routine_id = old.routine_id;
         for done in old.rows {
+            let mark = done.is_mark();
             let last = history::last_time(&tx, &done.exercise_id, done.section)?;
             let mut before = sets_before(&state, state.rows.len(), &done.exercise_id, done.section);
             let sets = done
@@ -335,7 +336,7 @@ impl Store {
                 notes: done.notes,
                 alternatives: done.alternatives,
                 section: done.section,
-                skipped: false,
+                skipped: mark,
                 sets,
             };
             state.rows.push(row);
@@ -365,6 +366,7 @@ impl Store {
         Ok(state
             .rows
             .into_iter()
+            .filter(|r| !r.is_mark())
             .map(|r| {
                 let planned = r.plan_index.and_then(|i| plan?.exercises.get(i));
                 let set = |s: &SetRow| planned?.sets.get(s.plan_set?).cloned();

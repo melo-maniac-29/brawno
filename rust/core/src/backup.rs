@@ -674,7 +674,7 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
             None => done.routine_deleted.then_some(0),
         };
         for (slot, e) in done.exercises.into_iter().enumerate() {
-            let sets = e
+            let sets: Vec<SetRow> = e
                 .sets
                 .into_iter()
                 .map(|s| SetRow {
@@ -696,7 +696,8 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
                 notes: e.notes,
                 alternatives: e.swaps.into_iter().map(here).collect(),
                 section: part_from(e.part),
-                skipped: false,
+                // Only the mark of an untrained workout part has no sets.
+                skipped: sets.is_empty() && e.part.is_workout(),
                 sets,
             };
             state.rows.push(row);
