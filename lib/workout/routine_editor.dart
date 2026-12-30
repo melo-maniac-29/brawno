@@ -266,48 +266,51 @@ class _RoutineEditorState extends State<RoutineEditor> {
     return Material(
       key: entry.key,
       color: context.colors.bg,
-      child: Semantics(
-        customSemanticsActions: {
-          const CustomSemanticsAction(label: 'Move up'): () => _nudge(entry, -1),
-          const CustomSemanticsAction(label: 'Move down'): () => _nudge(entry, 1),
-        },
-        child: Row(
-          children: [
-            Expanded(
-              child: MergeSemantics(
-                child: Semantics(
-                  button: true,
-                  child: InkWell(
-                    onTap: () => _open(entry),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 56),
-                      padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
-                            style: AppType.weight(650, 17),
-                          ),
-                          Text(entry.line, style: AppType.small.copyWith(color: dim)),
-                        ],
+      // One node, so the actions are read with the name of the exercise.
+      child: MergeSemantics(
+        child: Semantics(
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: 'Move up'): () => _nudge(entry, -1),
+            const CustomSemanticsAction(label: 'Move down'): () => _nudge(entry, 1),
+          },
+          child: Row(
+            children: [
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () => _open(entry),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
+                              style: AppType.weight(650, 17),
+                            ),
+                            Text(entry.line, style: AppType.small.copyWith(color: dim)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            ExcludeSemantics(
-              child: ReorderableDragStartListener(
-                index: index,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle, color: dim)),
+              ExcludeSemantics(
+                child: ReorderableDragStartListener(
+                  index: index,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle, color: dim)),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Theme;
 
@@ -330,6 +331,22 @@ void main() {
     expect(saved.sets.map((s) => s.restS), [120, 120, 120]);
     expect(saved.notes, 'Slow down');
     expect(saved.alternatives, ['machine-chest-press']);
+  });
+
+  testWidgets('a screen reader hears which exercise it moves', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final id = await tester.routine('Upper', [entry(bench), entry(row)]);
+    await open(tester, RoutineEditor(id: id));
+    for (final name in ['Dumbbell press', 'Seated row']) {
+      final node = tester.getSemantics(find.text(name)).getSemanticsData();
+      expect(node.label, contains(name));
+      expect(
+        [for (final a in node.customSemanticsActionIds ?? <int>[]) CustomSemanticsAction.getAction(a)!.label],
+        containsAll(['Move up', 'Move down']),
+        reason: name,
+      );
+    }
+    semantics.dispose();
   });
 
   testWidgets('looking at mixed weights or rests changes none of them', (tester) async {
