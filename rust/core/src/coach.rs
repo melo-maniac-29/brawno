@@ -788,7 +788,27 @@ impl Store {
         let have = routines::all(&tx)?;
         let mut ids = Vec::new();
         for mut new in plan.routines.clone() {
-            if let Some(old) = have.iter().rev().find(|r| r.name == new.name.trim()) {
+            // By its name, or renamed: the one with most of its exercises, if that is over half.
+            let shared = |old: &&Routine| {
+                new.exercises
+                    .iter()
+                    .filter(|e| {
+                        old.exercises
+                            .iter()
+                            .any(|o| o.exercise_id == e.exercise_id && o.section == e.section)
+                    })
+                    .count()
+            };
+            let old = have
+                .iter()
+                .rev()
+                .find(|r| r.name == new.name.trim())
+                .or_else(|| {
+                    have.iter()
+                        .filter(|old| shared(old) * 2 > new.exercises.len())
+                        .max_by_key(shared)
+                });
+            if let Some(old) = old {
                 for exercise in &mut new.exercises {
                     let Some(was) = old.exercises.iter().find(|e| {
                         e.exercise_id == exercise.exercise_id && e.section == exercise.section

@@ -946,3 +946,26 @@ fn a_deleted_body_weight_is_taken_from_the_trainer_too() {
     assert_eq!(next.unweighed, [MONDAY]);
     assert!(compose(&mut s).is_none());
 }
+
+#[test]
+fn a_routine_the_trainer_renamed_keeps_the_persons_notes_and_weights() {
+    let (mut s, upper) = client();
+    let mut routine = s
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.id == upper)
+        .unwrap();
+    routine.exercises[0].notes = "seat on 4".into();
+    s.save_routine(routine).unwrap();
+    send(&mut s);
+    let mut renamed = compose_week(&s);
+    renamed["routines"][0]["name"] = json!("Push day");
+    let answer = training("1", 2, vec![slot("week", 2, renamed, Value::Null)], vec![]);
+    assert!(s.coach_apply("a", None, &answer, TODAY).unwrap());
+    let routines = s.routines().unwrap();
+    let given = routines.iter().find(|r| r.name == "Push day").unwrap();
+    assert_eq!(given.exercises[0].sets[0].target.weight_grams, Some(20_000));
+    assert_eq!(given.exercises[0].notes, "seat on 4");
+    assert_eq!(given.exercises[1].sets[0].target.weight_grams, Some(40_000));
+}
