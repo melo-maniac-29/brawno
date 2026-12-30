@@ -145,6 +145,48 @@ fn forget_app_dates(db: &Connection, from: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether the two weeks have workouts of the same names on the same days.
+fn same_workouts(db: &Connection, a: &[Option<i64>], b: &[Option<i64>]) -> Result<bool> {
+    let name = |id: Option<i64>| -> Result<Option<String>> {
+        let routine = id.map(|id| routines::find(db, id)).transpose()?;
+        Ok(routine.flatten().map(|r| r.name))
+    };
+    for (a, b) in a.iter().zip(b) {
+        if name(*a)? != name(*b)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The app's own dates from `today` on, moved along to what now stands for their workouts. A date
+/// somebody changed keeps what they put there. Run it in a transaction.
+fn carry_app_dates(
+    db: &Connection,
+    before: &[Option<i64>],
+    after: &[Option<i64>],
+    today: &str,
+) -> Result<()> {
+    let moved: BTreeMap<i64, i64> = before
+        .iter()
+        .zip(after)
+        .filter_map(|(a, b)| Some(((*a)?, (*b)?)))
+        .filter(|(a, b)| a != b)
+        .collect();
+    for (from, to) in moved {
+        db.execute(
+            "UPDATE day_changes SET routine_id = ?2
+             WHERE date >= ?3 AND routine_id = ?1 AND app_routine_id = ?1",
+            params![from, to, today],
+        )?;
+        db.execute(
+            "UPDATE day_changes SET app_routine_id = ?2 WHERE date >= ?3 AND app_routine_id = ?1",
+            params![from, to, today],
+        )?;
+    }
+    Ok(())
+}
+
 /// What to do on one date instead of what the week says. Run it in a transaction.
 fn change_date(db: &Connection, date: &str, routine_id: Option<i64>) -> Result<()> {
     check_date(date)?;
@@ -362,12 +404,26 @@ impl Store {
     /// Saves a week without making it active; `week.active` is not looked at. Changing the days of
     /// the active week counts missed days from `today` on, so an edit never adds some in the past.
     pub fn save_week(&mut self, week: Week, today: String) -> Result<i64> {
+        self.put_week(week, today, false)
+    }
+
+    /// The same for a trainer's week: where only the exercises changed, a first week keeps the
+    /// order it began in.
+    pub(crate) fn save_trainers_week(&mut self, week: Week, today: String) -> Result<i64> {
+        self.put_week(week, today, true)
+    }
+
+    fn put_week(&mut self, week: Week, today: String, keep_order: bool) -> Result<i64> {
         check_date(&today)?;
         let tx = self.db.savepoint()?;
         let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
         let id = write(&tx, &week)?;
         if let Some(before) = before.filter(|w| w.active && w.days != week.days) {
-            forget_app_dates(&tx, &today)?;
+            if keep_order && same_workouts(&tx, &before.days, &week.days)? {
+                carry_app_dates(&tx, &before.days, &week.days, &today)?;
+            } else {
+                forget_app_dates(&tx, &today)?;
+            }
             tx.execute(
                 "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
                 params![today, id],

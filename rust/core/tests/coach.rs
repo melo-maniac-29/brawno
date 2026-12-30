@@ -1255,3 +1255,54 @@ fn a_trainers_week_ends_the_dates_the_app_made() {
         .collect();
     assert_eq!(told, [("date:2027-01-01", true), ("date:2026-12-30", true)]);
 }
+
+#[test]
+fn a_trainer_who_edits_exercises_leaves_the_first_weeks_order() {
+    let mut s = beginner();
+    send_and_hear(&mut s);
+    // Friday has a workout of the trainer's own.
+    let legs = json!({"format": 1, "title": "Legs", "place": "gym", "days": 1, "routines":
+        [{"name": "Legs", "exercises": [{"id": "squat", "sets": [{"reps": [5, 5], "rest": 90}]}]}]});
+    let other = slot("date:2027-01-01", 2, legs, Value::Null);
+    s.coach_apply(
+        "a",
+        None,
+        &training("1", 2, vec![other], vec![]),
+        TODAY,
+        NOW,
+    )
+    .unwrap();
+    // The same week, with another exercise in A.
+    let (a, b, c) = (
+        Some(("A", "squat")),
+        Some(("B", "press")),
+        Some(("C", "press")),
+    );
+    let given = week_value("Plan", &[a, None, b, None, c, None, None]);
+    let answer = training("1", 3, vec![slot("week", 3, given, Value::Null)], vec![]);
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
+    assert_eq!(
+        wednesday_and_friday(&s),
+        [("A".into(), false), ("Legs".into(), true)]
+    );
+    let week = active(&s).days;
+    let wednesday = s
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| Some(r.id) == week[0])
+        .unwrap();
+    assert_eq!(wednesday.exercises[0].exercise_id, "squat");
+    // Wednesday holds the edited one, not the old.
+    let dates = (28..=31)
+        .map(|d| format!("2026-12-{d}"))
+        .chain((1..=3).map(|d| format!("2027-01-0{d}")))
+        .collect();
+    let days = s
+        .week_view((0..=7).map(|d| MONDAY + d * DAY).collect(), dates, 2)
+        .unwrap();
+    assert_eq!(days[2].routine_id, week[0]);
+    // Undone, Friday is how the week began, with the edited exercises.
+    s.clear_date("2027-01-01".into()).unwrap();
+    assert_eq!(wednesday_and_friday(&s), shown("A", "B"));
+}

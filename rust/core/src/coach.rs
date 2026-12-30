@@ -958,7 +958,7 @@ impl Store {
         let active = weeks::all(&self.db)?.into_iter().find(|w| w.active);
         match active.filter(|w| w.name == plan.title) {
             Some(week) => {
-                self.save_week(Week { days, ..week }, today.to_string())?;
+                self.save_trainers_week(Week { days, ..week }, today.to_string())?;
             }
             None => {
                 let same = weeks::all(&self.db)?
