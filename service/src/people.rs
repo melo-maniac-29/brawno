@@ -59,6 +59,24 @@ pub fn who(caller: &Option<Caller>) -> Option<Who<'_>> {
     })
 }
 
+/// Whether a block stands in the way of this action. A report still arrives from the one who made the
+/// block: it is often sent along with it. The one who was blocked hears the same as ever.
+pub async fn stands(
+    call: &Call,
+    caller: &Option<Caller>,
+    action: Action,
+    other: &str,
+) -> Answer<bool> {
+    match (caller, action) {
+        (Some(caller), Action::Report) => {
+            let query =
+                "SELECT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2) AS n";
+            Ok(store::number(sql!(&call.db, query, other, caller.id)?).await? != 0)
+        }
+        _ => between(call, caller, other).await,
+    }
+}
+
 /// Whether either of the two has blocked the other. Nobody signed out is blocked.
 pub async fn between(call: &Call, caller: &Option<Caller>, other: &str) -> Answer<bool> {
     let Some(caller) = caller else {
@@ -209,7 +227,7 @@ pub async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &
     let about = About::Person {
         id: &found.id,
         public: found.public(call.month()),
-        blocked: between(call, caller, &found.id).await?,
+        blocked: stands(call, caller, action, &found.id).await?,
     };
     Ok(may(who(caller).as_ref(), action, about)?)
 }

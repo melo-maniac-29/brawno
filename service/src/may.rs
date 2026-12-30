@@ -44,7 +44,7 @@ pub enum About<'a> {
         id: &'a str,
         /// 18 or older, and has saved a profile: nothing is public until someone chooses it.
         public: bool,
-        /// Either of the two has blocked the other.
+        /// Either of the two has blocked the other; for a report, the other has blocked the caller.
         blocked: bool,
     },
     Plan {
