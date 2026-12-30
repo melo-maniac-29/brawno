@@ -79,13 +79,14 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    /** Keeps what a `brawno://plan/{id}` or `brawno://coach/{code}` link names. Dart checks it. */
+    /** Keeps what a `brawno://` link to a plan, a team workout or a trainer's invitation names. Dart checks it. */
     fun receive(intent: Intent) {
         val data = intent.data ?: return
         if (intent.action != Intent.ACTION_VIEW || data.scheme != "brawno") return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         link = when (data.host) {
             "plan" -> data.lastPathSegment
+            "join" -> "join/${data.lastPathSegment}"
             "coach" -> "coach/${data.lastPathSegment}"
             else -> return
         }

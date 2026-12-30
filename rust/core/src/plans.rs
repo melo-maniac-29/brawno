@@ -8,7 +8,7 @@ use serde::{de::IgnoredAny, Deserialize};
 
 use crate::{
     catalog, routines, settings, Kind, NewExercise, Place, Plan, PlannedSet, Result, Routine,
-    RoutineExercise, SetType, Store, Values,
+    RoutineExercise, Section, SetType, Store, Values,
 };
 
 /// Whether a shipped exercise is timed. None for people's own.
@@ -48,6 +48,27 @@ pub(crate) fn add_missing(db: &Connection, list: Vec<Routine>) -> Result<Vec<i64
             }
         })
         .collect()
+}
+
+/// The one with this name, or a numbered one of it, with these exercises and these sets.
+fn same_as(all: &[Routine], routine: &Routine) -> Option<i64> {
+    let work = |r: &Routine| -> Vec<(String, Section, Vec<PlannedSet>)> {
+        r.exercises
+            .iter()
+            .map(|e| (e.exercise_id.clone(), e.section, e.sets.clone()))
+            .collect()
+    };
+    let name = routine.name.trim();
+    let numbered = |other: &str| {
+        other == name
+            || other
+                .strip_prefix(name)
+                .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
+                .is_some_and(|number| number.parse::<u32>().is_ok())
+    };
+    all.iter()
+        .find(|r| numbered(&r.name) && work(r) == work(routine))
+        .map(|r| r.id)
 }
 
 impl Store {
@@ -96,19 +117,24 @@ impl Store {
         }
         tx.commit()?;
         let here = |id: String| ids.get(&id).cloned().unwrap_or(id);
-        let routines = plan.routines.into_iter().map(|r| Routine {
-            id: 0,
-            name: r.name,
-            exercises: r
-                .exercises
-                .into_iter()
-                .map(|e| RoutineExercise {
-                    exercise_id: here(e.id),
-                    notes: e.notes,
-                    sets: e.sets.iter().flat_map(planned).collect(),
-                    alternatives: e.swaps.into_iter().map(here).collect(),
-                })
-                .collect(),
+        let routines = plan.routines.into_iter().map(|r| {
+            let mut routine = Routine {
+                id: 0,
+                name: r.name,
+                exercises: r
+                    .exercises
+                    .into_iter()
+                    .map(|e| RoutineExercise {
+                        exercise_id: here(e.id),
+                        section: part_from(e.part),
+                        notes: e.notes,
+                        sets: e.sets.iter().flat_map(planned).collect(),
+                        alternatives: e.swaps.into_iter().map(here).collect(),
+                    })
+                    .collect(),
+            };
+            routines::in_parts(&mut routine);
+            routine
         });
         Ok(Plan {
             routines: routines.collect(),
@@ -130,26 +156,10 @@ impl Store {
     /// again is not listed twice, and Start never uses other numbers than the plan's.
     pub fn keep_routine(&mut self, routine: Routine) -> Result<i64> {
         let tx = self.db.transaction()?;
-        let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
-            r.exercises
-                .iter()
-                .map(|e| (e.exercise_id.clone(), e.sets.clone()))
-                .collect()
-        };
         let name = routine.name.trim().to_string();
-        let numbered = |other: &str| {
-            other == name
-                || other
-                    .strip_prefix(name.as_str())
-                    .and_then(|rest| rest.strip_prefix(" (")?.strip_suffix(')'))
-                    .is_some_and(|number| number.parse::<u32>().is_ok())
-        };
         let all = routines::all(&tx)?;
-        let found = all
-            .iter()
-            .find(|r| numbered(&r.name) && work(r) == work(&routine));
-        let id = match found {
-            Some(found) => found.id,
+        let id = match same_as(&all, &routine) {
+            Some(found) => found,
             None => {
                 let taken = |name: &str| all.iter().any(|r| r.name == name);
                 let free = if name.is_empty() || !taken(&name) {
@@ -172,6 +182,11 @@ impl Store {
         settings::set_welcomed(&tx)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// The saved routine [`Self::keep_routine`] would give back for this one, if there is one.
+    pub fn saved_routine(&self, routine: &Routine) -> Result<Option<i64>> {
+        Ok(same_as(&routines::all(&self.db)?, routine))
     }
 
     /// Writes a plan file. Weights stay out of it. The ids and days of `plan` do not have to be
@@ -213,6 +228,7 @@ impl Store {
                 let timed = catalog::get(&self.db, &e.exercise_id)?.kind.is_timed();
                 exercises.push(file::Exercise {
                     id: there(e.exercise_id)?,
+                    part: part_to(e.section),
                     notes: e.notes,
                     swaps: e
                         .alternatives
@@ -304,6 +320,22 @@ fn joined(sets: &[PlannedSet], timed: bool) -> Vec<file::Sets> {
         }
     }
     all
+}
+
+pub(crate) fn part_from(part: file::Part) -> Section {
+    match part {
+        file::Part::WarmUp => Section::WarmUp,
+        file::Part::Workout => Section::Workout,
+        file::Part::Stretch => Section::Stretch,
+    }
+}
+
+pub(crate) fn part_to(part: Section) -> file::Part {
+    match part {
+        Section::WarmUp => file::Part::WarmUp,
+        Section::Workout => file::Part::Workout,
+        Section::Stretch => file::Part::Stretch,
+    }
 }
 
 pub(crate) fn set_type_from(set_type: file::SetType) -> SetType {

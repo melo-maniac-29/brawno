@@ -7,6 +7,7 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
@@ -19,8 +20,14 @@ import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Said on every plan's page, whoever made it.
+const _safety =
+    'Stop if something hurts, or if you feel chest pain or feel faint. '
+    'Ask a doctor first if you have a health problem.';
 
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
@@ -70,6 +77,7 @@ class _PlanPageState extends State<PlanPage> {
     if (yours) return showNote(messenger, 'This is already your week.');
     await takeWeek(
       context,
+      name: _plan.title,
       next: [for (final i in _plan.week) i == null ? null : _plan.routines[i].name],
       use: () => store.usePlanWeek(
         name: _plan.title,
@@ -100,6 +108,7 @@ class _PlanPageState extends State<PlanPage> {
       r.name.trim(),
       for (final e in r.exercises) ...[
         e.exerciseId,
+        e.section,
         e.notes,
         ...e.alternatives,
         for (final s in e.sets) (s.setType, s.target.reps, s.repsMax, s.target.durationS, s.target.distanceM, s.restS),
@@ -205,6 +214,7 @@ class _PlanPageState extends State<PlanPage> {
                   Expanded(child: SlantButton('Save', _save)),
                 ],
               ),
+              TeamEntry(padding: EdgeInsets.zero, routine: (name: _plan.title, save: _keep)),
             ],
           )
         : MainButton('Use this week', _useWeek),
@@ -235,11 +245,12 @@ class _PlanPageState extends State<PlanPage> {
               else if (_plan.author.isNotEmpty)
                 Text('By ${_plan.author}', style: TextStyle(color: c.dim)),
               if (_plan.about.isNotEmpty) Text(_plan.about),
+              Text(_safety, style: TextStyle(color: c.dim)),
               Text(
                 [
                   placeName(_plan.place),
                   if (isOneDay(_plan))
-                    plural(_plan.routines.single.exercises.length, 'exercise')
+                    plural(mainPart(_plan.routines.single).length, 'exercise')
                   else
                     daysAWeek(_plan.days.toInt()),
                 ].join(', '),
@@ -299,16 +310,18 @@ class _PlanPageState extends State<PlanPage> {
     ];
   }
 
-  List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) => [
-    for (final entry in routine.exercises)
-      if (exercises[entry.exerciseId] case final e?)
-        PictureRow(
-          line: false,
-          trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
-          picture: pictureId(e),
-          name: e.name,
-          under: workSummary(e, entry),
-          onTap: () => openExercise(context, e.id),
-        ),
-  ];
+  List<Widget> _exercises(BuildContext context, Routine routine, Map<String, Exercise> exercises) =>
+      inSections(routine.exercises, (e) => e.section, (entry) {
+        final e = exercises[entry.exerciseId];
+        return e == null
+            ? null
+            : PictureRow(
+                line: false,
+                trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
+                picture: pictureId(e),
+                name: e.name,
+                under: workSummary(e, entry),
+                onTap: () => openExercise(context, e.id),
+              );
+      });
 }

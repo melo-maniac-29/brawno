@@ -1,0 +1,5 @@
+# Folded in reviews and left out of the language count.
+lib/src/rust/** linguist-generated
+rust/src/frb_generated.rs linguist-generated
+rust_builder/** linguist-vendored
+assets/licences/native.txt linguist-generated

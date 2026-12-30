@@ -29,6 +29,14 @@ pub fn plan(id: &str, title: &str, author: &str) -> String {
     page(&escape(title), &body)
 }
 
+/// `code` is checked to be a code's letters. Nothing is looked up, so the page tells a guesser nothing.
+pub fn team(code: &str) -> String {
+    let body = format!(
+        "<p>A team workout in Brawno. The code is <b>{code}</b>.</p><a href=\"brawno://join/{code}\">Open in Brawno</a>"
+    );
+    page("Train together", &body)
+}
+
 pub fn gone() -> String {
     page(
         "This plan is not there",

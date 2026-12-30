@@ -4,6 +4,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -13,6 +14,7 @@ import 'package:fit_app/workout/live_exercises.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/rest_dock.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/workout/set_dock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,6 +257,7 @@ class _LivePageState extends State<LivePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(workout, _model.elapsed, SlantButton('Finish', _finish)),
+                TeamStrip(),
                 Expanded(
                   child: _TapGuard(
                     blocks: _justTicked,
@@ -270,17 +273,26 @@ class _LivePageState extends State<LivePage> {
                         }
                         final e = workout.exercises[i];
                         final open = _demo == (e.id, e.exercise.id);
-                        return LiveExercise(
-                          e,
-                          currentKey: e.id == shown?.id ? _currentKey : null,
-                          toggle: _toggle,
-                          open: open,
-                          mistake: open ? _mistake : null,
-                          demoKey: open ? _demoKey : null,
-                          onDemo: (picture) => _showDemo(e, picture),
-                          onMistake: (mistake) => setState(() => _mistake = mistake),
-                          onLeave: _closeDemo,
-                        );
+                        final starts = i == 0 || workout.exercises[i - 1].section != e.section;
+                        final head = starts && workout.exercises.any((x) => x.section != Section.workout)
+                            ? _head(workout, e.section)
+                            : null;
+                        // What is left out shows only its heading; what was done of it stays in sight.
+                        final row = e.skipped && !e.sets.any((s) => s.doneAtMs != null)
+                            ? null
+                            : LiveExercise(
+                                e,
+                                currentKey: e.id == shown?.id ? _currentKey : null,
+                                toggle: _toggle,
+                                open: open,
+                                mistake: open ? _mistake : null,
+                                demoKey: open ? _demoKey : null,
+                                onDemo: (picture) => _showDemo(e, picture),
+                                onMistake: (mistake) => setState(() => _mistake = mistake),
+                                onLeave: _closeDemo,
+                              );
+                        if (head == null) return row ?? const SizedBox.shrink();
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, ?row]);
                       },
                     ),
                   ),
@@ -298,6 +310,30 @@ class _LivePageState extends State<LivePage> {
     ),
   );
 
+  /// The name of a part, and for the warm-up and the stretch one tap to leave it out or take it back.
+  Widget _head(Workout workout, Section section) {
+    final rows = workout.exercises.where((e) => e.section == section);
+    final out = rows.any((e) => e.skipped);
+    final left = rows.any((e) => !e.skipped && e.sets.any((s) => s.doneAtMs == null));
+    return SectionHead(
+      // What was done before skipping stays in sight.
+      !out
+          ? sectionName(section)
+          : '${sectionName(section)}, ${rows.every((e) => e.skipped) ? 'skipped' : 'partly skipped'}',
+      action: section == Section.workout
+          ? null
+          : out
+          ? TextAction('Bring back', () => _model.skipPart(section, skipped: false), end: true)
+          : left
+          ? TextAction(
+              section == Section.warmUp ? 'Skip warm-up' : 'Skip stretching',
+              () => _model.skipPart(section, skipped: true),
+              end: true,
+            )
+          : null,
+    );
+  }
+
   /// A workout with nothing in it yet.
   Widget _empty(BuildContext context, Workout workout) {
     final text = Theme.of(context).textTheme;
@@ -308,6 +344,7 @@ class _LivePageState extends State<LivePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(workout, _model.elapsed, SlantButton('Discard', _discardEmpty)),
+          TeamStrip(),
           Expanded(
             child: FillScroll(
               end: true,
@@ -340,9 +377,13 @@ class _LivePageState extends State<LivePage> {
     final workout = _model.workout!;
     final rest = workout.rest;
     final left = _model.restLeft;
+    // Nothing of a skipped part is left to do, nor of a warm-up once the training has begun.
+    final trained = workout.exercises.any((e) => e.section != Section.warmUp && e.sets.any((s) => s.doneAtMs != null));
     final allDone =
-        workout.exercises.any((e) => e.sets.isNotEmpty) &&
-        workout.exercises.every((e) => e.sets.every((s) => s.doneAtMs != null));
+        workout.exercises.any((e) => e.sets.any((s) => s.doneAtMs != null)) &&
+        workout.exercises.every(
+          (e) => e.skipped || (trained && e.section == Section.warmUp) || e.sets.every((s) => s.doneAtMs != null),
+        );
 
     final (Object key, Widget dock) = switch (current) {
       _ when rest != null && left != null => (
@@ -448,8 +489,10 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final sets = workout.exercises.expand((e) => e.sets);
-    final current = live.current;
+    // Sets are what is trained; a warm-up and a stretch are not counted among them.
+    final work = workout.exercises.where((e) => e.section == Section.workout);
+    final sets = (work.isEmpty ? workout.exercises : work).expand((e) => e.sets);
+    final current = live.current?.$1.section == Section.workout ? live.current : null;
     final small = text.bodySmall!.copyWith(color: context.colors.dim);
     final minimize = IconButton(
       tooltip: 'Minimize workout',

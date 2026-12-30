@@ -714,3 +714,105 @@ fn a_week_made_all_rest_stays_the_week() {
     assert!(active(&s).days.iter().all(Option::is_none));
     assert!(compose(&mut s).is_none(), "and nothing goes back");
 }
+
+fn part(section: Section, id: &str, weight: i64) -> RoutineExercise {
+    RoutineExercise {
+        section,
+        ..item(id, vec![plan(kg(weight, 10))])
+    }
+}
+
+/// A warm-up and a working set of the same move, then a stretch, on Monday and Thursday.
+fn with_parts() -> (Store, i64) {
+    let (mut s, upper) = client();
+    let mut routine = s.routines().unwrap().remove(0);
+    routine.exercises = vec![
+        part(Section::WarmUp, "press", 5),
+        part(Section::Workout, "press", 20),
+        part(Section::Stretch, "row", 1),
+    ];
+    s.save_routine(routine).unwrap();
+    (s, upper)
+}
+
+/// Does the first set of the running workout only, the warm-up, and finishes.
+fn only_the_warm_up(s: &mut Store, routine: i64, at: i64) {
+    let workout = s.start_workout(Some(routine), at).unwrap();
+    s.complete_set(workout.exercises[0].sets[0].id, at + 1)
+        .unwrap();
+    s.finish_workout("Upper".into(), "".into(), at + 2, false)
+        .unwrap();
+}
+
+#[test]
+fn warm_up_and_stretch_stay_what_they_are_for_the_trainer() {
+    let (mut s, upper) = with_parts();
+    only_the_warm_up(&mut s, upper, MONDAY + 2 * DAY);
+    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    let wire: Value = serde_json::from_str(&body).unwrap();
+    let week = &wire["changes"][0]["value"]["routines"][0]["exercises"];
+    assert_eq!(week[0]["part"], "warm-up");
+    assert_eq!(week[2]["part"], "stretch");
+    // The newest first: the warm-up alone, with the workout's row left empty.
+    let alone = &wire["workouts"][0]["exercises"];
+    assert_eq!(alone[0]["part"], "warm-up");
+    assert_eq!(alone[1]["sets"], json!([]));
+
+    let sent: api::Sync = serde_json::from_str(&body).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = Book::open(folder.path().join("c.db").to_str().unwrap()).unwrap();
+    book.save_clients("t", &[page(&[("1", "Anu")], &[])])
+        .unwrap();
+    let items: Vec<Value> = sent
+        .workouts
+        .iter()
+        .take(1)
+        .map(|w| json!({"uid": w.uid, "workout": serde_json::to_value(w).unwrap()}))
+        .collect();
+    let log = json!({"relation": "1", "after": 1, "more": false, "items": items});
+    book.apply_log("t", "1", &log.to_string()).unwrap();
+    let view = book.view(&store(), "t", "1").unwrap();
+    let held = view.workout(view.workouts(None, 1).unwrap()[0].id).unwrap();
+    assert_eq!(held.exercises[0].section, Section::WarmUp);
+    assert_eq!(held.exercises.len(), 1, "the empty row is not shown");
+    let days = [0, 1, 2, 3, 4, 5, 6, 7].map(|d| MONDAY + d * DAY);
+    let dates: Vec<String> = (28..=31)
+        .map(|d| format!("2026-12-{d}"))
+        .chain((1..=3).map(|d| format!("2027-01-0{d}")))
+        .collect();
+    let seen = view
+        .week_view(days[..].to_vec(), dates[..7].to_vec(), 2)
+        .unwrap();
+    assert!(seen[2].done_workout.is_none(), "a warm-up is not training");
+}
+
+#[test]
+fn a_trainers_plan_takes_weights_and_notes_from_the_same_part() {
+    let (mut s, _) = with_parts();
+    send(&mut s);
+    let mut after = compose_week(&s);
+    after["routines"][0]["exercises"][1]["sets"] =
+        json!([{"count": 4, "reps": [6, 6], "rest": 120}]);
+    let answer = training("1", 2, vec![slot("week", 2, after, Value::Null)], vec![]);
+    s.coach_apply("a", None, &answer, TODAY).unwrap();
+    let id = active(&s).days[0].unwrap();
+    let new = s
+        .routines()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.id == id)
+        .unwrap();
+    let weights: Vec<_> = new
+        .exercises
+        .iter()
+        .map(|e| (e.section, e.sets[0].target.weight_grams))
+        .collect();
+    assert_eq!(
+        weights,
+        [
+            (Section::WarmUp, Some(5_000)),
+            (Section::Workout, Some(20_000)),
+            (Section::Stretch, Some(1_000))
+        ]
+    );
+}

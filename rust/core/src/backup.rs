@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{self, LAST_MS};
 use crate::db::from_json;
-use crate::plans::{kind_from, kind_to, set_type_from, set_type_to};
+use crate::plans::{kind_from, kind_to, part_from, part_to, set_type_from, set_type_to};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
     catalog, routines, settings, weeks, BackupSummary, NewExercise, PlannedSet, Result, Routine,
-    RoutineExercise, SetType, Settings, Store, Theme, Values, Week,
+    RoutineExercise, Section, SetType, Settings, Store, Theme, Values, Week,
 };
 
 /// The newest format this code reads. A file is written as the oldest one that holds it whole.
@@ -159,6 +159,9 @@ struct FileWorkout {
 struct FileEntry<S> {
     /// A shipped exercise by its id, an own one as `own:` and its uid.
     exercise: String,
+    /// Left out means the workout.
+    #[serde(default, skip_serializing_if = "file::Part::is_workout")]
+    part: file::Part,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     notes: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -315,6 +318,7 @@ fn entry<S>(
     names: &HashMap<String, String>,
     used: &mut HashSet<String>,
     exercise: &str,
+    section: Section,
     notes: String,
     swaps: &[String],
     sets: Vec<S>,
@@ -330,6 +334,7 @@ fn entry<S>(
     used.extend(swaps.iter().chain([&exercise]).cloned());
     Ok(FileEntry {
         exercise,
+        part: part_to(section),
         notes,
         swaps,
         sets,
@@ -359,6 +364,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
                 &names,
                 &mut used,
                 &e.exercise_id,
+                e.section,
                 e.notes,
                 &e.alternatives,
                 sets,
@@ -397,6 +403,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
                 &names,
                 &mut used,
                 &row.exercise_id,
+                row.section,
                 row.notes,
                 &row.alternatives,
                 sets,
@@ -633,6 +640,7 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
     for plan in backup.routines {
         let exercises = plan.exercises.into_iter().map(|e| RoutineExercise {
             exercise_id: here(e.exercise),
+            section: part_from(e.part),
             notes: e.notes,
             alternatives: e.swaps.into_iter().map(here).collect(),
             sets: e
@@ -666,7 +674,7 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
             None => done.routine_deleted.then_some(0),
         };
         for (slot, e) in done.exercises.into_iter().enumerate() {
-            let sets = e
+            let sets: Vec<SetRow> = e
                 .sets
                 .into_iter()
                 .map(|s| SetRow {
@@ -687,6 +695,9 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
                 plan_index: None,
                 notes: e.notes,
                 alternatives: e.swaps.into_iter().map(here).collect(),
+                section: part_from(e.part),
+                // Only the mark of an untrained workout part has no sets.
+                skipped: sets.is_empty() && e.part.is_workout(),
                 sets,
             };
             state.rows.push(row);
@@ -789,12 +800,12 @@ impl Store {
         // The mark at the start tells spreadsheets the text is UTF-8.
         let mut csv = String::from(
             "\u{feff}started_utc,workout,exercise,set,set_type,weight_kg,reps,duration_s,\
-             distance_m,rest_s,exercise_notes,workout_notes\r\n",
+             distance_m,rest_s,exercise_notes,workout_notes,part\r\n",
         );
         let mut statement = self.db.prepare(
             "SELECT ifnull(strftime('%Y-%m-%d %H:%M:%S', w.started_ms / 1000, 'unixepoch'), ''),
                  w.name, x.name, e.id, s.set_type, s.weight_grams, s.reps, s.duration_s,
-                 s.distance_m, s.rest_s, e.notes, w.notes
+                 s.distance_m, s.rest_s, e.notes, w.notes, e.section
              FROM workouts w
              CROSS JOIN workout_exercises e ON e.workout_id = w.id
              CROSS JOIN workout_sets s ON s.workout_exercise_id = e.id
@@ -837,6 +848,12 @@ impl Store {
                 count(9)?,
                 text(10)?,
                 text(11)?,
+                match from_json(&r.get::<_, String>(12)?)? {
+                    Section::WarmUp => "warm-up",
+                    Section::Workout => "workout",
+                    Section::Stretch => "stretch",
+                }
+                .to_string(),
             ];
             csv.push_str(&line.join(","));
             csv.push_str("\r\n");

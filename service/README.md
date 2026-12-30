@@ -1,10 +1,14 @@
 # Brawno's online service
 
-Accounts, profiles, following, published plans and personal trainers, as a [Cloudflare Worker](https://developers.cloudflare.com/workers/)
-in Rust with a [D1](https://developers.cloudflare.com/d1/) database. What it is for:
+Accounts, profiles, following, published plans, team workouts and personal trainers, as a
+[Cloudflare Worker](https://developers.cloudflare.com/workers/) in Rust with a
+[D1](https://developers.cloudflare.com/d1/) database and a
+[Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout and for each client who
+has a trainer. What it is for:
 [the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
 
-It is deployed, with sign-in still refused. Running and testing it here needs no Cloudflare or Google account.
+It is deployed, with sign-in still refused, and without team workouts until `0002` is applied. Its address and ids are
+not in this repository, and running and testing it needs no Cloudflare or Google account.
 
 ## Run and test it
 
@@ -68,10 +72,76 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `GET /v1/plans?place=&days=&q=` | Browse (most trained with first) or search (newest first) | no |
 | `GET /v1/plans/{plan}` | One plan with its file | no |
 | `GET /p/{plan}` | The page behind a shared link; it opens `brawno://plan/{plan}` in the app | no |
+| `GET /t/{code}` | The page behind an invite link; it opens `brawno://join/{code}` | no |
 | `PUT /v1/plans/{plan}` | Publish or change; the body is the plan file, the id is made by the phone | yes |
 | `DELETE /v1/plans/{plan}` | Take down | yes |
 | `POST /v1/plans/{plan}/use` | Be counted as training with it, `{"consent":true}` | yes |
 | `POST /v1/reports` | Report a plan or a profile | yes |
+| `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
+| `POST /v1/teams/look` | Who hosts and what is trained, before accepting; same body and refusals as joining | yes |
+| `GET /v1/me/friends` | Those you follow who follow you back | yes |
+| `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
+| `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
+| `GET /v1/me/invites` | Invitations to you | yes |
+| `DELETE /v1/me/invites/{team}` | Decline | yes |
+| `PUT /v1/teams/{team}/invites/{account}` | Invite someone you follow who follows you (host) | yes |
+| `DELETE /v1/teams/{team}/members/{account}` | Leave (your own id), or remove someone (host) | yes |
+| `DELETE /v1/teams/{team}` | End it for everyone (host) | yes |
+| `GET /v1/teams/{team}/socket` | The web socket of the session | yes |
+
+## Team workouts
+
+The messages are in [`rust/api/src/team.rs`](../rust/api/src/team.rs). The phone opens the socket with its
+`Authorization` header (never a token in the address), says `{"type":"hello","v":1}` and gets `welcome`: the routine
+and everyone's state. After that it sends its whole state as `update` with a number `n` that only grows; the object
+keeps the newest and passes it on. A repeat or an older one does nothing, so after a lost connection the phone just
+connects again, and sends its state if the `n` in its own entry of `welcome` is behind. Hidden weights are dropped on
+arrival. No free text passes through, except the names on profiles and the routine the host started with.
+
+Each member comes with `here` and with `at`, when their phone last said something. Phones close their socket when out
+of view, so the app says "away" only after 5 minutes without contact, and not before a rest is a minute over.
+
+- The host starts it, gets an 8 character code and a link to it (`/t/<code>`), and may invite. At most 8 people,
+  one session at a time for each account, adults with a saved name only. It ends when the host ends it, when the last
+  member leaves, or after 6 hours.
+- **Under 18: none.** An invitation needs two who follow each other, and nobody can follow someone under 18.
+- A wrong code, a full session, a removal and a block all answer `not_found`. Looking answers so only for the
+  host's blocks and one's own; a block by another member shows when joining is refused, which cannot be helped, as the
+  two must not meet. A day allows 10 sessions started and
+  40 tries at getting into one (looking or joining, by code or invitation); deleting the account and coming back does
+  not start these again.
+- Blocking someone in your session: the host's block removes them, anyone else's takes the blocker out.
+- Each socket: messages up to 16 KB, text only, 60 in 10 seconds, and one `hello`. Each member: 600 updates and 20
+  cheers a session, leaving and coming back included. Hiding one's weights still works once the updates are used up.
+  Over the first three the socket is closed (1009, 1003, 1008); 4000 means another connection of yours took its
+  place, 4001 that you are no longer in the session, 1000 after `ended` that it is over.
+- The object hibernates between messages (`ping` is answered without waking it). D1 holds only who may be there
+  (`migrations/0002_teams.sql`), and is what counts: leaving is written there first, the object asks it again before
+  it lets a socket in, and every 10 minutes its alarm takes out whoever is no longer there (a removal by the
+  maintainer, an account deleted while the object failed). The alarm removes everything when the time is up, whatever
+  the database does; the daily job tells the objects of sessions that are over to do so, 20 a run, and removes the
+  rows.
+- `0002_teams.sql` applies over a database that already holds `0001` and rows
+  ([`test/migrate.test.mjs`](test/migrate.test.mjs)). Apply it before deploying this Worker.
+
+### What the free plan holds
+
+[Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), checked 2026-12-29. For an
+hour of four people, allowing 70 messages each (a set is one; 280 in all):
+
+| Free each day | An hour of four uses | Hours it allows |
+|---|---|---|
+| 100,000 rows written | about 310 (one a message, a few to start, join and end, 6 for the alarm) | **about 320** |
+| 100,000 object requests | 43 (messages count 20 to 1, 20 connections, 3 joins, 6 alarms) | about 2,300; about 310 if each message counted whole |
+| 13,000 GB-s | under 1, hibernating (6 s awake at 128 MB) | over 10,000; 28 if it never slept |
+| 100,000 Worker requests, shared with the whole API | about 30 | about 3,300 |
+| 5 million rows read | about 1,000 | about 5,000 |
+
+So about **320 hours of four-person workouts a day**, or 1,280 hours of one person's training in a team. The check
+every 10 minutes costs a session 6 object requests, 6 rows written and at most 48 rows read in D1 an hour, also when
+nobody is connected. Rows written
+run out first. Worked out from the price list, not measured on Cloudflare. Past a free limit, team workouts fail
+until 00:00 UTC, and everyone's own logging goes on.
 
 ## Rules worth knowing
 
@@ -93,9 +163,12 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
+  Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
+  is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The
   limits a minute are approximate and counted in each Cloudflare location; an IPv6 /64 network counts as one address.
 - A job runs daily (`triggers` in `wrangler.jsonc`) and removes what has run out.
+- A maintainer's `remove-account` reaches an open socket within 10 minutes.
 
 ## Personal trainers
 
@@ -173,9 +246,9 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`. 0002 is the team workouts'. **`0001_first.sql` freezes at the first deployment**: until then it is
-changed in place. **Never edit one that has run on the real database**; add the next number and add it to
-`migrations.sha256`. List queries are files in `src/queries/`, each checked by a test to use an
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers'. `0001_first.sql` has
+run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
+queries are files in `src/queries/`, each checked by a test to use an
 index; browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 
 ## What is known to be limited
@@ -197,9 +270,11 @@ index; browsing is also measured with 100,000 plans (42 rows read a page, at any
 - Deleted data stays in D1's point-in-time recovery for 7 days on the free plan, and in a Durable Object's for 30
   days. Say so in the privacy notice.
 
-## Deploying, later
+## Deploying
 
-Needs the owner's accounts and has not been tried.
+Needs the owner's accounts. A first deployment takes all the steps; a later one, the fourth: apply the migrations,
+then a plain `npx wrangler deploy`. Once the team object's class is deployed there is no rolling back to a version
+from before it, only deploying forward.
 
 1. `npx wrangler login`, then `npx wrangler d1 create brawno`, and put the id it prints in `wrangler.jsonc` as
    `database_id` (keep that change out of the public repo).

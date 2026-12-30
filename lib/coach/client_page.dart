@@ -335,6 +335,8 @@ class _ClientPageState extends State<ClientPage> {
         context,
         weekNames(current, data.routines),
         [for (var i = 0; i < 7; i++) plan.week.isEmpty ? null : _named(plan, i)],
+        oldName: current.name,
+        nextName: plan.title,
         replacing: true,
         changes: false,
         canSave: false,

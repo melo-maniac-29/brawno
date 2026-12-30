@@ -36,6 +36,9 @@ class LiveModel extends ChangeNotifier {
   /// An exercise without sets that the user opened. Screen state only.
   int? openedExercise;
 
+  /// The timer of a warm-up or stretch set: the set, and when it runs out. Screen state only.
+  (int, int)? countdown;
+
   /// What was typed on the finish page, kept while the workout runs.
   String? draftName, draftNotes;
 
@@ -110,6 +113,7 @@ class LiveModel extends ChangeNotifier {
     workout = changed;
     if (changed == null) {
       editing = openedExercise = null;
+      countdown = null;
       draftName = draftNotes = null;
     }
     _syncAlert();
@@ -181,6 +185,9 @@ class LiveModel extends ChangeNotifier {
 
   Future<bool> start(int? routineId) => _begin(() => store.startWorkout(routineId: routineId, nowMs: now()));
 
+  /// Starts a routine that is not among the saved ones.
+  Future<bool> startUnsaved(Routine routine) => _begin(() => store.startUnsaved(routine: routine, nowMs: now()));
+
   /// Starts the finished workout [workoutId] over.
   Future<bool> startAgain(int workoutId) => _begin(() => store.repeatWorkout(workoutId: workoutId, nowMs: now()));
 
@@ -197,6 +204,7 @@ class LiveModel extends ChangeNotifier {
   });
 
   Future<bool> complete(int setId) => _change(() async {
+    if (countdown?.$1 == setId) countdown = null;
     final changed = await store.completeSet(setId: setId, nowMs: now());
     editing = openedExercise = null;
     return changed;
@@ -215,18 +223,10 @@ class LiveModel extends ChangeNotifier {
     return store.selectSet(setId: setId);
   });
 
-  /// Leaves a done set and goes back to the first one still to do.
-  Future<void> stopEditing() async {
+  /// Leaves a done set and goes back to what is still to do.
+  Future<bool> stopEditing() {
     editing = null;
-    for (final e in workout?.exercises ?? const <WorkoutExercise>[]) {
-      for (final s in e.sets) {
-        if (s.doneAtMs == null) {
-          await select(s.id);
-          return;
-        }
-      }
-    }
-    notifyListeners();
+    return _change(store.leaveDoneSet);
   }
 
   /// Jumps to an exercise: its first set still to do, or its last one.
@@ -246,6 +246,13 @@ class LiveModel extends ChangeNotifier {
   Future<bool> changeRest(int seconds) => _change(() => store.changeRest(deltaS: seconds, nowMs: now()));
 
   Future<bool> skipRest() => _change(store.skipRest);
+
+  /// Leaves the warm-up or the stretch out for today, or brings it back.
+  Future<bool> skipPart(Section section, {required bool skipped}) => _change(() {
+    openedExercise = editing = null;
+    countdown = null;
+    return store.skipPart(section: section, skipped: skipped);
+  });
 
   Future<bool> addExercises(List<String> ids) => _change(() => store.addExercises(exerciseIds: ids));
 
@@ -278,9 +285,17 @@ class LiveModel extends ChangeNotifier {
     required bool updateRoutine,
   }) => _end(() => store.finishWorkout(name: name, notes: notes, endedMs: endedMs, updateRoutine: updateRoutine));
 
-  Future<bool> discard() => _end(store.discardWorkout);
+  /// Whether the workout now ending is thrown away, for those who listen.
+  var discarding = false;
+
+  Future<bool> discard() => _end(() async {
+    discarding = true;
+    await store.discardWorkout();
+    return null;
+  });
 
   Future<bool> _end(Future<Object?> Function() call) async {
+    discarding = false;
     final ended = await _change(() async {
       // A second tap finds nothing left to end.
       if (workout != null) await call();

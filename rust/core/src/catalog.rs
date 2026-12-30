@@ -22,6 +22,61 @@ struct CatalogEntry {
 
 const COLUMNS: &str = "id, name, kind, muscles, mistakes, clip_id, custom, equipment";
 
+/// Cardio that is timed or counted, balance moves and mobility moves. Stretches are told by name.
+const NOT_STRENGTH: &[&str] = &[
+    // Cardio.
+    "battle-ropes",
+    "high-knees-running",
+    "jump-rope",
+    "jumping-jack",
+    "marching-on-the-spot",
+    "shadow-boxing",
+    "stair-climber",
+    // Balance.
+    "single-leg-balance",
+    "single-leg-balance-reach",
+    // Mobility.
+    "90-90-hip-switches",
+    "arm-circles-front-back",
+    "band-shoulder-dislocates",
+    "bodyweight-squat-to-stand",
+    "broomstick-pass-throughs",
+    "cat-camel",
+    "childs-pose",
+    "frog-rock-backs",
+    "goblet-squat-prying-hold",
+    "half-kneeling-hip-flexor-rock",
+    "hip-circles",
+    "hip-hinge-drill",
+    "knees-to-chest",
+    "leg-swings-front-to-back",
+    "open-book-rotation",
+    "pilates-mermaid",
+    "prone-press-up-spinal-extension",
+    "quadruped-thoracic-rotation",
+    "seated-ankle-circles",
+    "seated-hip-rotation-range-test",
+    "seated-thoracic-extension-chest-opener",
+    "thoracic-extension-over-foam-roller",
+    "walking-knee-hugs",
+    // Mobility drills and range tests.
+    "romanian-deadlift-hamstring-sweeps",
+    "knee-to-wall-ankle-dorsiflexion-test",
+    "thomas-test-hip-extension",
+    "supine-overhead-shoulder-flexion-test",
+    "knee-flexion-extension-range-of-motion",
+    "banded-ankle-dorsiflexion-mobilization",
+];
+
+/// Whether sets of the exercise count towards what a muscle was trained. Cardio over a distance
+/// does not, though carries and sleds do; nor do [`NOT_STRENGTH`] and stretches.
+pub fn is_strength(id: &str, kind: Kind) -> bool {
+    if kind == Kind::DistanceDuration {
+        return id.contains("carry") || id.starts_with("sled");
+    }
+    !id.contains("stretch") && !NOT_STRENGTH.contains(&id)
+}
+
 /// The filter group a muscle is listed under. Neck has none.
 pub(crate) fn group_of(muscle: &str) -> Option<&'static str> {
     Some(match muscle {
@@ -203,7 +258,12 @@ impl Store {
         let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
         let uses: HashMap<String, i64> = self
             .db
-            .prepare("SELECT exercise_id, count(*) FROM workout_exercises GROUP BY exercise_id")?
+            .prepare(
+                "SELECT exercise_id, count(*) FROM workout_exercises e
+                 WHERE EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = e.id)
+                     OR NOT skipped
+                 GROUP BY exercise_id",
+            )?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut statement = self.db.prepare(&sql)?;
@@ -244,6 +304,24 @@ impl Store {
         let exercise = create(&tx, new)?;
         tx.commit()?;
         Ok(exercise)
+    }
+
+    /// Drops those of `ids` that were only noted while reading someone's plan: hidden ones of
+    /// someone's making that nothing refers to.
+    pub fn forget_unseen(&mut self, ids: &[String]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        for id in ids {
+            let unseen: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ?1 AND custom = 1 AND hidden = 1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if unseen && !is_used(&tx, id)? {
+                tx.execute("DELETE FROM exercises WHERE id = ?1", [id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Hides rather than deletes an exercise that anything still refers to.

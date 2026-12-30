@@ -13,6 +13,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -34,7 +35,13 @@ Plan publishable(Plan plan) => Plan(
         name: r.name,
         exercises: [
           for (final e in r.exercises)
-            RoutineExercise(exerciseId: e.exerciseId, notes: '', sets: e.sets, alternatives: e.alternatives),
+            RoutineExercise(
+              exerciseId: e.exerciseId,
+              section: e.section,
+              notes: '',
+              sets: e.sets,
+              alternatives: e.alternatives,
+            ),
         ],
       ),
   ],
@@ -214,19 +221,17 @@ class _PublishPageState extends State<PublishPage> {
         ),
         for (final routine in _plan.routines) ...[
           SectionTitle(routine.name),
-          for (final entry in routine.exercises)
-            if (data.exercises[entry.exerciseId] case final e?)
-              PictureRow(
-                line: false,
-                picture: pictureId(e),
-                name: e.name,
-                under: [
-                  workSummary(e, entry),
-                  if ([for (final id in entry.alternatives) ?data.exercises[id]?.name] case final swaps
-                      when swaps.isNotEmpty)
-                    'Or ${swaps.join(', ')}',
-                ].join('\n'),
-              ),
+          ...inSections(routine.exercises, (e) => e.section, (entry) {
+            final e = data.exercises[entry.exerciseId];
+            if (e == null) return null;
+            final swaps = [for (final id in entry.alternatives) ?data.exercises[id]?.name];
+            return PictureRow(
+              line: false,
+              picture: pictureId(e),
+              name: e.name,
+              under: [workSummary(e, entry), if (swaps.isNotEmpty) 'Or ${swaps.join(', ')}'].join('\n'),
+            );
+          }),
         ],
         const SizedBox(height: 24),
       ],

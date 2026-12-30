@@ -74,7 +74,7 @@ impl Call {
             .await
     }
 
-    async fn count(&self, account: &str, day: &str, count: &str, most: i64) -> Answer<()> {
+    pub async fn count(&self, account: &str, day: &str, count: &str, most: i64) -> Answer<()> {
         let query = format!(
             "UPDATE accounts SET {count} = CASE WHEN {day} = ?2 THEN {count} + 1 ELSE 1 END,
              {day} = ?2 WHERE id = ?1 AND ({day} <> ?2 OR {count} < ?3) RETURNING {count} AS n"
@@ -128,10 +128,11 @@ impl Call {
     }
 
     /// Starts a write: limits the account, reads the phone's id for it, and counts it unless it was
-    /// done before.
+    /// done before. A `DELETE` is never counted, so that the day's writes keep nobody from leaving or
+    /// removing: such a write is to be noted only if it removed something.
     pub async fn write(&self, caller: &Caller, body: &[u8]) -> Answer<Write> {
         let write = self.started(caller, body).await?;
-        if !write.done {
+        if !write.done && self.req.method() != worker::Method::Delete {
             self.count_write(&caller.id).await?;
         }
         Ok(write)

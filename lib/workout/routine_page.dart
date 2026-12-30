@@ -7,12 +7,14 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef _Data = ({Routine routine, Workout? active, Map<String, Exercise> exercises, Map<String, Values> last});
@@ -36,8 +38,7 @@ class _RoutinePageState extends State<RoutinePage> {
     final exercises = await exercisesById([for (final e in routine.exercises) e.exerciseId]);
     final last = <String, Values>{};
     for (final id in exercises.keys) {
-      final session = (await store.exerciseHistory(exerciseId: id, limit: 1)).firstOrNull;
-      if (session?.sets.firstOrNull case final set?) last[id] = set;
+      if (await store.lastWorkingSet(exerciseId: id) case final set?) last[id] = set;
     }
     return (routine: routine, active: await store.activeWorkout(), exercises: exercises, last: last);
   }
@@ -86,6 +87,11 @@ class _RoutinePageState extends State<RoutinePage> {
               ),
               Expanded(child: _body(context, data)),
               _start(data),
+              if (data.routine.exercises.isNotEmpty)
+                TeamEntry(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  routine: (name: data.routine.name, save: () async => widget.id),
+                ),
             ],
           ),
         ),
@@ -121,8 +127,8 @@ class _RoutinePageState extends State<RoutinePage> {
           ),
         ),
         if (routine.exercises.isNotEmpty)
-          ExerciseLine([for (final e in routine.exercises.take(5)) pictureId(data.exercises[e.exerciseId]!)]),
-        for (final entry in routine.exercises) _exercise(context, entry, data),
+          ExerciseLine([for (final e in mainPart(routine).take(5)) pictureId(data.exercises[e.exerciseId]!)]),
+        ...inSections(routine.exercises, (e) => e.section, (entry) => _exercise(context, entry, data)),
         Ruled(
           child: SizedBox(
             width: double.infinity,
@@ -165,8 +171,8 @@ class _RoutinePageState extends State<RoutinePage> {
                 Text(e.name, style: Theme.of(context).textTheme.titleSmall),
                 Text(
                   [
-                    plural(entry.sets.length, 'set'),
-                    if (last != null)
+                    entry.section == Section.workout ? plural(entry.sets.length, 'set') : aroundText(e, entry.sets),
+                    if (last != null && entry.section == Section.workout)
                       'last time ${setText(e.kind, last, pounds: settings.value.pounds, miles: settings.value.miles, carry: isLoadedCarry(e))}',
                   ].join(', '),
                   style: Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim),

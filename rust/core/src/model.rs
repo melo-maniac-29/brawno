@@ -76,9 +76,22 @@ pub struct PlannedSet {
     pub rest_s: i64,
 }
 
+/// Which part of a session an exercise belongs to. Parts stand in this order, and only the
+/// workout counts for sets, muscles and records. Not to be confused with [`SetType::WarmUp`], a
+/// lighter set of a lifting exercise.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Section {
+    WarmUp,
+    #[default]
+    Workout,
+    Stretch,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineExercise {
     pub exercise_id: String,
+    #[serde(default)]
+    pub section: Section,
     pub notes: String,
     pub sets: Vec<PlannedSet>,
     pub alternatives: Vec<String>,
@@ -214,9 +227,36 @@ pub struct WorkoutSet {
 pub struct WorkoutExercise {
     pub id: i64,
     pub exercise: Exercise,
+    pub section: Section,
+    /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
+    pub skipped: bool,
     pub notes: String,
     pub sets: Vec<WorkoutSet>,
     pub alternatives: Vec<String>,
+    /// Why the running workout offers more than last time. None when it does not.
+    pub step_up: Option<StepUp>,
+}
+
+/// Every working set last time reached the top of its range, so the next weight is due.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepUp {
+    pub last_weight_grams: i64,
+    /// Of each working set of last time.
+    pub last_reps: Vec<i64>,
+    /// Added to the weight; negative where the weight is help.
+    pub step_grams: i64,
+}
+
+/// A row of the running workout as a team sees it: what was planned there, however it was swapped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunningRow {
+    /// [`WorkoutExercise::id`].
+    pub id: i64,
+    pub planned: String,
+    /// Rows with the same one stand for one exercise: a swap part-way splits it.
+    pub slot: i64,
+    /// What was planned for each set, in order; None for one added on the way.
+    pub sets: Vec<Option<PlannedSet>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

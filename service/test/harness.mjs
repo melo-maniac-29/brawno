@@ -58,13 +58,15 @@ function migrated() {
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {} } = {}) {
+export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true, entry } = {}) {
   const persist = folder('brawno-test-')
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
   const fetched = []
   const options = convertV4MiniflareOptions({
     modules: [
+      // A test's own way in, around the built one: the first module is where requests arrive.
+      ...(entry ? [{ type: 'ESModule', path: path.join(bundle, 'entry.js'), contents: entry }] : []),
       { type: 'ESModule', path: path.join(bundle, 'index.js') },
       { type: 'CompiledWasm', path: path.join(bundle, wasm) },
     ],
@@ -72,7 +74,8 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     compatibilityDate: '2026-12-01',
     bindings: { GOOGLE_CLIENT_IDS: clients, SERVICE_KEY: serviceKey, ...vars },
     d1Databases: { DB: 'local' },
-    durableObjects: { COACH: { className: 'Coaching', useSQLite: true } },
+    // Without the team's, everything that needs a team's object fails.
+    durableObjects: { ...(teams && { TEAM: { className: 'Team', useSQLite: true } }), COACH: { className: 'Coaching', useSQLite: true } },
     // So that a test can say which address it calls from, as Cloudflare does in production.
     stripCfConnectingIp: false,
     ratelimits: {

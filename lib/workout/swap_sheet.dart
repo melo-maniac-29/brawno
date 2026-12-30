@@ -50,8 +50,7 @@ class _SwapSheetState extends State<_SwapSheet> {
 
   Future<(Exercise, String)> _describe(String id) async {
     final exercise = await store.exercise(id: id);
-    final last = await store.exerciseHistory(exerciseId: id, limit: 1);
-    final set = last.firstOrNull?.sets.firstOrNull;
+    final set = await store.lastWorkingSet(exerciseId: id);
     return (exercise, set == null ? 'Not done before' : 'Last time ${describeValues(exercise, set, units: true)}');
   }
 

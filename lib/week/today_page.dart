@@ -7,6 +7,7 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -21,6 +22,7 @@ import 'package:fit_app/week/week_strip.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/workout/routine_row.dart';
 import 'package:fit_app/workout/running_bar.dart';
@@ -212,7 +214,9 @@ class _TodayPageState extends State<TodayPage> {
     final waiting = routine != null && shown == todays && !day.plannedDone;
     final done = waiting ? null : finished;
     final running = data.running;
-    if (running != null && shown == todays) return [..._running(context, running), ..._coming(data)];
+    if (running != null && shown == todays) {
+      return [..._running(context, running), const TeamEntry(), ..._coming(data)];
+    }
     // While a workout runs, another day is only looked at.
     final free = running == null;
     final exercises = data.routines.exercises;
@@ -247,6 +251,8 @@ class _TodayPageState extends State<TodayPage> {
           name: 'Rest',
           lines: [shown == todays && data.week.week != null ? 'Muscles grow today.' : 'Nothing planned.'],
         ),
+      if (shown == todays)
+        TeamEntry(routine: routine == null || done != null ? null : (name: routine.name, save: () async => routine.id)),
       if (waiting && finished != null)
         padded(Text('Done today: ${finished.name}, ${_amount(finished)}.', style: TextStyle(color: c.dim))),
       // A day gone by is not planned again.
@@ -296,22 +302,28 @@ class _TodayPageState extends State<TodayPage> {
           ),
       if (done == null && routine != null) ...[
         const SectionTitle('What you will do'),
-        for (final entry in routine.exercises)
-          if (exercises[entry.exerciseId] case final e?)
-            PictureRow(
-              line: false,
-              trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
-              picture: pictureId(e),
-              name: e.name,
-              under: workSummary(e, entry),
-              onTap: () => openExercise(context, e.id),
-            ),
+        ...inSections(routine.exercises, (e) => e.section, (entry) {
+          final e = exercises[entry.exerciseId];
+          return e == null
+              ? null
+              : PictureRow(
+                  line: false,
+                  trailing: Icon(Icons.play_arrow_outlined, color: context.colors.dim),
+                  picture: pictureId(e),
+                  name: e.name,
+                  under: workSummary(e, entry),
+                  onTap: () => openExercise(context, e.id),
+                );
+        }),
       ],
     ];
   }
 
   List<Widget> _running(BuildContext context, Workout running) {
-    final sets = [for (final e in running.exercises) ...e.sets];
+    final sets = [
+      for (final e in running.exercises)
+        if (e.section == Section.workout) ...e.sets,
+    ];
     final current =
         running.exercises.where((e) => e.sets.any((s) => s.id == running.currentSet)).firstOrNull ??
         running.exercises.firstOrNull;
@@ -358,7 +370,7 @@ class _TodayPageState extends State<TodayPage> {
     Widget padded(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: child);
     final empty = _startEmpty(context);
     final top = [
-      if (running != null) ..._running(context, running),
+      if (running != null) ...[..._running(context, running), const TeamEntry()],
       ..._coming(data),
       if (routines.isEmpty) ...[
         if (running == null)
@@ -379,6 +391,7 @@ class _TodayPageState extends State<TodayPage> {
     ];
     final bottom = [
       if (routines.isNotEmpty) ...[padded(SlantButton('Pick a ready week', _pickAWeek)), if (running == null) empty],
+      if (running == null) const TeamEntry(),
       const SizedBox(height: 24),
     ];
     return Column(

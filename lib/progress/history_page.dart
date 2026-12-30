@@ -167,7 +167,8 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 24),
       itemCount: top.length + sessions.length,
-      itemBuilder: (context, i) {
+      // Not the list's own context: rows that ask it for colours miss a change of theme.
+      itemBuilder: (_, i) {
         if (i < top.length) return top[i];
         final at = i - top.length;
         if (at == sessions.length - 1) _more(sessions.last);

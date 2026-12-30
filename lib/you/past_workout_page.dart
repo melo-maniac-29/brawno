@@ -17,6 +17,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> openPastWorkout(
@@ -96,8 +97,12 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final ended = workout.endedMs ?? workout.startedMs;
     final day = relativeDay(dayOf(workout.startedMs), now);
     final when = day == 'Today' || day == 'Yesterday' ? day.toLowerCase() : 'on $day';
-    final sets = workout.exercises.fold(0, (total, e) => total + e.sets.length);
-    final ids = {for (final e in workout.exercises) e.exercise.id};
+    final sets = workout.exercises
+        .where((e) => e.section == Section.workout)
+        .fold(0, (total, e) => total + e.sets.length);
+    // Pictured by what was trained.
+    final work = workout.exercises.where((e) => e.section == Section.workout);
+    final ids = {for (final e in work.isEmpty ? workout.exercises : work) e.exercise.id};
     final units = settings.value;
 
     String describe(WorkoutExercise e, WorkoutSet s) {
@@ -117,8 +122,9 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     }
 
     return [
+      // A warm-up or a stretch alone has no sets to speak of.
       Say(
-        '${workout.name} $when. ${plural(sets, 'set')} in '
+        '${workout.name} $when. ${sets == 0 ? '' : '${plural(sets, 'set')} in '}'
         '${timeBetween(workout.startedMs, ended)}.',
       ),
       Padding(
@@ -128,8 +134,10 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       NewRecords(workout),
       ExerciseLine(ids.take(6).toList()),
       if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
-      for (final e in workout.exercises)
-        PictureRow(
+      ...inSections(
+        workout.exercises,
+        (e) => e.section,
+        (e) => PictureRow(
           picture: pictureId(e.exercise),
           name: e.exercise.name,
           under: e.sets.map((s) => describe(e, s)).join(', '),
@@ -142,6 +150,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
                   ),
                 ),
         ),
+      ),
       if (widget.source.own)
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),

@@ -131,9 +131,31 @@ pub struct Routine {
     pub exercises: Vec<Exercise>,
 }
 
+/// Which part of a session an exercise belongs to. Parts stand in this order. Not to be confused
+/// with [`SetType::WarmUp`], a lighter set of a lifting exercise.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Part {
+    WarmUp,
+    #[default]
+    Workout,
+    Stretch,
+}
+
+impl Part {
+    pub fn is_workout(&self) -> bool {
+        *self == Part::Workout
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Exercise {
     pub id: String,
+    /// Left out means the workout.
+    #[serde(default, skip_serializing_if = "Part::is_workout")]
+    pub part: Part,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

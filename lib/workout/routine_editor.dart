@@ -8,6 +8,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/workout/routine_exercise_editor.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Makes a new routine, or changes the one with [id]. It comes back with the id of the saved
@@ -67,6 +68,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
               [for (final s in e.sets) SetDraft.of(s)],
               notes: e.notes,
               alternatives: [for (final a in e.alternatives) await find(a)],
+              section: e.section,
             ),
           );
         }
@@ -101,6 +103,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
         for (final e in _entries)
           RoutineExercise(
             exerciseId: e.exercise.id,
+            section: e.section,
             notes: e.notes.trim(),
             sets: [for (final s in e.sets) s.planned],
             alternatives: [for (final a in e.alternatives) a.id],
@@ -127,16 +130,55 @@ class _RoutineEditorState extends State<RoutineEditor> {
     if (discard && mounted) Navigator.pop(context);
   }
 
-  Future<void> _add() async {
+  /// The headings of the three parts, their exercises, and where the workout's are added.
+  List<Object> _rows() => [
+    for (final section in Section.values) ...[
+      section,
+      for (final e in _entries)
+        if (e.section == section) e,
+      if (section == Section.workout) _addRow,
+    ],
+  ];
+
+  static const _addRow = 'add';
+
+  /// An exercise takes the part whose heading it lands under. Above the first is the warm-up.
+  void _move(int from, int to) {
+    final rows = _rows();
+    if (rows[from] is! ExerciseDraft) return;
+    rows.insert(to, rows.removeAt(from));
+    _change(() {
+      _entries.clear();
+      var section = Section.warmUp;
+      for (final row in rows) {
+        if (row is Section) section = row;
+        if (row is ExerciseDraft) _entries.add(row..section = section);
+      }
+    });
+  }
+
+  /// What an added exercise asks at first: three sets to work through, or one go of a warm-up or a
+  /// stretch.
+  static List<SetDraft> _fresh(Exercise e, Section section) {
+    if (section == Section.workout) {
+      return [for (var i = 0; i < 3; i++) SetDraft(type: SetType.normal, rest: settings.value.restS)];
+    }
+    final seconds = switch (e.kind) {
+      Kind.distanceDuration => 300,
+      Kind.duration => 30,
+      _ => null,
+    };
+    return [SetDraft(type: SetType.normal, rest: 0, duration: seconds, reps: seconds == null ? 10 : null)];
+  }
+
+  Future<void> _add([Section section = Section.workout]) async {
     final ids = await pickExercises(context);
     if (ids.isEmpty || !mounted) return;
     await attempt(context, () async {
       final added = [for (final id in ids) await store.exercise(id: id)];
       _change(() {
         for (final e in added) {
-          _entries.add(
-            ExerciseDraft(e, [for (var i = 0; i < 3; i++) SetDraft(type: SetType.normal, rest: settings.value.restS)]),
-          );
+          _entries.add(ExerciseDraft(e, _fresh(e, section), section: section));
         }
       });
     });
@@ -166,6 +208,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   Widget _body(BuildContext context) {
     if (_loading) return const SizedBox();
     if (_error != null) return Say(_error!);
+    final rows = _rows();
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -179,12 +222,19 @@ class _RoutineEditorState extends State<RoutineEditor> {
           decoration: const InputDecoration(hintText: 'Routine name'),
         ),
       ),
-      footer: Ruled(line: false, child: TextAction('Add exercises', _add)),
-      itemCount: _entries.length,
-      onReorderItem: (from, to) => _change(() => _entries.insert(to, _entries.removeAt(from))),
-      itemBuilder: (context, i) {
-        final entry = _entries[i];
-        return RoutineExerciseEditor(
+      itemCount: rows.length,
+      onReorderItem: _move,
+      itemBuilder: (context, i) => switch (rows[i]) {
+        final Section section => SectionHead(
+          key: ValueKey(section),
+          sectionName(section),
+          action: switch (section) {
+            Section.warmUp => TextAction('Add warm-up', () => _add(section)),
+            Section.workout => null,
+            Section.stretch => TextAction('Add stretch', () => _add(section)),
+          },
+        ),
+        final ExerciseDraft entry => RoutineExerciseEditor(
           entry,
           key: entry.key,
           index: i,
@@ -193,7 +243,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
           onRemove: () => _change(() => _entries.remove(entry)),
           // What a trainer sends has no weights: they are the client's own.
           weights: widget.draft == null,
-        );
+        ),
+        _ => Ruled(key: const ValueKey(_addRow), line: false, child: TextAction('Add exercises', _add)),
       },
     );
   }

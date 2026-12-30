@@ -49,6 +49,11 @@ pub fn delete_exercise(id: String) -> Result<()> {
     with(|s| s.delete_exercise(&id))
 }
 
+/// Drops the exercises of someone's plan that were only noted while reading it.
+pub fn forget_unseen(ids: Vec<String>) -> Result<()> {
+    with(|s| s.forget_unseen(&ids))
+}
+
 pub fn routines() -> Result<Vec<Routine>> {
     with(|s| s.routines())
 }
@@ -73,6 +78,11 @@ pub fn start_workout(routine_id: Option<i64>, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_workout(routine_id, now_ms))
 }
 
+/// A workout of a routine that is not saved.
+pub fn start_unsaved(routine: Routine, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_unsaved(routine, now_ms))
+}
+
 /// A new workout with the exercises and sets of a finished one.
 pub fn repeat_workout(workout_id: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.repeat_workout(workout_id, now_ms))
@@ -80,6 +90,11 @@ pub fn repeat_workout(workout_id: i64, now_ms: i64) -> Result<Workout> {
 
 pub fn active_workout() -> Result<Option<Workout>> {
     with(|s| s.active_workout())
+}
+
+/// What was planned in each row of the running workout.
+pub fn running_rows() -> Result<Vec<RunningRow>> {
+    with(|s| s.running_rows())
 }
 
 pub fn set_values(set_id: i64, values: Values) -> Result<Workout> {
@@ -114,12 +129,21 @@ pub fn skip_rest() -> Result<Workout> {
     with(|s| s.skip_rest())
 }
 
+pub fn leave_done_set() -> Result<Workout> {
+    with(|s| s.leave_done_set())
+}
+
 pub fn add_exercises(exercise_ids: Vec<String>) -> Result<Workout> {
     with(|s| s.add_exercises(exercise_ids))
 }
 
 pub fn remove_exercise(workout_exercise_id: i64) -> Result<Workout> {
     with(|s| s.remove_exercise(workout_exercise_id))
+}
+
+/// Leaves the warm-up or the stretch out for today, or brings it back.
+pub fn skip_part(section: Section, skipped: bool) -> Result<Workout> {
+    with(|s| s.skip_part(section, skipped))
 }
 
 pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout> {
@@ -176,14 +200,25 @@ pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }
 
+/// The one set that "last time" means: the first working set of the latest workout with one.
+pub fn last_working_set(exercise_id: String) -> Result<Option<Values>> {
+    with(|s| s.last_working_set(&exercise_id))
+}
+
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
+/// With `work_only`, nothing that was done to warm up or to stretch.
 pub fn exercise_history(
     exercise_id: String,
     before_ms: Option<i64>,
     before_id: Option<i64>,
     limit: i64,
+    work_only: Option<bool>,
 ) -> Result<Vec<ExerciseSession>> {
-    with(|s| s.exercise_history(&exercise_id, before_ms.zip(before_id), limit))
+    let after = before_ms.zip(before_id);
+    with(|s| match work_only {
+        Some(true) => s.work_history(&exercise_id, after, limit),
+        _ => s.exercise_history(&exercise_id, after, limit),
+    })
 }
 
 /// The best of each kind of record this exercise has.
@@ -269,6 +304,11 @@ pub fn write_plan(plan: Plan) -> Result<String> {
 /// The saved routine with this name, these exercises and sets, added if there is none.
 pub fn keep_routine(routine: Routine) -> Result<i64> {
     with(|s| s.keep_routine(routine))
+}
+
+/// The saved routine [`keep_routine`] would give back for this one.
+pub fn saved_routine(routine: Routine) -> Result<Option<i64>> {
+    with(|s| s.saved_routine(&routine))
 }
 
 /// A week of the saved routines, spread over it. Nothing is saved.

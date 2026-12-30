@@ -1,90 +1,78 @@
-# Brawno
-
-A free, open-source workout log for Android. You need no account, and it works without internet.
-
-<p>
-  <img src="docs/pictures/today.webp" width="240" alt="Today: the week as seven blocks, the workout Pull and a Start button">
-  <img src="docs/pictures/workout.webp" width="240" alt="A workout: sets with weight and reps, three done, and the rest timer">
-  <img src="docs/pictures/exercise.webp" width="240" alt="The barbell squat: a 3D figure with the working muscles in red">
-  <img src="docs/pictures/plan.webp" width="240" alt="A ready plan: push, pull and legs on three days of the week">
-  <img src="docs/pictures/you.webp" width="240" alt="You: weeks in a row and sets for each muscle this week">
-  <img src="docs/pictures/today-light.webp" width="240" alt="Today in the light theme">
+<p align="center">
+  <img src="docs/design/logo/readme.svg" width="112" alt="">
 </p>
 
-## What it does
+<h1 align="center">Brawno</h1>
 
-- Shows what to train today, from your week.
-- Has ready plans for a gym, for dumbbells and without equipment, as whole weeks or single workouts.
-- Logs your sets, shows what you did last time, and times your rest.
-- Shows 680 exercises, with a moving 3D figure and common mistakes. You can add your own.
-- Shows your history, your records, your body weight and the sets for each muscle.
-- Lets you make routines and weeks, and share a plan as a file.
-- Makes a backup file of everything, and exports your workouts for a spreadsheet.
-- Has a dark and a light theme, and works in kilograms or pounds.
+<p align="center">
+  <b>Walk in knowing what to do.</b>
+</p>
 
-It is not medical advice, and no coach has checked the ready plans.
+<p align="center">
+  Brawno gives you a plan, shows you every exercise and remembers what you lifted.<br>
+  At the gym or at home. Free, no account.
+</p>
 
-## Install
+<p align="center">
+  <a href="#get-it">Get it</a> ·
+  <a href="https://brawno.pages.dev">Website</a> ·
+  <a href="#look-inside-or-help">See the source code</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-You need Android 12 or newer on a 64-bit ARM phone, which most phones from recent years are.
+## What you get
 
-1. On your phone, open the [Releases](../../releases) page and download the newest `.apk` file.
-2. Open the file. Android asks you to allow your browser or file app to install apps. Allow it.
-3. Tap Install.
+- **A plan for today.** Say where you train and on how many days, and pick a plan. From then on, open Brawno and it
+  shows what to do today. You can also make your own.
+- **Every exercise, shown.** More than 600 of them, done by a moving 3D figure. You see which muscles work, and the
+  mistakes people often make.
+- **Last time's numbers.** Tick off each set, and it times your rest. Is the machine taken? Swap the exercise.
+- **All you have done.** Your best lifts, your body weight, and every workout so far.
+- **No strings.** No account, no ads, nothing to pay. Your training stays on your phone, and you can save it all to one
+  file. It works without internet too: only the 3D figures are downloaded, the first time you look at one.
 
-To check the download, compare its SHA-256 checksum with the `.sha256` file beside it.
+Brawno is not medical advice, and no coach has checked the plans. If something hurts, stop.
 
-## Update without losing your data
+## Get it
 
-1. Make a backup first (see below).
-2. Download the newer `.apk` and open it. Android installs it over the old app, and your data stays.
+**It is not out yet.** To hear when it is, choose **Watch → Custom → Releases** at the top of this page.
 
-**Do not uninstall the app to update it. Uninstalling deletes your data.**
+It will be a file to download here, under [Releases](../../releases), for phones with Android 12 or newer. There is no
+iPhone version.
 
-If Android refuses to install over the old app, the two were signed with different keys, for example because one
-of them is a build you made yourself. Make a backup, uninstall, install the new one, and restore the backup.
+## Look inside, or help
 
-## Backup
+[![Checks on main](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml?query=branch%3Amain)
 
-Open **You**, then **Settings**, then **Backup**, and tap **Back up now**. Send the file to a place that is not
-this phone, and check that it arrived. On a new phone, choose to restore from a file.
+Brawno is free. Anyone can read the code, and help. Tell us what is wrong or missing in [Issues](../../issues), or
+change it yourself: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 
-Restoring replaces everything on the phone. The app keeps a copy of what was there, so you can put it back.
+| | |
+|---|---|
+| [`lib/`](lib) | The screens, in Flutter |
+| [`rust/`](rust) | The rules and the database, in Rust |
+| [`service/`](service/README.md) | The online part, in Rust on Cloudflare. The first release does not use it |
 
-## Privacy
-
-Your training stays on your phone. There are no ads and no tracking. The only thing the app fetches from the
-internet is the 3D files of exercises, from GitHub. Details, and what Android itself may copy:
-[PRIVACY.md](PRIVACY.md).
-
-## Build it yourself
-
-You need Flutter 3.50 or newer, the Android SDK (API 36) with the NDK, JDK 17 or newer and Rust (rustup).
+To build it you need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK (API 36) with the NDK:
 
 ```sh
-./check
+git clone https://github.com/melo-maniac-29/brawno && cd brawno
 flutter build apk --release --target-platform android-arm64
+flutter install
 ```
 
-`./check` runs every test. Without a signing key, a release build is signed with your computer's debug key and
-is only for your own use. How releases are signed: [docs/releasing.md](docs/releasing.md).
+Your own build is signed with your computer's key, so a later release cannot update it. Before you change over, make a
+backup under **You → Settings → Backup**.
 
-## Contribute
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
+[Backup files](docs/backup-format.md) · [Releasing](docs/releasing.md)
 
-Report a problem or suggest something in [Issues](../../issues). Before you change code, read
-[CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem privately: [SECURITY.md](SECURITY.md).
+## Thanks
 
-`service/` holds an online service for later releases. The first release is built without it and does not use it
-([service/README.md](service/README.md)).
-
-## Credits
-
-- 3D exercises and the Android player:
+- The 3D exercises and their player are from
   [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Mustafa Cihat Aykaş, MIT.
-- Gym machines and benches in 3D: [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT.
-- Font: Hanken Grotesk, SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
-- The licences of all libraries are in the app, under **Settings**, **Licences**.
+- The gym machines are from [gym3d](https://github.com/devteamdrew/gym3d) by devteamdrew, MIT.
+- Nine stretches and easy moves and the low superman are our own, made on the same figures in [`tool/motions`](tool/motions).
+- The font is Hanken Grotesk, [OFL](assets/fonts/OFL.txt).
 
-## Licence
-
-MIT, see [LICENSE](LICENSE).
+Everything else is listed in the app under **Settings → Licences**. Brawno itself has the [MIT licence](LICENSE).

@@ -40,7 +40,8 @@ A D1 database has a fixed largest size, so nothing that grows with every set eve
 - Every request is checked in one function, `may(who, action, about)`, against the relations. No screen or endpoint decides for itself.
 - **Accepting:** a trainer invites with a link or code. The client sees in plain words what will be shared, and accepts. Either side can end it at any time; reading stops at once, and the client chooses whether the trainer's copy is deleted.
 - **A trainer's changes** apply directly to coming days, as agreed. The client sees "Rahul changed Thursday" with old and new, and can ask for it back. Finished workouts are never touched, and changes made offline are kept: if both changed the same day, the trainer's plan wins for the plan and the client's log always wins for what was done.
-- **Under 18:** no public profile (no handle, name, line, town or links are stored), no following by strangers, and coaching only after a parent agrees. A name is asked for only once coaching needs one. Turning 18 makes nothing public: that takes saving a profile, and follows made before stay out of followers lists unless made again. Under 13: no account. The app itself works for everyone without one. Check the rules for India and the EU again before release.
+- **Under 18:** no team workouts (an invitation needs two who follow each other, and nobody can follow someone
+  under 18), no public profile (no handle, name, line, town or links are stored), no following by strangers, and coaching only after a parent agrees. A name is asked for only once coaching needs one. Turning 18 makes nothing public: that takes saving a profile, and follows made before stay out of followers lists unless made again. Under 13: no account. The app itself works for everyone without one. Check the rules for India and the EU again before release.
 
 ## Profiles
 
@@ -55,6 +56,15 @@ Name, short line, town (optional), picture from a set of exercise poses or lette
   - A handle that was used for 7 days, or taken away by a maintainer, is held for 90 days after it is given up, and a hash of every plan id is kept for good, so that neither can be taken over. Neither says whose it was.
   - Cloudflare's database can be restored to any point of the last 7 days, which still holds deleted data.
 - Sessions, the notes that stop a write happening twice (30 days) and used sign-in codes are removed by a daily job.
+- A team workout, for as long as it runs and 6 hours at the most:
+  - In the database: who is in it, who is invited, its code, and the keyed hash of the sign-in of anyone the host
+    removed. That last one stays until the session is over even if their account is deleted.
+  - In the session's own store: the routine, and for each member their name and handle, where they are, the sets
+    they did with reps and, unless hidden, weight. Hidden weights are never stored.
+  - All of it is removed when the session ends; what is about one person also when they leave, delete their account
+    or sign out everywhere. Cloudflare can restore such a store to any point of the last 30 days, which still holds
+    deleted data.
+  - The number of sessions started and codes tried that day, with the account.
 
 ## Money, later
 

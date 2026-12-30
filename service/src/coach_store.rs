@@ -172,8 +172,8 @@ fn fingerprint(note: &str) -> i64 {
     (hash & MOST_EXACT as u64) as i64
 }
 
-/// Which exercise of a plan a note is on.
-type Place = (String, String);
+/// Which exercise of a plan a note is on: the routine, the exercise and the part of the session.
+type Place = (String, String, fit_plan::Part);
 
 /// The notes of a stored plan that are not the client's: what the trainer wrote.
 fn trainers(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<HashMap<Place, String>> {
@@ -184,7 +184,10 @@ fn trainers(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<HashMap<Pla
     for routine in plan.routines {
         for exercise in routine.exercises {
             if !exercise.notes.is_empty() && !theirs.contains(&fingerprint(&exercise.notes)) {
-                notes.insert((routine.name.clone(), exercise.id), exercise.notes);
+                notes.insert(
+                    (routine.name.clone(), exercise.id, exercise.part),
+                    exercise.notes,
+                );
             }
         }
     }
@@ -210,6 +213,16 @@ fn stripped(value: &Option<String>, theirs: &HashSet<i64>) -> Answer<Option<Stri
         }
     }
     Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
+}
+
+/// Whether it does the day, by the app's own rule: a set of its workout part was done, or it has no
+/// such part, as stretches alone. A warm-up alone does not.
+fn trained(workout: &Workout) -> bool {
+    let mut work = workout.exercises.iter().filter(|e| e.part.is_workout());
+    match work.next() {
+        None => true,
+        Some(first) => !first.sets.is_empty() || work.any(|e| !e.sets.is_empty()),
+    }
 }
 
 /// Refuses a workout that cannot be. The limits keep any that can within one request.
@@ -421,7 +434,7 @@ impl Db<'_> {
                 for routine in &mut plan.routines {
                     for exercise in &mut routine.exercises {
                         if !head.trainer && !head.notes {
-                            let place = (routine.name.clone(), exercise.id.clone());
+                            let place = (routine.name.clone(), exercise.id.clone(), exercise.part);
                             exercise.notes = before.get(&place).cloned().unwrap_or_default();
                         } else if !head.notes && theirs.contains(&fingerprint(&exercise.notes)) {
                             exercise.notes.clear();
@@ -767,13 +780,15 @@ impl Db<'_> {
         #[derive(Deserialize)]
         struct Done {
             date: String,
+            body: String,
         }
         // A day either side, for the phone's time zone.
-        let query = "SELECT date FROM workouts WHERE started_ms >= ? AND started_ms < ? AND body IS NOT NULL";
+        let query = "SELECT date, body FROM workouts WHERE started_ms >= ? AND started_ms < ? AND body IS NOT NULL";
         let (from, to) = ((monday - 1) * DAY_MS, (monday + 8) * DAY_MS);
         for done in self.all::<Done>(query, vec![int(from), int(to)])? {
+            let workout: Workout = serde_json::from_str(&done.body).map_err(Fail::internal)?;
             if let Some(day) = check::date(&done.date).map(|d| d - monday) {
-                if (0..7).contains(&day) {
+                if (0..7).contains(&day) && trained(&workout) {
                     summary.done |= 1 << day;
                 }
             }

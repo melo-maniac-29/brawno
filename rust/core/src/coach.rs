@@ -13,8 +13,8 @@ use serde_json::value::RawValue;
 
 use crate::{
     db::{from_json, to_json},
-    plans, routines, weeks, CoachChange, CoachDay, CoachMine, Place, Plan, Result, Routine, Store,
-    Week,
+    plans, routines, weeks, CoachChange, CoachDay, CoachMine, Place, Plan, Result, Routine,
+    Section, Store, Week,
 };
 
 /// Room left in a request of [`api::MAX_SYNC`] for everything but the workouts.
@@ -57,10 +57,20 @@ fn bare(mut routine: Routine, notes: bool) -> Routine {
     routine
 }
 
-/// The note a plan has on an exercise of one of its routines.
-fn note_of<'a>(plan: Option<&'a fit_plan::Plan>, routine: &str, exercise: &str) -> &'a str {
+/// The note a plan has on an exercise in one part of one of its routines.
+fn note_of<'a>(
+    plan: Option<&'a fit_plan::Plan>,
+    routine: &str,
+    exercise: &str,
+    section: Section,
+) -> &'a str {
+    let part = crate::plans::part_to(section);
     plan.and_then(|p| p.routines.iter().find(|r| r.name.trim() == routine))
-        .and_then(|r| r.exercises.iter().find(|e| e.id == exercise))
+        .and_then(|r| {
+            r.exercises
+                .iter()
+                .find(|e| e.id == exercise && e.part == part)
+        })
         .map_or("", |e| e.notes.as_str())
 }
 
@@ -341,7 +351,7 @@ impl Store {
         notes: bool,
     ) -> Result<api::Workout> {
         let workout = self.workout(id)?;
-        let exercises = workout
+        let mut exercises: Vec<api::Exercise> = workout
             .exercises
             .iter()
             .filter_map(|e| {
@@ -357,15 +367,41 @@ impl Store {
                         metres: s.values.distance_m.map(|v| v.min(1_000_000)),
                     })
                     .collect();
+                let part = crate::plans::part_to(e.section);
                 (!sets.is_empty()).then(|| api::Exercise {
                     id: e.exercise.id.clone(),
                     name: short(&e.exercise.name, 100),
+                    part,
                     sets,
                     notes: (notes && !e.notes.is_empty()).then(|| short(&e.notes, 1000)),
                 })
             })
             .take(40)
             .collect();
+        // Nothing of the workout part was done: the empty row finishing keeps to say so is sent,
+        // which no screen shows and `workout` leaves out.
+        if !exercises.iter().any(|e| e.part.is_workout()) {
+            let mark = self
+                .db
+                .query_row(
+                    "SELECT x.id, x.name FROM workout_exercises e
+                     JOIN exercises x ON x.id = e.exercise_id
+                     WHERE e.workout_id = ?1 AND e.section = '\"Workout\"' LIMIT 1",
+                    [id],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+                )
+                .optional()?;
+            if let Some((id, name)) = mark {
+                exercises.truncate(39);
+                exercises.push(api::Exercise {
+                    id,
+                    name: short(&name, 100),
+                    part: fit_plan::Part::Workout,
+                    sets: Vec::new(),
+                    notes: None,
+                });
+            }
+        }
         Ok(api::Workout {
             uid,
             started_ms: workout.started_ms,
@@ -686,11 +722,9 @@ impl Store {
         for mut new in plan.routines.clone() {
             if let Some(old) = have.iter().rev().find(|r| r.name == new.name.trim()) {
                 for exercise in &mut new.exercises {
-                    let Some(was) = old
-                        .exercises
-                        .iter()
-                        .find(|e| e.exercise_id == exercise.exercise_id)
-                    else {
+                    let Some(was) = old.exercises.iter().find(|e| {
+                        e.exercise_id == exercise.exercise_id && e.section == exercise.section
+                    }) else {
                         continue;
                     };
                     for (i, set) in exercise.sets.iter_mut().enumerate() {
@@ -701,7 +735,12 @@ impl Store {
                             .and_then(|s| s.target.weight_grams);
                     }
                     if keep.is_some() {
-                        let last = note_of(before.as_ref(), &old.name, &exercise.exercise_id);
+                        let last = note_of(
+                            before.as_ref(),
+                            &old.name,
+                            &exercise.exercise_id,
+                            exercise.section,
+                        );
                         exercise.notes = both_notes(&was.notes, last, &exercise.notes);
                     }
                 }

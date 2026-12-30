@@ -175,7 +175,7 @@ pub async fn invite(call: &mut Call) -> Answer {
             clients: mine.clients,
             most: MOST_CLIENTS,
         };
-        may(Some(&who(&caller)), Action::Invite, about)?;
+        may(Some(&who(&caller)), Action::AskClient, about)?;
         has_name(call, &caller.id).await?;
         if let Some(to) = &asked.to {
             // Both follow each other, neither as a child. Whether they have a trainer already is
@@ -216,10 +216,14 @@ pub async fn invites(call: &mut Call) -> Answer {
 pub async fn withdraw(call: &mut Call, code: &str) -> Answer {
     let caller = session::required(call).await?;
     let write = call.write(&caller, b"").await?;
-    if !write.done {
+    // A `DELETE` is not counted, so one that takes nothing away writes nothing.
+    let code = code.to_ascii_uppercase();
+    let query = "SELECT count(*) AS n FROM coach_invites
+                 WHERE code = ?1 AND (trainer_id = ?2 OR client_id = ?2)";
+    if !write.done && store::number(sql!(&call.db, query, code, caller.id)?).await? != 0 {
         let query =
             "DELETE FROM coach_invites WHERE code = ?1 AND (trainer_id = ?2 OR client_id = ?2)";
-        let delete = sql!(&call.db, query, code.to_ascii_uppercase(), caller.id)?;
+        let delete = sql!(&call.db, query, code, caller.id)?;
         store::once(&call.db, &write, call.now, vec![delete]).await?;
     }
     reply::done()

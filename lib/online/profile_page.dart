@@ -16,6 +16,7 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -260,7 +261,10 @@ class _AccountPageState extends State<AccountPage> {
         if (!sure || !mounted) return;
       }
       final navigator = Navigator.of(context);
-      if (await attempt(context, act)) navigator.pop();
+      final account = online!.accountId!, messenger = ScaffoldMessenger.of(context);
+      if (!await attempt(context, act)) return;
+      navigator.pop();
+      if (act == online!.signOut && (team?.owes(account) ?? false)) showNote(messenger, leftAtSignOut);
     } finally {
       _busy = false;
     }

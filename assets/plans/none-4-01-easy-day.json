@@ -1,0 +1,794 @@
+{
+ "format": 1,
+ "title": "No equipment, 4 days",
+ "about": "Three full body days and one easy day. No equipment, just some floor. Your back and arms get less here, because there is nothing to pull on. Too easy? Lower for 3 seconds and pause at the bottom. Stop each set while you could still do 2 or 3 more. Have a backpack? Fill it with books, bend forward with a flat back and pull it to your stomach, 3 sets of 10 to 15. Missed a day? Just do the next one.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 4,
+ "week": [
+  0,
+  1,
+  2,
+  null,
+  3,
+  null,
+  null
+ ],
+ "routines": [
+  {
+   "name": "Full body 1",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 4,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "push-up",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "swaps": [
+      "single-leg-glute-bridge"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        20
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "low-superman",
+     "notes": "Hold the top for 2 seconds.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "squat-to-calf-raise",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "reverse-crunch",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "childs-pose",
+     "part": "stretch",
+     "notes": "Sit back and reach forward.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Easy day",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold something if you wobble.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "shadow-boxing",
+     "notes": "Fairly fast, but not as hard as you can. Or walk fast for 20 minutes instead.",
+     "sets": [
+      {
+       "count": 5,
+       "seconds": 60,
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        10
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        10
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "90-90-hip-switches",
+     "part": "stretch",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "quadruped-thoracic-rotation",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "frog-rock-backs",
+     "part": "stretch",
+     "notes": "Gentle.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Full body 2",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-hinge-drill",
+     "part": "warm-up",
+     "notes": "Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "leg-swings-front-to-back",
+     "part": "warm-up",
+     "notes": "Each leg. Hold something.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-reverse-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "type": "warm-up",
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 60
+      },
+      {
+       "count": 3,
+       "reps": [
+        8,
+        15
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "pike-push-up",
+     "notes": "Hips high, head towards the floor. Too hard? Tap Swap for an easier move.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "single-legged-romanian-deadlifts",
+     "notes": "Each leg. Touch a wall for balance.",
+     "swaps": [
+      "bodyweight-deadlift"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "diamond-push-ups",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        4,
+        12
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "wall-sit",
+     "notes": "Back on a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 30,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side. Pause with your arm and leg straight.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "elbow-side-plank",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 20,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Full body 3",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-alternating-lateral-lunge",
+     "part": "warm-up",
+     "notes": "Each leg.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "quadruped-thoracic-rotation",
+     "part": "warm-up",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "part": "warm-up",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-alternating-lateral-lunge",
+     "notes": "Reps are for each leg.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "wide-push-up",
+     "notes": "Too hard? On your knees. Too easy? Lower slowly.",
+     "swaps": [
+      "bodyweight-knee-push-ups"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        5,
+        15
+       ],
+       "rest": 75
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-deadlift",
+     "notes": "Lower slowly, hips back, back flat.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "cossack-squat",
+     "notes": "Reps are for each leg. Go as low as is comfortable.",
+     "swaps": [
+      "bodyweight-squat"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "low-superman",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Hold something if you wobble.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        20,
+        30
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bicycle-crunches",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "childs-pose",
+     "part": "stretch",
+     "notes": "Sit back and reach forward.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "knees-to-chest",
+     "part": "stretch",
+     "notes": "Lie on your back.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

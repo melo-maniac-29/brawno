@@ -14,11 +14,37 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
+  # A check that passed on this very commit on main is not done again. One on main covers everything: it
+  # compares with the last commit that passed.
+  earlier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - name: Has this commit passed on main
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" \
+            --jq 'any(.workflow_runs[]; .event == "push" or .event == "workflow_dispatch")')
+          echo "passed=$passed" | tee -a "$GITHUB_OUTPUT"
+
   check:
+    needs: earlier
+    if: needs.earlier.outputs.passed != 'true'
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/check.yml
 
   build:
-    needs: check
+    needs: [earlier, check]
+    # Without this line a skipped check would skip the build too.
+    if: ${{ !cancelled() && (needs.earlier.outputs.passed == 'true' || needs.check.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # The signing secrets belong to this environment, so that only this job can read them.
@@ -92,6 +118,7 @@ jobs:
 
   draft:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

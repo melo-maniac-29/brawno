@@ -51,7 +51,7 @@ String endWords(String name) =>
     'We can’t undo what they saw or saved elsewhere.';
 
 /// Whose session a piece of work belongs to.
-typedef _Hold = ({Api api, String account, bool Function() still});
+typedef _Hold = ({SignIn by, String account, bool Function() still});
 
 class Coaching extends ChangeNotifier {
   Coaching(this.online);
@@ -177,9 +177,6 @@ class Coaching extends ChangeNotifier {
       if (hold.still()) await _trainer(hold, pull);
     } on Problem catch (p) {
       if (!hold.still()) return;
-      if (p.code == 'signed_out') {
-        await online.ask((api) => api.me()).catchError((Object _) => throw p);
-      }
       problem = p;
       final at = p.retryAt;
       // After a day's limit, the next day.
@@ -189,6 +186,15 @@ class Coaching extends ChangeNotifier {
     }
     if (hold.still()) await load();
   }
+
+  Future<Map<String, dynamic>> _ask(
+    _Hold hold,
+    String method,
+    String path, {
+    Object? body,
+    String? writeId,
+    Map<String, String?> query = const {},
+  }) => online.act(hold.by, method, path, body: body, writeId: writeId, query: query);
 
   Future<void> _client(_Hold hold, bool pull) async {
     final account = hold.account;
@@ -205,7 +211,7 @@ class Coaching extends ChangeNotifier {
         if (!hold.still()) return;
         here = await store.coachMine(account: account);
         if (!hold.still() || here == null) return;
-        final answer = await hold.api.call('GET', '/v1/coach/training', query: {'since': '${here.seq}'});
+        final answer = await _ask(hold, 'GET', '/v1/coach/training', query: {'since': '${here.seq}'});
         if (!hold.still()) return;
         await _apply(hold, null, answer);
       }
@@ -218,7 +224,7 @@ class Coaching extends ChangeNotifier {
           weekOf: dateText(weekStart(day)),
         );
         if (!hold.still() || request == null) return;
-        final answer = await hold.api.call('POST', '/v1/coach/sync', body: request);
+        final answer = await _ask(hold, 'POST', '/v1/coach/sync', body: request);
         if (!hold.still()) return;
         await _apply(hold, request, answer);
       }
@@ -241,7 +247,7 @@ class Coaching extends ChangeNotifier {
 
   /// Asks who the trainer is and who has invited.
   Future<void> _mine(_Hold hold) async {
-    final answer = await hold.api.call('GET', '/v1/coach');
+    final answer = await _ask(hold, 'GET', '/v1/coach');
     if (!hold.still()) return;
     invitations = [
       for (final i in answer['invites'] as List)
@@ -272,7 +278,7 @@ class Coaching extends ChangeNotifier {
       if (!hold.still() || request == null) return;
       final Map<String, dynamic> answer;
       try {
-        answer = await hold.api.call('PUT', '/v1/clients/$client/plan', body: request);
+        answer = await _ask(hold, 'PUT', '/v1/clients/$client/plan', body: request);
       } on Problem catch (p) {
         if (p.code != 'not_found' || !hold.still()) rethrow;
         return _list(hold);
@@ -292,14 +298,14 @@ class Coaching extends ChangeNotifier {
     final pages = <String>[];
     String? cursor;
     do {
-      final page = await hold.api.call('GET', '/v1/clients', query: {'cursor': cursor});
+      final page = await _ask(hold, 'GET', '/v1/clients', query: {'cursor': cursor});
       if (!hold.still()) return;
       pages.add(jsonEncode(page));
       cursor = page['next'] as String?;
     } while (cursor != null);
     await store.bookSaveClients(account: hold.account, pages: pages);
     if (!hold.still()) return;
-    final open = await hold.api.call('GET', '/v1/coach/invites');
+    final open = await _ask(hold, 'GET', '/v1/coach/invites');
     if (!hold.still()) return;
     invited = [
       for (final i in open['items'] as List)
@@ -328,12 +334,12 @@ class Coaching extends ChangeNotifier {
     final (since, after) = await store.bookCursors(account: hold.account, relation: client.relation);
     if (!hold.still()) return;
     final path = '/v1/clients/${client.account}';
-    final training = await hold.api.call('GET', '$path/training', query: {'since': '$since'});
+    final training = await _ask(hold, 'GET', '$path/training', query: {'since': '$since'});
     if (!hold.still()) return;
     await store.bookApplyTraining(account: hold.account, relation: client.relation, answer: jsonEncode(training));
     var from = after;
     while (hold.still()) {
-      final log = await hold.api.call('GET', '$path/workouts', query: {'after': '$from'});
+      final log = await _ask(hold, 'GET', '$path/workouts', query: {'after': '$from'});
       if (!hold.still()) return;
       final more = await store.bookApplyLog(account: hold.account, relation: client.relation, answer: jsonEncode(log));
       from = log['after'] as int;
@@ -347,14 +353,15 @@ class Coaching extends ChangeNotifier {
   /// Who a code is from, before anything is accepted.
   Future<Invitation> preview(String code) async {
     final hold = _need();
-    final answer = await hold.api.call('POST', '/v1/coach/preview', body: {'code': code}, writeId: newWriteId());
+    final answer = await _ask(hold, 'POST', '/v1/coach/preview', body: {'code': code}, writeId: newWriteId());
     final from = answer['from'] as Map;
     return (code: answer['code'] as String, trainerId: from['id'] as String, name: from['name'] as String);
   }
 
   Future<void> accept(String code, {required bool history, required bool weight, required bool notes}) async {
     final hold = _need();
-    final answer = await hold.api.call(
+    final answer = await _ask(
+      hold,
       'POST',
       '/v1/coach/accept',
       writeId: newWriteId(),
@@ -376,7 +383,7 @@ class Coaching extends ChangeNotifier {
 
   Future<void> decline(String code) async {
     final hold = _need();
-    await hold.api.call('DELETE', '/v1/coach/invites/$code', writeId: newWriteId());
+    await _ask(hold, 'DELETE', '/v1/coach/invites/$code', writeId: newWriteId());
     if (!hold.still()) return;
     invitations = [...invitations.where((i) => i.code != code)];
     invited = [...invited.where((i) => i.code != code)];
@@ -434,7 +441,7 @@ class Coaching extends ChangeNotifier {
   /// A code for one person, 7 days long.
   Future<Invited> invite() async {
     final hold = _need();
-    final answer = await hold.api.call('POST', '/v1/coach/invites', body: <String, Object>{}, writeId: newWriteId());
+    final answer = await _ask(hold, 'POST', '/v1/coach/invites', body: <String, Object>{}, writeId: newWriteId());
     final made = (
       code: answer['code'] as String,
       expires: DateTime.fromMillisecondsSinceEpoch(answer['expires_at'] as int),
@@ -451,7 +458,7 @@ class Coaching extends ChangeNotifier {
   /// The trainer ends it. The copy here goes too.
   Future<void> drop(CoachClient client) async {
     final hold = _need();
-    if (!client.kept) await hold.api.call('DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
+    if (!client.kept) await _ask(hold, 'DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
     if (!hold.still()) return;
     await store.bookForget(account: hold.account, relation: client.relation);
     await load();

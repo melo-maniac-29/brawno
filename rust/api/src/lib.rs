@@ -5,6 +5,7 @@
 //! [`WRITE_ID`] header made by the phone: sending the same write again does nothing again.
 
 pub mod coach;
+pub mod team;
 
 use fit_plan::Place;
 use serde::{Deserialize, Serialize};

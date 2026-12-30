@@ -1,0 +1,495 @@
+{
+ "format": 1,
+ "title": "Gentle start, 3 days",
+ "about": "For older people, or if you are unsure or out of shape. Gentle strength and balance with a chair, a wall and a kitchen counter. For the first 2 weeks, do 1 set. Stop each set while you could still do 3 more. Hard to get down to the floor? Skip those moves. Your back, arms, shoulders and the back of your legs get less work here. Ask a doctor first if you have a health problem. Stop if you feel chest pain, feel faint or cannot catch your breath.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 3,
+ "routines": [
+  {
+   "name": "Strength and balance 1",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold the counter.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again. Put the chair against a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Start standing, hands on a wall: bring your chest to it, body straight, then push back. Later the counter, then the floor as shown.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance",
+     "notes": "Each leg. Hold on to a table or kitchen counter. Let go only when you feel steady.",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 20,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Walk along the counter and hold on to it.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Strength and balance 2",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold the counter.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-deadlift",
+     "notes": "Stand near the counter. Push the hips back, keep the back flat.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Start standing, hands on a wall: bring your chest to it, body straight, then push back. Later the counter, then the floor as shown.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-hip-abduction",
+     "notes": "Each leg. Lie on your side as shown, or stand and hold the counter.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again. Put the chair against a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance",
+     "notes": "Each leg. Hold on to a table or kitchen counter. Let go only when you feel steady.",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 20,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "wall-sit",
+     "notes": "Only a little bend. Back on the wall.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 15,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee. Or sit on a chair.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Strength and balance 3",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold the counter.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat",
+     "notes": "Sit down to a chair behind you and stand up again. Put the chair against a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "notes": "Start standing, hands on a wall: bring your chest to it, body straight, then push back. Later the counter, then the floor as shown.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        10
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "glute-bridge",
+     "notes": "Hold the top for 2 seconds.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "single-leg-balance-reach",
+     "notes": "Each leg. Small reaches. Hold on to a table or kitchen counter.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        4,
+        6
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "heel-and-toe-walks",
+     "notes": "Walk along the counter and hold on to it.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "open-book-rotation",
+     "part": "stretch",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        6
+       ],
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

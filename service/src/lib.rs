@@ -13,8 +13,10 @@ mod page;
 mod people;
 mod plans;
 mod reply;
+mod room;
 mod session;
 mod store;
+mod team;
 mod web;
 
 use brawno_api::Code;
@@ -45,6 +47,9 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
         Ok(db) if event.cron() == DAILY => {
             let now = web_sys::js_sys::Date::now() as i64;
             session::clean(&db, now).await;
+            if let Err(fail) = team::sweep(&env, &db, now).await {
+                fail.log("daily job: teams");
+            }
             coach::clean(&env, &db, now).await;
         }
         Ok(db) => coach::reconcile(&env, &db).await,
@@ -91,16 +96,17 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Put, ["v1", "blocks", id]) => to!("PUT block", people::block(&mut call, id)),
         (Delete, ["v1", "blocks", id]) => to!("DELETE block", people::unblock(&mut call, id)),
         (Get, ["p", id]) => to!("GET shared", plans::shared(&mut call, id)),
+        (Get, ["t", code]) => to!("GET invite link", team::shared(code)),
         (Get, ["v1", "plans"]) => to!("GET plans", plans::browse(&mut call)),
         (Get, ["v1", "plans", id]) => to!("GET plan", plans::get(&mut call, id)),
         (Put, ["v1", "plans", id]) => to!("PUT plan", plans::publish(&mut call, id)),
         (Delete, ["v1", "plans", id]) => to!("DELETE plan", plans::take_down(&mut call, id)),
         (Post, ["v1", "plans", id, "use"]) => to!("POST use", plans::count_use(&mut call, id)),
         (Post, ["v1", "reports"]) => to!("POST report", plans::report(&mut call)),
-        (Post, ["v1", "coach", "invites"]) => to!("POST invite", coach::invite(&mut call)),
-        (Get, ["v1", "coach", "invites"]) => to!("GET invites", coach::invites(&mut call)),
+        (Post, ["v1", "coach", "invites"]) => to!("POST coach invite", coach::invite(&mut call)),
+        (Get, ["v1", "coach", "invites"]) => to!("GET coach invites", coach::invites(&mut call)),
         (Delete, ["v1", "coach", "invites", code]) => {
-            to!("DELETE invite", coach::withdraw(&mut call, code))
+            to!("DELETE coach invite", coach::withdraw(&mut call, code))
         }
         (Post, ["v1", "coach", "preview"]) => to!("POST preview", coach::preview(&mut call)),
         (Post, ["v1", "coach", "accept"]) => to!("POST accept", coach::accept(&mut call)),
@@ -119,6 +125,21 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Get, ["v1", "clients", id, "workouts"]) => {
             to!("GET client workouts", coach::client_workouts(&mut call, id))
         }
+        (Post, ["v1", "teams"]) => to!("POST team", team::start(&mut call)),
+        (Post, ["v1", "teams", "join"]) => to!("POST join", team::join(&mut call)),
+        (Post, ["v1", "teams", "look"]) => to!("POST look", team::look(&mut call)),
+        (Get, ["v1", "me", "friends"]) => to!("GET friends", people::friends(&mut call)),
+        (Get, ["v1", "me", "team"]) => to!("GET my team", team::current(&mut call)),
+        (Get, ["v1", "me", "invites"]) => to!("GET invites", team::invites(&mut call)),
+        (Delete, ["v1", "me", "invites", id]) => to!("DELETE invite", team::decline(&mut call, id)),
+        (Put, ["v1", "teams", id, "invites", account]) => {
+            to!("PUT invite", team::invite(&mut call, id, account))
+        }
+        (Delete, ["v1", "teams", id, "members", account]) => {
+            to!("DELETE member", team::take_out(&mut call, id, account))
+        }
+        (Delete, ["v1", "teams", id]) => to!("DELETE team", team::end(&mut call, id)),
+        (Get, ["v1", "teams", id, "socket"]) => to!("GET socket", team::socket(&mut call, id)),
         _ => Err(Fail::new(Code::NotFound)),
     }
 }

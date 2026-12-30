@@ -1,5 +1,6 @@
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart' show UniqueKey;
 
 /// One planned set while it is being edited.
@@ -39,18 +40,27 @@ class SetDraft {
   );
 }
 
-/// What a routine asks of an exercise, without its warm-ups: "3 sets of 8 to 12".
-String workSummary(Exercise e, RoutineExercise entry) => ExerciseDraft(e, [
-  for (final s in entry.sets)
-    if (s.setType != SetType.warmUp) SetDraft.of(s),
-]).summary;
+/// What a routine asks of an exercise: "3 sets of 8 to 12", without its warm-up sets, or "5 min"
+/// for one of the warm-up or the stretch.
+String workSummary(Exercise e, RoutineExercise entry) => entry.section != Section.workout
+    ? aroundText(e, entry.sets)
+    : ExerciseDraft(e, [
+        for (final s in entry.sets)
+          if (s.setType != SetType.warmUp) SetDraft.of(s),
+      ]).summary;
 
 class ExerciseDraft {
-  ExerciseDraft(this.exercise, this.sets, {this.notes = '', List<Exercise>? alternatives})
-    : alternatives = alternatives ?? [];
+  ExerciseDraft(
+    this.exercise,
+    this.sets, {
+    this.notes = '',
+    List<Exercise>? alternatives,
+    this.section = Section.workout,
+  }) : alternatives = alternatives ?? [];
 
   final Exercise exercise;
   final List<SetDraft> sets;
+  Section section;
   String notes;
   final List<Exercise> alternatives;
   var open = false;
@@ -58,6 +68,7 @@ class ExerciseDraft {
 
   /// "3 sets of 8 to 12" when they are all alike, otherwise "3 sets".
   String get summary {
+    if (section != Section.workout) return aroundText(exercise, [for (final s in sets) s.planned]);
     final count = plural(sets.length, 'set');
     final each = {
       for (final s in sets)

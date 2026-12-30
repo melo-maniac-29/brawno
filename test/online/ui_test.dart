@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Section;
 import 'package:fit_app/main.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -14,6 +16,7 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/you/you_tab.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -251,6 +254,7 @@ void main() {
     final service = _service()..signsIn();
     final routine = await tester.routine('Push', [
       core.RoutineExercise(
+        section: Section.workout,
         exerciseId: bench,
         notes: 'my bad shoulder',
         sets: [planned(grams: 42500, reps: 8)],
@@ -474,6 +478,7 @@ void main() {
     );
     final routine = await tester.routine('Push', [
       core.RoutineExercise(
+        section: Section.workout,
         exerciseId: bench,
         notes: '',
         sets: [planned(reps: 8)],
@@ -591,6 +596,30 @@ void main() {
     await tester.answer();
     expect(find.text('Of A, @of_a'), findsNothing);
     await tester.see('You do not follow anyone yet.');
+  });
+
+  testWidgets('the line that more people are coming follows the phone from dark to light', (tester) async {
+    final more = Completer<Object?>();
+    final service = _service()
+      ..signsIn()
+      ..answers['GET /v1/me/following'] = (Asked asked) => asked.query.containsKey('cursor')
+          ? more.future
+          : {
+              'items': [
+                {'id': 'x', 'handle': 'of_a', 'name': 'Of A'},
+              ],
+              'next': 'page2',
+            };
+    online = await signedIn(service);
+    await tester.load(const PeoplePage(blocked: false));
+    Color? color() => tester.renderObject<RenderParagraph>(find.text('Loading…')).text.style?.color;
+    expect(color(), AppColors.dark.dim);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const PeoplePage(blocked: false)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(color(), AppColors.light.dim);
+    // Answered, so that nothing is left waiting.
+    more.complete({'items': <Object>[], 'next': null});
+    await tester.answer();
   });
 
   testWidgets('what waited is sent when the app starts, and again on coming back', (tester) async {

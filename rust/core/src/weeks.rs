@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
     catalog, plans, routines, settings, DateChange, DayPlan, DoneWorkout, LowGroup, NextDay,
-    Result, Routine, SetType, Store, Week, WeekOverview,
+    Result, Routine, RoutineExercise, Section, SetType, Store, Week, WeekOverview,
 };
 
 pub(crate) const DAYS: usize = 7;
@@ -157,7 +157,8 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
         .prepare_cached(
             "SELECT name, started_ms, ended_ms,
                     (SELECT count(s.done_at_ms) FROM workout_exercises e
-                     JOIN workout_sets s ON s.workout_exercise_id = e.id WHERE e.workout_id = w.id)
+                     JOIN workout_sets s ON s.workout_exercise_id = e.id
+                     WHERE e.workout_id = w.id AND e.section = '\"Workout\"')
              FROM workouts w WHERE id = ?1",
         )?
         .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
@@ -165,7 +166,8 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
         .prepare_cached(
             "SELECT ifnull(x.clip_id, x.id) FROM workout_exercises e
              JOIN exercises x ON x.id = e.exercise_id
-             WHERE e.workout_id = ?1 ORDER BY e.position, e.id LIMIT 1",
+             WHERE e.workout_id = ?1
+             ORDER BY e.section <> '\"Workout\"', e.position, e.id LIMIT 1",
         )?
         .query_row([id], |r| r.get(0))
         .optional()?;
@@ -180,14 +182,23 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
     })
 }
 
+/// Whether a finished workout does a planned day and counts for weeks in a row: a set of its
+/// workout part was done, or it has no such part, as stretches alone. A warm-up or a stretch done
+/// of a workout that had one is kept in history only.
+const TRAINED: &str = "(EXISTS (SELECT 1 FROM workout_exercises e
+    JOIN workout_sets s ON s.workout_exercise_id = e.id
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL)
+    OR NOT EXISTS (SELECT 1 FROM workout_exercises e
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"'))";
+
 /// The earliest finished workout that started in `[from_ms, to_ms)`.
 fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id FROM workouts
-             WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2
-             ORDER BY started_ms, id LIMIT 1",
-        )?
+             WHERE ended_ms IS NOT NULL AND started_ms >= ?1 AND started_ms < ?2 AND {TRAINED}
+             ORDER BY started_ms, id LIMIT 1"
+        ))?
         .query_row([from_ms, to_ms], |r| r.get(0))
         .optional()?)
 }
@@ -195,12 +206,12 @@ fn first_done(db: &Connection, from_ms: i64, to_ms: i64) -> Result<Option<i64>> 
 /// The earliest finished workout of `routine` that started in `[from_ms, to_ms)`.
 fn first_of(db: &Connection, routine: i64, from_ms: i64, to_ms: i64) -> Result<Option<i64>> {
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id FROM workouts
              WHERE routine_id = ?1 AND ended_ms IS NOT NULL
-               AND started_ms >= ?2 AND started_ms < ?3
-             ORDER BY started_ms, id LIMIT 1",
-        )?
+               AND started_ms >= ?2 AND started_ms < ?3 AND {TRAINED}
+             ORDER BY started_ms, id LIMIT 1"
+        ))?
         .query_row([routine, from_ms, to_ms], |r| r.get(0))
         .optional()?)
 }
@@ -213,11 +224,11 @@ fn take_off_made_up(
     today: u8,
     days: &mut [DayPlan],
 ) -> Result<()> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare(&format!(
         "SELECT routine_id FROM workouts
          WHERE ended_ms IS NOT NULL AND routine_id IS NOT NULL
-           AND started_ms >= ?1 AND started_ms < ?2",
-    )?;
+           AND started_ms >= ?1 AND started_ms < ?2 AND {TRAINED}"
+    ))?;
     // The day and routine of each workout that its own day has no use for.
     let mut spare: Vec<(u8, i64)> = Vec::new();
     for day in days.iter().filter(|d| d.day <= today) {
@@ -526,8 +537,12 @@ impl Store {
                 None => None,
             };
             let mut groups = Vec::new();
-            for entry in routine.iter().flat_map(|r| &r.exercises) {
+            let work = |r: &&RoutineExercise| r.section == Section::Workout;
+            for entry in routine.iter().flat_map(|r| &r.exercises).filter(work) {
                 let exercise = catalog::get(&self.db, &entry.exercise_id)?;
+                if !catalog::is_strength(&exercise.id, exercise.kind) {
+                    continue;
+                }
                 let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
                 let sets = entry
                     .sets

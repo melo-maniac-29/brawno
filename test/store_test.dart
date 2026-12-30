@@ -15,7 +15,7 @@ void main() {
 
   test('equipment describes shipped exercises and stays unknown for custom ones', () async {
     final all = await exercises(search: '');
-    expect(all.map((e) => e.id).toSet(), hasLength(680));
+    expect(all.map((e) => e.id).toSet(), hasLength(690));
     for (final e in all) {
       expect(e.equipment, isNotEmpty, reason: e.id);
       expect(e.equipment.toSet(), hasLength(e.equipment.length), reason: e.id);
@@ -51,13 +51,13 @@ void main() {
   });
 
   test('the shipped exercises load, and loading again adds nothing', () async {
-    expect(await exercises(search: ''), hasLength(680));
+    expect(await exercises(search: ''), hasLength(690));
     await syncCatalog(
       catalogJson: await File('assets/catalog.json').readAsString(),
       kindsJson: await File('assets/kinds.json').readAsString(),
       commonJson: await File('assets/common.json').readAsString(),
     );
-    expect(await exercises(search: ''), hasLength(680));
+    expect(await exercises(search: ''), hasLength(690));
     for (final group in ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']) {
       expect(
         await exercises(search: '', group: group),
@@ -89,7 +89,13 @@ void main() {
         id: 0,
         name: 'Push',
         exercises: [
-          RoutineExercise(exerciseId: 'dumbbell-bench-press', notes: '', sets: [set, set], alternatives: []),
+          RoutineExercise(
+            section: Section.workout,
+            exerciseId: 'dumbbell-bench-press',
+            notes: '',
+            sets: [set, set],
+            alternatives: [],
+          ),
         ],
       ),
     );
@@ -119,6 +125,7 @@ void main() {
         name: 'Legs',
         exercises: [
           RoutineExercise(
+            section: Section.workout,
             exerciseId: 'barbell-squat',
             notes: '',
             alternatives: [],

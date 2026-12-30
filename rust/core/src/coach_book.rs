@@ -673,13 +673,16 @@ fn add_workout(db: &Connection, routines: &[Routine], workout: &api::Workout) ->
         )?;
         db.execute(
             "INSERT INTO workout_exercises
-                 (workout_id, position, slot, exercise_id, planned_exercise_id, notes, alternatives)
-             VALUES (?1, ?2, ?2, ?3, ?3, ?4, '[]')",
+                 (workout_id, position, slot, exercise_id, planned_exercise_id, notes, alternatives,
+                  section, skipped)
+             VALUES (?1, ?2, ?2, ?3, ?3, ?4, '[]', ?5, ?6)",
             params![
                 id,
                 position as i64,
                 exercise.id,
-                exercise.notes.as_deref().unwrap_or_default()
+                exercise.notes.as_deref().unwrap_or_default(),
+                to_json(&crate::plans::part_from(exercise.part))?,
+                exercise.sets.is_empty()
             ],
         )?;
         let entry = db.last_insert_rowid();

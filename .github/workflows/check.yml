@@ -1,37 +1,108 @@
-# Everything that must pass on a pull request. It uses no secrets, so it is safe for forks.
+# Everything that must pass, for the parts a change touches. It uses no secrets, so it is safe for forks.
 name: Check
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
+  # Everything, by hand: Actions, Check, Run workflow.
+  workflow_dispatch:
+  # Everything but the Android build, which the release does itself.
   workflow_call:
 
 permissions:
   contents: read
 
+# A newer commit stops the check of the one before it.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.50.1
+  RUST: 1.101.0
+  CARGO_INCREMENTAL: 0
+
+# Caches: GitHub lets main and tags read only what main wrote, never what a pull request did. The build of
+# a release uses none.
 jobs:
-  app:
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      app: ${{ steps.parts.outputs.app }}
+      service: ${{ steps.parts.outputs.service }}
+      android: ${{ steps.parts.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: .github
+      - name: Which parts changed
+        id: parts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=
+          case "$GITHUB_EVENT_NAME" in
+            # The checkout is the merge with main; its first parent is main.
+            pull_request) base=HEAD^1 ;;
+            # Not the commit before: its check may have failed or been stopped. Compare with the last that passed.
+            push)
+              if [ "$GITHUB_REF" = refs/heads/main ]; then
+                base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&status=success&per_page=1" \
+                  --jq '.workflow_runs[0].head_sha // empty') || base=
+                [ -z "$base" ] || git fetch --quiet --depth=1 origin "$base" || base=
+              fi ;;
+          esac
+          if [ -n "$base" ]; then
+            git diff --name-only --no-renames "$base" HEAD | tee /dev/stderr | .github/parts.sh | tee -a "$GITHUB_OUTPUT"
+          else
+            android=true
+            [ "$GITHUB_REF_TYPE" != tag ] || android=false
+            printf 'app=true\nservice=true\nandroid=%s\n' "$android" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.1
+          flutter-version: ${{ env.FLUTTER }}
           channel: stable
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+            rust/*/target
+          key: app-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('rust/**/Cargo.lock') }}
       - name: Rust
         run: |
-          rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt
-          rustup default 1.101.0
+          rustup toolchain install "$RUST" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST"
       - run: flutter pub get --enforce-lockfile
       - run: ./check
 
   service:
+    needs: changes
+    if: needs.changes.outputs.service == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +110,63 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # The script names the tools' versions and installs only what is missing, so no older cache may stand in.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            service/.tools
+            ~/.cache/worker-build
+          key: worker-build-${{ runner.os }}-${{ hashFiles('service/check', 'service/Cargo.lock') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            service/target
+            rust/api/target
+          key: service-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('service/Cargo.lock', 'rust/api/Cargo.lock') }}
       - name: Rust
         run: |
-          rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
-          rustup default 1.101.0
+          rustup toolchain install "$RUST" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default "$RUST"
       - run: service/check
+
+  # Only that it builds, with the shrinking a release has. Signed with a throwaway debug key and kept nowhere.
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER }}
+          channel: stable
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --target aarch64-linux-android
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --target-platform android-arm64
+
+  # The one to require before merging: a check that was not needed counts as passed, a broken one never does.
+  passed:
+    needs: [changes, app, service, android]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

@@ -75,18 +75,19 @@ signed with the debug key and prints a warning: never share such a file.
 
 ## Release
 
-1. Set the new version in both places, and merge that into `main` with all checks passing.
+1. Set the new version in both places, merge that into `main`, and wait until its **Check** is green.
 2. Tag that commit and push the tag:
    ```sh
    git tag v1.0.1
    git push origin v1.0.1
    ```
-3. The **Release** workflow runs the checks, builds the APK for 64-bit ARM, refuses it if it is unsigned or
-   signed with the debug key, and makes a **draft** release with the APK and its SHA-256 checksum. It can also be
-   started by hand on a version tag.
+3. The **Release** workflow builds the APK for 64-bit ARM, refuses it if it is unsigned or signed with the debug
+   key, and makes a **draft** release with the APK and its SHA-256 checksum. It runs the checks first, unless they
+   have passed for this very commit on `main`. It can also be started by hand on a version tag.
 4. Download the APK from the draft. Install it on a phone over the previous release and see that your data is
    still there.
-5. Write what changed in the release notes and publish the draft.
+5. Write what changed in the release notes, in words for the people who use the app, and publish the draft. These
+   notes are the changelog; there is no other.
 
 ## Check an APK
 

@@ -75,32 +75,35 @@ class RoutineExerciseEditor extends StatelessWidget {
                 ],
               ),
             ),
-            _setting(
-              context,
-              'Rest',
-              entry.sets.isEmpty
-                  ? 'No sets'
-                  : rests.length > 1
-                  ? 'Mixed'
-                  : restText(rests.single),
-              entry.sets.isEmpty
-                  ? null
-                  : () async {
-                      final rest = await _chooseRest(context, rests.length == 1 ? rests.single : null);
-                      if (rest == null) return;
-                      onChange(() {
-                        for (final s in entry.sets) {
-                          s.rest = rest;
-                        }
-                      });
-                    },
-            ),
-            _setting(
-              context,
-              'If taken',
-              entry.alternatives.isEmpty ? 'Add' : entry.alternatives.map((a) => a.name).join(', '),
-              () => _alternatives(context),
-            ),
+            // A warm-up or a stretch is just done: no rests or stand-ins to set.
+            if (entry.section == Section.workout) ...[
+              _setting(
+                context,
+                'Rest',
+                entry.sets.isEmpty
+                    ? 'No sets'
+                    : rests.length > 1
+                    ? 'Mixed'
+                    : restText(rests.single),
+                entry.sets.isEmpty
+                    ? null
+                    : () async {
+                        final rest = await _chooseRest(context, rests.length == 1 ? rests.single : null);
+                        if (rest == null) return;
+                        onChange(() {
+                          for (final s in entry.sets) {
+                            s.rest = rest;
+                          }
+                        });
+                      },
+              ),
+              _setting(
+                context,
+                'If taken',
+                entry.alternatives.isEmpty ? 'Add' : entry.alternatives.map((a) => a.name).join(', '),
+                () => _alternatives(context),
+              ),
+            ],
             if (entry.open) ..._details(context, entry),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -236,7 +239,7 @@ class RoutineExerciseEditor extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: TextAction(switch (set.type) {
                   SetType.normal => name,
-                  SetType.warmUp => 'Warm-up',
+                  SetType.warmUp => 'Warm-up set',
                   SetType.drop => 'Drop set',
                   SetType.failure => 'Failure',
                 }, () => _setOptions(context, set, name)),
@@ -302,10 +305,12 @@ class RoutineExerciseEditor extends StatelessWidget {
 
   Future<void> _setOptions(BuildContext context, SetDraft set, String name) async {
     final answer = await choose<Object>(context, name, [
-      ('Normal', SetType.normal),
-      ('Warm-up', SetType.warmUp),
-      ('Drop set', SetType.drop),
-      ('Failure', SetType.failure),
+      if (entry.section == Section.workout) ...[
+        ('Normal', SetType.normal),
+        ('Warm-up set', SetType.warmUp),
+        ('Drop set', SetType.drop),
+        ('Failure', SetType.failure),
+      ],
       ('Rest: ${restText(set.rest)}', 'rest'),
       ('Clear targets', 'clear'),
       ('Remove set', 'remove'),

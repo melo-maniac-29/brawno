@@ -33,6 +33,12 @@ class Cards {
     return (exercises: exercises, groups: groups);
   }
 
+  /// [routine] without its warm-up and stretch, or all of it where nothing else is left.
+  static List<T> _trained<T>(List<T> routine, (int, int)? around) {
+    final (before, after) = around ?? (0, 0);
+    return before + after < routine.length ? routine.sublist(before, routine.length - after) : routine;
+  }
+
   Future<List<PlanCard>> of(List<Published> plans) async {
     final known = await (_known ??= _read());
     return [for (final plan in plans) _card(plan, known)];
@@ -41,10 +47,14 @@ class Cards {
   PlanCard _card(Published plan, _Known known) {
     final (:exercises, :groups) = known;
     final first = plan.week.whereType<int>().where((i) => i < plan.routines.length).firstOrNull ?? 0;
-    final opening = plan.routines.elementAtOrNull(first) ?? const [];
+    // What is trained says what a day is about; all of it takes time.
+    final trained = [
+      for (final (i, routine) in plan.routines.indexed) _trained(routine, plan.around.elementAtOrNull(i)),
+    ];
+    final opening = trained.elementAtOrNull(first) ?? const [];
     final counts = <String, int>{};
     var total = 0;
-    for (final routine in plan.routines) {
+    for (final routine in trained) {
       for (final e in routine) {
         total++;
         final group = groups[e.id] ?? groups[muscleName(plan.own[e.id] ?? '')];

@@ -1,6 +1,6 @@
 # Exercise pictures
 
-Renders `assets/thumbs/<id>.webp` (680, longest side 320 px) with the upstream web player and a
+Renders `assets/thumbs/<id>.webp` (690, longest side 320 px) with the upstream web player and a
 studio light.
 
 Needs Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
@@ -20,6 +20,9 @@ python3 -I tool/make_manifest.py ../upstream
 ```
 
 `PAGES` (default 4) sets how many pictures render at once; lower it if memory is short.
+
+The exercises that `tool/motions` adds are not in the clone. To make their pictures, give the work
+folder of `tool/motions/build.py` in place of `../upstream`, and name them.
 
 ## How a picture is chosen
 
@@ -49,11 +52,12 @@ A file that exists is skipped, so a stopped run can simply be started again. Aft
 `views.json`, the page or the settings, delete the files to be made again.
 
 `assets/loops_large/` holds sharper ones, 480 px at 12 frames a second, for the exercises in
-`assets/common.json` and those that open a routine of a ready plan. The app shows them where the
+`assets/common.json` and those that open the workout of a routine of a ready plan.
+The script never deletes, so after plans are replaced remove the files no longer wanted. The app shows them where the
 figure is big, and the small loop for every other exercise.
 
 The loops run at 10 frames a second (`RATE`). To keep the size down they are at quality 10
 (`QUALITY`), which is hard to tell from 20 at this size, with transparency in 5 levels.
 
-`assets/kinds.json` is not generated. It was written by reading all 680 exercises and lists
+`assets/kinds.json` is not generated. It was written by reading all the exercises and lists
 only those that are not logged as weight and reps.

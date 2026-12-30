@@ -123,7 +123,7 @@ void main() {
     await tester.hit(find.text('2:00'));
     await tester.hit(find.text('Edit sets').first);
     await tester.hit(find.text('Set 1'));
-    await tester.hit(find.text('Warm-up'));
+    await tester.hit(find.text('Warm-up set'));
     await tester.hit(find.text('Add set'));
     await type(tester, 'Notes', 'Slow down');
 
@@ -145,7 +145,7 @@ void main() {
     await tester.hit(find.text('2:00'));
     await tester.hit(find.text('Edit sets'));
     await tester.hit(find.text('Set 1'));
-    await tester.hit(find.text('Warm-up'));
+    await tester.hit(find.text('Warm-up set'));
     await tester.hit(find.text('Add set'));
     await type(tester, 'Notes', 'Slow down');
     await tester.hit(find.text('Add'));

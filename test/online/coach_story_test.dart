@@ -83,6 +83,7 @@ Routine _routine(String name, {int? grams}) => Routine(
   name: name,
   exercises: [
     RoutineExercise(
+      section: Section.workout,
       exerciseId: 'bodyweight-squat',
       notes: '',
       sets: [

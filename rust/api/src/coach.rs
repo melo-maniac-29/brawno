@@ -4,6 +4,7 @@
 //! [`Sync`] and [`PlanChanges`] need no `Write-Id`: sending one again changes nothing, because a
 //! workout is its own key and every plan change carries an id of its own.
 
+use fit_plan::Part;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -245,7 +246,11 @@ pub struct Set {
 pub struct Exercise {
     pub id: String,
     pub name: String,
-    /// The sets that were done.
+    /// The part of the session, as in a plan file. Left out means the workout.
+    #[serde(default, skip_serializing_if = "Part::is_workout")]
+    pub part: Part,
+    /// The sets that were done. None for a row of the workout part nothing was done of, which says
+    /// that only a warm-up or a stretch was.
     pub sets: Vec<Set>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
