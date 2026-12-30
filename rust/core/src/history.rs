@@ -393,6 +393,18 @@ impl Store {
         Ok(found.into_iter().map(|(session, _)| session).collect())
     }
 
+    /// The same, of the workout part alone: nothing that was done to warm up or to stretch.
+    pub fn work_history(
+        &self,
+        exercise_id: &str,
+        after: Option<(i64, i64)>,
+        limit: i64,
+    ) -> Result<Vec<ExerciseSession>> {
+        let before = after.unwrap_or((i64::MAX, i64::MAX));
+        let found = sessions(&self.db, exercise_id, before, limit, Some(true))?;
+        Ok(found.into_iter().map(|(session, _)| session).collect())
+    }
+
     /// The first working set of the latest workout that had one: what "last time" means where
     /// there is room for one set only. Warm-up and drop sets, and the warm-up and stretch parts,
     /// do not count.

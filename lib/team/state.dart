@@ -55,7 +55,8 @@ TeamState stateOf(
     counted[place] = first + row.sets.length;
     final there = <TeamSet>[];
     for (final (i, set) in row.sets.indexed) {
-      sets++;
+      // A skipped set is not waited for.
+      if (!row.skipped || set.doneAtMs != null) sets++;
       if (set.id == workout.currentSet) current = (row, place, first + i);
       if (set.doneAtMs == null) continue;
       finished++;

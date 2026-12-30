@@ -85,6 +85,8 @@ Future<Workout> changeRest({required PlatformInt64 deltaS, required PlatformInt6
 
 Future<Workout> skipRest() => RustLib.instance.api.crateApiStoreSkipRest();
 
+Future<Workout> leaveDoneSet() => RustLib.instance.api.crateApiStoreLeaveDoneSet();
+
 Future<Workout> addExercises({required List<String> exerciseIds}) =>
     RustLib.instance.api.crateApiStoreAddExercises(exerciseIds: exerciseIds);
 
@@ -141,16 +143,19 @@ Future<Values?> lastWorkingSet({required String exerciseId}) =>
     RustLib.instance.api.crateApiStoreLastWorkingSet(exerciseId: exerciseId);
 
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
+/// With `work_only`, nothing that was done to warm up or to stretch.
 Future<List<ExerciseSession>> exerciseHistory({
   required String exerciseId,
   PlatformInt64? beforeMs,
   PlatformInt64? beforeId,
   required PlatformInt64 limit,
+  bool? workOnly,
 }) => RustLib.instance.api.crateApiStoreExerciseHistory(
   exerciseId: exerciseId,
   beforeMs: beforeMs,
   beforeId: beforeId,
   limit: limit,
+  workOnly: workOnly,
 );
 
 /// The best of each kind of record this exercise has.

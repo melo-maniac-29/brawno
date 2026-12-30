@@ -129,6 +129,10 @@ pub fn skip_rest() -> Result<Workout> {
     with(|s| s.skip_rest())
 }
 
+pub fn leave_done_set() -> Result<Workout> {
+    with(|s| s.leave_done_set())
+}
+
 pub fn add_exercises(exercise_ids: Vec<String>) -> Result<Workout> {
     with(|s| s.add_exercises(exercise_ids))
 }
@@ -202,13 +206,19 @@ pub fn last_working_set(exercise_id: String) -> Result<Option<Values>> {
 }
 
 /// Newest first. Give both `before_ms` and `before_id` of the last one seen, or neither.
+/// With `work_only`, nothing that was done to warm up or to stretch.
 pub fn exercise_history(
     exercise_id: String,
     before_ms: Option<i64>,
     before_id: Option<i64>,
     limit: i64,
+    work_only: Option<bool>,
 ) -> Result<Vec<ExerciseSession>> {
-    with(|s| s.exercise_history(&exercise_id, before_ms.zip(before_id), limit))
+    let after = before_ms.zip(before_id);
+    with(|s| match work_only {
+        Some(true) => s.work_history(&exercise_id, after, limit),
+        _ => s.exercise_history(&exercise_id, after, limit),
+    })
 }
 
 /// The best of each kind of record this exercise has.

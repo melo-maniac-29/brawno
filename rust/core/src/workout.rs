@@ -48,28 +48,35 @@ fn find_row(state: &State, row_id: i64) -> Result<usize> {
 }
 
 /// The first set still to do, from a place in the whole workout onwards, then from the start.
-/// Nothing of a skipped exercise is to do, and going back to the start passes over a warm-up once
-/// something after it is done: its time is over.
 fn next_undone(state: &State, from: usize) -> Option<i64> {
+    todo(state)
+        .skip(from)
+        .find(|&(_, todo, _)| todo)
+        .map(|(_, _, id)| id)
+        .or_else(|| first_undone(state))
+}
+
+/// Each set of the workout with its row, and whether it is still to do. Nothing of a skipped
+/// exercise is.
+fn todo(state: &State) -> impl Iterator<Item = (&ExerciseRow, bool, i64)> {
+    state.rows.iter().flat_map(|r| {
+        r.sets
+            .iter()
+            .map(move |s| (r, s.done_at_ms.is_none() && !r.skipped, s.id))
+    })
+}
+
+/// The set to go back to: the first one still to do, passing over a warm-up once something after
+/// it is done, for its time is over.
+fn first_undone(state: &State) -> Option<i64> {
     let trained = state
         .rows
         .iter()
         .filter(|r| r.section != Section::WarmUp)
         .flat_map(|r| &r.sets)
         .any(|s| s.done_at_ms.is_some());
-    let undone = || {
-        state.rows.iter().flat_map(|r| {
-            r.sets
-                .iter()
-                .map(move |s| (r, s.done_at_ms.is_none() && !r.skipped, s.id))
-        })
-    };
-    undone()
-        .skip(from)
-        .find(|&(_, todo, _)| todo)
-        .or_else(|| {
-            undone().find(|&(r, todo, _)| todo && !(trained && r.section == Section::WarmUp))
-        })
+    todo(state)
+        .find(|&(r, todo, _)| todo && !(trained && r.section == Section::WarmUp))
         .map(|(_, _, id)| id)
 }
 
@@ -521,11 +528,29 @@ impl Store {
             let on_it = state
                 .current_set
                 .is_some_and(|id| skipped_ids.contains(&id));
+            // The set in hand stays there when what is brought back comes after it anyway.
+            let in_hand = state
+                .sets()
+                .position(|s| Some(s.id) == state.current_set && s.done_at_ms.is_none());
             if !skipped {
-                state.current_set = next_undone(state, from).or(state.current_set);
+                if in_hand.is_none_or(|at| at >= from) {
+                    state.current_set = next_undone(state, from).or(state.current_set);
+                }
             } else if on_it {
                 state.rest = None;
                 state.current_set = next_undone(state, from);
+            }
+            Ok(())
+        })
+    }
+
+    /// Back from a done set that was opened again, to what is still to do. With nothing left, it
+    /// stays.
+    pub fn leave_done_set(&mut self) -> Result<Workout> {
+        self.change(|_, state| {
+            if let Some(next) = first_undone(state) {
+                state.current_set = Some(next);
+                state.rest = None;
             }
             Ok(())
         })

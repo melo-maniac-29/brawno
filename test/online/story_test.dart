@@ -117,6 +117,13 @@ void main() {
           name: 'Legs',
           exercises: [
             RoutineExercise(
+              section: Section.warmUp,
+              exerciseId: 'arm-circles-front-back',
+              notes: '',
+              sets: [PlannedSet(setType: SetType.normal, target: Values(reps: 10), restS: 0)],
+              alternatives: [],
+            ),
+            RoutineExercise(
               section: Section.workout,
               exerciseId: 'bodyweight-squat',
               notes: 'mind my knee',
@@ -154,7 +161,11 @@ void main() {
       final found = (await lists.find(planFilter(oneDay: true), after: 'p:')).plans.single;
       expect((found.title, found.author, found.days, found.muscles), ('Legs for starters', 'Asha Menon', 1, 'Quads'));
       expect((await ravi.api.plans(search: 'starter')).items.single.id, id);
-      expect((await found.open()).routines.single.exercises.single.exerciseId, 'bodyweight-squat');
+      final shared = (await found.open()).routines.single.exercises;
+      expect(
+        [for (final e in shared) (e.exerciseId, e.section)],
+        [('arm-circles-front-back', Section.warmUp), ('bodyweight-squat', Section.workout)],
+      );
 
       // Follows the author, and is counted.
       final asked = await ravi.api.profile('asha_lifts');
