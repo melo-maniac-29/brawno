@@ -302,8 +302,13 @@ fn offered(db: &Connection, state: &State, at: usize) -> Result<Vec<Values>> {
         let mine = last.for_set(set.set_type, place);
         before.push(set.set_type);
         let plan = set.plan_set.and_then(|i| planned.get(i));
-        let reps_max = plan.and_then(|p| p.reps_max);
-        let mut target = plan.map(|p| p.target.clone()).unwrap_or_default();
+        // An added set has no place in the plan: it asks for the reps of the last planned one.
+        let asked = plan.or_else(|| planned.last());
+        let reps_max = asked.and_then(|p| p.reps_max);
+        let mut target = asked.map(|p| p.target.clone()).unwrap_or_default();
+        if plan.is_none() {
+            target.weight_grams = None;
+        }
         if !as_planned {
             // What this very set did last time wins over the plan, which wins over another set's.
             let own = last.same(set.set_type, place).cloned().unwrap_or_default();
@@ -916,6 +921,13 @@ impl Store {
                 r += 1;
                 state.rows.insert(r, rest_of_it);
             }
+            // A note is about its exercise: only the plan's own note comes back with it.
+            let row = &state.rows[r];
+            let own = row
+                .plan_index
+                .filter(|_| exercise_id == row.planned_exercise_id);
+            let note = own.and_then(|i| state.plan.as_ref()?.exercises.get(i));
+            state.rows[r].notes = note.map(|e| e.notes.clone()).unwrap_or_default();
             state.rows[r].exercise_id = exercise_id;
             refill(db, state, r)?;
             // Swapped back part-way: join the two halves again.

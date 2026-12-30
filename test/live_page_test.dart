@@ -131,7 +131,7 @@ void main() {
   testWidgets('the alert names the set as the page does, also while another is corrected', (tester) async {
     await tester.open();
     await tester.hit(done());
-    expect(alert.log.last, endsWith('Dumbbell bench press, set 2 of 3'));
+    expect(alert.log.last, endsWith('Dumbbell press, set 2 of 3'));
     await tester.hit(find.text('Go now'));
     await tester.hit(done());
     // Over to the set rows while that rest runs, by way of the whole workout.
@@ -139,7 +139,7 @@ void main() {
     await tester.hit(find.text(listName(live.workout!.exercises.first.exercise)).last);
     await tester.hit(marks());
     await tester.hit(find.text('done').first);
-    expect(alert.log.last, endsWith('Dumbbell bench press, set 3 of 3'));
+    expect(alert.log.last, endsWith('Dumbbell press, set 3 of 3'));
   });
 
   testWidgets('opened long after the rest ran out, the phone does not buzz', (tester) async {

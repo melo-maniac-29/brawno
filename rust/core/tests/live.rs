@@ -1005,3 +1005,54 @@ fn a_note_written_today_takes_the_place_of_the_last_one() {
     let w = s.set_note(w.exercises[0].id, "Seat on 5".into()).unwrap();
     assert_eq!(w.exercises[0].last_note, None);
 }
+
+#[test]
+fn a_note_stays_with_its_exercise_when_swapping() {
+    let mut s = store();
+    let mut press = item("press", vec![plan(kg(20, 10)); 3]);
+    press.notes = "safety bar".into();
+    let r = s.save_routine(routine("A", vec![press])).unwrap();
+    let w = s.start_workout(Some(r), 1).unwrap();
+    let id = w.exercises[0].id;
+    s.set_note(id, "left wrist hurts".into()).unwrap();
+    let w = s.swap_exercise(id, "machine".into()).unwrap();
+    assert_eq!(w.exercises[0].notes, "");
+    s.set_note(id, "pin 7".into()).unwrap();
+    let w = s.swap_exercise(id, "press".into()).unwrap();
+    assert_eq!(w.exercises[0].notes, "safety bar");
+
+    // After a set, what was done keeps its note and the rest goes without it.
+    s.complete_set(w.exercises[0].sets[0].id, 2).unwrap();
+    s.set_note(id, "left wrist hurts".into()).unwrap();
+    let w = s.swap_exercise(id, "machine".into()).unwrap();
+    let notes: Vec<&str> = w.exercises.iter().map(|e| e.notes.as_str()).collect();
+    assert_eq!(notes, ["left wrist hurts", ""]);
+}
+
+#[test]
+fn a_set_added_to_a_stand_in_has_reps_after_swapping_back() {
+    let mut s = store();
+    let r = upper(&mut s);
+    let w = s.start_workout(Some(r), 1).unwrap();
+    let id = w.exercises[0].id;
+    s.swap_exercise(id, "machine".into()).unwrap();
+    s.add_set(id).unwrap();
+    let w = s.swap_exercise(id, "press".into()).unwrap();
+    assert_eq!(sets(&w, 0)[3].reps, Some(8));
+    assert_eq!(sets(&w, 0)[3].weight_grams, None);
+
+    finish_all_but_keep(&mut s);
+    let routine = s.routines().unwrap().remove(0);
+    let added = &routine.exercises[0].sets[3];
+    assert_eq!(added.target.reps, Some(8));
+}
+
+/// Does the three planned sets and finishes, changing the routine to what today was.
+fn finish_all_but_keep(s: &mut Store) {
+    let w = s.active_workout().unwrap().unwrap();
+    for set in &w.exercises[0].sets[..3] {
+        s.complete_set(set.id, 5).unwrap();
+    }
+    s.finish_workout("Upper".into(), String::new(), 10, true)
+        .unwrap();
+}

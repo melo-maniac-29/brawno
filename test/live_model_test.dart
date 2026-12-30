@@ -1,6 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'live_support.dart';
@@ -46,7 +47,22 @@ void main() {
     await settle();
     expect(live.done, 1);
     expect(live.workout!.rest!.endsAtMs, 1090500);
-    expect(alert.log, ['1090500 Dumbbell bench press, set 2 of 3']);
+    expect(alert.log, ['1090500 Dumbbell press, set 2 of 3']);
+  });
+
+  test('the rest alert names the exercise as the page does', () async {
+    await live.discard();
+    await live.start(
+      await saveRoutine([item('machine-horizontal-leg-press', List.filled(3, planned(grams: 40000, reps: 10)))]),
+    );
+    await settle();
+    alert.log.clear();
+    final row = live.workout!.exercises.single;
+    await live.complete(row.sets.first.id);
+    await settle();
+    final name = headingName(live.workout!, row.exercise);
+    expect(name, isNot(row.exercise.name));
+    expect(alert.log.single, endsWith(' $name, set 2 of 3'));
   });
 
   test('changes run in order and each sees the one before it', () async {

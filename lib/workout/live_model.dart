@@ -6,6 +6,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/rest_alert.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/workout/set_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -261,7 +262,8 @@ class LiveModel extends ChangeNotifier {
     if (found == null) return 'Time for the next set';
     final (row, at) = found;
     final set = setName(row.sets, at).toLowerCase();
-    return set.isEmpty ? row.exercise.name : '${row.exercise.name}, $set';
+    final name = headingName(workout!, row.exercise);
+    return set.isEmpty ? name : '$name, $set';
   }
 
   /// Reads the running workout, if there is one.
