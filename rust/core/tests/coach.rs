@@ -1124,3 +1124,134 @@ fn a_clock_set_back_never_sends_an_earlier_time() {
     let (_, third) = request(&mut s, NOW - 180_000).unwrap();
     assert!(third.sent_ms > second.sent_ms, "{}", third.sent_ms);
 }
+
+/// A store with a trainer and nothing trained, that took a week of A on Monday, B on Wednesday and
+/// C on Friday today, a Wednesday: its first week begins with A today and B on Friday.
+fn beginner() -> Store {
+    let mut s = store();
+    let routines = ["A", "B", "C"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, Some(2), None, None];
+    let week = (28..=31)
+        .map(|d| format!("2026-12-{d}"))
+        .chain((1..=3).map(|d| format!("2027-01-0{d}")))
+        .collect();
+    s.use_plan_week("Plan".into(), routines, days, week, TODAY.into())
+        .unwrap();
+    s.coach_mine_set("a", &mine("1", false, false, false))
+        .unwrap();
+    s
+}
+
+/// What Wednesday and Friday of this week hold, and whether that shows as a change.
+fn wednesday_and_friday(s: &Store) -> [(String, bool); 2] {
+    let dates = (28..=31)
+        .map(|d| format!("2026-12-{d}"))
+        .chain((1..=3).map(|d| format!("2027-01-0{d}")))
+        .collect();
+    let starts = (0..=7).map(|d| MONDAY + d * DAY).collect();
+    let days = s.week_view(starts, dates, 2).unwrap();
+    let routines = s.routines().unwrap();
+    [2, 4].map(|i| {
+        let id = days[i].routine_id;
+        let name = routines.iter().find(|r| Some(r.id) == id);
+        (
+            name.map(|r| r.name.clone()).unwrap_or_default(),
+            days[i].changed,
+        )
+    })
+}
+
+fn shown(wednesday: &str, friday: &str) -> [(String, bool); 2] {
+    [(wednesday.into(), false), (friday.into(), false)]
+}
+
+#[test]
+fn a_trainer_sees_how_a_first_week_began() {
+    let mut s = beginner();
+    assert_eq!(wednesday_and_friday(&s), shown("A", "B"));
+    let sent = compose(&mut s).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = Book::open(folder.path().join("c.db").to_str().unwrap()).unwrap();
+    book.save_clients("t", &[page(&[("1", "Anu")])]).unwrap();
+    let held = sent
+        .changes
+        .iter()
+        .map(|c| {
+            let value: Value = serde_json::from_str(c.value.as_ref().unwrap().get()).unwrap();
+            let mut held = slot(&c.key, 1, value, Value::Null);
+            held["author"] = json!("client");
+            held
+        })
+        .collect();
+    book.apply_training("t", "1", None, &training("1", 1, held, vec![]))
+        .unwrap();
+    let view = book.view(&store(), "t", "1").unwrap();
+    assert_eq!(
+        wednesday_and_friday(&view).map(|d| d.0),
+        ["A".to_string(), "B".to_string()]
+    );
+}
+
+/// Sends what waits, and the service answers with those slots as it now holds them, which are the
+/// client's own.
+fn send_and_hear(s: &mut Store) {
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
+    let sent: api::Sync = serde_json::from_str(&body).unwrap();
+    let slots = sent
+        .changes
+        .iter()
+        .map(|c| {
+            let value: Value = serde_json::from_str(c.value.as_ref().unwrap().get()).unwrap();
+            let mut held = slot(&c.key, 1, value, Value::Null);
+            held["author"] = json!("client");
+            held
+        })
+        .collect();
+    let answer = training("1", 1, slots, vec![]);
+    s.coach_apply("a", Some(&body), &answer, TODAY, NOW)
+        .unwrap();
+}
+
+#[test]
+fn a_trainer_changes_the_dates_of_a_first_week() {
+    let mut s = beginner();
+    send_and_hear(&mut s);
+    // Wednesday as the week says: the written week, not the app's date again.
+    let mut back = slot("date:2026-12-30", 2, Value::Null, Value::Null);
+    back["as_week"] = json!(true);
+    // Another workout on Friday.
+    let legs = json!({"format": 1, "title": "Legs", "place": "gym", "days": 1, "routines":
+        [{"name": "Legs", "exercises": [{"id": "squat", "sets": [{"reps": [5, 5], "rest": 90}]}]}]});
+    let other = slot("date:2027-01-01", 2, legs, Value::Null);
+    let answer = training("1", 2, vec![back, other], vec![]);
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
+    assert_eq!(
+        wednesday_and_friday(&s),
+        [("B".into(), false), ("Legs".into(), true)]
+    );
+    assert!(compose(&mut s).is_none());
+    // Undone, Friday is how the week began.
+    s.clear_date("2027-01-01".into()).unwrap();
+    assert_eq!(wednesday_and_friday(&s), shown("B", "B"));
+}
+
+#[test]
+fn a_trainers_week_ends_the_dates_the_app_made() {
+    let mut s = beginner();
+    send_and_hear(&mut s);
+    let legs = Some(("Legs", "squat"));
+    let given = week_value("Plan", &[None, None, legs, None, legs, None, None]);
+    let answer = training("1", 2, vec![slot("week", 2, given, Value::Null)], vec![]);
+    s.coach_apply("a", None, &answer, TODAY, NOW).unwrap();
+    assert_eq!(wednesday_and_friday(&s), shown("Legs", "Legs"));
+    // The trainer is told that those dates are gone.
+    let next = compose(&mut s).unwrap();
+    let told: Vec<_> = next
+        .changes
+        .iter()
+        .map(|c| (c.key.as_str(), c.as_week))
+        .collect();
+    assert_eq!(told, [("date:2027-01-01", true), ("date:2026-12-30", true)]);
+}

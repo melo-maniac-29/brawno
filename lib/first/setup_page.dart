@@ -100,6 +100,8 @@ mixin _Answering<T extends StatefulWidget> on State<T> {
     setState(() => lit = value);
     if (shown != Duration.zero) await Future<void>.delayed(shown);
     if (!mounted) return;
+    // Back was pressed while the answer was lit: this page is on its way out.
+    if (!ModalRoute.of(context)!.isCurrent) return setState(() => lit = null);
     final gone = Navigator.push(
       context,
       MaterialPageRoute<void>(

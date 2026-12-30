@@ -978,16 +978,19 @@ fn a_first_plan_keeps_its_days_when_nothing_was_passed() {
 }
 
 #[test]
-fn a_later_plan_or_one_after_training_runs_as_written() {
-    let mut s = store();
-    take_up(&mut s, &[(0, "Old", "press")], 1, DATES[0]);
-    take_up(&mut s, THREE, 4, DATES[1]);
-    assert_eq!(called(&s, 1), names(["", "", "B", "", "C", "", ""]));
-
+fn a_plan_taken_after_training_runs_as_written() {
     let mut s = store();
     done_at(&mut s, MONDAY - DAY);
     take_up(&mut s, THREE, 4, DATES[1]);
     assert_eq!(called(&s, 1), names(["", "", "B", "", "C", "", ""]));
+}
+
+#[test]
+fn another_plan_taken_before_any_training_also_begins_with_its_first_workout() {
+    let mut s = store();
+    take_up(&mut s, &[(0, "Old", "press")], 1, DATES[0]);
+    take_up(&mut s, THREE, 4, DATES[1]);
+    assert_eq!(called(&s, 1), names(["", "", "A", "", "B", "", ""]));
 }
 
 #[test]
@@ -1029,4 +1032,148 @@ fn days_before_the_week_was_taken_into_use_are_not_training_days() {
     // A date changed by hand stands, also before that day.
     s.set_date(DATES[1].into(), Some(b)).unwrap();
     assert_eq!(view(&s, 3)[1].routine_id, Some(b));
+}
+
+/// The routine of that name.
+fn id_of(s: &Store, name: &str) -> i64 {
+    let routines = s.routines().unwrap();
+    routines.iter().find(|r| r.name == name).unwrap().id
+}
+
+/// Which days of this week are shown as changed.
+fn changed_days(s: &Store, today: u8) -> Vec<u8> {
+    let days = view(s, today);
+    days.iter().filter(|d| d.changed).map(|d| d.day).collect()
+}
+
+#[test]
+fn a_plan_taken_while_the_phone_was_ahead_shows_its_week_once_the_date_is_right() {
+    let mut s = store();
+    let ahead = [
+        "2027-03-01",
+        "2027-03-02",
+        "2027-03-03",
+        "2027-03-04",
+        "2027-03-05",
+        "2027-03-06",
+        "2027-03-07",
+    ];
+    let routines = ["A", "B", "C"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, Some(2), None, None];
+    let week = ahead.map(String::from).to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, ahead[1].into())
+        .unwrap();
+    assert_eq!(called(&s, 1), names(["A", "", "B", "", "C", "", ""]));
+    // Nothing before the day it was taken was ever missed.
+    assert_eq!(missed(&s, 6), [0u8; 0]);
+}
+
+#[test]
+fn editing_the_days_of_the_week_removes_the_dates_the_app_made() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    let a = id_of(&s, "A");
+    // Somebody's own change stays.
+    s.set_date(DATES[5].into(), Some(a)).unwrap();
+    let mut mine = s.weeks().unwrap().remove(0);
+    mine.days[4] = None;
+    s.save_week(mine, DATES[1].into()).unwrap();
+    assert_eq!(called(&s, 1), names(["", "", "B", "", "", "A", ""]));
+    assert_eq!(changed_days(&s, 1), [5]);
+}
+
+#[test]
+fn deleting_the_week_removes_the_dates_the_app_made() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    let a = id_of(&s, "A");
+    s.set_date(DATES[5].into(), Some(a)).unwrap();
+    s.delete_week(s.weeks().unwrap()[0].id).unwrap();
+    assert_eq!(called(&s, 1), names(["", "", "", "", "", "A", ""]));
+    assert_eq!(changed_days(&s, 1), [5]);
+}
+
+#[test]
+fn a_change_made_by_hand_is_never_taken_for_the_apps() {
+    let mut s = store();
+    done_at(&mut s, MONDAY - DAY);
+    take_up(&mut s, THREE, 4, DATES[1]);
+    // Just what a first week would have put there.
+    let (a, b) = (id_of(&s, "A"), id_of(&s, "B"));
+    s.set_date(DATES[2].into(), Some(a)).unwrap();
+    s.set_date(DATES[4].into(), Some(b)).unwrap();
+    assert_eq!(changed_days(&s, 1), [2, 4]);
+    assert_eq!(overview(&s, 1).coming.len(), 2);
+}
+
+#[test]
+fn undo_in_the_first_week_returns_to_how_the_week_began() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    let began = names(["", "", "A", "", "B", "", ""]);
+    let c = id_of(&s, "C");
+    s.set_date(DATES[2].into(), Some(c)).unwrap();
+    assert_eq!(changed_days(&s, 1), [2]);
+    s.clear_date(DATES[2].into()).unwrap();
+    assert_eq!(called(&s, 1), began);
+    assert_eq!(changed_days(&s, 1), [0u8; 0]);
+
+    // "Do it now": Wednesday's workout today, and Wednesday free.
+    let change = |date: &str, routine_id| DateChange {
+        date: date.into(),
+        routine_id,
+    };
+    let a = id_of(&s, "A");
+    s.set_dates(vec![change(DATES[1], Some(a)), change(DATES[2], None)])
+        .unwrap();
+    assert_eq!(changed_days(&s, 1), [1, 2]);
+    s.clear_date(DATES[1].into()).unwrap();
+    s.clear_date(DATES[2].into()).unwrap();
+    assert_eq!(called(&s, 1), began);
+}
+
+#[test]
+fn editing_a_routine_leaves_the_apps_dates_the_apps() {
+    let mut s = store();
+    let slots = [(0, "A", "press"), (2, "B", "row"), (3, "C", "squat")];
+    take_up(&mut s, &slots, 4, DATES[1]);
+    let began = names(["", "", "A", "B", "", "", ""]);
+    assert_eq!(called(&s, 1), began);
+    // Now it works hard what the day before it does.
+    let mut b = s.routines().unwrap().remove(1);
+    assert_eq!(b.name, "B");
+    b.exercises = vec![item("press", vec![plan(kg(20, 10)); 5])];
+    s.save_routine(b).unwrap();
+    assert_eq!(called(&s, 1), began);
+    assert_eq!(changed_days(&s, 1), [0u8; 0]);
+}
+
+#[test]
+fn deleting_a_routine_leaves_no_change_behind_on_the_apps_dates() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    s.delete_routine(id_of(&s, "A")).unwrap();
+    assert_eq!(changed_days(&s, 1), [0u8; 0]);
+}
+
+#[test]
+fn warm_up_sets_are_not_hard_work() {
+    let mut s = store();
+    let mut warm = plan(kg(10, 10));
+    warm.set_type = SetType::WarmUp;
+    let routines = [("A", "press"), ("B", "squat")]
+        .map(|(n, id)| {
+            let mut sets = vec![warm.clone(); 2];
+            sets.extend(vec![plan(kg(20, 10)); 2]);
+            routine(n, vec![item(id, sets)])
+        })
+        .to_vec();
+    let days = vec![Some(0), None, None, None, None, None, Some(1)];
+    let week = DATES.map(String::from).to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, DATES[1].into())
+        .unwrap();
+    // Two working sets: Sunday may take Monday's chest.
+    assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "A"]));
 }

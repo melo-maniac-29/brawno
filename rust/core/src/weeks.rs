@@ -117,6 +117,34 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
     settings::set_welcomed(db)
 }
 
+/// Puts on a date what the app itself decided: not a change somebody made. Run it in a
+/// transaction, with a routine that is there.
+fn app_date(db: &Connection, date: &str, routine_id: i64) -> Result<()> {
+    db.execute(
+        "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?2)
+         ON CONFLICT (date) DO UPDATE SET routine_id = ?2, app_routine_id = ?2",
+        params![date, routine_id],
+    )?;
+    Ok(())
+}
+
+/// A date nobody changed: it holds what the app put there.
+const APPS: &str = "(app_routine_id IS NOT NULL AND routine_id IS app_routine_id)";
+
+/// Takes the app's own dates back, from `from` on, as their week is no more. What somebody changed
+/// stays, and undoing it now goes back to the week. Run it in a transaction.
+fn forget_app_dates(db: &Connection, from: &str) -> Result<()> {
+    db.execute(
+        &format!("DELETE FROM day_changes WHERE date >= ?1 AND {APPS}"),
+        [from],
+    )?;
+    db.execute(
+        "UPDATE day_changes SET app_routine_id = NULL WHERE date >= ?1",
+        [from],
+    )?;
+    Ok(())
+}
+
 /// What to do on one date instead of what the week says. Run it in a transaction.
 fn change_date(db: &Connection, date: &str, routine_id: Option<i64>) -> Result<()> {
     check_date(date)?;
@@ -339,6 +367,7 @@ impl Store {
         let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
         let id = write(&tx, &week)?;
         if before.is_some_and(|w| w.active && w.days != week.days) {
+            forget_app_dates(&tx, &today)?;
             tx.execute(
                 "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
                 params![today, id],
@@ -358,14 +387,19 @@ impl Store {
 
     /// Its routines stay. Deleting the active week leaves none active.
     pub fn delete_week(&mut self, id: i64) -> Result<()> {
-        let changed = self.db.execute("DELETE FROM weeks WHERE id = ?1", [id])?;
+        let tx = self.db.savepoint()?;
+        if all(&tx)?.iter().any(|w| w.id == id && w.active) {
+            forget_app_dates(&tx, "")?;
+        }
+        let changed = tx.execute("DELETE FROM weeks WHERE id = ?1", [id])?;
         ensure!(changed == 1, "That week does not exist");
+        tx.commit()?;
         Ok(())
     }
 
     /// Adds the routines of a plan and makes a week of them, active from `today`: all or nothing.
     /// Each day is an index into `routines`, or rest. `week` is the seven dates of this calendar
-    /// week. The very first week in use, with nothing trained yet, begins with its first workout.
+    /// week. With nothing trained yet, it begins with its first workout.
     pub fn use_plan_week(
         &mut self,
         name: String,
@@ -378,12 +412,9 @@ impl Store {
         let at = at.filter(|_| week.len() == DAYS && week.iter().all(|d| is_date(d)));
         let at = at.context("The dates of the week are not valid")?;
         let tx = self.db.transaction()?;
-        let first: bool = tx.query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM weeks WHERE active_since IS NOT NULL)
-             AND NOT EXISTS (SELECT 1 FROM workouts)",
-            [],
-            |r| r.get(0),
-        )?;
+        let first: bool = tx.query_row("SELECT NOT EXISTS (SELECT 1 FROM workouts)", [], |r| {
+            r.get(0)
+        })?;
         let id = plan_week(&tx, name, routines, days)?;
         // It starts today, also when it is the one in use already.
         tx.execute("UPDATE weeks SET active_since = NULL", [])?;
@@ -392,7 +423,7 @@ impl Store {
             let saved = all(&tx)?.into_iter().find(|w| w.id == id);
             let saved = saved.context("That week does not exist")?;
             for (day, routine) in from_the_start(&tx, &saved.days, at)? {
-                change_date(&tx, &week[day], Some(routine))?;
+                app_date(&tx, &week[day], routine)?;
             }
         }
         tx.commit()?;
@@ -432,9 +463,10 @@ impl Store {
         );
         let coming = self
             .db
-            .prepare_cached(
-                "SELECT date, routine_id FROM day_changes WHERE date > ?1 ORDER BY date",
-            )?
+            .prepare_cached(&format!(
+                "SELECT date, routine_id FROM day_changes WHERE date > ?1 AND NOT {APPS}
+                 ORDER BY date"
+            ))?
             .query_map([&days[usize::from(today)].date], |r| {
                 Ok(DateChange {
                     date: r.get(0)?,
@@ -442,10 +474,6 @@ impl Store {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        let coming: Vec<DateChange> = coming
-            .into_iter()
-            .filter(|c| !days.iter().any(|d| d.date == c.date && !d.changed))
-            .collect();
         let week = all(&self.db)?.into_iter().find(|w| w.active);
         let ids: BTreeSet<i64> = days
             .iter()
@@ -544,40 +572,27 @@ impl Store {
         let mut slot = self
             .db
             .prepare("SELECT routine_id FROM week_days WHERE week_id = ?1 AND day = ?2")?;
-        let mut change = self
-            .db
-            .prepare("SELECT routine_id FROM day_changes WHERE date = ?1")?;
-        let start = match &active {
-            Some((since, week)) => match dates.iter().position(|d| d == since) {
-                Some(from) => {
-                    let slots = all(&self.db)?.into_iter().find(|w| w.id == *week);
-                    from_the_start(
-                        &self.db,
-                        &slots.context("That week does not exist")?.days,
-                        from,
-                    )?
-                }
-                None => Vec::new(),
-            },
-            None => Vec::new(),
-        };
+        let mut change = self.db.prepare(&format!(
+            "SELECT routine_id, {APPS} FROM day_changes WHERE date = ?1"
+        ))?;
+        // A start that is still to come was saved while the phone's date was ahead: it hides
+        // nothing.
+        let now = dates[usize::from(today)].clone();
         let mut days = Vec::with_capacity(DAYS);
         for (day, date) in (0u8..).zip(dates) {
-            let changed: Option<Option<i64>> =
-                change.query_row([&date], |r| r.get(0)).optional()?;
+            let changed: Option<(Option<i64>, bool)> = change
+                .query_row([&date], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?;
             let routine_id = match (changed, &active) {
-                (Some(routine), _) => routine,
+                (Some((routine, _)), _) => routine,
                 // Days before the week was taken into use were never its training days.
-                (None, Some((since, week))) if date >= *since => slot
+                (None, Some((since, week))) if date >= *since || *since > now => slot
                     .query_row(params![week, day], |r| r.get(0))
                     .optional()?,
                 (None, _) => None,
             };
             let at = usize::from(day);
             let (from, to) = (day_starts_ms[at], day_starts_ms[at + 1]);
-            let as_begun = changed
-                .flatten()
-                .is_some_and(|id| start.contains(&(at, id)));
             let planned = match routine_id {
                 Some(routine) => first_of(&self.db, routine, from, to)?,
                 None => None,
@@ -596,7 +611,7 @@ impl Store {
                 day,
                 date,
                 routine_id,
-                changed: changed.is_some() && !as_begun,
+                changed: changed.is_some_and(|(_, apps)| !apps),
                 done_workout,
                 planned_done: planned.is_some(),
                 missed,
@@ -691,9 +706,26 @@ impl Store {
         Ok(())
     }
 
-    /// Back to what the week says.
+    /// Undoes a change: back to what the week says, or to what the app had put there.
     pub fn clear_date(&mut self, date: String) -> Result<()> {
         check_date(&date)?;
+        let tx = self.db.savepoint()?;
+        tx.execute(
+            "UPDATE day_changes SET routine_id = app_routine_id
+             WHERE date = ?1 AND app_routine_id IS NOT NULL",
+            [&date],
+        )?;
+        tx.execute(
+            "DELETE FROM day_changes WHERE date = ?1 AND app_routine_id IS NULL",
+            [&date],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The week, whatever the app or anybody put on the date: a trainer's "as the week says".
+    pub(crate) fn drop_date(&mut self, date: &str) -> Result<()> {
+        check_date(date)?;
         self.db
             .execute("DELETE FROM day_changes WHERE date = ?1", [date])?;
         Ok(())

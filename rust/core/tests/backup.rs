@@ -578,3 +578,60 @@ fn a_damaged_week_is_refused_and_changes_nothing() {
     assert!(error.contains("damaged"), "{error}");
     assert_eq!((seen(&s), planned(&s)), before);
 }
+
+/// A first week: it began on Wednesday the 30th with its first workout, on two dates of the app's.
+fn first_week(s: &mut Store) {
+    let routines = ["A", "B"]
+        .map(|n| routine(n, vec![item("press", vec![plan(kg(20, 10))])]))
+        .to_vec();
+    let days = vec![Some(0), None, Some(1), None, None, None, None];
+    let week = [
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-03",
+    ]
+    .map(String::from)
+    .to_vec();
+    s.use_plan_week("Plan".into(), routines, days, week, "2026-12-30".into())
+        .unwrap();
+}
+
+#[test]
+fn a_restore_keeps_which_dates_the_app_made() {
+    let mut old = store();
+    first_week(&mut old);
+    let b = old.routines().unwrap()[1].id;
+    // Somebody puts another workout on the app's date.
+    old.set_date("2026-12-30".into(), Some(b)).unwrap();
+    let backup = old.write_backup(9000).unwrap();
+    let file: Value = serde_json::from_str(&backup).unwrap();
+    assert_eq!(
+        file["day_changes"][0]["app_routine"],
+        file["routines"][0]["uid"]
+    );
+
+    let mut new = store();
+    new.restore_backup(&backup).unwrap();
+    assert_eq!(planned(&new), planned(&old));
+    assert_eq!(new.write_backup(9000).unwrap(), backup);
+    new.clear_date("2026-12-30".into()).unwrap();
+    old.clear_date("2026-12-30".into()).unwrap();
+    assert_eq!(planned(&new), planned(&old));
+    assert_eq!(planned(&new)[1][2], json!(["A", false, true]));
+
+    // A file from before the mark: its dates are somebody's.
+    let mut before = file;
+    for change in before["day_changes"].as_array_mut().unwrap() {
+        change.as_object_mut().unwrap().remove("app_routine");
+    }
+    new.restore_backup(&before.to_string()).unwrap();
+    assert_eq!(planned(&new)[1][2], json!(["B", true, true]));
+
+    // A routine the file does not hold is not taken.
+    before["day_changes"][0]["app_routine"] = json!("0".repeat(32));
+    assert!(new.restore_backup(&before.to_string()).is_err());
+}

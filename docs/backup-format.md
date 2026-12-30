@@ -77,6 +77,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
 | `weeks` | Optional. `days` are seven routine uids from Monday, null for rest. |
 | `active_since` | Only on the one week in use: the local date it started being used. |
 | `day_changes` | Optional. What to do on one local date instead of the week; without `routine`, rest. |
+| `app_routine` | Optional, on a changed date: the uid of what the app itself put there, as when a first week begins with its first workout. A date whose `routine` is the same is not a change somebody made. |
 
 Weights are grams, distances metres, durations and rests seconds, instants milliseconds since 1970 in UTC. A number that was never entered is left out, as are empty `notes` and `swaps` and false flags.
 

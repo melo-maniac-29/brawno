@@ -921,7 +921,7 @@ impl Store {
         keep: Option<Option<&str>>,
     ) -> Result<()> {
         if as_week {
-            return self.clear_date(date.to_string());
+            return self.drop_date(date);
         }
         let routine = match value {
             Some(value) => self.coach_routines(value, keep)?.1.first().copied(),

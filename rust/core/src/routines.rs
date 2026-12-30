@@ -107,10 +107,15 @@ impl Store {
     }
 
     pub fn delete_routine(&mut self, id: i64) -> Result<()> {
-        let changed = self
-            .db
-            .execute("DELETE FROM routines WHERE id = ?1", [id])?;
+        let tx = self.db.savepoint()?;
+        // A date the app gave it goes back to the week, which no longer has it either.
+        tx.execute(
+            "DELETE FROM day_changes WHERE app_routine_id = ?1 AND routine_id = ?1",
+            [id],
+        )?;
+        let changed = tx.execute("DELETE FROM routines WHERE id = ?1", [id])?;
         ensure!(changed == 1, "That routine does not exist");
+        tx.commit()?;
         Ok(())
     }
 

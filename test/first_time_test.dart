@@ -424,6 +424,20 @@ void main() {
     expect(title('Where do you train?'), findsOneWidget);
   });
 
+  testWidgets('back while an answer is lit does not open the next question', (tester) async {
+    await tester.openApp();
+    await tester.toQuestions();
+    await tester.hit(find.text('Gym'));
+    await tester.tap(find.bySemanticsLabel('3 days a week'));
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(title('Where do you train?'), findsOneWidget);
+    expect(title('Have you lifted weights before?'), findsNothing);
+  });
+
   testWidgets('a plan that could not be saved says so and can be tried again', (tester) async {
     Future<void> sql(String command) async {
       final result = await tester.ask(() => Process.run('sqlite3', [storePath, command]));
