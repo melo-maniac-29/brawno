@@ -295,6 +295,15 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The well known exercises that are shown, the best known first.
+    pub(crate) fn common_ids(&self) -> Result<Vec<String>> {
+        let mut query = self.db.prepare(
+            "SELECT id FROM exercises WHERE common IS NOT NULL AND hidden = 0 ORDER BY common",
+        )?;
+        let rows = query.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn exercise(&self, id: &str) -> Result<Exercise> {
         get(&self.db, id)
     }

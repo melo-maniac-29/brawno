@@ -1,4 +1,4 @@
-/// The machine is taken: others for today, this one later, or any exercise.
+/// The machine is taken: others that do without it, this one later, or any exercise.
 library;
 
 import 'package:fit_app/library/exercise_picker.dart';
@@ -57,16 +57,23 @@ class _SwapState extends State<_Swap> {
   late final Future<List<(Exercise, String)>> _alternatives = _load();
 
   Future<List<(Exercise, String)>> _load() async {
-    final here = {for (final e in live.workout!.exercises) e.exercise.id};
-    return [
-      for (final id in widget.row.alternatives)
-        if (!here.contains(id)) await _describe(id),
-    ];
+    final row = widget.row;
+    final List<Exercise> offered;
+    if (usesAMachine(row.exercise)) {
+      offered = await store.swapsWithout(workoutExerciseId: row.id);
+    } else {
+      // Nothing is taken: the plan's own swaps, close as they may be.
+      final here = {for (final e in live.workout!.exercises) e.exercise.id};
+      offered = [
+        for (final id in row.alternatives)
+          if (!here.contains(id)) await store.exercise(id: id),
+      ];
+    }
+    return [for (final exercise in offered) await _describe(exercise)];
   }
 
-  Future<(Exercise, String)> _describe(String id) async {
-    final exercise = await store.exercise(id: id);
-    final set = await store.lastWorkingSet(exerciseId: id);
+  Future<(Exercise, String)> _describe(Exercise exercise) async {
+    final set = await store.lastWorkingSet(exerciseId: exercise.id);
     return (exercise, set == null ? 'Not done before' : 'Last time ${describeValues(exercise, set, units: true)}');
   }
 

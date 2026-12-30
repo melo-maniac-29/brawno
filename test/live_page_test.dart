@@ -660,6 +660,27 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a taken machine offers only what does without it', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(
+          'lat-pulldown',
+          [planned(grams: 45000, reps: 10)],
+          alternatives: ['wide-grip-lat-pulldown', 'neutral-grip-lat-pulldown', 'machine-seated-cable-row'],
+        ),
+      ]),
+    );
+    await tester.hit(find.text('Machine taken?'));
+    final sheet = find.byType(BottomSheet);
+    Finder offered(Pattern name) => find.descendant(of: sheet, matching: find.textContaining(name));
+    expect(offered(RegExp('[Pp]ulldown')), findsNothing);
+    expect(offered('Seated row'), findsOneWidget);
+    expect(offered('Pull'), findsOneWidget);
+    expect(offered('Choose another exercise'), findsOneWidget);
+    await tester.hit(offered('Seated row'));
+    expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
+  });
+
   testWidgets('a screen reader reads the set page in the order of the work', (tester) async {
     final semantics = tester.ensureSemantics();
     // Tall enough for all of it: a screen reader skips what has scrolled out of sight.

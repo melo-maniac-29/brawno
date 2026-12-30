@@ -147,6 +147,11 @@ pub fn stop_hold() -> Result<Workout> {
     with(|s| s.stop_hold())
 }
 
+/// What can be done without the machine, bench, rack or cable of an exercise in the running workout.
+pub fn swaps_without(workout_exercise_id: i64) -> Result<Vec<Exercise>> {
+    with(|s| s.swaps_without(workout_exercise_id))
+}
+
 pub fn set_note(workout_exercise_id: i64, note: String) -> Result<Workout> {
     with(|s| s.set_note(workout_exercise_id, note))
 }

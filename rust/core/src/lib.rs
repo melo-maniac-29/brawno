@@ -12,6 +12,7 @@ pub mod records;
 pub mod routines;
 pub mod settings;
 mod state;
+mod swaps;
 pub mod weeks;
 pub mod workout;
 

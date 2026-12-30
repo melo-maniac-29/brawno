@@ -98,6 +98,10 @@ Future<Workout> startHold({required PlatformInt64 setId, required bool secondSid
 
 Future<Workout> stopHold() => RustLib.instance.api.crateApiStoreStopHold();
 
+/// What can be done without the machine, bench, rack or cable of an exercise in the running workout.
+Future<List<Exercise>> swapsWithout({required PlatformInt64 workoutExerciseId}) =>
+    RustLib.instance.api.crateApiStoreSwapsWithout(workoutExerciseId: workoutExerciseId);
+
 Future<Workout> setNote({required PlatformInt64 workoutExerciseId, required String note}) =>
     RustLib.instance.api.crateApiStoreSetNote(workoutExerciseId: workoutExerciseId, note: note);
 
