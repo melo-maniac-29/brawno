@@ -61,6 +61,7 @@ class Coaching extends ChangeNotifier {
   Future<void> start(String folder) async {
     await Directory('$folder/coach').create(recursive: true);
     _inviting = File('$folder/coach/inviting');
+    _asking = File('$folder/coach/asking');
     await store.openBook(path: '$folder/coach/clients.db');
     online.onLeave.add(_leave);
     online.addListener(_session);
@@ -75,6 +76,9 @@ class Coaching extends ChangeNotifier {
   /// list is asked for until someone accepts.
   late File _inviting;
   var _invites = false;
+
+  /// Holds the account that signed in and has not yet been told who its trainer and clients are.
+  late File _asking;
 
   CoachMine? mine;
   var changes = const <CoachChange>[];
@@ -129,6 +133,8 @@ class Coaching extends ChangeNotifier {
     // What the service told of another session is not this one's.
     invitations = const [];
     invited = const [];
+    // Signing out erased them here; the service still has them.
+    if (_account != null) _asking.writeAsStringSync(_account!);
     unawaited(load().then((_) => sync(pull: true)));
   }
 
@@ -178,6 +184,8 @@ class Coaching extends ChangeNotifier {
     _retry?.cancel();
     problem = null;
     try {
+      await _askAfresh(hold);
+      if (!hold.still()) return;
       await _client(hold, pull);
       if (hold.still()) await _trainer(hold, pull);
     } on Problem catch (p) {
@@ -200,6 +208,23 @@ class Coaching extends ChangeNotifier {
     String? writeId,
     Map<String, String?> query = const {},
   }) => online.act(hold.by, method, path, body: body, writeId: writeId, query: query);
+
+  /// Once after signing in, whether or not anything of coaching is on the phone.
+  Future<void> _askAfresh(_Hold hold) async {
+    if (!_asking.existsSync() || _asking.readAsStringSync() != hold.account) return;
+    // An end that waits goes first, or the service would bring back what it ends.
+    await online.flush();
+    if (!hold.still() || await _queued('/v1/coach/end') || !hold.still()) return;
+    await _mine(hold);
+    if (hold.still()) await _list(hold);
+    if (!hold.still()) return;
+    // An invitation not yet accepted keeps "My clients".
+    if (invited.isNotEmpty) {
+      _inviting.writeAsStringSync(hold.account);
+      _invites = true;
+    }
+    _asking.deleteSync();
+  }
 
   Future<void> _client(_Hold hold, bool pull) async {
     final account = hold.account;

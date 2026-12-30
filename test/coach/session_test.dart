@@ -60,4 +60,55 @@ void main() {
     });
     expect(phone.service.requests, contains('GET /v1/coach'));
   });
+
+  testWidgets('after signing in, the service is asked once who the trainer and the clients are', (tester) async {
+    final phone = await coachingPhone(tester);
+    phone.service
+      ..signsIn()
+      ..answers['GET /v1/coach'] = {
+        'trainer': {
+          'relation': '1',
+          'person': {'id': other, 'name': 'Rahul'},
+          'from_ms': 0,
+          'sharing': {'history': false, 'weight': false, 'notes': false},
+        },
+        'invites': <Object>[],
+        'kept': <Object>[],
+      }
+      ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'kept': <Object>[], 'active': 0}
+      ..answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+    int times(String request) => phone.service.requests.where((r) => r == request).length;
+    await tester.core(() async {
+      await phone.part.online.signOut();
+      // No connection at first: the question waits.
+      await phone.part.online.signIn('google-token');
+      phone.service.offline = true;
+      await phone.part.sync();
+      phone.service.offline = false;
+      phone.service.asked.clear();
+      await phone.part.sync();
+    });
+    expect(phone.part.mine?.name, 'Rahul');
+    expect((times('GET /v1/coach'), times('GET /v1/clients')), (1, 1));
+    phone.service.answers['GET /v1/coach'] = {'invites': <Object>[], 'kept': <Object>[]};
+    await tester.core(() async {
+      await phone.part.online.signOut();
+      await phone.part.online.signIn('google-token');
+      await phone.part.sync();
+      phone.service.asked.clear();
+      await phone.part.sync(pull: true);
+    });
+    expect(phone.service.requests, isEmpty, reason: 'nothing for someone who has neither');
+    phone.service.answers['GET /v1/coach/invites'] = {
+      'items': [
+        {'code': code, 'expires_at': 0},
+      ],
+    };
+    await tester.core(() async {
+      await phone.part.online.signOut();
+      await phone.part.online.signIn('google-token');
+      await phone.part.sync();
+    });
+    expect(phone.part.isTrainer, isTrue, reason: 'someone is still invited');
+  });
 }
