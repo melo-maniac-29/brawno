@@ -510,10 +510,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   Widget _bars(BuildContext context, _Data data) {
     final todays = data.today.weekday - 1;
-    final days = [
-      for (final d in data.week.days)
-        if (d.routineId != null || d.doneWorkout != null || d.madeUp) d,
-    ];
+    final days = barDays(data.week);
     final filled = days.indexWhere((d) => d.day == todays);
     void week() => showWeek(context, (
       today: data.today,
@@ -528,10 +525,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
             child: DayBars2(
-              [
-                for (final d in days)
-                  (day: weekdayNames[d.day], done: d.doneWorkout != null || d.madeUp, today: d.day == todays),
-              ],
+              barMarks(days, todays),
               onTap: week,
               filling: still || filled < 0 ? null : (bar: filled, part: _fill),
             ),

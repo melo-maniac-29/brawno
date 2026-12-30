@@ -335,7 +335,9 @@ typedef DayBar = ({String day, bool done, bool today});
 class DayBars2 extends StatelessWidget {
   const DayBars2(this.days, {super.key, required this.onTap, this.filling});
   final List<DayBar> days;
-  final VoidCallback onTap;
+
+  /// Null where the bars only show.
+  final VoidCallback? onTap;
 
   /// The day whose workout was just finished, and how much of its bar is filled.
   final ({int bar, Animation<double> part})? filling;
@@ -379,7 +381,8 @@ class DayBars2 extends StatelessWidget {
     }
 
     return Semantics(
-      button: true,
+      container: true,
+      button: onTap != null,
       label: says,
       onTap: onTap,
       excludeSemantics: true,

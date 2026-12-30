@@ -13,7 +13,6 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/routine_editor.dart';
@@ -120,11 +119,12 @@ void main() {
     await tester.openFull();
     await tester.timeDone();
     await tester.touch(done());
-    await tester.show(DonePage(live.workout!, name: 'Full', endedMs: clock, before: const {}));
+    final id = live.workout!.id;
+    await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock, updateRoutine: false));
+    await tester.show(DonePage(id, before: const {}));
     await tester.pump(const Duration(seconds: 2));
-    // One set was trained, and it was for the chest.
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('Trained: chest.'), findsOneWidget);
+    // One set was trained; the warm-up is not one.
+    expect(find.text('1 set'), findsOneWidget);
   });
 
   testWidgets('an exercise added to a finished workout goes before the stretch', (tester) async {
@@ -274,13 +274,13 @@ void main() {
     await tester.openFull();
     await tester.timeDone();
     await tester.touch(done());
-    final check = (await tester.core(live.finishCheck))!;
-    await tester.show(FinishPage(check, clock + 60000));
-    expect(find.text('1 set in 1 min.'), findsOneWidget);
-    expect(find.text('5 min'), findsOneWidget);
-
     final id = live.workout!.id;
     await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.show(DonePage(id, before: const {}));
+    expect(find.text('Full, 1\u00a0min'), findsOneWidget);
+    expect(find.text('1 set'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
     expect(tester.widget<ExerciseLine>(find.byType(ExerciseLine)).ids, [bench]);
@@ -289,14 +289,11 @@ void main() {
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {
     await tester.openFull();
     await tester.timeDone();
-    final check = (await tester.core(live.finishCheck))!;
-    await tester.show(FinishPage(check, clock + 60000));
-    expect(find.text('1 min.'), findsOneWidget);
-    expect(find.text('Save workout'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.show(DonePage(live.workout!, name: 'Full', endedMs: clock + 60000, before: const {}));
+    final id = live.workout!.id;
+    await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
+    await tester.show(DonePage(id, before: const {}));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('Sets'), findsNothing);
+    expect(find.textContaining(RegExp(r'\bsets?\b')), findsNothing);
   });
 
   testWidgets('after the last working set comes the stretch, and skipping it finishes', (tester) async {
@@ -312,7 +309,7 @@ void main() {
     await tester.touch(find.text('Skip the stretch'));
     await tester.touch(find.widgetWithText(BigButton, 'Finish'));
     // Nothing left out is called missed.
-    expect(find.byType(FinishPage), findsOneWidget);
+    expect(find.byType(DonePage), findsOneWidget);
     expect(find.text('Not done'), findsNothing);
     expect(find.textContaining('not done'), findsNothing);
     expect(find.text('Adductor groin stretch'), findsNothing);

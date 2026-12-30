@@ -1,7 +1,13 @@
 import 'dart:async';
 
-import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/app.dart';
+import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/workout/done_page.dart';
+import 'package:fit_app/workout/finish_sheet.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -68,19 +74,96 @@ Future<void> openWorkout(
   }
 }
 
-/// Opens the page on which the running workout is saved or thrown away.
+/// After this long without a Done, a workout is taken to have ended with its last set.
+const _forgotten = Duration(hours: 3);
+
+/// Saves the running workout and shows what was done. When there is something to say or to choose
+/// it asks first, and it can then be thrown away.
 Future<void> finishWorkout(BuildContext context) async {
   final model = live;
   if (model.finishOpen) return;
   model.finishOpen = true;
   try {
-    final check = await model.finishCheck();
-    if (check != null && context.mounted) {
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FinishPage(check, model.now())));
-    }
+    await _finish(context, model);
   } finally {
     model.finishOpen = false;
   }
+}
+
+Future<void> _finish(BuildContext context, LiveModel model) async {
+  final check = await model.finishCheck();
+  final workout = model.workout;
+  if (check == null || workout == null || !context.mounted) return;
+  // Held now, as the page of [context] goes with the workout.
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final now = model.now();
+  final sets = [for (final e in workout.exercises) ...e.sets];
+  final last = sets.map((s) => s.doneAtMs).nonNulls.fold<int?>(null, (a, b) => a == null || b > a ? b : a);
+  final end = last != null && now - last > _forgotten.inMilliseconds ? last : now;
+
+  var updatePlan = false;
+  if (check.done == 0 || check.undone > 0 || check.routineChanged || end != now) {
+    final work = [
+      for (final e in workout.exercises)
+        if (e.section == Section.workout) ...e.sets,
+    ];
+    final ending = await openSheet<Ending>(
+      context,
+      (_) => check.done == 0
+          ? const FinishSheet.nothing()
+          : FinishSheet(
+              done: work.where((s) => s.doneAtMs != null).length,
+              sets: work.length,
+              changed: check.routineChanged,
+              lastSet: end == now
+                  ? null
+                  : '${relativeDay(dayOf(end), dayOf(now), inText: true)} at ${timeOfDayText(end)}',
+            ),
+    );
+    if (ending == null || !navigator.mounted) return;
+    if (ending.delete) return _delete(navigator, messenger, model, ask: check.done > 0);
+    updatePlan = ending.updatePlan;
+  }
+
+  // Read before saving, as afterwards this workout holds the bests.
+  final here = navigator.context;
+  if (!here.mounted) return;
+  final before = <String, List<ExerciseRecord>>{};
+  if (!await attempt(here, () async {
+    for (final one in newRecords(workout)) {
+      before[one.exercise.id] = await store.exerciseRecords(id: one.exercise.id);
+    }
+  })) {
+    return;
+  }
+  final saved = await model.finish(name: workout.name, notes: workout.notes, endedMs: end, updateRoutine: updatePlan);
+  if (!navigator.mounted) return;
+  if (!saved) return showLiveError(navigator.context);
+  navigator.popUntil((route) => route.isFirst);
+  unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => DonePage(workout.id, before: before))));
+}
+
+Future<void> _delete(
+  NavigatorState navigator,
+  ScaffoldMessengerState messenger,
+  LiveModel model, {
+  required bool ask,
+}) async {
+  if (ask) {
+    final sure = await confirm(
+      navigator.context,
+      title: 'Delete this workout?',
+      body: 'Nothing from it is kept.',
+      action: 'Delete',
+      cancel: 'Keep it',
+    );
+    if (!sure) return;
+  }
+  final cut = (team?.attached ?? false) && !team!.connected;
+  if (!await model.discard() || !navigator.mounted) return;
+  navigator.popUntil((route) => route.isFirst);
+  if (cut) showNote(messenger, othersLater);
 }
 
 /// Says what the running workout reported, once.

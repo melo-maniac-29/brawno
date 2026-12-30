@@ -383,7 +383,7 @@ void main() {
     await tester.load(const LivePage());
     await tester.tickFirst();
     await tester.finishNow();
-    await tester.tapOn(find.text('Save workout'));
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(find.text('Trained with Asha Menon, Ravi and Meera Krishnan.'), findsOneWidget);
     await rig.close(tester);
   });
@@ -397,12 +397,12 @@ void main() {
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
     await tester.tickFirst();
     await tester.finishNow();
-    await tester.tapOn(find.text('Save workout'));
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(await tester.core(store.routines), isEmpty);
-    await tester.tapOn(find.text('Keep this routine'));
+    await tester.tapOn(find.text('Keep this workout'));
     expect((await tester.core(store.routines)).single.name, 'Push together');
-    expect(find.text('Kept in your routines.'), findsOneWidget);
-    expect(find.text('Keep this routine'), findsNothing);
+    expect(find.text('Kept. It is under Mine.'), findsOneWidget);
+    expect(find.text('Keep this workout'), findsNothing);
     await rig.close(tester);
   });
 
@@ -414,9 +414,9 @@ void main() {
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
     await tester.tickFirst();
     await tester.finishNow();
-    await tester.tapOn(find.text('Save workout'));
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(rig.memo.text, contains('"offer"'));
-    await tester.tapOn(find.text('Done'));
+    await tester.tapOn(find.text('Close'));
     await tester.pumpAndSettle();
     await tester.answer();
     expect(team!.keepOffer, null);
@@ -467,7 +467,7 @@ void main() {
     Navigator.pop(tester.element(find.text('Hide my weights')));
     await tester.answer();
     await tester.finishNow();
-    await tester.tapOn(find.text('Save workout'));
+    await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(find.text(othersLater), findsOneWidget);
     await rig.close(tester);
   });
@@ -486,8 +486,8 @@ void main() {
     });
     await tester.answer();
     await tester.finishNow();
-    await tester.tapOn(find.text('Discard'));
-    await tester.tapOn(find.text('Discard').last);
+    await tester.tapOn(find.text('Delete it'));
+    await tester.tapOn(find.text('Delete'));
     expect(find.text(othersLater), findsOneWidget);
     await rig.close(tester);
   });

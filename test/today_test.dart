@@ -10,7 +10,7 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_page.dart';
-import 'package:fit_app/workout/finish_page.dart';
+import 'package:fit_app/workout/finish_sheet.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
@@ -107,7 +107,7 @@ void main() {
     expect(find.byType(LivePage), findsNothing);
     expect(find.text('Continue'), findsOneWidget);
     await tester.hit(find.text('Finish it'));
-    expect(find.byType(FinishPage), findsOneWidget);
+    expect(find.byType(FinishSheet), findsOneWidget);
   });
 
   testWidgets('a running workout is continued, not started again', (tester) async {
