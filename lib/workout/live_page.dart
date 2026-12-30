@@ -356,7 +356,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
           if (barbell) TextSpan(text: ' The empty bar usually weighs $bar.'),
         ],
       ),
-      style: AppType.text,
+      style: AppType.text.copyWith(fontSize: 18),
     );
     final grams = await openSheet<int>(
       context,

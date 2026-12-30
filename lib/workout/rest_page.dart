@@ -5,6 +5,7 @@ import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -91,104 +92,131 @@ class RestPage extends StatelessWidget {
     }
 
     final record = done == null || doneAt < 0 ? null : recordText(done.exercise, done.sets[doneAt]);
-    return Clocked(
-      left: left,
-      full: rest.fullS,
-      child: WorkoutFrame(
-        header: WorkoutHeader(
-          actions,
-          // The set this rest follows, also after the app was closed.
-          undo: true,
-          right: done == null ? null : placeButton(actions, workout, next?.$1 ?? done),
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Rise(
-            duration: motion(context, 320),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                readAt(
-                  1,
-                  Semantics(
-                    container: true,
-                    header: true,
-                    label: 'Rest, $spoken',
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Rest', style: dim),
-                        Lean(formatClock(shown), AppType.time),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                readAt(2, what()),
-                if (or != null)
-                  readAt(
-                    3,
-                    MergeSemantics(
-                      child: Semantics(
-                        button: true,
-                        child: InkWell(
-                          onTap: () => actions.goTo(or),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              heightFactor: 1,
-                              child: Text.rich(
-                                TextSpan(
-                                  text: 'or ',
-                                  children: [TextSpan(text: listName(or.exercise), style: AppType.weight(700, 16))],
-                                ),
-                                style: AppType.text,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        foot: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width > size.height;
+    final header = WorkoutHeader(
+      actions,
+      // The set this rest follows, also after the app was closed.
+      undo: true,
+      right: done == null ? null : placeButton(actions, workout, next?.$1 ?? done),
+    );
+    final time = readAt(
+      1,
+      Semantics(
+        container: true,
+        header: true,
+        label: 'Rest, $spoken',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (record != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
-              ),
-            if (done != null && doneAt >= 0) readAt(1, _youDid(context, done, doneAt)),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.5,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: readAt(
-                        2,
-                        BigButton('+30 s', actions.moreRest, kind: BigKind.level, says: '30 seconds more rest'),
-                      ),
-                    ),
-                    Expanded(child: readAt(3, BigButton('Go now', actions.goNow, kind: BigKind.level))),
-                  ],
-                ),
-              ),
-            ),
+            Text('Rest', style: dim),
+            Lean(formatClock(shown), AppType.time),
           ],
         ),
       ),
     );
+    final then = [readAt(2, what()), if (or != null) readAt(3, _instead(or))];
+    final did = [
+      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
+      if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
+    ];
+    final buttons = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.5,
+        child: Row(
+          children: [
+            Expanded(
+              child: readAt(1, BigButton('+30 s', actions.moreRest, kind: BigKind.level, says: '30 seconds more rest')),
+            ),
+            Expanded(child: readAt(2, BigButton('Go now', actions.goNow, kind: BigKind.level))),
+          ],
+        ),
+      ),
+    );
+    Widget scroll(List<Widget> children) => SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Rise(
+        duration: motion(context, 320),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
+    // With little height or large words, what was done scrolls with what comes next.
+    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130;
+    final page = side
+        // Two halves: the time on the left, what comes and what was done on the right.
+        ? SafeArea(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      readAt(3, header),
+                      TeamStrip(),
+                      Expanded(child: readAt(1, scroll([const SizedBox(height: 8), time]))),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: readAt(
+                          1,
+                          scroll([const SizedBox(height: 40), ...then, const SizedBox(height: 16), ...did]),
+                        ),
+                      ),
+                      readAt(2, buttons),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        : WorkoutFrame(
+            header: header,
+            body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, if (!apart) ...did]),
+            foot: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (apart)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: did),
+                  ),
+                buttons,
+              ],
+            ),
+          );
+    return Clocked(left: left, full: rest.fullS, child: page);
   }
+
+  Widget _instead(WorkoutExercise or) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => actions.goTo(or),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            heightFactor: 1,
+            child: Text.rich(
+              TextSpan(
+                text: 'or ',
+                children: [TextSpan(text: listName(or.exercise), style: AppType.weight(700, 16))],
+              ),
+              style: AppType.text,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// The exercise one can go to instead: that of the last set done if the next one is another,
   /// otherwise the next in the list with sets left.
@@ -214,7 +242,7 @@ class RestPage extends StatelessWidget {
       _ => '${value == null ? '–' : amount.text(value)} ${unitOf(exercise, field).replaceAll('\n', ' ')}'.trim(),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      padding: const EdgeInsets.only(top: 8),
       child: Row(
         spacing: 4,
         children: [
@@ -235,7 +263,7 @@ class RestPage extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('You did', style: AppType.text.copyWith(color: context.colors.dim)),
-                        Text(words, style: AppType.weight(700, 18)),
+                        Text(words, style: AppType.weight(700, 20)),
                       ],
                     ),
                   ),

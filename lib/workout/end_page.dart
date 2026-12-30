@@ -62,7 +62,9 @@ class AllDonePage extends StatelessWidget {
       header: WorkoutHeader(actions, undo: undo, right: placeButton(actions, workout, last)),
       title: any ? 'All done' : 'Nothing left',
       line: any ? '${plural(done, 'set')} in ${minutes < 1 ? 1 : minutes} min' : 'All of it is left out today.',
-      button: any ? BigButton('Finish', actions.finish) : BigButton('Add an exercise', actions.addExercises),
+      button: any
+          ? BigButton('Finish', actions.finish, tall: true)
+          : BigButton('Add an exercise', actions.addExercises, tall: true),
       action: any ? QuietAction('Add an exercise', actions.addExercises) : null,
     );
   }
@@ -77,6 +79,6 @@ class EmptyPage extends StatelessWidget {
     header: WorkoutHeader(actions, undo: false, right: QuietAction('Discard', actions.discard)),
     title: 'What are you doing first?',
     line: 'Next time, your weights will be waiting.',
-    button: BigButton('Add an exercise', actions.addExercises),
+    button: BigButton('Add an exercise', actions.addExercises, tall: true),
   );
 }

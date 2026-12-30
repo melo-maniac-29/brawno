@@ -11,18 +11,20 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/sections.dart';
+import 'package:fit_app/workout/set_name.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the sheet was left for.
 typedef Chosen = ({WorkoutExercise? go, bool add, bool finish});
 
-/// "set 2 of 3", "done", "skipped", or nothing for one not begun.
+/// "set 2 of 3", "done", "skipped", or nothing for one not begun. Working sets are counted.
 String _state(WorkoutExercise row, int? current) {
   final done = row.sets.where((s) => s.doneAtMs != null).length;
   if (row.sets.isNotEmpty && done == row.sets.length) return 'done';
   if (row.skipped) return 'skipped';
   if (done == 0 && !row.sets.any((s) => s.id == current)) return '';
-  return 'set ${done + 1} of ${row.sets.length}';
+  final at = row.sets.indexWhere((s) => s.id == current || s.doneAtMs == null);
+  return setName(row.sets, at).toLowerCase();
 }
 
 Future<Chosen?> showWorkout(BuildContext context) => openSheet<Chosen>(context, (context) => const _Workout());
@@ -112,7 +114,10 @@ class _WorkoutState extends State<_Workout> {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(sectionName(section), style: AppType.text.copyWith(color: c.dim)),
+                        child: Text(
+                          section == Section.warmUp ? 'Warm-up' : sectionName(section),
+                          style: AppType.text.copyWith(color: c.dim),
+                        ),
                       ),
                       if (section != Section.workout && !_ordering)
                         if (out)

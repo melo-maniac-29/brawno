@@ -192,7 +192,8 @@ class SetPage extends StatelessWidget {
           child: readAt(3, Text(row.notes, style: AppType.text.copyWith(color: context.colors.dim))),
         ),
     ];
-    Widget scroll(List<Widget> above, List<Widget> centred, {double pad = 12}) => LayoutBuilder(
+    final large = _large(context);
+    Widget scroll(List<Widget> above, List<Widget> centred, {double pad = 12, Widget? below}) => LayoutBuilder(
       builder: (context, room) => SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: room.maxHeight),
@@ -206,7 +207,7 @@ class SetPage extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: pad),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: centred),
               ),
-              const SizedBox(),
+              below ?? const SizedBox(),
             ],
           ),
         ),
@@ -250,10 +251,11 @@ class SetPage extends StatelessWidget {
     }
     return WorkoutFrame(
       header: header,
-      body: scroll(top, middle),
+      // With large words the text actions scroll too, or little else would be left to see.
+      body: scroll(top, middle, below: large ? _textActions(context) : null),
       foot: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [readAt(2, _textActions(context)), button],
+        children: [if (!large) readAt(2, _textActions(context)), button],
       ),
     );
   }
@@ -345,7 +347,7 @@ class SetPage extends StatelessWidget {
       if (how != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: readAt(4, Text(how, style: AppType.small)),
+          child: readAt(4, Text(how, style: AppType.text.copyWith(fontSize: 17, height: 1.35))),
         ),
     ];
     if (_noWeight) {
@@ -361,7 +363,7 @@ class SetPage extends StatelessWidget {
               4,
               Text(
                 reps == null ? '${plural(counts, 'set')}.' : '$reps times, ${plural(counts, 'set')}.',
-                style: AppType.weight(700, 16),
+                style: AppType.weight(700, 17),
               ),
             ),
           ),
@@ -491,9 +493,9 @@ class SetPage extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (line.isNotEmpty) Text(line, style: AppType.small.copyWith(color: context.colors.dim)),
-            if (reason != null) Text(reason, style: AppType.weight(700, 14)),
-            if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 14))),
+            if (line.isNotEmpty) Text(line, style: AppType.text.copyWith(color: context.colors.dim)),
+            if (reason != null) Text(reason, style: AppType.weight(700, 16)),
+            if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
           ],
         ),
       ),
@@ -538,16 +540,16 @@ class SetPage extends StatelessWidget {
 
   Widget _button(BuildContext context, {required double height}) {
     final set = _set;
-    if (set == null) return BigButton('Add a set', () => actions.addSet(row), height: height);
-    if (set.doneAtMs != null) return BigButton('Save', () => actions.done(row, at), height: height);
-    if (_noWeight) return BigButton('Choose a weight', () => actions.chooseWeight(row, at), height: height);
-    if (_timed) return BigButton('Start', () => actions.done(row, at), height: height);
+    if (set == null) return BigButton('Add a set', () => actions.addSet(row), tall: true, height: height);
+    if (set.doneAtMs != null) return BigButton('Save', () => actions.done(row, at), tall: true, height: height);
+    if (_noWeight) return BigButton('Choose a weight', () => actions.chooseWeight(row, at), tall: true, height: height);
+    if (_timed) return BigButton('Start', () => actions.done(row, at), tall: true, height: height);
     final number = setName(row.sets, at);
     final spoken = [
       'Done',
       if (set.setType == SetType.warmUp) 'warm-up set' else if (number.isNotEmpty) 'set ${number.split(' ')[1]}',
       setLine(row.exercise, set.values, spoken: true),
     ].where((part) => part.isNotEmpty).join(', ');
-    return BigButton('Done', () => actions.done(row, at), height: height, says: spoken);
+    return BigButton('Done', () => actions.done(row, at), tall: true, height: height, says: spoken);
   }
 }

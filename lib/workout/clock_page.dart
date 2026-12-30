@@ -31,8 +31,8 @@ class ClockPage extends StatelessWidget {
     final button = !over
         ? BigButton('Stop', actions.stopHold, kind: BigKind.level, height: 72)
         : change
-        ? BigButton('Start second side', () => actions.startHold(hold.setId, secondSide: true), height: 92)
-        : BigButton('Done', () => actions.doneAlready(row, at), height: 92);
+        ? BigButton('Start second side', () => actions.startHold(hold.setId, secondSide: true), tall: true)
+        : BigButton('Done', () => actions.doneAlready(row, at), tall: true);
     final page = WorkoutFrame(
       header: WorkoutHeader(actions, undo: false, right: placeButton(actions, live.workout!, row)),
       body: SingleChildScrollView(
@@ -40,7 +40,7 @@ class ClockPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            readAt(1, Text(over ? '$about done' : about, style: AppType.text)),
+            readAt(1, Text(over ? '$about done' : about, style: AppType.say.copyWith(fontSize: 18))),
             const SizedBox(height: 4),
             readAt(
               2,

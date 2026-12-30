@@ -63,8 +63,8 @@ void main() {
     // Only what is trained is numbered.
     expect(find.text('Warm-up'), findsOneWidget);
     await tester.seeAll();
-    for (final heading in ['Warm up', 'Workout', 'Stretch']) {
-      expect(find.text(heading), findsOneWidget);
+    for (final heading in ['Warm-up', 'Workout', 'Stretch']) {
+      expect(find.text(heading), findsWidgets);
     }
     await tester.tapAt(const Offset(20, 8));
     await tester.answer();

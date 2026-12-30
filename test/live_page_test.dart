@@ -168,6 +168,30 @@ void main() {
     expect(find.text('Go now'), findsOneWidget);
   });
 
+  testWidgets('the whole workout counts working sets, as the set page does', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [
+          const core.PlannedSet(
+            setType: core.SetType.warmUp,
+            target: core.Values(weightGrams: 10000, reps: 10),
+            restS: 0,
+          ),
+          planned(grams: 22500, reps: 10, rest: 0),
+          planned(grams: 22500, reps: 10, rest: 0),
+        ]),
+      ]),
+    );
+    await tester.seeAll();
+    expect(find.text('warm-up set'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 8));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.hit(done());
+    await tester.seeAll();
+    expect(find.text('set 1 of 2'), findsOneWidget);
+  });
+
   testWidgets('rest counts from its end time, and 30 seconds more can be had', (tester) async {
     await tester.open();
     await tester.hit(done());
@@ -581,6 +605,26 @@ void main() {
       });
     }
   }
+
+  testWidgets('on its side the rest shows what comes next beside the time', (tester) async {
+    await tester.open(size: const Size(780, 360));
+    await tester.hit(done());
+    final next = tester.getRect(find.text('22.5 kg, 10 reps'));
+    expect(next.left, greaterThan(390));
+    expect(next.bottom, lessThan(tester.getRect(find.text('+30 s')).top));
+    expect(tester.getRect(find.text('1:30')).right, lessThan(390));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with large words only the middle scrolls, and the button stays', (tester) async {
+    await tester.open(textScale: 2, size: const Size(320, 568));
+    Finder scrolled(String text) => find.descendant(of: find.byType(SingleChildScrollView), matching: find.text(text));
+    expect(scrolled('How to'), findsOneWidget);
+    expect(scrolled('Done'), findsNothing);
+    await tester.hit(done());
+    expect(scrolled('You did'), findsOneWidget);
+    expect(scrolled('Go now'), findsNothing);
+  });
 
   testWidgets('a carry with three numbers fits at 200% text', (tester) async {
     await tester.open(
