@@ -110,11 +110,11 @@ void main() {
   testWidgets('shows the download, offline and Try again in the same place', (tester) async {
     await tester.page(downloaded: false);
     await tester.howTo();
-    expect(find.text('Downloading 3D'), findsOneWidget);
+    expect(find.text('Loading the movement'), findsOneWidget);
     expect(_view(), findsNothing);
     fakeClips.download.completeError(Exception('offline'));
     await tester.answer();
-    expect(find.textContaining('could not be downloaded'), findsOneWidget);
+    expect(find.textContaining('internet', findRichText: true), findsOneWidget);
     fakeClips.reset();
     fakeClips.download.complete();
     await tester.hit(find.text('Try again'));

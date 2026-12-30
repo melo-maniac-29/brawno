@@ -84,7 +84,11 @@ class _ExercisePageState extends State<ExercisePage> {
     final text = Theme.of(context).textTheme;
     final e = data.exercise;
     final clip = hasClip(e.clipId) ? e.clipId : null;
-    final stage = (MediaQuery.sizeOf(context).height * 0.385).clamp(240.0, 420.0);
+    // Large words under the picture need room of their own.
+    final stage = max(
+      (MediaQuery.sizeOf(context).height * 0.385).clamp(240.0, 420.0),
+      min(MediaQuery.textScalerOf(context).scale(200), 400.0),
+    );
     final dim = text.bodySmall!.copyWith(color: c.dim);
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (scroll) {

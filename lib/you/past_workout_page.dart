@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/progress/history_page.dart';
@@ -100,9 +99,6 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final sets = workout.exercises
         .where((e) => e.section == Section.workout)
         .fold(0, (total, e) => total + e.sets.length);
-    // Pictured by what was trained.
-    final work = workout.exercises.where((e) => e.section == Section.workout);
-    final ids = {for (final e in work.isEmpty ? workout.exercises : work) e.exercise.id};
     final units = settings.value;
 
     String describe(WorkoutExercise e, WorkoutSet s) {
@@ -132,13 +128,11 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         child: Text('${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}', style: dim),
       ),
       NewRecords(workout),
-      ExerciseLine(ids.take(6).toList()),
       if (workout.notes.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(workout.notes)),
       ...inSections(
         workout.exercises,
         (e) => e.section,
-        (e) => PictureRow(
-          picture: pictureId(e.exercise),
+        (e) => NameRow(
           name: e.exercise.name,
           under: e.sets.map((s) => describe(e, s)).join(', '),
           below: e.notes.isEmpty ? null : Text(e.notes, style: small),

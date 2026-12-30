@@ -280,4 +280,83 @@ void main() {
       expect(heard, [zoom, 6, 'ready']);
     });
   }
+
+  for (final onlyOnTap in [false, true]) {
+    final name = onlyOnTap ? 'waits for a tap when asked to' : 'moves three times, then stands still until tapped';
+    testWidgets('the player $name', (tester) async {
+      clip({});
+      // One round lasts a second.
+      write(
+        'catalog.json',
+        utf8.encode(
+          jsonEncode([
+            {'id': 'press', 'frames': 30, 'fps': 30},
+          ]),
+        ),
+      );
+      var playing = true;
+      int? id;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async {
+        if (call.method != 'create') return null;
+        final made = call.arguments as Map;
+        id = made['id'] as int;
+        final params = made['params'] as Uint8List;
+        playing =
+            !((const StandardMessageCodec().decodeMessage(ByteData.sublistView(params)) as Map)['paused'] as bool);
+        messenger.setMockMethodCallHandler(MethodChannel('player/$id'), (call) async {
+          if (call.method == 'paused') playing = !(call.arguments as bool);
+          return null;
+        });
+        return 1;
+      });
+      var ready = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 300,
+              child: PlayerView(
+                folder: folder.path,
+                exercise: 'press',
+                dark: true,
+                female: false,
+                onlyOnTap: onlyOnTap,
+                onReady: () => ready = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await messenger.handlePlatformMessage(
+          'player/$id',
+          const StandardMethodCodec().encodeMethodCall(const MethodCall('ready')),
+          (_) {},
+        );
+        // The files are read away from the screen.
+        for (var i = 0; i < 200 && !ready; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pump();
+      expect(playing, !onlyOnTap);
+      if (!onlyOnTap) {
+        await tester.pump(const Duration(milliseconds: 2500));
+        expect(playing, isTrue);
+        await tester.pump(const Duration(seconds: 1));
+        expect(playing, isFalse);
+      }
+      // A drag turns the figure and starts nothing.
+      await tester.drag(find.byType(PlayerView), const Offset(60, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(playing, isFalse);
+      await tester.tap(find.byType(PlayerView), warnIfMissed: false);
+      await tester.pump();
+      expect(playing, isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      expect(playing, isFalse);
+    });
+  }
 }

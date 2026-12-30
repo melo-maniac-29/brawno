@@ -42,7 +42,6 @@ flutter:
     - assets/3d/skins/
     - assets/thumbs/
     - assets/loops/
-    - assets/loops_large/
     - assets/fonts/OFL.txt
     - assets/licences/
   fonts:

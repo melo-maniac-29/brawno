@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show DateChange, RoutineExercise, Section;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/week/week.dart' show dateText;
 import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/finish_sheet.dart';
 import 'package:fit_app/workout/open_workout.dart';
@@ -19,7 +22,7 @@ import 'fonts.dart';
 import 'live_support.dart';
 import 'live_ui.dart';
 import 'support.dart';
-import 'week_support.dart' show WeekTester, on;
+import 'week_support.dart' show WeekTester, date, on;
 
 const _switch = 'Do it like this next time too';
 
@@ -293,6 +296,119 @@ void main() {
     await tester.save();
     expect(find.text('1 set. That is your whole week.'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Monday: Push, ')), findsOneWidget);
+  });
+
+  testWidgets('a week with nothing planned is not said to be whole', (tester) async {
+    on(4);
+    await tester.usualWeek();
+    await tester.runAsync(
+      () => store.setDates(changes: [for (var i = 0; i < 7; i++) DateChange(date: dateText(date(i)))]),
+    );
+    await tester.finishAfter(1);
+    await tester.save();
+    expect(find.textContaining('whole week'), findsNothing);
+  });
+
+  testWidgets('without a week in use, a changed date done is not a whole week', (tester) async {
+    on(4);
+    final push = await tester.workoutOf('Push', bench);
+    await tester.runAsync(() => store.setDate(date: dateText(date(4)), routineId: push));
+    await tester.done(push, 4);
+    await tester.finishAfter(1);
+    await tester.save();
+    expect(find.textContaining('whole week'), findsNothing);
+  });
+
+  testWidgets('after only a warm-up, what comes next is today’s workout', (tester) async {
+    on(4);
+    await tester.usualWeek();
+    await tester.runAsync(() async {
+      final set = List.filled(1, planned(grams: 10000, reps: 10));
+      final id = await saveRoutine([
+        RoutineExercise(section: Section.warmUp, exerciseId: pulldown, notes: '', sets: set, alternatives: const []),
+        item(bench, set),
+      ], name: 'Today');
+      await store.setDate(date: dateText(date(4)), routineId: id);
+      await live.start(id);
+      await live.complete(live.workout!.exercises.first.sets.first.id);
+      await live.skipRest();
+    });
+    await tester.show(const LivePage());
+    await tester.pump(Settle.time);
+    await tester.finishNow();
+    await tester.save();
+    expect(find.textContaining(RegExp(r'^Friday: Today, ')), findsOneWidget);
+  });
+
+  for (final (grams, reps, said) in [
+    (27500, 10, 'Best weight and reps together, 27.5 kg × 10'),
+    (20000, 16, 'Most lifted in one set, 20 kg × 16'),
+  ]) {
+    testWidgets('a best that is not the heaviest says what is best: $said', (tester) async {
+      await tester.runAsync(() async {
+        await live.start(await upper());
+        final first = live.benchSets[0];
+        await live.setValues(first.id, (v) => v.change(grams: 30000, reps: 5));
+        await live.complete(first.id);
+        await live.finish(name: 'Before', notes: '', endedMs: clock + 1000, updateRoutine: false);
+      });
+      clock += 86400000;
+      await tester.finishAfter(
+        0,
+        change: () async {
+          final set = live.benchSets[0];
+          await live.setValues(set.id, (v) => v.change(grams: grams, reps: reps));
+          await live.complete(set.id);
+          await live.skipRest();
+        },
+      );
+      await tester.save();
+      expect(find.text(said), findsOneWidget);
+    });
+  }
+
+  testWidgets('a clock set back an hour never ends the workout before its last set', (tester) async {
+    late int done;
+    await tester.runAsync(() async {
+      await live.start(await upper());
+      clock += 20 * 60000;
+      await live.complete(live.benchSets.first.id);
+      done = clock;
+      await live.skipRest();
+    });
+    clock -= 3600000;
+    await tester.show(const LivePage());
+    await tester.pump(Settle.time);
+    await tester.finishNow();
+    await tester.save();
+    await tester.runAsync(() async => expect((await store.workouts(limit: 1)).single.endedMs, done));
+  });
+
+  testWidgets('Finish it says why when the workout cannot be checked', (tester) async {
+    await tester.runAsync(() async {
+      await live.start(await upper());
+      await live.complete(live.benchSets.first.id);
+      await live.skipRest();
+    });
+    // Long enough ago for Today to offer to finish it.
+    clock += 5 * 3600000;
+    await tester.show(const Scaffold(body: TodayPage()));
+    await tester.pump(Settle.time);
+    await tester.runAsync(store.discardWorkout);
+    await tester.tap(find.text('Finish it'));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('No workout is running'), findsOneWidget);
+  });
+
+  testWidgets('a second Finish while the first is asking does nothing', (tester) async {
+    await tester.workedOut(1);
+    final context = tester.element(find.byType(LivePage));
+    unawaited(finishWorkout(context));
+    unawaited(finishWorkout(context));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Finish now?', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a missed day is not mentioned after saving', (tester) async {

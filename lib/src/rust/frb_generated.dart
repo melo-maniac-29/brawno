@@ -445,6 +445,7 @@ abstract class RustLibApi extends BaseApi {
     required List<String> dates,
     required List<String> nextDates,
     required int today,
+    required String now,
   });
 
   Future<List<DayPlan>> crateApiStoreWeekView({
@@ -3266,6 +3267,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required List<String> dates,
     required List<String> nextDates,
     required int today,
+    required String now,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -3275,18 +3277,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_String(dates, serializer);
           sse_encode_list_String(nextDates, serializer);
           sse_encode_u_8(today, serializer);
+          sse_encode_String(now, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 128, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_week_overview, decodeErrorData: sse_decode_AnyhowException),
         constMeta: kCrateApiStoreWeekOverviewConstMeta,
-        argValues: [dayStartsMs, dates, nextDates, today],
+        argValues: [dayStartsMs, dates, nextDates, today, now],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiStoreWeekOverviewConstMeta =>
-      const TaskConstMeta(debugName: "week_overview", argNames: ["dayStartsMs", "dates", "nextDates", "today"]);
+      const TaskConstMeta(debugName: "week_overview", argNames: ["dayStartsMs", "dates", "nextDates", "today", "now"]);
 
   @override
   Future<List<DayPlan>> crateApiStoreWeekView({

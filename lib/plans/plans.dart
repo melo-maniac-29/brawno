@@ -43,7 +43,6 @@ class PlanCard {
     required this.minutes,
     required this.muscles,
     required this.groups,
-    required this.picture,
     required this.open,
     this.published,
   });
@@ -67,8 +66,6 @@ class PlanCard {
   /// The groups it mainly trains.
   final Set<String> groups;
 
-  /// The picture of its first workout.
-  final String? picture;
   final Future<Plan> Function() open;
 }
 
@@ -208,7 +205,6 @@ class ShippedPlans implements Plans {
         for (final MapEntry(:key, :value) in counts.entries)
           if (value * 4 >= total) key,
       },
-      picture: routinePicture(plan.routines[first], exercises),
       open: () async => plan,
     );
   }

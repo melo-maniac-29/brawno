@@ -98,7 +98,8 @@ Future<void> finishWorkout(BuildContext context, {bool? updatePlan}) async {
 Future<void> _finish(BuildContext context, LiveModel model, bool? chosen) async {
   final check = await model.finishCheck();
   final workout = model.workout;
-  if (check == null || workout == null || !context.mounted) return;
+  if (!context.mounted) return;
+  if (check == null || workout == null) return showLiveError(context);
   // Held now, as the page of [context] goes with the workout.
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);

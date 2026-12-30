@@ -298,17 +298,19 @@ Future<PlatformInt64> savePlanWeek({required String name, required List<Routine>
     RustLib.instance.api.crateApiStoreSavePlanWeek(name: name, routines: routines, days: days);
 
 /// One calendar week with what Today shows of it. Takes what `week_view` takes and the seven dates
-/// of the week after.
+/// of the week after. `today` is the day shown, and `now` the date it really is.
 Future<WeekOverview> weekOverview({
   required Int64List dayStartsMs,
   required List<String> dates,
   required List<String> nextDates,
   required int today,
+  required String now,
 }) => RustLib.instance.api.crateApiStoreWeekOverview(
   dayStartsMs: dayStartsMs,
   dates: dates,
   nextDates: nextDates,
   today: today,
+  now: now,
 );
 
 /// One calendar week, Monday first: eight local day starts, seven local dates and today's place.

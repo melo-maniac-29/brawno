@@ -121,8 +121,7 @@ fn activate(db: &Connection, id: i64, today: &str) -> Result<()> {
 /// transaction, with a routine that is there.
 fn app_date(db: &Connection, date: &str, routine_id: i64) -> Result<()> {
     db.execute(
-        "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?2)
-         ON CONFLICT (date) DO UPDATE SET routine_id = ?2, app_routine_id = ?2",
+        "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?2)",
         params![date, routine_id],
     )?;
     Ok(())
@@ -509,7 +508,23 @@ impl Store {
         next_dates: Vec<String>,
         today: u8,
     ) -> Result<WeekOverview> {
-        let days = self.week_view(day_starts_ms, dates, today)?;
+        ensure!(usize::from(today) < dates.len(), "Today is not in the week");
+        let now = dates[usize::from(today)].clone();
+        self.week_overview_seen(day_starts_ms, dates, next_dates, today, now)
+    }
+
+    /// The same seen on another day than `today`, as the week of an earlier workout is: `now` is
+    /// the date it really is.
+    pub fn week_overview_seen(
+        &self,
+        day_starts_ms: Vec<i64>,
+        dates: Vec<String>,
+        next_dates: Vec<String>,
+        today: u8,
+        now: String,
+    ) -> Result<WeekOverview> {
+        check_date(&now)?;
+        let days = self.days_of(day_starts_ms, dates, today, Some(now))?;
         ensure!(
             next_dates.len() == DAYS
                 && next_dates.iter().all(|d| is_date(d))
@@ -608,6 +623,17 @@ impl Store {
         dates: Vec<String>,
         today: u8,
     ) -> Result<Vec<DayPlan>> {
+        self.days_of(day_starts_ms, dates, today, None)
+    }
+
+    /// [`Store::week_view`], where `now` is the real date if that is not `today`'s.
+    fn days_of(
+        &self,
+        day_starts_ms: Vec<i64>,
+        dates: Vec<String>,
+        today: u8,
+        now: Option<String>,
+    ) -> Result<Vec<DayPlan>> {
         ensure!(
             day_starts_ms.len() == DAYS + 1 && increasing(&day_starts_ms),
             "The days of the week are not valid"
@@ -633,7 +659,7 @@ impl Store {
         ))?;
         // A start that is still to come was saved while the phone's date was ahead: it hides
         // nothing.
-        let now = dates[usize::from(today)].clone();
+        let now = now.unwrap_or_else(|| dates[usize::from(today)].clone());
         let mut days = Vec::with_capacity(DAYS);
         for (day, date) in (0u8..).zip(dates) {
             let changed: Option<(Option<i64>, bool)> = change

@@ -3,23 +3,15 @@ library;
 
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A picture of the movement, or its room when there is none.
-Widget rowPicture(String? id, {double width = 64, double height = 60}) => ExcludeSemantics(
-  child: SizedBox(width: width, height: height, child: id == null ? null : ExerciseImage(id)),
-);
-
-/// A day or a workout on a line: what comes before, its name and what it holds, a picture and a mark.
+/// A day or a workout on a line: what comes before, its name and what it holds, and a mark.
 class DayRow extends StatelessWidget {
   const DayRow({
     super.key,
     this.day,
     required this.name,
     this.under,
-    this.picture,
-    this.pictureFirst = false,
     this.trailing,
     this.onTap,
     this.lifted = false,
@@ -32,8 +24,6 @@ class DayRow extends StatelessWidget {
   final String? day;
   final String name;
   final String? under;
-  final String? picture;
-  final bool pictureFirst;
   final IconData? trailing;
   final VoidCallback? onTap;
 
@@ -62,7 +52,6 @@ class DayRow extends StatelessWidget {
         if (under != null) Text(under!, style: text.bodySmall!.copyWith(color: c.dim)),
       ],
     );
-    final image = picture == null || big ? null : rowPicture(picture);
     final row = Container(
       constraints: BoxConstraints(minHeight: compact ? 56 : 80),
       padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
@@ -82,9 +71,7 @@ class DayRow extends StatelessWidget {
                 child: Text(day!, style: TextStyle(color: lifted ? c.ink : c.dim)),
               ),
             ),
-          if (pictureFirst && !big) rowPicture(picture),
           Expanded(child: words),
-          if (!pictureFirst) ?image,
           if (trailing != null) Icon(trailing, color: c.dim, size: 22),
         ],
       ),
@@ -99,28 +86,23 @@ class DayRow extends StatelessWidget {
   }
 }
 
-/// A picture of a movement with its name and a line about it.
-class PictureRow extends StatelessWidget {
-  const PictureRow({
+/// An exercise: its name and a line about it.
+class NameRow extends StatelessWidget {
+  const NameRow({
     super.key,
-    required this.picture,
     required this.name,
     required this.under,
     this.trailing,
     this.below,
     this.onTap,
     this.line = true,
-    this.faded = false,
   });
-  final String picture, name, under;
+  final String name, under;
 
   /// At the end of the row, and under the words.
   final Widget? trailing, below;
   final VoidCallback? onTap;
   final bool line;
-
-  /// The picture of what was not done.
-  final bool faded;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +115,6 @@ class PictureRow extends StatelessWidget {
         child: Row(
           spacing: 16,
           children: [
-            Opacity(opacity: faded ? 0.35 : 1, child: rowPicture(picture)),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

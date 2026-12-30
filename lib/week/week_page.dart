@@ -145,7 +145,6 @@ class _WeekPageState extends State<WeekPage> {
       day: weekdayNames[day].substring(0, 3),
       name: routine?.name ?? 'Rest',
       under: under.isEmpty ? null : under,
-      picture: routine == null ? null : routinePicture(routine, data.routines.exercises),
       trailing: Icons.more_horiz,
       off: routine == null,
       lifted: data.week.active && day == data.today,

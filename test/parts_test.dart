@@ -124,13 +124,12 @@ void main() {
     expect(rows[1].skipped, isTrue);
   });
 
-  testWidgets('a routine is pictured and named by what is trained', (tester) async {
+  testWidgets('a routine is named by what is trained', (tester) async {
     final id = (await tester.runAsync(full))!;
     final (routine, exercises) = await tester.core(() async {
       final routine = (await store.routines()).firstWhere((r) => r.id == id);
       return (routine, {for (final e in routine.exercises) e.exerciseId: await store.exercise(id: e.exerciseId)});
     });
-    expect(routinePicture(routine, exercises), pictureId(exercises[bench]!));
     expect(routineMuscles(routine, exercises), 'Chest');
     expect(routineSummary(routine, exercises), startsWith('1 exercise, about'));
   });
@@ -258,8 +257,6 @@ void main() {
     final card = (await tester.core(() => Cards(fakeOnline(FakeService())).of([listed]))).single;
     expect(card.muscles, 'Chest');
     expect(card.groups, {'Chest'});
-    final exercise = await tester.core(() => store.exercise(id: bench));
-    expect(card.picture, pictureId(exercise));
   });
 
   testWidgets('who is asked into a team sees the parts', (tester) async {
@@ -303,7 +300,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
-    expect(tester.widget<ExerciseLine>(find.byType(ExerciseLine)).ids, [bench]);
+    expect(find.byType(ExerciseLine), findsNothing);
   });
 
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {

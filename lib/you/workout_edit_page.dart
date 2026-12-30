@@ -1,4 +1,3 @@
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -298,7 +297,6 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
           Row(
             spacing: 16,
             children: [
-              SizedBox(width: 64, height: 56, child: ExerciseImage(pictureId(e.exercise))),
               Expanded(child: Text(name, style: Theme.of(context).textTheme.titleSmall)),
               IconButton(
                 tooltip: 'Remove $name',

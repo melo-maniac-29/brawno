@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/publish_page.dart';
@@ -173,7 +172,6 @@ class _SharePageState extends State<SharePage> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     if (!_named && _filled == null && _title.text != data.name) _title.text = data.name;
-    final moving = [for (final r in data.routines.take(4)) ?routinePicture(r, data.exercises)];
     return [
       Expanded(
         child: ListView(
@@ -183,7 +181,7 @@ class _SharePageState extends State<SharePage> {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Semantics(header: true, child: Text('Share ${data.name}', style: text.headlineLarge)),
             ),
-            if (moving.isNotEmpty) ExcludeSemantics(child: ExerciseLine(moving, height: 128)),
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(

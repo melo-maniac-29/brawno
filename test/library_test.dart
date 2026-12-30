@@ -61,6 +61,7 @@ void main() {
     expect(find.text('Most common'), findsOneWidget);
     expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
     expect(find.byIcon(Icons.check_box_outline_blank), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Push up'), 200, scrollable: find.byType(Scrollable).last);
     await tester.hit(find.text('Push up'));
     expect(find.byIcon(Icons.check_box), findsOneWidget);
     await tester.hit(find.text('Equipment'));

@@ -1,4 +1,5 @@
-// Proves that every exercise has a sound loop: node tool/thumbs/check_loops.mjs
+// Proves that every loop is sound: node tool/thumbs/check_loops.mjs
+// Which there must be is checked by test/pictures_test.dart.
 // Reads the WebP containers directly, so it needs nothing but Node.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -46,17 +47,17 @@ function read(file) {
 
 const wrong = []
 const all = []
-const large = fs.readdirSync(path.join(assets, 'loops_large')).map((f) => [path.parse(f).name, 'loops_large', 480])
-for (const [id, folder, side] of [...catalog.map((e) => [e.id, 'loops', 240]), ...large]) {
+const ids = fs.readdirSync(path.join(assets, 'loops')).map((f) => path.parse(f).name)
+for (const id of ids) {
   try {
-    const loop = read(path.join(assets, folder, `${id}.webp`))
+    const loop = read(path.join(assets, 'loops', `${id}.webp`))
     const problems = [
       !loop.animated && 'not animated',
       !loop.alpha && 'no transparency',
       loop.loops !== 0 && 'does not loop forever',
       // img2webp joins equal neighbours, so a still moment counts once and lasts longer.
       loop.frames <= 10 && `only ${loop.frames} frames`,
-      Math.abs(Math.max(loop.width, loop.height) - side) > 2 && `size ${loop.width}x${loop.height}`,
+      ![240, 480].some((side) => Math.abs(Math.max(loop.width, loop.height) - side) <= 2) && `size ${loop.width}x${loop.height}`,
     ].filter(Boolean)
     if (problems.length) wrong.push(`${id}: ${problems.join(', ')}`)
     all.push({ id, ...loop })
@@ -64,13 +65,12 @@ for (const [id, folder, side] of [...catalog.map((e) => [e.id, 'loops', 240]), .
     wrong.push(`${id}: ${error.message}`)
   }
 }
-const extra = fs.readdirSync(path.join(assets, 'loops')).filter((f) => !catalog.some((e) => `${e.id}.webp` === f))
-wrong.push(...extra.map((f) => `unexpected file ${f}`))
+wrong.push(...ids.filter((id) => !catalog.some((e) => e.id === id)).map((id) => `unexpected file ${id}`))
 
 const total = all.reduce((sum, l) => sum + l.bytes, 0)
 const sorted = [...all].sort((a, b) => b.bytes - a.bytes)
 const show = (l) => `${l.id} ${(l.bytes / 1000).toFixed(0)} KB, ${l.frames} frames, ${(l.ms / 1000).toFixed(1)} s`
-console.log(`${all.length} of ${catalog.length + large.length} loops, total ${(total / 1e6).toFixed(1)} MB, average ${(total / all.length / 1000).toFixed(1)} KB`)
+console.log(`${all.length} of ${ids.length} loops, total ${(total / 1e6).toFixed(1)} MB, average ${(total / all.length / 1000).toFixed(1)} KB`)
 console.log('largest:', sorted.slice(0, 5).map(show).join('; '))
 console.log('fewest frames:', [...all].sort((a, b) => a.frames - b.frames).slice(0, 5).map(show).join('; '))
 if (wrong.length) {

@@ -48,7 +48,12 @@ String bestText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
   final kind = set.records.first;
   final said = recordText(e, set)!;
   final value = said.substring(said.indexOf(', ') + 2).replaceFirst('from ', '');
+  // Where it is not plainly the weight, what is best is named.
   final now = switch (kind) {
+    RecordKind.oneRepMax => 'Best weight and reps together, $value',
+    RecordKind.setVolume => 'Most lifted in one set, $value',
+    RecordKind.longestDuration => 'Longest, $value',
+    RecordKind.longestDistance => 'Furthest, $value',
     RecordKind.mostReps => '$value reps',
     RecordKind.leastAssistance => '$value help',
     _ => value,

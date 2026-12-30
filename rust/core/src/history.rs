@@ -175,12 +175,20 @@ fn updated_routine(state: &State, plan: &Routine) -> Routine {
             let planned = first.plan_index.and_then(|i| plan.exercises.get(i));
             let sets: Vec<PlannedSet> = rows
                 .iter()
-                .flat_map(|r| &r.sets)
-                .map(|set| {
+                .flat_map(|r| r.sets.iter().map(move |set| (r, set)))
+                .map(|(row, set)| {
+                    let stood_in = row.exercise_id != row.planned_exercise_id;
                     let old = set.plan_set.and_then(|i| planned?.sets.get(i));
+                    // A set added to a stand-in says nothing of what was planned: its numbers are
+                    // for another exercise. It asks what the last planned set does.
+                    let old = old.or_else(|| planned?.sets.last().filter(|_| stood_in));
                     old.cloned().unwrap_or_else(|| PlannedSet {
                         set_type: set.set_type,
-                        target: set.values.clone(),
+                        target: if stood_in {
+                            Values::default()
+                        } else {
+                            set.values.clone()
+                        },
                         reps_max: None,
                         rest_s: set.rest_s,
                     })
@@ -262,6 +270,32 @@ fn summaries(
 /// The first row of the workout part, to tell later that there was one.
 fn workout_row(rows: &[ExerciseRow]) -> Option<ExerciseRow> {
     rows.iter().find(|r| r.section == Section::Workout).cloned()
+}
+
+/// A row for the workout part of the routine this workout came from, when every exercise of it
+/// was taken out: the workout had such a part all the same.
+fn taken_out(db: &Connection, state: &mut State) -> Result<Option<ExerciseRow>> {
+    let stored = match (&state.plan, state.routine_id) {
+        (Some(plan), _) => Some(plan.clone()),
+        (None, Some(id)) => routines::find(db, id)?,
+        (None, None) => None,
+    };
+    let planned = stored.into_iter().flat_map(|r| r.exercises);
+    let Some(first) = planned.into_iter().find(|e| e.section == Section::Workout) else {
+        return Ok(None);
+    };
+    Ok(Some(ExerciseRow {
+        id: state.new_id(),
+        slot: state.rows.iter().map(|r| r.slot + 1).max().unwrap_or(0),
+        planned_exercise_id: first.exercise_id.clone(),
+        exercise_id: first.exercise_id,
+        plan_index: None,
+        notes: String::new(),
+        alternatives: Vec::new(),
+        section: Section::Workout,
+        skipped: false,
+        sets: Vec::new(),
+    }))
 }
 
 /// A finished workout keeps no exercise without sets, so one that trained nothing of its workout
@@ -367,7 +401,10 @@ impl Store {
                 }
             }
         }
-        let was = workout_row(&state.rows);
+        let was = match workout_row(&state.rows) {
+            Some(row) => Some(row),
+            None => taken_out(&tx, &mut state)?,
+        };
         for row in &mut state.rows {
             row.sets.retain(|s| s.done_at_ms.is_some());
         }
