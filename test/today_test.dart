@@ -198,7 +198,7 @@ void main() {
     expect(find.text('Empty workout'), findsOneWidget);
     await tester.hit(find.text('Pull'));
     await tester.hit(find.text('Put it on Thursday'));
-    expect(find.text('Machine seated cable row'), findsOneWidget);
+    expect(find.text('Seated row'), findsOneWidget);
     expect(find.text('Only this date is changed.'), findsOneWidget);
     expect((await tester.activeWeek()).days[3], ids.legs);
     await tester.hit(find.text('Undo'));
@@ -329,6 +329,18 @@ void main() {
     expect(at, [...at]..sort(), reason: '$read');
     expect(tester.getSemantics(find.text('Legs')), isSemantics(isHeader: true));
     semantics.dispose();
+  });
+
+  testWidgets('rows are 36 high where there is room, and as close as before where there is not', (tester) async {
+    await tester.usualWeek();
+    await tester.load(_page);
+    double row() =>
+        tester.getSize(find.ancestor(of: find.text('Barbell squat'), matching: find.byType(InkWell))).height;
+    expect(row(), 36);
+    // A phone too short for the list with room.
+    tester.view.physicalSize = const Size(360, 560);
+    await tester.answer();
+    expect(row(), lessThan(36));
   });
 
   testWidgets('a workout just finished fills its day, at once with reduced motion', (tester) async {

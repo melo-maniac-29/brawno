@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/first/units.dart';
 import 'package:fit_app/library/clip_store.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -100,12 +101,14 @@ Future<String?> _country() async {
 Future<void> startApp() async {
   final folder = (await getApplicationSupportDirectory()).path;
   await store.openStore(path: '$folder/brawno.db');
-  final (catalog, kinds, common, manifest) = await (
+  final (catalog, kinds, common, manifest, how) = await (
     rootBundle.loadString('assets/catalog.json'),
     rootBundle.loadString('assets/kinds.json'),
     rootBundle.loadString('assets/common.json'),
     rootBundle.loadString('assets/manifest.json'),
+    rootBundle.loadString('assets/how.json'),
   ).wait;
+  useHowTexts(how);
   await store.syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
   clips = ClipStore(Directory('$folder/clips'), jsonDecode(manifest) as Map<String, dynamic>);
   // The region picks the units only until there are settings to keep.

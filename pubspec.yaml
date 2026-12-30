@@ -32,6 +32,7 @@ flutter:
     - assets/catalog.json
     - assets/kinds.json
     - assets/common.json
+    - assets/how.json
     - assets/manifest.json
     - assets/plans/
     - assets/3d/

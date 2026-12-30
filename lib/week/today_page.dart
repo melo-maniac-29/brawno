@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -238,7 +239,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               for (final (i, entry) in work.indexed)
                 if (exercises[entry.exerciseId] case final exercise?)
                   _ExerciseLine(
-                    exercise.name,
+                    listName(exercise),
                     _weight(exercise, data.weights.elementAtOrNull(i)),
                     () => openExercise(context, exercise.id),
                   ),
@@ -514,7 +515,7 @@ Widget _read(double order, Widget child) =>
     Semantics(container: true, explicitChildNodes: true, sortKey: OrdinalSortKey(order), child: child);
 
 /// The bars at the top, what scrolls between, and at the foot the button and one quiet action.
-class _Layout extends StatelessWidget {
+class _Layout extends StatefulWidget {
   const _Layout({
     required this.body,
     this.bars,
@@ -532,7 +533,54 @@ class _Layout extends StatelessWidget {
   final double listGap;
 
   @override
-  Widget build(BuildContext context) => Column(
+  State<_Layout> createState() => _LayoutState();
+
+  /// Rows of exercises and routines go across; a quiet action is as wide as its words.
+  static List<Widget> _wide(List<Widget> list, double rowHeight) => [
+    for (final item in list)
+      switch (item) {
+        _ExerciseLine() => ConstrainedBox(
+          constraints: BoxConstraints(minWidth: double.infinity, minHeight: rowHeight),
+          child: item,
+        ),
+        MergeSemantics() => SizedBox(width: double.infinity, child: item),
+        _ => item,
+      },
+  ];
+}
+
+class _LayoutState extends State<_Layout> {
+  /// What the rows were last tried at with room, and whether that fitted without scrolling.
+  Object? _tried;
+  var _roomy = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final _Layout(:bars, :body, :list, :listGap, :button, :action, :entry) = widget;
+    final shape = (MediaQuery.sizeOf(context), MediaQuery.textScalerOf(context), list.length, body.length);
+    if (shape != _tried) {
+      _tried = shape;
+      _roomy = true;
+    }
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (said) {
+        if (_roomy && said.metrics.maxScrollExtent > 0) setState(() => _roomy = false);
+        return false;
+      },
+      child: _column(context, bars, body, list, listGap, button, action, entry),
+    );
+  }
+
+  Widget _column(
+    BuildContext context,
+    Widget? bars,
+    List<Widget> body,
+    List<Widget> list,
+    double listGap,
+    Widget? button,
+    Widget? action,
+    Widget? entry,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (bars case final bars?) _read(6, bars),
@@ -558,7 +606,13 @@ class _Layout extends StatelessWidget {
                   child: SizedBox(height: list.isEmpty ? 1 : listGap),
                 ),
                 if (list.isNotEmpty)
-                  _read(5, Column(crossAxisAlignment: CrossAxisAlignment.start, children: _wide(list))),
+                  _read(
+                    5,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: _Layout._wide(list, _roomy ? 36 : 0),
+                    ),
+                  ),
                 if (entry != null) _read(5, Align(alignment: Alignment.centerLeft, child: entry)),
               ],
             ),
@@ -583,12 +637,6 @@ class _Layout extends StatelessWidget {
       ),
     ],
   );
-
-  /// Rows of exercises and routines go across; a quiet action is as wide as its words.
-  static List<Widget> _wide(List<Widget> list) => [
-    for (final item in list)
-      item is MergeSemantics || item is _ExerciseLine ? SizedBox(width: double.infinity, child: item) : item,
-  ];
 }
 
 /// An exercise of today with the weight it will be offered.
@@ -606,8 +654,9 @@ class _ExerciseLine extends StatelessWidget {
         button: true,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
+          child: Container(
             padding: const EdgeInsets.symmetric(vertical: 5),
+            alignment: Alignment.centerLeft,
             // Large words put the weight under the name.
             child: isBigText(context)
                 ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, if (weight != '') number])
