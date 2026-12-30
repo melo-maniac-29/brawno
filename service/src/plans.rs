@@ -79,7 +79,7 @@ async fn allowed(call: &Call, caller: &Option<Caller>, action: Action, id: &str)
     let about = Thing::Plan {
         owner: &plan.owner_id,
         status: plan.status,
-        blocked: people::between(call, caller, &plan.owner_id).await?,
+        blocked: people::stands(call, caller, action, &plan.owner_id).await?,
     };
     may(people::who(caller).as_ref(), action, about)?;
     Ok(plan)

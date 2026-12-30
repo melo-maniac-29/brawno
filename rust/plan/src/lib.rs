@@ -133,7 +133,9 @@ pub struct Routine {
 
 /// Which part of a session an exercise belongs to. Parts stand in this order. Not to be confused
 /// with [`SetType::WarmUp`], a lighter set of a lifting exercise.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Part {
     WarmUp,

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
@@ -15,8 +15,10 @@ const _page = 20;
 
 /// Every finished workout, newest first, grouped by month and loaded a page at a time.
 class WorkoutsPage extends StatefulWidget {
-  const WorkoutsPage({super.key, this.now = DateTime.now});
+  const WorkoutsPage({super.key, this.now = DateTime.now, this.source = const Source(), this.title = 'Workouts'});
   final DateTime Function() now;
+  final Source source;
+  final String title;
 
   @override
   State<WorkoutsPage> createState() => _WorkoutsPageState();
@@ -53,7 +55,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final limit = again ? max(_page, _list.length) : _page;
     try {
       final last = kept.lastOrNull;
-      final found = await store.workouts(beforeMs: last?.startedMs, beforeId: last?.id, limit: limit);
+      final found = await widget.source.workouts(beforeMs: last?.startedMs, beforeId: last?.id, limit: limit);
       if (!mounted || generation != _generation) return;
       setState(() {
         _list = [...kept, ...found];
@@ -74,14 +76,14 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
   Widget build(BuildContext context) {
     final now = widget.now();
     return SubPage(
-      top: const PageTop(back: true, title: 'Workouts'),
+      top: PageTop(back: true, title: widget.title),
       child: _list.isEmpty && !_more
           ? Align(
               alignment: Alignment.topLeft,
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'No workouts yet. Finish one and it shows up here.',
+                  widget.source.own ? 'No workouts yet. Finish one and it shows up here.' : 'No workouts yet.',
                   style: TextStyle(color: context.colors.dim),
                 ),
               ),
@@ -98,7 +100,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
                   summary,
                   key: ValueKey(summary.id),
                   now: now,
-                  onTap: () => openPastWorkout(context, summary.id, now: widget.now),
+                  onTap: () => openPastWorkout(context, summary.id, now: widget.now, source: widget.source),
                 );
                 if (i > 0 && monthName(dayOf(_list[i - 1].startedMs), now) == month) return block;
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [SectionTitle(month), block]);

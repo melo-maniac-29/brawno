@@ -80,6 +80,8 @@ pub struct Write {
     pub request: String,
     /// Done before: answer as then, and do nothing.
     pub done: bool,
+    /// The day's writes are used up, and this one goes on because it takes away.
+    pub over: bool,
 }
 
 pub async fn seen(db: &D1Database, write: &Write) -> Answer<bool> {

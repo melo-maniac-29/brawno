@@ -1,6 +1,8 @@
 /// Your own profile, under You: what others see, your plans, and your account.
 library;
 
+import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/online.dart';
@@ -191,7 +193,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 8),
                 ],
               ],
-              if (adult) row('Publish a week or workout', _publish),
+              if (adult) ...[row('Publish a week or workout', _publish), const CoachStart()],
               row('Following', () => _open(const PeoplePage(blocked: false))),
               row('Blocked', () => _open(const PeoplePage(blocked: true))),
               row('Sign out or delete account', () => _open(const AccountPage())),
@@ -241,14 +243,47 @@ class AccountPage extends StatefulWidget {
 class _AccountPageState extends State<AccountPage> {
   var _busy = false;
 
+  Future<List<Outgoing>> _unsent() async => [...(await online!.waiting()).where((c) => c.failed == null)];
+
+  /// That someone can still read, when they can: the end of coaching has not reached the service.
+  Future<bool> _leaveUnended(Outgoing end, int others) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Sign out?'),
+          content: Text(
+            '${end.label.substring(endLabel.length)} can still see your training, because ending has not been sent. '
+            '${online!.whyNotEnded()}'
+            '${others > 0 ? '\n\nOther changes that have not been sent are thrown away too.' : ''}',
+          ),
+          actionsOverflowButtonSpacing: 8,
+          actions: [
+            TextAction('Sign out anyway', () => Navigator.pop(context, true)),
+            const SizedBox(width: 16),
+            SlantButton('Stay signed in', () => Navigator.pop(context, false)),
+          ],
+        ),
+      ) ??
+      false;
+
   /// Asks first, when something would be lost.
   Future<void> _leave(Future<void> Function() act, {bool ask = true}) async {
     if (_busy) return;
     _busy = true;
     try {
-      final unsent = (await online!.waiting()).where((c) => c.failed == null).length;
-      if (!mounted) return;
-      if (ask && unsent > 0) {
+      var waiting = await _unsent();
+      Outgoing? end() => waiting.where((c) => c.label.startsWith(endLabel)).firstOrNull;
+      // Deleting the account ends it too. Otherwise the end is tried once more before it is lost.
+      if (ask && end() != null) {
+        await online!.flush();
+        waiting = await _unsent();
+      }
+      final unsent = waiting.length;
+      if (!mounted || !online!.signedIn) return;
+      if (ask && end() != null) {
+        if (!await _leaveUnended(end()!, unsent - 1) || !mounted) return;
+      } else if (ask && unsent > 0) {
         final sure = await confirm(
           context,
           title: 'Sign out?',

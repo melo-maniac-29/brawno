@@ -3,7 +3,7 @@ use std::sync::{Mutex, PoisonError};
 
 use anyhow::Context;
 pub use fit_core::model::*;
-use fit_core::{Result, Store};
+use fit_core::{coach_book::Book, Result, Store};
 
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
 
@@ -439,4 +439,241 @@ pub fn counted(account: String, plan_id: String) -> Result<bool> {
 
 pub fn set_counted(account: String, plan_id: String, counted: bool) -> Result<()> {
     with(|s| s.set_counted(&account, &plan_id, counted))
+}
+
+// Personal training. The client's side is in the data file; what a trainer holds of others is in a
+// file of its own, and is looked at through a store in memory.
+
+static BOOK: Mutex<Option<Book>> = Mutex::new(None);
+/// The store of the client last looked at, until anything of the book changes.
+static VIEW: Mutex<Option<(String, Store)>> = Mutex::new(None);
+
+fn book<T>(call: impl FnOnce(&mut Book) -> Result<T>) -> Result<T> {
+    let mut book = BOOK.lock().unwrap_or_else(PoisonError::into_inner);
+    call(book.as_mut().context("The file of clients is not open")?)
+}
+
+fn changed() {
+    *VIEW.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
+/// A change of what is held of clients. What was built from it is built anew.
+fn write<T>(call: impl FnOnce(&mut Book) -> Result<T>) -> Result<T> {
+    let done = book(call);
+    changed();
+    done
+}
+
+fn view<T>(account: &str, relation: &str, call: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+    let mut view = VIEW.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = format!("{account}/{relation}");
+    if view.as_ref().is_none_or(|(k, _)| *k != key) {
+        *view = Some((key, with(|own| book(|b| b.view(own, account, relation)))?));
+    }
+    call(&mut view.as_mut().context("That client is gone")?.1)
+}
+
+pub fn open_book(path: String) -> Result<()> {
+    let opened = Book::open(&path)?;
+    *BOOK.lock().unwrap_or_else(PoisonError::into_inner) = Some(opened);
+    changed();
+    Ok(())
+}
+
+pub fn coach_reset() -> Result<()> {
+    with(|s| s.coach_reset())
+}
+
+/// Erases the trainer and the clients held for anyone but the one signed in.
+pub fn coach_keep_only(account: String) -> Result<()> {
+    write(|b| b.keep_only(&account))?;
+    with(|s| s.coach_keep_only(&account))
+}
+
+pub fn coach_mine_set(account: String, mine: String) -> Result<()> {
+    with(|s| s.coach_mine_set(&account, &mine))
+}
+
+pub fn coach_mine(account: String) -> Result<Option<CoachMine>> {
+    with(|s| s.coach_mine(&account))
+}
+
+pub fn coach_compose(
+    account: String,
+    today: String,
+    week_of: String,
+    now_ms: i64,
+) -> Result<Option<String>> {
+    with(|s| s.coach_compose(&account, &today, &week_of, now_ms))
+}
+
+pub fn coach_apply(
+    account: String,
+    request: Option<String>,
+    answer: String,
+    today: String,
+    now_ms: i64,
+) -> Result<bool> {
+    with(|s| s.coach_apply(&account, request.as_deref(), &answer, &today, now_ms))
+}
+
+pub fn coach_changes(account: String, today: String) -> Result<Vec<CoachChange>> {
+    with(|s| s.coach_changes(&account, &today))
+}
+
+pub fn coach_seen(key: String, version: i64) -> Result<()> {
+    with(|s| s.coach_seen(&key, version))
+}
+
+pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<()> {
+    with(|s| s.coach_ask(&key, ask, version))
+}
+
+pub fn book_wipe() -> Result<bool> {
+    write(|b| b.wipe())
+}
+
+pub fn book_save_clients(account: String, pages: Vec<String>) -> Result<()> {
+    write(|b| b.save_clients(&account, &pages))
+}
+
+pub fn book_clients(account: String) -> Result<Vec<CoachClient>> {
+    book(|b| b.clients(&account))
+}
+
+pub fn book_forget(account: String, relation: String) -> Result<()> {
+    write(|b| b.forget(&account, &relation))
+}
+
+/// What to read the training since, and the workouts after.
+pub fn book_cursors(account: String, relation: String) -> Result<(i64, i64)> {
+    book(|b| b.cursors(&account, &relation))
+}
+
+pub fn book_weight(account: String, relation: String) -> Result<Option<i64>> {
+    book(|b| b.weight(&account, &relation))
+}
+
+pub fn book_apply_training(
+    account: String,
+    relation: String,
+    request: Option<String>,
+    answer: String,
+) -> Result<()> {
+    write(|b| b.apply_training(&account, &relation, request.as_deref(), &answer))
+}
+
+pub fn book_apply_log(account: String, relation: String, answer: String) -> Result<bool> {
+    write(|b| b.apply_log(&account, &relation, &answer))
+}
+
+pub fn book_waiting(account: String, relation: String) -> Result<CoachWaiting> {
+    book(|b| b.waiting(&account, &relation))
+}
+
+pub fn book_compose(account: String, relation: String) -> Result<Option<String>> {
+    book(|b| b.compose(&account, &relation))
+}
+
+pub fn book_set_day(
+    account: String,
+    relation: String,
+    day: u8,
+    routine: Option<Routine>,
+    today: String,
+) -> Result<()> {
+    let done = with(|own| book(|b| b.set_day(own, &account, &relation, day, routine, &today)));
+    changed();
+    done
+}
+
+pub fn book_swap(account: String, relation: String, a: u8, b: u8, today: String) -> Result<()> {
+    let done = with(|own| book(|book| book.swap(own, &account, &relation, a, b, &today)));
+    changed();
+    done
+}
+
+/// `routine` is one of the client's, as [`view_week`] numbers them.
+pub fn book_save_routine(account: String, relation: String, routine: Routine) -> Result<()> {
+    let done = with(|own| book(|b| b.save_routine(own, &account, &relation, routine)));
+    changed();
+    done
+}
+
+pub fn book_give(account: String, relation: String, plan: Plan) -> Result<()> {
+    let done = with(|own| book(|b| b.give(own, &account, &relation, plan)));
+    changed();
+    done
+}
+
+pub fn book_as_week(account: String, relation: String, date: String) -> Result<()> {
+    write(|b| b.as_week(&account, &relation, &date))
+}
+
+pub fn book_answer(account: String, relation: String, key: String, give_back: bool) -> Result<()> {
+    write(|b| b.answer(&account, &relation, &key, give_back))
+}
+
+/// As [`week_overview`], of a client.
+pub fn view_week(
+    account: String,
+    relation: String,
+    day_starts_ms: Vec<i64>,
+    dates: Vec<String>,
+    next_dates: Vec<String>,
+    today: u8,
+) -> Result<WeekOverview> {
+    view(&account, &relation, |s| {
+        s.week_overview(day_starts_ms, dates, next_dates, today)
+    })
+}
+
+pub fn view_exercise(account: String, relation: String, id: String) -> Result<Exercise> {
+    view(&account, &relation, |s| s.exercise(&id))
+}
+
+pub fn view_exercise_progress(
+    account: String,
+    relation: String,
+    id: String,
+    from_ms: i64,
+) -> Result<Vec<ProgressPoint>> {
+    view(&account, &relation, |s| s.exercise_progress(&id, from_ms))
+}
+
+pub fn view_exercise_records(
+    account: String,
+    relation: String,
+    id: String,
+) -> Result<Vec<ExerciseRecord>> {
+    view(&account, &relation, |s| s.exercise_records(&id))
+}
+
+pub fn view_exercise_history(
+    account: String,
+    relation: String,
+    exercise_id: String,
+    before_ms: Option<i64>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<Vec<ExerciseSession>> {
+    view(&account, &relation, |s| {
+        s.exercise_history(&exercise_id, before_ms.zip(before_id), limit)
+    })
+}
+
+pub fn view_workouts(
+    account: String,
+    relation: String,
+    before_ms: Option<i64>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<Vec<WorkoutSummary>> {
+    view(&account, &relation, |s| {
+        s.workouts(before_ms.zip(before_id), limit)
+    })
+}
+
+pub fn view_workout(account: String, relation: String, id: i64) -> Result<Workout> {
+    view(&account, &relation, |s| s.workout(id))
 }

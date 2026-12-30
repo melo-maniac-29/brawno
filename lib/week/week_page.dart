@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -105,6 +106,7 @@ class _WeekPageState extends State<WeekPage> {
             ],
           ),
         ),
+        if (week.active && _draft == null) const ChangeNotes(),
         for (var day = 0; day < 7; day++) _day(context, data, day),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -158,23 +160,12 @@ class _WeekPageState extends State<WeekPage> {
       for (var i = 0; i < 7; i++)
         if (i != day && week.days[i] == week.days[day]) weekdayNames[i],
     ];
-    final chosen = await chooseOption<String>(
+    final chosen = await chooseDayOption(
       context,
-      title: weekdayNames[day],
-      about: routine == null ? 'Rest day' : '${routine.name}, ${routineMinutes(routine, data.routines.exercises)} min',
-      options: [
-        ('put', Icons.swap_horiz, routine == null ? 'Put a workout here' : 'Put another workout here', null),
-        if (routine != null) ...[
-          ('move', Icons.swap_vert, 'Move to another day', 'The two days swap places'),
-          (
-            'edit',
-            Icons.edit_outlined,
-            'Change the exercises',
-            also.isEmpty ? 'Only in your copy' : 'Changes it on ${also.join(' and ')} too',
-          ),
-          ('rest', Icons.dark_mode_outlined, 'Make it a rest day', null),
-        ],
-      ],
+      day: day,
+      routine: routine,
+      exercises: data.routines.exercises,
+      also: also,
     );
     if (!mounted || chosen == null) return;
     switch (chosen) {
@@ -206,21 +197,7 @@ class _WeekPageState extends State<WeekPage> {
   Future<void> _move(_Data data, int from) async {
     final week = data.week;
     final names = weekNames(week, data.routines.byId);
-    final to = await chooseOption<int>(
-      context,
-      title: 'Move ${names[from]}',
-      about: 'Pick the day. The two days swap places.',
-      options: [
-        for (var i = 0; i < 7; i++)
-          if (i != from)
-            (
-              i,
-              names[i] == null ? Icons.dark_mode_outlined : Icons.fitness_center,
-              weekdayNames[i],
-              names[i] ?? 'Rest',
-            ),
-      ],
-    );
+    final to = await chooseSwap(context, names, from);
     if (to == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final days = [...week.days];

@@ -50,6 +50,11 @@ const values = {
   my_invites: [viewer, 0],
   friends: [viewer, TOP],
   to_review: [],
+  coach_clients: [viewer, 0],
+  coach_invites: [viewer, 0],
+  coach_invited: [viewer, 0],
+  coach_expired: [0],
+  coach_sent_old: [0],
   reported: [],
 }
 

@@ -5,8 +5,11 @@
 mod card;
 mod catalog;
 pub mod check;
+mod coach;
+mod coach_store;
 mod google;
 pub mod may;
+mod notes;
 mod page;
 mod people;
 mod plans;
@@ -35,18 +38,23 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
     }
 }
 
-/// The daily job (`triggers` in wrangler.jsonc).
+/// The daily job's time in wrangler.jsonc. The other one there only empties stores.
+const DAILY: &str = "17 3 * * *";
+
+/// The jobs on a clock (`triggers` in wrangler.jsonc).
 #[event(scheduled)]
-async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     match env.d1("DB") {
-        Ok(db) => {
+        Ok(db) if event.cron() == DAILY => {
             let now = web_sys::js_sys::Date::now() as i64;
             session::clean(&db, now).await;
             if let Err(fail) = team::sweep(&env, &db, now).await {
                 fail.log("daily job: teams");
             }
+            coach::clean(&env, &db, now).await;
         }
-        Err(e) => Fail::from(e).log("daily job"),
+        Ok(db) => coach::reconcile(&env, &db).await,
+        Err(e) => Fail::from(e).log("job"),
     }
 }
 
@@ -96,6 +104,27 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Delete, ["v1", "plans", id]) => to!("DELETE plan", plans::take_down(&mut call, id)),
         (Post, ["v1", "plans", id, "use"]) => to!("POST use", plans::count_use(&mut call, id)),
         (Post, ["v1", "reports"]) => to!("POST report", plans::report(&mut call)),
+        (Post, ["v1", "coach", "invites"]) => to!("POST coach invite", coach::invite(&mut call)),
+        (Get, ["v1", "coach", "invites"]) => to!("GET coach invites", coach::invites(&mut call)),
+        (Delete, ["v1", "coach", "invites", code]) => {
+            to!("DELETE coach invite", coach::withdraw(&mut call, code))
+        }
+        (Post, ["v1", "coach", "preview"]) => to!("POST preview", coach::preview(&mut call)),
+        (Post, ["v1", "coach", "accept"]) => to!("POST accept", coach::accept(&mut call)),
+        (Get, ["v1", "coach"]) => to!("GET coach", coach::mine(&mut call)),
+        (Post, ["v1", "coach", "end"]) => to!("POST coach end", coach::leave(&mut call)),
+        (Put, ["v1", "coach", "sharing"]) => to!("PUT sharing", coach::share(&mut call)),
+        (Get, ["v1", "coach", "training"]) => to!("GET training", coach::training(&mut call)),
+        (Post, ["v1", "coach", "sync"]) => to!("POST sync", coach::sync(&mut call)),
+        (Get, ["v1", "clients"]) => to!("GET clients", coach::clients(&mut call)),
+        (Delete, ["v1", "clients", id]) => to!("DELETE client", coach::drop_client(&mut call, id)),
+        (Get, ["v1", "clients", id, "training"]) => {
+            to!("GET client training", coach::client_training(&mut call, id))
+        }
+        (Put, ["v1", "clients", id, "plan"]) => to!("PUT client plan", coach::plan(&mut call, id)),
+        (Get, ["v1", "clients", id, "workouts"]) => {
+            to!("GET client workouts", coach::client_workouts(&mut call, id))
+        }
         (Post, ["v1", "teams"]) => to!("POST team", team::start(&mut call)),
         (Post, ["v1", "teams", "join"]) => to!("POST join", team::join(&mut call)),
         (Post, ["v1", "teams", "look"]) => to!("POST look", team::look(&mut call)),

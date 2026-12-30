@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Whether a shipped exercise is timed. None for people's own.
-fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
+pub(crate) fn shipped(db: &Connection) -> impl Fn(&str) -> Option<bool> + '_ {
     |id| {
         let exercise = catalog::get(db, id).ok()?;
         (!exercise.custom).then(|| exercise.kind.is_timed())
@@ -87,7 +87,7 @@ impl Store {
         );
         let plan = file::read(json, shipped(&self.db))?;
         let week = plan.week_days();
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         let mut ids = HashMap::new();
         for own in plan.exercises {
             let uid = own.id.trim_start_matches(file::OWN);
