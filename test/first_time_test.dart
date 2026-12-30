@@ -282,6 +282,7 @@ void main() {
   });
 
   testWidgets('a first plan taken on a Tuesday begins with its first workout on Wednesday', (tester) async {
+    final semantics = tester.ensureSemantics();
     clock = DateTime(2026, 12, 29, 12).millisecondsSinceEpoch;
     await tester.openApp();
     await tester.toPlan();
@@ -293,16 +294,13 @@ void main() {
     // The dates behind it are how the plan began: there is nothing to take back.
     expect(find.text('Undo'), findsNothing);
     expect(find.textContaining('Only this date'), findsNothing);
+    // Monday was before the plan: no bar, and nothing in the week.
+    expect(find.bySemanticsLabel('This week, Wednesday to do, Friday to do'), findsOneWidget);
     final week = await tester.ask(() => viewWeek(DateTime(2026, 12, 29)));
     final names = {for (final r in await tester.ask(store.routines)) r.id: r.name};
-    expect(
-      [for (final d in week) names[d.routineId]],
-      [
-        // Monday is over: it keeps what the week says, and is not a missed day.
-        'Full body 1', null, 'Full body 1', null, 'Full body 2', null, null,
-      ],
-    );
+    expect([for (final d in week) names[d.routineId]], [null, null, 'Full body 1', null, 'Full body 2', null, null]);
     expect(week.where((d) => d.missed), isEmpty);
+    semantics.dispose();
   });
 
   testWidgets('I want to go gently leads to the gentle plan for every number of days', (tester) async {

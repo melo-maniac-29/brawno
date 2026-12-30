@@ -941,7 +941,7 @@ const THREE: &[(usize, &str, &str)] = &[(0, "A", "press"), (2, "B", "row"), (4, 
 fn a_first_plan_taken_midweek_begins_with_its_first_workout() {
     let mut s = store();
     take_up(&mut s, THREE, 4, DATES[1]);
-    assert_eq!(called(&s, 1), names(["A", "", "A", "", "B", "", ""]));
+    assert_eq!(called(&s, 1), names(["", "", "A", "", "B", "", ""]));
     // It is how the plan began, not a change somebody made: nothing to take back is shown.
     assert!(view(&s, 1).iter().all(|d| !d.changed && !d.missed));
     let overview = overview(&s, 1);
@@ -970,12 +970,12 @@ fn a_later_plan_or_one_after_training_runs_as_written() {
     let mut s = store();
     take_up(&mut s, &[(0, "Old", "press")], 1, DATES[0]);
     take_up(&mut s, THREE, 4, DATES[1]);
-    assert_eq!(called(&s, 1), names(["A", "", "B", "", "C", "", ""]));
+    assert_eq!(called(&s, 1), names(["", "", "B", "", "C", "", ""]));
 
     let mut s = store();
     done_at(&mut s, MONDAY - DAY);
     take_up(&mut s, THREE, 4, DATES[1]);
-    assert_eq!(called(&s, 1), names(["A", "", "B", "", "C", "", ""]));
+    assert_eq!(called(&s, 1), names(["", "", "B", "", "C", "", ""]));
 }
 
 #[test]
@@ -984,11 +984,38 @@ fn a_first_plan_never_puts_one_muscle_on_two_days_in_a_row() {
     // Sunday would get Monday's chest, the day before Monday has it again.
     let mut s = store();
     take_up(&mut s, &slots, 4, DATES[1]);
-    assert_eq!(called(&s, 1), names(["A", "", "", "", "", "", "B"]));
+    assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "B"]));
     assert!(!s.has_changes_from(DATES[0].into()).unwrap());
 
     // Three sets are not hard.
     let mut s = store();
     take_up(&mut s, &slots, 3, DATES[1]);
-    assert_eq!(called(&s, 1), names(["A", "", "", "", "", "", "A"]));
+    assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "A"]));
+}
+
+#[test]
+fn days_before_the_week_was_taken_into_use_are_not_training_days() {
+    let mut s = store();
+    let (a, b) = (named(&mut s, "A"), named(&mut s, "B"));
+    let id = s
+        .save_week(week("Plan", &[(0, a), (1, b), (4, a)]), DATES[0].into())
+        .unwrap();
+    // Something else was really trained on the Monday.
+    done_at(&mut s, MONDAY + 3_600_000);
+    let before = (s.weeks().unwrap(), s.weeks_in_a_row(vec![MONDAY]).unwrap());
+    s.use_week(id, DATES[2].into()).unwrap();
+
+    let days = view(&s, 3);
+    let planned: Vec<_> = days.iter().map(|d| d.routine_id).collect();
+    assert_eq!(planned, [None, None, None, None, Some(a), None, None]);
+    assert!(days[0].done_workout.is_some());
+    assert!(missed(&s, 6).contains(&4));
+    assert_eq!(missed(&s, 3), [0u8; 0]);
+    // The week itself, which is what is shared, and weeks in a row are as before.
+    assert_eq!(s.weeks().unwrap()[0].days, before.0[0].days);
+    assert_eq!(s.weeks_in_a_row(vec![MONDAY]).unwrap(), before.1);
+
+    // A date changed by hand stands, also before that day.
+    s.set_date(DATES[1].into(), Some(b)).unwrap();
+    assert_eq!(view(&s, 3)[1].routine_id, Some(b));
 }

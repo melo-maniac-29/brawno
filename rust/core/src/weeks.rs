@@ -578,10 +578,11 @@ impl Store {
                 change.query_row([&date], |r| r.get(0)).optional()?;
             let routine_id = match (changed, &active) {
                 (Some(routine), _) => routine,
-                (None, Some((_, week))) => slot
+                // Days before the week was taken into use were never its training days.
+                (None, Some((since, week))) if date >= *since => slot
                     .query_row(params![week, day], |r| r.get(0))
                     .optional()?,
-                (None, None) => None,
+                (None, _) => None,
             };
             let at = usize::from(day);
             let (from, to) = (day_starts_ms[at], day_starts_ms[at + 1]);
@@ -596,7 +597,8 @@ impl Store {
                 Some(id) => Some(id),
                 None => first_done(&self.db, from, to)?,
             };
-            // Days before the week was in use were never planned. Made up ones are taken off below.
+            // A date changed before the week was in use is not one of its misses. Made up ones are
+            // taken off below.
             let missed = day < today
                 && routine_id.is_some()
                 && done_workout.is_none()
