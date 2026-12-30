@@ -20,6 +20,8 @@ pub const MAX_WORKOUTS: usize = 50;
 pub const MAX_SETS: usize = 200;
 /// Plan changes in one request.
 pub const MAX_CHANGES: usize = 20;
+/// Body weights in one request, and deleted ones.
+pub const MAX_WEIGHTS: usize = 100;
 /// The largest week or routine of one [`Change`].
 pub const MAX_VALUE: usize = 64 * 1024;
 /// The key of the week's slot. A date's slot is `date:YYYY-MM-DD`.
@@ -333,4 +335,45 @@ pub struct Log {
     pub items: Vec<Logged>,
     pub after: i64,
     pub more: bool,
+}
+
+impl Sync {
+    /// The length of every list and the most it may hold. All fields are named, so that a new list
+    /// cannot be left out.
+    pub fn lists(&self) -> [(usize, usize); 6] {
+        let Sync {
+            v: _,
+            relation: _,
+            since: _,
+            week_of: _,
+            sent_ms: _,
+            changes,
+            workouts,
+            removed,
+            weights,
+            unweighed,
+            asks,
+        } = self;
+        [
+            (changes.len(), MAX_CHANGES),
+            (workouts.len(), MAX_WORKOUTS),
+            (removed.len(), MAX_WORKOUTS),
+            (weights.len(), MAX_WEIGHTS),
+            (unweighed.len(), MAX_WEIGHTS),
+            (asks.len(), MAX_CHANGES),
+        ]
+    }
+}
+
+impl PlanChanges {
+    /// As [`Sync::lists`].
+    pub fn lists(&self) -> [(usize, usize); 1] {
+        let PlanChanges {
+            v: _,
+            relation: _,
+            since: _,
+            changes,
+        } = self;
+        [(changes.len(), MAX_CHANGES)]
+    }
 }

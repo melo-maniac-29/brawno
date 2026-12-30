@@ -6,12 +6,12 @@
 //! longer shared before anything is read.
 use brawno_api::{
     coach::{
-        Accept, Client, Clients, End, Invitation, Invite, Invited, MyCoaching, Redeem, Share,
-        Sharing, Summary, Trainer, MAX_CHANGES, MAX_SYNC, MAX_WORKOUTS,
+        Accept, Change, Client, Clients, End, Invitation, Invite, Invited, MyCoaching, PlanChanges,
+        Redeem, Share, Sharing, Summary, Sync, Trainer, MAX_SYNC,
     },
     Code, Person,
 };
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use worker::{
     js_sys::Uint8Array, D1Database, D1PreparedStatement, Env, Method, Request, RequestInit,
     Response,
@@ -584,80 +584,69 @@ fn from_object(response: Response) -> Answer {
     Ok(answer)
 }
 
-/// The body of a write to a store: meant for this relation, and counted against the day.
-async fn counted(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<Vec<u8>> {
-    type Items = Vec<serde::de::IgnoredAny>;
-    // Each line of a note on a planned exercise is marked in the store: an item of its own.
-    #[derive(Deserialize, Default)]
-    struct Noted {
-        #[serde(default)]
-        notes: String,
+/// What of a request to write to a store is counted.
+struct Asked {
+    relation: String,
+    changes: Vec<Change>,
+    lists: Vec<(usize, usize)>,
+}
+
+impl From<Sync> for Asked {
+    fn from(sent: Sync) -> Asked {
+        let lists = sent.lists().to_vec();
+        Asked {
+            relation: sent.relation,
+            changes: sent.changes,
+            lists,
+        }
     }
-    #[derive(Deserialize, Default)]
-    struct Holds {
-        #[serde(default)]
-        exercises: Vec<Noted>,
+}
+
+impl From<PlanChanges> for Asked {
+    fn from(sent: PlanChanges) -> Asked {
+        let lists = sent.lists().to_vec();
+        Asked {
+            relation: sent.relation,
+            changes: sent.changes,
+            lists,
+        }
     }
-    #[derive(Deserialize, Default)]
-    struct Planned {
-        #[serde(default)]
-        routines: Vec<Holds>,
-    }
-    #[derive(Deserialize)]
-    struct Changed {
-        #[serde(default)]
-        value: Option<serde_json::Value>,
-    }
-    #[derive(Deserialize)]
-    struct Only {
-        relation: String,
-        #[serde(default)]
-        changes: Vec<Changed>,
-        #[serde(default)]
-        workouts: Items,
-        #[serde(default)]
-        removed: Items,
-        #[serde(default)]
-        weights: Items,
-        #[serde(default)]
-        unweighed: Items,
-        #[serde(default)]
-        asks: Items,
-    }
+}
+
+/// The body of a write to a store: meant for this relation, and counted against the day. It is read
+/// as the store reads it, so that nothing the store takes goes uncounted.
+async fn counted<T>(call: &mut Call, caller: &Caller, found: &Relation) -> Answer<Vec<u8>>
+where
+    T: DeserializeOwned,
+    Asked: From<T>,
+{
     let body = call.body(MAX_SYNC).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
-    let sent: Only = web::parse(&body)?;
+    let sent = Asked::from(web::parse::<T>(&body)?);
     same(found, &sent.relation)?;
     call.count_write(&caller.id).await?;
-    let lists = [
-        (sent.changes.len(), MAX_CHANGES),
-        (sent.workouts.len(), MAX_WORKOUTS),
-        (sent.removed.len(), MAX_WORKOUTS),
-        (sent.weights.len(), 100),
-        (sent.unweighed.len(), 100),
-        (sent.asks.len(), MAX_CHANGES),
-    ];
-    // What the object will refuse anyway is not counted.
-    if lists.iter().all(|(length, most)| length <= most) {
-        let lines: usize = sent
-            .changes
-            .iter()
-            .filter_map(|c| c.value.as_ref())
-            .filter_map(|v| Planned::deserialize(v).ok())
-            .flat_map(|p| p.routines)
-            .flat_map(|r| r.exercises)
-            .map(|e| notes::lines(&e.notes))
-            .sum();
-        let items: usize = lists.iter().map(|(length, _)| length).sum();
-        count_items(call, &caller.id, items + lines.min(notes::PER_REQUEST)).await?;
+    if sent.lists.iter().any(|(length, most)| length > most) {
+        return Err(Fail::saying(Code::BadRequest, "A list is too long"));
     }
+    // Each line of a note on a planned exercise is marked in the store: an item of its own.
+    let lines: usize = sent
+        .changes
+        .iter()
+        .filter_map(|c| c.value.as_ref())
+        .filter_map(|v| serde_json::from_str::<fit_plan::Plan>(v.get()).ok())
+        .flat_map(|p| p.routines)
+        .flat_map(|r| r.exercises)
+        .map(|e| notes::lines(&e.notes))
+        .sum();
+    let items: usize = sent.lists.iter().map(|(length, _)| length).sum();
+    count_items(call, &caller.id, items + lines.min(notes::PER_REQUEST)).await?;
     Ok(body)
 }
 
 pub async fn sync(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, &caller.id, Action::AsClient).await?;
-    let body = counted(call, &caller, &found).await?;
+    let body = counted::<Sync>(call, &caller, &found).await?;
     write_object(call, &found, "sync", false, &body).await
 }
 
@@ -689,7 +678,7 @@ async fn count_items(call: &Call, account: &str, items: usize) -> Answer<()> {
 pub async fn plan(call: &mut Call, client: &str) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, client, Action::AsTrainer).await?;
-    let body = counted(call, &caller, &found).await?;
+    let body = counted::<PlanChanges>(call, &caller, &found).await?;
     write_object(call, &found, "plan", true, &body).await
 }
 

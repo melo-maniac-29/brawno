@@ -11,7 +11,7 @@ use std::{
 use brawno_api::{
     coach::{
         Ask, Author, Change, Entry, Log, Logged, PlanChanges, Slot, Sync, Training, Weight,
-        Workout, MAX_CHANGES, MAX_SETS, MAX_VALUE, MAX_WORKOUTS, VERSION, WEEK,
+        Workout, MAX_SETS, MAX_VALUE, MAX_WORKOUTS, VERSION, WEEK,
     },
     Code,
 };
@@ -157,6 +157,14 @@ fn raw(value: &Option<String>) -> Answer<Option<Box<RawValue>>> {
             RawValue::from_string(json.to_string()).map_err(Fail::internal)?,
         )),
     }
+}
+
+/// Refuses a request with any list too long, before anything of it is written.
+fn within(lists: &[(usize, usize)]) -> Answer<()> {
+    if lists.iter().any(|(length, most)| length > most) {
+        return Err(bad("length of a list"));
+    }
+    Ok(())
 }
 
 /// The plan of a change, checked. A date takes one routine.
@@ -446,9 +454,6 @@ impl Db<'_> {
     /// Writes changes of the plan. Gives the ids of those of the client that the trainer's had
     /// overtaken.
     fn change(&self, changes: Vec<Change>, head: &Head) -> Answer<Vec<String>> {
-        if changes.len() > MAX_CHANGES {
-            return Err(bad("list of changes"));
-        }
         let today = now() / DAY_MS;
         // All are checked before the first is written.
         let mut lost = Vec::new();
@@ -554,9 +559,6 @@ impl Db<'_> {
     }
 
     fn ask(&self, asks: Vec<Ask>) -> Answer<()> {
-        if asks.len() > MAX_CHANGES {
-            return Err(bad("list of asks"));
-        }
         for ask in asks {
             let Some(mut slot) = self.slot(&ask.key)? else {
                 continue;
@@ -657,7 +659,7 @@ impl Db<'_> {
     fn weights(&self, weights: Vec<Weight>, head: &Head) -> Answer<()> {
         let latest = now() + DAY_MS;
         let ok = |w: &Weight| (1..=latest).contains(&w.at_ms) && (1..=1_000_000).contains(&w.grams);
-        if weights.len() > 100 || !weights.iter().all(ok) {
+        if !weights.iter().all(ok) {
             return Err(bad("body weight"));
         }
         if !head.weight || weights.is_empty() {
@@ -855,9 +857,7 @@ impl Db<'_> {
         if sync.v > VERSION || !monday {
             return Err(bad("request"));
         }
-        if sync.workouts.len() > MAX_WORKOUTS || sync.removed.len() > MAX_WORKOUTS {
-            return Err(bad("list of workouts"));
-        }
+        within(&sync.lists())?;
         self.client_has(sync.since)?;
         if !sync.changes.is_empty() {
             self.prune()?;
@@ -896,6 +896,7 @@ impl Db<'_> {
         if asked.v > VERSION {
             return Err(bad("request"));
         }
+        within(&asked.lists())?;
         self.prune()?;
         let lost = self.change(asked.changes, head)?;
         self.training(asked.since, lost, head)
