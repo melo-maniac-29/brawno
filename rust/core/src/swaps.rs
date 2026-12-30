@@ -5,8 +5,26 @@ use anyhow::{Context, Result};
 /// How many are offered.
 const OFFERED: usize = 3;
 
-/// Too much to offer someone who has not done them; a plan may still name them.
-const HARD: [&str; 3] = ["pull-ups", "barbell-squat", "barbell-deadlift"];
+/// Of the well known ones, those too hard for someone who has not done them: a body weight to pull
+/// or push up, a balance on one leg, a heavy bar to get into place and keep there. A plan may
+/// still name them. A new one in `common.json` belongs here or not: decide.
+const HARD: [&str; 12] = [
+    "barbell-bench-press",
+    "barbell-bent-over-row",
+    "barbell-deadlift",
+    "barbell-hip-thrust",
+    "barbell-incline-bench-press",
+    "barbell-overhead-press",
+    "barbell-romanian-deadlift",
+    "barbell-squat",
+    "chin-ups",
+    "dumbbell-bulgarian-split-squat",
+    "parallel-bar-dips",
+    "pull-ups",
+];
+
+/// The same movement under two ids: with one of them offered, the other is not.
+const TWINS: [(&str, &str); 1] = [("dumbbell-row-unilateral", "dumbbell-single-arm-row")];
 
 /// Equipment that stands in one place, which someone else can have.
 const STATIONS: [&str; 6] = [
@@ -113,7 +131,16 @@ impl Store {
                 break;
             }
             let e = self.exercise(&id)?;
-            let fits = e.muscles.first().map(|m| &m.name) == main
+            // The catalogue files rows under the upper back. They are what stands in for a lat
+            // machine without pulling up one's own weight.
+            let theirs = e.muscles.first().map(|m| &m.name);
+            let row_for_lats = main.is_some_and(|m| m == "Lats")
+                && theirs.is_some_and(|m| m == "Upper Back")
+                && e.id.split('-').any(|word| word == "row");
+            let twin = TWINS
+                .iter()
+                .any(|&(one, other)| e.id == other && found.iter().any(|f| f.id == one));
+            let fits = (theirs == main || row_for_lats) && !twin
                 // Sets of reps for sets of reps, a hold for a hold.
                 && (e.kind == taken.kind || !e.kind.is_timed() && !taken.kind.is_timed())
                 // Help with a lift is not swapped for the lift without it.

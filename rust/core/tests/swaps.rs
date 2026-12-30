@@ -66,7 +66,11 @@ fn a_taken_pulldown_offers_no_pulldown() {
 fn the_plans_swaps_come_first_then_the_same_muscle_done_before() {
     let mut s = store();
     let fresh = offered(&mut s, &[("lat-pulldown", &[])]);
-    assert_eq!(fresh, ["chin-ups"], "the well known ones for the lats");
+    assert_eq!(
+        fresh,
+        ["machine-seated-cable-row", "dumbbell-single-arm-row"],
+        "rows, for someone who cannot pull up"
+    );
     done_before(&mut s, "band-pullover", 1000);
     done_before(&mut s, "chin-ups", 2000);
     let found = offered(&mut s, &[("lat-pulldown", &["machine-seated-cable-row"])]);
@@ -97,18 +101,60 @@ fn the_hard_ones_are_offered_only_to_who_has_done_them() {
     let mut s = store();
     for (taken, hard) in [
         ("lat-pulldown", "pull-ups"),
+        ("lat-pulldown", "chin-ups"),
+        ("machine-chest-press", "barbell-bench-press"),
+        ("machine-chest-press", "barbell-incline-bench-press"),
+        ("machine-chest-press", "parallel-bar-dips"),
         ("machine-leg-extension", "barbell-squat"),
+        ("machine-leg-extension", "dumbbell-bulgarian-split-squat"),
         ("barbell-hip-thrust", "barbell-deadlift"),
+        ("machine-hip-thrust", "barbell-hip-thrust"),
+        ("seated-leg-curl", "barbell-romanian-deadlift"),
+        ("machine-seated-cable-row", "barbell-bent-over-row"),
+        ("machine-chest-press", "barbell-overhead-press"),
     ] {
-        let fresh = offered(&mut s, &[(taken, &[])]);
+        let mut s2 = store();
+        let fresh = offered(&mut s2, &[(taken, &[])]);
         assert!(!fresh.contains(&hard.to_string()), "{taken}: {fresh:?}");
         // A plan that names it knows whom it is for.
-        let planned = offered(&mut s, &[(taken, &[hard])]);
+        let planned = offered(&mut s2, &[(taken, &[hard])]);
+        // The overhead press is for another muscle: only a plan offers it for the chest.
         assert_eq!(planned[0], hard, "{taken}");
-        done_before(&mut s, hard, 1000);
-        let found = offered(&mut s, &[(taken, &[])]);
-        assert!(found.contains(&hard.to_string()), "{taken}: {found:?}");
+        if hard != "barbell-overhead-press" {
+            done_before(&mut s2, hard, 1000);
+            let found = offered(&mut s2, &[(taken, &[])]);
+            assert!(found.contains(&hard.to_string()), "{taken}: {found:?}");
+        }
     }
+    // And in one who has done nothing, none of them for anything on a station.
+    let hard = [
+        "pull-ups",
+        "chin-ups",
+        "parallel-bar-dips",
+        "dumbbell-bulgarian-split-squat",
+    ];
+    for taken in [
+        "lat-pulldown",
+        "machine-leg-press",
+        "machine-pec-fly",
+        "cable-rope-pushdown",
+    ] {
+        let found = offered(&mut s, &[(taken, &[])]);
+        assert!(
+            found.iter().all(|id| !hard.contains(&id.as_str())),
+            "{taken}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn one_movement_under_two_names_is_offered_once() {
+    let mut s = store();
+    let found = offered(&mut s, &[("lat-pulldown", &["dumbbell-row-unilateral"])]);
+    assert_eq!(
+        found,
+        ["dumbbell-row-unilateral", "machine-seated-cable-row"]
+    );
 }
 
 #[test]
@@ -119,8 +165,7 @@ fn what_is_already_in_the_workout_is_not_offered() {
         &[
             ("lat-pulldown", &["machine-seated-cable-row"]),
             ("machine-seated-cable-row", &[]),
-            ("pull-ups", &[]),
-            ("chin-ups", &[]),
+            ("dumbbell-single-arm-row", &[]),
         ],
     );
     assert_eq!(found, Vec::<String>::new());
@@ -130,7 +175,14 @@ fn what_is_already_in_the_workout_is_not_offered() {
 fn who_needs_help_to_pull_up_is_not_told_to_do_it_without() {
     let mut s = store();
     let found = offered(&mut s, &[("machine-assisted-pull-up", &["lat-pulldown"])]);
-    assert_eq!(found, ["lat-pulldown"]);
+    assert_eq!(
+        found,
+        [
+            "lat-pulldown",
+            "machine-seated-cable-row",
+            "dumbbell-single-arm-row"
+        ]
+    );
 }
 
 /// Every exercise on a machine, bench, rack or cable in our plans, and what is offered for it to
