@@ -602,6 +602,26 @@ impl Store {
         answer: &str,
         today: &str,
     ) -> Result<bool> {
+        // All of an answer or none of it, also across a crash. What it calls takes savepoints of
+        // its own inside this one.
+        self.db.execute_batch("SAVEPOINT answer")?;
+        let taken = self.coach_take_in(account, request, answer, today);
+        let end = if taken.is_ok() {
+            "RELEASE answer"
+        } else {
+            "ROLLBACK TO answer; RELEASE answer"
+        };
+        self.db.execute_batch(end)?;
+        taken
+    }
+
+    fn coach_take_in(
+        &mut self,
+        account: &str,
+        request: Option<&str>,
+        answer: &str,
+        today: &str,
+    ) -> Result<bool> {
         let training: api::Training = from_json(answer)?;
         let Some(state) = self
             .coach_state(account)?
@@ -784,7 +804,7 @@ impl Store {
     ) -> Result<(Plan, Vec<i64>)> {
         let plan = self.read_plan(json)?;
         let before: Option<fit_plan::Plan> = keep.flatten().map(from_json).transpose()?;
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         let have = routines::all(&tx)?;
         let mut ids = Vec::new();
         for mut new in plan.routines.clone() {

@@ -23,7 +23,10 @@ fn mine(relation: &str, history: bool, weight: bool, notes: bool) -> String {
 /// A store with a trainer since Monday, a week in use (Upper on Monday and Thursday) and a finished
 /// workout from before and one from after that day.
 fn client() -> (Store, i64) {
-    let mut s = store();
+    client_in(store())
+}
+
+fn client_in(mut s: Store) -> (Store, i64) {
     let upper = upper(&mut s);
     let mut days = vec![None; 7];
     days[0] = Some(upper);
@@ -968,4 +971,30 @@ fn a_routine_the_trainer_renamed_keeps_the_persons_notes_and_weights() {
     assert_eq!(given.exercises[0].sets[0].target.weight_grams, Some(20_000));
     assert_eq!(given.exercises[0].notes, "seat on 4");
     assert_eq!(given.exercises[1].sets[0].target.weight_grams, Some(40_000));
+}
+
+#[test]
+fn an_answer_is_taken_whole_or_not_at_all() {
+    let path = std::env::temp_dir().join(format!("brawno-answer-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut s = Store::open(path.to_str().unwrap()).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
+    let (mut s, _) = client_in(s);
+    send(&mut s);
+    // The last write of an answer fails.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TRIGGER full BEFORE UPDATE OF seq ON coach BEGIN SELECT RAISE(ABORT, 'full'); END")
+        .unwrap();
+    let given = week_value(
+        "Next",
+        &[Some(("Legs", "squat")), None, None, None, None, None, None],
+    );
+    let answer = training("1", 3, vec![slot("week", 3, given, Value::Null)], vec![]);
+    let (week, routines) = (active(&s), s.routines().unwrap().len());
+    assert!(s.coach_apply("a", None, &answer, TODAY).is_err());
+    assert_eq!((active(&s), s.routines().unwrap().len()), (week, routines));
+    assert_eq!(s.weeks().unwrap().len(), 1);
+    drop(s);
+    std::fs::remove_file(path).unwrap();
 }

@@ -268,7 +268,7 @@ impl Store {
     /// the active week counts missed days from `today` on, so an edit never adds some in the past.
     pub fn save_week(&mut self, week: Week, today: String) -> Result<i64> {
         check_date(&today)?;
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
         let id = write(&tx, &week)?;
         if before.is_some_and(|w| w.active && w.days != week.days) {
@@ -283,7 +283,7 @@ impl Store {
     }
 
     pub fn use_week(&mut self, id: i64, today: String) -> Result<()> {
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         activate(&tx, id, &today)?;
         tx.commit()?;
         Ok(())
@@ -582,7 +582,7 @@ impl Store {
     /// What to do on one date instead of what the week says. None is rest.
     pub fn set_date(&mut self, date: String, routine_id: Option<i64>) -> Result<()> {
         check_date(&date)?;
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         if let Some(id) = routine_id {
             ensure!(
                 routines::find(&tx, id)?.is_some(),

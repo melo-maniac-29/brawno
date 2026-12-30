@@ -87,7 +87,7 @@ impl Store {
         );
         let plan = file::read(json, shipped(&self.db))?;
         let week = plan.week_days();
-        let tx = self.db.transaction()?;
+        let tx = self.db.savepoint()?;
         let mut ids = HashMap::new();
         for own in plan.exercises {
             let uid = own.id.trim_start_matches(file::OWN);
