@@ -6,11 +6,13 @@ use rusqlite::{params, Connection};
 
 use crate::{
     catalog, DoneExercise, ExerciseRecord, Kind, MuscleSets, ProgressPoint, RecordKind, Result,
-    SetType, Store, Values, WorkoutExercise,
+    Section, SetType, Store, Values, WorkoutExercise,
 };
 
 /// How a warm-up set is written in the file.
 const WARM_UP: &str = "\"WarmUp\"";
+/// How the workout part is written there; only it counts.
+const WORKOUT: &str = "\"Workout\"";
 
 fn records_of(kind: Kind) -> &'static [RecordKind] {
     use RecordKind::*;
@@ -89,11 +91,11 @@ fn done_sets(
          CROSS JOIN workout_sets s ON s.workout_exercise_id = e.id
          WHERE e.exercise_id = ?1 AND w.ended_ms IS NOT NULL AND w.started_ms >= ?2
              AND (w.started_ms, w.id) < (?3, ?4)
-             AND s.done_at_ms IS NOT NULL AND s.set_type <> ?5
+             AND s.done_at_ms IS NOT NULL AND s.set_type <> ?5 AND e.section = ?6
          ORDER BY w.started_ms, w.id, s.done_at_ms, e.position, s.position",
     )?;
     let found = statement.query_map(
-        params![exercise_id, from_ms, before.0, before.1, WARM_UP],
+        params![exercise_id, from_ms, before.0, before.1, WARM_UP, WORKOUT],
         |r| {
             Ok(Done {
                 workout_id: r.get(0)?,
@@ -120,6 +122,9 @@ pub(crate) fn mark(
 ) -> Result<()> {
     let mut done: HashMap<String, Vec<(i64, usize, usize)>> = HashMap::new();
     for (e, exercise) in exercises.iter().enumerate() {
+        if exercise.section != Section::Workout {
+            continue;
+        }
         for (s, set) in exercise.sets.iter().enumerate() {
             if let Some(at) = set.done_at_ms.filter(|_| set.set_type != SetType::WarmUp) {
                 let list = done.entry(exercise.exercise.id.clone()).or_default();
@@ -224,10 +229,10 @@ impl Store {
              FROM workouts w CROSS JOIN workout_exercises e ON e.workout_id = w.id
              WHERE w.ended_ms IS NOT NULL AND w.started_ms >= ?1 AND EXISTS (
                  SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = e.id
-                     AND s.done_at_ms IS NOT NULL AND s.set_type <> ?2)
+                     AND s.done_at_ms IS NOT NULL AND s.set_type <> ?2 AND e.section = ?4)
              GROUP BY e.exercise_id ORDER BY times DESC, latest DESC, e.exercise_id LIMIT ?3",
         )?;
-        let found = statement.query_map(params![from_ms, WARM_UP, limit.max(0)], |r| {
+        let found = statement.query_map(params![from_ms, WARM_UP, limit.max(0), WORKOUT], |r| {
             Ok((r.get::<_, String>(0)?, r.get(1)?))
         })?;
         found
@@ -242,7 +247,7 @@ impl Store {
     }
 
     /// Done sets of finished workouts started in `[from_ms, to_ms)`, counted for the main muscle
-    /// of each exercise. Most first.
+    /// of each exercise. Only what [`catalog::is_strength`] counts. Most first.
     pub fn muscle_sets(&self, from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
         let mut statement = self.db.prepare(
             "SELECT e.exercise_id, count(*)
@@ -250,17 +255,20 @@ impl Store {
              CROSS JOIN workout_exercises e ON e.workout_id = w.id
              CROSS JOIN workout_sets s ON s.workout_exercise_id = e.id
              WHERE w.ended_ms IS NOT NULL AND w.started_ms >= ?1 AND w.started_ms < ?2
-                 AND s.done_at_ms IS NOT NULL AND s.set_type <> ?3
+                 AND s.done_at_ms IS NOT NULL AND s.set_type <> ?3 AND e.section = ?4
              GROUP BY e.exercise_id",
         )?;
-        let found = statement.query_map(params![from_ms, to_ms, WARM_UP], |r| {
+        let found = statement.query_map(params![from_ms, to_ms, WARM_UP, WORKOUT], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
         })?;
         let mut counts: HashMap<String, i64> = HashMap::new();
         for item in found {
             let (id, sets) = item?;
-            let muscles = catalog::get(&self.db, &id)?.muscles;
-            if let Some(muscle) = catalog::main_muscle(&muscles) {
+            let exercise = catalog::get(&self.db, &id)?;
+            if !catalog::is_strength(&exercise.id, exercise.kind) {
+                continue;
+            }
+            if let Some(muscle) = catalog::main_muscle(&exercise.muscles) {
                 *counts.entry(muscle.to_string()).or_default() += sets;
             }
         }

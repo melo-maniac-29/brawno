@@ -170,6 +170,7 @@ class Published {
     required this.week,
     required this.routines,
     required this.own,
+    this.around = const [],
   });
 
   factory Published.fromJson(Map<String, dynamic> json) {
@@ -189,6 +190,7 @@ class Published {
         for (final routine in card['routines'] as List? ?? const [])
           [for (final e in routine as List) (id: (e as List)[0] as String, work: e[1] as int, rest: e[2] as int)],
       ],
+      around: [for (final r in card['around'] as List? ?? const []) ((r as List)[0] as int, r[1] as int)],
       own: {
         for (final MapEntry(:key, :value) in (card['own'] as Map? ?? const {}).entries) key as String: value as String,
       },
@@ -209,6 +211,10 @@ class Published {
 
   /// The main muscle of each exercise the author made.
   final Map<String, String> own;
+
+  /// How many of each routine's exercises are warm-up, at its start, and stretch, at its end. Empty
+  /// where none are.
+  final List<(int, int)> around;
 }
 
 typedef Paged<T> = ({List<T> items, String? next});

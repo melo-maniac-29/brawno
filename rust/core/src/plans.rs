@@ -8,7 +8,7 @@ use serde::{de::IgnoredAny, Deserialize};
 
 use crate::{
     catalog, routines, settings, Kind, NewExercise, Place, Plan, PlannedSet, Result, Routine,
-    RoutineExercise, SetType, Store, Values,
+    RoutineExercise, Section, SetType, Store, Values,
 };
 
 /// Whether a shipped exercise is timed. None for people's own.
@@ -52,10 +52,10 @@ pub(crate) fn add_missing(db: &Connection, list: Vec<Routine>) -> Result<Vec<i64
 
 /// The one with this name, or a numbered one of it, with these exercises and these sets.
 fn same_as(all: &[Routine], routine: &Routine) -> Option<i64> {
-    let work = |r: &Routine| -> Vec<(String, Vec<PlannedSet>)> {
+    let work = |r: &Routine| -> Vec<(String, Section, Vec<PlannedSet>)> {
         r.exercises
             .iter()
-            .map(|e| (e.exercise_id.clone(), e.sets.clone()))
+            .map(|e| (e.exercise_id.clone(), e.section, e.sets.clone()))
             .collect()
     };
     let name = routine.name.trim();
@@ -117,19 +117,24 @@ impl Store {
         }
         tx.commit()?;
         let here = |id: String| ids.get(&id).cloned().unwrap_or(id);
-        let routines = plan.routines.into_iter().map(|r| Routine {
-            id: 0,
-            name: r.name,
-            exercises: r
-                .exercises
-                .into_iter()
-                .map(|e| RoutineExercise {
-                    exercise_id: here(e.id),
-                    notes: e.notes,
-                    sets: e.sets.iter().flat_map(planned).collect(),
-                    alternatives: e.swaps.into_iter().map(here).collect(),
-                })
-                .collect(),
+        let routines = plan.routines.into_iter().map(|r| {
+            let mut routine = Routine {
+                id: 0,
+                name: r.name,
+                exercises: r
+                    .exercises
+                    .into_iter()
+                    .map(|e| RoutineExercise {
+                        exercise_id: here(e.id),
+                        section: part_from(e.part),
+                        notes: e.notes,
+                        sets: e.sets.iter().flat_map(planned).collect(),
+                        alternatives: e.swaps.into_iter().map(here).collect(),
+                    })
+                    .collect(),
+            };
+            routines::in_parts(&mut routine);
+            routine
         });
         Ok(Plan {
             routines: routines.collect(),
@@ -223,6 +228,7 @@ impl Store {
                 let timed = catalog::get(&self.db, &e.exercise_id)?.kind.is_timed();
                 exercises.push(file::Exercise {
                     id: there(e.exercise_id)?,
+                    part: part_to(e.section),
                     notes: e.notes,
                     swaps: e
                         .alternatives
@@ -314,6 +320,22 @@ fn joined(sets: &[PlannedSet], timed: bool) -> Vec<file::Sets> {
         }
     }
     all
+}
+
+pub(crate) fn part_from(part: file::Part) -> Section {
+    match part {
+        file::Part::WarmUp => Section::WarmUp,
+        file::Part::Workout => Section::Workout,
+        file::Part::Stretch => Section::Stretch,
+    }
+}
+
+pub(crate) fn part_to(part: Section) -> file::Part {
+    match part {
+        Section::WarmUp => file::Part::WarmUp,
+        Section::Workout => file::Part::Workout,
+        Section::Stretch => file::Part::Stretch,
+    }
 }
 
 pub(crate) fn set_type_from(set_type: file::SetType) -> SetType {

@@ -7,7 +7,7 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
 
 /// What a backup file holds, to say before it replaces anything.
 class BackupSummary {
@@ -733,19 +733,21 @@ class Routine {
 
 class RoutineExercise {
   final String exerciseId;
+  final Section section;
   final String notes;
   final List<PlannedSet> sets;
   final List<String> alternatives;
 
   const RoutineExercise({
     required this.exerciseId,
+    required this.section,
     required this.notes,
     required this.sets,
     required this.alternatives,
   });
 
   @override
-  int get hashCode => exerciseId.hashCode ^ notes.hashCode ^ sets.hashCode ^ alternatives.hashCode;
+  int get hashCode => exerciseId.hashCode ^ section.hashCode ^ notes.hashCode ^ sets.hashCode ^ alternatives.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -753,6 +755,7 @@ class RoutineExercise {
       other is RoutineExercise &&
           runtimeType == other.runtimeType &&
           exerciseId == other.exerciseId &&
+          section == other.section &&
           notes == other.notes &&
           sets == other.sets &&
           alternatives == other.alternatives;
@@ -784,6 +787,17 @@ class RunningRow {
           planned == other.planned &&
           slot == other.slot &&
           sets == other.sets;
+}
+
+/// Which part of a session an exercise belongs to. Parts stand in this order, and only the
+/// workout counts for sets, muscles and records. Not to be confused with [`SetType::WarmUp`], a
+/// lighter set of a lifting exercise.
+enum Section {
+  warmUp,
+  workout,
+  stretch;
+
+  static Future<Section> default_() => RustLib.instance.api.fitCoreModelSectionDefault();
 }
 
 enum SetType { normal, warmUp, drop, failure }
@@ -1007,6 +1021,10 @@ class Workout {
 class WorkoutExercise {
   final PlatformInt64 id;
   final Exercise exercise;
+  final Section section;
+
+  /// Left out for today. It asks for nothing more, and doing a set of it brings it back.
+  final bool skipped;
   final String notes;
   final List<WorkoutSet> sets;
   final List<String> alternatives;
@@ -1014,13 +1032,22 @@ class WorkoutExercise {
   const WorkoutExercise({
     required this.id,
     required this.exercise,
+    required this.section,
+    required this.skipped,
     required this.notes,
     required this.sets,
     required this.alternatives,
   });
 
   @override
-  int get hashCode => id.hashCode ^ exercise.hashCode ^ notes.hashCode ^ sets.hashCode ^ alternatives.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      exercise.hashCode ^
+      section.hashCode ^
+      skipped.hashCode ^
+      notes.hashCode ^
+      sets.hashCode ^
+      alternatives.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1029,6 +1056,8 @@ class WorkoutExercise {
           runtimeType == other.runtimeType &&
           id == other.id &&
           exercise == other.exercise &&
+          section == other.section &&
+          skipped == other.skipped &&
           notes == other.notes &&
           sets == other.sets &&
           alternatives == other.alternatives;

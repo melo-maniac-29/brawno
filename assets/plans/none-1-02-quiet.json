@@ -1,0 +1,133 @@
+{
+ "format": 1,
+ "title": "Quiet workout, 20 min",
+ "about": "No jumping and no noise, so it is fine in a flat. It is short and does not replace a week of training. Your back and arms get less here, because there is nothing to pull on. Stop each set while you could still do 2 or 3 more.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Quiet full body",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold something if you wobble.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "wall-sit",
+     "notes": "Back on a wall.",
+     "sets": [
+      {
+       "count": 2,
+       "seconds": 30,
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-knee-push-ups",
+     "swaps": [
+      "push-up"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        6,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "frog-pump",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        12,
+        20
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "bird-dog",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        10
+       ],
+       "rest": 30
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-wall-shoulder-opening-stretch",
+     "part": "stretch",
+     "notes": "At a wall. Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

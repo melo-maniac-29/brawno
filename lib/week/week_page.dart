@@ -293,6 +293,7 @@ class _WeekPageState extends State<WeekPage> {
     _busy = true;
     await takeWeek(
       context,
+      name: week.name,
       next: weekNames(week, routines.byId),
       use: () async {
         final now = dateText(today());

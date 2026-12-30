@@ -1,0 +1,149 @@
+{
+ "format": 1,
+ "title": "Stretching, 20 min",
+ "about": "Slow moves and holds, for after a long day. Breathe calmly and never push into pain. It does not replace strength training.",
+ "author": "Brawno",
+ "place": "none",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Stretch and loosen",
+   "exercises": [
+    {
+     "id": "marching-on-the-spot",
+     "part": "warm-up",
+     "notes": "Easy. Lift the knees a little more each minute.",
+     "swaps": [
+      "shadow-boxing"
+     ],
+     "sets": [
+      {
+       "seconds": 180,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "arm-circles-front-back",
+     "part": "warm-up",
+     "notes": "Small circles, then bigger.",
+     "sets": [
+      {
+       "reps": [
+        10,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "worlds-greatest-stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "90-90-hip-switches",
+     "notes": "Each side. Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        10
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "quadruped-thoracic-rotation",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "bodyweight-squat-to-stand",
+     "sets": [
+      {
+       "reps": [
+        6,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "standing-hamstring-stretch",
+     "part": "stretch",
+     "notes": "Each side. Keep your back flat.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "standing-quad-stretch",
+     "part": "stretch",
+     "notes": "Each side. Hold something.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "wall-calf-stretch",
+     "part": "stretch",
+     "notes": "Each side. At a wall.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "seated-figure-four-stretch",
+     "part": "stretch",
+     "notes": "Each side. On the floor, lean back on your hands. Rest one ankle on the other knee.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -91,6 +91,8 @@ Workout _tick(Workout workout, int exercise, int set) => Workout(
   exercises: [
     for (final (e, row) in workout.exercises.indexed)
       WorkoutExercise(
+        section: Section.workout,
+        skipped: false,
         id: row.id,
         exercise: row.exercise,
         notes: '',

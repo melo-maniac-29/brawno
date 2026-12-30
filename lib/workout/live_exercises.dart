@@ -12,6 +12,7 @@ import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/amount.dart';
+import 'package:fit_app/workout/countdown.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/set_dock.dart';
 import 'package:fit_app/workout/swap_sheet.dart';
@@ -51,16 +52,13 @@ class LiveExercise extends StatelessWidget {
   bool get swappable => row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => row.section == Section.workout ? _lifting(context) : _around(context);
+
+  /// The picture, the name and the menu.
+  Widget _top(BuildContext context, String under) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final exercise = row.exercise;
-    final first = isFirstTime(row);
-    final amounts = [for (final field in fieldsFor(exercise)) Amount(exercise, field)];
-    final big = isBigText(context);
-    final tip =
-        first && needsWeight(exercise) && row.sets.any((s) => s.values.weightGrams == null && s.doneAtMs == null);
-    final stacked = big || amounts.length == 3;
     final name = InkWell(
       onTap: currentKey == null ? () => live.open(row) : null,
       child: ConstrainedBox(
@@ -73,18 +71,190 @@ class LiveExercise extends StatelessWidget {
               exercise.name,
               style: text.titleMedium!.copyWith(fontSize: 19, height: 1.2, fontWeight: FontWeight.w700),
             ),
-            if (mainMuscle(exercise).isNotEmpty)
-              Text(muscleName(mainMuscle(exercise)), style: text.bodySmall!.copyWith(color: c.dim)),
+            if (under.isNotEmpty) Text(under, style: text.bodySmall!.copyWith(color: c.dim)),
           ],
         ),
       ),
     );
-    final more = IconButton(
-      tooltip: 'More, ${exercise.name}',
-      color: c.ink,
-      onPressed: () => _more(context),
-      icon: const Icon(Icons.more_horiz),
+    final big = isBigText(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 24, right: 8),
+          child: Row(
+            children: [
+              _picture(context),
+              const SizedBox(width: 12),
+              if (big) const Spacer() else Expanded(child: name),
+              IconButton(
+                tooltip: 'More, ${exercise.name}',
+                color: c.ink,
+                onPressed: () => _more(context),
+                icon: const Icon(Icons.more_horiz),
+              ),
+            ],
+          ),
+        ),
+        if (big) Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: name),
+      ],
     );
+  }
+
+  /// One of the warm-up or the stretch: its numbers, a timer for a held time, and Done.
+  Widget _around(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final exercise = row.exercise;
+    final done = row.sets.where((s) => s.doneAtMs != null).length;
+    final all = row.sets.isNotEmpty && done == row.sets.length;
+    final open_ = row.sets.indexWhere((s) => s.doneAtMs == null);
+    final index = open_ < 0 ? row.sets.length - 1 : open_;
+    final set = index < 0 ? null : row.sets[index];
+    final current = set != null && set.id == live.workout!.currentSet;
+    final under = [
+      if (isOneSided(exercise.id)) 'Each side',
+      if (row.sets.length > 1) '$done of ${row.sets.length} done',
+    ].join(', ');
+
+    Widget cell(Amount amount) {
+      final value = amount.of(set!.values);
+      final shown = amount.text(value);
+      return Semantics(
+        button: true,
+        label: '${exercise.name}, ${value == null ? 'No' : shown} ${amount.unit}, type a number',
+        excludeSemantics: true,
+        onTap: () => editNumber(context, row, index, amount.field),
+        child: InkWell(
+          onTap: () => editNumber(context, row, index, amount.field),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 72),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: all ? null : c.up2, borderRadius: BorderRadius.circular(3)),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(shown, style: text.titleMedium!.copyWith(fontSize: 19, fontWeight: FontWeight.w800)),
+                  Text(amount.unit, style: text.bodySmall!.copyWith(color: c.dim)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final time = set?.values.durationS;
+    Offset? at;
+    return ColoredBox(
+      key: current ? currentKey : null,
+      color: all
+          ? c.hot.withValues(alpha: 0.12)
+          : current
+          ? c.up
+          : Colors.transparent,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.line)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _top(context, under),
+              if (open) _Demo(exercise, key: demoKey, mistake: mistake, onMistake: onMistake),
+              if (row.notes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                  child: Text(row.notes, style: text.bodySmall!.copyWith(color: c.dim)),
+                ),
+              if (set != null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                  // The button stays on the right, where the ticks are; under the numbers when the words are large.
+                  child: Flex(
+                    direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: isBigText(context) ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Flexible(
+                        flex: isBigText(context) ? 0 : 1,
+                        fit: isBigText(context) ? FlexFit.loose : FlexFit.tight,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [for (final field in fieldsFor(exercise)) cell(Amount(exercise, field))],
+                        ),
+                      ),
+                      all
+                          ? Semantics(
+                              button: true,
+                              label: '${exercise.name} done, tap to undo',
+                              excludeSemantics: true,
+                              onTap: () => toggle(row, index, null),
+                              child: InkWell(
+                                onTap: () => toggle(row, index, at),
+                                onTapUp: (details) => at = details.globalPosition,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(minHeight: 48),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 8,
+                                    children: [
+                                      SetTick(done: true, current: false, large: true),
+                                      Text('Done', style: TextStyle(fontWeight: FontWeight.w700)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Listener(
+                              onPointerUp: (event) => at = event.position,
+                              child: SlantButton(
+                                'Done',
+                                () {
+                                  toggle(row, index, at);
+                                  at = null;
+                                },
+                                icon: Icons.check,
+                                chosen: current ? true : null,
+                                semanticLabel: 'Done, ${exercise.name}',
+                              ),
+                            ),
+                    ],
+                  ),
+                ),
+                if (!all && time != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Countdown(key: ValueKey(set.id), set: set.id, seconds: time, name: exercise.name),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _lifting(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final exercise = row.exercise;
+    final first = isFirstTime(row);
+    final amounts = [for (final field in fieldsFor(exercise)) Amount(exercise, field)];
+    final big = isBigText(context);
+    final tip =
+        first && needsWeight(exercise) && row.sets.any((s) => s.values.weightGrams == null && s.doneAtMs == null);
+    final stacked = big || amounts.length == 3;
     final note = text.bodySmall!.copyWith(color: c.dim);
     Widget padded(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
     return DecoratedBox(
@@ -96,18 +266,7 @@ class LiveExercise extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 24, right: 8),
-              child: Row(
-                children: [
-                  _picture(context),
-                  const SizedBox(width: 12),
-                  if (big) const Spacer() else Expanded(child: name),
-                  more,
-                ],
-              ),
-            ),
-            if (big) padded(name),
+            _top(context, muscleName(mainMuscle(exercise))),
             if (open) _Demo(exercise, key: demoKey, mistake: mistake, onMistake: onMistake),
             // Clear of the picture or the open demo above.
             if (row.notes.isNotEmpty || tip) const SizedBox(height: 16),
@@ -408,8 +567,10 @@ class LiveExercise extends StatelessWidget {
                     ),
                   ),
                 option(Icons.play_arrow, 'Exercise details', detail: Text('3D, mistakes and your best', style: dim)),
-                if (at > 0) option(Icons.arrow_upward, 'Move up'),
-                if (at < exercises.length - 1) option(Icons.arrow_downward, 'Move down'),
+                // Within its own part.
+                if (at > 0 && exercises[at - 1].section == row.section) option(Icons.arrow_upward, 'Move up'),
+                if (at < exercises.length - 1 && exercises[at + 1].section == row.section)
+                  option(Icons.arrow_downward, 'Move down'),
                 option(Icons.sync, 'Replace exercise'),
                 if (number >= 0) option(Icons.remove, removeSet),
                 option(Icons.delete_outline, 'Remove exercise'),

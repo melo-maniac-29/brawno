@@ -58,7 +58,7 @@ class DonePage extends StatelessWidget {
     final today = _day.weekday - 1;
     final done = [
       for (final e in workout.exercises)
-        if (e.sets.any((s) => s.doneAtMs != null)) e,
+        if (e.section == Section.workout && e.sets.any((s) => s.doneAtMs != null)) e,
     ];
     final sets = done.expand((e) => e.sets).where((s) => s.doneAtMs != null).length;
     final muscles = {
@@ -106,7 +106,7 @@ class DonePage extends StatelessWidget {
           child: Wrap(
             spacing: 48,
             runSpacing: 16,
-            children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), stat('$sets', 'Sets')],
+            children: [stat(timeBetween(workout.startedMs, endedMs), 'Time'), if (sets > 0) stat('$sets', 'Sets')],
           ),
         ),
         if (team case final team?) _Team(team, workout.id),

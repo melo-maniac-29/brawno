@@ -36,6 +36,9 @@ class LiveModel extends ChangeNotifier {
   /// An exercise without sets that the user opened. Screen state only.
   int? openedExercise;
 
+  /// The timer of a warm-up or stretch set: the set, and when it runs out. Screen state only.
+  (int, int)? countdown;
+
   /// What was typed on the finish page, kept while the workout runs.
   String? draftName, draftNotes;
 
@@ -110,6 +113,7 @@ class LiveModel extends ChangeNotifier {
     workout = changed;
     if (changed == null) {
       editing = openedExercise = null;
+      countdown = null;
       draftName = draftNotes = null;
     }
     _syncAlert();
@@ -200,6 +204,7 @@ class LiveModel extends ChangeNotifier {
   });
 
   Future<bool> complete(int setId) => _change(() async {
+    if (countdown?.$1 == setId) countdown = null;
     final changed = await store.completeSet(setId: setId, nowMs: now());
     editing = openedExercise = null;
     return changed;
@@ -249,6 +254,13 @@ class LiveModel extends ChangeNotifier {
   Future<bool> changeRest(int seconds) => _change(() => store.changeRest(deltaS: seconds, nowMs: now()));
 
   Future<bool> skipRest() => _change(store.skipRest);
+
+  /// Leaves the warm-up or the stretch out for today, or brings it back.
+  Future<bool> skipPart(Section section, {required bool skipped}) => _change(() {
+    openedExercise = editing = null;
+    countdown = null;
+    return store.skipPart(section: section, skipped: skipped);
+  });
 
   Future<bool> addExercises(List<String> ids) => _change(() => store.addExercises(exerciseIds: ids));
 

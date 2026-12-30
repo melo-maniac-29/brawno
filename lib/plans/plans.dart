@@ -90,8 +90,24 @@ abstract interface class Plans {
   Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20});
 }
 
+/// The plans that come with the app.
+final shippedPlans = ShippedPlans();
+
 /// The plans in use everywhere.
-Plans plans = ShippedPlans();
+Plans plans = shippedPlans;
+
+/// The week for someone new or unsteady, when it is not among the weeks listed for [wanted] days
+/// at [place]. Such a week's file name ends in "-start". There is none with dumbbells, so there it is
+/// the one that needs no equipment.
+Future<PlanCard?> gentlerWeek(Place place, int wanted) async {
+  final from = place == Place.dumbbells ? Place.none : place;
+  final weeks = (await shippedPlans.find(planFilter(place: from), limit: 100)).plans;
+  final gentle = weeks.where((p) => p.id.endsWith('-start.json'));
+  final listed = nearestDays(weeks.map((p) => p.days), wanted);
+  if (from == place && gentle.any((p) => p.days == listed)) return null;
+  final days = nearestDays(gentle.map((p) => p.days), wanted);
+  return gentle.where((p) => p.days == days).firstOrNull;
+}
 
 /// Every file in `assets/plans/`. They are read once, the first time they are asked for.
 class ShippedPlans implements Plans {
@@ -150,7 +166,8 @@ class ShippedPlans implements Plans {
     final counts = <String, int>{};
     var total = 0;
     for (final r in plan.routines) {
-      for (final e in r.exercises) {
+      // Loosening up and stretching are not what a plan is picked for.
+      for (final e in mainPart(r)) {
         total++;
         if (groupOf[e.exerciseId] case final group?) counts[group] = (counts[group] ?? 0) + 1;
       }

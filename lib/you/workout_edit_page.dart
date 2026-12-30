@@ -10,6 +10,7 @@ import 'package:fit_app/ui/number_field.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/workout/sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Set {
@@ -28,7 +29,8 @@ class _Set {
 }
 
 class _Exercise {
-  _Exercise(this.id, this.exercise, this.notes, this.alternatives, this.sets);
+  _Exercise(this.id, this.exercise, this.notes, this.alternatives, this.sets, {this.section = Section.workout});
+  final Section section;
   final int id;
   final Exercise exercise;
   final List<String> alternatives;
@@ -56,7 +58,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
     for (final e in widget.workout.exercises)
       _Exercise(e.id, e.exercise, e.notes, e.alternatives, [
         for (final s in e.sets) _Set(s.id, s.setType, s.restS, s.doneAtMs, s.values),
-      ]),
+      ], section: e.section),
   ];
   late final String _before;
   var _saving = false;
@@ -99,6 +101,8 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
               WorkoutExercise(
                 id: e.id,
                 exercise: e.exercise,
+                section: e.section,
+                skipped: false,
                 notes: e.notes,
                 alternatives: e.alternatives,
                 sets: [
@@ -156,7 +160,9 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
         final exercise = await store.exercise(id: id);
         if (!mounted) return;
         final added = _Exercise(0, exercise, '', const [], []);
-        _exercises.add(added);
+        // Before any stretching.
+        final stretch = _exercises.indexWhere((e) => e.section == Section.stretch);
+        _exercises.insert(stretch < 0 ? _exercises.length : stretch, added);
         _addSet(added);
       }
     } catch (error) {
@@ -237,7 +243,11 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
               ),
               _moment('Started', _started, _changeStart),
               _moment('Ended', _ended, _changeEnd),
-              for (final e in _exercises) KeyedSubtree(key: ObjectKey(e), child: _exercise(context, e)),
+              ...inSections(
+                _exercises,
+                (e) => e.section,
+                (e) => KeyedSubtree(key: ObjectKey(e), child: _exercise(context, e)),
+              ),
               _padded(SlantButton('Add exercises', _addExercises, wide: true)),
               _padded(
                 Labelled(

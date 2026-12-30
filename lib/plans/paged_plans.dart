@@ -17,6 +17,7 @@ class PagedPlans extends StatefulWidget {
     this.leading = const [],
     this.note,
     this.empty,
+    this.after,
     this.shrinkWrap = false,
     this.source,
     this.heading = 'Published by people',
@@ -38,6 +39,9 @@ class PagedPlans extends StatefulWidget {
 
   /// Shown when no plan fits.
   final String? empty;
+
+  /// Under the last plan.
+  final Widget? after;
   final bool shrinkWrap;
 
   @override
@@ -163,6 +167,7 @@ class _PagedPlansState extends State<PagedPlans> {
         child: Text('Loading…', style: TextStyle(color: context.colors.dim)),
       );
     }
-    return _plans.isEmpty && widget.empty != null ? Say(widget.empty!) : const SizedBox(height: 24);
+    if (_plans.isEmpty && widget.empty != null) return Say(widget.empty!);
+    return widget.after ?? const SizedBox(height: 24);
   }
 }

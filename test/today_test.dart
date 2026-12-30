@@ -161,15 +161,15 @@ void main() {
     for (var time = 0; time < 2; time++) {
       await tester.hit(find.text('Something else today'));
       await tester.until(find.text('One-day workouts'));
-      await tester.scrollUntilVisible(find.text('Chest day, 45 min'), 200, scrollable: _list);
-      await tester.hit(find.text('Chest day, 45 min'));
+      await tester.scrollUntilVisible(find.text('Gym once a week, 45 min'), 200, scrollable: _list);
+      await tester.hit(find.text('Gym once a week, 45 min'));
       await tester.hit(find.text('Start now'));
       expect(find.byType(LivePage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.core(() => live.discard());
       await tester.answer();
     }
-    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Chest']);
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Full body at the gym']);
   });
 
   testWidgets('coming back on another day shows that day', (tester) async {

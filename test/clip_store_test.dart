@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:fit_app/library/clip_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -114,6 +115,32 @@ void main() {
     expect(await file('catalog.json').readAsBytes(), content['catalog.json']);
   });
 
+  test('a bundled file comes from the app and is checked like a download', () async {
+    ClipStore bundled(List<int> inApp) => ClipStore(folder, {
+      'base': 'http://localhost:${server.port}/',
+      'files': {
+        'clips/b-male.bin': {
+          'size': 3,
+          'sha256': sha256.convert([8, 9, 10]).toString(),
+        },
+      },
+      'bundled': ['clips/b-male.bin'],
+      'clips': {
+        'b': {
+          'male': ['clips/b-male.bin'],
+        },
+      },
+    }, assets: _Assets({'assets/3d/clips/b-male.bin': inApp}));
+
+    await expectLater(bundled([0, 0, 0]).ensure('b', female: false), throwsFormatException);
+    expect(file('clips/b-male.bin').existsSync(), isFalse);
+    final clips = bundled([8, 9, 10]);
+    await clips.ensure('b', female: false);
+    expect(await file('clips/b-male.bin').readAsBytes(), [8, 9, 10]);
+    expect(clips.progress('b', female: false), (got: 3, total: 3));
+    expect(requests, isEmpty);
+  });
+
   test('clear removes the files', () async {
     final clips = store();
     await clips.ensure('a', female: false);
@@ -123,4 +150,13 @@ void main() {
     await clips.ensure('a', female: false);
     expect(file('clips/a-male.bin').existsSync(), isTrue);
   });
+}
+
+class _Assets extends CachingAssetBundle {
+  _Assets(this.files);
+
+  final Map<String, List<int>> files;
+
+  @override
+  Future<ByteData> load(String key) async => ByteData.sublistView(Uint8List.fromList(files[key]!));
 }

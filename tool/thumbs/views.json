@@ -26,6 +26,9 @@
   "swim-kick-drill": {"angle": 90},
   "backstroke-swim": {"angle": 90},
   "breaststroke-swim": {"angle": 90},
-  "butterfly-swim": {"angle": 90}
+  "butterfly-swim": {"angle": 90},
+  "standing-hamstring-stretch": {"angle": 0},
+  "shoulder-across-the-chest-stretch": {"angle": 0},
+  "wall-calf-stretch": {"angle": 0}
  }
 }

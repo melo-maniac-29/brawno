@@ -1,0 +1,168 @@
+{
+ "format": 1,
+ "title": "Easy day at the gym, 50 min",
+ "about": "For an easy day. Cardio first, then your stomach and sides. It does not replace strength training.",
+ "author": "Brawno",
+ "place": "gym",
+ "days": 1,
+ "routines": [
+  {
+   "name": "Cardio and core",
+   "exercises": [
+    {
+     "id": "treadmill-walk",
+     "part": "warm-up",
+     "notes": "Flat and easy. You can still talk in full sentences.",
+     "swaps": [
+      "cycling-warmup",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 300,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "hip-circles",
+     "part": "warm-up",
+     "notes": "Each side. Hold something if you wobble.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "cat-camel",
+     "part": "warm-up",
+     "notes": "Slow.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 15
+      }
+     ]
+    },
+    {
+     "id": "elliptical",
+     "notes": "Steady. You can talk but not sing.",
+     "swaps": [
+      "steady-state-ride",
+      "incline-treadmill-walk",
+      "steady-state-rowing-machine"
+     ],
+     "sets": [
+      {
+       "seconds": 720,
+       "rest": 60
+      }
+     ]
+    },
+    {
+     "id": "cable-pallof-press",
+     "notes": "Each side.",
+     "swaps": [
+      "dead-bug"
+     ],
+     "sets": [
+      {
+       "count": 3,
+       "reps": [
+        10,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "front-plank-on-elbows",
+     "notes": "Stop when your lower back drops.",
+     "sets": [
+      {
+       "count": 3,
+       "seconds": 30,
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "cable-wood-chopper",
+     "notes": "Each side.",
+     "swaps": [
+      "bicycle-crunches"
+     ],
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        10,
+        15
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "dead-bug",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "count": 2,
+       "reps": [
+        8,
+        12
+       ],
+       "rest": 45
+      }
+     ]
+    },
+    {
+     "id": "pilates-mermaid",
+     "part": "stretch",
+     "notes": "Each side.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "half-kneeling-hip-flexor-rock",
+     "part": "stretch",
+     "notes": "Each side. Rock slowly.",
+     "sets": [
+      {
+       "reps": [
+        8,
+        8
+       ],
+       "rest": 0
+      }
+     ]
+    },
+    {
+     "id": "abdominals-stretch-variation-three",
+     "part": "stretch",
+     "notes": "On your elbows.",
+     "sets": [
+      {
+       "seconds": 30,
+       "rest": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

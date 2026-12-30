@@ -57,10 +57,16 @@ fn check(db: &Connection, routine: &Routine) -> Result<()> {
     Ok(())
 }
 
+/// Warm up, then the workout, then the stretch; the order within each stays.
+pub(crate) fn in_parts(routine: &mut Routine) {
+    routine.exercises.sort_by_key(|e| e.section);
+}
+
 /// Inserts (id 0) at the end of the list, or replaces the routine with that id.
 pub(crate) fn write(db: &Connection, mut routine: Routine) -> Result<i64> {
     routine.name = routine.name.trim().to_string();
     check(db, &routine)?;
+    in_parts(&mut routine);
     if routine.id == 0 {
         db.execute(
             "INSERT INTO routines (position, data)

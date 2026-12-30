@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
     catalog, plans, routines, settings, DateChange, DayPlan, DoneWorkout, LowGroup, NextDay,
-    Result, Routine, SetType, Store, Week, WeekOverview,
+    Result, Routine, RoutineExercise, Section, SetType, Store, Week, WeekOverview,
 };
 
 pub(crate) const DAYS: usize = 7;
@@ -157,7 +157,8 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
         .prepare_cached(
             "SELECT name, started_ms, ended_ms,
                     (SELECT count(s.done_at_ms) FROM workout_exercises e
-                     JOIN workout_sets s ON s.workout_exercise_id = e.id WHERE e.workout_id = w.id)
+                     JOIN workout_sets s ON s.workout_exercise_id = e.id
+                     WHERE e.workout_id = w.id AND e.section = '\"Workout\"')
              FROM workouts w WHERE id = ?1",
         )?
         .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
@@ -165,7 +166,8 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
         .prepare_cached(
             "SELECT ifnull(x.clip_id, x.id) FROM workout_exercises e
              JOIN exercises x ON x.id = e.exercise_id
-             WHERE e.workout_id = ?1 ORDER BY e.position, e.id LIMIT 1",
+             WHERE e.workout_id = ?1
+             ORDER BY e.section <> '\"Workout\"', e.position, e.id LIMIT 1",
         )?
         .query_row([id], |r| r.get(0))
         .optional()?;
@@ -526,8 +528,12 @@ impl Store {
                 None => None,
             };
             let mut groups = Vec::new();
-            for entry in routine.iter().flat_map(|r| &r.exercises) {
+            let work = |r: &&RoutineExercise| r.section == Section::Workout;
+            for entry in routine.iter().flat_map(|r| &r.exercises).filter(work) {
                 let exercise = catalog::get(&self.db, &entry.exercise_id)?;
+                if !catalog::is_strength(&exercise.id, exercise.kind) {
+                    continue;
+                }
                 let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
                 let sets = entry
                     .sets

@@ -15,6 +15,9 @@ import 'package:material_ui/material_ui.dart';
 import 'live_support.dart';
 import 'support.dart';
 
+/// The workouts of the week for those new to the gym.
+const _start = ['Full body 1', 'Full body 2', 'Full body 3'];
+
 extension on WidgetTester {
   Future<T> ask<T>(Future<T> Function() call) async => (await runAsync(call)) as T;
 
@@ -67,7 +70,7 @@ extension on WidgetTester {
   Future<void> toPlan() async {
     await toSetup();
     await toChoices();
-    await openPlan('Push, pull, legs');
+    await openPlan('New to the gym, 3 days');
   }
 
   /// The routine names on the plan's page, scrolling to each.
@@ -125,7 +128,7 @@ void main() {
   testWidgets('using a week saves it once and lands on Today', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    for (final name in ['Push', 'Pull', 'Legs']) {
+    for (final name in _start) {
       await tester.seeRoutine(name);
     }
     expect(await tester.names(), isEmpty);
@@ -134,7 +137,7 @@ void main() {
     await tester.tap(find.text('Use this week'));
     await tester.tap(find.text('Use this week'), warnIfMissed: false);
     await tester.until(find.byType(TabNav));
-    expect(await tester.names(), ['Push', 'Pull', 'Legs']);
+    expect(await tester.names(), _start);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(await tester.welcomed(), isTrue);
     expect(find.text('Edit week'), findsOneWidget);
@@ -239,7 +242,7 @@ void main() {
     await tester.openApp();
     await tester.toSetup();
     await tester.toChoices();
-    expect(find.text('Push, pull, legs'), findsOneWidget);
+    expect(find.text('New to the gym, 3 days'), findsOneWidget);
     expect(find.text('3 days a week, by Brawno'), findsWidgets);
     expect(await tester.names(), isEmpty);
 
@@ -273,7 +276,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.toChoices();
       expect(tester.takeException(), isNull);
-      await tester.openPlan('Push, pull, legs');
+      await tester.openPlan('New to the gym, 3 days');
       expect(tester.takeException(), isNull);
       await tester.hit(find.text('Use this week'));
       await tester.until(find.byType(TabNav));

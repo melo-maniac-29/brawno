@@ -4,11 +4,14 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
-/// Keeps the 3D files listed in the manifest in [folder], downloading the missing ones.
+/// Keeps the 3D files listed in the manifest in [folder], downloading the missing ones. Those listed
+/// as bundled are copied out of the app's own assets/3d, so they work without a connection.
 class ClipStore {
-  ClipStore(this.folder, this.manifest, {HttpClient? client})
-    : _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
+  ClipStore(this.folder, this.manifest, {HttpClient? client, AssetBundle? assets})
+    : _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15)),
+      _assets = assets ?? rootBundle;
 
   final Directory folder;
 
@@ -16,6 +19,8 @@ class ClipStore {
   final Map<String, dynamic> manifest;
 
   final HttpClient _client;
+  final AssetBundle _assets;
+  late final _bundled = {...?(manifest['bundled'] as List?)?.cast<String>()};
   final _running = <String, Future<void>>{};
 
   /// The bytes of each file that are here or on their way.
@@ -65,7 +70,7 @@ class ClipStore {
       return;
     }
     try {
-      await _download(path, expected, target);
+      await _save(path, expected, target, _bundled.contains(path) ? await _asset(path) : await _download(path));
     } on Object {
       _have.remove(path);
       received.value++;
@@ -78,7 +83,13 @@ class ClipStore {
     received.value++;
   }
 
-  Future<void> _download(String path, Map<String, dynamic> expected, File target) async {
+  Future<Uint8List> _asset(String path) async {
+    final data = await _assets.load('assets/3d/$path');
+    _arrived(path, data.lengthInBytes);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  Future<Uint8List> _download(String path) async {
     const patience = Duration(seconds: 30);
     final request = await _client.getUrl(Uri.parse('${manifest['base']}$path'));
     final response = await request.close().timeout(patience);
@@ -91,7 +102,10 @@ class ClipStore {
       buffer.add(chunk);
       _arrived(path, buffer.length);
     });
-    final bytes = buffer.takeBytes();
+    return buffer.takeBytes();
+  }
+
+  Future<void> _save(String path, Map<String, dynamic> expected, File target, Uint8List bytes) async {
     if (sha256.convert(bytes).toString() != expected['sha256']) {
       throw FormatException('$path: checksum does not match');
     }

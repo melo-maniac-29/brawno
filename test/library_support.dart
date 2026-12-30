@@ -76,6 +76,7 @@ PlannedSet planned({int? grams, int? reps, int? max, int rest = 90}) => PlannedS
 );
 
 RoutineExercise entry(String id, {List<PlannedSet>? sets, List<String> alternatives = const []}) => RoutineExercise(
+  section: Section.workout,
   exerciseId: id,
   notes: '',
   sets: sets ?? [planned(), planned(), planned()],
