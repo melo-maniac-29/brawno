@@ -73,7 +73,7 @@ void main() {
   }
 
   test('a phone that was never online plays every bundled movement', () async {
-    expect(ours, hasLength(9));
+    expect(ours, hasLength(10));
     for (final id in ours.keys) {
       for (final sex in ['male', 'female']) {
         await store().ensure(id, female: sex == 'female');
