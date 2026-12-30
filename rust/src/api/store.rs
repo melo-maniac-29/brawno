@@ -492,8 +492,13 @@ pub fn coach_mine(account: String) -> Result<Option<CoachMine>> {
     with(|s| s.coach_mine(&account))
 }
 
-pub fn coach_compose(account: String, today: String, week_of: String) -> Result<Option<String>> {
-    with(|s| s.coach_compose(&account, &today, &week_of))
+pub fn coach_compose(
+    account: String,
+    today: String,
+    week_of: String,
+    now_ms: i64,
+) -> Result<Option<String>> {
+    with(|s| s.coach_compose(&account, &today, &week_of, now_ms))
 }
 
 pub fn coach_apply(

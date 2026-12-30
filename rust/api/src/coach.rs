@@ -297,6 +297,10 @@ pub struct Sync {
     pub since: i64,
     /// The Monday of the phone's current week, `YYYY-MM-DD`.
     pub week_of: String,
+    /// When this was composed, by the phone's clock. A removed workout comes back only with a sync
+    /// composed after the one that removed it, so that a late one does not bring it.
+    #[serde(default)]
+    pub sent_ms: i64,
     #[serde(default)]
     pub changes: Vec<Change>,
     #[serde(default)]

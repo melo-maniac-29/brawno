@@ -87,3 +87,29 @@ test('2: a trainer’s note sent back by the client’s phone stays the trainer�
   assert.equal(noteOf(slot(answer, 'week')), 'Elbows in')
   assert.doesNotMatch(JSON.stringify((await stored(client)).theirs), /seat/i, 'only marks are kept')
 })
+
+const shown = async (trainer, client) => (await logged(trainer, client)).items.filter((i) => i.workout)
+
+test('3: a workout whose start is changed stays one workout, also changed back', async () => {
+  const { trainer, client } = await pair()
+  const first = workout()
+  const moved = { ...first, started_ms: first.started_ms - 60_000 }
+  for (const [sent, start] of [[first, first], [moved, moved], [first, first]]) {
+    await synced(client, { sent_ms: Date.now(), workouts: [sent] })
+    assert.deepEqual((await shown(trainer, client)).map((i) => i.workout.started_ms), [start.started_ms])
+  }
+})
+
+test('3: a removed workout may come back with a later sync, and removals are taken first', async () => {
+  const { trainer, client } = await pair()
+  const one = workout()
+  const removed = [{ uid: one.uid, started_ms: one.started_ms }]
+  await synced(client, { sent_ms: 1000, workouts: [one] })
+  await synced(client, { sent_ms: 2000, removed })
+  await synced(client, { sent_ms: 1500, workouts: [one] })
+  assert.equal((await shown(trainer, client)).length, 0, 'a late sync from before the removal')
+  await synced(client, { sent_ms: 3000, workouts: [one] })
+  assert.equal((await shown(trainer, client)).length, 1)
+  await synced(client, { sent_ms: 4000, removed, workouts: [one] })
+  assert.equal((await shown(trainer, client)).length, 1)
+})

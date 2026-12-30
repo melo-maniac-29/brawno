@@ -420,10 +420,12 @@ impl Store {
         from_ms: i64,
     ) -> Result<(Vec<api::Workout>, Vec<api::Removed>)> {
         let mut statement = self.db.prepare(
-            "SELECT w.id, w.uid, ifnull(s.date, date(w.started_ms / 1000, 'unixepoch', 'localtime')),
+            "SELECT w.id, w.uid,
+                    ifnull(CASE WHEN s.started_ms = w.started_ms THEN s.date END,
+                           date(w.started_ms / 1000, 'unixepoch', 'localtime')),
                     s.digest
              FROM workouts w
-             LEFT JOIN coach_sent s ON s.started_ms = w.started_ms AND s.uid = w.uid
+             LEFT JOIN coach_sent s ON s.uid = w.uid
              WHERE w.ended_ms IS NOT NULL AND w.ended_ms >= ?1
              ORDER BY w.started_ms DESC, w.id DESC",
         )?;
@@ -455,12 +457,14 @@ impl Store {
             }
         }
         let mut statement = self.db.prepare(
+            // Gone, or moved to before what is shared: by its id, so that a changed start is a
+            // change and not a removal.
             "SELECT uid, started_ms FROM coach_sent s WHERE NOT EXISTS
-                 (SELECT 1 FROM workouts w WHERE w.started_ms = s.started_ms AND w.uid = s.uid)
+                 (SELECT 1 FROM workouts w WHERE w.uid = s.uid AND w.ended_ms >= ?2)
              LIMIT ?1",
         )?;
         let removed = statement
-            .query_map([api::MAX_WORKOUTS as i64], |r| {
+            .query_map([api::MAX_WORKOUTS as i64, from], |r| {
                 Ok(api::Removed {
                     uid: r.get(0)?,
                     started_ms: r.get(1)?,
@@ -470,15 +474,15 @@ impl Store {
         Ok((workouts, removed))
     }
 
-    fn weights_to_send(&self) -> Result<Vec<api::Weight>> {
+    fn weights_to_send(&self, now_ms: i64) -> Result<Vec<api::Weight>> {
         let mut statement = self
             .db
             .prepare(
             "SELECT at_ms, grams FROM (SELECT at_ms, grams FROM body_weights ORDER BY at_ms DESC LIMIT 100) w
              WHERE NOT EXISTS (SELECT 1 FROM coach_weights c WHERE c.at_ms = w.at_ms AND c.grams = w.grams)
-             AND at_ms <= unixepoch() * 1000 + 86400000",
+             AND at_ms <= ?1 + 86400000",
         )?;
-        let found = statement.query_map([], |r| {
+        let found = statement.query_map([now_ms], |r| {
             Ok(api::Weight {
                 at_ms: r.get(0)?,
                 grams: r.get(1)?,
@@ -488,12 +492,13 @@ impl Store {
     }
 
     /// The next request to `sync`, or nothing when the trainer has all there is. `today` is the
-    /// local date and `week_of` the Monday of its week.
+    /// local date, `week_of` the Monday of its week and `now_ms` the time now.
     pub fn coach_compose(
         &mut self,
         account: &str,
         today: &str,
         week_of: &str,
+        now_ms: i64,
     ) -> Result<Option<String>> {
         ensure!(
             weeks::is_date(today) && weeks::is_date(week_of),
@@ -506,7 +511,7 @@ impl Store {
         let changes = self.pending_changes(today, sharing.notes)?;
         let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms)?;
         let weights = if sharing.weight {
-            self.weights_to_send()?
+            self.weights_to_send(now_ms)?
         } else {
             Vec::new()
         };
@@ -535,6 +540,7 @@ impl Store {
             relation: state.relation,
             since: state.seq,
             week_of: week_of.to_string(),
+            sent_ms: now_ms,
             changes,
             workouts,
             removed,
@@ -594,11 +600,11 @@ impl Store {
         }
         for workout in &sent.workouts {
             self.db.execute(
-                "INSERT OR REPLACE INTO coach_sent (started_ms, uid, ended_ms, date, digest)
+                "INSERT OR REPLACE INTO coach_sent (uid, started_ms, ended_ms, date, digest)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![
-                    workout.started_ms,
                     workout.uid,
+                    workout.started_ms,
                     workout.ended_ms,
                     workout.date,
                     digest(&to_json(workout)?)
@@ -606,10 +612,8 @@ impl Store {
             )?;
         }
         for removed in &sent.removed {
-            self.db.execute(
-                "DELETE FROM coach_sent WHERE started_ms = ?1 AND uid = ?2",
-                params![removed.started_ms, removed.uid],
-            )?;
+            self.db
+                .execute("DELETE FROM coach_sent WHERE uid = ?1", [&removed.uid])?;
         }
         for weight in &sent.weights {
             self.db.execute(

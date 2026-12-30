@@ -11,6 +11,7 @@ const DAY: i64 = 86_400_000;
 const MONDAY: i64 = 1_798_416_000_000;
 const TODAY: &str = "2026-12-30";
 const WEEK_OF: &str = "2026-12-28";
+const NOW: i64 = MONDAY + 2 * DAY;
 
 fn mine(relation: &str, history: bool, weight: bool, notes: bool) -> String {
     json!({"trainer": {"relation": relation, "person": {"id": "t", "name": "Rahul"},
@@ -49,7 +50,7 @@ fn client() -> (Store, i64) {
 }
 
 fn compose(s: &mut Store) -> Option<api::Sync> {
-    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap()?;
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap()?;
     Some(serde_json::from_str(&body).unwrap())
 }
 
@@ -59,7 +60,7 @@ fn training(relation: &str, seq: i64, slots: Vec<Value>, lost: Vec<String>) -> S
 
 /// Sends what waits and has the service take all of it.
 fn send(s: &mut Store) -> api::Sync {
-    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
     s.coach_apply("a", Some(&body), &training("1", 1, vec![], vec![]), TODAY)
         .unwrap();
     serde_json::from_str(&body).unwrap()
@@ -106,7 +107,7 @@ fn names(s: &Store) -> Vec<Option<String>> {
 #[test]
 fn nothing_is_composed_without_a_trainer_or_for_another_account() {
     let (mut s, _) = client();
-    assert!(s.coach_compose("b", TODAY, WEEK_OF).unwrap().is_none());
+    assert!(s.coach_compose("b", TODAY, WEEK_OF, NOW).unwrap().is_none());
     s.coach_reset().unwrap();
     assert!(compose(&mut s).is_none());
 }
@@ -402,7 +403,7 @@ fn a_change_overtaken_by_the_trainer_gives_way() {
     let mut week = active(&s);
     week.days[1] = Some(upper);
     s.save_week(week, TODAY.into()).unwrap();
-    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
     let sent: api::Sync = serde_json::from_str(&body).unwrap();
     let theirs = week_value(
         "Mine",
@@ -748,7 +749,7 @@ fn only_the_warm_up(s: &mut Store, routine: i64, at: i64) {
 fn warm_up_and_stretch_stay_what_they_are_for_the_trainer() {
     let (mut s, upper) = with_parts();
     only_the_warm_up(&mut s, upper, MONDAY + 2 * DAY);
-    let body = s.coach_compose("a", TODAY, WEEK_OF).unwrap().unwrap();
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
     let wire: Value = serde_json::from_str(&body).unwrap();
     let week = &wire["changes"][0]["value"]["routines"][0]["exercises"];
     assert_eq!(week[0]["part"], "warm-up");
@@ -815,4 +816,21 @@ fn a_trainers_plan_takes_weights_and_notes_from_the_same_part() {
             (Section::Stretch, Some(1_000))
         ]
     );
+}
+
+#[test]
+fn a_changed_start_is_the_same_workout_changed() {
+    let (mut s, _) = client();
+    let first = send(&mut s).workouts.remove(0);
+    let id = s.workouts(None, 1).unwrap()[0].id;
+    let mut workout = s.workout(id).unwrap();
+    workout.started_ms -= 3 * DAY / 2;
+    s.edit_workout(workout.clone()).unwrap();
+    let next = compose(&mut s).unwrap();
+    assert!(next.removed.is_empty(), "it was not removed");
+    assert_eq!(next.workouts.len(), 1);
+    assert_eq!(next.workouts[0].uid, first.uid);
+    assert_eq!(next.workouts[0].started_ms, workout.started_ms);
+    assert_ne!(next.workouts[0].date, first.date, "its day moved with it");
+    assert!(next.sent_ms > 0);
 }

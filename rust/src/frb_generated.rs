@@ -1091,12 +1091,17 @@ fn wire__crate__api__store__coach_compose_impl(
             let api_account = <String>::sse_decode(&mut deserializer);
             let api_today = <String>::sse_decode(&mut deserializer);
             let api_week_of = <String>::sse_decode(&mut deserializer);
+            let api_now_ms = <i64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok =
-                            crate::api::store::coach_compose(api_account, api_today, api_week_of)?;
+                        let output_ok = crate::api::store::coach_compose(
+                            api_account,
+                            api_today,
+                            api_week_of,
+                            api_now_ms,
+                        )?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )

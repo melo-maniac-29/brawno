@@ -222,6 +222,7 @@ class Coaching extends ChangeNotifier {
           account: account,
           today: dateText(day),
           weekOf: dateText(weekStart(day)),
+          nowMs: DateTime.now().millisecondsSinceEpoch,
         );
         if (!hold.still() || request == null) return;
         final answer = await _ask(hold, 'POST', '/v1/coach/sync', body: request);

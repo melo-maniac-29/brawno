@@ -222,6 +222,7 @@ abstract class RustLibApi extends BaseApi {
     required String account,
     required String today,
     required String weekOf,
+    required PlatformInt64 nowMs,
   });
 
   Future<CoachMine?> crateApiStoreCoachMine({required String account});
@@ -1523,6 +1524,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String account,
     required String today,
     required String weekOf,
+    required PlatformInt64 nowMs,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1531,6 +1533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(account, serializer);
           sse_encode_String(today, serializer);
           sse_encode_String(weekOf, serializer);
+          sse_encode_i_64(nowMs, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1543,7 +1546,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreCoachComposeConstMeta,
-        argValues: [account, today, weekOf],
+        argValues: [account, today, weekOf, nowMs],
         apiImpl: this,
       ),
     );
@@ -1551,7 +1554,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiStoreCoachComposeConstMeta => const TaskConstMeta(
     debugName: "coach_compose",
-    argNames: ["account", "today", "weekOf"],
+    argNames: ["account", "today", "weekOf", "nowMs"],
   );
 
   @override

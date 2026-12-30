@@ -160,12 +160,11 @@ CREATE TABLE coach_slots (
     seen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE coach_sent (
+    uid TEXT PRIMARY KEY,
     started_ms INTEGER NOT NULL,
-    uid TEXT NOT NULL,
     ended_ms INTEGER NOT NULL,
     date TEXT NOT NULL,
-    digest INTEGER NOT NULL,
-    PRIMARY KEY (started_ms, uid)
+    digest INTEGER NOT NULL
 );
 CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL, version INTEGER NOT NULL);
 ",

@@ -485,10 +485,12 @@ Future<String?> coachCompose({
   required String account,
   required String today,
   required String weekOf,
+  required PlatformInt64 nowMs,
 }) => RustLib.instance.api.crateApiStoreCoachCompose(
   account: account,
   today: today,
   weekOf: weekOf,
+  nowMs: nowMs,
 );
 
 Future<bool> coachApply({

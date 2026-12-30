@@ -52,10 +52,10 @@ const TABLES: [&str; 7] = [
        at INTEGER NOT NULL, value TEXT, was TEXT, asked INTEGER NOT NULL) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY, id TEXT NOT NULL, key TEXT NOT NULL,
        trainer INTEGER NOT NULL, at INTEGER NOT NULL)",
-    // body: NULL once removed. gone: removed by the client, so never filled again.
-    "CREATE TABLE IF NOT EXISTS workouts (started_ms INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL,
-       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT, gone INTEGER NOT NULL DEFAULT 0,
-       PRIMARY KEY (started_ms, uid)) WITHOUT ROWID",
+    // By its id alone: its start can be changed. body: NULL once removed. gone: 0, or when the
+    // client removed it (`sent_ms`), so that only a later sync fills it again.
+    "CREATE TABLE IF NOT EXISTS workouts (uid TEXT PRIMARY KEY, started_ms INTEGER NOT NULL, n INTEGER NOT NULL,
+       ended_ms INTEGER NOT NULL, date TEXT NOT NULL, body TEXT, notes TEXT, gone INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL)",
     // Marks of the lines of notes, so that the client's can be told from the trainer's (notes.rs):
     // theirs are the client's, with their number of words; ours the trainer's.
@@ -582,7 +582,7 @@ impl Db<'_> {
         self.run(query, vec![text(format!("date:{}", &first[..10]))])
     }
 
-    fn workouts(&self, sync: Vec<Workout>, head: &Head) -> Answer<()> {
+    fn workouts(&self, sync: Vec<Workout>, sent_ms: i64, head: &Head) -> Answer<()> {
         let mut checked = Vec::new();
         for workout in sync {
             possible(&workout)?;
@@ -611,18 +611,20 @@ impl Db<'_> {
                 notes: Option<String>,
                 gone: i64,
             }
-            let query = "SELECT body, notes, gone FROM workouts WHERE started_ms = ? AND uid = ?";
-            let there: Option<There> = self.all(query, vec![int(started_ms), text(&uid)])?.pop();
+            let query = "SELECT body, notes, gone FROM workouts WHERE uid = ?";
+            let there: Option<There> = self.all(query, vec![text(&uid)])?.pop();
             if there.is_some_and(|t| {
-                t.gone != 0 || (t.body.as_deref() == Some(&body) && t.notes == notes)
+                // Removed, and this was composed before that; or nothing new.
+                (t.gone != 0 && sent_ms <= t.gone)
+                    || (t.body.as_deref() == Some(&body) && t.notes == notes)
             }) {
                 continue;
             }
             n += 1;
             let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, body, notes)
-                         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (started_ms, uid) DO UPDATE SET
-                         n = excluded.n, ended_ms = excluded.ended_ms, date = excluded.date,
-                         body = excluded.body, notes = excluded.notes";
+                         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO UPDATE SET
+                         started_ms = excluded.started_ms, n = excluded.n, ended_ms = excluded.ended_ms,
+                         date = excluded.date, body = excluded.body, notes = excluded.notes, gone = 0";
             self.run(
                 query,
                 vec![
@@ -639,19 +641,19 @@ impl Db<'_> {
         Ok(())
     }
 
-    fn remove(&self, started_ms: i64, uid: &str, n: i64) -> Answer<()> {
+    fn remove(&self, uid: &str, n: i64) -> Answer<()> {
         let query = "UPDATE workouts SET body = NULL, notes = NULL, n = ?
-                     WHERE started_ms = ? AND uid = ? AND body IS NOT NULL";
-        self.run(query, vec![int(n), int(started_ms), text(uid)])
+                     WHERE uid = ? AND body IS NOT NULL";
+        self.run(query, vec![int(n), text(uid)])
     }
 
     /// The client's own removal, noted also when the workout has not arrived, so that a sync which
     /// comes late does not bring it.
-    fn removed(&self, started_ms: i64, uid: &str, n: i64) -> Answer<()> {
-        let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, gone) VALUES (?1, ?2, ?3, ?1, '', 1)
-                     ON CONFLICT (started_ms, uid) DO UPDATE SET n = excluded.n, body = NULL, notes = NULL,
-                     gone = 1 WHERE gone = 0";
-        self.run(query, vec![int(started_ms), text(uid), int(n)])
+    fn removed(&self, started_ms: i64, uid: &str, n: i64, gone: i64) -> Answer<()> {
+        let query = "INSERT INTO workouts (started_ms, uid, n, ended_ms, date, gone) VALUES (?1, ?2, ?3, ?1, '', ?4)
+                     ON CONFLICT (uid) DO UPDATE SET n = excluded.n, body = NULL, notes = NULL,
+                     gone = excluded.gone WHERE gone < excluded.gone";
+        self.run(query, vec![int(started_ms), text(uid), int(n), int(gone)])
     }
 
     fn weights(&self, weights: Vec<Weight>, head: &Head) -> Answer<()> {
@@ -682,24 +684,21 @@ impl Db<'_> {
         let mut n = self.workout_n()?;
         #[derive(Deserialize)]
         struct Key {
-            started_ms: i64,
             uid: String,
         }
         if !head.history {
-            let query =
-                "SELECT started_ms, uid FROM workouts WHERE ended_ms < ? AND body IS NOT NULL";
+            let query = "SELECT uid FROM workouts WHERE ended_ms < ? AND body IS NOT NULL";
             for key in self.all::<Key>(query, vec![int(head.from_ms)])? {
                 n += 1;
-                self.remove(key.started_ms, &key.uid, n)?;
+                self.remove(&key.uid, n)?;
             }
         }
         if !head.notes {
-            let query = "SELECT started_ms, uid FROM workouts WHERE notes IS NOT NULL";
+            let query = "SELECT uid FROM workouts WHERE notes IS NOT NULL";
             for key in self.all::<Key>(query, vec![])? {
                 n += 1;
-                let query =
-                    "UPDATE workouts SET notes = NULL, n = ? WHERE started_ms = ? AND uid = ?";
-                self.run(query, vec![int(n), int(key.started_ms), text(key.uid)])?;
+                let query = "UPDATE workouts SET notes = NULL, n = ? WHERE uid = ?";
+                self.run(query, vec![int(n), text(key.uid)])?;
             }
             let theirs = self.theirs()?;
             let query = "SELECT key, n, trainer, at, value, was, asked FROM slots";
@@ -867,7 +866,9 @@ impl Db<'_> {
         }
         let lost = self.change(sync.changes, head)?;
         self.ask(sync.asks)?;
-        self.workouts(sync.workouts, head)?;
+        // Removals first: one that is also among the workouts is there. That is why a workout
+        // composed with the removal counts as composed after it.
+        let sent_ms = sync.sent_ms.clamp(0, MOST_EXACT - 1);
         if !sync.removed.is_empty() {
             let mut n = self.workout_n()?;
             let latest = now() + DAY_MS;
@@ -877,9 +878,10 @@ impl Db<'_> {
                     return Err(bad("removed workout"));
                 }
                 n += 1;
-                self.removed(removed.started_ms, &removed.uid, n)?;
+                self.removed(removed.started_ms, &removed.uid, n, sent_ms.max(1))?;
             }
         }
+        self.workouts(sync.workouts, sent_ms + 1, head)?;
         self.weights(sync.weights, head)?;
         if self.meta()?.and_then(|m| m.week_of).as_deref() != Some(&sync.week_of) {
             let query = "UPDATE meta SET week_of = ? WHERE id = 1";
