@@ -8,8 +8,9 @@ use anyhow::{ensure, Context};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::{
-    catalog, plans, routines, settings, DateChange, DayPlan, DoneWorkout, LowGroup, NextDay,
-    Result, Routine, RoutineExercise, Section, SetType, Store, Week, WeekOverview,
+    catalog, plans, routines, settings, AppDate, DateChange, DayPlan, DoneWorkout, LowGroup,
+    NextDay, Removed, Result, Routine, RoutineExercise, Section, SetType, Store, Week,
+    WeekOverview,
 };
 
 pub(crate) const DAYS: usize = 7;
@@ -184,6 +185,78 @@ fn carry_app_dates(
         )?;
     }
     Ok(())
+}
+
+/// What changing the days of the week in use `id` from `today` on takes away.
+fn removed_from(db: &Connection, id: i64, today: &str) -> Result<Option<Removed>> {
+    let since: Option<String> =
+        db.query_row("SELECT active_since FROM weeks WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })?;
+    let Some(since) = since else { return Ok(None) };
+    let mut found = db.prepare(
+        "SELECT date, routine_id, app_routine_id FROM day_changes
+         WHERE date >= ?1 AND app_routine_id IS NOT NULL ORDER BY date",
+    )?;
+    let dates = found
+        .query_map([today], |r| {
+            Ok(AppDate {
+                date: r.get(0)?,
+                routine_id: r.get(1)?,
+                app_routine_id: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(Removed { since, dates }))
+}
+
+/// Writes back what [`removed_from`] found. A date somebody has changed or taken back since keeps
+/// what they chose.
+fn put_back(db: &Connection, id: i64, removed: Removed) -> Result<()> {
+    db.execute(
+        "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
+        params![removed.since, id],
+    )?;
+    for date in removed.dates {
+        // A workout deleted since is not brought back.
+        if routines::find(db, date.app_routine_id)?.is_none() {
+            continue;
+        }
+        if date.routine_id == Some(date.app_routine_id) {
+            db.execute(
+                "INSERT INTO day_changes (date, routine_id, app_routine_id) VALUES (?1, ?2, ?2)
+                 ON CONFLICT (date) DO UPDATE SET app_routine_id = ?2 WHERE app_routine_id IS NULL",
+                params![date.date, date.app_routine_id],
+            )?;
+        } else {
+            // Somebody's own change: only what it goes back to was taken.
+            db.execute(
+                "UPDATE day_changes SET app_routine_id = ?2
+                 WHERE date = ?1 AND app_routine_id IS NULL",
+                params![date.date, date.app_routine_id],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Writes the week. A changed week in use counts from `today`. Run it in a transaction.
+fn put(db: &Connection, week: &Week, today: &str, keep_order: bool) -> Result<i64> {
+    let before = all(db)?.into_iter().find(|w| w.id == week.id);
+    let id = write(db, week)?;
+    if let Some(before) = before.filter(|w| w.active && w.days != week.days) {
+        if keep_order && same_workouts(db, &before.days, &week.days)? {
+            carry_app_dates(db, &before.days, &week.days, today)?;
+        } else {
+            forget_app_dates(db, today)?;
+        }
+        db.execute(
+            "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
+            params![today, id],
+        )?;
+    }
+    settings::set_welcomed(db)?;
+    Ok(id)
 }
 
 /// What to do on one date instead of what the week says. Run it in a transaction.
@@ -415,22 +488,66 @@ impl Store {
     fn put_week(&mut self, week: Week, today: String, keep_order: bool) -> Result<i64> {
         check_date(&today)?;
         let tx = self.db.savepoint()?;
-        let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
-        let id = write(&tx, &week)?;
-        if let Some(before) = before.filter(|w| w.active && w.days != week.days) {
-            if keep_order && same_workouts(&tx, &before.days, &week.days)? {
-                carry_app_dates(&tx, &before.days, &week.days, &today)?;
-            } else {
-                forget_app_dates(&tx, &today)?;
-            }
-            tx.execute(
-                "UPDATE weeks SET active_since = ?1 WHERE id = ?2",
-                params![today, id],
-            )?;
-        }
-        settings::set_welcomed(&tx)?;
+        let id = put(&tx, &week, &today, keep_order)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// Saves a changed plan as [`Store::save_week`] does, and hands back what that took away, for
+    /// [`Store::undo_week`]. None when nothing but the plan changed.
+    pub fn change_week(&mut self, week: Week, today: String) -> Result<Option<Removed>> {
+        check_date(&today)?;
+        let tx = self.db.savepoint()?;
+        let before = all(&tx)?.into_iter().find(|w| w.id == week.id);
+        let mut removed = None;
+        if before.is_some_and(|w| w.active && w.days != week.days) {
+            removed = removed_from(&tx, week.id, &today)?;
+        }
+        put(&tx, &week, &today, false)?;
+        tx.commit()?;
+        Ok(removed)
+    }
+
+    /// Takes back the change from `before` to `after`: only the days it touched, and the name if it
+    /// changed it, so that what came in between stays. When nothing did, also what `removed` holds.
+    /// False, with nothing done, when one of those days has something else by now, or its workout
+    /// is deleted.
+    pub fn undo_week(
+        &mut self,
+        before: Week,
+        after: Week,
+        removed: Option<Removed>,
+        today: String,
+    ) -> Result<bool> {
+        check_date(&today)?;
+        let tx = self.db.savepoint()?;
+        let Some(now) = all(&tx)?.into_iter().find(|w| w.id == before.id) else {
+            return Ok(false);
+        };
+        let mut back = now.clone();
+        for day in 0..DAYS {
+            let (was, made) = (before.days.get(day), after.days.get(day));
+            if was == made {
+                continue;
+            }
+            let there = match was.copied().flatten() {
+                Some(id) => routines::find(&tx, id)?.is_some(),
+                None => true,
+            };
+            if now.days.get(day) != made || !there {
+                return Ok(false);
+            }
+            back.days[day] = was.copied().flatten();
+        }
+        if before.name != after.name && now.name == after.name {
+            back.name = before.name;
+        }
+        put(&tx, &back, &today, false)?;
+        if let Some(removed) = removed.filter(|_| now.active && now.days == after.days) {
+            put_back(&tx, now.id, removed)?;
+        }
+        tx.commit()?;
+        Ok(true)
     }
 
     pub fn use_week(&mut self, id: i64, today: String) -> Result<()> {

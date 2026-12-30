@@ -16,7 +16,6 @@ import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A plan of one's own before anything is on it.
@@ -61,32 +60,72 @@ class _WeekPageState extends State<WeekPage> {
       Week(id: week.id, name: name ?? week.name, days: days ?? week.days, active: week.active);
 
   /// Makes the change at once, on a draft in hand or for every week from now on, and says what
-  /// happened, with the way back.
-  Future<void> _change(Week before, Week after, String note) async {
+  /// happened, with the way back. [added] is a workout the change added to the person's own.
+  Future<void> _change(Week before, Week after, String note, {Routine? added}) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (_draft != null) {
+    final saved = _draft == null;
+    Removed? removed;
+    if (!saved) {
       setState(() {
         _draft = after;
         _touched = true;
       });
     } else {
-      if (!await attempt(context, () => store.saveWeek(week: after, todayDate: dateText(today())))) return;
+      if (!await attempt(context, () async {
+        removed = await store.changeWeek(week: after, todayDate: dateText(today()));
+      })) {
+        return;
+      }
       dataChanged.value++;
     }
-    showNote(messenger, note, undo: () => _undo(messenger, before, after));
+    showNote(
+      messenger,
+      note,
+      undo: () => _undo(messenger, before, after, removed, added),
+      only: saved ? (changes: dataChanged, holds: () => _stillStands(before, after)) : null,
+    );
+  }
+
+  /// Whether the days "Undo" would write still hold what the change put there, and not something
+  /// that came in since, as a trainer's change does.
+  static Future<bool> _stillStands(Week before, Week after) async {
+    final now = (await store.weeks()).where((w) => w.id == before.id).firstOrNull;
+    return now != null &&
+        Iterable<int>.generate(7).every((i) => before.days[i] == after.days[i] || now.days[i] == after.days[i]);
   }
 
   /// Puts back what [_change] changed, and nothing else: the plan may have changed since.
-  Future<void> _undo(ScaffoldMessengerState messenger, Week before, Week after) async {
-    final renamed = before.name != after.name, moved = !listEquals(before.days, after.days);
-    Week back(Week now) => _with(now, name: renamed ? before.name : null, days: moved ? before.days : null);
-    if (widget.draft != null && before.id == 0) {
-      if (mounted) setState(() => _draft = back(_draft!));
-      return;
-    }
+  Future<void> _undo(
+    ScaffoldMessengerState messenger,
+    Week before,
+    Week after,
+    Removed? removed,
+    Routine? added,
+  ) async {
     try {
-      final now = (await store.weeks()).firstWhere((w) => w.id == before.id);
-      await store.saveWeek(week: back(now), todayDate: dateText(today()));
+      if (widget.draft != null && before.id == 0) {
+        if (!mounted) return;
+        final renamed = before.name != after.name, now = _draft!;
+        setState(
+          () => _draft = _with(
+            now,
+            name: renamed ? before.name : null,
+            days: [for (var i = 0; i < 7; i++) before.days[i] == after.days[i] ? now.days[i] : before.days[i]],
+          ),
+        );
+      } else {
+        final undone = await store.undoWeek(
+          before: before,
+          after: after,
+          removed: removed,
+          todayDate: dateText(today()),
+        );
+        if (!undone) {
+          showNote(messenger, 'The plan has changed since. Nothing was undone.');
+          return;
+        }
+      }
+      if (added != null) await store.dropUnusedRoutine(routine: added);
       dataChanged.value++;
     } on Object catch (e) {
       showNote(messenger, errorText(e));
@@ -247,15 +286,25 @@ class _WeekPageState extends State<WeekPage> {
     }
   }
 
-  Future<void> _set(Week week, int day, int? routine, String note) =>
-      _change(week, _with(week, days: [...week.days]..[day] = routine), note);
+  Future<void> _set(Week week, int day, int? routine, String note, {Routine? added}) =>
+      _change(week, _with(week, days: [...week.days]..[day] = routine), note, added: added);
 
   Future<void> _put(Week week, int day) async {
     final choice = await pickWorkout(context, title: '${weekdayNames[day]}s', about: 'Every week from now on.');
     if (choice == null || !mounted) return;
     var id = 0;
-    if (!await attempt(context, () async => id = await routineOf(choice)) || !mounted) return;
-    await _set(week, day, id, '${choice.routine?.name ?? choice.plan!.title} is on ${weekdayNames[day]}s now');
+    // Set when the choice was not among the person's workouts yet, so Undo can take it out again.
+    Routine? added;
+    if (!await attempt(context, () async {
+          final had = {for (final r in await store.routines()) r.id};
+          id = await routineOf(choice);
+          if (!had.contains(id)) added = (await store.routines()).firstWhere((r) => r.id == id);
+        }) ||
+        !mounted) {
+      return;
+    }
+    final name = choice.routine?.name ?? choice.plan!.title;
+    await _set(week, day, id, '$name is on ${weekdayNames[day]}s now', added: added);
   }
 
   Future<void> _move(_Data data, int from) async {

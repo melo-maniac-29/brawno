@@ -35,6 +35,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AppDate dco_decode_app_date(dynamic raw);
+
+  @protected
   BackupSummary dco_decode_backup_summary(dynamic raw);
 
   @protected
@@ -75,6 +78,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlannedSet dco_decode_box_autoadd_planned_set(dynamic raw);
+
+  @protected
+  Removed dco_decode_box_autoadd_removed(dynamic raw);
 
   @protected
   Rest dco_decode_box_autoadd_rest(dynamic raw);
@@ -159,6 +165,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AppDate> dco_decode_list_app_date(dynamic raw);
 
   @protected
   List<BodyWeight> dco_decode_list_body_weight(dynamic raw);
@@ -305,6 +314,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlannedSet? dco_decode_opt_box_autoadd_planned_set(dynamic raw);
 
   @protected
+  Removed? dco_decode_opt_box_autoadd_removed(dynamic raw);
+
+  @protected
   Rest? dco_decode_opt_box_autoadd_rest(dynamic raw);
 
   @protected
@@ -351,6 +363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (String, PlatformInt64) dco_decode_record_string_i_64(dynamic raw);
+
+  @protected
+  Removed dco_decode_removed(dynamic raw);
 
   @protected
   Rest dco_decode_rest(dynamic raw);
@@ -419,6 +434,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AppDate sse_decode_app_date(SseDeserializer deserializer);
+
+  @protected
   BackupSummary sse_decode_backup_summary(SseDeserializer deserializer);
 
   @protected
@@ -459,6 +477,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlannedSet sse_decode_box_autoadd_planned_set(SseDeserializer deserializer);
+
+  @protected
+  Removed sse_decode_box_autoadd_removed(SseDeserializer deserializer);
 
   @protected
   Rest sse_decode_box_autoadd_rest(SseDeserializer deserializer);
@@ -543,6 +564,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AppDate> sse_decode_list_app_date(SseDeserializer deserializer);
 
   @protected
   List<BodyWeight> sse_decode_list_body_weight(SseDeserializer deserializer);
@@ -689,6 +713,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlannedSet? sse_decode_opt_box_autoadd_planned_set(SseDeserializer deserializer);
 
   @protected
+  Removed? sse_decode_opt_box_autoadd_removed(SseDeserializer deserializer);
+
+  @protected
   Rest? sse_decode_opt_box_autoadd_rest(SseDeserializer deserializer);
 
   @protected
@@ -735,6 +762,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (String, PlatformInt64) sse_decode_record_string_i_64(SseDeserializer deserializer);
+
+  @protected
+  Removed sse_decode_removed(SseDeserializer deserializer);
 
   @protected
   Rest sse_decode_rest(SseDeserializer deserializer);
@@ -803,6 +833,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_app_date(AppDate self, SseSerializer serializer);
+
+  @protected
   void sse_encode_backup_summary(BackupSummary self, SseSerializer serializer);
 
   @protected
@@ -843,6 +876,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_planned_set(PlannedSet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_removed(Removed self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_rest(Rest self, SseSerializer serializer);
@@ -927,6 +963,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_app_date(List<AppDate> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_body_weight(List<BodyWeight> self, SseSerializer serializer);
@@ -1073,6 +1112,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_planned_set(PlannedSet? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_removed(Removed? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_rest(Rest? self, SseSerializer serializer);
 
   @protected
@@ -1119,6 +1161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_record_string_i_64((String, PlatformInt64) self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_removed(Removed self, SseSerializer serializer);
 
   @protected
   void sse_encode_rest(Rest self, SseSerializer serializer);

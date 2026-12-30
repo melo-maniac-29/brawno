@@ -1327,3 +1327,168 @@ fn a_start_two_days_ahead_is_a_wrong_date_and_its_dates_go() {
     s.forget_dates_ahead("2027-02-28".into()).unwrap();
     assert_ne!(changes(&s), as_begun);
 }
+
+fn in_use(s: &Store) -> Week {
+    s.weeks().unwrap().into_iter().find(|w| w.active).unwrap()
+}
+
+/// Changes the days of the plan in use, as its page does. Gives what Undo needs.
+fn moved(s: &mut Store, from: usize, to: usize, today: &str) -> (Week, Week, Option<Removed>) {
+    let before = in_use(s);
+    let mut after = before.clone();
+    after.days.swap(from, to);
+    let removed = s.change_week(after.clone(), today.into()).unwrap();
+    (before, after, removed)
+}
+
+#[test]
+fn undo_of_a_moved_day_gives_the_first_week_its_order_back() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[3]);
+    let began = called(&s, 3);
+    assert_eq!(began[4].as_deref(), Some("A"));
+    let (before, after, removed) = moved(&mut s, 0, 1, DATES[3]);
+    assert_ne!(called(&s, 3), began);
+
+    assert!(s
+        .undo_week(before.clone(), after, removed, DATES[3].into())
+        .unwrap());
+    assert_eq!(in_use(&s).days, before.days);
+    assert_eq!(called(&s, 3), began);
+    assert_eq!(changed_days(&s, 3), [0u8; 0]);
+}
+
+#[test]
+fn undo_keeps_the_missed_days_offered() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[0]);
+    let was = overview(&s, 3);
+    assert!(was.days[0].missed, "Monday was not trained");
+    let (before, after, removed) = moved(&mut s, 4, 5, DATES[3]);
+    assert!(!overview(&s, 3).days[0].missed);
+
+    assert!(s
+        .undo_week(before, after, removed, DATES[3].into())
+        .unwrap());
+    assert_eq!(overview(&s, 3), was);
+}
+
+#[test]
+fn undo_keeps_what_somebody_changed_on_a_date() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[1]);
+    // Wednesday, which the app had filled, is made a rest before the plan is changed.
+    s.set_date(DATES[2].into(), None).unwrap();
+    let (before, after, removed) = moved(&mut s, 2, 3, DATES[1]);
+    s.set_date(DATES[4].into(), None).unwrap();
+
+    assert!(s
+        .undo_week(before, after, removed, DATES[1].into())
+        .unwrap());
+    assert_eq!(called(&s, 1), names(["", "", "", "", "", "", ""]));
+    assert_eq!(changed_days(&s, 1), [2, 4]);
+    // Taking those back goes to how the week began.
+    s.clear_date(DATES[2].into()).unwrap();
+    s.clear_date(DATES[4].into()).unwrap();
+    assert_eq!(called(&s, 1), names(["", "", "A", "", "B", "", ""]));
+}
+
+#[test]
+fn undo_leaves_another_change_that_came_in_between() {
+    let mut s = store();
+    let (_, push, pull) = set_up(&mut s);
+    let legs = named(&mut s, "Legs");
+    let id = s
+        .save_week(week("Mine", &[(0, push)]), DATES[0].into())
+        .unwrap();
+    s.use_week(id, DATES[0].into()).unwrap();
+    let (before, after, removed) = moved(&mut s, 0, 1, DATES[0]);
+    // A trainer changes another day meanwhile.
+    let mut theirs = after.clone();
+    theirs.days[4] = Some(legs);
+    s.save_week(theirs, DATES[0].into()).unwrap();
+    assert!(s
+        .undo_week(before.clone(), after, removed, DATES[0].into())
+        .unwrap());
+    let days = in_use(&s).days;
+    assert_eq!(days, [Some(push), None, None, None, Some(legs), None, None]);
+
+    // Changed again on a day Undo would write: nothing is done.
+    let (before, after, removed) = moved(&mut s, 0, 1, DATES[0]);
+    let mut theirs = after.clone();
+    theirs.days[1] = Some(pull);
+    s.save_week(theirs.clone(), DATES[0].into()).unwrap();
+    assert!(!s
+        .undo_week(before, after, removed, DATES[0].into())
+        .unwrap());
+    assert_eq!(in_use(&s).days, theirs.days);
+}
+
+#[test]
+fn undo_of_a_day_whose_workout_is_deleted_does_nothing() {
+    let mut s = store();
+    take_up(&mut s, THREE, 4, DATES[0]);
+    let before = in_use(&s);
+    let mut after = before.clone();
+    after.days[0] = None;
+    let removed = s.change_week(after.clone(), DATES[0].into()).unwrap();
+    s.delete_routine(before.days[0].unwrap()).unwrap();
+    assert!(!s
+        .undo_week(before, after, removed, DATES[0].into())
+        .unwrap());
+}
+
+#[test]
+fn a_plan_that_is_not_in_use_loses_nothing_when_it_changes() {
+    let mut s = store();
+    let (_, push, _) = set_up(&mut s);
+    let id = s
+        .save_week(week("Other", &[(0, push)]), DATES[0].into())
+        .unwrap();
+    let mut other = s.weeks().unwrap().into_iter().find(|w| w.id == id).unwrap();
+    other.days.swap(0, 1);
+    assert_eq!(s.change_week(other, DATES[0].into()).unwrap(), None);
+}
+
+#[test]
+fn a_copy_just_added_goes_again_only_if_nothing_was_done_with_it() {
+    let mut s = store();
+    let add = |s: &mut Store| {
+        let id = named(s, "Added");
+        s.routines()
+            .unwrap()
+            .into_iter()
+            .find(|r| r.id == id)
+            .unwrap()
+    };
+    let there = |s: &Store, id| s.routines().unwrap().iter().any(|r| r.id == id);
+
+    let untouched = add(&mut s);
+    s.drop_unused_routine(untouched.clone()).unwrap();
+    assert!(!there(&s, untouched.id));
+    // Gone already: nothing to do.
+    s.drop_unused_routine(untouched).unwrap();
+
+    let renamed = add(&mut s);
+    let mut new_name = renamed.clone();
+    new_name.name = "Mine".into();
+    s.save_routine(new_name).unwrap();
+    s.drop_unused_routine(renamed.clone()).unwrap();
+    assert!(there(&s, renamed.id), "it was changed");
+
+    let in_a_plan = add(&mut s);
+    s.save_week(week("W", &[(0, in_a_plan.id)]), DATES[0].into())
+        .unwrap();
+    s.drop_unused_routine(in_a_plan.clone()).unwrap();
+    assert!(there(&s, in_a_plan.id), "a plan has it");
+
+    let on_a_date = add(&mut s);
+    s.set_date(DATES[3].into(), Some(on_a_date.id)).unwrap();
+    s.drop_unused_routine(on_a_date.clone()).unwrap();
+    assert!(there(&s, on_a_date.id), "a date has it");
+
+    let trained = add(&mut s);
+    s.start_workout(Some(trained.id), MONDAY).unwrap();
+    s.drop_unused_routine(trained.clone()).unwrap();
+    assert!(there(&s, trained.id), "a workout runs from it");
+}

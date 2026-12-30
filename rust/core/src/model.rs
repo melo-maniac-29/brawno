@@ -170,6 +170,24 @@ pub struct DateChange {
     pub routine_id: Option<i64>,
 }
 
+/// What saving other days of the plan in use took away: since when it had been in use, and what the
+/// app itself had put on dates, as when a first week begins with its first workout. Kept in memory,
+/// to undo the change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Removed {
+    pub since: String,
+    pub dates: Vec<AppDate>,
+}
+
+/// A date the app filled, and what stood on it: somebody may have changed it since.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppDate {
+    pub date: String,
+    /// None is rest.
+    pub routine_id: Option<i64>,
+    pub app_routine_id: i64,
+}
+
 /// Everything the Today page shows of one calendar week.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeekOverview {

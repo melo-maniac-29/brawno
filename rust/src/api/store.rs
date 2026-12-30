@@ -369,6 +369,26 @@ pub fn save_week(week: Week, today_date: String) -> Result<i64> {
     with(|s| s.save_week(week, today_date))
 }
 
+/// Saves a changed week and hands back what that took away, to give to [`undo_week`].
+pub fn change_week(week: Week, today_date: String) -> Result<Option<Removed>> {
+    with(|s| s.change_week(week, today_date))
+}
+
+/// Takes back the change from `before` to `after`. False when something newer stands there.
+pub fn undo_week(
+    before: Week,
+    after: Week,
+    removed: Option<Removed>,
+    today_date: String,
+) -> Result<bool> {
+    with(|s| s.undo_week(before, after, removed, today_date))
+}
+
+/// Takes a copy just added out again, if nothing was done with it.
+pub fn drop_unused_routine(routine: Routine) -> Result<()> {
+    with(|s| s.drop_unused_routine(routine))
+}
+
 /// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
 pub fn use_week(id: i64, today_date: String) -> Result<()> {
     with(|s| s.use_week(id, today_date))

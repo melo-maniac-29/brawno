@@ -210,17 +210,24 @@ Future<T?> choose<T>(BuildContext context, String title, List<(String, T)> optio
 );
 
 /// A short note at the bottom of the page about what was just done, one at a time. With a screen
-/// reader it stays until the next tap. [undo] takes it back.
-void showNote(ScaffoldMessengerState messenger, String text, {VoidCallback? undo}) {
+/// reader it stays until the next tap. [undo] takes it back. With [only], the note goes as soon as
+/// its `holds` says, after one of its `changes`, that undoing is no longer right.
+void showNote(
+  ScaffoldMessengerState messenger,
+  String text, {
+  VoidCallback? undo,
+  ({Listenable changes, Future<bool> Function() holds})? only,
+}) {
   final stays = MediaQuery.accessibleNavigationOf(messenger.context);
   messenger.hideCurrentSnackBar();
+  final words = ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 28),
+    child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: Text(text)),
+  );
   final note = messenger.showSnackBar(
     SnackBar(
       // At least 56 high, with the padding of the bar.
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 28),
-        child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: Text(text)),
-      ),
+      content: only == null ? words : _WhileItHolds(only, child: words),
       duration: const Duration(seconds: 6),
       persist: stays,
       action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
@@ -235,6 +242,40 @@ void showNote(ScaffoldMessengerState messenger, String text, {VoidCallback? undo
   final router = GestureBinding.instance.pointerRouter;
   scheduleMicrotask(() => router.addGlobalRoute(tapped));
   note.closed.whenComplete(() => scheduleMicrotask(() => router.removeGlobalRoute(tapped)));
+}
+
+/// The words of a note that goes when what it offers no longer holds. It listens only while the
+/// note is on screen, so it can only take that one away.
+class _WhileItHolds extends StatefulWidget {
+  const _WhileItHolds(this.only, {required this.child});
+  final ({Listenable changes, Future<bool> Function() holds}) only;
+  final Widget child;
+
+  @override
+  State<_WhileItHolds> createState() => _WhileItHoldsState();
+}
+
+class _WhileItHoldsState extends State<_WhileItHolds> {
+  @override
+  void initState() {
+    super.initState();
+    widget.only.changes.addListener(_look);
+    _look();
+  }
+
+  @override
+  void dispose() {
+    widget.only.changes.removeListener(_look);
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    final holds = await widget.only.holds();
+    if (!holds && mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Asks for a name in a sheet above the keyboard, starting with [name]. Null when closed.

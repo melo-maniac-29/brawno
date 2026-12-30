@@ -119,6 +119,25 @@ impl Store {
         Ok(())
     }
 
+    /// Takes a copy just added out again, as when what added it is undone. It stays if anything
+    /// has happened with it: changed, put in a plan or on a date, or trained.
+    pub fn drop_unused_routine(&mut self, routine: Routine) -> Result<()> {
+        let tx = self.db.savepoint()?;
+        let id = routine.id;
+        let used: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM workouts WHERE routine_id = ?1)
+                 OR EXISTS (SELECT 1 FROM week_days WHERE routine_id = ?1)
+                 OR EXISTS (SELECT 1 FROM day_changes WHERE routine_id = ?1 OR app_routine_id = ?1)",
+            [id],
+            |r| r.get(0),
+        )?;
+        if !used && find(&tx, id)? == Some(routine) {
+            tx.execute("DELETE FROM routines WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn move_routine(&mut self, id: i64, to_index: usize) -> Result<()> {
         let tx = self.db.transaction()?;
         let mut ids: Vec<i64> = all(&tx)?.iter().map(|r| r.id).collect();

@@ -270,6 +270,18 @@ Future<List<Week>> weeks() => RustLib.instance.api.crateApiStoreWeeks();
 Future<PlatformInt64> saveWeek({required Week week, required String todayDate}) =>
     RustLib.instance.api.crateApiStoreSaveWeek(week: week, todayDate: todayDate);
 
+/// Saves a changed week and hands back what that took away, to give to [`undo_week`].
+Future<Removed?> changeWeek({required Week week, required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreChangeWeek(week: week, todayDate: todayDate);
+
+/// Takes back the change from `before` to `after`. False when something newer stands there.
+Future<bool> undoWeek({required Week before, required Week after, Removed? removed, required String todayDate}) =>
+    RustLib.instance.api.crateApiStoreUndoWeek(before: before, after: after, removed: removed, todayDate: todayDate);
+
+/// Takes a copy just added out again, if nothing was done with it.
+Future<void> dropUnusedRoutine({required Routine routine}) =>
+    RustLib.instance.api.crateApiStoreDropUnusedRoutine(routine: routine);
+
 /// Makes a week the active one. `today_date` is the local date as `YYYY-MM-DD`.
 Future<void> useWeek({required PlatformInt64 id, required String todayDate}) =>
     RustLib.instance.api.crateApiStoreUseWeek(id: id, todayDate: todayDate);

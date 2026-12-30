@@ -6,6 +6,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
@@ -105,6 +106,82 @@ void main() {
     final added = (await tester.core(store.routines)).last;
     expect(added.name, 'Full body at the gym');
     expect((await tester.activeWeek()).days[2], added.id);
+  });
+
+  testWidgets('undoing another workout takes the copy it added out again, and no other', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.openWeek();
+    await tester.hit(find.text('Wed'));
+    await tester.until(find.text('Single workouts'));
+    await tester.scrollUntilVisible(
+      find.text('Gym once a week, 45\u00a0min'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.hit(find.text('Gym once a week, 45\u00a0min'));
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs', 'Full body at the gym']);
+    await tester.hit(find.text('Undo'));
+    expect((await tester.activeWeek()).days[2], isNull);
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs']);
+
+    // One of the person's own was there before, and stays.
+    await tester.hit(find.text('Wed'));
+    await tester.hit(find.text('Legs').last);
+    expect((await tester.activeWeek()).days[2], ids.legs);
+    await tester.hit(find.text('Undo'));
+    expect(await tester.routineNames(), ['Push', 'Pull', 'Legs']);
+  });
+
+  testWidgets('undoing a move in a first week gives back the order it began in', (tester) async {
+    // Taken on a Thursday with nothing trained yet, so the app puts the first workout on Friday.
+    await tester.core(() async {
+      for (final name in ['A', 'B', 'C']) {
+        await store.saveRoutine(
+          routine: Routine(id: 0, name: name, exercises: [entry(name == 'A' ? bench : row)]),
+        );
+      }
+      await store.usePlanWeek(
+        name: 'First',
+        routines: await store.routines(),
+        days: [0, null, 1, null, 2, null, null],
+        week: [for (var d = 28; d < 32; d++) '2026-12-$d', '2027-01-01', '2027-01-02', '2027-01-03'],
+        todayDate: '2026-12-31',
+      );
+    });
+    final names = {for (final r in await tester.core(store.routines)) r.id: r.name};
+    Future<String?> friday() async => names[(await tester.core(() => viewWeek(today())))[4].routineId];
+    expect(await friday(), 'A');
+    await tester.openWeek();
+    await tester.hit(find.text('Mon'));
+    await tester.hit(find.text('Move it to another day'));
+    await tester.hit(find.text('Tuesday'));
+    expect(await friday(), isNot('A'));
+    await tester.hit(find.text('Undo'));
+    expect(await friday(), 'A');
+  });
+
+  testWidgets('"Undo" goes when another change takes the day, and stays beside other changes', (tester) async {
+    final ids = await tester.usualWeek();
+    await tester.openWeek();
+    await tester.hit(find.text('Wed'));
+    await tester.hit(find.text('Legs').last);
+    final week = await tester.activeWeek();
+    Future<void> theirs(int day, int? routine) async {
+      await tester.core(
+        () => store.saveWeek(
+          week: Week(id: week.id, name: week.name, days: [...week.days]..[day] = routine, active: true),
+          todayDate: '2026-12-31',
+        ),
+      );
+      dataChanged.value++;
+      await tester.answer();
+    }
+
+    await theirs(6, ids.push);
+    expect(find.text('Undo'), findsOneWidget);
+    await theirs(2, ids.pull);
+    expect(find.text('Undo'), findsNothing);
+    expect((await tester.activeWeek()).days[2], ids.pull);
   });
 
   testWidgets('a workout of a plan kept for later has its page one tap further', (tester) async {
