@@ -371,8 +371,10 @@ class Online extends ChangeNotifier {
     _retry?.cancel();
     // While the app is open. It also tries when the app comes back into view.
     if (stopped) {
-      // Nothing is gained by asking before a used-up day is over.
-      final until = _held?.retryAt?.difference(DateTime.now());
+      // Nothing is gained by asking before a used-up day is over. A timer drops what is less than a
+      // millisecond, so round up: just before the time, the service would refuse again.
+      final left = _held?.retryAt?.difference(DateTime.now());
+      final until = left == null ? null : Duration(milliseconds: left.inMilliseconds + 1);
       _retry = Timer(until != null && until > retryAfter ? until : retryAfter, flush);
     }
     if (changed) notifyListeners();

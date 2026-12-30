@@ -359,7 +359,7 @@ test('the daily job removes what is left of ended sessions', async () => {
   assert.equal(await db.prepare('SELECT count(*) AS n FROM team_members WHERE team_id = ?').bind(team.id).first('n'), 0)
 })
 
-test('the alarm removes a session when its hours are over', async () => {
+test('the alarm removes a session when its hours are over', { timeout: 60_000 }, async () => {
   const short = await teamServer({ vars: { TEAM_SECONDS: '3' } })
   const host = await short.person()
   const team = await short.open(host)
@@ -367,8 +367,8 @@ test('the alarm removes a session when its hours are over', async () => {
   await h.next('ended')
   assert.equal(await h.ended, 1000)
   assert.ok(Date.now() >= team.ends_at - 50)
-  await sleep(200)
-  assert.equal(await short.count('teams'), 0)
+  // It says goodbye before it asks the database.
+  while (await short.count('teams')) await sleep(5)
   assert.equal(await short.count('team_members'), 0)
   assert.equal((await short.upgrade(host, team.id)).status, 404)
 })
