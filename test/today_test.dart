@@ -8,6 +8,7 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_page.dart';
+import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
@@ -79,6 +80,32 @@ void main() {
     expect(find.text('Barbell squat'), findsNothing);
     await tester.hit(find.text('See the exercises'));
     expect(find.byType(RoutinePage), findsOneWidget);
+  });
+
+  testWidgets('back within three hours of the last set, one is straight in the workout', (tester) async {
+    settings.value = settings.value.change(welcomed: true);
+    final ids = await tester.usualWeek();
+    await tester.core(() => store.startWorkout(routineId: ids.pull, nowMs: clock - 5 * 3600000));
+    await tester.core(() async {
+      await live.load();
+      clock -= 2 * 3600000;
+      await live.complete(live.workout!.exercises.first.sets.first.id);
+      clock += 2 * 3600000;
+    });
+    await tester.load(const Shell());
+    expect(find.byType(LivePage), findsOneWidget);
+  });
+
+  testWidgets('later than that, Today offers to continue or to finish it', (tester) async {
+    settings.value = settings.value.change(welcomed: true);
+    final ids = await tester.usualWeek();
+    await tester.core(() => store.startWorkout(routineId: ids.pull, nowMs: clock - 4 * 3600000));
+    await tester.core(live.load);
+    await tester.load(const Shell());
+    expect(find.byType(LivePage), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
+    await tester.hit(find.text('Finish it'));
+    expect(find.byType(FinishPage), findsOneWidget);
   });
 
   testWidgets('a running workout is continued, not started again', (tester) async {
@@ -413,6 +440,8 @@ void main() {
     settings.value = settings.value.change(welcomed: true);
     final ids = await tester.usualWeek();
     await tester.runAsync(() => live.start(ids.pull));
+    // Long enough ago that the app does not go straight into it.
+    clock += 4 * 3600000;
     await tester.load(const Shell());
     expect(find.text('Continue'), findsOneWidget);
     expect(find.byType(RunningBar), findsNothing);

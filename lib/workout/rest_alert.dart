@@ -11,7 +11,7 @@ abstract class RestAlert {
   Future<bool> ask();
 
   /// Sets or moves the alert. It is not shown unless [allowed].
-  Future<void> schedule(int atMs, String body);
+  Future<void> schedule(int atMs, String body, {required String title});
 
   /// Removes it, whether it is still waiting or already showing.
   Future<void> cancel();
@@ -43,7 +43,7 @@ class NotificationRestAlert implements RestAlert {
   }
 
   @override
-  Future<void> schedule(int atMs, String body) async {
+  Future<void> schedule(int atMs, String body, {required String title}) async {
     await _init();
     // Without this Android may ring some minutes late. Android 12 lets people turn it off.
     final exact = await _android.canScheduleExactNotifications() ?? false;
@@ -51,7 +51,7 @@ class NotificationRestAlert implements RestAlert {
     if (atMs <= DateTime.now().millisecondsSinceEpoch) return;
     await _plugin.zonedSchedule(
       id: _id,
-      title: 'Rest is over',
+      title: title,
       body: body,
       scheduledDate: TZDateTime.fromMillisecondsSinceEpoch(UTC, atMs),
       notificationDetails: const NotificationDetails(

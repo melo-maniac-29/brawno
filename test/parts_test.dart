@@ -11,10 +11,11 @@ import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/workout/live_model.dart';
-import 'package:fit_app/workout/live_page.dart';
+import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/workout/routine_row.dart';
@@ -23,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'library_support.dart' show LibraryTester;
 import 'live_support.dart';
+import 'live_ui.dart';
 import 'online/fake.dart';
 import 'support.dart';
 
@@ -40,23 +42,15 @@ Future<int> full() => saveRoutine([
 ], name: 'Full');
 
 extension on WidgetTester {
-  Future<void> open({double textScale = 1}) async {
-    await runAsync(() async => live.start(await full()));
-    await show(const LivePage(), textScale: textScale);
-    await pump(Settle.time);
-  }
+  /// The full workout, running and on screen.
+  Future<void> openFull({double textScale = 1}) => open(routine: full, textScale: textScale);
 
-  Future<void> touch(Finder finder) async {
-    await ensureVisible(finder);
-    // Let the list come to rest, or the tap only stops it.
-    await pump(const Duration(seconds: 1));
-    await pump(const Duration(seconds: 1));
-    await tap(finder);
-    await answer();
-    await pump(Settle.time);
-  }
+  /// Every set of the warm-up, the bench press and the stretch, as tapped.
+  Future<void> touch(Finder finder) => LivePages(this).hit(finder);
 
-  Finder doneOf(String name) => find.bySemanticsLabel('Done, $name');
+  Future<void> timeDone() => touch(find.text('Done already'));
+
+  Future<void> skipWarmUp() => touch(find.text('Skip the warm-up'));
 }
 
 String current() => live.current?.$1.exercise.id ?? '';
@@ -65,49 +59,50 @@ void main() {
   useLiveModel();
 
   testWidgets('the three parts are headed, and one tap does a warm-up', (tester) async {
-    await tester.open();
+    await tester.openFull();
+    // Only what is trained is numbered.
+    expect(find.text('Warm-up'), findsOneWidget);
+    await tester.seeAll();
     for (final heading in ['Warm up', 'Workout', 'Stretch']) {
       expect(find.text(heading), findsOneWidget);
     }
-    // Only what is trained is counted in sets.
-    expect(find.textContaining('0 of 1 sets'), findsOneWidget);
-    expect(find.text('Each side'), findsOneWidget);
-    await tester.touch(tester.doneOf('Treadmill run'));
+    await tester.tapAt(const Offset(20, 8));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.timeDone();
     expect(live.workout!.exercises.first.sets.single.doneAtMs, isNotNull);
     expect(current(), bench);
-    expect(find.bySemanticsLabel('Treadmill run done, tap to undo'), findsOneWidget);
-    await tester.touch(find.bySemanticsLabel('Treadmill run done, tap to undo'));
+    expect(find.text('1 of 1'), findsOneWidget);
+    await tester.touch(find.text('Undo'));
     expect(live.workout!.exercises.first.sets.single.doneAtMs, isNull);
   });
 
   testWidgets('a warm-up is skipped in one tap and taken back in one', (tester) async {
-    await tester.open();
-    await tester.touch(find.text('Skip warm-up'));
+    await tester.openFull();
+    await tester.skipWarmUp();
     expect(current(), bench);
-    expect(find.text('Warm up, skipped'), findsOneWidget);
-    expect(tester.doneOf('Treadmill run'), findsNothing);
+    await tester.seeAll();
+    expect(find.text('skipped'), findsOneWidget);
     await tester.touch(find.text('Bring back'));
     expect(current(), treadmill);
-    expect(tester.doneOf('Treadmill run'), findsOneWidget);
+    expect(find.text('skipped'), findsNothing);
   });
 
   testWidgets('what was done of a warm-up stays when the rest is skipped', (tester) async {
-    await tester.runAsync(
-      () async => live.start(
-        await saveRoutine([
-          part(core.Section.warmUp, treadmill, [planned(seconds: 300, rest: 0)]),
-          part(core.Section.warmUp, stretch, [planned(seconds: 30, rest: 0)]),
-          part(core.Section.workout, bench, [planned(reps: 10)]),
-        ]),
-      ),
+    await tester.open(
+      routine: () => saveRoutine([
+        part(core.Section.warmUp, treadmill, [planned(seconds: 300, rest: 0)]),
+        part(core.Section.warmUp, stretch, [planned(seconds: 30, rest: 0)]),
+        part(core.Section.workout, bench, [planned(reps: 10)]),
+      ]),
     );
-    await tester.show(const LivePage());
-    await tester.pump(Settle.time);
-    await tester.touch(tester.doneOf('Treadmill run'));
-    await tester.touch(find.text('Skip warm-up'));
-    expect(find.text('Warm up, partly skipped'), findsOneWidget);
-    expect(find.bySemanticsLabel('Treadmill run done, tap to undo'), findsOneWidget);
-    expect(tester.doneOf('Adductor groin stretch'), findsNothing);
+    await tester.timeDone();
+    await tester.skipWarmUp();
+    expect(current(), bench);
+    final rows = live.workout!.exercises;
+    expect(rows[0].sets.single.doneAtMs, isNotNull);
+    expect(rows[0].skipped, isFalse);
+    expect(rows[1].skipped, isTrue);
   });
 
   testWidgets('a routine is pictured and named by what is trained', (tester) async {
@@ -122,9 +117,9 @@ void main() {
   });
 
   testWidgets('a warm-up is not counted on the done page', (tester) async {
-    await tester.open();
-    await tester.touch(tester.doneOf('Treadmill run'));
-    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
+    await tester.openFull();
+    await tester.timeDone();
+    await tester.touch(done());
     await tester.show(DonePage(live.workout!, name: 'Full', endedMs: clock, before: const {}));
     await tester.pump(const Duration(seconds: 2));
     // One set was trained, and it was for the chest.
@@ -133,10 +128,13 @@ void main() {
   });
 
   testWidgets('an exercise added to a finished workout goes before the stretch', (tester) async {
-    await tester.open();
-    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
-    await tester.runAsync(live.skipRest);
-    await tester.touch(tester.doneOf('Adductor groin stretch'));
+    await tester.openFull();
+    await tester.runAsync(() async {
+      await live.complete(live.workout!.exercises[1].sets.single.id);
+      await live.skipRest();
+      await live.complete(live.workout!.exercises.last.sets.single.id);
+    });
+    await tester.answer();
     final id = live.workout!.id;
     await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
     final done = await tester.core(() => store.workout(id: id));
@@ -149,33 +147,43 @@ void main() {
   });
 
   testWidgets('a warm-up with a weighted exercise asks for no weight', (tester) async {
-    await tester.runAsync(
-      () async => live.start(
-        await saveRoutine([
-          part(core.Section.warmUp, bench, [planned(reps: 10, rest: 0)]),
-          part(core.Section.workout, pulldown, [planned(grams: 30000, reps: 10)]),
-        ]),
-      ),
+    await tester.open(
+      routine: () => saveRoutine([
+        part(core.Section.warmUp, bench, [planned(reps: 10, rest: 0)]),
+        part(core.Section.workout, pulldown, [planned(grams: 30000, reps: 10)]),
+      ]),
     );
-    await tester.show(const LivePage());
-    await tester.pump(Settle.time);
-    await tester.touch(tester.doneOf('Dumbbell bench press'));
+    await tester.touch(done());
     expect(live.workout!.exercises.first.sets.single.doneAtMs, isNotNull);
   });
 
   testWidgets('a warm-up passed over does not hold up the finish', (tester) async {
-    await tester.open();
-    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
-    await tester.runAsync(live.skipRest);
-    await tester.touch(tester.doneOf('Adductor groin stretch'));
-    expect(find.text('Finish workout'), findsOneWidget);
+    await tester.openFull();
+    await tester.runAsync(() => live.select(live.workout!.exercises[1].sets.single.id));
+    await tester.answer();
+    await tester.ready();
+    await tester.touch(done());
+    await tester.touch(find.text('Go now'));
+    await tester.timeDone();
+    expect(find.text('All done'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Finish'), findsOneWidget);
   });
 
   testWidgets('an exercise moves only within its part', (tester) async {
-    await tester.open();
-    await tester.touch(find.byTooltip('More, Treadmill run'));
-    expect(find.text('Move down'), findsNothing);
-    expect(find.text('Move up'), findsNothing);
+    await tester.open(
+      routine: () => saveRoutine([
+        part(core.Section.warmUp, treadmill, [planned(seconds: 300, rest: 0)]),
+        part(core.Section.workout, bench, [planned(grams: 20000, reps: 10)]),
+        part(core.Section.workout, pulldown, [planned(grams: 30000, reps: 10)]),
+      ]),
+    );
+    await tester.seeAll();
+    await tester.touch(find.text('Change order'));
+    // Far above the top of its part.
+    await tester.drag(find.byIcon(Icons.drag_handle).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.answer();
+    expect([for (final e in live.workout!.exercises) e.exercise.id], [treadmill, pulldown, bench]);
   });
 
   testWidgets('saving a routine or a finished workout unchanged keeps its parts', (tester) async {
@@ -263,9 +271,9 @@ void main() {
   });
 
   testWidgets('finishing and looking back count the workout, and say how long the warm-up was', (tester) async {
-    await tester.open();
-    await tester.touch(tester.doneOf('Treadmill run'));
-    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
+    await tester.openFull();
+    await tester.timeDone();
+    await tester.touch(done());
     final check = (await tester.core(live.finishCheck))!;
     await tester.show(FinishPage(check, clock + 60000));
     expect(find.text('1 set in 1 min.'), findsOneWidget);
@@ -279,8 +287,8 @@ void main() {
   });
 
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {
-    await tester.open();
-    await tester.touch(tester.doneOf('Treadmill run'));
+    await tester.openFull();
+    await tester.timeDone();
     final check = (await tester.core(live.finishCheck))!;
     await tester.show(FinishPage(check, clock + 60000));
     expect(find.text('1 min.'), findsOneWidget);
@@ -292,15 +300,17 @@ void main() {
   });
 
   testWidgets('after the last working set comes the stretch, and skipping it finishes', (tester) async {
-    await tester.open();
-    await tester.touch(find.bySemanticsLabel(RegExp(r', set 1 not done$')));
-    await tester.runAsync(live.skipRest);
+    await tester.openFull();
+    // The warm-up is passed over.
+    await tester.runAsync(() => live.select(live.workout!.exercises[1].sets.single.id));
     await tester.answer();
+    await tester.ready();
+    await tester.touch(done());
+    await tester.touch(find.text('Go now'));
     expect(current(), stretch);
-    expect(find.text('Finish workout'), findsNothing);
-    await tester.touch(find.text('Skip stretching'));
-    expect(find.text('Finish workout'), findsOneWidget);
-    await tester.touch(find.text('Finish workout'));
+    expect(find.widgetWithText(BigButton, 'Finish'), findsNothing);
+    await tester.touch(find.text('Skip the stretch'));
+    await tester.touch(find.widgetWithText(BigButton, 'Finish'));
     // Nothing left out is called missed.
     expect(find.byType(FinishPage), findsOneWidget);
     expect(find.text('Not done'), findsNothing);
@@ -310,37 +320,41 @@ void main() {
   });
 
   testWidgets('a held time counts down and says when it is up', (tester) async {
-    await tester.open();
-    await tester.touch(find.bySemanticsLabel('Start timer, Treadmill run'));
-    expect(find.text('5:00 left'), findsOneWidget);
+    await tester.openFull();
+    await tester.touch(find.widgetWithText(BigButton, 'Start'));
+    expect(find.text('5:00'), findsOneWidget);
     clock += 61000;
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('3:59 left'), findsOneWidget);
+    expect(find.text('3:59'), findsOneWidget);
     clock += 300000;
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Time is up'), findsOneWidget);
     await tester.answer();
+    await tester.ready();
+    expect(find.text('Time is up'), findsOneWidget);
     // Time running out does nothing by itself.
     expect(live.workout!.exercises.first.sets.single.doneAtMs, isNull);
-    await tester.touch(tester.doneOf('Treadmill run'));
-    expect(live.countdown, isNull);
+    await tester.touch(find.widgetWithText(BigButton, 'Done'));
+    expect(live.workout!.exercises.first.sets.single.doneAtMs, isNotNull);
+    expect(live.workout!.hold, isNull);
   });
 
   testWidgets('the minutes of a warm-up can be changed', (tester) async {
-    await tester.open();
-    await tester.touch(find.bySemanticsLabel('Treadmill run, 5:00 time, type a number'));
-    expect(find.text('OK'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Treadmill run, No km')), findsOneWidget);
+    await tester.openFull();
+    await tester.touch(number('5:00 time'));
+    await tester.touch(find.descendant(of: find.byType(NumberPad), matching: find.text('+')));
+    await tester.touch(find.text('OK'));
+    expect(live.workout!.exercises.first.sets.single.values.durationS, greaterThan(300));
   });
 
   testWidgets('at 200% text on a narrow phone all three parts can be done', (tester) async {
-    await tester.open(textScale: 2);
-    tester.view.physicalSize = const Size(320, 700);
-    await tester.pumpAndSettle();
+    await tester.open(routine: full, textScale: 2, size: const Size(320, 700));
     expect(tester.takeException(), isNull);
-    await tester.touch(tester.doneOf('Treadmill run'));
-    await tester.touch(find.text('Skip stretching'));
+    await tester.timeDone();
+    await tester.touch(done());
+    await tester.touch(find.text('Go now'));
+    await tester.touch(find.text('Skip the stretch'));
     expect(tester.takeException(), isNull);
+    expect(find.text('All done'), findsOneWidget);
   });
 
   testWidgets('a routine page shows the parts, and one without them shows no headings', (tester) async {

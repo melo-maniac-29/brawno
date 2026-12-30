@@ -9,18 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'live_support.dart';
+import 'live_ui.dart';
 import 'support.dart';
 import 'week_support.dart' show WeekTester, on;
 
 extension on WidgetTester {
-  Future<void> hit(Finder finder) async {
-    await ensureVisible(finder);
-    await pump();
-    await tap(finder);
-    await answer();
-    await pump(const Duration(seconds: 1));
-  }
-
   /// Starts from a routine, does [done] bench sets and opens the finish page.
   Future<void> finishAfter(int done, {double textScale = 1, Future<void> Function()? change}) async {
     await runAsync(() async {
@@ -34,7 +27,7 @@ extension on WidgetTester {
     clock += 52 * 60000;
     await show(const LivePage(), textScale: textScale);
     await pump(Settle.time);
-    await hit(find.text('Finish'));
+    await finishNow();
   }
 }
 
@@ -52,7 +45,7 @@ void main() {
 
     await tester.hit(find.text('Go back'));
     expect(find.text('Set 3 of 3'), findsOneWidget);
-    await tester.hit(find.text('Finish'));
+    await tester.finishNow();
     await tester.enterText(
       find.descendant(of: find.widgetWithText(Labelled, 'Name'), matching: find.byType(TextField)),
       'Chest day',
@@ -114,7 +107,9 @@ void main() {
 
   testWidgets('nothing overflows at 200% text, with the routine question', (tester) async {
     await tester.finishAfter(1, textScale: 2, change: () => live.addExercises(['dumbbell-curl']));
-    expect(tester.takeException(), isNull);
+    final e = tester.takeException();
+    if (e is FlutterError) debugPrint(e.toStringDeep());
+    expect(e, isNull);
     expect(tester.getRect(find.text('Save workout')).bottom, lessThanOrEqualTo(780));
     await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -800));
     await tester.pump(const Duration(seconds: 1));
@@ -230,7 +225,7 @@ void main() {
     clock += 90000;
     await tester.show(const LivePage());
     await tester.pump(Settle.time);
-    await tester.hit(find.text('Finish'));
+    await tester.finishNow();
     expect(find.bySemanticsLabel('1 set in 1 min.'), findsOneWidget);
     await tester.hit(find.text('Save workout'));
     expect(find.text('1 min'), findsOneWidget);

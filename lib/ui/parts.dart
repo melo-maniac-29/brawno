@@ -37,7 +37,18 @@ enum BigKind { main, second, level }
 
 /// The large slanted button. It stands 16 from the sides of the page.
 class BigButton extends StatefulWidget {
-  const BigButton(this.label, this.onPressed, {super.key, this.kind = BigKind.main, this.tall = false, this.says});
+  const BigButton(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.kind = BigKind.main,
+    this.tall = false,
+    this.height,
+    this.says,
+  });
+
+  /// Instead of 72, or of 92 for the tall one.
+  final double? height;
   final String label;
   final VoidCallback? onPressed;
   final BigKind kind;
@@ -79,7 +90,7 @@ class _BigButtonState extends State<BigButton> {
           statesController: _states,
           onPressed: widget.onPressed,
           style: FilledButton.styleFrom(
-            minimumSize: Size(double.infinity, widget.tall ? 92 : 72),
+            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 92 : 72)),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,
@@ -118,8 +129,8 @@ class QuietAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final words = Text(label, semanticsLabel: says);
-    final after = glyph == Glyphs.forward;
-    final sign = glyph == null ? null : Glyph(glyph!, size: after ? 16 : 20);
+    final after = glyph == Glyphs.forward || glyph == Glyphs.list;
+    final sign = glyph == null ? null : Glyph(glyph!, size: glyph == Glyphs.forward ? 16 : 20);
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
@@ -137,7 +148,7 @@ class QuietAction extends StatelessWidget {
           ? words
           : Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: after ? 4 : 8,
+              spacing: glyph == Glyphs.forward ? 4 : 8,
               children: [
                 if (!after) sign,
                 Flexible(child: words),

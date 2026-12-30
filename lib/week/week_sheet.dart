@@ -8,6 +8,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/day_sheet.dart';
@@ -95,48 +96,6 @@ Future<void> showWeek(BuildContext context, WeekShown shown) async {
   }
 }
 
-class _Sheet extends StatelessWidget {
-  const _Sheet(this.title, this.children);
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.only(top: 24, bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Lean(title, AppType.sheet, header: true)),
-        ...children,
-      ],
-    ),
-  );
-}
-
-/// A row of a sheet of the design: at least 56 high, on the margin.
-class _Row extends StatelessWidget {
-  const _Row({required this.onTap, required this.child});
-  final VoidCallback? onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      button: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-            child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: child),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 class _Week extends StatelessWidget {
   const _Week(this.shown);
   final WeekShown shown;
@@ -166,7 +125,7 @@ class _Week extends StatelessWidget {
           ? c.planned
           : null;
       final opens = day.doneWorkout != null || _options(shown, i).isNotEmpty;
-      return _Row(
+      return SheetRow(
         onTap: opens ? () => Navigator.pop(context, i) : null,
         child: Row(
           spacing: 14,
@@ -195,7 +154,7 @@ class _Week extends StatelessWidget {
       );
     }
 
-    return _Sheet('This week', [
+    return SheetPage('This week', [
       for (var i = 0; i < 7; i++) row(i),
       if (shown.week.week != null)
         Padding(
@@ -218,13 +177,13 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
     final routine = shown.routines[shown.week.days[day].routineId];
-    return _Sheet(weekdayNames[day], [
+    return SheetPage(weekdayNames[day], [
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         child: Text(routine?.name ?? 'Rest', style: AppType.text.copyWith(color: dim)),
       ),
       for (final (does, label) in _options(shown, day))
-        _Row(
+        SheetRow(
           onTap: () => Navigator.pop(context, does),
           child: Text(label, style: AppType.weight(650, 16)),
         ),

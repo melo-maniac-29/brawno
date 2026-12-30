@@ -16,6 +16,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/services.dart';
@@ -96,6 +97,12 @@ class _ShellState extends State<Shell> {
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
+    // Android may have closed the app in the middle of a workout.
+    if (live.recent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openWorkout(context);
+      });
+    }
     if (online case final part?) {
       _lifecycle = AppLifecycleListener(
         onResume: part.flush,

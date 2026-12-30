@@ -77,17 +77,23 @@ void main() {
 
   test('a timer goes with the part that is skipped', () async {
     await live.start(await full());
-    live.countdown = (live.workout!.exercises.first.sets.single.id, live.now() + 1000);
+    await live.startHold(live.workout!.exercises.first.sets.single.id);
     await live.skipPart(Section.warmUp, skipped: true);
-    expect(live.countdown, isNull);
+    expect(live.workout!.hold, isNull);
   });
 
   testWidgets('what was done of a skipped exercise stays in sight', (tester) async {
     await tester.open();
-    await tester.touch(find.bySemanticsLabel('Done, Adductor groin stretch'));
-    await tester.touch(find.text('Skip stretching'));
-    expect(find.text('Stretch, skipped'), findsOneWidget);
+    await tester.runAsync(() async {
+      await live.complete(live.workout!.exercises.last.sets.first.id);
+      await live.skipPart(Section.stretch, skipped: true);
+    });
+    await tester.answer();
+    await tester.pump(Settle.time);
+    await tester.touch(find.bySemanticsLabel(RegExp(r', see all$')));
     expect(find.text('Adductor groin stretch'), findsOneWidget);
+    expect(find.text('skipped'), findsOneWidget);
+    expect(live.workout!.exercises.last.sets.first.doneAtMs, isNotNull);
   });
 
   testWidgets('all skipped and nothing done is not "All sets done"', (tester) async {

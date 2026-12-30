@@ -323,6 +323,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         _said(context, data, null, says, '${timeBetween(running.startedMs, live.now())} so far'),
       ],
       button: BigButton('Continue', () => openWorkout(context)),
+      // Left a while ago: it may be over, and only needs saving.
+      action: live.recent ? null : QuietAction('Finish it', () => finishWorkout(context)),
       entry: const TeamEntry(quiet: true),
     );
   }

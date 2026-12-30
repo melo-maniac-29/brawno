@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/workout/rest_alert.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// The running workout, shared by the live page, the finish page and the bar above the tabs.
@@ -36,21 +40,37 @@ class LiveModel extends ChangeNotifier {
   /// An exercise without sets that the user opened. Screen state only.
   int? openedExercise;
 
-  /// The timer of a warm-up or stretch set: the set, and when it runs out. Screen state only.
-  (int, int)? countdown;
+  /// Whether a workout runs that was in hand lately: begun, or a set of it done, within three hours.
+  bool get recent {
+    final running = workout;
+    if (running == null) return false;
+    var last = running.startedMs;
+    for (final row in running.exercises) {
+      for (final set in row.sets) {
+        if (set.doneAtMs case final done? when done > last) last = done;
+      }
+    }
+    return now() - last < const Duration(hours: 3).inMilliseconds;
+  }
+
+  /// The set "Undo" would take back: the one just done, until something else is tapped.
+  int? undoable;
+
+  /// The end of the rest or hold that was seen running, so it is told once when it is over.
+  int? _awaited;
 
   /// What was typed on the finish page, kept while the workout runs.
   String? draftName, draftNotes;
 
-  /// Whether a rest is running and the person has not yet said if they want to hear it end.
-  var askAlerts = false;
-
   /// Whether the live page is showing, so it cannot be opened twice.
   var pageOpen = false;
 
+  /// Whether the page that saves the workout is, so that two taps open one.
+  var finishOpen = false;
+
   Future<void>? _last;
   Future<void>? _alerts;
-  (int, String)? _wanted;
+  (int, String, String)? _wanted;
   var _synced = false;
 
   /// Time left to rest, or null when not resting. Counted from the end time, so
@@ -60,6 +80,26 @@ class LiveModel extends ChangeNotifier {
     if (rest == null) return null;
     final left = rest.endsAtMs - now();
     return left > 0 ? Duration(milliseconds: left) : null;
+  }
+
+  /// Time left of what is being held, never less than none. Null when nothing is held.
+  Duration? get holdLeft {
+    final hold = workout?.hold;
+    return hold == null ? null : Duration(milliseconds: max(0, hold.endsAtMs - now()));
+  }
+
+  /// Vibrates twice as a rest or a hold runs out, also with alerts off. Asked by whatever draws the clock.
+  void ring() {
+    final end = (workout?.rest?.endsAtMs ?? workout?.hold?.endsAtMs)?.toInt();
+    if (end == null) return;
+    if (end > now()) {
+      _awaited = end;
+    } else if (_awaited == end) {
+      _awaited = null;
+      unawaited(HapticFeedback.vibrate());
+      // Two of 200 ms, 150 apart.
+      Timer(const Duration(milliseconds: 350), HapticFeedback.vibrate);
+    }
   }
 
   Duration get elapsed => Duration(milliseconds: now() - (workout?.startedMs ?? now()));
@@ -105,15 +145,24 @@ class LiveModel extends ChangeNotifier {
     return result;
   }
 
-  Future<bool> _change(Future<Workout?> Function() call) => _queue(() async {
+  /// With [keepUndo] the change is about the set just done, or its rest, which "Undo" still
+  /// takes back.
+  Future<bool> _change(Future<Workout?> Function() call, {bool keepUndo = false}) => _queue(() async {
+    if (!keepUndo) undoable = null;
     _take(await call());
   });
+
+  /// Something else than "Undo" was tapped.
+  void touched() {
+    if (undoable == null) return;
+    undoable = null;
+    notifyListeners();
+  }
 
   void _take(Workout? changed) {
     workout = changed;
     if (changed == null) {
-      editing = openedExercise = null;
-      countdown = null;
+      editing = openedExercise = undoable = null;
       draftName = draftNotes = null;
     }
     _syncAlert();
@@ -125,17 +174,17 @@ class LiveModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Makes the phone's alert match the rest in [workout].
+  /// Makes the phone's alert match the rest or the hold in [workout].
   void _syncAlert() {
-    final rest = workout?.rest;
-    final wanted = rest == null || rest.endsAtMs <= now() || settings.value.noAlerts
+    final rest = workout?.rest, hold = workout?.hold;
+    final end = (rest?.endsAtMs ?? hold?.endsAtMs)?.toInt();
+    final wanted = end == null || end <= now() || settings.value.noAlerts
         ? null
-        : (rest.endsAtMs.toInt(), _nextUp());
-    if (wanted == null) askAlerts = false;
+        : (end, rest == null ? 'Time is up' : 'Rest is over', _nextUp());
     if (_synced && wanted == _wanted) return;
     _synced = true;
     _wanted = wanted;
-    // Kept in order, and apart from the changes: a permission question must not hold them up.
+    // Kept in order, and apart from the changes: the phone may be slow to answer.
     final before = _alerts;
     _alerts = () async {
       if (before != null) await before;
@@ -143,16 +192,22 @@ class LiveModel extends ChangeNotifier {
         if (wanted == null) {
           await _alert.cancel();
         } else if (await _alert.allowed()) {
-          await _alert.schedule(wanted.$1, wanted.$2);
-        } else if (wanted == _wanted) {
-          // Not asked out of the blue: the page says what it is for first.
-          askAlerts = true;
-          notifyListeners();
+          await _alert.schedule(wanted.$1, wanted.$3, title: wanted.$2);
         }
       } catch (e) {
         _report('The rest alert could not be set: ${errorText(e)}');
       }
     }();
+  }
+
+  /// Whether to ask if the phone should tell when a rest is over: it cannot yet, and nobody said no.
+  Future<bool> shouldAskAlerts() async {
+    try {
+      return !settings.value.noAlerts && !await _alert.allowed();
+    } catch (e) {
+      _report('The rest alert could not be set: ${errorText(e)}');
+      return false;
+    }
   }
 
   /// Whether the alert at the end of a rest is on.
@@ -161,8 +216,6 @@ class LiveModel extends ChangeNotifier {
   /// The person wants the alert, or not. Android is asked when they do; a no from
   /// either is kept until it is turned on in Settings. False if it stays off.
   Future<bool> setAlerts(bool on) async {
-    askAlerts = false;
-    notifyListeners();
     var allowed = false;
     try {
       allowed = on && (await _alert.allowed() || await _alert.ask());
@@ -204,14 +257,14 @@ class LiveModel extends ChangeNotifier {
   Future<bool> setValues(int setId, Values Function(Values values) edit) => _change(() async {
     final set = setById(setId);
     return set == null ? workout : store.setValues(setId: setId, values: edit(set.values));
-  });
+  }, keepUndo: setId == undoable);
 
   Future<bool> complete(int setId) => _change(() async {
-    if (countdown?.$1 == setId) countdown = null;
     final changed = await store.completeSet(setId: setId, nowMs: now());
     editing = openedExercise = null;
+    undoable = setId;
     return changed;
-  });
+  }, keepUndo: true);
 
   Future<bool> undo(int setId) => _change(() async {
     final changed = await store.undoSet(setId: setId);
@@ -246,15 +299,43 @@ class LiveModel extends ChangeNotifier {
 
   Future<bool> removeSet(int setId) => _change(() => store.removeSet(setId: setId));
 
-  Future<bool> changeRest(int seconds) => _change(() => store.changeRest(deltaS: seconds, nowMs: now()));
+  Future<bool> changeRest(int seconds) =>
+      _change(() => store.changeRest(deltaS: seconds, nowMs: now()), keepUndo: true);
 
-  Future<bool> skipRest() => _change(store.skipRest);
+  Future<bool> skipRest() => _change(store.skipRest, keepUndo: true);
 
   /// Leaves the warm-up or the stretch out for today, or brings it back.
   Future<bool> skipPart(Section section, {required bool skipped}) => _change(() {
     openedExercise = editing = null;
-    countdown = null;
     return store.skipPart(section: section, skipped: skipped);
+  });
+
+  /// The same for one exercise.
+  Future<bool> skipExercise(int exerciseId, {required bool skipped}) => _change(() {
+    openedExercise = editing = null;
+    return store.skipExercise(workoutExerciseId: exerciseId, skipped: skipped);
+  });
+
+  Future<bool> startHold(int setId, {bool secondSide = false}) =>
+      _change(() => store.startHold(setId: setId, secondSide: secondSide, nowMs: now()));
+
+  Future<bool> stopHold() => _change(store.stopHold);
+
+  Future<bool> setNote(int exerciseId, String note) =>
+      _change(() => store.setNote(workoutExerciseId: exerciseId, note: note));
+
+  /// The weight for a set, and for those after it that have none yet.
+  Future<bool> chooseWeight(int exerciseId, int grams) => _change(() async {
+    var changed = workout!;
+    for (final set in changed.exercises.firstWhere((e) => e.id == exerciseId).sets) {
+      final values = set.values;
+      if (set.doneAtMs != null || values.weightGrams != null) continue;
+      changed = await store.setValues(
+        setId: set.id,
+        values: Values(weightGrams: grams, reps: values.reps, durationS: values.durationS, distanceM: values.distanceM),
+      );
+    }
+    return changed;
   });
 
   Future<bool> addExercises(List<String> ids) => _change(() => store.addExercises(exerciseIds: ids));

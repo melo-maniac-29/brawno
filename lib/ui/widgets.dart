@@ -313,6 +313,7 @@ class OnScreen extends StatefulWidget {
 
 class _OnScreenState extends State<OnScreen> {
   final _scrolls = <ScrollableState>[];
+  Animation<double>? _arriving;
   late var _onScreen = widget.initially;
   var _checking = false;
 
@@ -325,6 +326,12 @@ class _OnScreenState extends State<OnScreen> {
       above.position.addListener(_check);
       _scrolls.add(above);
     }
+    // A sheet or page sliding in is still off the screen at the first look, and nothing scrolls.
+    _arriving = ModalRoute.of(context)?.animation?..addStatusListener(_arrived);
+  }
+
+  void _arrived(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _scrolls.isNotEmpty) _check();
   }
 
   @override
@@ -337,6 +344,7 @@ class _OnScreenState extends State<OnScreen> {
     for (final scroll in _scrolls) {
       scroll.position.removeListener(_check);
     }
+    _arriving?.removeStatusListener(_arrived);
     _scrolls.clear();
   }
 

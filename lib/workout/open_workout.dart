@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/workout/finish_page.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -67,6 +68,21 @@ Future<void> openWorkout(
   }
 }
 
+/// Opens the page on which the running workout is saved or thrown away.
+Future<void> finishWorkout(BuildContext context) async {
+  final model = live;
+  if (model.finishOpen) return;
+  model.finishOpen = true;
+  try {
+    final check = await model.finishCheck();
+    if (check != null && context.mounted) {
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FinishPage(check, model.now())));
+    }
+  } finally {
+    model.finishOpen = false;
+  }
+}
+
 /// Says what the running workout reported, once.
 void showLiveError(BuildContext context) {
   final message = live.error;
@@ -97,6 +113,8 @@ class _LiveBuilderState extends State<LiveBuilder> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([live, settings]),
     builder: (context, _) {
+      // Whatever draws the clock tells when it runs out.
+      live.ring();
       if (live.workout == null) {
         _clock?.cancel();
         _clock = null;

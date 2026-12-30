@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'live_support.dart';
+import 'live_ui.dart';
 import 'progress_data.dart';
 import 'support.dart';
 
@@ -40,12 +41,12 @@ void main() {
     final id = live.benchSets.first.id;
     await act(tester, () => live.complete(id));
     expect(live.restLeft, isNull);
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     await tester.pump(Settle.time);
-    await tester.tap(find.bySemanticsLabel(RegExp(', set 1 done, tap to undo\$')));
+    await tester.tap(find.text('Undo'));
     await tester.answer();
     expect(live.setById(id)!.doneAtMs, isNull);
-    expect(find.textContaining('heaviest yet'), findsNothing);
+    expect(find.textContaining('eaviest yet'), findsNothing);
   });
 
   testWidgets('a new record shows once under its set through rest and goes on undo', (tester) async {
@@ -53,14 +54,14 @@ void main() {
     await heavier(tester);
     expect(find.textContaining('yet'), findsNothing);
     await act(tester, () => live.complete(live.benchSets.first.id));
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     // Said once, by a region that speaks up when it appears.
     final spoken = find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true);
-    expect(find.descendant(of: spoken, matching: find.textContaining('heaviest yet, 25 kg')), findsOneWidget);
+    expect(find.descendant(of: spoken, matching: find.textContaining('Heaviest yet, 25 kg')), findsOneWidget);
     await act(tester, live.skipRest);
-    expect(find.textContaining('heaviest yet'), findsOneWidget);
+    expect(find.textContaining('eaviest yet'), findsOneWidget);
     await act(tester, () => live.undo(live.benchSets.first.id));
-    expect(find.textContaining('heaviest yet'), findsNothing);
+    expect(find.textContaining('eaviest yet'), findsNothing);
     handle.dispose();
   });
 
@@ -69,8 +70,8 @@ void main() {
     await act(tester, () => live.complete(live.benchSets.first.id));
     expect(tester.takeException(), isNull);
     await act(tester, live.skipRest);
-    await tester.tap(find.text('Finish'));
-    await tester.answer();
+    await tester.pump(Settle.time);
+    await tester.finishNow();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Dumbbell bench press: heaviest yet, 25 kg.'), findsOneWidget);
     expect(tester.takeException(), isNull);
