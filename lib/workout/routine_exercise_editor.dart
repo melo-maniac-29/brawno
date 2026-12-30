@@ -189,6 +189,8 @@ class _SetsPageState extends State<SetsPage> {
   }
 
   Future<void> _typeWeight(List<SetDraft> sets) async {
+    // Where they differ no one of them is shown, and only what is typed or chosen changes them.
+    final mixed = sets.map((s) => s.grams).toSet().length > 1;
     final typed = await openSheet<(int?, int?)>(
       context,
       (context) => _Numbers(
@@ -196,8 +198,9 @@ class _SetsPageState extends State<SetsPage> {
         keyboard: const TextInputType.numberWithOptions(decimal: true),
         format: (v) => formatWeight(v, pounds: settings.value.pounds),
         parse: (t) => parseWeight(t, pounds: settings.value.pounds),
-        from: sets.first.grams,
+        from: mixed ? null : sets.first.grams,
         none: 'As last time',
+        mixed: mixed,
       ),
     );
     if (typed == null) return;
@@ -509,6 +512,7 @@ class _Numbers extends StatefulWidget {
     this.to,
     this.range = false,
     this.none,
+    this.mixed = false,
   });
   final String title;
   final TextInputType keyboard;
@@ -517,6 +521,9 @@ class _Numbers extends StatefulWidget {
   final int? from, to;
   final bool range;
   final String? none;
+
+  /// The sets differ, so "Done" with no number typed leaves each as it is.
+  final bool mixed;
 
   @override
   State<_Numbers> createState() => _NumbersState();
@@ -544,7 +551,10 @@ class _NumbersState extends State<_Numbers> {
     return widget.parse(text) ?? old;
   }
 
-  void _done() => Navigator.pop(context, (_read(_from, widget.from), _read(_to, widget.to)));
+  void _done() {
+    final typed = (_read(_from, widget.from), _read(_to, widget.to));
+    Navigator.pop(context, widget.mixed && typed == (null, null) ? null : typed);
+  }
 
   @override
   Widget build(BuildContext context) {

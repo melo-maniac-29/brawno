@@ -332,6 +332,49 @@ void main() {
     expect(saved.alternatives, ['machine-chest-press']);
   });
 
+  testWidgets('looking at mixed weights or rests changes none of them', (tester) async {
+    final id = await tester.routine('Upper', [
+      entry(
+        bench,
+        sets: [
+          for (final g in [20000, 22500, 25000]) planned(grams: g, reps: 8, rest: g ~/ 250),
+        ],
+      ),
+    ]);
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell press');
+    Future<void> look(String row) async {
+      await tester.scrollUntilVisible(find.text(row), 100, scrollable: find.byType(Scrollable).last);
+      await tester.hit(find.text(row));
+    }
+
+    await look('Weight');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    await done(tester);
+    // What cannot be read changes nothing either.
+    await look('Weight');
+    await type(tester, 'Weight in kg', '.');
+    await done(tester);
+    await look('Rest');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.answer();
+    await done(tester);
+    await save(tester);
+    final sets = (await routines(tester)).single.exercises.single.sets;
+    expect(sets.map((s) => s.target.weightGrams), [20000, 22500, 25000]);
+    expect(sets.map((s) => s.restS), [80, 90, 100]);
+
+    // Choosing still sets all of them.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell press');
+    await look('Weight');
+    await tester.hit(find.text('As last time'));
+    await done(tester);
+    await save(tester);
+    expect((await routines(tester)).single.exercises.single.sets.map((s) => s.target.weightGrams), [null, null, null]);
+  });
+
   testWidgets('weights are typed in pounds when that is the unit', (tester) async {
     final before = settings.value;
     addTearDown(() => settings.value = before);
