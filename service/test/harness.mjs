@@ -73,9 +73,9 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     modulesRoot: bundle,
     compatibilityDate: '2026-12-01',
     bindings: { GOOGLE_CLIENT_IDS: clients, SERVICE_KEY: serviceKey, ...vars },
-    // Without them, everything that needs a team's object fails.
-    ...(teams && { durableObjects: { TEAM: { className: 'Team', useSQLite: true } } }),
     d1Databases: { DB: 'local' },
+    // Without the team's, everything that needs a team's object fails.
+    durableObjects: { ...(teams && { TEAM: { className: 'Team', useSQLite: true } }), COACH: { className: 'Coaching', useSQLite: true } },
     // So that a test can say which address it calls from, as Cloudflare does in production.
     stripCfConnectingIp: false,
     ratelimits: {

@@ -337,3 +337,24 @@ test('nothing is published for someone without a name, or under 18', async () =>
   assert.equal((await put(nameless)).code, 'name_needed')
   assert.equal((await put(child)).code, 'adults_only')
 })
+
+test('a report still arrives from the one who blocked, and never from the one who was blocked', async () => {
+  const author = await account({ name: 'Author', handle: `h${hex(6)}` })
+  const [blocker, blocked, both] = [await account(), await account(), await account()]
+  const id = await publish(server, author, {})
+  await ok('PUT', `/v1/blocks/${author.id}`, { token: blocker.token })
+  await ok('PUT', `/v1/blocks/${blocked.id}`, { token: author.token })
+  await ok('PUT', `/v1/blocks/${both.id}`, { token: author.token })
+  await ok('PUT', `/v1/blocks/${author.id}`, { token: both.token })
+  const absent = await call('POST', '/v1/reports', { token: blocker.token, body: { about: 'profile', id: hex(), reason: 'spam' } })
+  for (const body of [{ about: 'profile', id: author.id, reason: 'spam' }, { about: 'plan', id, reason: 'spam' }]) {
+    assert.equal((await call('POST', '/v1/reports', { token: blocker.token, body })).status, 204, body.about)
+    for (const token of [blocked.token, both.token]) {
+      const refused = await call('POST', '/v1/reports', { token, body })
+      assert.deepEqual([refused.status, refused.json], [absent.status, absent.json], body.about)
+    }
+  }
+  // Nothing else opens to the one who blocked.
+  assert.equal((await call('GET', `/v1/plans/${id}`, { token: blocker.token })).code, 'not_found')
+  assert.equal((await call('PUT', `/v1/follows/${author.id}`, { token: blocker.token })).code, 'not_found')
+})

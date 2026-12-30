@@ -1,3 +1,4 @@
+import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/progress/you_sections.dart';
@@ -108,6 +109,7 @@ class _YouTabState extends State<YouTab> {
                         ],
                       ),
                     ),
+                  const CoachRows(),
                   YouTraining(key: const ValueKey('training'), now: widget.now),
                   YouLifts(key: const ValueKey('lifts'), now: widget.now),
                   months,

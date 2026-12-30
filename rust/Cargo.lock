@@ -97,6 +97,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "brawno_api"
+version = "0.1.0"
+dependencies = [
+ "fit_plan",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "build-target"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -232,6 +241,7 @@ name = "fit_core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "brawno_api",
  "fit_plan",
  "rusqlite",
  "serde",

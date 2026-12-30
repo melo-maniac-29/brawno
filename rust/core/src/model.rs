@@ -439,6 +439,73 @@ impl Default for Settings {
     }
 }
 
+/// The person's trainer and what they share.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachMine {
+    /// Another one means coaching started anew.
+    pub relation: String,
+    pub trainer_id: String,
+    pub name: String,
+    pub from_ms: i64,
+    pub history: bool,
+    pub weight: bool,
+    pub notes: bool,
+    /// What the service has told of the training so far.
+    pub seq: i64,
+    /// The trainer's plan needs a newer app to be seen.
+    pub update: bool,
+}
+
+/// One day a trainer changed: what was there and what is now. None is rest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachDay {
+    /// 0 is Monday.
+    pub day: u8,
+    /// Set for a change of one date, not of the week.
+    pub date: Option<String>,
+    pub old: Option<String>,
+    pub new: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachChange {
+    /// `week` or `date:YYYY-MM-DD`.
+    pub key: String,
+    pub version: i64,
+    pub at_ms: i64,
+    /// The person has asked for what was before.
+    pub asked: bool,
+    pub seen: bool,
+    pub days: Vec<CoachDay>,
+}
+
+/// One of a trainer's clients, as the list shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachClient {
+    pub relation: String,
+    pub account: String,
+    pub name: String,
+    pub from_ms: i64,
+    pub last_trained: Option<i64>,
+    /// The Monday the masks are about; bit 0 is Monday.
+    pub week_of: Option<String>,
+    pub planned: u8,
+    pub done: u8,
+    /// Changes of the trainer's still to be sent.
+    pub waiting: i64,
+}
+
+/// What the trainer's page of a client needs besides the week.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachWaiting {
+    /// Keys changed here and not yet sent.
+    pub waiting: Vec<String>,
+    /// Keys the service did not take: the date passed or is too far off.
+    pub refused: Vec<String>,
+    /// Keys the client asks to have back as before.
+    pub asked: Vec<String>,
+}
+
 /// A change waiting to be sent to the online service.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outgoing {

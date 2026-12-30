@@ -1,6 +1,8 @@
-/// Opening the plan of a shared link.
+/// Opening what a link to the app names.
 library;
 
+import 'package:fit_app/coach/accept_page.dart';
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/plan_page.dart';
@@ -16,6 +18,11 @@ Future<void> openSharedPlan(BuildContext context) async {
   await attempt(context, () async {
     final id = await takeLink();
     if (id == null) return;
+    // "coach/CODE" is a trainer's invitation.
+    if (RegExp(r'^coach/[0-9A-Za-z]{10}$').hasMatch(id)) {
+      if (coaching != null && navigator.mounted) await openAccept(navigator.context, code: id.substring(6));
+      return;
+    }
     // "join/CODE" asks into a team workout.
     if (RegExp(r'^join/[0-9A-Za-z]{8}$').firstMatch(id) != null) {
       if (team != null) {

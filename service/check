@@ -14,6 +14,16 @@ export WRANGLER_SEND_METRICS=false CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
   shasum -a 256 --quiet -c ../migrations.sha256
 )
 
+# The team workouts' objects are migration v1 and coaching's v2. Deployed the other way round, v1
+# would never run, so both belong in one list, in that order.
+node -e '
+  const text = require("fs").readFileSync("wrangler.jsonc", "utf8")
+  const tags = [...text.matchAll(/"tag":\s*"(v\d+)"/g)].map((m) => m[1])
+  if (tags.join() !== "v1,v2") {
+    console.error(`wrangler.jsonc: the object migrations must be v1 (team) then v2 (coaching), not ${tags}`)
+    process.exit(1)
+  }'
+
 for crate in . ../rust/api; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
   cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets --locked -- -D warnings
@@ -26,9 +36,9 @@ rm -rf build/bundle
 node_modules/.bin/wrangler deploy --dry-run --outdir build/bundle
 node --test --test-concurrency=2 test/*.test.mjs
 
-# The app's own client against this service, through one whole story. It needs Flutter and the
+# The app's own client against this service, through three whole stories. It needs Flutter and the
 # app's Rust library.
 if command -v flutter >/dev/null; then
   cargo build --manifest-path ../rust/Cargo.toml --locked
-  (cd .. && BRAWNO_STORY=1 flutter test test/online/story_test.dart test/team/story_test.dart)
+  (cd .. && BRAWNO_STORY=1 flutter test test/online/story_test.dart test/online/coach_story_test.dart test/team/story_test.dart)
 fi

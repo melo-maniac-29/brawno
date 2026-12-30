@@ -137,6 +137,43 @@ CREATE TABLE counted (account TEXT NOT NULL, plan_id TEXT NOT NULL, PRIMARY KEY 
 ALTER TABLE workout_exercises ADD COLUMN section TEXT NOT NULL DEFAULT '\"Workout\"';
 ALTER TABLE workout_exercises ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0;
 ",
+    // The client's side of personal training: who the trainer is, what was last agreed for the week
+    // and each changed date, and what was sent. None of it goes into backups.
+    "
+CREATE TABLE coach (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    account TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    trainer TEXT NOT NULL,
+    seq INTEGER NOT NULL DEFAULT 0,
+    -- What the service's clock is ahead of the phone's, as last heard.
+    shift INTEGER NOT NULL DEFAULT 0,
+    -- The latest time a request was sent with: the next one is later, whatever the clock says.
+    sent INTEGER NOT NULL DEFAULT 0
+);
+-- The body weights the trainer has, so that each is sent once.
+CREATE TABLE coach_weights (at_ms INTEGER PRIMARY KEY, grams INTEGER NOT NULL);
+CREATE TABLE coach_slots (
+    key TEXT PRIMARY KEY,
+    version INTEGER NOT NULL DEFAULT 0,
+    agreed TEXT,
+    server TEXT,
+    theirs TEXT,
+    change_id TEXT,
+    change_value TEXT,
+    seen INTEGER NOT NULL DEFAULT 0,
+    -- The trainer's plan here needs a newer app.
+    unread INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE coach_sent (
+    uid TEXT PRIMARY KEY,
+    started_ms INTEGER NOT NULL,
+    ended_ms INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    digest INTEGER NOT NULL
+);
+CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL, version INTEGER NOT NULL);
+",
 ];
 
 pub struct Store {
@@ -329,5 +366,65 @@ mod tests {
             (w.exercises[0].section, w.exercises[0].skipped),
             (crate::Section::Workout, false)
         );
+    }
+
+    #[test]
+    fn a_file_of_every_older_version_is_upgraded_with_its_workout_still_running() {
+        for version in 1..=6 {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("data.db");
+            let path = path.to_str().unwrap();
+            let mut db = Connection::open(path).unwrap();
+            migrate(&mut db, &MIGRATIONS[..version]).unwrap();
+            db.execute_batch(
+                r#"INSERT INTO exercises (id, name, kind, muscles, mistakes, custom)
+                       VALUES ('press', 'Press', '"WeightReps"', '[]', '[]', 0);
+                   INSERT INTO routines (position, data) VALUES (0, '{"id":0,"name":"Upper","exercises":[]}');
+                   INSERT INTO workouts (name, notes, started_ms, ended_ms) VALUES ('Old', '', 1, 2);
+                   INSERT INTO workouts (name, notes, started_ms) VALUES ('Now', 'mine', 10);
+                   INSERT INTO workout_exercises (workout_id, position, slot, exercise_id,
+                       planned_exercise_id, notes, alternatives)
+                       VALUES (2, 0, 0, 'press', 'press', 'seat on 4', '[]');
+                   INSERT INTO workout_sets
+                       (workout_exercise_id, position, set_type, weight_grams, reps, rest_s, done_at_ms)
+                       VALUES (1, 0, '"Normal"', 20000, 5, 90, 11);
+                   INSERT INTO workout_sets
+                       (workout_exercise_id, position, set_type, weight_grams, reps, rest_s)
+                       VALUES (1, 1, '"Normal"', 22500, 5, 90);"#,
+            )
+            .unwrap();
+            drop(db);
+
+            let mut store = Store::open(path).unwrap();
+            let w = store.active_workout().unwrap().expect("still running");
+            assert_eq!(
+                (w.name.as_str(), w.notes.as_str()),
+                ("Now", "mine"),
+                "{version}"
+            );
+            let press = &w.exercises[0];
+            assert_eq!(
+                (press.notes.as_str(), press.section),
+                ("seat on 4", crate::Section::Workout)
+            );
+            let done: Vec<_> = press
+                .sets
+                .iter()
+                .map(|s| (s.values.weight_grams, s.done_at_ms))
+                .collect();
+            assert_eq!(
+                done,
+                [(Some(20000), Some(11)), (Some(22500), None)],
+                "{version}"
+            );
+            // Nothing of coaching came of it, and the workout goes on to its end.
+            assert!(store.coach_mine("a").unwrap().is_none());
+            store.complete_set(press.sets[1].id, 12).unwrap();
+            store
+                .finish_workout("Now".into(), String::new(), 13, false)
+                .unwrap();
+            assert_eq!(store.workouts(None, 10).unwrap().len(), 2, "{version}");
+            assert_eq!(store.routines().unwrap()[0].name, "Upper");
+        }
     }
 }

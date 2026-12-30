@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
@@ -647,6 +648,8 @@ class _LayoutState extends State<_Layout> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // What a trainer changed stands above the day, and scrolls with it.
+                const ChangeNotes(side: 0, below: 16),
                 ...body,
                 // The buttons at the foot are read here.
                 Semantics(

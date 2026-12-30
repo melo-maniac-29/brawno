@@ -28,6 +28,43 @@ pub fn adult_month(born: Born, now: i64) -> Answer<i64> {
     Ok(month + 18 * 12 + 1)
 }
 
+/// Days since 1970 of a `YYYY-MM-DD` date that exists.
+pub fn date(text: &str) -> Option<i64> {
+    let b = text.as_bytes();
+    let digits = |from: usize, to: usize| {
+        let part = text.get(from..to)?;
+        part.bytes().all(|c| c.is_ascii_digit()).then_some(())?;
+        part.parse::<i64>().ok()
+    };
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let (year, month, day) = (digits(0, 4)?, digits(5, 7)?, digits(8, 10)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let long = [
+        31,
+        28 + i64::from(leap),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let most = *long.get(usize::try_from(month - 1).ok()?)?;
+    if !(1..=most).contains(&day) {
+        return None;
+    }
+    // Years start in March here, so that the leap day is the last one.
+    let y = if month <= 2 { year - 1 } else { year };
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    Some(y * 365 + y / 4 - y / 100 + y / 400 + of_year - 719_468)
+}
+
 /// The id of an account or a plan: 32 hexadecimal digits.
 pub fn id(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -133,8 +170,11 @@ pub fn cursor<const N: usize>(text: Option<&str>) -> Answer<[i64; N]> {
     };
     let mut parts = text.split('.');
     for n in &mut at {
-        let part = parts.next().and_then(|p| p.parse().ok());
-        *n = part.ok_or_else(|| Fail::new(Code::BadRequest))?;
+        let part = parts.next().and_then(|p| p.parse::<i64>().ok());
+        // No larger one has ever been given out, and the database cannot take it.
+        *n = part
+            .ok_or_else(|| Fail::new(Code::BadRequest))?
+            .clamp(0, crate::coach::MOST_EXACT);
     }
     match parts.next() {
         None => Ok(at),
@@ -411,5 +451,23 @@ mod tests {
         assert!(!answers(true, 4_600_000));
         assert!(answers(false, 1_059_999));
         assert!(!answers(false, 1_060_000));
+    }
+
+    #[test]
+    fn dates_are_counted_from_1970_and_must_exist() {
+        assert_eq!(date("1970-01-01"), Some(0));
+        assert_eq!(date("2000-03-01"), Some(11_017));
+        assert_eq!(date("2024-02-29"), Some(19_782));
+        assert_eq!(date("2026-12-28"), Some(20_815));
+        for not in [
+            "2026-02-29",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-1-1",
+            "+026-01-01",
+            "today",
+        ] {
+            assert_eq!(date(not), None, "{not}");
+        }
     }
 }
