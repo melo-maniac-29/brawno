@@ -43,12 +43,17 @@ class _PlansTabState extends State<PlansTab> {
 
   Future<void> _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-  /// Puts the workout at [from] where [to] is. Shown at once, then read again.
-  Future<void> _move(List<Routine> routines, int from, int to) async {
-    if (to < 0 || to >= routines.length || to == from) return;
-    final moved = routines[from];
-    setState(() => routines.insert(to, routines.removeAt(from)));
-    await attempt(context, () => store.moveRoutine(id: moved.id, toIndex: to));
+  /// Puts the workout [shown] at [from] where the one at [to] is, among [all] of them. Shown at
+  /// once, then read again.
+  Future<void> _move(List<Routine> all, List<Routine> shown, int from, int to) async {
+    if (to < 0 || to >= shown.length || to == from) return;
+    final moved = shown[from];
+    final index = all.indexOf(shown[to]);
+    setState(() {
+      all.remove(moved);
+      all.insert(index, moved);
+    });
+    await attempt(context, () => store.moveRoutine(id: moved.id, toIndex: index));
     dataChanged.value++;
   }
 
@@ -70,7 +75,13 @@ class _PlansTabState extends State<PlansTab> {
     load: _load,
     header: const PageTitle('Plans'),
     builder: (context, data) {
-      final routines = data.routines.list;
+      // A workout that only a plan kept for later has is reached by opening that plan.
+      final used = {...?data.plan?.days}, kept = {for (final week in data.kept) ...week.days};
+      final all = data.routines.list;
+      final routines = [
+        for (final r in all)
+          if (used.contains(r.id) || !kept.contains(r.id)) r,
+      ];
       final dim = context.colors.dim;
       return CustomScrollView(
         slivers: [
@@ -108,16 +119,16 @@ class _PlansTabState extends State<PlansTab> {
           // Holding one moves it; a screen reader gets "Move up" and "Move down".
           SliverReorderableList(
             itemCount: routines.length,
-            onReorderItem: (from, to) => _move(routines, from, to),
+            onReorderItem: (from, to) => _move(all, routines, from, to),
             proxyDecorator: (child, _, _) => Material(child: child),
             itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
               key: ValueKey(routines[i].id),
               index: i,
               child: Semantics(
                 customSemanticsActions: {
-                  if (i > 0) const CustomSemanticsAction(label: 'Move up'): () => _move(routines, i, i - 1),
+                  if (i > 0) const CustomSemanticsAction(label: 'Move up'): () => _move(all, routines, i, i - 1),
                   if (i < routines.length - 1)
-                    const CustomSemanticsAction(label: 'Move down'): () => _move(routines, i, i + 1),
+                    const CustomSemanticsAction(label: 'Move down'): () => _move(all, routines, i, i + 1),
                 },
                 child: ValueRow(
                   routines[i].name,

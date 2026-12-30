@@ -1066,6 +1066,53 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('your workouts are those of the plan in use and those in no plan', (tester) async {
+    await tester.openApp();
+    await tester.toPlans();
+    final ids = await tester.ask(() async {
+      final ids = <String, int>{};
+      for (final name in ['Used', 'Both', 'Kept only', 'Loose', 'Last']) {
+        ids[name] = await store.saveRoutine(routine: _routine(name));
+      }
+      final week = await store.saveWeek(
+        week: core.Week(
+          id: 0,
+          name: 'Mine',
+          days: [ids['Used'], ids['Both'], null, null, null, null, null],
+          active: false,
+        ),
+        todayDate: '2026-12-28',
+      );
+      await store.useWeek(id: week, todayDate: '2026-12-28');
+      await store.saveWeek(
+        week: core.Week(
+          id: 0,
+          name: 'Later',
+          days: [ids['Both'], ids['Kept only'], null, null, null, null, null],
+          active: false,
+        ),
+        todayDate: '2026-12-28',
+      );
+      return ids;
+    });
+    dataChanged.value++;
+    await tester.settle();
+    for (final name in ['Used', 'Both', 'Loose', 'Last']) {
+      await tester.reach(find.text(name));
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('Kept only'), findsNothing);
+    // Moving counts among all, the hidden one too.
+    final row = tester.widget<Semantics>(
+      find.ancestor(of: find.widgetWithText(ValueRow, 'Last'), matching: find.byType(Semantics)).first,
+    );
+    final up = row.properties.customSemanticsActions!.entries.firstWhere((e) => e.key.label == 'Move up');
+    await tester.runAsync(() async => up.value());
+    await tester.settle();
+    expect(await tester.names(), ['Used', 'Both', 'Kept only', 'Last', 'Loose']);
+    expect(ids, hasLength(5));
+  });
+
   testWidgets('"Make my own" asks: a plan or a workout', (tester) async {
     await tester.openApp();
     await tester.toPlans();

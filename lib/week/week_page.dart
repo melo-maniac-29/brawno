@@ -15,6 +15,7 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -228,6 +229,8 @@ class _WeekPageState extends State<WeekPage> {
         for (var i = 0; i < 7; i++)
           if (i != day && week.days[i] == week.days[day]) weekdayNames[i],
       ],
+      // Those of a plan kept for later are in no list, so their page is reached from here.
+      more: [if (_draft == null && !week.active) ('open', null, 'Open this workout', 'Start, send, copy or delete')],
     );
     if (!mounted || chosen == null) return;
     switch (chosen) {
@@ -237,6 +240,8 @@ class _WeekPageState extends State<WeekPage> {
         await _move(data, day);
       case 'edit':
         _open(RoutineEditor(id: routine.id));
+      case 'open':
+        _open(RoutinePage(routine.id));
       case 'rest':
         await _set(week, day, null, '${weekdayNames[day]} is a rest day now');
     }

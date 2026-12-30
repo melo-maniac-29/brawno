@@ -8,6 +8,7 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +105,20 @@ void main() {
     final added = (await tester.core(store.routines)).last;
     expect(added.name, 'Full body at the gym');
     expect((await tester.activeWeek()).days[2], added.id);
+  });
+
+  testWidgets('a workout of a plan kept for later has its page one tap further', (tester) async {
+    final ids = await tester.usualWeek();
+    final kept = await tester.core(
+      () => store.saveWeek(
+        week: Week(id: 0, name: 'Later', days: [ids.push, null, null, null, null, null, null], active: false),
+        todayDate: '2026-12-31',
+      ),
+    );
+    await tester.openWeek(WeekPage(id: kept));
+    await tester.hit(find.text('Mon'));
+    await tester.hit(find.text('Open this workout'));
+    expect(find.byType(RoutinePage), findsOneWidget);
   });
 
   testWidgets('a workout on two days says so before its exercises are changed', (tester) async {
