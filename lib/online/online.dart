@@ -54,7 +54,9 @@ bool _takesAway(Outgoing change) =>
 class SignIn {
   SignIn._(this.token, this.accountId, {required this.adult});
   final String token, accountId;
-  final bool adult;
+
+  /// Turns true on the day someone turns 18.
+  bool adult;
 }
 
 /// Tells its listeners when someone signs in or out, and when waiting changes are sent or given up.
@@ -66,7 +68,19 @@ class Online extends ChangeNotifier {
     Send? send,
     this.retryAfter = const Duration(minutes: 1),
   }) {
-    api = Api(base, token: () => _session?.token, send: send);
+    api = Api(base, token: () => _session?.token, send: send, heardMe: _heardMe);
+  }
+
+  Future<void> _heardMe(String token, Map<String, dynamic> me) async {
+    final by = _session;
+    if (by == null || by.token != token || me['adult'] is! bool || me['adult'] == by.adult) return;
+    by.adult = me['adult'] as bool;
+    try {
+      await vault.write(_record(by));
+    } on Object {
+      // Heard again another time.
+    }
+    notifyListeners();
   }
 
   /// How soon what had to wait is tried again while the app is open.

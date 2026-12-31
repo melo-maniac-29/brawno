@@ -13,6 +13,7 @@ import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/face.dart';
+import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -449,6 +450,20 @@ void main() {
       expect(online!.signedIn, isTrue);
       online!.dispose();
     });
+  });
+
+  testWidgets('turning 18 while signed in is heard from any answer about me', (tester) async {
+    final fake = FakeService()..answers['GET /v1/me'] = FakeService.me(adult: true);
+    online = await signedIn(fake, adult: false);
+    await open(tester, const SettingsPage());
+    expect(find.text('What people see'), findsNothing);
+    await tester.runAsync(() => online!.ask((api) => api.me()));
+    await tester.answer();
+    expect(find.text('What people see'), findsOneWidget);
+    // And it stays so after a restart.
+    final again = fakeOnline(fake, vault: online!.vault as FakeVault);
+    await tester.runAsync(again.load);
+    expect(again.adult, isTrue);
   });
 
   testWidgets('You has one row without an account, and me with one', (tester) async {

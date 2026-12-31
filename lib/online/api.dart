@@ -252,8 +252,11 @@ class Published {
 typedef Paged<T> = ({List<T> items, String? next});
 
 class Api {
-  Api(this.base, {required this.token, Send? send, this.timeout = const Duration(seconds: 15)})
+  Api(this.base, {required this.token, Send? send, this.timeout = const Duration(seconds: 15), this.heardMe})
     : _send = send ?? _overHttp();
+
+  /// Told of every answer about the account, with the token it was asked with.
+  final Future<void> Function(String token, Map<String, dynamic> me)? heardMe;
 
   final Uri base;
 
@@ -262,10 +265,10 @@ class Api {
   final Send _send;
   final Duration timeout;
 
-  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time);
+  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time, heardMe: heardMe);
 
   /// The same service, asked with [fixed] whoever is signed in by then.
-  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout);
+  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout, heardMe: heardMe);
 
   Future<Map<String, dynamic>> _call(
     String method,
@@ -292,7 +295,9 @@ class Api {
     try {
       final json = answer.body.isEmpty ? null : jsonDecode(answer.body);
       if (answer.status >= 200 && answer.status < 300) {
-        return json is List ? {'items': json} : json as Map<String, dynamic>? ?? const {};
+        final given = json is List ? {'items': json} : json as Map<String, dynamic>? ?? const <String, dynamic>{};
+        if (method == 'GET' && path == '/v1/me' && signed != null) await heardMe?.call(signed, given);
+        return given;
       }
       final error = (json as Map)['error'] as Map;
       final retry = error['retry_at'] as int?;
