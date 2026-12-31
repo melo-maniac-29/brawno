@@ -225,7 +225,10 @@ class _PeoplePageState extends State<PeoplePage> {
                             ),
                           ),
                         if (empty) ...[
-                          const Say('Nobody here yet.'),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                            child: Text('Nobody here yet.', style: AppType.say),
+                          ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: Text(
@@ -459,11 +462,14 @@ class _PeopleListState extends State<PeopleList> {
                   );
                 }
                 if (_people.isNotEmpty) return const SizedBox(height: 24);
-                return Say(switch (widget.kind) {
-                  PeopleKind.following => 'You do not follow anyone yet.',
-                  PeopleKind.followers => 'Nobody follows you yet.',
-                  PeopleKind.blocked => 'You have not blocked anyone.',
-                });
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: Text(switch (widget.kind) {
+                    PeopleKind.following => 'You do not follow anyone yet.',
+                    PeopleKind.followers => 'Nobody follows you yet.',
+                    PeopleKind.blocked => 'You have not blocked anyone.',
+                  }, style: AppType.say),
+                );
               },
             ),
           ),

@@ -134,7 +134,7 @@ there are of each. A friend who shows you their week is listed with whether they
 last such list, so that you can read it without internet, and which followers are new; signing out erases both. You
 can remove a follower. They are not told, and may follow you again; blocking stops that.
 
-**Rules** and the line "Saving means you accept the rules." open the website in your phone's browser.
+**Rules** and the lines "Saving means you accept the rules." and "Publishing means you accept the rules." open the website in your phone's browser.
 
 ### Team workouts
 

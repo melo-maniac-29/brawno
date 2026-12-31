@@ -4,12 +4,14 @@ library;
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/graphs.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise, Kind;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -152,11 +154,19 @@ class _SeePageState extends State<SeePage> {
     if (mounted) setState(() => _asked++);
   }
 
-  Future<void> _ask(Graph g, Shown shown, String title, String about, Map<Audience, String?> answers) async {
+  Future<void> _ask(
+    Graph g,
+    Shown shown,
+    String title,
+    String about,
+    Map<Audience, String?> answers, {
+    Widget? shows,
+  }) async {
     final chosen = await chooseOption<Audience>(
       context,
       title: title,
       about: about,
+      shows: shows,
       current: shown.of(g),
       options: [for (final MapEntry(:key, :value) in answers.entries) (key, null, _who(key), value)],
     );
@@ -176,9 +186,24 @@ class _SeePageState extends State<SeePage> {
     shown,
     'Who sees my week?',
     'It says when you are out. That is why only friends can see it. Someone you follow becomes a friend by '
-        'following you back, and then sees it.'
-        '${week == null ? '' : '\n\nAs it stands now: ${weekSays(week, widget.now())}'}',
+        'following you back, and then sees it.',
     {Audience.nobody: null, Audience.friends: null},
+    shows: week == null || !WeekGraph.has(week) ? null : _days(week),
+  );
+
+  /// The bars of the week, read aloud as the sentence a profile has.
+  Widget _days(Data week) => Semantics(
+    container: true,
+    label: weekSays(week, widget.now()),
+    excludeSemantics: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      child: DayBars2([
+        for (final (i, day) in (week['days'] as List).indexed)
+          if (day != null)
+            (day: weekdayNames[i], done: ((day as Map)['done'] as int) > 0, today: i == widget.now().weekday - 1),
+      ], onTap: null),
+    ),
   );
 
   /// Which exercise, and from there who sees it.
@@ -208,9 +233,14 @@ class _SeePageState extends State<SeePage> {
       Graph.lift,
       shown,
       'Who sees it?',
-      'They see the heaviest weight of each month, from weeks that are over.'
-          '${seen == null ? '' : '\n\nAs it stands now: ${liftSays(seen.exercise.name, seen.data, widget.now(), pounds: pounds, added: seen.exercise.kind == Kind.bodyweightAdded)}'}',
+      'They see the heaviest weight of each month, from weeks that are over.',
       {Audience.nobody: null, Audience.friends: null, Audience.anyone: null},
+      shows: seen == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: LiftGraph(seen.data, seen.exercise, widget.now()),
+            ),
     );
   }
 

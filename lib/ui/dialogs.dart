@@ -173,11 +173,13 @@ class SheetOption extends StatelessWidget {
   );
 }
 
-/// A few things to do, under [title]. The one chosen is the answer.
+/// A few things to do, under [title]. The one chosen is the answer. [shows] is what the choice is
+/// about, drawn above the options.
 Future<T?> chooseOption<T>(
   BuildContext context, {
   required String title,
   String? about,
+  Widget? shows,
   required List<(T, IconData?, String, String?)> options,
   T? current,
 }) => openSheet<T>(
@@ -187,6 +189,7 @@ Future<T?> chooseOption<T>(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(title, about: about),
+        ?shows,
         for (final (value, icon, label, under) in options)
           SheetOption(
             icon,

@@ -170,7 +170,7 @@ class _PublishPageState extends State<PublishPage> {
                 child: Column(
                   children: [
                     MainButton(data.id == null ? 'Publish' : 'Update what others see', _publish),
-                    const RulesLine(),
+                    const RulesLine('Publishing'),
                     if (data.there case final there?)
                       TextAction('Take down', () async {
                         if (await takeDown(context, there) && mounted) setState(() => _asked++);

@@ -14,6 +14,9 @@ import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Plan, Place;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/ui/face.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,7 +137,7 @@ void main() {
       ..answers['GET /v1/me/followers'] = page([]);
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.text('Nobody here yet.'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Nobody here yet.')).style, AppType.say);
     expect(find.text('Following'), findsNothing);
     await hit(tester, find.text('Add someone'));
     expect(find.byType(AddPage), findsOneWidget);
@@ -379,7 +382,7 @@ void main() {
       ]),
     );
     await open(tester, PublishPage(plan, week: false, localId: routine));
-    expect(rules(), findsOneWidget);
+    expect(find.text('Publishing means you accept the rules.', findRichText: true), findsOneWidget);
   });
 
   testWidgets('before a part is first turned on, the numbers that would be shown are there', (tester) async {
@@ -398,14 +401,33 @@ void main() {
       await lifted(DateTime(2026, 12, 22, 18), exercise: 'barbell-squat', grams: 75000);
     });
     await open(tester, SeePage(now: () => now));
+    final heard = tester.ensureSemantics();
     await hit(tester, find.text('My week'));
-    expect(find.textContaining('As it stands now: This week: Tuesday done.'), findsOneWidget);
+    expect(find.byType(DayBars2), findsOneWidget);
+    expect(find.textContaining('As it stands now'), findsNothing);
+    expect(find.textContaining('This week:'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('This week: Tuesday done.')), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await hit(tester, find.text('One exercise over time'));
     await hit(tester, find.text('Who sees it'));
-    expect(find.textContaining('from 60 kilograms in November to 75 kilograms'), findsOneWidget);
+    expect(find.text('60 to 75 kg'), findsOneWidget);
+    expect(find.text('Barbell squat, since November'), findsOneWidget);
+    expect(find.textContaining('from 60 kilograms'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('from 60 kilograms in November to 75 kilograms')), findsOneWidget);
+    heard.dispose();
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
+  testWidgets('a first profile has a face already, and that one is saved', (tester) async {
+    final service = people()..answers['PUT /v1/me/profile'] = FakeService.me();
+    online = await signedIn(service);
+    await open(tester, const Scaffold(body: EditProfileForm(Profile(id: FakeService.myId), first: true)));
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, const Face().code);
+    await tester.enterText(find.byType(TextField).first, 'Me');
+    await hit(tester, find.text('Save'));
+    final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
+    expect(sent['avatar'], const Face().code);
   });
 
   testWidgets('a screen reader hears who, what they do today, whom a button follows and what the code is', (

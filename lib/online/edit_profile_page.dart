@@ -6,6 +6,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/rules.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -54,7 +55,9 @@ class _EditProfileFormState extends State<EditProfileForm> {
     for (final url in widget.profile.links) TextEditingController(text: url),
     if (widget.profile.links.isEmpty) TextEditingController(),
   ];
-  late var _avatar = widget.profile.avatar;
+
+  /// A new profile has a face from the start, the first one, and that is what is saved.
+  late var _avatar = widget.first && widget.profile.avatar.isEmpty ? const Face().code : widget.profile.avatar;
   var _busy = false;
   String? _failed, _free;
 
@@ -237,7 +240,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
           ),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: BigButton('Save', _busy ? null : _save)),
-        if (widget.first) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine()),
+        if (widget.first) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine('Saving')),
       ],
     );
   }

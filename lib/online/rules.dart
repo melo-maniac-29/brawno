@@ -17,9 +17,12 @@ Future<void> openRules(BuildContext context) async {
   }
 }
 
-/// "Saving means you accept the rules." The whole line opens them.
+/// "Saving means you accept the rules.", or publishing. The whole line opens them.
 class RulesLine extends StatelessWidget {
-  const RulesLine({super.key});
+  const RulesLine(this.doing, {super.key});
+
+  /// What accepts them: "Saving" or "Publishing".
+  final String doing;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -31,9 +34,9 @@ class RulesLine extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: Text.rich(
-            const TextSpan(
-              text: 'Saving means you accept ',
-              children: [
+            TextSpan(
+              text: '$doing means you accept ',
+              children: const [
                 TextSpan(
                   text: 'the rules',
                   style: TextStyle(decoration: TextDecoration.underline),
