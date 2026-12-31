@@ -34,9 +34,11 @@ void main() {
       for (final left in [1.0, 0.5, 0.0]) ScenePainter.sun(Time.rest, size, left).$1.dy,
     ];
     expect(heights, [...heights]..sort());
-    // The digits stand in the middle of the sun; also at its lowest the hills stay under them.
+    // At its lowest the sun's foot is behind the hills, which begin at 0.6 of the height. The digits stand in
+    // its middle: in the middle of the page the first hill is at about 0.77, below them.
     final (centre, radius) = ScenePainter.sun(Time.rest, size, 0);
-    expect(centre.dy + radius / 2, lessThan(size.height * 0.66));
+    expect(centre.dy + radius, greaterThan(size.height * 0.6));
+    expect(centre.dy + radius / 2, lessThan(size.height * 0.76));
     const a = ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.5);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.5)), isFalse);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.4)), isTrue);
