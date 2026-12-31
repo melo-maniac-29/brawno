@@ -798,7 +798,7 @@ class _Layout extends StatelessWidget {
     final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
     final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
     // Under the words, so that none of them stands on a hill.
-    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
+    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 48.0);
     final sun = Skies.of(context, sky).sun;
     return UnderStatusBar(
       Skies.of(context, sky).sky,
