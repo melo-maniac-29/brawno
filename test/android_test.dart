@@ -75,6 +75,22 @@ void main() {
     expect(files, contains('"That picture could not be opened"'));
   });
 
+  test('Drive is asked for the app’s own folder only, in a build with the online part only', () {
+    final part = File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync();
+    expect(RegExp(r'googleapis\.com/auth/[a-z.]+').allMatches(part).map((m) => m[0]), [
+      'googleapis.com/auth/drive.appdata',
+    ]);
+    // The token is handed to Dart and kept nowhere.
+    for (final keeps in ['Log.', 'println', 'SharedPreferences', 'FileOutputStream', 'writeText']) {
+      expect(part, isNot(contains(keeps)), reason: keeps);
+    }
+    // A phone's id for Drive must not travel to another phone.
+    expect(part, contains('noBackupFilesDir'));
+    expect(manifest, isNot(contains('ACCESS_NETWORK_STATE')));
+    expect(File('android/app/src/online/AndroidManifest.xml').readAsStringSync(), contains('ACCESS_NETWORK_STATE'));
+    expect(File('android/app/online.gradle').readAsStringSync(), contains("'src/online/AndroidManifest.xml'"));
+  });
+
   test('the release is refused without the fingerprint of its key', () async {
     final workflow = File('.github/workflows/release.yml').readAsStringSync();
     final step = workflow.substring(workflow.indexOf('- name: Check the signature'));

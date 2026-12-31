@@ -1,0 +1,109 @@
+package app.brawno
+
+import android.app.Activity
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.os.Build
+import android.provider.Settings
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
+
+private const val ASK = 4712
+
+/** The app's own hidden folder in the person's Drive, and nothing else there. */
+private const val FOLDER = "https://www.googleapis.com/auth/drive.appdata"
+
+private const val NO = "Google Drive did not work on this phone."
+
+/**
+ * What the Drive backup needs of the phone (lib/progress/drive_phone.dart). The token Google gives is
+ * handed to Dart, which keeps it in memory only.
+ */
+class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
+    private val channel = MethodChannel(messenger, "drive")
+    private val client by lazy { Identity.getAuthorizationClient(activity) }
+
+    /** The answer owed while Google's question is open. */
+    private var asking: MethodChannel.Result? = null
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "available" -> result.success(
+                        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) ==
+                            ConnectionResult.SUCCESS,
+                    )
+                    "token" -> token(call.argument("ask")!!, result)
+                    "forget" -> forget(call.argument("token")!!, result)
+                    "unmetered" -> result.success(
+                        activity.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == false,
+                    )
+                    "name" -> result.success(
+                        Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)
+                            ?: Build.MODEL,
+                    )
+                    // Android copies nothing here to another phone.
+                    "folder" -> result.success(activity.noBackupFilesDir.path)
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                // Never the exception's own words: they could hold what was asked with.
+                result.error("phone", "The phone could not do that.", null)
+            }
+        }
+    }
+
+    private fun token(ask: Boolean, result: MethodChannel.Result) {
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(FOLDER))).build()
+        client.authorize(request)
+            .addOnSuccessListener { answer ->
+                val question = answer.pendingIntent
+                if (!answer.hasResolution() || question == null) {
+                    result.success(answer.accessToken)
+                } else if (!ask || asking != null) {
+                    result.success(null)
+                } else {
+                    asking = result
+                    try {
+                        activity.startIntentSenderForResult(question.intentSender, ASK, null, 0, 0, 0)
+                    } catch (e: Exception) {
+                        asking = null
+                        result.error("google", NO, null)
+                    }
+                }
+            }
+            .addOnFailureListener { result.error("google", NO, null) }
+    }
+
+    /** True if this was the answer to Google's question. */
+    fun answered(requestCode: Int, data: Intent?): Boolean {
+        if (requestCode != ASK) return false
+        val result = asking ?: return true
+        asking = null
+        try {
+            result.success(client.getAuthorizationResultFromIntent(data).accessToken)
+        } catch (e: ApiException) {
+            // Closed, or no.
+            result.success(null)
+        }
+        return true
+    }
+
+    /** Google keeps tokens for a while, also ones it no longer takes. */
+    private fun forget(token: String, result: MethodChannel.Result) {
+        val context = activity.applicationContext
+        thread {
+            runCatching { GoogleAuthUtil.clearToken(context, token) }
+            activity.runOnUiThread { result.success(null) }
+        }
+    }
+}
