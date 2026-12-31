@@ -68,8 +68,8 @@ phone only, so that backups keep going there whoever signs in to Brawno. The add
 you can choose another account. The backups in the old one stay there.
 
 - **What lies there:** backup files, as **Make a backup** makes them, so everything you have: treat them as private.
-  Each is marked with your phone's name, when it was made and how many workouts it holds. Each phone keeps its newest
-  three and leaves the other phones' alone. We do not encrypt them: Google keeps them as it keeps the rest of your
+  Each is marked with your phone's name, when it was made and how many workouts it holds. Each phone keeps the newest of
+  each of the last three days it made one, and leaves the other phones' alone. We do not encrypt them: Google keeps them as it keeps the rest of your
   Drive, under its [privacy policy](https://policies.google.com/privacy).
 - **Who can read them:** this app on a phone with your Google account, and Google. Other apps cannot, we cannot, and
   you do not see them among your files in Drive.

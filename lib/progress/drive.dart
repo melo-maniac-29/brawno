@@ -18,8 +18,8 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// How many backups of one phone stay in Drive.
-const _keep = 3;
+/// Of how many days the newest backup of a phone stays in Drive.
+const _days = 3;
 
 /// A failed attempt is not made again sooner by itself.
 const _again = Duration(hours: 1);
@@ -322,10 +322,10 @@ class DriveBackup extends ChangeNotifier {
   }
 
   Future<void> _finishTidying() async {
-    final newest = _lastId, hash = _hash;
-    if (newest == null || hash == null) return;
+    final newest = _lastId;
+    if (newest == null) return;
     try {
-      await _with(_account, (api) => _tidy(api, newest, hash));
+      await _with(_account, (api) => _tidy(api, newest));
       _untidy = false;
       await _save();
     } on Object {
@@ -333,21 +333,25 @@ class DriveBackup extends ChangeNotifier {
     }
   }
 
-  /// Of this phone's files, keeps [newest] and the two checked ones before it that differ from it.
-  Future<void> _tidy(DriveApi api, String newest, String hash) async {
-    final mine =
-        [
-          for (final file in await api.list())
-            if (file.properties['phone'] == _id && file.id != newest) file,
-        ]..sort(
-          (a, b) => (int.tryParse(b.properties['made'] ?? '') ?? 0) - (int.tryParse(a.properties['made'] ?? '') ?? 0),
-        );
-    final older = [
-      for (final file in mine)
-        if (file.properties['checked'] == '1' && file.properties['hash'] != hash) file,
-    ].take(_keep - 1).toSet();
+  /// Of this phone's files, keeps the newest checked one of each of the last [_days] days that have
+  /// one, so that several backups on one day push out no earlier day. [newest] stays whatever the
+  /// clock said when it was made.
+  Future<void> _tidy(DriveApi api, String newest) async {
+    int made(DriveEntry file) => int.tryParse(file.properties['made'] ?? '') ?? 0;
+    final mine = [
+      for (final file in await api.list())
+        if (file.properties['phone'] == _id) file,
+    ]..sort((a, b) => made(b) - made(a));
+    final kept = <DateTime, String>{};
     for (final file in mine) {
-      if (!older.contains(file)) await api.delete(file.id);
+      if (file.properties['checked'] != '1') continue;
+      final when = DateTime.fromMillisecondsSinceEpoch(made(file));
+      final day = DateTime(when.year, when.month, when.day);
+      if (kept.length < _days || kept.containsKey(day)) kept.putIfAbsent(day, () => file.id);
+    }
+    final stay = {newest, ...kept.values};
+    for (final file in mine) {
+      if (!stay.contains(file.id)) await api.delete(file.id);
     }
   }
 

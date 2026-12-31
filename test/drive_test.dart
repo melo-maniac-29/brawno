@@ -148,6 +148,17 @@ void main() {
       expect(await kept(), [3, 4, 5]);
     });
 
+    test('three taps on one day push out no earlier day', () async {
+      final backup = await backedUp(3);
+      await train();
+      await backup.backUpNow();
+      for (var i = 0; i < 2; i++) {
+        await lifted(DateTime(2026, 10, 1 + i));
+        await backup.backUpNow();
+      }
+      expect(await kept(), [2, 3, 6]);
+    });
+
     test('what arrives damaged is taken away again and nothing else', () async {
       final backup = await backedUp(3);
       drive.garble = true;
@@ -432,6 +443,6 @@ void main() {
     await restoreBackup(await backup.download((await backup.files())!.last));
     now = now.add(const Duration(days: 1));
     await backup.runIfDue();
-    expect(await kept(), [1, 2], reason: 'the same as one that was there, which it replaces');
+    expect(await kept(), [1, 1, 2], reason: 'each day keeps its own');
   });
 }
