@@ -66,7 +66,7 @@ class RestLine extends StatelessWidget {
         spacing: 16,
         children: [
           Text(words, style: bold, semanticsLabel: left == null ? null : 'Rest, $seconds seconds left'),
-          if (left == null) QuietAction('+30 seconds', onTap, says: '30 seconds more rest'),
+          if (left == null) QuietAction('30 seconds more', onTap, says: '30 seconds more rest'),
         ],
       ),
     );

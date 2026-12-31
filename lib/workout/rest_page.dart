@@ -82,7 +82,6 @@ class RestPage extends StatelessWidget {
       final name = setName(row.sets, at);
       if (row.id == done?.id) {
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(name.isEmpty ? 'Next' : 'Next, ${name.toLowerCase()}', style: dim),
             if (line.isNotEmpty) Headline(line, AppType.next),
@@ -90,12 +89,15 @@ class RestPage extends StatelessWidget {
         );
       }
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Next', style: dim),
           Headline(listName(row.exercise), AppType.next),
           const SizedBox(height: 4),
-          Text([name, line].where((part) => part.isNotEmpty).join(', '), style: AppType.text.copyWith(fontSize: 18)),
+          Text(
+            [name, line].where((part) => part.isNotEmpty).join(', '),
+            textAlign: TextAlign.center,
+            style: AppType.text.copyWith(fontSize: 18),
+          ),
         ],
       );
     }
@@ -109,19 +111,27 @@ class RestPage extends StatelessWidget {
       undo: true,
       right: done == null ? null : placeButton(actions, workout, next?.$1 ?? done),
     );
+    final heading = readAt(
+      1,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Semantics(
+          header: true,
+          child: Text(
+            'Rest until the sun is down',
+            textAlign: TextAlign.center,
+            style: AppType.weight(600, 19).copyWith(color: c.ink),
+          ),
+        ),
+      ),
+    );
     final time = readAt(
       1,
       Semantics(
         container: true,
-        header: true,
         label: 'Rest, ${spokenTime(shown)}',
         excludeSemantics: true,
-        child: Column(
-          children: [
-            Text('Rest', style: dim),
-            Headline(formatClock(shown), AppType.time),
-          ],
-        ),
+        child: Headline(formatClock(shown), AppType.time),
       ),
     );
     final then = [
@@ -133,28 +143,37 @@ class RestPage extends StatelessWidget {
       if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
       if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
     ];
+    final stacked = isBigText(context) || size.width < 380;
     final buttons = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
-        // Large words stand one above the other, each across the page.
+        // Large words and narrow phones: one above the other, each across the page.
         child: Flex(
-          direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
-          crossAxisAlignment: isBigText(context) ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              flex: isBigText(context) ? 0 : 1,
+              // Wider, so that its words stay on one line.
+              flex: stacked ? 0 : 3,
               fit: FlexFit.tight,
               child: readAt(
                 1,
-                BigButton('+30 seconds', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
+                BigButton(
+                  '30 seconds more',
+                  actions.moreRest,
+                  kind: BigKind.second,
+                  height: 58,
+                  says: '30 seconds more rest',
+                ),
               ),
             ),
+            if (!stacked) const SizedBox(width: 10),
             Flexible(
-              flex: isBigText(context) ? 0 : 1,
+              flex: stacked ? 0 : 2,
               fit: FlexFit.tight,
-              child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.pale)),
+              child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.pale, height: 58)),
             ),
           ],
         ),
@@ -180,7 +199,7 @@ class RestPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       readAt(3, header),
-                      Expanded(child: readAt(1, scroll([const SizedBox(height: 8), time]))),
+                      Expanded(child: readAt(1, scroll([heading, const SizedBox(height: 8), time]))),
                     ],
                   ),
                 ),
@@ -213,7 +232,11 @@ class RestPage extends StatelessWidget {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: WorkoutFrame(header: header, line: false, body: const SizedBox()),
+                        child: WorkoutFrame(
+                          header: header,
+                          line: false,
+                          body: Align(alignment: Alignment.topCenter, child: heading),
+                        ),
                       ),
                       Positioned.fill(
                         child: _InSun(left: left, full: rest.fullS, shown: shown),
@@ -244,7 +267,14 @@ class RestPage extends StatelessWidget {
         : WorkoutFrame(
             header: header,
             line: false,
-            body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, ...did]),
+            body: scroll([
+              heading,
+              const SizedBox(height: 8),
+              Center(child: time),
+              const SizedBox(height: 20),
+              ...then,
+              ...did,
+            ]),
             foot: buttons,
           );
     return Clocked(child: page);
@@ -317,8 +347,8 @@ class RestPage extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('You did', style: AppType.text),
-                        Text(words, style: AppType.weight(600, 20)),
+                        Text('You did', style: AppType.small.copyWith(color: AppColors.dark.dim)),
+                        Text(words, style: AppType.text.copyWith(color: AppColors.dark.dim)),
                       ],
                     ),
                   ),
@@ -335,6 +365,7 @@ class RestPage extends StatelessWidget {
                   ? 'Fewer'
                   : 'Less'} ${changes(exercise, field)}',
               () => actions.step(row, at, field, by),
+              onLevel: true,
             ),
         ],
       ),
@@ -351,28 +382,26 @@ class _InSun extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, Sunset.part(left, full));
+      final part = Sunset.part(left, full);
+      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, part);
       return Stack(
         children: [
           Positioned.fromRect(
-            rect: Rect.fromCenter(center: centre, width: radius * 1.7, height: radius * 1.1),
+            // The digits ride up in the sun as it goes down, so no hill comes behind them.
+            rect: Rect.fromCenter(
+              center: centre.translate(0, -radius * 0.25 * (1 - part)),
+              width: radius * 1.7,
+              height: radius * 0.8,
+            ),
             child: readAt(
               1,
               Semantics(
                 container: true,
-                header: true,
                 label: 'Rest, ${spokenTime(shown)}',
                 excludeSemantics: true,
                 // Night on the sun, the same in both themes.
-                child: Column(
-                  children: [
-                    Text('Rest', style: AppType.weight(600, 16).copyWith(color: AppColors.dark.onHot)),
-                    Expanded(
-                      child: FittedBox(
-                        child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
-                      ),
-                    ),
-                  ],
+                child: FittedBox(
+                  child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
                 ),
               ),
             ),

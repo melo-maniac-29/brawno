@@ -104,6 +104,8 @@ void main() {
     expect(find.text('1 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(live.done, 1);
+    expect(find.text('Rest until the sun is down'), findsOneWidget);
+    expect(find.text('Rest'), findsNothing);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Next, set 2 of 3'), findsOneWidget);
     expect(find.text('22.5 kg, 10 times'), findsOneWidget);
@@ -482,7 +484,7 @@ void main() {
     clock += 38000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.text('+30 seconds'));
+    await tester.hit(find.text('30 seconds more'));
     expect(find.text('1:22'), findsOneWidget);
     expect(live.workout!.rest!.fullS, 120);
     await tester.hit(find.text('Skip rest'));
@@ -510,7 +512,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Rest is over'), findsOneWidget);
-    expect(find.text('+30 seconds'), findsOneWidget);
+    expect(find.text('30 seconds more'), findsOneWidget);
     expect(onSet('Set 2 of 3'), findsOneWidget);
     // A finger on its way to "+30 s" does not do the set.
     await tester.tap(done(), warnIfMissed: false);
@@ -519,7 +521,7 @@ void main() {
     expect(buzzes, 2);
     expect(said, ['Rest is over. Dumbbell bench press, set 2 of 3, 22.5 kilograms, 10 times.']);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.hit(find.text('+30 seconds'));
+    await tester.hit(find.text('30 seconds more'));
     expect(find.text('0:30'), findsOneWidget);
     clock += 30000;
     await tester.pump(const Duration(milliseconds: 600));
@@ -995,7 +997,7 @@ void main() {
     await tester.hit(done());
     final next = tester.getRect(find.text('22.5 kg, 10 times'));
     expect(next.left, greaterThan(390));
-    expect(next.bottom, lessThan(tester.getRect(find.text('+30 seconds')).top));
+    expect(next.bottom, lessThan(tester.getRect(find.text('30 seconds more')).top));
     expect(tester.getRect(find.text('1:30')).right, lessThan(390));
     expect(tester.takeException(), isNull);
   });
