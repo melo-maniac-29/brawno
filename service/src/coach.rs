@@ -4,6 +4,7 @@
 //! The database is written first and the object after. Every call to an object carries the
 //! relation's number and sharing revision, so the object refuses what is older and drops what is no
 //! longer shared before anything is read.
+use brawno_api::push::Kind;
 use brawno_api::{
     coach::{
         Accept, Change, Client, Clients, End, Invitation, Invite, Invited, MyCoaching, PlanChanges,
@@ -20,7 +21,7 @@ use worker::{
 use crate::{
     check,
     may::{may, About, Action},
-    notes, people,
+    notes, people, push,
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql},
@@ -691,7 +692,22 @@ pub async fn plan(call: &mut Call, client: &str) -> Answer {
     let caller = session::required(call).await?;
     let found = allowed(call, &caller, client, Action::AsTrainer).await?;
     let body = counted::<PlanChanges>(call, &caller, &found).await?;
-    write_object(call, &found, "plan", true, &body).await
+    let response = write_object(call, &found, "plan", true, &body).await?;
+    // Once in ten minutes, however many days are changed, or the same sent again.
+    if push::on(&call.env) && response.status_code() == 200 {
+        let query = "UPDATE coaching SET told_ms = ?3 WHERE client_id = ?1 AND n = ?2 AND told_ms <= ?3 - 600000
+                     RETURNING 1 AS n";
+        let due = sql!(&call.db, query, found.client_id, found.n, call.now)?;
+        if store::number(due).await? != 0 {
+            call.tell(
+                Kind::Trainer,
+                None,
+                &caller.id,
+                vec![found.client_id.clone()],
+            );
+        }
+    }
+    Ok(response)
 }
 
 async fn read(call: &Call, found: &Relation, op: &str, trainer: bool) -> Answer {

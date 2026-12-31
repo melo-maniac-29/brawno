@@ -10,6 +10,7 @@ use brawno_api::{
         Answer as Said, Asked, Change, Date, Detail, Inbox, Look, Meet, Preview, Reply, Start,
         DATES, PEOPLE,
     },
+    push::Kind,
     team::MAX_PLAN,
     Code, Person,
 };
@@ -20,6 +21,7 @@ use worker::D1PreparedStatement;
 use crate::{
     check,
     may::{may, About, Action},
+    push,
     reply::{self, Answer, Fail},
     session::{self, Caller},
     store::{self, sql, Write},
@@ -368,6 +370,8 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
 
     let old = read(call, "id", id).await?;
     let mut present: Vec<String> = Vec::new();
+    // Who said they do not come is not told of another workout.
+    let mut refused: Vec<String> = Vec::new();
     match &old {
         Some(old) => {
             let standing = standing(call, old, &caller.id).await?;
@@ -394,10 +398,16 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
             #[derive(Deserialize)]
             struct Id {
                 account_id: String,
+                answer: Said,
             }
-            let query = "SELECT account_id FROM meet_people WHERE meet_id = ?1";
+            let query = "SELECT account_id, answer FROM meet_people WHERE meet_id = ?1";
             let rows: Vec<Id> = store::all(sql!(&call.db, query, id)?).await?;
-            present = rows.into_iter().map(|r| r.account_id).collect();
+            for row in rows {
+                if row.answer == Said::No {
+                    refused.push(row.account_id.clone());
+                }
+                present.push(row.account_id);
+            }
         }
         None if asked.version.is_some() => return Err(Fail::new(Code::NotFound)),
         None => {}
@@ -426,7 +436,10 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
         };
         may(Some(&who(&caller)), Action::Invite, about)?;
     }
+    let added: Vec<String> = new.iter().map(|p| p.to_string()).collect();
     let (asks, new) = (!new.is_empty(), json(&new)?);
+    // Whether the day, time or workout of one there is already differs, and if so whether the time does.
+    let mut differs = None;
 
     let every = i64::from(asked.every);
     // A friend still, when it is written: a block may have come meanwhile.
@@ -455,6 +468,9 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
                 asked.starts.clone()
             };
             let moved = moved(old, &starts, asked.every, call.now)?;
+            if moved || plan != old.plan {
+                differs = Some(moved);
+            }
             let removed: Vec<&String> = asked
                 .remove
                 .iter()
@@ -544,10 +560,25 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
             statements.push(unless_done(call, &write)?);
         }
     }
-    store::once(&call.db, &write, call.now, statements).await?;
+    let did = store::once(&call.db, &write, call.now, statements).await?;
     // Another change came first, and nothing of this one was done.
     if !store::seen(&call.db, &write).await? {
         return Err(Fail::new(Code::Changed));
+    }
+    if did && push::on(&call.env) {
+        let (asked, others): (Vec<String>, Vec<String>) = guests(call, id, false, None)
+            .await?
+            .into_iter()
+            .partition(|p| added.contains(p));
+        call.tell(Kind::Asked, Some(id), &caller.id, asked);
+        if let Some(moved) = differs {
+            // Another time asks everyone again, also who had said no.
+            let others = others
+                .into_iter()
+                .filter(|p| moved || !refused.contains(p))
+                .collect();
+            call.tell(Kind::Changed, Some(id), &caller.id, others);
+        }
     }
     let meet = live(call, "id", id).await?;
     reply::private(&detail(call, &caller, meet).await?)
@@ -636,8 +667,30 @@ async fn say(
         return Err(Fail::new(Code::Changed));
     }
     if standing.asked == 0 && reply.answer == Said::No && reply.start.is_none() {
-        return store::once(&call.db, write, call.now, Vec::new()).await;
+        store::once(&call.db, write, call.now, Vec::new()).await?;
+        return Ok(());
     }
+    // What the host knows already is not told again.
+    #[derive(Deserialize)]
+    struct Before {
+        answer: String,
+        skipped: String,
+    }
+    let query = "SELECT answer, skipped FROM meet_people WHERE meet_id = ?1 AND account_id = ?2";
+    let news = if push::on(&call.env) {
+        let before = store::one::<Before>(sql!(&call.db, query, id, caller.id)?).await?;
+        match (reply.start, before) {
+            (None, before) => before.is_none_or(|b| b.answer != said),
+            (Some(start), Some(before)) => {
+                let skipped: Vec<i64> =
+                    serde_json::from_str(&before.skipped).map_err(Fail::internal)?;
+                skipped.contains(&start) != (said == "no")
+            }
+            (Some(_), None) => false,
+        }
+    } else {
+        false
+    };
     let statement = match reply.start {
         None => {
             // Asked again in the statement: a change, a block or one person too many may have come.
@@ -687,8 +740,16 @@ async fn say(
         }
     };
     let statements = vec![statement, unless_done(call, write)?];
-    store::once(&call.db, write, call.now, statements).await?;
+    let did = store::once(&call.db, write, call.now, statements).await?;
     if store::seen(&call.db, write).await? {
+        if did && news {
+            call.tell(
+                Kind::Answered,
+                Some(id),
+                &caller.id,
+                vec![meet.host_id.clone()],
+            );
+        }
         return Ok(());
     }
     // Overtaken: by a new time, or by what keeps them out.
@@ -729,6 +790,14 @@ pub async fn cancel(call: &mut Call, id: &str) -> Answer {
         Some(start) if !dates.iter().any(|d| d.0 == start) => return reply::done(),
         Some(_) => meet.every == 0,
     };
+    // Who was coming, asked before they are taken off it.
+    let date = one.filter(|_| !all);
+    let over = date.is_some_and(|start| start <= call.now - OVER_MS);
+    let told = if push::on(&call.env) && !meet.gone(call.now) && !over {
+        guests(call, id, true, date).await?
+    } else {
+        Vec::new()
+    };
     let statements = if all {
         // What a report is about stays until a person has looked: the daily job.
         let cancel = "UPDATE meets SET cancelled_at = ?2, plan = CASE WHEN EXISTS
@@ -748,8 +817,24 @@ pub async fn cancel(call: &mut Call, id: &str) -> Answer {
               AND EXISTS (SELECT 1 FROM json_each(meets.starts) WHERE json_extract(value, '$[0]') = ?2)";
         vec![sql!(&call.db, query, id, one)?]
     };
-    store::once(&call.db, &write, call.now, statements).await?;
+    if store::once(&call.db, &write, call.now, statements).await? {
+        call.tell(Kind::Cancelled, Some(id), &caller.id, told);
+    }
     reply::done()
+}
+
+/// Who is on it besides the host. With `coming`, without who said no, to it or to `date`.
+async fn guests(call: &Call, id: &str, coming: bool, date: Option<i64>) -> Answer<Vec<String>> {
+    #[derive(Deserialize)]
+    struct Id {
+        account_id: String,
+    }
+    let query =
+        "SELECT account_id FROM meet_people WHERE meet_id = ?1 AND (NOT ?2 OR answer <> 'no')
+        AND (?3 IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(skipped) WHERE value = ?3))";
+    let coming = i64::from(coming);
+    let rows: Vec<Id> = store::all(sql!(&call.db, query, id, coming, date)?).await?;
+    Ok(rows.into_iter().map(|r| r.account_id).collect())
 }
 
 /// The running team workout of a date.
@@ -812,7 +897,22 @@ pub async fn start(call: &mut Call, id: &str) -> Answer {
     })
     .await;
     match opened {
-        Ok(()) => team::current_team(call, &caller).await,
+        Ok(()) => {
+            if push::on(&call.env) {
+                #[derive(Deserialize)]
+                struct Id {
+                    account_id: String,
+                }
+                let query =
+                    "SELECT account_id FROM meet_people WHERE meet_id = ?1 AND answer = 'yes'
+                    AND NOT EXISTS (SELECT 1 FROM json_each(skipped) WHERE value = ?2)";
+                let rows: Vec<Id> = store::all(sql!(&call.db, query, id, start)?).await?;
+                let mut to: Vec<String> = rows.into_iter().map(|r| r.account_id).collect();
+                to.push(meet.host_id.clone());
+                call.tell(Kind::Started, Some(id), &caller.id, to);
+            }
+            team::current_team(call, &caller).await
+        }
         Err(fail) => match started(call, id, start).await? {
             Some(team) => join(call, &caller, &write, &team).await,
             None => Err(fail),

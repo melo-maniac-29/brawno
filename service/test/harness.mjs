@@ -58,7 +58,7 @@ function migrated() {
 export const hex = (bytes = 16) => randomBytes(bytes).toString('hex')
 
 /** Starts a server with an empty database, stopped when the test file ends. */
-export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true, entry } = {}) {
+export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVICE_KEY, inspectorPort, vars = {}, teams = true, entry, outbound } = {}) {
   const persist = folder('brawno-test-')
   fs.cpSync(migrated(), persist, { recursive: true })
   const logs = []
@@ -88,8 +88,11 @@ export async function start({ limits = {}, clients = CLIENT, serviceKey = SERVIC
     // Everything the Worker prints, for the test that nothing personal is in it.
     handleStructuredLogs: ({ message }) => logs.push(message),
     logRequests: false,
-    outboundService(request) {
+    async outboundService(request) {
       fetched.push(request.url)
+      // A test's own stand-in for another of Google's addresses.
+      const stood = await outbound?.(request)
+      if (stood) return stood
       if (request.url !== KEYS_URL) return new Response('no internet in tests', { status: 599 })
       return Response.json({ keys: [googleKey.jwk] }, { headers: { 'Cache-Control': 'public, max-age=3600' } })
     },

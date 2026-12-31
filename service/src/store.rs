@@ -97,13 +97,14 @@ pub async fn seen(db: &D1Database, write: &Write) -> Answer<bool> {
     }
 }
 
-/// Runs the statements and notes the write in one transaction, so that it happens once.
+/// Runs the statements and notes the write in one transaction, so that it happens once. False if the
+/// same write arriving beside this one did it.
 pub async fn once(
     db: &D1Database,
     write: &Write,
     now: i64,
     statements: Vec<D1PreparedStatement>,
-) -> Answer<()> {
+) -> Answer<bool> {
     let query = "INSERT INTO writes (account_id, id, request, at) VALUES (?1, ?2, ?3, ?4)";
     let mut batch = vec![sql!(
         db,
@@ -115,9 +116,9 @@ pub async fn once(
     )?];
     batch.extend(statements);
     match db.batch(batch).await {
-        Ok(_) => Ok(()),
+        Ok(_) => Ok(true),
         // The same write arriving twice at once: the other one did it.
-        Err(_) if seen(db, write).await? => Ok(()),
+        Err(_) if seen(db, write).await? => Ok(false),
         Err(e) => Err(e.into()),
     }
 }
