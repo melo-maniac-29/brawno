@@ -80,7 +80,9 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `POST /v1/reports` | Report a plan or a profile | yes |
 | `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
 | `POST /v1/teams/look` | Who hosts and what is trained, before accepting; same body and refusals as joining | yes |
-| `GET /v1/me/friends` | Those you follow who follow you back | yes |
+| `GET /v1/me/friends` | Those you follow who follow you back, each with the `week` they show to friends | yes |
+| `GET /v1/me/counts` | `following`, `followers` (counted to 1001 at most) and `blocked` | yes |
+| `DELETE /v1/followers/{account}` | They no longer follow you. They are not told, and may follow again | yes |
 | `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
 | `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
 | `GET /v1/me/invites` | Invitations to you | yes |
@@ -197,6 +199,9 @@ The free plan's 100,000 rows written a day are some 50,000 sends, and its 5 mill
 openings, so the 100,000 requests a day run out first. The app sends when a week has ended and when "My week"
 changes: a few times a week for each person who shows something. The list of friends reads one row more for each
 friend who shows something.
+
+Counts read the account's row and one index row for each follower, 1001 at most: some 5,000 openings of People a day
+for an account with that many, within the free 5 million. No migration was needed for any of this.
 
 ## Team workouts
 

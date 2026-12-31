@@ -285,6 +285,7 @@ pub async fn preview(call: &mut Call) -> Answer {
             name: found.name,
             avatar: found.avatar,
             may_name: false,
+            week: None,
         },
         expires_at: found.expires_at,
     })
@@ -361,6 +362,7 @@ impl Named {
             name: self.name,
             avatar: self.avatar,
             may_name: false,
+            week: None,
         }
     }
 }
@@ -758,6 +760,7 @@ pub async fn clients(call: &mut Call) -> Answer {
                 name: r.name,
                 avatar: r.avatar,
                 may_name: false,
+                week: None,
             },
             from_ms: r.from_ms,
             sharing: Sharing {
