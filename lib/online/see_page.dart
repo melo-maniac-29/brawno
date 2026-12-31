@@ -177,14 +177,14 @@ class _SeePageState extends State<SeePage> {
     shown,
     'Who sees my year?',
     'They see how many workouts you did in each week, once the week is over. Never the days or the times.',
-    {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Good for trainers'},
+    {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Helpful for a trainer'},
   );
 
   Future<void> _askWeek(Shown shown, Data? week) => _ask(
     Graph.week,
     shown,
     'Who sees my week?',
-    'It says when you are out. That is why only friends can see it. Someone you follow becomes a friend by '
+    'It shows when you are away from home, so only friends can see it. Someone you follow becomes a friend by '
         'following you back, and then sees it.',
     {Audience.nobody: null, Audience.friends: null},
     shows: week == null || !WeekGraph.has(week) ? null : _days(week),

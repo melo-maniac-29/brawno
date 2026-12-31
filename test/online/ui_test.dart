@@ -202,11 +202,11 @@ void main() {
     await tester.see('1,240 people train with it');
     await tester.tapText('Count me as training with it');
     await tester.see('Continue with Google');
-    expect(find.textContaining('not your email address'), findsOneWidget);
+    expect(find.textContaining('Not your email or name'), findsOneWidget);
     await tester.tapText('Continue with Google');
     await tester.see('When were you born?');
     await tester.tapText('Continue');
-    await tester.see('Choose the month, and type the year with four digits.');
+    await tester.see('Choose a month. Type the year, like 1990.');
     await tester.tapText('Choose a month');
     await tester.tapText('March');
     await tester.enterText(find.byType(TextField).last, '1956');
@@ -322,7 +322,7 @@ void main() {
     final service = _service()..answers['GET /v1/me'] = FakeService.me(adult: false, name: '');
     online = await signedIn(service, adult: false);
     await tester.load(const ProfilePage());
-    expect(find.textContaining('Profiles from'), findsOneWidget);
+    expect(find.textContaining('Profiles are for'), findsOneWidget);
     expect(find.text('Change'), findsNothing);
     expect(find.text('Save'), findsNothing);
     await tester.load(const SettingsPage());
@@ -566,7 +566,7 @@ void main() {
       await tester.tapText('Gym');
       await tester.tapText('Let everyone find it');
       await tester.tapText('Publish');
-      await tester.see('Others see your name and handle with your plan.');
+      await tester.see('Others see your name and username with your plan.');
       expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
       await tester.pumpWidget(const SizedBox());
     }

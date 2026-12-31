@@ -203,9 +203,10 @@ void main() {
       ..answers['GET /v1/me/followers'] = page([]);
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(tester.widget<Text>(find.text('Nobody here yet.')).style, AppType.say);
+    final said = find.textContaining('You both have to follow each other.');
+    expect(tester.widget<Text>(said).style, AppType.say);
     expect(find.text('Following'), findsNothing);
-    await hit(tester, find.text('Add someone'));
+    await hit(tester, find.text('Add a friend'));
     expect(find.byType(AddPage), findsOneWidget);
   });
 
@@ -272,8 +273,10 @@ void main() {
     online = await signedIn(people());
     final calls = await open(tester, const AddPage());
     expect(tester.widget<QrBox>(find.byType(QrBox)).data, 'https://brawno.pages.dev/u/me_myself');
-    expect(tester.getSize(find.byType(QrBox)), const Size(200, 200));
+    expect(tester.getSize(find.byType(QrBox)), const Size(264, 264));
     expect(find.text('@me_myself'), findsOneWidget);
+    // With nothing typed the one button gives one's own link.
+    expect(find.text('Find'), findsNothing);
     await hit(tester, find.text('Send my link'));
     expect(calls.single.arguments, {'text': 'https://brawno.pages.dev/u/me_myself'});
   });
@@ -302,7 +305,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nobody_here');
     await tester.pump();
     await hit(tester, find.text('Find'));
-    expect(find.textContaining('Nothing found. Check the letters.', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Nothing found. Check what you typed.', findRichText: true), findsOneWidget);
     await tester.enterText(find.byType(TextField), '@anuk');
     await tester.pump();
     await hit(tester, find.text('Find'));
@@ -329,14 +332,14 @@ void main() {
     await tester.pump();
     await hit(tester, find.text('Find'));
     expect(find.byType(JoinPage), findsNothing);
-    expect(find.textContaining('Nothing found. Check the letters.', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Nothing found. Check what you typed.', findRichText: true), findsOneWidget);
   });
 
   testWidgets('after choosing a handle the code is there', (tester) async {
     final service = people()..answers['GET /v1/me'] = FakeService.me(handle: null);
     online = await signedIn(service);
     await open(tester, const AddPage(), size: const Size(360, 800));
-    await hit(tester, find.text('Choose a handle'));
+    await hit(tester, find.text('Choose a username'));
     service.answers['GET /v1/me'] = FakeService.me();
     Navigator.of(tester.element(find.byType(ProfilePage))).pop();
     await tester.answer();
@@ -440,6 +443,7 @@ void main() {
     online = await signedIn(service);
     await open(tester, peoplePage(), size: const Size(360, 800));
     service.asked.clear();
+    await tester.scrollUntilVisible(find.text('Following'), 100, scrollable: find.byType(Scrollable).first);
     await hit(tester, find.text('Following'));
     Navigator.of(tester.element(find.byType(PeopleList))).pop();
     await tester.answer();
