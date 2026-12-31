@@ -432,15 +432,23 @@ class _Big extends StatelessWidget {
       ),
       text,
     );
-    bool fits(double size) => text.split(RegExp(r'\s+')).every((word) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: at(size)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final width = painter.width;
+    // Every word within the width, and the whole within its lines.
+    bool fits(double size) {
+      final painter = TextPainter(textDirection: TextDirection.ltr, maxLines: lines);
+      final words = text.split(RegExp(r'\s+')).every((word) {
+        painter
+          ..text = TextSpan(text: word, style: at(size))
+          ..layout();
+        return painter.width <= ShareCard._inside;
+      });
+      painter
+        ..text = TextSpan(text: text, style: at(size))
+        ..layout(maxWidth: ShareCard._inside);
+      final whole = !painter.didExceedMaxLines;
       painter.dispose();
-      return width <= ShareCard._inside;
-    });
+      return words && whole;
+    }
+
     var chosen = size;
     while (chosen > 32 && !fits(chosen)) {
       chosen -= 4;
