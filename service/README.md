@@ -100,15 +100,15 @@ profile, and each person of the lists (following, followers, friends, blocked), 
 when there is none.
 
 **What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
-`anyone`. And `may_name`. `PUT /v1/me/shown` always carries the whole of it, at most 1 KB, and replaces what was
-there. A part left out is `nobody`. A part that is `nobody` has no `data`, and what was stored of it is deleted at
-once. A part may be `friends` or `anyone` without `data`, while there is nothing to show yet. No `Write-Id` is
-needed: sending it again changes nothing.
+`anyone`. And `may_name`. `PUT /v1/me/shown` is at most 1 KB. A part that is sent replaces the stored one; **one left
+out stays as it is** (so an app that does not know a later part never deletes it). The app sends all it knows, every
+time. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
+without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again changes nothing.
 
 ```json
 PUT /v1/me/shown
 {
-  "n": 1798700000000,
+  "n": 4,
   "year": { "for": "anyone", "data": { "weeks": "------------------------------0123012301230123012301", "to": "2026-12-21" } },
   "lift": { "for": "friends", "data": { "exercise": "barbell-squat", "reps": 5, "from": "2026-10", "weights": [60000, null, 72500] } },
   "week": { "for": "friends", "data": { "of": "2026-12-28", "days": [{ "name": "Legs and glutes", "done": 1 }, null, null, { "name": "Back", "done": 0 }, null, null, null] } },
@@ -116,17 +116,23 @@ PUT /v1/me/shown
 }
 ```
 
-The answer is what is stored now, in the same shape, and so is `GET /v1/me/shown` (before the first `PUT`:
-`{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`).
+The answer is what is stored now, with every part, and so is `GET /v1/me/shown` (before the first `PUT`:
+`{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`). Names of days
+come back with the spaces around them cut off.
 
-- **`n`** grows with every change: the time, or the last answer's `n` plus one if that is higher. A request whose
-  `n` is not above the stored one can only take away (a narrower `for`, `may_name` off), never widen or replace, so
-  one that arrives late undoes nothing.
+- **`n` is the last answer's `n` plus one, never a time.** A request whose `n` is above the stored one is done as
+  sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or replace, and the stored `n`
+  then goes above both, so that what another phone sends without having seen this is refused in turn.
+- **The app** takes the answer's state as its own. If it differs from what was sent, it sends again only when the
+  person chooses again. After a sign-in, also on a new or reinstalled phone, it does `GET` before its first `PUT`
+  and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
+  first too, so that it does not take away what was turned on from another phone.
 - **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
   month: the app puts in it only what was done in weeks that are over.
 - **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
-  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 60 bytes of UTF-8 (60
-  Latin letters, 20 Malayalam ones; cut between letters).
+  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 60 bytes of UTF-8 as it
+  is written in JSON, so `"` and `\` count two (60 Latin letters, 20 Malayalam ones; cut between letters). With
+  that, every allowed request fits in 1 KB, written without spaces.
 - A change counts as one of the day's writes. What takes away is never stopped by the limit.
 - Under 18: `adults_only`. Without a saved name: `name_needed`.
 
@@ -151,9 +157,14 @@ GET /v1/profiles/meera
 A part out of date is left out: the week 8 days after its Monday, the year 52 weeks after `to`, the exercise 12
 months after its last month.
 
-**How long it is kept.** Until it is replaced, chosen `nobody`, or the account is deleted. A part out of date is
-read out to nobody else, and stays stored until then. Blocking and unfollowing change who sees it at once. Signing
-out, also everywhere, keeps it, like the profile.
+**How long it is kept.** Until it is replaced, chosen `nobody` (which reaches the service when the phone is next
+connected), or the account is deleted. A part out of date is read out to nobody else, and the daily job deletes its
+data, keeping who was to see it. Blocking and unfollowing change who sees it as soon as they reach the service.
+Signing out, also everywhere, keeps it, like the profile. No time of day is stored with it.
+
+**What can still be learned.** The week changes as its owner trains, so a friend who looks often can tell when a
+workout was done. The year and the exercise are sent the first time the app is opened after a week has ended, so one
+who looks daily can tell which day that was.
 
 ### What it costs on the free plan
 
@@ -162,9 +173,11 @@ Rows as D1 counts them (`test/profile_cost.test.mjs`, among 1,000 other accounts
 | | Rows read | Rows written |
 |---|---|---|
 | Open a profile (one query, also when nothing may be seen) | 6 | 0 |
-| Send what is shown | 11 | 2 |
+| `GET` what is shown | 4 | 0 |
+| `PUT` what is shown | 11 | 2 |
+| The daily job, for what is out of date | 1 for each person who has ever shown something | 1 for each one with something out of date |
 
-The free plan's 100,000 rows written a day are 50,000 sends, and its 5 million rows read are some 800,000 profile
+The free plan's 100,000 rows written a day are some 50,000 sends, and its 5 million rows read are some 800,000 profile
 openings, so the 100,000 requests a day run out first. The app sends when a week has ended and when "My week"
 changes: a few times a week for each person who shows something. The list of friends reads one row more for each
 friend who shows something.
@@ -356,10 +369,10 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers'. `0001_first.sql` has
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's. `0001_first.sql` has
 run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
-index; browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
+index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 
 ## What is known to be limited
 

@@ -58,3 +58,11 @@ test('the weekly send reads a few rows and writes two', async (t) => {
   t.diagnostic(`session ${steps[0]}, stored ${steps[1]}, count ${steps[2]}, put ${steps[3]}: ${read} read, ${written} written`)
   assert.ok(read <= 12 && written <= 2, `${read} read, ${written} written`)
 })
+
+test('the daily job reads each row once, and writes those out of date', async (t) => {
+  const rows = await db.prepare('SELECT count(*) AS n FROM shown').first('n')
+  await db.prepare("UPDATE shown SET year_for = 1, year = 'x', year_to = '2000-01-03' WHERE account_id IN (SELECT account_id FROM shown LIMIT 10)").run()
+  const [read, written] = await cost(query('expired_shown'), Date.now())
+  t.diagnostic(`${rows} rows, 10 out of date: ${read} read, ${written} written`)
+  assert.ok(read <= rows && written === 10, `${read} read, ${written} written`)
+})

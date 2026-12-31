@@ -1,7 +1,9 @@
 //! What a profile shows: the whole state the phone sends, checked and kept. Who sees it is decided
 //! in [`crate::may`].
 use brawno_api::{
-    shown::{Audience, Day, Lift, Part, Shown, Week, Year, DAY_NAME, MAX_BYTES, MONTHS, WEEKS},
+    shown::{
+        Audience, Day, Lift, Part, Shown, ShownEdit, Week, Year, DAY_NAME, MAX_BYTES, MONTHS, WEEKS,
+    },
     Code,
 };
 use serde::Deserialize;
@@ -98,22 +100,25 @@ pub async fn get(call: &mut Call) -> Answer {
     reply::private(&stored(call, &caller.id).await?.shown())
 }
 
-/// The whole state at once, so sending it again changes nothing and no `Write-Id` is kept. One that
-/// is not newer than what is stored can only take away.
+/// Each part that is sent is the whole of it, so sending it again changes nothing and no `Write-Id`
+/// is kept. A request that is not newer than what is stored can only take away.
 pub async fn put(call: &mut Call) -> Answer {
     let caller = adult(call).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
-    let asked: Shown = web::parse(&call.body(MAX_BYTES).await?)?;
-    checked(&asked, call.now)?;
+    let mut asked: ShownEdit = web::parse(&call.body(MAX_BYTES).await?)?;
+    checked(&mut asked, call.now)?;
     let now = stored(call, &caller.id).await?;
     if now.name.is_empty() {
         return Err(Fail::new(Code::NameNeeded));
     }
     let now = now.shown();
-    let narrows = asked.year.audience < now.year.audience
-        || asked.lift.audience < now.lift.audience
-        || asked.week.audience < now.week.audience
-        || (now.may_name && !asked.may_name);
+    fn narrower<T>(asked: &Option<Part<T>>, now: &Part<T>) -> bool {
+        asked.as_ref().is_some_and(|a| a.audience < now.audience)
+    }
+    let narrows = narrower(&asked.year, &now.year)
+        || narrower(&asked.lift, &now.lift)
+        || narrower(&asked.week, &now.week)
+        || (now.may_name && asked.may_name == Some(false));
     let mut whole = asked.n > now.n;
     if !whole && !narrows {
         return reply::private(&now);
@@ -124,16 +129,20 @@ pub async fn put(call: &mut Call) -> Answer {
         counted => counted?,
     }
     let json = |value: serde_json::Result<String>| value.map_err(Fail::internal);
-    let (year, year_to) = asked.year.data.map(|y| (y.weeks, y.to)).unzip();
-    let lift = asked
-        .lift
-        .data
-        .map(|l| json(serde_json::to_string(&l)))
-        .transpose()?;
-    let week_of = asked.week.data.as_ref().map(|w| w.of.clone());
-    let week = asked
-        .week
-        .data
+    // None: the part was left out.
+    fn split<T>(part: Option<Part<T>>) -> (Option<i64>, Option<T>) {
+        match part {
+            Some(p) => (Some(p.audience as i64), p.data),
+            None => (None, None),
+        }
+    }
+    let (year_for, year) = split(asked.year);
+    let (year, year_to) = year.map(|y| (y.weeks, y.to)).unzip();
+    let (lift_for, lift) = split(asked.lift);
+    let lift = lift.map(|l| json(serde_json::to_string(&l))).transpose()?;
+    let (week_for, week) = split(asked.week);
+    let week_of = week.as_ref().map(|w| w.of.clone());
+    let week = week
         .map(|w| json(serde_json::to_string(&w.days)))
         .transpose()?;
     let query = include_str!("queries/shown_put.sql");
@@ -142,15 +151,15 @@ pub async fn put(call: &mut Call) -> Answer {
         query,
         caller.id,
         asked.n,
-        asked.year.audience as i64,
+        year_for,
         year,
         year_to,
-        asked.lift.audience as i64,
+        lift_for,
         lift,
-        asked.week.audience as i64,
+        week_for,
         week,
         week_of,
-        i64::from(asked.may_name),
+        asked.may_name.map(i64::from),
         i64::from(whole)
     )?;
     let kept = store::one::<Row>(statement).await?;
@@ -164,28 +173,35 @@ fn monday(text: &str) -> Option<i64> {
     check::date(text).filter(|day| (day + 3) % 7 == 0)
 }
 
-fn checked(asked: &Shown, now: i64) -> Answer<()> {
+fn checked(asked: &mut ShownEdit, now: i64) -> Answer<()> {
     let bad = |what: &str| Fail::saying(Code::BadRequest, format!("The {what} is not valid"));
     if !(1..=crate::coach::MOST_EXACT).contains(&asked.n) {
         return Err(bad("number"));
     }
     // The date where it is latest, 14 hours ahead: no phone's week or month is past it.
     let latest = (now + 14 * 3_600_000) / 86_400_000;
-    let nobody = |audience, data: bool| audience == Audience::Nobody && data;
-    if nobody(asked.year.audience, asked.year.data.is_some())
-        || nobody(asked.lift.audience, asked.lift.data.is_some())
-        || nobody(asked.week.audience, asked.week.data.is_some())
-        || asked.week.audience == Audience::Anyone
+    fn for_nobody<T>(part: &Option<Part<T>>) -> bool {
+        part.as_ref()
+            .is_some_and(|p| p.audience == Audience::Nobody && p.data.is_some())
+    }
+    let week_for_anyone = asked
+        .week
+        .as_ref()
+        .is_some_and(|w| w.audience == Audience::Anyone);
+    if for_nobody(&asked.year)
+        || for_nobody(&asked.lift)
+        || for_nobody(&asked.week)
+        || week_for_anyone
     {
         return Err(bad("choice of who sees it"));
     }
-    if let Some(data) = &asked.year.data {
+    if let Some(data) = asked.year.as_ref().and_then(|p| p.data.as_ref()) {
         year_checked(data, latest).ok_or_else(|| bad("year"))?;
     }
-    if let Some(data) = &asked.lift.data {
+    if let Some(data) = asked.lift.as_ref().and_then(|p| p.data.as_ref()) {
         lift_checked(data, latest).ok_or_else(|| bad("exercise"))?;
     }
-    if let Some(data) = &asked.week.data {
+    if let Some(data) = asked.week.as_mut().and_then(|p| p.data.as_mut()) {
         week_checked(data, latest).ok_or_else(|| bad("week"))?;
     }
     Ok(())
@@ -226,17 +242,20 @@ fn month(text: &str) -> Option<i64> {
 /// The first day of a month, as days since 1970.
 fn month_start(month: i64) -> i64 {
     let text = format!("{:04}-{:02}-01", month / 12, month % 12 + 1);
-    check::date(&text).unwrap_or(0)
+    // Past the year 9999 there is no date: that month is to come.
+    check::date(&text).unwrap_or(i64::MAX)
 }
 
-fn week_checked(week: &Week, latest: i64) -> Option<()> {
-    let day = |day: &Day| {
-        let mut name = day.name.clone();
-        let fine = fit_plan::text(&mut name, "name", DAY_NAME).is_ok();
-        let short = day.name.len() <= DAY_NAME;
-        fine && short && !name.is_empty() && !name.contains('\n') && day.done <= 9
+/// Also cuts the spaces around each day's name.
+fn week_checked(week: &mut Week, latest: i64) -> Option<()> {
+    let day = |day: &mut Day| {
+        let fine = fit_plan::text(&mut day.name, "name", DAY_NAME).is_ok();
+        // As JSON writes it, without its two quotation marks.
+        let long = serde_json::to_string(&day.name).map_or(true, |j| j.len() - 2 > DAY_NAME);
+        fine && !long && !day.name.is_empty() && !day.name.contains('\n') && day.done <= 9
     };
-    let ok =
-        week.days.len() == 7 && week.days.iter().flatten().all(day) && monday(&week.of)? <= latest;
+    let ok = week.days.len() == 7
+        && week.days.iter_mut().flatten().all(day)
+        && monday(&week.of)? <= latest;
     ok.then_some(())
 }
