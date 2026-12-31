@@ -257,8 +257,8 @@ class _SetsPageState extends State<SetsPage> {
     if (set.type == SetType.warmUp) return 'Warm-up set';
     final number = entry.sets.take(at + 1).where((s) => s.type != SetType.warmUp).length;
     return switch (set.type) {
-      SetType.drop => 'Set $number, drop set',
-      SetType.failure => 'Set $number, to the limit',
+      SetType.drop => 'Set $number, lighter set',
+      SetType.failure => 'Set $number, all you can',
       _ => 'Set $number',
     };
   }
@@ -296,8 +296,8 @@ class _SetsPageState extends State<SetsPage> {
                   for (final (kind, label, under) in const [
                     (SetType.normal, 'A usual set', null),
                     (SetType.warmUp, 'Warm-up set', 'Easy, before the others'),
-                    (SetType.drop, 'Drop set', 'Less weight, straight on'),
-                    (SetType.failure, 'To the limit', 'As many as you can'),
+                    (SetType.drop, 'Lighter set', 'Less weight, no rest first'),
+                    (SetType.failure, 'All you can', 'As many as you can do well'),
                   ])
                     SheetOption(null, label, () => type(kind), under: under, selected: set.type == kind),
                 for (final amount in _amounts)
@@ -391,7 +391,7 @@ class _SetsPageState extends State<SetsPage> {
             _Step(
               'Sets',
               '${work.length}',
-              under: warm > 0 ? 'and ${plural(warm, 'warm-up set')}' : null,
+              under: warm > 0 ? 'and ${plural(warm, 'warm-up set')}' : 'Rounds, with a rest between',
               onLess: work.length > 1 ? _takeLast : null,
               onMore: _addSet,
             ),
@@ -400,6 +400,7 @@ class _SetsPageState extends State<SetsPage> {
                 _Step(
                   _label(amount),
                   _value(amount, work.first),
+                  under: amount.name == 'Times' ? 'How often in each set' : null,
                   onLess: _less(work.first, amount, () => _step(amount, -amount.step)),
                   onMore: () => _step(amount, amount.step),
                   onTap: () => _type(amount, work),
@@ -457,7 +458,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = AppType.small.copyWith(color: context.colors.dim);
-    final shown = value.isEmpty ? 'None' : value;
+    final shown = value.isEmpty ? 'Up to you' : value;
     final words = Semantics(
       container: true,
       button: onTap != null,
@@ -474,7 +475,15 @@ class _Step extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(name, style: dim),
-              Text(shown, style: AppType.weight(600, 20)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  shown,
+                  style: AppType.weight(600, 56).copyWith(letterSpacing: -2, height: 1.05),
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                ),
+              ),
               if (under != null) Text(under!, style: dim),
             ],
           ),

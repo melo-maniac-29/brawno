@@ -388,7 +388,7 @@ void main() {
       ]),
     ))!;
     await tester.show(RoutineEditor(id: id));
-    for (final label in ['Add a warm-up', 'Workout', 'Add an exercise', 'Add a stretch']) {
+    for (final label in ['Add a warm-up', 'Exercises', 'Add an exercise', 'Add a stretch']) {
       await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).first);
     }
     await tester.scrollUntilVisible(find.text('Add a warm-up'), -200, scrollable: find.byType(Scrollable).first);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
@@ -133,7 +134,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
   Future<void> _chooseKind() async {
     final kind = await chooseOption(
       context,
-      title: 'What do you write down?',
+      title: 'What do you count?',
       current: _kind,
       options: [for (final MapEntry(:key, value: (label, example)) in _kinds.entries) (key, null, label, example)],
     );
@@ -143,14 +144,14 @@ class _NewExercisePageState extends State<NewExercisePage> {
   Future<void> _chooseMuscle() async {
     final muscle = await openSheet<String>(
       context,
-      (context) => SheetPage('It works', [
+      (context) => SheetPage('Which body part', [
         for (final MapEntry(key: group, value: muscles) in _muscles.entries) ...[
           if (group.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: Semantics(
                 header: true,
-                child: Text(group, style: AppType.weight(600, 14).copyWith(color: context.colors.dim)),
+                child: Text(groupName(group), style: AppType.weight(600, 14).copyWith(color: context.colors.dim)),
               ),
             ),
           for (final muscle in muscles)
@@ -179,7 +180,6 @@ class _NewExercisePageState extends State<NewExercisePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final empty = _name.text.trim().isEmpty;
-    const line = UnderlineInputBorder(borderSide: BorderSide(width: 1));
     Widget left(Widget child) => Align(
       alignment: Alignment.centerLeft,
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child),
@@ -200,10 +200,9 @@ class _NewExercisePageState extends State<NewExercisePage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     const PageTitle('New exercise'),
-                    left(
-                      ExcludeSemantics(
-                        child: Text('Name', style: AppType.small.copyWith(color: c.dim)),
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Text('One that Brawno does not have.', style: AppType.say),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -211,21 +210,16 @@ class _NewExercisePageState extends State<NewExercisePage> {
                         label: 'Name',
                         child: TextField(
                           controller: _name,
-                          autofocus: true,
                           style: AppType.weight(650, 22),
                           textCapitalization: TextCapitalization.sentences,
                           onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            filled: false,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                            enabledBorder: line.copyWith(borderSide: BorderSide(color: c.ink)),
-                          ),
+                          decoration: const InputDecoration(hintText: 'Name'),
                         ),
                       ),
                     ),
-                    ValueRow('You write down', value: _kinds[_kind]!.$1, onTap: _chooseKind),
+                    ValueRow('You count', value: _kinds[_kind]!.$1, onTap: _chooseKind),
                     ValueRow(
-                      'It works',
+                      'Which body part',
                       value: _muscle == null ? 'Choose' : capitalised(plainMuscle(_muscle!)),
                       onTap: _chooseMuscle,
                     ),
@@ -237,7 +231,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                         children: [
                           Semantics(
                             header: true,
-                            child: Text('Which one looks like it?', style: AppType.weight(600, 17)),
+                            child: Text('Which exercise looks like it?', style: AppType.weight(600, 17)),
                           ),
                           Text(
                             'Then you see that movement. You can leave it out.',
@@ -275,7 +269,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Borrow ${e.name}',
+      label: "Use ${e.name}'s 3D picture",
       excludeSemantics: true,
       onTap: tap,
       child: InkWell(
@@ -285,7 +279,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: c.up,
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(color: selected ? c.ink : Colors.transparent, width: 2),
           ),
           child: ExerciseImage(pictureId(e)),
