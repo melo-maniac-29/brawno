@@ -13,6 +13,7 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
+import 'package:fit_app/workout/set_page.dart';
 import 'package:fit_app/workout/workout_page.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -99,7 +100,7 @@ void main() {
 
   testWidgets('one tap on Done completes the prefilled set and starts the rest', (tester) async {
     await tester.open();
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
     expect(find.text('1 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(live.done, 1);
@@ -108,9 +109,20 @@ void main() {
     expect(find.text('22.5 kg, 10 times'), findsOneWidget);
     expect(find.text('10 times'), findsOneWidget, reason: 'what was just done');
     await tester.hit(find.text('Skip rest'));
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
     expect(number('22.5 kilograms'), findsOneWidget);
     expect(number('10 times'), findsOneWidget);
+  });
+
+  testWidgets('the sets are pills: what was lifted, the one in hand, those to come', (tester) async {
+    await tester.open();
+    Finder pill(String words) => find.descendant(of: find.byType(SetPills), matching: find.text(words));
+    expect([pill('Set 1'), pill('Set 2'), pill('Set 3')].map((f) => f.evaluate().length), [1, 1, 1]);
+    await tester.hit(done());
+    await tester.hit(find.text('Skip rest'));
+    expect(pill('22.5 x 10'), findsOneWidget);
+    expect(pill('Set 1'), findsNothing);
+    expect(pill('Set 2'), findsOneWidget);
   });
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
@@ -130,7 +142,7 @@ void main() {
     await tester.tapAt(at);
     await tester.answer();
     expect(live.done, 1);
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
   });
 
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
@@ -383,7 +395,7 @@ void main() {
     await tester.hit(find.text('Skip rest'));
     await tester.hit(find.text('Undo'));
     expect(live.done, 0);
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
 
     await tester.hit(done());
     await tester.hit(find.text('Skip rest'));
@@ -427,7 +439,7 @@ void main() {
     expect(find.text('Next'), findsOneWidget, reason: 'the other one again');
     expect(find.text('Dumbbell press'), findsOneWidget);
     await tester.hit(find.text('Skip rest'));
-    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(onSet('Set 2 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(find.text('Lat pulldown'), findsOneWidget);
   });
@@ -499,7 +511,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Rest is over'), findsOneWidget);
     expect(find.text('+30 seconds'), findsOneWidget);
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
     // A finger on its way to "+30 s" does not do the set.
     await tester.tap(done(), warnIfMissed: false);
     await tester.answer();
@@ -759,13 +771,13 @@ void main() {
         ]),
       ]),
     );
-    expect(find.text('Warm-up set'), findsOneWidget);
+    expect(onSet('Warm-up set'), findsOneWidget);
     expect(find.text('Easy and slow. It only wakes the muscles.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 1 of 2, drop set'), findsOneWidget);
+    expect(onSet('Set 1 of 2, drop set'), findsOneWidget);
     expect(find.text('Straight on, without rest.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 2 of 2, to the limit'), findsOneWidget);
+    expect(onSet('Set 2 of 2, to the limit'), findsOneWidget);
     expect(find.text('As many as you can with good form.'), findsOneWidget);
   });
 
@@ -784,7 +796,10 @@ void main() {
     });
     await tester.show(const LivePage());
     await tester.ready();
-    expect(find.text('Last time 45 kg: 10'), findsOneWidget);
+    // Last time stands beside each number, not in a line of its own.
+    expect(find.textContaining('Last time'), findsNothing);
+    expect(find.text('was 45'), findsOneWidget);
+    expect(find.text('was 10'), findsOneWidget);
     expect(find.text('10 every time. Try 2.5 kg more.'), findsOneWidget);
     expect(number('47.5 kilograms'), findsOneWidget);
   });
@@ -1245,9 +1260,9 @@ void main() {
     await tester.hit(done());
     expect(tester.readOrder(), [
       'Dumbbell press',
-      'Set 2 of 3, see and change the sets',
-      'Picture of Dumbbell bench press, play again',
       startsWith('Sit with the dumbbells'),
+      'Picture of Dumbbell bench press, play again',
+      'Set 2 of 3, see and change the sets',
       '22.5 kilograms, type a number',
       'Less weight',
       'More weight',

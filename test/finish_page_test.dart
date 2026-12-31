@@ -182,7 +182,7 @@ void main() {
     expect(find.text('There is nothing to save. End this workout?'), findsOneWidget);
     expect(_finish, findsNothing);
     await tester.hit(find.widgetWithText(BigButton, 'Go on'));
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
     await tester.finishNow();
     await tester.hit(find.text('End it'));
     expect(live.workout, null);

@@ -7,7 +7,6 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/team/together_page.dart';
-import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -59,8 +58,6 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   /// The set whose numbers come up after a rest.
   var _rises = false;
 
-  /// Whether this is one of the first three times of an exercise.
-  final _first = <String, bool>{};
   int? _shown;
 
   @override
@@ -167,18 +164,13 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     _model.touched();
   }
 
-  /// Fetches the 3D of the exercise in hand ahead of "How to", and counts its earlier times.
+  /// Fetches the 3D of the exercise in hand ahead of "How to".
   void _look(WorkoutExercise row) {
     final exercise = row.exercise;
     if (row.id != _shown) {
       _shown = row.id;
       if (hasClip(exercise.clipId)) clips.ensure(exercise.clipId!, female: settings.value.femaleBody).ignore();
     }
-    if (_first.containsKey(exercise.id)) return;
-    _first[exercise.id] = false;
-    store.exerciseHistory(exerciseId: exercise.id, limit: 3).then((times) {
-      if (mounted && times.length < 3) setState(() => _first[exercise.id] = true);
-    }).ignore();
   }
 
   @override
@@ -252,7 +244,6 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       at: at,
       editing: editing,
       undo: undo,
-      first: _first[row.exercise.id] ?? false,
       restLine: rest == null ? null : RestLine(left: left, onTap: left == null ? moreRest : showRest),
     );
     if (_rises) page = Rise(key: ValueKey(set?.id), duration: motion(context, 200), child: page);

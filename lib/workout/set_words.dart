@@ -67,53 +67,14 @@ String setRow(List<WorkoutSet> sets, int at) {
   };
 }
 
-/// Sets already done, as everywhere: "45 kg: 10, 10, 9". Sets of another weight stand after a
-/// semicolon.
-String doneLine(Exercise e, List<Values> sets) {
-  final fields = fieldsFor(e);
-  if (fields.length == 2 && fields.first == Field.weight && fields.last == Field.reps) {
-    final groups = <(int?, List<String>)>[];
-    for (final v in sets) {
-      if (v.reps == null) continue;
-      if (groups.isEmpty || groups.last.$1 != v.weightGrams) groups.add((v.weightGrams, []));
-      groups.last.$2.add('${v.reps}');
-    }
-    return [
-      for (final (weight, reps) in groups)
-        weight == null
-            ? reps.join(', ')
-            : '${formatWeight(weight, pounds: _pounds)} ${unitOf(e, Field.weight)}: ${reps.join(', ')}',
-    ].join('; ');
-  }
-  if (fields.length == 1) {
-    return [
-      for (final v in sets)
-        if (Amount(e, fields.single).of(v) case final number?) Amount(e, fields.single).text(number),
-    ].join(', ');
-  }
-  return [for (final v in sets) setLine(e, v)].where((line) => line.isNotEmpty).join('; ');
-}
-
-/// What stands under the numbers of the set at [at]: what kind of set it is, or what was done last
-/// time.
-String underNumbers(WorkoutExercise row, int at) {
-  final e = row.exercise;
-  switch (row.sets[at].setType) {
-    case SetType.warmUp:
-      return 'Easy and slow. It only wakes the muscles.';
-    case SetType.drop:
-      return 'Straight on, without rest.';
-    case SetType.failure:
-      return 'As many as you can with good form.';
-    case SetType.normal:
-  }
-  final last = doneLine(e, [
-    for (final set in row.sets)
-      if (set.setType == SetType.normal) ?set.previous,
-  ]);
-  if (e.kind == Kind.bodyweightReps) return last.isEmpty ? 'Body weight.' : 'Body weight. Last time $last';
-  return last.isEmpty ? '' : 'Last time $last';
-}
+/// What stands under the numbers of the set at [at]: what kind of set it is. Last time stands beside
+/// each number.
+String underNumbers(WorkoutExercise row, int at) => switch (row.sets[at].setType) {
+  SetType.warmUp => 'Easy and slow. It only wakes the muscles.',
+  SetType.drop => 'Straight on, without rest.',
+  SetType.failure => 'As many as you can with good form.',
+  SetType.normal => row.exercise.kind == Kind.bodyweightReps ? 'Body weight.' : '',
+};
 
 /// Why more weight, or less help, is offered. Where the step is not one a bar takes, as after a
 /// change of unit, it names the weight.

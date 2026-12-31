@@ -32,14 +32,15 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  for (final (reps, last, why) in [
-    ([10, 10, 10], 'Last time 65 kg: 10, 10, 10', '10 every time. Try 2.5 kg more.'),
-    ([11, 10, 12], 'Last time 65 kg: 11, 10, 12', 'You did all the times. Try 2.5 kg more.'),
+  for (final (reps, why) in [
+    ([10, 10, 10], '10 every time. Try 2.5 kg more.'),
+    ([11, 10, 12], 'You did all the times. Try 2.5 kg more.'),
   ]) {
     testWidgets('says "$why"', (tester) async {
       await tester.runAsync(() => again(reps));
       await tester.show(const LivePage());
-      expect(find.text(last), findsOneWidget);
+      expect(find.text('was 65'), findsOneWidget);
+      expect(find.text('was ${reps.first}'), findsOneWidget);
       expect(find.text(why), findsOneWidget);
     });
   }
@@ -47,7 +48,7 @@ void main() {
   testWidgets('says nothing otherwise', (tester) async {
     await tester.runAsync(() => again([10, 10, 9]));
     await tester.show(const LivePage());
-    expect(find.text('Last time 65 kg: 10, 10, 9'), findsOneWidget);
+    expect(find.text('was 65'), findsOneWidget);
     expect(find.textContaining('more.'), findsNothing);
   });
 
