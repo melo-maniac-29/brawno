@@ -408,6 +408,21 @@ void main() {
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
   });
 
+  testWidgets('a screen reader hears who, what they do today, whom a button follows and what the code is', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    online = await signedIn(people());
+    await open(tester, peoplePage());
+    expect(find.bySemanticsLabel(RegExp(r'Anu Kurian\s+Trains today')), findsOneWidget);
+    expect(find.bySemanticsLabel('Follow Dev Shah'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, const AddPage());
+    expect(find.bySemanticsLabel(RegExp('Your code')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Or type theirs')), findsWidgets);
+    handle.dispose();
+  });
+
   testWidgets('at 320 by 568 with words twice as large nothing is cut off', (tester) async {
     for (final page in <Widget>[
       peoplePage(),

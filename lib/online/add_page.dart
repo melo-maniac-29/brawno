@@ -15,6 +15,7 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -160,15 +161,14 @@ class _AddPageState extends State<AddPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 4,
                       children: [
-                        TextField(
-                          controller: _typed,
-                          autocorrect: false,
-                          textInputAction: TextInputAction.search,
-                          onSubmitted: (_) => _find(),
-                          decoration: const InputDecoration(
-                            labelText: 'Or type theirs',
-                            hintText: 'Handle or code',
-                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                        Labelled(
+                          'Or type theirs',
+                          child: TextField(
+                            controller: _typed,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => _find(),
+                            decoration: const InputDecoration(hintText: 'Handle or code'),
                           ),
                         ),
                         if (_failed case (final what, final then))
