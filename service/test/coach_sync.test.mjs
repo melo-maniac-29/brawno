@@ -247,6 +247,26 @@ test('the day of a change is the day on the client’s phone', async () => {
   assert.equal(await summer.planned('2026-01-07T01:30:00+12:00'), 0x7c)
 })
 
+const otherFriday = () =>
+  planFile({
+    title: 'Every day',
+    days: 7,
+    week: [0, 0, 0, 0, 1, 0, 0],
+    routines: ['All', 'Friday'].map((name) => ({ name, exercises: [{ id: 'bodyweight-squat', sets: [{ count: 3, reps: [8, 12], rest: 90 }] }] })),
+  })
+
+test('a change of one day of the week leaves the other days planned', async () => {
+  for (const who of ['trainer', 'client']) {
+    const one = await then('2026-01-01T00:00:00Z')
+    await one.planned('2026-01-01T00:00:00Z')
+    const changes = [change('week', otherFriday())]
+    if (who === 'trainer') await plan(one.trainer, one.client, changes)
+    else await synced(one.client, { week_of: one.week_of, changes })
+    assert.equal(await one.planned('2026-01-07T08:00:00Z'), 0x7f, `${who}, on Wednesday`)
+    assert.equal(await one.planned('2026-01-10T08:00:00Z'), 0x6f, `${who}, on Saturday`)
+  }
+})
+
 test('the list says which days a client asks to have back', async () => {
   const { trainer, client } = await pair()
   const asks = async () => (await clients(trainer)).items[0].summary.asks

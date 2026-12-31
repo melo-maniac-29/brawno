@@ -561,7 +561,7 @@ impl Db<'_> {
                 trainer: head.trainer.into(),
                 at: now(),
                 value,
-                was: was.filter(|_| head.trainer),
+                was,
                 asked: 0,
                 key,
             };
@@ -757,7 +757,8 @@ impl Db<'_> {
                 at: row.at,
                 value: raw(&row.value)?,
                 as_week: row.value.is_none(),
-                was: raw(&row.was)?,
+                // Of the client's own change it only tells the list which days it changed.
+                was: raw(&row.was.clone().filter(|_| row.trainer != 0))?,
                 was_as_week: row.trainer != 0 && row.was.is_none(),
                 asked: row.asked != 0,
                 key: row.key,
@@ -867,7 +868,15 @@ impl Db<'_> {
         };
         let week = self.slot(WEEK)?;
         // When the plan of each day was last changed.
-        let mut changed = [week.as_ref().map_or(0, |w| w.at); 7];
+        let mut changed = [0; 7];
+        if let Some(week) = &week {
+            let (now, was) = (days(&week.value)?, days(&week.was)?);
+            for (at, (now, was)) in changed.iter_mut().zip(now.iter().zip(&was)) {
+                if now != was {
+                    *at = week.at;
+                }
+            }
+        }
         if let Some(json) = week.and_then(|w| w.value).filter(|v| v != "null") {
             let plan: fit_plan::Plan = serde_json::from_str(&json).map_err(Fail::internal)?;
             for (day, routine) in plan.week_days().iter().enumerate().take(7) {
