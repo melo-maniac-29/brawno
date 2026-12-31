@@ -27,7 +27,7 @@ class YearGraph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final graph = Semantics(
+    return Semantics(
       container: true,
       label: year.spoken,
       excludeSemantics: true,
@@ -39,14 +39,17 @@ class YearGraph extends StatelessWidget {
             Counted(year.count, number: 96, word: 34),
             Text(year.since(now), style: AppType.small.copyWith(color: c.dim)),
             const SizedBox(height: 14),
-            YearMarks(year.weeks, current: year.thisWeek, height: 88),
+            // Only the marks: faded words cannot be read.
+            Opacity(
+              opacity: pale ? 0.45 : 1,
+              child: YearMarks(year.weeks, current: year.thisWeek, height: 88),
+            ),
             const SizedBox(height: 4),
             MarkLabels(year, marksHeight: 88),
           ],
         ),
       ),
     );
-    return pale ? Opacity(opacity: 0.45, child: graph) : graph;
   }
 }
 
