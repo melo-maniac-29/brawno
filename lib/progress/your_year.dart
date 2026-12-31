@@ -7,6 +7,7 @@ import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
+import 'package:fit_app/team/company.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -41,7 +42,12 @@ class _YourYearPageState extends State<YourYearPage> {
     final pages = [_howMany(context), if (grown != null) _lift(context, grown)];
     final at = _page.clamp(0, pages.length - 1);
     final last = at == pages.length - 1;
-    void share(Shared shared) => openShare(context, () async => shared);
+    void share(Shared shared) => openShare(
+      context,
+      () async => shared,
+      // The picture of the whole year can say who it was most often with.
+      company: shared is SharedYear ? () => mostOftenWith(DateTime(review.year), DateTime(review.year + 1)) : null,
+    );
     final year = sharedReview(review, widget.now(), lift: grown == null ? null : grownLine(grown));
     final time = motion(context, 240);
     // Back goes to the page before.

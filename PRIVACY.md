@@ -146,6 +146,10 @@ that the workout can say "Trained with Ayla and Marco". Nothing of this goes to 
 It is deleted when you delete the workout, or clear the app's storage. It stays when you block one of them, when they
 delete their account, and when you sign out: it is a note in your own training, as they saw yours for that hour.
 
+A picture you share can say "with 2 friends". A name is only offered for it where you follow each other and they
+allow their name on friends' pictures, which the app asks the service when you open such a picture, and it is only on
+the picture once you switch it on.
+
 ### What stays after deleting your account
 
 **You**, **Profile and publishing**, **Sign out or delete account**, **Delete account** removes all of the above at

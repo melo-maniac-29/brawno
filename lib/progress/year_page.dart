@@ -8,6 +8,7 @@ import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/team/company.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/painted_body.dart';
@@ -119,7 +120,17 @@ class YearPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: BigButton(
                   'Share a picture',
-                  () => openShare(context, () => sharedLastWeeks(now())),
+                  () => openShare(
+                    context,
+                    () => sharedLastWeeks(now()),
+                    company: () {
+                      final end = now();
+                      return mostOftenWith(
+                        DateTime(end.year, end.month, end.day - 364),
+                        DateTime(end.year, end.month, end.day + 1),
+                      );
+                    },
+                  ),
                   kind: BigKind.second,
                 ),
               ),
