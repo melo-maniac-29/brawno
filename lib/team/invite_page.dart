@@ -1,6 +1,7 @@
 /// Getting others in, on a sheet: a code to read out, a link to send, and friends to ask.
 library;
 
+import 'package:fit_app/online/people_page.dart' show PersonRow;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/team/session.dart';
@@ -8,7 +9,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,20 +55,9 @@ class _InviteSheetState extends State<InviteSheet> {
                   : 'They type this code under Train together.',
             ),
             if (ours && code != null) ...[
+              BigCode(code),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Lean(
-                    '${code.substring(0, code.length ~/ 2)} ${code.substring(code.length ~/ 2)}',
-                    AppType.day,
-                    semanticsLabel: 'Code: ${code.split('').join(' ')}',
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: BigButton(
                   'Send the link',
                   link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
@@ -91,17 +80,12 @@ class _InviteSheetState extends State<InviteSheet> {
                         child: Text('People appear here when you follow each other.', style: TextStyle(color: c.dim)),
                       ),
                     for (final person in friends)
-                      Ruled(
-                        child: Row(
-                          spacing: 16,
-                          children: [
-                            Expanded(child: Text(person.name)),
-                            SlantButton(
-                              _invited.contains(person.id) ? 'Invited' : 'Invite',
-                              _invited.contains(person.id) ? null : () => _invite(person),
-                              semanticLabel: '${_invited.contains(person.id) ? 'Invited' : 'Invite'} ${person.name}',
-                            ),
-                          ],
+                      PersonRow(
+                        person,
+                        action: SlantButton(
+                          _invited.contains(person.id) ? 'Invited' : 'Invite',
+                          _invited.contains(person.id) ? null : () => _invite(person),
+                          semanticLabel: '${_invited.contains(person.id) ? 'Invited' : 'Invite'} ${person.name}',
                         ),
                       ),
                   ],

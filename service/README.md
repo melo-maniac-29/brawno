@@ -66,6 +66,9 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `GET`, `PUT /v1/me/shown` | [What your profile shows](#the-profile) | yes |
 | `DELETE /v1/me` | Delete the account and everything in it | yes |
 | `GET /v1/me/following`, `/followers`, `/blocks`, `/plans` | Your lists | yes |
+| `GET /v1/me/friends` | Those you follow who follow you back, each with the `week` they show to friends | yes |
+| `GET /v1/me/counts` | `following`, `followers` (counted to 1001 at most) and `blocked` | yes |
+| `DELETE /v1/followers/{account}` | They no longer follow you. They are not told, and may follow again | yes |
 | `GET /v1/profiles/{handle}` | A public profile | no |
 | `GET /v1/profiles/{handle}/plans` | Their listed plans | no |
 | `PUT`, `DELETE /v1/follows/{account}` | Follow, unfollow | yes |
@@ -80,9 +83,6 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `POST /v1/reports` | Report a plan or a profile | yes |
 | `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
 | `POST /v1/teams/look` | Who hosts and what is trained, before accepting; same body and refusals as joining | yes |
-| `GET /v1/me/friends` | Those you follow who follow you back, each with the `week` they show to friends | yes |
-| `GET /v1/me/counts` | `following`, `followers` (counted to 1001 at most) and `blocked` | yes |
-| `DELETE /v1/followers/{account}` | They no longer follow you. They are not told, and may follow again | yes |
 | `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
 | `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
 | `GET /v1/me/invites` | Invitations to you | yes |
@@ -135,11 +135,12 @@ come back with the spaces around them cut off.
 - **What waits on the phone** is one record for each account: the last answer, and at most one choice for each part
   and for `may_name` that has not arrived. What takes away goes first, alone, as `n` one above the last answer's,
   without asking. Before anything that gives, the app does `GET`, and it goes only if the state is the one the choice
-  was made on, or that with what this phone has sent since (its answer lost): `n` then has moved by no more than the
-  number of sendings. Otherwise the choice is dropped and the person told.
+  was made on, or that with what this phone has sent since (its answer lost), `n` then one step further at most, and
+  no fewer see that part than before. Otherwise the choice is dropped and the person told. What takes away outlives a
+  sign-in that the service ends, for the same account alone.
 - **The app** takes the answer's state as its own. If it differs from what was sent, it sends again only when the
   person chooses again. After a sign-in, also on a new or reinstalled phone, it does `GET` before its first `PUT`
-  and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
+  (but one that only takes away) and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
   first too, so that it does not take away what was turned on from another phone.
 - **`null` is refused** for a part and for `may_name`: it does not delete and it is not "left out". Only
   `{"for":"nobody"}` deletes.
@@ -201,7 +202,7 @@ changes: a few times a week for each person who shows something. The list of fri
 friend who shows something.
 
 Counts read the account's row and one index row for each follower, 1001 at most: some 5,000 openings of People a day
-for an account with that many, within the free 5 million. No migration was needed for any of this.
+for an account with that many, within the free 5 million. Neither counting nor removing a follower needed a migration.
 
 ## Team workouts
 

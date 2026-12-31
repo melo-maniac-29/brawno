@@ -370,7 +370,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('No plan yet'), findsOneWidget);
     expect(find.text('1 exercise'), findsNWidgets(2));
-    expect(find.byType(DayBars2), findsNothing);
+    expect(find.byType(DayBars), findsNothing);
     await tester.hit(find.text('Push'));
     expect(find.byType(RoutinePage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -432,7 +432,7 @@ void main() {
       await tester.answer();
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      for (final button in [find.byType(BigButton), find.byType(QuietAction), find.byType(DayBars2)]) {
+      for (final button in [find.byType(BigButton), find.byType(QuietAction), find.byType(DayBars)]) {
         for (final found in button.evaluate()) {
           expect(found.size!.height, greaterThanOrEqualTo(48), reason: '${found.widget}');
         }
@@ -484,7 +484,7 @@ void main() {
     final ids = await tester.usualWeek();
     await tester.trained(ids.legs);
     await tester.load(_page);
-    Animation<double>? filling() => tester.widget<DayBars2>(find.byType(DayBars2)).filling?.part;
+    Animation<double>? filling() => tester.widget<DayBars>(find.byType(DayBars)).filling?.part;
     expect(filling()!.value, 1);
     await tester.done(ids.legs, 3);
     dataChanged.value++;
@@ -562,7 +562,7 @@ void main() {
     final legs = await tester.workoutOf('Legs', 'barbell-squat');
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: legs));
     await tester.load(_page);
-    expect(find.byType(DayBars2), findsOneWidget);
+    expect(find.byType(DayBars), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     await tester.hit(find.text('Week'));
     expect(find.text('Change my plan'), findsNothing);
@@ -676,14 +676,14 @@ void main() {
     await tester.workoutOf('Push', bench);
     await tester.core(() => store.setDate(date: dateText(date(1)), routineId: legs));
     await tester.load(_page);
-    expect(find.byType(DayBars2), findsNothing);
+    expect(find.byType(DayBars), findsNothing);
     expect(find.text('Rest'), findsNothing);
     expect(find.text('No plan yet'), findsOneWidget);
 
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: legs));
     dataChanged.value++;
     await tester.answer();
-    expect(find.byType(DayBars2), findsOneWidget);
+    expect(find.byType(DayBars), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
   });
 }

@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
+import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/coach/give_page.dart';
@@ -164,6 +166,29 @@ void main() {
     DateTime day(int n) => daysFrom(weekStart(today()), 7)[n];
     expect(standing(everyDay, day(1)).words, 'No workout on Monday yet');
     expect(standing(everyDay, day(4)).words, '4 workouts not done yet');
+  });
+
+  testWidgets('the list draws a client’s avatar where they have one', (tester) async {
+    final phone = await coachingPhone(tester);
+    final face = const Face().code;
+    Map<String, Object?> client(int n, String name, {String? avatar}) => {
+      'relation': '$n',
+      'person': {'id': '$n' * 32, 'name': name, 'avatar': ?avatar},
+      'from_ms': 0,
+      'sharing': {'history': false, 'weight': false, 'notes': false},
+      'summary': {'last_trained': null, 'week_of': null, 'planned': 0, 'done': 0},
+    };
+    phone.service.answers['GET /v1/clients'] = {
+      'items': [client(1, 'Anu', avatar: face), client(2, 'Vishnu')],
+      'next': null,
+      'active': 2,
+    };
+    phone.service.answers['GET /v1/coach/invites'] = {'items': <Object>[]};
+    phone.service.answers['GET /v1/coach'] = {'invites': <Object>[]};
+    await tester.load(const ClientsPage());
+    await tester.answer();
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
+    expect(find.byType(Initials), findsOneWidget);
   });
 
   testWidgets('another account sees none of it', (tester) async {

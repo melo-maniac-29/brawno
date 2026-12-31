@@ -124,7 +124,7 @@ void main() {
           BigButton('Second button', () {}, kind: BigKind.second),
           Wrap(spacing: 32, children: [QuietAction('How to', () {}), QuietAction('No', () {})]),
           Row(children: [StepButton(Glyphs.minus, 'Less kg', () {}), StepButton(Glyphs.plus, 'More kg', () {})]),
-          DayBars2([
+          DayBars([
             (day: 'Monday', done: true, today: false),
             (day: 'Friday', done: false, today: false),
           ], onTap: () {}),
@@ -143,14 +143,14 @@ void main() {
     final semantics = tester.ensureSemantics();
     const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final week = [for (final day in names) (day: day, done: false, today: day == 'Thursday')];
-    await tester.put(DayBars2(week, onTap: null), width: 320, textScale: 2);
+    await tester.put(DayBars(week, onTap: null), width: 320, textScale: 2);
     expect(find.text('M'), findsOneWidget);
     expect(find.text('W'), findsOneWidget);
     expect(find.text('Mon'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^This week, Monday to do, .*Sunday to do\$')), findsOneWidget);
-    await tester.put(DayBars2(week.sublist(0, 3), onTap: null), width: 320, textScale: 2);
+    await tester.put(DayBars(week.sublist(0, 3), onTap: null), width: 320, textScale: 2);
     expect(find.text('Wed'), findsOneWidget);
-    await tester.put(DayBars2(week, onTap: null));
+    await tester.put(DayBars(week, onTap: null));
     expect(find.text('Wed'), findsOneWidget);
     semantics.dispose();
   });

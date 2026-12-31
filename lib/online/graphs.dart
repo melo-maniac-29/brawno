@@ -148,6 +148,12 @@ class _Line extends CustomPainter {
   bool shouldRepaint(_Line old) => old.drawn != drawn || old.points != points || old.colors != colors;
 }
 
+/// A bar for each day of [week] that has a workout.
+DayBars weekBars(Data week, DateTime now) => DayBars([
+  for (final (i, day) in (week['days'] as List).indexed)
+    if (day != null) (day: weekdayNames[i], done: ((day as Map)['done'] as int) > 0, today: i == now.weekday - 1),
+], onTap: null);
+
 /// This week: the bars of its days, and today's workout in words.
 class WeekGraph extends StatelessWidget {
   const WeekGraph(this.week, this.now, {super.key});
@@ -174,10 +180,7 @@ class WeekGraph extends StatelessWidget {
           spacing: 4,
           children: [
             Text('This week', style: AppType.weight(700, 16)),
-            DayBars2([
-              for (final (i, day) in days.indexed)
-                if (day != null) (day: weekdayNames[i], done: ((day as Map)['done'] as int) > 0, today: i == today),
-            ], onTap: null),
+            weekBars(week, now),
             if (name != null) Text('$name today${done ? ', done' : ''}', style: AppType.text),
           ],
         ),

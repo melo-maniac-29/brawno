@@ -180,7 +180,7 @@ class _TogetherPageState extends State<TogetherPage> {
     return [
       _me(context),
       for (final member in session.others) _person(context, session, member),
-      if (session.others.isEmpty) words('Nobody else yet. They can join at any time.'),
+      if (session.others.isEmpty) words(nobodyElse),
       const SizedBox(height: 8),
       actions([
         QuietAction(

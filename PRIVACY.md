@@ -61,9 +61,12 @@ If the service cannot be reached, the plans that come with the app are still the
 
 ### Signing in
 
-Asked for only to publish, follow, report, block, be counted or train together. You sign in with Google. Google learns that you
+Asked for only to publish, follow, report, block, be counted, train together or coach. You sign in with Google. Google learns that you
 signed in to Brawno. The proof of it that Google gives the app, which the app passes to our service, carries your
 email address and name; the service reads neither and keeps neither.
+
+When you open the app signed in, it asks for your own profile and, once a week, what you show. After you sign in, the
+app of someone 18 or older also asks once who their trainer and clients are.
 
 ### What the service keeps about you
 
@@ -71,7 +74,7 @@ email address and name; the service reads neither and keeps neither.
 - The month from which you are 18, worked out from the month and year of birth you give. Not the date itself.
 - What you put in your profile: name, handle, a line, town and links. Anyone can see it.
 - Your avatar, if you make one: a few letters that say which hair, colours and clothes you chose. Anyone can see it.
-  It is not made from a photo of you.
+  It is not made from a photo of you: it is put together from drawings that come inside the app.
 - What you choose to [show on your profile](#what-your-profile-shows).
 - Whom you follow and whom you block. Someone you follow can see that you do.
 - The plans you publish, which anyone can see with your name and profile. Your notes, weights and history are
@@ -192,8 +195,6 @@ once, with these exceptions:
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
 run out.
-After you sign in, the app of someone 18 or older asks the service once who their trainer and clients are. When you
-open the app signed in, it asks for your own profile and, once a week, what you show.
 
 ### If you have a personal trainer, or are one
 
@@ -238,12 +239,10 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
-An avatar is put together from drawings that come inside the app; nothing is downloaded for it and nothing is made
-from a photo. With your profile the app sends a few letters that say which hair, colours and clothes you chose.
-
 The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
 same way: your own profile as the service last gave it, who sees which part of your
-training and the summaries last sent for it, and the last 8 profiles you opened, so that they show without internet.
+training and the summaries last sent for it, the last 8 profiles you opened, so that they show without internet, what
+[People](#people) keeps, and your clients' avatars.
 Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
 stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you

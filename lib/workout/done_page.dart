@@ -271,7 +271,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             sortKey: const OrdinalSortKey(3),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: DayBars2(
+              child: DayBars(
                 barMarks(bars, -1),
                 onTap: null,
                 filling: filling < 0 ? null : (bar: filling, part: _fill),

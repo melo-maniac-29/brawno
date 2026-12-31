@@ -11,7 +11,6 @@ import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise, Kind;
-import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -196,14 +195,7 @@ class _SeePageState extends State<SeePage> {
     container: true,
     label: weekSays(week, widget.now()),
     excludeSemantics: true,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-      child: DayBars2([
-        for (final (i, day) in (week['days'] as List).indexed)
-          if (day != null)
-            (day: weekdayNames[i], done: ((day as Map)['done'] as int) > 0, today: i == widget.now().weekday - 1),
-      ], onTap: null),
-    ),
+    child: Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 8), child: weekBars(week, widget.now())),
   );
 
   /// Which exercise, and from there who sees it.

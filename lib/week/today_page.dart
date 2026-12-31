@@ -535,7 +535,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
-            child: DayBars2(
+            child: DayBars(
               barMarks(days, todays),
               onTap: week,
               filling: still || filled < 0 ? null : (bar: filled, part: _fill),

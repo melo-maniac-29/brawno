@@ -17,6 +17,9 @@ import 'package:fit_app/ui/type.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Said where one is still alone in a team workout.
+const nobodyElse = 'Nobody else yet. They can join at any time.';
+
 /// The words change at most this often, fading over [_fade].
 const _atMost = Duration(seconds: 3);
 const _fade = 160;
@@ -59,7 +62,7 @@ String lineWords(TeamSession session) {
   if (others.where((m) => m.id == session.news).firstOrNull case final member?) {
     return '${calledIn(session, member)} did set ${_doneThere(member.state)}';
   }
-  if (others.isEmpty) return 'Nobody else yet. They can join at any time.';
+  if (others.isEmpty) return nobodyElse;
   if (others.length < 3) return [for (final m in others) _where(session, m)].join(', ');
   final resting = others.where((m) => !session.away(m) && session.restLeft(m.state) > 0).length;
   return switch (resting) {

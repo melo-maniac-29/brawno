@@ -597,7 +597,7 @@ void main() {
     await open(tester, SeePage(now: () => now));
     final heard = tester.ensureSemantics();
     await hit(tester, find.text('My week'));
-    expect(find.byType(DayBars2), findsOneWidget);
+    expect(find.byType(DayBars), findsOneWidget);
     expect(find.textContaining('As it stands now'), findsNothing);
     expect(find.textContaining('This week:'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('This week: Tuesday done.')), findsOneWidget);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/team/team_page.dart';
@@ -272,6 +273,23 @@ void main() {
     await tester.answer();
     expect(team!.attached, false);
     expect(live.workout, isNotNull);
+    await rig.close(tester);
+  });
+
+  testWidgets('whom one can invite is drawn with their avatar', (tester) async {
+    final rig = Rig();
+    rig.service.answers['GET /v1/me/friends'] = {
+      'items': [
+        {'id': asha, 'handle': 'asha', 'name': 'Asha Menon', 'avatar': const Face().code},
+      ],
+      'next': null,
+    };
+    await rig.open(tester);
+    await rig.join(tester);
+    await tester.load(const Material(child: InviteSheet()));
+    await tester.answer();
+    expect(find.byType(FacePicture), findsOneWidget);
+    expect(find.text('Invite'), findsOneWidget);
     await rig.close(tester);
   });
 

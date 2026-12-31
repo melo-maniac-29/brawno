@@ -897,7 +897,7 @@ void main() {
     final days = await tester.ask(() => viewWeek(today()));
     final changed = days.where((d) => d.changed).single;
     expect((changed.day, changed.routineId != null), (5, true));
-    expect(find.byType(DayBars2), findsOneWidget);
+    expect(find.byType(DayBars), findsOneWidget);
   });
 
   testWidgets('the replace sheet can keep a week for later, and warns of changed dates', (tester) async {
