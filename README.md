@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="docs/design/logo/readme.svg" width="112" alt="">
-</p>
-
-<h1 align="center">Brawno</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/design/logo/word-on-dark.svg">
+    <img src="docs/design/logo/word-on-light.svg" width="280" alt="Brawno">
+  </picture>
+</h1>
 
 <p align="center">
   <b>Walk in knowing what to do.</b>
