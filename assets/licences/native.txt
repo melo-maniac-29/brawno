@@ -865,6 +865,7 @@ Error Prone annotations, Copyright The Error Prone Authors
 JSpecify, Copyright The JSpecify Authors
 ReLinker, Copyright KeepSafe Software Inc.
 Material Icons, Copyright Google Inc.
+Firebase Android SDK (Cloud Messaging and Installations) and Google Data Transport, only in a build with messages through Google, Copyright Google LLC
 
 Apache License
                         Version 2.0, January 2004
@@ -1042,6 +1043,9 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
    of your accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+=====
+Google Play services libraries
+Only in a build with online features, for signing in, the Drive backup and messages. Copyright Google LLC, under the Android Software Development Kit License. https://developer.android.com/studio/terms
 =====
 desugar_jdk_libs
 Java library desugaring. Source: https://github.com/google/desugar_jdk_libs

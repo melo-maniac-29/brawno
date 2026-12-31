@@ -26,6 +26,7 @@ service/check                                                # everything for th
 cargo test --manifest-path rust/core/Cargo.toml --test weeks # one file of rules
 cargo build --manifest-path rust/Cargo.toml                  # before flutter test, after any change in rust/
 flutter test test/today_test.dart                            # one file of screens
+(cd android && ./gradlew :app:testDebugUnitTest)             # Android code, after an app build; ./check does not
 dart format --line-length 120 lib/week test/today_test.dart  # only what you touched
 ```
 

@@ -25,6 +25,8 @@ const _id = 'c1000000000000000000000000000000';
 
 class _Alerts implements MeetAlerts {
   @override
+  Future<void> clear() async {}
+  @override
   Future<void> set(List<MeetAlert> alerts) async {}
   @override
   Future<void> ask() async {}

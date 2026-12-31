@@ -23,6 +23,13 @@ pub struct Caller {
     session: String,
 }
 
+impl Caller {
+    /// What the database knows this sign-in by.
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+}
+
 /// The signed-in account, or None without an `Authorization` header. A header that no longer works is
 /// an error everywhere, so that the phone learns its session ended.
 pub async fn caller(call: &Call) -> Answer<Option<Caller>> {
@@ -225,7 +232,8 @@ pub async fn clean(db: &D1Database, now: i64) {
         "expired_spent_writes",
         "expired_shown",
         "expired_meet_plans",
-        "expired_meets"
+        "expired_meets",
+        "expired_push"
     ] {
         if let Err(fail) = run(db, query, now).await {
             fail.log(&format!("daily job: {name}"));

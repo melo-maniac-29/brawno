@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:fit_app/team/invite_page.dart' show openInvite;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/online/push.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
@@ -240,7 +241,8 @@ class _MakePageState extends State<MakePage> {
       myName: keptProfile(online!)?.name ?? '',
     );
     if (sent == Sent.later) showNote(messenger, 'Sent when you are back.');
-    unawaited(meets!.askToAlert());
+    // With messages the question comes on the page of what was asked.
+    if (push == null) unawaited(meets!.askToAlert());
     if (was != null) return navigator.pop();
     await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => MeetPage(id)));
   }

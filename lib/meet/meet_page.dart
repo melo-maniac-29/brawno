@@ -8,6 +8,7 @@ import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/push.dart';
 
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/site.dart';
@@ -166,6 +167,13 @@ class _MeetPageState extends State<MeetPage> {
   void initState() {
     super.initState();
     _read();
+    // Who has just asked others: the question of messages, once.
+    final meet = _meet;
+    if (push?.asked == false && meet != null && meet.hostedBy(meets!.me) && meet.people.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) askForAlerts(context);
+      });
+    }
   }
 
   /// The workout itself, once: that also tells whoever asked that it was opened.
@@ -217,7 +225,7 @@ class _MeetPageState extends State<MeetPage> {
     if (!mounted) return;
     final navigator = Navigator.of(context);
     await _once(() => meets!.answer(meet, yes: yes, start: start, code: meets!.byId(_id) == null ? code : null));
-    if (yes) await meets!.askToAlert();
+    if (yes && mounted) await askForAlerts(context);
     // A first "no" by a code leaves nothing to show.
     if (!yes && meets!.byId(_id) == null && code != null) navigator.pop();
   }

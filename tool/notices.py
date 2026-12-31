@@ -27,6 +27,8 @@ ANDROID = [
     'JSpecify, Copyright The JSpecify Authors',
     'ReLinker, Copyright KeepSafe Software Inc.',
     'Material Icons, Copyright Google Inc.',
+    'Firebase Android SDK (Cloud Messaging and Installations) and Google Data Transport, only in a build with '
+    'messages through Google, Copyright Google LLC',
 ]
 
 MIT = """MIT License
@@ -95,6 +97,10 @@ def notices():
     entries.append((['SQLite'], 'SQLite is in the public domain. https://sqlite.org/copyright.html'))
     apache = next(Path(c['manifest_path']).parent for c in crates() if c['name'] == 'serde') / 'LICENSE-APACHE'
     entries.append((['Android libraries'], '\n'.join(ANDROID) + '\n\n' + apache.read_text().strip()))
+    entries.append((['Google Play services libraries'],
+                    'Only in a build with online features, for signing in, the Drive backup and messages. Copyright '
+                    'Google LLC, under the Android Software Development Kit License. '
+                    'https://developer.android.com/studio/terms'))
     desugar = (ROOT / 'tool/licences/GPL-2.0-with-classpath-exception.txt').read_text().strip()
     entries.append((['desugar_jdk_libs'],
                     'Java library desugaring. Source: https://github.com/google/desugar_jdk_libs\n\n' + desugar))

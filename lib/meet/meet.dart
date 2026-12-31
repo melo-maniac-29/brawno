@@ -40,6 +40,9 @@ abstract class MeetAlerts {
   /// Exactly these are to be waiting; any other of a planned workout goes.
   Future<void> set(List<MeetAlert> alerts);
 
+  /// Takes away those already shown: they name people, and whoever they were for has left.
+  Future<void> clear();
+
   /// Has Android ask whether the app may post them. It asks a couple of times only.
   Future<void> ask();
 }
@@ -170,6 +173,9 @@ class Meets extends ChangeNotifier {
   final MeetAlerts alerts;
   final DateTime Function() now;
 
+  /// Told what the service gave, as it gave it: messages are told apart by it (lib/online/push.dart).
+  Future<void> Function(String account, String inbox)? onInbox;
+
   List<Meet> _all = const [];
   List<Meet> get all => _all;
 
@@ -209,8 +215,17 @@ class Meets extends ChangeNotifier {
   /// Another account, or none, has other ones.
   void _heard() {
     if (online.accountId == _of) return;
+    if (_of != null) unawaited(_clearAlerts());
     // A sign-in the service ended takes the alerts with it.
     unawaited(load().then((_) => _setAlerts()));
+  }
+
+  Future<void> _clearAlerts() async {
+    try {
+      await alerts.clear();
+    } on Object catch (e) {
+      debugPrint('planned workouts: alerts shown: $e');
+    }
   }
 
   Future<void> load() async {
@@ -262,6 +277,11 @@ class Meets extends ChangeNotifier {
     }
     if (!identical(by, online.current)) return;
     await online.keep(by, _asked, at);
+    try {
+      await onInbox?.call(by.accountId, jsonEncode(found));
+    } on Object catch (e) {
+      debugPrint('planned workouts: $e');
+    }
     await _take(by, found);
     await load();
     await _tell(by);

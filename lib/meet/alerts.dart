@@ -27,6 +27,14 @@ class NotificationMeetAlerts implements MeetAlerts {
   }
 
   @override
+  Future<void> clear() async {
+    await _init();
+    for (final shown in await _android.getActiveNotifications()) {
+      if (shown.channelId == 'meet' && shown.id != null) await _plugin.cancel(id: shown.id!, tag: shown.tag);
+    }
+  }
+
+  @override
   Future<void> set(List<MeetAlert> alerts) async {
     await _init();
     final wanted = {for (final a in alerts) a.id};

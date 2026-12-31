@@ -226,14 +226,41 @@ other planned.
 once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
 ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
-The service sends no messages about it, so the app asks: when you open it, at most every 15 minutes; every time you
-open People or a planned workout; and after your own changes. Without an account it asks nothing.
+The app asks the service about them: when you open it, at most every 15 minutes; every time you open People or a
+planned workout; after your own changes; and when a [message](#messages-through-google) arrives. Without an account it
+asks nothing.
 
 **On your phone:** the planned workouts you are in, as the service gave them, and what you still have to send about
 them. They are not in a Brawno backup file, but they are in the app's data, which Android's own backup copies. Signing
 out removes them. If the service ends your sign-in instead, their alerts are removed, and they stay until you sign in
 again and sign out, or clear the app's storage. The alert one hour before is made by your phone, with the names of who
 is coming; you can turn it off under Settings.
+
+### Messages through Google
+
+Only in a build that has them, and only after you say **Yes** to "Get a message when something changes?" or turn a
+switch on under **Settings**, **Alerts**, **From other people**. Only if you are 18 or older. Before that the app
+registers nothing with Google.
+
+**What happens then:** the app registers with Firebase Cloud Messaging, Google's service for messages to Android
+phones. Google gives your installation of the app an id and learns your network address, the app's package name and
+version and facts about the phone that its messaging needs; Google's
+[privacy and security notes for Firebase](https://firebase.google.com/support/privacy) say more. The library has no
+analytics in this app, and its measuring of delivery is off. The app tells our service that id and which kinds of
+message you want.
+
+**What a message holds:** one word for its kind: that someone asked you, answered, changed, cancelled or started a
+planned workout, or that your trainer changed your plan. No name, date, workout or id of a person or workout. Google
+passes it on and can see that word, the installation id and when it was sent. Your phone then asks our service for your
+planned workouts and puts the words together itself. Someone you blocked, or who blocked you, causes none.
+
+**What the service keeps:** the installation id of at most 5 phones, which sign-in it came with, the kinds you want,
+the day the app last said it, and how many messages it sent you today (20 at most). The id goes when you sign out on
+that phone or everywhere, after 60 days without the app saying it again, when you turn both switches off, and with
+your account. Turning both off or signing out also takes the registration back at Google, if the phone is connected.
+
+**On your phone:** which account messages are shown for, and your planned workouts as last seen, in a file Android
+does not copy.
 
 ### What stays after deleting your account
 
@@ -322,7 +349,8 @@ your trainer stays until another account signs in. Signing in again brings your 
 
 ## Notifications
 
-The alert at the end of a rest is made on your phone. You can turn it off.
+The alerts at the end of a rest and an hour before a planned workout are made on your phone. Those about what other
+people do come as [messages through Google](#messages-through-google). You can turn each off.
 
 ## Deleting
 

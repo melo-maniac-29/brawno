@@ -95,6 +95,52 @@ and sign out of Brawno with the switch on. With two Google accounts on the phone
 then, with the backup on, sign in to Brawno with the second: the backups must stay in the first. Do all of it once with
 a release build too (`flutter build apk --release` with both settings), as only that one shrinks the code.
 
+## Set up messages through Google, once
+
+Only for a build with online features. Without these steps the build works and has no messages in it at all. Checked
+against Google's documents on 31 December 2026; not yet done for real.
+
+1. **[Firebase console](https://console.firebase.google.com)**, **Create a project**, and there choose to **add
+   Firebase to the Google Cloud project** that has the sign-in clients. Turn **Google Analytics off**.
+2. In the project, **Add app**, **Android**, package name `app.brawno`. No SHA-1 is needed for messages. Download
+   `google-services.json` only to read the values from; **do not put it in the repository**.
+3. In [Google Cloud](https://console.cloud.google.com), **APIs & Services**, **Library**: see that **Firebase Cloud
+   Messaging API** and **Firebase Installations API** are enabled.
+4. **APIs & Services**, **Credentials**: restrict the Firebase Android API key to those two APIs and to the app
+   (`app.brawno` with your key's SHA-1). The key ends up inside the APK; it is not a secret, but it should be no use
+   elsewhere.
+5. Build with four more settings, beside the two of the online part:
+
+   | Setting | In `google-services.json` |
+   |---|---|
+   | `BRAWNO_FIREBASE_PROJECT_ID` | `project_info.project_id` |
+   | `BRAWNO_FIREBASE_SENDER_ID` | `project_info.project_number` |
+   | `BRAWNO_FIREBASE_APP_ID` | `client[0].client_info.mobilesdk_app_id` |
+   | `BRAWNO_FIREBASE_API_KEY` | `client[0].api_key[0].current_key` |
+
+   ```sh
+   flutter build apk --release --target-platform android-arm64 \
+     --dart-define=BRAWNO_SERVICE=https://... --dart-define=BRAWNO_GOOGLE_CLIENT_ID=... \
+     --dart-define=BRAWNO_FIREBASE_PROJECT_ID=... --dart-define=BRAWNO_FIREBASE_SENDER_ID=... \
+     --dart-define=BRAWNO_FIREBASE_APP_ID=... --dart-define=BRAWNO_FIREBASE_API_KEY=...
+   ```
+6. The service's key to send with: **Google Cloud**, **IAM & Admin**, **Service accounts**, **Create service
+   account** (for example `brawno-messages`), with the role **Firebase Cloud Messaging API Admin** and no other. Then
+   **Keys**, **Add key**, **JSON**. Give the whole file to the service and delete your copy:
+   ```sh
+   cd service
+   npx wrangler secret put FCM_SERVICE_ACCOUNT < /path/to/downloaded-key.json
+   rm /path/to/downloaded-key.json
+   ```
+   Apply `0006_push.sql` and deploy the Worker first ([deploying](../service/README.md#deploying)). Without the
+   secret the service sends nothing and keeps no address.
+7. Before people get it: say in the Play Store's data safety form and in [PRIVACY.md](../PRIVACY.md) what is there
+   now, if you changed anything.
+
+Then try it with two phones, which no test does: say Yes on the second, plan a workout from the first and see the
+alert with the second's app closed, open and after a restart; tap it; answer, change the time, cancel; sign out and
+see that nothing comes; sign in as someone else. Do it once with a release build, as only that one shrinks the code.
+
 ## Version numbers
 
 `version` in `pubspec.yaml` is `name+code`, for example `1.0.1+2`.

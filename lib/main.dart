@@ -14,6 +14,7 @@ import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/push.dart';
 import 'package:fit_app/online/profile_page.dart' show refreshAccount;
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/plans/open_plan.dart';
@@ -45,6 +46,14 @@ Future<void> main() async {
     beside = Beside(team!);
     meets = Meets(part, alerts: NotificationMeetAlerts(), now: () => DateTime.fromMillisecondsSinceEpoch(live.now()));
     await meets!.load();
+    push = await configuredPush(
+      part,
+      onMessage: () {
+        unawaited(meets?.sync(force: true));
+        unawaited(coaching?.sync(pull: true));
+      },
+    );
+    meets!.onInbox = push?.phone.known;
   }
   await startCoaching();
   unawaited(startDriveBackup());
@@ -164,6 +173,7 @@ class _ShellState extends State<Shell> {
     if (due) {
       _askedAt = now;
       unawaited(refreshAccount(part, _now()));
+      unawaited(push?.sync());
     }
     unawaited(coaching?.sync(pull: due));
   }
@@ -175,6 +185,7 @@ class _ShellState extends State<Shell> {
     if (part == null || part.accountId == _asked) return;
     _asked = part.accountId;
     unawaited(meets?.sync(force: true));
+    unawaited(push?.sync());
     unawaited(refreshAccount(part, _now()));
   }
 
