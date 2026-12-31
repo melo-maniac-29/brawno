@@ -160,8 +160,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
               ),
             setting(
-              'Colours',
-              'Colours',
+              'Light or dark',
+              'Light or dark',
               const {core.Theme.system: 'As the phone', core.Theme.dark: 'Dark', core.Theme.light: 'Light'},
               now.theme,
               (v) => now.change(theme: v),

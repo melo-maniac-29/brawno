@@ -212,9 +212,11 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       ),
     ];
     final sun = Skies.of(context, Time.done).sun;
+    final space = MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? null : 140.0;
     final content = <Widget>[
       Scene(
         Time.done,
+        space: space,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -233,8 +235,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
                   ),
                 ),
               ),
+            SizedBox(height: space ?? 0),
             ...heading,
-            SizedBox(height: MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? 40 : 90),
+            SizedBox(height: space == null ? 40 : 90),
           ],
         ),
       ),

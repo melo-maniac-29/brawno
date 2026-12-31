@@ -7,6 +7,7 @@ import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart' show isBigText;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -131,15 +132,25 @@ class RestPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
-        child: Row(
+        // Large words stand one above the other, each across the page.
+        child: Flex(
+          direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: isBigText(context) ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
+            Flexible(
+              flex: isBigText(context) ? 0 : 1,
+              fit: FlexFit.tight,
               child: readAt(
                 1,
                 BigButton('+30 seconds', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
               ),
             ),
-            Expanded(child: readAt(2, BigButton('Skip rest', actions.goNow))),
+            Flexible(
+              flex: isBigText(context) ? 0 : 1,
+              fit: FlexFit.tight,
+              child: readAt(2, BigButton('Skip rest', actions.goNow)),
+            ),
           ],
         ),
       ),

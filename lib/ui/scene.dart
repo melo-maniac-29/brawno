@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
-  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.child});
+  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.space, this.child});
   final Time time;
 
   /// Of a rest, what is left: the sun stands high at 1 and is behind the hills at 0.
@@ -17,33 +17,48 @@ class Scene extends StatelessWidget {
 
   /// One for each workout, at night.
   final int stars;
+
+  /// By day and when done, the height left clear of words for the sun; no sun without it.
+  final double? space;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: ScenePainter(time, Skies.of(context, time), context.colors.bg, progress: progress, stars: stars),
+      painter: ScenePainter(
+        time,
+        Skies.of(context, time),
+        context.colors.bg,
+        progress: progress,
+        stars: stars,
+        space: space,
+      ),
       child: child ?? const SizedBox.expand(),
     );
   }
 }
 
 class ScenePainter extends CustomPainter {
-  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0});
+  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0, this.space});
   final Time time;
   final SkyColors colors;
   final Color ground;
   final double progress;
   final int stars;
+  final double? space;
+
+  /// Under the week, where the room for the sun begins.
+  static const top = 84.0;
 
   /// Where the sun stands, and how large it is.
-  static (Offset, double) sun(Time time, Size size, double progress) {
+  static (Offset, double) sun(Time time, Size size, double progress, [double? space]) {
     if (time == Time.rest) {
       final left = progress.clamp(0.0, 1.0);
       return (Offset(size.width / 2, size.height * (0.54 - 0.18 * left)), min(size.width * 0.4, size.height * 0.26));
     }
-    final radius = min(size.width * 0.18, size.height * 0.22);
-    return (Offset(size.width * (time == Time.done ? 0.76 : 0.64), size.height * 0.4), radius);
+    final high = space ?? 0;
+    final radius = min(size.width * 0.2, high * 0.46);
+    return (Offset(size.width * 0.72, top + high / 2), radius);
   }
 
   @override
@@ -56,13 +71,13 @@ class ScenePainter extends CustomPainter {
     if (time == Time.night) {
       _night(canvas, size, paint);
     } else {
-      final (centre, radius) = sun(time, size, progress);
-      final unit = radius / 65;
+      final (centre, radius) = sun(time, size, progress, space);
       canvas
-        ..drawCircle(centre, radius + 104 * unit, paint..color = colors.outer)
-        ..drawCircle(centre, radius + 46 * unit, paint..color = colors.inner)
+        ..drawCircle(centre, radius * 1.9, paint..color = colors.outer)
+        ..drawCircle(centre, radius * 1.42, paint..color = colors.inner)
         ..drawCircle(centre, radius, paint..color = colors.sun);
-      final high = size.height * (time == Time.rest ? 0.4 : 0.3);
+      // Under the sky the hills stay low, however tall the sky is.
+      final high = time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0);
       canvas
         ..translate(0, size.height - high)
         ..scale(size.width / 1440, high / 420)
@@ -97,7 +112,8 @@ class ScenePainter extends CustomPainter {
       old.colors != colors ||
       old.ground != ground ||
       old.progress != progress ||
-      old.stars != stars;
+      old.stars != stars ||
+      old.space != space;
 }
 
 Path _hill(double from, List<double> curves) {
@@ -111,16 +127,45 @@ Path _hill(double from, List<double> curves) {
     ..close();
 }
 
-// The three hills of the drawing, on 1440 by 420.
-final _far = _hill(210, const [
-  110, 190, 170, 130, 270, 140, 370, 150, 430, 220, 540, 190, 650, 160, 700, 70, 820, 80, //
-  940, 90, 970, 180, 1080, 170, 1190, 160, 1270, 60, 1440, 50,
+// The three hills of the drawing, on 1440 by 420: long and gentle, as in the name's o.
+final _far = _hill(170, const [
+  200,
+  20,
+  420,
+  40,
+  640,
+  150,
+  860,
+  260,
+  1000,
+  260,
+  1200,
+  160,
+  1300,
+  110,
+  1380,
+  120,
+  1440,
+  150,
 ]);
-final _middle = _hill(300, const [
-  120, 280, 190, 210, 300, 220, 410, 230, 470, 300, 590, 280, 710, 260, 780, 170, 900, 180, //
-  1020, 190, 1070, 270, 1180, 260, 1290, 250, 1330, 200, 1440, 190,
+final _middle = _hill(290, const [
+  180,
+  170,
+  380,
+  180,
+  620,
+  240,
+  860,
+  300,
+  960,
+  250,
+  1120,
+  200,
+  1280,
+  150,
+  1360,
+  170,
+  1440,
+  230,
 ]);
-final _near = _hill(350, const [
-  160, 360, 250, 290, 400, 300, 550, 310, 630, 360, 780, 340, 930, 320, 1000, 270, 1140, 280, //
-  1280, 290, 1340, 320, 1440, 300,
-]);
+final _near = _hill(370, const [240, 300, 520, 350, 800, 345, 1080, 340, 1260, 320, 1440, 300]);

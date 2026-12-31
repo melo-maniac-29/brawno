@@ -153,31 +153,37 @@ class _YouTabState extends State<YouTab> {
       final top = Theme(
         data: AppTheme.dark,
         child: Builder(
-          builder: (context) => Scene(
-            Time.night,
-            stars: data.year?.count ?? 0,
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                      child: Row(
-                        spacing: 16,
-                        children: [
-                          Expanded(child: read(0, Headline('You', AppType.question, header: true))),
-                          read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
-                        ],
+          // Material, so that plain words take the night's pale ink also on a light phone.
+          builder: (context) => Material(
+            type: MaterialType.transparency,
+            child: Scene(
+              Time.night,
+              stars: data.year?.count ?? 0,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                        child: Row(
+                          spacing: 16,
+                          children: [
+                            Expanded(child: read(0, Headline('You', AppType.question, header: true))),
+                            read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
+                          ],
+                        ),
                       ),
-                    ),
-                    // Mine first, and what did not work.
-                    if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
-                    if (number != null) read(1, number),
-                  ],
+                      // Mine first, and what did not work.
+                      if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
+                      if (number != null) read(1, number),
+                      // A new person's night has no stars yet, and says so.
+                      if (data.last == null) read(1.5, _nothingYet()),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -229,18 +235,19 @@ class _YouTabState extends State<YouTab> {
     );
   }
 
-  List<Widget> _nothing(BuildContext context, _Data data) => [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Headline('Nothing yet', AppType.day),
-          Text('Do your first workout and you see here how it goes.', style: AppType.say),
-        ],
-      ),
+  Widget _nothingYet() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Headline('Nothing yet', AppType.day),
+        Text('Do your first workout and you see here how it goes.', style: AppType.say),
+      ],
     ),
+  );
+
+  List<Widget> _nothing(BuildContext context, _Data data) => [
     // The weight can be written down before the first workout.
     _weightRow(data),
     if (online?.signedIn ?? false) const PeopleRow(),

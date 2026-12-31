@@ -38,7 +38,12 @@ List<String> drawnIn(WidgetTester tester, AppColors colors) {
   }
 
   for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>()) {
-    if (onNight(paragraph)) continue;
+    if (onNight(paragraph)) {
+      // Pale in both themes: never the ink of a light page.
+      final said = paragraph.text.style?.color;
+      if (said != null) expect(said, isNot(AppColors.light.ink), reason: paragraph.text.toPlainText());
+      continue;
+    }
     paragraph.text.visitChildren((span) {
       final color = span.style?.color;
       if (span is TextSpan &&

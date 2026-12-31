@@ -33,16 +33,16 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color hot, mark, onHot;
 
   static const dark = AppColors(
-    bg: Color(0xff141626),
-    up: Color(0xff242740),
-    up2: Color(0xff3b3f5c),
-    planned: Color(0xff6f7393),
+    bg: Color(0xff0a1230),
+    up: Color(0xff18244f),
+    up2: Color(0xff2b3870),
+    planned: Color(0xff6b76ab),
     ink: Color(0xfff6f3f1),
     dim: Color(0xffa6a7bb),
-    line: Color(0xff3b3f5c),
+    line: Color(0xff2b3870),
     hot: Color(0xffffa869),
     mark: Color(0xffffa869),
-    onHot: Color(0xff141626),
+    onHot: Color(0xff0a1230),
   );
 
   static const light = AppColors(
@@ -50,12 +50,12 @@ class AppColors extends ThemeExtension<AppColors> {
     up: Color(0xffefe6df),
     up2: Color(0xffd0ccd5),
     planned: Color(0xff85839a),
-    ink: Color(0xff141626),
+    ink: Color(0xff0a1230),
     dim: Color(0xff5a5b6e),
     line: Color(0xffd0ccd5),
     hot: Color(0xffffa869),
     mark: Color(0xffd65f1c),
-    onHot: Color(0xff141626),
+    onHot: Color(0xff0a1230),
   );
 
   @override
@@ -108,12 +108,12 @@ typedef SkyColors = ({Color sky, Color sun, Color inner, Color outer, Color far,
 
 abstract final class Skies {
   static const day = (
-    sky: Color(0xfff3a08a),
+    sky: Color(0xfff58e6c),
     sun: Color(0xfffff0d9),
     inner: Color(0xffffc48f),
-    outer: Color(0xffffae7d),
-    far: Color(0xffc9707a),
-    middle: Color(0xff7d5180),
+    outer: Color(0xffffa869),
+    far: Color(0xffdc6a7e),
+    middle: Color(0xff8c5299),
     near: Color(0xfffdf6ef),
   );
   static const done = (
@@ -122,19 +122,19 @@ abstract final class Skies {
     inner: Color(0xffffd3a3),
     outer: Color(0xffffbd86),
     far: Color(0xfff08a63),
-    middle: Color(0xffc9607a),
+    middle: Color(0xffdc6a7e),
     near: Color(0xfffdf6ef),
   );
 
   /// Dusk: the rest in both themes, and the day and the done day of the dark one.
   static const dusk = (
-    sky: Color(0xff3a3565),
+    sky: Color(0xff1b3078),
     sun: Color(0xffffa869),
-    inner: Color(0xff8f5c85),
-    outer: Color(0xff5d4577),
-    far: Color(0xff54406f),
-    middle: Color(0xff2b2a50),
-    near: Color(0xff141626),
+    inner: Color(0xff8c5299),
+    outer: Color(0xff6f4796),
+    far: Color(0xff3b3b92),
+    middle: Color(0xff13225a),
+    near: Color(0xff0a1230),
   );
 
   static SkyColors of(BuildContext context, Time time) {
@@ -150,13 +150,13 @@ abstract final class Skies {
 
   /// One's year: the stars are apricot, pale and faint.
   static const night = (
-    sky: Color(0xff141626),
+    sky: Color(0xff0a1230),
     sun: Color(0xffffa869),
     inner: Color(0xfff6f3f1),
     outer: Color(0xff8d88b5),
-    far: Color(0xff54406f),
-    middle: Color(0xff2b2a50),
-    near: Color(0xff141626),
+    far: Color(0xff3b3b92),
+    middle: Color(0xff13225a),
+    near: Color(0xff0a1230),
   );
 }
 

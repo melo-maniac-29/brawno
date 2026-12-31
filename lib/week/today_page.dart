@@ -255,7 +255,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
     return _Layout(
       bars: _bars(context, data),
-      head: back || first ? 1 : 2,
       body: [
         _title(routine.name),
         if (!back && !first)
@@ -667,7 +666,6 @@ class _Layout extends StatelessWidget {
   const _Layout({
     required this.body,
     this.sky = Time.day,
-    this.head = 1,
     this.bars,
     this.list = const [],
     this.listGap = 24,
@@ -678,9 +676,6 @@ class _Layout extends StatelessWidget {
   });
 
   final Time sky;
-
-  /// How many of [body], from the first, stand on the sky.
-  final int head;
 
   /// Whether what a trainer changed is said here.
   final bool changes;
@@ -715,7 +710,11 @@ class _Layout extends StatelessWidget {
     bool changes,
   ) {
     // The scene gives way first where there is little height or the words are large.
-    final hills = MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? 36.0 : 80.0;
+    // With nothing to list the sky is the page: a high sun and more of the hills.
+    final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
+    final space = cramped ? null : (list.isEmpty ? 190.0 : 56.0);
+    // Under the words, so that none of them stands on a hill.
+    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 76.0);
     final sun = Skies.of(context, sky).sun;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -729,17 +728,22 @@ class _Layout extends StatelessWidget {
               children: [
                 Scene(
                   sky,
+                  space: space,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (bars case final bars?) _read(6, _Sun(sun, bars)) else const SizedBox(height: 20),
+                      if (bars case final bars?)
+                        _read(6, _Sun(sun, bars))
+                      else
+                        SizedBox(height: space == null ? 20 : 80),
+                      SizedBox(height: space ?? 0),
                       _read(
                         1,
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: body.take(head).toList(),
+                            children: body.take(1).toList(),
                           ),
                         ),
                       ),
@@ -757,7 +761,7 @@ class _Layout extends StatelessWidget {
                         // What a trainer changed stands above the day, and scrolls with it.
                         if (changes) const ChangeNotes(side: 0, below: 16),
                         if (changes) MeetNotes(today()),
-                        ...body.skip(head),
+                        ...body.skip(1),
                         // The buttons at the foot are read here.
                         Semantics(
                           // Kept as it is when what is around it changes: no two may stand for one foot.

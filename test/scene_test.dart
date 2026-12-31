@@ -37,13 +37,13 @@ void main() {
     // The digits stand in the middle of the sun; also at its lowest the hills stay under them.
     final (centre, radius) = ScenePainter.sun(Time.rest, size, 0);
     expect(centre.dy + radius / 2, lessThan(size.height * 0.66));
-    const a = ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.5);
-    expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.5)), isFalse);
-    expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.4)), isTrue);
+    const a = ScenePainter(Time.rest, Skies.dusk, Color(0xff0a1230), progress: 0.5);
+    expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0a1230), progress: 0.5)), isFalse);
+    expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0a1230), progress: 0.4)), isTrue);
   });
 
   test('words on a sky can be read, also where a band of the sun runs under them', () {
-    const night = Color(0xff141626), pale = Color(0xfff6f3f1);
+    const night = Color(0xff0a1230), pale = Color(0xfff6f3f1);
     for (final (words, sky) in [(night, Skies.day), (night, Skies.done), (pale, Skies.dusk)]) {
       for (final under in [sky.sky, sky.inner, sky.outer]) {
         expect(_ratio(words, under), greaterThanOrEqualTo(4.5), reason: '$words on $under');

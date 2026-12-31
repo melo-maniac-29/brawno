@@ -45,7 +45,7 @@ void main() {
     }
 
     expect(find.text('As the phone'), findsOneWidget);
-    await set('Colours', 'Dark');
+    await set('Light or dark', 'Dark');
     expect((await reopened(tester)).theme, core.Theme.dark);
     expect(themeMode.value, ThemeMode.dark);
     expect(find.text('Dark'), findsOneWidget, reason: 'the value shown is the one in use');
