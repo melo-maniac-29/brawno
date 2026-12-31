@@ -2,6 +2,7 @@
 import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/meet_page.dart';
+import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/session.dart';
@@ -14,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_support.dart' hide bench, planned;
 import '../live_support.dart';
 import '../online/fake.dart';
+import '../progress_data.dart';
 import '../support.dart';
 
 const _me = FakeService.myId;
@@ -196,6 +198,35 @@ void main() {
     expect(words(), before);
   });
 
+  testWidgets('on a day of rest and after today’s workout it stands, and gives the day back', (tester) async {
+    await phone(tester, []);
+    List<String> words() => [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? ''];
+    Future<void> today(List<Object> found) async {
+      service.answers['GET /v1/me/inbox'] = {'now': now.millisecondsSinceEpoch, 'meets': found, 'more': false};
+      await tester.core(() => meets!.sync(force: true));
+      await open(tester, const Material(child: TodayPage()), size: const Size(360, 780));
+    }
+
+    // A rest day, and then one whose workout is done already.
+    final finished = <Future<void> Function()>[
+      () async => tester.core(() => saveRoutine([item(bench, List.filled(3, planned(reps: 8)))], name: 'Push')),
+      () async => tester.core(() => lifted(DateTime(2026, 12, 30, 8))),
+    ];
+    for (final prepare in finished) {
+      await prepare();
+      await today([]);
+      final before = words();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await today([meet(tonight, answer: 'yes')]);
+      expect(find.text('At 18:30 with Anu'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await today([]);
+      await hit(tester, find.text('OK'));
+      expect(words(), before);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('the button says whom it asks, and more than 30 minutes early starting asks first', (tester) async {
     await phone(tester, [meet(tonight, answer: 'yes')]);
     Map<String, Object?> person(int n, String name) => {'id': 'd$n'.padRight(32, '0'), 'handle': null, 'name': name};
@@ -233,6 +264,86 @@ void main() {
     await hit(tester, find.text('Start now'));
     expect(find.text('This one is over.'), findsOneWidget);
     expect(find.text('Start on my own'), findsOneWidget);
+  });
+
+  testWidgets('being asked is read in order: who, day, time, who comes, the workout, then the answers', (tester) async {
+    await phone(tester, [meet(saturday)]);
+    final semantics = tester.ensureSemantics();
+    await open(tester, const MeetPage(_id));
+    final read = [for (final n in tester.semantics.simulatedAccessibilityTraversal()) '${n.label} ${n.value}']
+        .join(' | ')
+        .replaceAll('\n', ' ');
+    var from = 0;
+    for (final words in [
+      'Anu Kurian asks you to train',
+      'Saturday 18:30',
+      'Who',
+      'What you will do',
+      'I can’t',
+      'I’m coming',
+    ]) {
+      final at = read.indexOf(words, from);
+      expect(at, greaterThanOrEqualTo(0), reason: '"$words" in: $read');
+      from = at + words.length;
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('under 18 there is one sentence, and nothing is asked of the service', (tester) async {
+    clock = now.millisecondsSinceEpoch;
+    service = FakeService()..answers['GET /v1/me'] = FakeService.me();
+    online = await signedIn(service, adult: false);
+    team = TeamSession(online!);
+    meets = Meets(online!, alerts: _Alerts(), now: () => now);
+    final (made, joined) = (meets!, team!);
+    addTearDown(() {
+      made.dispose();
+      joined.dispose();
+      meets = null;
+      team = null;
+      online = null;
+    });
+    await open(tester, const MakePage());
+    expect(find.textContaining('18 and over'), findsOneWidget);
+    await tester.core(meets!.sync);
+    expect(service.requests, isEmpty);
+  });
+
+  testWidgets('a service that does not know them yet is said in words under People', (tester) async {
+    await phone(tester, []);
+    service.answers.remove('GET /v1/me/inbox');
+    await open(tester, const Material(child: MeetRows()));
+    expect(find.text('Planned workouts are not there yet. Update later.'), findsOneWidget);
+  });
+
+  testWidgets('People says who asks, and opens it', (tester) async {
+    await phone(tester, [meet(saturday)]);
+    await open(tester, const Material(child: MeetRows()));
+    expect(find.text('Asks you to train, Saturday 18:30'), findsOneWidget);
+    await hit(tester, find.text('Anu Kurian'));
+    expect(find.byType(MeetPage), findsOneWidget);
+  });
+
+  testWidgets('without internet an answer is shown at once and said to go later', (tester) async {
+    await phone(tester, [meet(saturday)]);
+    await open(tester, const MeetPage(_id));
+    service.offline = true;
+    await hit(tester, find.text('I’m coming'));
+    expect(find.text('Sent when you are back.'), findsOneWidget);
+    expect(find.textContaining('You are coming.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    online!.dispose();
+  });
+
+  testWidgets('cancelling the whole of one’s own asks first, with who sees it', (tester) async {
+    await phone(tester, [meet(saturday, host: _me)]);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, MakePage(was: meets!.all.single));
+    await hit(tester, find.text('Cancel the workout'));
+    expect(find.text('Cancel Saturday 18:30?'), findsOneWidget);
+    expect(find.text('Anu sees it.'), findsOneWidget);
+    await hit(tester, find.text('Keep it'));
+    expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
   });
 
   testWidgets('a code of a planned workout typed in Add opens it, unanswered', (tester) async {

@@ -168,8 +168,9 @@ class _MakePageState extends State<MakePage> {
     if (!_now && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
       return showError(context, StateError('That time is over. Pick a later one.'));
     }
-    if (routine == null && !_same && (!_now || live.workout == null))
+    if (routine == null && !_same && (!_now || live.workout == null)) {
       return showError(context, StateError('Make a workout first.'));
+    }
     setState(() => _busy = true);
     await attempt(context, () => _now ? _startNow(routine) : _plan(was, routine, start));
     if (mounted) setState(() => _busy = false);

@@ -1,5 +1,5 @@
 // People, adding someone, the account pages and the rules.
-import 'package:fit_app/online/week_page.dart';
+import 'package:fit_app/meet/friends_week_page.dart';
 import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';

@@ -196,6 +196,22 @@ void main() {
     expect(alerts.wanted, hasLength(1));
   });
 
+  testWidgets('the alert moves with a new time and goes with cancelling, and there is never a second', (tester) async {
+    final meets = await phone(tester);
+    final first = alerts.wanted.single;
+    final later = saturday.add(const Duration(hours: 1));
+    service.answers['GET /v1/me/inbox'] = inbox([
+      meet(version: 2, starts: [later]),
+    ]);
+    await tester.core(() => meets.sync(force: true));
+    expect(alerts.wanted.single.at, ms(later.subtract(const Duration(hours: 1))));
+    expect(alerts.wanted.single.id, isNot(first.id));
+    service.answers['GET /v1/me/inbox'] = inbox([]);
+    await tester.core(() => meets.sync(force: true));
+    expect(alerts.wanted, isEmpty);
+    expect(meets.all.single.cancelled, true);
+  });
+
   testWidgets('a date of a weekly one that is skipped is not on the day and has no alert', (tester) async {
     final next = saturday.add(const Duration(days: 7));
     final meets = await phone(

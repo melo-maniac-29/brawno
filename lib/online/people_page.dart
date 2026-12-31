@@ -11,7 +11,7 @@ import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
-import 'package:fit_app/online/week_page.dart';
+import 'package:fit_app/meet/friends_week_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
