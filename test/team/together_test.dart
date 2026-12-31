@@ -185,6 +185,27 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('Back that turns into Done under the finger saves nothing', (tester) async {
+    final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
+    await tapOn(tester, _done);
+    await tapOn(tester, find.text('Together'));
+    await tester.pump(Settle.time);
+    final foot = tester.getCenter(find.widgetWithText(BigButton, 'Back'));
+    clock += 100000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Done, '), findsOneWidget);
+    await tester.tapAt(foot);
+    await tester.answer();
+    expect(find.byType(TogetherPage), findsOneWidget);
+    expect(live.done, 1);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tapAt(foot);
+    await tester.answer();
+    await tester.pumpAndSettle();
+    expect(live.done, 2);
+    await rig.close(tester);
+  });
+
   testWidgets('Done on Together saves the set of my page, once, also when tapped twice', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
     await toTogether(tester);

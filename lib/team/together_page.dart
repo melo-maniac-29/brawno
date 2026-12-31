@@ -65,8 +65,22 @@ class _TogetherPageState extends State<TogetherPage> {
   /// Counts the rests of the others down, only while one runs.
   Timer? _second;
 
+  /// Whether the button said "Back" when last built. When it turns into one that saves a set, it
+  /// takes no tap for a moment: the finger was on its way to "Back".
+  var _wasBack = false;
+  Timer? _settling;
+
+  void _turned(bool back) {
+    if (_wasBack && !back) {
+      _settling?.cancel();
+      _settling = Timer(settleTime, () {});
+    }
+    _wasBack = back;
+  }
+
   @override
   void dispose() {
+    _settling?.cancel();
     _second?.cancel();
     super.dispose();
   }
@@ -117,6 +131,7 @@ class _TogetherPageState extends State<TogetherPage> {
             _count(session);
             final attached = session.attached && !beside!.leaving;
             final mine = _mine();
+            _turned(mine.set == null);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -133,7 +148,9 @@ class _TogetherPageState extends State<TogetherPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: BigButton(mine.label, () => _close(mine.set), says: mine.says),
+                  child: BigButton(mine.label, () {
+                    if (!(_settling?.isActive ?? false)) _close(mine.set);
+                  }, says: mine.says),
                 ),
               ],
             );
