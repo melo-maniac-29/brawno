@@ -14,6 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const assets = path.resolve(here, '../../assets')
 
 export { assets }
+// Chrome adds the sRGB profile, which a phone assumes anyway: 464 bytes in every picture.
+export const plain = (file) => execFileSync('webpmux', ['-strip', 'icc', file, '-o', file], { stdio: 'ignore' })
 export const launch = () => chromium.launch({ executablePath: CHROME, args: ['--use-angle=metal', '--enable-gpu'] })
 
 /** Serves the page and the clone's data, and describes how every picture is to be made. */

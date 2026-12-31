@@ -39,4 +39,14 @@ void main() {
     final ids = {for (final e in _read('assets/catalog.json') as List) (e as Map)['id'] as String};
     expect(ids.difference(_files('assets/thumbs')), isEmpty);
   });
+
+  // Chrome writes the sRGB profile into each picture it renders, which is what a phone assumes anyway.
+  test('no picture carries a colour profile', () {
+    final carrying = [
+      for (final folder in ['body', 'face', 'loops', 'thumbs'])
+        for (final file in Directory('assets/$folder').listSync())
+          if (file is File && latin1.decode(file.readAsBytesSync().take(64).toList()).contains('ICCP')) file.path,
+    ];
+    expect(carrying, isEmpty, reason: 'webpmux -strip icc <file> -o <file>');
+  });
 }

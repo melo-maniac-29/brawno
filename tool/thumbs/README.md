@@ -3,7 +3,7 @@
 Renders `assets/thumbs/<id>.webp` (690, longest side 320 px) with the upstream web player and a
 studio light.
 
-Needs Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
+Needs `webpmux` (`brew install webp`), Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
 `/Applications`). Run from the repository root:
 
 ```sh

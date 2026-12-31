@@ -51,9 +51,6 @@ class PlanOffer {
   final bool fromOthers;
 }
 
-/// The small lines under a row's name stand as far apart as the lines above them.
-final underRow = AppType.small.copyWith(height: 1.6);
-
 /// The sentences of what a plan says about itself.
 List<String> sentences(String about) => about.trim().isEmpty ? const [] : about.trim().split(RegExp(r'(?<=[.!?])\s+'));
 
