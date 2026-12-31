@@ -64,7 +64,7 @@ flutter install
 Your own build is signed with your computer's key, so a later release cannot update it. Before you change over, make a
 backup under **You → Settings → Backup**.
 
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
+[All documents](docs/README.md) · [What is done and what is missing](docs/status.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
 [Backup files](docs/backup-format.md) · [Releasing](docs/releasing.md)
 
 ## Thanks

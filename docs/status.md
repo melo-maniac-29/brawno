@@ -1,0 +1,51 @@
+# Where it stands
+
+31 December 2026. Change this page with every release.
+
+## The two releases
+
+| | What is in it | State |
+|---|---|---|
+| **1.0.0** | Everything [without an account](features.md#without-an-account), in its first look | Ready, not published |
+| **The first update** | New pages for plans, progress and sharing; and everything [with the online part](features.md#with-the-online-part) | Built and joined. To be tried on phones |
+
+The service that is deployed is older: it has migrations `0001` to `0003`. `0004`, `0005` and this Worker have to go out before
+the update does.
+
+## Before the update can go out
+
+- [ ] Apply `0004` and `0005`, then deploy the Worker.
+- [ ] Turn on Google's Drive API and publish the sign-in page ([steps](releasing.md#set-up-google-for-the-drive-backup-once)).
+- [ ] On a phone: sign in, back up to Drive and bring it back, scan a code, the reminder an hour before.
+- [ ] With two people and two phones: follow each other, train together, plan a workout, one as the other's trainer.
+- [ ] The website: rules, how to delete an account, and that the app opens its links.
+- [ ] The service on an address of our own, and somebody who looks at reports.
+
+## Known gaps
+
+**Planning a workout**
+- Only one's own workouts can be chosen, not a friend's or a ready one.
+- In a weekly one a date can be skipped, but not moved alone.
+- There is a code to send, no link.
+- Today does not say that the others have started. "Start together" joins them.
+- People see an invitation when they next open the app. There are no messages yet.
+- A weekly one is planned eight dates ahead and ends if whoever asked does not open the app for that long.
+
+**Trainers**
+- The date of a body weight is not shown.
+- Days in a client's list are counted from what the client's phone last sent.
+
+**Everywhere**
+- About 550 exercises outside our plans have mistakes whose labels nobody has checked one by one.
+- No coach has checked the plans, and no doctor or physiotherapist the gentle ones.
+- The free plan of Cloudflare ends first at live training: about 320 hours of four people a day, by the price list.
+  [More limits](../service/README.md#what-is-known-to-be-limited)
+
+## Begun and put aside
+
+Messages through Google when somebody asks, answers or changes a workout. The service half is written but not finished,
+and nothing of it is in the app or in this branch. They would hold only a kind, never a name or a date.
+
+## Not begun
+
+A profile photo of one's own (it needs somebody who looks at reports every day), and gyms.

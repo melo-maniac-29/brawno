@@ -5,10 +5,10 @@ Accounts, profiles, following, published plans, team workouts (also planned for 
 [D1](https://developers.cloudflare.com/d1/) database and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout and for each client who
 has a trainer. What it is for:
-[the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
+[what the app does with it](../docs/features.md#with-the-online-part). The app works fully without it.
 
-It is deployed, with sign-in still refused, and without team workouts until `0002` is applied. Its address and ids are
-not in this repository, and running and testing it needs no Cloudflare or Google account.
+What is deployed now is in [docs/status.md](../docs/status.md). Its address and ids are not in this repository, and
+running and testing it needs no Cloudflare or Google account.
 
 ## Run and test it
 

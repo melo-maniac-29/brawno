@@ -1,0 +1,120 @@
+# What Brawno does
+
+Each part with what it promises and where it is. [status.md](status.md) says which of them are released.
+
+## Without an account
+
+Everything here works without internet, except the first look at a 3D figure.
+
+### First start
+
+A few questions: where you train, how often, and how much you have trained. Then one plan is offered, with others to
+choose from. A backup can be brought back instead. `lib/first`, `lib/plans/choose_page.dart`
+
+### Today
+
+What to do today, or rest. The first week begins with the plan's first workout, whatever day it is. "Something else"
+gives one workout for today without changing the plan. `lib/week/today_page.dart`
+
+### Plans
+
+24 plans come with the app: gym, dumbbells or no equipment, 1 to 6 days. A plan is one workout for each day of the week.
+Each day can get another workout, move, or become a rest day, every week or only once. Plans can be sent and opened as
+a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
+
+### A workout
+
+- One set at a time: weight, reps, "Done". Last time's numbers are filled in.
+- The rest is counted, and the phone says when it is over, also with the screen off.
+- "Machine taken?" offers an exercise for the same muscles, or puts this one later.
+- Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.
+- It is saved after each set. A closed app or an empty battery loses nothing that was ticked.
+
+`lib/workout`; the rules are in `rust/core/src/workout.rs`
+
+### Exercises
+
+690 exercises, 3D figures for most of them, the muscles they work, and common mistakes shown on the figure. One can add
+one's own. `lib/library`, `assets/catalog.json`, `assets/how.json`
+
+### You
+
+Weeks in a row, what got stronger, a calendar, every past workout (it can be corrected), each exercise over time, body
+weight, and the year as one mark for each workout. `lib/you`, `lib/progress`
+
+### Sharing a picture
+
+A workout, a week, a month or a year as a picture. One's own photo can stand behind it, and the weights can be left
+out. The picture is made on the phone and goes only where the person sends it. `lib/share`
+
+### Backup
+
+One [file](backup-format.md) with everything, or a table of all sets for a spreadsheet. Bringing one back checks it
+first, asks, and keeps a copy of what was there. `lib/progress/backup_page.dart`, `rust/core/src/backup.rs`
+
+## With the online part
+
+Only in a build with a service address ([how](../service/README.md#the-app-with-it)). Nothing below is needed to train.
+One signs in with Google. Under 13 there is no account; profiles, publishing, training together and trainers are for
+people of 18 and over.
+
+### Backup to Google Drive
+
+Into the hidden folder of the person's own Drive that only Brawno can open. Straight from the phone, never through our
+service, and without a Brawno profile. After a workout, and otherwise at most once a day after a change. It belongs to
+the Google account chosen for it: if another one answers, nothing is saved, listed or deleted. Each phone keeps the
+newest backup of its last three days with one. `lib/progress/drive.dart`, `drive_api.dart`, `drive_phone.dart`,
+`DrivePart.kt`
+
+### Profile and avatar
+
+A name, a handle, one line, a town, up to five links, and an avatar put together from flat parts. Three graphs, each with its
+own answer to "Who sees it?", all "Nobody" at first:
+
+| Graph | Can be seen by |
+|---|---|
+| My year: how many workouts in each week | Nobody, friends, anyone |
+| One exercise over time | Nobody, friends, anyone |
+| My week: which days, and what is on today | Nobody, friends |
+
+The first two hold only weeks that are over, so nobody can work out a day from them. `lib/online/shown.dart`,
+`see_page.dart`, `graphs.dart`, `lib/you/avatar_page.dart`, `lib/ui/face.dart`
+
+### Friends
+
+Two people who follow each other are friends. One adds somebody by their handle, a link, or a code read with the
+phone's own camera. Nobody is found by name or suggested. One can remove followers, block and report.
+"Friends this week" shows the days of those who show their week, in no order of merit. `lib/online/people_page.dart`,
+`add_page.dart`, `person_page.dart`, `lib/meet/friends_week_page.dart`
+
+### Published plans
+
+A plan can be published for others to find. A person looks at an author's first one before it is listed.
+`lib/online/publish_page.dart`, `published.dart`
+
+### Training together
+
+Up to eight people do a workout at the same time, each on their own phone. One line in the workout says where the
+others are; the page Together shows everybody's sets. Three words can be sent: "Go!", "Nice!", "Strong!". Weights can be
+hidden. One's own workout never waits for the others or for the connection. `lib/team`, `service/src/room.rs`
+
+### Planning a workout
+
+"Saturday 18:30 with Anu and Vishnu": a day, a time, a workout and friends, once or every week. Those asked answer "I'm
+coming" or "I can't". A new time asks everybody again. The own plan stays underneath, and cancelling gives the day
+back. The phone reminds an hour before. `lib/meet`, `service/src/meet.rs`
+
+### Personal trainers
+
+- **The client** says yes with a code, after reading what the trainer sees. Earlier workouts, body weight and notes are
+  extra switches, off at first. Every change is shown, and the old one can be asked back. Either side can end it, and
+  that deletes the trainer's copy.
+- **The trainer** sees who needs them today, changes exercises, sets and reps, and gives plans. The weights stay the
+  client's own.
+
+`lib/coach`, `rust/core/src/coach.rs`, `coach_book.rs`, `service/src/coach.rs`, `coach_store.rs`
+
+### Account
+
+Sign out, sign out everywhere, blocked people, and delete. Deleting removes what the service holds; the workouts on the phone
+stay. [PRIVACY.md](../PRIVACY.md#what-stays-after-deleting-your-account) lists what remains and for how long.
