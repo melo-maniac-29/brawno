@@ -170,6 +170,18 @@ class Meet {
       if (p.person.id != me && p.answer == 'yes' && !p.skipped.contains(at)) firstName(p.person),
   ];
 
+  /// The first names of those in the team workout of the date [at], but for [me], as last asked.
+  List<String> started(String me, int at) {
+    final ids = {
+      for (final s in json['started'] as List? ?? const [])
+        if ((s as List)[0] == at && s[1] != me) s[1] as String,
+    };
+    return [
+      for (final person in [host, for (final p in people) p.person])
+        if (ids.contains(person.id)) firstName(person),
+    ];
+  }
+
   /// The next date that is not long over.
   int? next(DateTime now) =>
       starts.where((at) => at + _keptAfter.inMilliseconds > now.millisecondsSinceEpoch).firstOrNull;

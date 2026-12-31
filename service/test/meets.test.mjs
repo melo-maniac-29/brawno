@@ -218,6 +218,15 @@ test('one date of a weekly one is moved alone: nobody is asked again, and a skip
   assert.deepEqual((await inbox(host)).meets[0].starts, [starts[0], to, starts[2]])
 })
 
+test('who is in a date’s team workout is said with it, to those asked', async () => {
+  const [host, guest] = await friends()
+  const starts = [[Date.now() + HOUR, 0]]
+  const made = await make(host, { starts, people: [guest.id] })
+  assert.equal((await inbox(guest)).meets[0].started, undefined)
+  assert.equal((await start(host, made.id, starts[0][0])).status, 200)
+  assert.deepEqual((await inbox(guest)).meets[0].started, [[starts[0][0], host.id]])
+})
+
 test('one date is skipped, by a guest for themselves and by the host for all', async () => {
   const [host, guest] = await friends()
   const starts = [1, 8, 15].map((d) => [Date.now() + d * DAY, 0])

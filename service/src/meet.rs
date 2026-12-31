@@ -151,6 +151,13 @@ async fn adult(call: &Call) -> Answer<Caller> {
 }
 
 #[derive(Deserialize)]
+struct There {
+    meet_id: String,
+    start: i64,
+    account_id: String,
+}
+
+#[derive(Deserialize)]
 struct Guest {
     meet_id: String,
     id: String,
@@ -165,6 +172,10 @@ struct Guest {
 async fn shown(call: &Call, me: &str, rows: Vec<Row>) -> Answer<Vec<Meet>> {
     let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
     let ids = serde_json::to_string(&ids).map_err(Fail::internal)?;
+    let query = "SELECT s.meet_id, s.start, m.account_id FROM meet_starts s
+        JOIN teams t ON t.id = s.team_id AND t.ends_at > ?2 JOIN team_members m ON m.team_id = t.id
+        WHERE s.meet_id IN (SELECT value FROM json_each(?1))";
+    let there: Vec<There> = store::all(sql!(&call.db, query, ids, call.now)?).await?;
     let query = include_str!("queries/meet_people.sql");
     let mut people: HashMap<String, Vec<Guest>> = HashMap::new();
     for guest in store::all::<Guest>(sql!(&call.db, query, ids, me)?).await? {
@@ -174,7 +185,7 @@ async fn shown(call: &Call, me: &str, rows: Vec<Row>) -> Answer<Vec<Meet>> {
         .map(|row| {
             let host = row.host_id == me;
             let asked = people.remove(&row.id).unwrap_or_default();
-            let people = asked
+            let people: Vec<Asked> = asked
                 .into_iter()
                 .map(|g| {
                     Ok(Asked {
@@ -188,7 +199,18 @@ async fn shown(call: &Call, me: &str, rows: Vec<Row>) -> Answer<Vec<Meet>> {
                     })
                 })
                 .collect::<Answer<Vec<_>>>()?;
+            // Only those the caller is shown anyway.
+            let started = there
+                .iter()
+                .filter(|t| {
+                    t.meet_id == row.id
+                        && (t.account_id == row.host_id
+                            || people.iter().any(|p| p.person.id == t.account_id))
+                })
+                .map(|t| (t.start, t.account_id.clone()))
+                .collect();
             Ok(Meet {
+                started,
                 host: row.host(),
                 starts: row.dates()?,
                 code: host.then_some(row.code),

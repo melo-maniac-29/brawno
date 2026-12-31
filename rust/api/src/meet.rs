@@ -61,6 +61,9 @@ pub struct Meet {
     /// The workout's name.
     pub title: String,
     pub people: Vec<Asked>,
+    /// Who of them, the host included, is in the team workout of a date now: the date and their account.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<(i64, String)>,
 }
 
 /// `GET /v1/meets/{id}`, and what a change answers with.

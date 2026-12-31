@@ -619,4 +619,15 @@ void main() {
     expect(find.textContaining('Moved, this date only. Otherwise every Saturday at 18:30'), findsOneWidget);
   });
 
+  testWidgets('Today says who has started, and the button stays', (tester) async {
+    final started = meet(tonight, answer: 'yes')
+      ..['started'] = [
+        [tonight.millisecondsSinceEpoch, _anu],
+        [saturday.millisecondsSinceEpoch, _me],
+      ];
+    await phone(tester, [started]);
+    await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
+    expect(find.text('Anu has started'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Start together'), findsOneWidget);
+  });
 }
