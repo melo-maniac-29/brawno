@@ -87,7 +87,7 @@ void main() {
     expect((days[4].routineId, days[4].changed), (null, true));
     await tester.hit(find.text('Week'));
     await tester.hit(find.text('Friday'));
-    await tester.hit(find.text('As the plan says'));
+    await tester.hit(find.text('Back to the plan'));
     days = await tester.core(() => viewWeek(date(3)));
     expect((days[4].routineId, days[4].changed), (ids.push, false));
   });

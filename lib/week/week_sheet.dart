@@ -69,7 +69,7 @@ List<(_Do, String)> _options(WeekShown shown, int i) {
     if (routine != null) (_Do.today, 'Do it today'),
     (_Do.another, routine == null ? 'A workout on $name' : 'Another workout on $name'),
     if (routine != null) (_Do.rest, 'Rest on $name'),
-    if (day.changed && !day.plannedDone) (_Do.undo, shown.week.week == null ? 'Undo this change' : 'As the plan says'),
+    if (day.changed && !day.plannedDone) (_Do.undo, shown.week.week == null ? 'Undo this change' : 'Back to the plan'),
   ];
 }
 
