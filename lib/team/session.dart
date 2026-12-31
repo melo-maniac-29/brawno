@@ -744,9 +744,6 @@ class TeamSession extends ChangeNotifier {
     return routine?.own[id]?.name ?? _shipped[id]?.name ?? 'Another exercise';
   }
 
-  /// Every exercise of the routine, by name.
-  List<String> get exerciseNames => [for (var i = 0; i < (routine?.ids.length ?? 0); i++) exerciseName(i, null)];
-
   /// How sets of it are written.
   Kind kindOf(int place, String? swapped, TeamSet set) {
     final id = swapped ?? (place < (routine?.ids.length ?? 0) ? routine!.ids[place] : null);
