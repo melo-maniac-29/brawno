@@ -14,6 +14,14 @@ fit_core = { path = "core" }
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
+# What goes into the app. Measured with a history of 450 workouts: 37% smaller than the defaults, and only
+# writing and restoring a backup are slower, by under a tenth. "z" is smaller again but half as fast.
+# Panics keep unwinding: one rolls its transaction back and the store stays usable.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
 # The crates in core/ and plan/ are their own roots.
 [workspace]
 exclude = ["core", "plan"]
