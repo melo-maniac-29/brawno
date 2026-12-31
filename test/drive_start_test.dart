@@ -65,11 +65,14 @@ void main() {
     var day = DateTime(2026, 12, 1);
     final stop = await tester.runAsync(() async {
       final stop = await startDriveBackup(phone: phone, send: drive.send, now: () => day);
+      await lifted(DateTime(2026, 11, 19));
       await driveBackup!.turnOn();
       await lifted(DateTime(2026, 11, 20));
       return stop;
     });
     addTearDown(stop!);
+
+    int sent() => drive.log.where((line) => line.startsWith('POST')).length;
 
     Future<void> leave() async {
       for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
@@ -83,15 +86,15 @@ void main() {
 
     await tester.runAsync(() => live.start(null));
     await leave();
-    expect(drive.files, isEmpty, reason: 'not while training');
+    expect(sent(), 1, reason: 'not while training');
     await tester.runAsync(() => live.discard());
     await settle(tester);
-    expect(drive.files, hasLength(1), reason: 'when the workout ends, on the same day too');
+    expect(sent(), 2, reason: 'when the workout ends, on the same day too');
     await tester.runAsync(() => lifted(DateTime(2026, 11, 21)));
     await leave();
-    expect(drive.files, hasLength(1), reason: 'other changes wait a day');
+    expect(sent(), 2, reason: 'other changes wait a day');
     day = DateTime(2026, 12, 2);
     await leave();
-    expect(drive.files, hasLength(2), reason: 'when the app is left');
+    expect(sent(), 3, reason: 'when the app is left');
   });
 }

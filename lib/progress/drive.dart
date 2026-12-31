@@ -347,7 +347,12 @@ class DriveBackup extends ChangeNotifier {
       if (file.properties['checked'] != '1') continue;
       final when = DateTime.fromMillisecondsSinceEpoch(made(file));
       final day = DateTime(when.year, when.month, when.day);
-      if (kept.length < _days || kept.containsKey(day)) kept.putIfAbsent(day, () => file.id);
+      // Two made in the same moment sort either way round.
+      if (kept.containsKey(day)) {
+        if (file.id == newest) kept[day] = newest;
+      } else if (kept.length < _days) {
+        kept[day] = file.id;
+      }
     }
     final stay = {newest, ...kept.values};
     for (final file in mine) {

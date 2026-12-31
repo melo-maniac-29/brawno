@@ -139,6 +139,8 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await settle(tester);
     drive.files['other'] = StoredFile('other', {'phone': 'x', 'name': 'Galaxy A54', 'made': '1'}, [1]);
+    // Opened anew, so that it looks at Drive again.
+    await tester.pumpWidget(const SizedBox());
     await tester.show(const BackupPage());
     await settle(tester);
     await choose(tester, 'Google Drive');

@@ -154,6 +154,7 @@ void main() {
       await backup.backUpNow();
       for (var i = 0; i < 2; i++) {
         await lifted(DateTime(2026, 10, 1 + i));
+        now = now.add(const Duration(seconds: 2));
         await backup.backUpNow();
       }
       expect(await kept(), [2, 3, 6]);
