@@ -433,6 +433,7 @@ class _Record {
   /// sent by itself until the week is over.
   void dropped(String why, DateTime now) {
     json['dropped'] = why;
+    if (why.isEmpty) json['elsewhere'] = true;
     json['held'] = dateText(weekStart(now));
   }
 }
@@ -458,7 +459,12 @@ String? chosenExercise(Online online) => _Record(online).exercise;
 String? shownDropped(Online online) => _Record(online).json['dropped'] as String?;
 
 Future<void> forgetDropped(Online online) async {
-  if (online.current case final by?) await (_Record(online)..json.remove('dropped')).save(online, by);
+  if (online.current case final by?) {
+    final kept = _Record(online)
+      ..json.remove('dropped')
+      ..json.remove('elsewhere');
+    await kept.save(online, by);
+  }
 }
 
 /// Whether the person has yet to say that the training on this phone may be shown: something is
@@ -672,8 +678,10 @@ Future<Sent> chooseShown(Online online, Shown Function(Shown) change, DateTime n
   await online.flush();
   if (!mine.still()) throw Problem('signed_out');
   if (online.shownRefused case final refused?) {
-    // Said now, to the one who chose.
-    await forgetDropped(online);
+    // Said now, to the one who chose. What was changed elsewhere is still to be said.
+    final kept = _Record(online);
+    kept.json['elsewhere'] == true ? kept.json['dropped'] = '' : kept.json.remove('dropped');
+    await kept.save(online, mine.by);
     throw refused;
   }
   final after = _Record(online);

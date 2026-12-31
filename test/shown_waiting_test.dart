@@ -7,6 +7,8 @@ import 'dart:math';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/week/week.dart' show dateText;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'online/fake.dart';
@@ -17,8 +19,8 @@ import 'you_data.dart';
 Future<void> removeWaiting(Online on) => forgetShown(on);
 bool told(Online on) => shownDropped(on) != null;
 bool waits(Online on) => waitingShown(on).more.isNotEmpty || waitingShown(on).less.isNotEmpty;
-Online newPhone(FakeService service, FakeVault vault, DateTime now) =>
-    Online(Uri.parse('https://example.com'), google: FakeGoogle(), vault: vault, send: service.send, now: () => now);
+Online newPhone(FakeService service, FakeVault vault, DateTime Function() now) =>
+    Online(Uri.parse('https://example.com'), google: FakeGoogle(), vault: vault, send: service.send, now: now);
 
 const levels = ['nobody', 'friends', 'anyone'];
 
@@ -59,6 +61,11 @@ Map<String, dynamic> nothing() => {
 void main() {
   useRealStore();
   final now = DateTime(2026, 12, 30, 19);
+  // The day it is, for tests that let time pass.
+  var today = now;
+
+  /// How many stories the random test plays; more with `--dart-define=SEEDS=5000`.
+  const seeds = int.fromEnvironment('SEEDS', defaultValue: 300);
   late Map<String, dynamic> server;
   late FakeService service;
 
@@ -68,8 +75,10 @@ void main() {
   /// What the next answers to a PUT do: null arrives, 'lost' arrives unanswered, else the error's code.
   final faults = <String?>[];
 
-  Object? error(String code) =>
-      FakeService.error(const {'internal': 500, 'rate_limited': 429, 'timeout': 504, 'bad_request': 400}[code]!, code);
+  Object? error(String code) => FakeService.error(
+    const {'internal': 500, 'rate_limited': 429, 'timeout': 504, 'bad_request': 400, 'signed_out': 401}[code]!,
+    code,
+  );
 
   Object? put(Asked a) {
     final fault = faults.isEmpty ? null : faults.removeAt(0);
@@ -87,6 +96,7 @@ void main() {
   final down = <String>[];
 
   setUp(() {
+    today = now;
     down.clear();
     server = nothing();
     faults.clear();
@@ -99,7 +109,7 @@ void main() {
   FakeVault vaultOf() => FakeVault()..text = jsonEncode({'token': 't', 'account': FakeService.myId, 'adult': true});
 
   Future<Online> phone(WidgetTester tester, [FakeVault? vault]) async {
-    final part = newPhone(service, vault ?? vaultOf(), now);
+    final part = newPhone(service, vault ?? vaultOf(), () => today);
     await tester.runAsync(part.load);
     addTearDown(part.dispose);
     return part;
@@ -108,7 +118,7 @@ void main() {
   Future<String?> attempt(WidgetTester tester, Online on, Shown Function(Shown) change) =>
       tester.runAsync<String?>(() async {
         try {
-          await chooseShown(on, change, now);
+          await chooseShown(on, change, today);
         } on Problem catch (p) {
           return p.code;
         }
@@ -373,8 +383,30 @@ void main() {
     expect(waits(a), isFalse);
   });
 
+  testWidgets('a refusal does not take along the note of what was changed elsewhere', (tester) async {
+    final a = await phone(tester), b = await phone(tester);
+    await trained(tester);
+    await choose(tester, a, Graph.year, Audience.friends);
+    service.offline = true;
+    await attempt(tester, a, (s) => s.copy(mayName: true));
+    service.offline = false;
+    await tester.runAsync(() => loadShown(b));
+    await tester.runAsync(() => agreeToShow(b, true));
+    await choose(tester, b, Graph.week, Audience.friends);
+    faults.add('bad_request');
+    expect(await attempt(tester, a, (s) => s.withAudience(Graph.year, Audience.anyone)), 'bad_request');
+    expect(shownDropped(a), isEmpty);
+    await tester.runAsync(() => forgetDropped(a));
+    expect(shownDropped(a), isNull);
+  });
+
   testWidgets('choices, removals, lost answers, restarts and a second phone, in any order', (tester) async {
     await trained(tester);
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 6, 18), exercise: 'barbell-bench-press', grams: 40000);
+      await lifted(DateTime(2026, 12, 1, 18), exercise: 'barbell-bench-press', grams: 50000);
+    });
+    service.signsIn();
     // What broke it, so that it can be played again.
     var story = <String>[];
     // Which phone asks, what each part was last chosen as and when, and what reached the service.
@@ -382,14 +414,46 @@ void main() {
     final chosen = [<String, ({int when, int level, bool lowers})>{}, <String, ({int when, int level, bool lowers})>{}];
     final reached = <String, int>{};
     final last = <String, ({int when, int level, bool lowers})>{};
+    final pending = [<String, ({int level, bool lowers})>{}, <String, ({int level, bool lowers})>{}];
+    // The test's own knowledge of each phone: what the service last answered it, the exercise it picked
+    // and has not seen arrive, and whether its person agreed to show this phone's training.
+    final heard = <Map<String, dynamic>?>[null, null];
+    final picked = <String?>[null, null];
+    final agreed = [false, false];
     int level(Object? state, String part) => part == 'may_name'
         ? ((state! as Map)['may_name'] == true ? 1 : 0)
         : levels.indexOf(((state! as Map)[part] as Map)['for'] as String);
+    String? exerciseOf(Map<String, dynamic> state) => ((state['lift'] as Map)['data'] as Map?)?['exercise'] as String?;
     const parts = ['year', 'lift', 'week', 'may_name'];
+    const exercises = ['barbell-squat', 'barbell-bench-press'];
+    void hears() {
+      heard[at] = server;
+      if (exerciseOf(server) == picked[at]) picked[at] = null;
+    }
+
+    service.answers['GET /v1/me/shown'] = (Asked _) {
+      if (down.isNotEmpty) return error(down.removeAt(0));
+      hears();
+      return server;
+    };
     service.answers['PUT /v1/me/shown'] = (Asked a) {
       final body = (a.body! as Map).cast<String, dynamic>();
       final was = server;
+      final fault = faults.firstOrNull;
+      final sent = ((body['lift'] as Map?)?['data'] as Map?)?['exercise'];
+      if (sent != null && picked[at] != null) {
+        expect(sent, picked[at], reason: 'another exercise than the one picked: $story');
+      }
+      // Refused: the person is told, and nothing of it is waited for any longer.
+      if (fault == 'bad_request') {
+        for (final part in body.keys) {
+          pending[at].remove(part);
+          last.remove(part);
+        }
+        if (body.containsKey('lift')) picked[at] = null;
+      }
       final answer = put(a);
+      if (fault == null) hears();
       if (identical(was, server)) return answer;
       for (final part in parts) {
         if (!body.containsKey(part)) continue;
@@ -404,37 +468,119 @@ void main() {
       return answer;
     };
 
-    for (var seed = 0; seed < 300; seed++) {
+    // The two that once broke it are played as they were: without the events added since.
+    for (final (seed, more) in [for (var s = 0; s < seeds; s++) (s, true), (1611, false), (4716, false)]) {
       final random = Random(seed);
+      // Of its own, so that the added events leave the rest of a story as it was.
+      final extra = Random(seed + 1000003);
       server = nothing();
       faults.clear();
+      down.clear();
       reached.clear();
       last.clear();
-      story = ['seed $seed'];
+      today = now;
+      final added = <int>[];
+      story = ['seed $seed${more ? '' : ' plain'}'];
       final vaults = [vaultOf(), vaultOf()];
       final offline = [false, false];
-      final pending = [<String, ({int level, bool lowers})>{}, <String, ({int level, bool lowers})>{}];
       final phones = <Online>[];
       for (var i = 0; i < 2; i++) {
         chosen[i].clear();
-        phones.add(newPhone(service, vaults[i], now));
+        pending[i].clear();
+        heard[i] = picked[i] = null;
+        agreed[i] = false;
+        phones.add(newPhone(service, vaults[i], () => today));
         await tester.runAsync(phones[i].load);
       }
 
       /// What has arrived, or was said to the person, waits no longer.
       void settle() {
         for (var i = 0; i < 2; i++) {
-          if (shownDropped(phones[i]) != null) pending[i].clear();
+          if (shownDropped(phones[i]) != null) {
+            pending[i].clear();
+            picked[i] = null;
+          }
+          // Signed out by the service: the person knows, and only what takes away is still to go.
+          if (!phones[i].signedIn) {
+            pending[i].removeWhere((_, one) => !one.lowers);
+            picked[i] = null;
+            agreed[i] = false;
+          }
           pending[i].removeWhere(
             (part, one) => one.lowers ? level(server, part) <= one.level : level(server, part) == one.level,
           );
         }
       }
 
+      Future<void> signIn(int i) async {
+        at = i;
+        story.add('$i signs in again');
+        await tester.runAsync(() => phones[i].signIn('me'));
+        await tester.runAsync(phones[i].flush);
+      }
+
+      /// A choice on the page of phone [at], as `chooses` but for any change. [noted] is called with
+      /// what the page showed.
+      Future<String?> choosing(Online on, Shown Function(Shown) change, void Function(Shown) noted) async {
+        Future<String?> go() => attempt(tester, on, (s) {
+          noted(s);
+          return change(s);
+        });
+        var code = await go();
+        if (code == 'ask_first') {
+          await tester.runAsync(() => agreeToShow(on, true));
+          agreed[at] = true;
+          code = await go();
+        }
+        return code;
+      }
+
       for (var step = 0; step < 12; step++) {
         at = random.nextInt(2);
         final on = phones[at];
         service.offline = offline[at];
+        if (more && !on.signedIn && !offline[at] && extra.nextBool()) await signIn(at);
+        if (more) {
+          switch (extra.nextInt(12)) {
+            case 0:
+              faults.add('bad_request');
+              story.add('the next sending is refused');
+            case 1:
+              (extra.nextBool() ? faults : down).add('signed_out');
+              story.add('the sign-in of $at is about to end');
+            case 2:
+              final days = 1 + extra.nextInt(9);
+              today = DateTime(today.year, today.month, today.day + days, 19);
+              story.add('$days days pass');
+              if (extra.nextBool()) {
+                await tester.core(() async {
+                  added.add(
+                    await lifted(
+                      DateTime(today.year, today.month, today.day - 1, 18),
+                      exercise: exercises[extra.nextInt(2)],
+                      grams: 40000 + 2500 * extra.nextInt(20),
+                    ),
+                  );
+                });
+              }
+            case 3 || 4:
+              final exercise = exercises[extra.nextInt(2)];
+              story.add('$at picks $exercise');
+              var seenBy = false, differs = false;
+              final code = await choosing(on, (s) => s.withExercise(exercise), (s) {
+                seenBy = s.of(Graph.lift) != Audience.nobody;
+                differs = s.data[Graph.lift]?['exercise'] != exercise;
+                // Noted before it is sent: the service is asked while this runs.
+                if (differs) picked[at] = seenBy ? exercise : null;
+              });
+              if (code != null) {
+                picked[at] = null;
+              } else if (differs && seenBy) {
+                agreed[at] = true;
+              }
+              settle();
+          }
+        }
         switch (random.nextInt(10)) {
           case 0 || 1 || 2 || 3:
             final part = parts[random.nextInt(4)];
@@ -445,26 +591,27 @@ void main() {
             if (random.nextInt(8) == 0) down.add(const ['internal', 'timeout'][random.nextInt(2)]);
             story.add('$at chooses $part $to${faults.isEmpty ? '' : ', answer lost'}');
             final before = chosen[at][part];
-            var differs = true;
-            var lowers = false;
-            Future<String?> go() => attempt(tester, on, (s) {
-              final had = level(s.toJson(), part);
-              differs = had != to;
-              // Against what the service is known to have: a choice that only takes away from that.
-              final answer = (on.kept['see'] as Map?)?['answer'] as Map?;
-              lowers = answer != null && (to == 0 || to < level(answer, part));
-              // Noted before it is sent: the service is asked while this runs.
-              if (differs) chosen[at][part] = (when: ++clock, level: to, lowers: lowers);
-              return part == 'may_name'
+            var differs = true, noted = false, lowers = false, gives = false;
+            final code = await choosing(
+              on,
+              (s) => part == 'may_name'
                   ? s.copy(mayName: to == 1)
-                  : s.withAudience(Graph.values.byName(part), Audience.values[to]);
-            });
-            var code = await go();
-            if (code == 'ask_first') {
-              await tester.runAsync(() => agreeToShow(on, true));
-              code = await go();
-            }
-            if (code != null) {
+                  : s.withAudience(Graph.values.byName(part), Audience.values[to]),
+              (s) {
+                final had = level(s.toJson(), part);
+                differs = had != to;
+                gives = part != 'may_name' && to > had;
+                // Against what the service last answered this phone: a choice that only takes from that.
+                final answer = heard[at];
+                lowers = answer != null && (to == 0 || to < level(answer, part));
+                noted = true;
+                // Noted before it is sent: the service is asked while this runs.
+                if (differs) chosen[at][part] = (when: ++clock, level: to, lowers: lowers);
+              },
+            );
+            // Kept although the sign-in ended on the way, when it only takes away.
+            final held = code == null || code == 'signed_out' && noted && lowers;
+            if (!held) {
               if (before == null) {
                 chosen[at].remove(part);
               } else {
@@ -473,11 +620,14 @@ void main() {
             } else if (differs) {
               pending[at][part] = (level: to, lowers: lowers);
               last[part] = chosen[at][part]!;
+              if (gives) agreed[at] = true;
+              if (part == 'lift' && to == 0) picked[at] = null;
             }
           case 4:
             story.add('$at removes what waits');
             for (final part in waitingShown(on).more) {
               pending[at].remove(part);
+              if (part == 'lift') picked[at] = null;
             }
             await tester.runAsync(() => removeWaiting(on));
           case 5:
@@ -486,7 +636,7 @@ void main() {
           case 6:
             story.add('$at is closed and opened');
             on.dispose();
-            phones[at] = newPhone(service, vaults[at], now);
+            phones[at] = newPhone(service, vaults[at], () => today);
             await tester.runAsync(phones[at].load);
           case 7:
             story.add('$at sends what waits');
@@ -497,14 +647,17 @@ void main() {
             await tester.runAsync(() => loadShown(on));
           default:
             story.add('$at does its weekly sending');
-            await tester.runAsync(() => refreshShown(on, now));
+            await tester.runAsync(() => refreshShown(on, today));
         }
         settle();
         faults.clear();
         down.clear();
       }
-      // Both come online, and everything that waits goes out.
+      // Both come online and are signed in, and everything that waits goes out.
       service.offline = false;
+      for (var i = 0; i < 2; i++) {
+        if (!phones[i].signedIn) await signIn(i);
+      }
       for (var round = 0; round < 3; round++) {
         for (at = 0; at < 2; at++) {
           await tester.runAsync(phones[at].flush);
@@ -514,14 +667,42 @@ void main() {
       for (var i = 0; i < 2; i++) {
         expect(waits(phones[i]), isFalse, reason: 'still waits: $story');
         expect(pending[i], isEmpty, reason: 'phone $i: gone without a word: $story, $server');
-        phones[i].dispose();
+        if (picked[i] != null && level(server, 'lift') > 0) {
+          expect(exerciseOf(server), picked[i], reason: 'phone $i: the exercise picked is gone: $story, $server');
+        }
       }
       // What was chosen last of all and only takes away has arrived, whatever else happened.
       for (final MapEntry(key: part, value: one) in last.entries) {
         if (one.lowers) expect(level(server, part), lessThanOrEqualTo(one.level), reason: '$part not taken: $story');
       }
+      // Weeks later, a phone whose person agreed sends the year anew when it is next open.
+      if (more) {
+        today = DateTime(today.year, today.month, today.day + 14, 19);
+        final monday = DateTime(today.year, today.month, today.day - today.weekday + 1);
+        for (at = 0; at < 2; at++) {
+          if (!agreed[at] || level(server, 'year') == 0) continue;
+          await tester.runAsync(() => refreshShown(phones[at], today));
+          settle();
+          expect(
+            ((server['year'] as Map)['data'] as Map?)?['to'],
+            dateText(DateTime(monday.year, monday.month, monday.day - 7)),
+            reason: 'phone $at: the year is old: $story, $server',
+          );
+          break;
+        }
+      }
+      for (final one in phones) {
+        one.dispose();
+      }
+      if (added.isNotEmpty) {
+        await tester.core(() async {
+          for (final id in added) {
+            await store.deleteWorkout(id: id);
+          }
+        });
+      }
     }
-  }, timeout: const Timeout(Duration(minutes: 8)));
+  }, timeout: const Timeout(Duration(minutes: 60)));
 }
 
 /// A vault of a phone that is closed after [left] more writes.
