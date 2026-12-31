@@ -725,10 +725,14 @@ void main() {
         item(bench, [planned(reps: 10), planned(reps: 10)]),
       ]),
     );
-    expect(find.text('10 times, 2 sets.'), findsOneWidget);
+    // The same page: the weight's place asks, and times stands where it always does.
+    expect(find.text('one you could lift 10 times'), findsOneWidget);
+    expect(number('10 times'), findsOneWidget);
+    expect(find.bySemanticsLabel('More times'), findsOneWidget);
+    expect(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'), findsOneWidget);
     expect(done(), findsNothing);
-    await tester.hit(find.widgetWithText(BigButton, 'Choose a weight'));
-    expect(find.textContaining('Choose a light weight.', findRichText: true), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'));
+    expect(find.textContaining('Stop while you could still do 2 more.', findRichText: true), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More kg'));
     await tester.hit(find.text('OK'));
     expect([for (final set in live.benchSets) set.values.weightGrams], [1000, 1000]);

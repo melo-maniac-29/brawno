@@ -104,7 +104,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     try {
       await _model.keepScreenOn(on);
     } catch (e) {
-      _model.error = 'The screen could not be kept awake: ${errorText(e)}';
+      _model.error = 'The screen may turn off: ${errorText(e)}';
       _report();
     }
   }
@@ -395,7 +395,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       TextSpan(
         children: [
           TextSpan(text: 'Choose a light weight.', style: AppType.weight(600, 16)),
-          const TextSpan(text: ' At the end you should have two more in you.'),
+          const TextSpan(text: ' Stop while you could still do 2 more.'),
           if (barbell) TextSpan(text: ' The empty bar usually weighs $bar.'),
         ],
       ),

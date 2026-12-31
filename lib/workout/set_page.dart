@@ -377,31 +377,53 @@ class SetPage extends StatelessWidget {
         child: readAt(4, Text('No sets yet.', style: AppType.say)),
       );
     }
-    if (_noWeight) {
-      final counts = row.sets.where((s) => s.setType != SetType.warmUp).length;
-      final reps = set.values.reps;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: readAt(
-          4,
-          Text(
-            reps == null ? '${plural(counts, 'set')}.' : '$reps times, ${plural(counts, 'set')}.',
-            style: AppType.weight(600, 17),
-          ),
-        ),
-      );
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, field) in _fields.indexed)
-          readAt(4.0 + i / 10, _number(context, field, small: small, side: side)),
+          readAt(
+            4.0 + i / 10,
+            field == Field.weight && _noWeight
+                ? _noWeightYet(context, small: small, side: side)
+                : _number(context, field, small: small, side: side),
+          ),
         if (editing && set.doneAtMs != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Text('You did this set. Change it, then Save.', style: AppType.text.copyWith(color: c.dim)),
           ),
       ],
+    );
+  }
+
+  /// Where the weight will stand, the first time: what to choose.
+  Widget _noWeightYet(BuildContext context, {required bool small, required bool side}) {
+    final reps = _set!.values.reps;
+    const title = 'Choose a weight';
+    final help = reps == null ? 'a light one to start' : 'one you could lift $reps times';
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$title, $help',
+      onTap: () => actions.chooseWeight(row, at),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => actions.chooseWeight(row, at),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _large(context) ? 56 : (small || side ? 72 : 104)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Headline(title, AppType.next.copyWith(height: 1.1)),
+                Text(help, style: AppType.say.copyWith(color: context.colors.dim)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
