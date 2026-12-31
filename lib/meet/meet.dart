@@ -30,12 +30,18 @@ const alertBefore = Duration(hours: 1);
 
 const _asked = 'meetsAsked', _quiet = 'meetsQuiet';
 
+/// Someone asked, their answer, and the dates of a weekly one they skip.
+typedef Asked = ({Person person, String answer, List<int> skipped});
+
 /// An alert to set: [id] stays the same for one date of one workout, so there are never two.
 typedef MeetAlert = ({int id, int at, String title, String body});
 
 abstract class MeetAlerts {
   /// Exactly these are to be waiting; any other of a planned workout goes.
   Future<void> set(List<MeetAlert> alerts);
+
+  /// Has Android ask whether the app may post them. It asks a couple of times only.
+  Future<void> ask();
 }
 
 String firstName(Person person) => person.name.isEmpty ? 'Someone' : person.name.split(' ').first;
@@ -105,7 +111,7 @@ class Meet {
   List<Map<String, dynamic>> get _people => [for (final p in json['people'] as List) p as Map<String, dynamic>];
 
   /// Who is asked, the host not among them.
-  List<({Person person, String answer, List<int> skipped})> get people => [
+  List<Asked> get people => [
     for (final p in _people)
       (
         person: Person.fromJson(p),
@@ -374,6 +380,7 @@ class Meets extends ChangeNotifier {
   /// Makes one, or changes [was]. [people] are asked, [remove] are taken out.
   Future<Sent> plan({
     Meet? was,
+    String? id,
     required Map<String, dynamic> file,
     required String title,
     required List<DateTime> starts,
@@ -382,7 +389,7 @@ class Meets extends ChangeNotifier {
     List<String> remove = const [],
     required String myName,
   }) {
-    final id = was?.id ?? newId();
+    id = was?.id ?? id ?? newId();
     final dates = [for (final s in starts) dateOf(s)];
     final moved = was == null || jsonEncode(was.json['starts']) != jsonEncode(dates) || was.every != every;
     final added = [
@@ -460,7 +467,9 @@ class Meets extends ChangeNotifier {
       ...json,
       'title': ((json['plan'] as Map)['routines'] as List).first['name'],
       'people': <Object>[],
-      'plan_of': null,
+      // A preview's plan is the one there is.
+      'plan_version': 0,
+      'plan_of': 0,
     });
   }
 
@@ -510,6 +519,17 @@ class Meets extends ChangeNotifier {
       } on Problem {
         // The next time the app asks.
       }
+    }
+  }
+
+  /// Once someone is coming, or has asked others to.
+  Future<void> askToAlert() async {
+    if (!alertsOn) return;
+    try {
+      await alerts.ask();
+      await _setAlerts();
+    } on Object catch (e) {
+      debugPrint('planned workouts: could not ask for alerts: $e');
     }
   }
 

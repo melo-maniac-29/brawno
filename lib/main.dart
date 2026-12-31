@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fit_app/meet/alerts.dart';
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -40,6 +42,8 @@ Future<void> main() async {
     // "Has just finished a set" is said for 6 seconds.
     await (team = TeamSession(part, newsFor: const Duration(seconds: 6))).load();
     beside = Beside(team!);
+    meets = Meets(part, alerts: NotificationMeetAlerts(), now: () => DateTime.fromMillisecondsSinceEpoch(live.now()));
+    await meets!.load();
   }
   await startCoaching();
   runApp(const FitApp());
@@ -120,6 +124,7 @@ class _ShellState extends State<Shell> {
         onResume: () {
           part.flush();
           coaching?.sync(pull: true);
+          unawaited(meets?.sync());
           unawaited(refreshAccount(part, _now()));
         },
         onHide: () {
@@ -131,6 +136,7 @@ class _ShellState extends State<Shell> {
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
       unawaited(coaching?.sync(pull: true));
+      unawaited(meets?.sync());
       unawaited(refreshAccount(part, _now()));
       // A workout finished or a plan changed may change what is shown of this week.
       dataChanged.addListener(_show);
@@ -152,6 +158,7 @@ class _ShellState extends State<Shell> {
     final part = online;
     if (part == null || part.accountId == _asked) return;
     _asked = part.accountId;
+    unawaited(meets?.sync(force: true));
     unawaited(refreshAccount(part, _now()));
   }
 

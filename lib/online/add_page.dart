@@ -4,6 +4,9 @@ library;
 
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/meet/meet_page.dart';
+
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
@@ -13,7 +16,7 @@ import 'package:fit_app/online/qr.dart';
 import 'package:fit_app/online/site.dart';
 import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -24,15 +27,15 @@ import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What was typed or pasted: a handle, a code, or either.
-({String? handle, String? team, String? trainer}) readTyped(String typed) {
+({String? handle, String? team, String? meet, String? trainer}) readTyped(String typed) {
   var text = typed.trim();
   // A whole link names what it is.
   final link = RegExp(r'(?:/u/|brawno://u/)([A-Za-z0-9_]+)/?(?:\?.*)?$').firstMatch(text);
   final join = RegExp(r'(?:/t/|brawno://join/)([0-9A-Za-z]+)/?$').firstMatch(text);
   final coach = RegExp(r'brawno://coach/([0-9A-Za-z]+)/?$').firstMatch(text);
   if (link != null) text = '@${link[1]}';
-  if (join != null) return (handle: null, team: join[1]!.toUpperCase(), trainer: null);
-  if (coach != null) return (handle: null, team: null, trainer: coach[1]!.toUpperCase());
+  if (join != null) return (handle: null, team: join[1]!.toUpperCase(), meet: null, trainer: null);
+  if (coach != null) return (handle: null, team: null, meet: null, trainer: coach[1]!.toUpperCase());
   final handle = text.replaceFirst('@', '').toLowerCase();
   // The letters of codes: none that is read as another.
   final code = text.toUpperCase().replaceAll(' ', '');
@@ -40,6 +43,8 @@ import 'package:material_ui/material_ui.dart';
   return (
     handle: RegExp(r'^[a-z][a-z0-9_]{2,29}$').hasMatch(handle) ? handle : null,
     team: is_(8) ? code : null,
+    meet: is_(9) ? code : null,
+
     trainer: is_(10) ? code : null,
   );
 }
@@ -99,7 +104,7 @@ class _AddPageState extends State<AddPage> {
 
   Future<void> _find() async {
     if (_busy) return;
-    final (:handle, team: code, :trainer) = readTyped(_typed.text);
+    final (:handle, team: code, :meet, :trainer) = readTyped(_typed.text);
     setState(() {
       _busy = true;
       _failed = null;
@@ -122,6 +127,17 @@ class _AddPageState extends State<AddPage> {
         try {
           final preview = await team!.look(code: code);
           if (mounted) _open(JoinPage(preview, code: code));
+          return;
+        } on Problem catch (p) {
+          if (p.code != 'not_found') rethrow;
+        }
+        if (!mounted) return;
+      }
+      if (meet != null && meets != null && team != null && online!.adult) {
+        if (!await readyForTeam(context) || !mounted) return;
+        try {
+          final found = await meets!.look(meet);
+          if (mounted) _open(MeetPage.looked(found, code: meet));
           return;
         } on Problem catch (p) {
           if (p.code != 'not_found') rethrow;

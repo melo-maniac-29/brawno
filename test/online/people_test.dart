@@ -16,7 +16,6 @@ import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Plan, Place;
 import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
@@ -258,14 +257,15 @@ void main() {
   });
 
   test('what was typed is read as a handle, a code, or either', () {
-    expect(readTyped(' @Anu_K '), (handle: 'anu_k', team: null, trainer: null));
-    expect(readTyped('https://brawno.pages.dev/u/anu_k'), (handle: 'anu_k', team: null, trainer: null));
-    expect(readTyped('brawno://join/ABCD2345'), (handle: null, team: 'ABCD2345', trainer: null));
-    expect(readTyped('abcd 2345'), (handle: null, team: 'ABCD2345', trainer: null));
-    expect(readTyped('ABCD234567'), (handle: 'abcd234567', team: null, trainer: 'ABCD234567'));
+    expect(readTyped(' @Anu_K '), (handle: 'anu_k', team: null, meet: null, trainer: null));
+    expect(readTyped('https://brawno.pages.dev/u/anu_k'), (handle: 'anu_k', team: null, meet: null, trainer: null));
+    expect(readTyped('brawno://join/ABCD2345'), (handle: null, team: 'ABCD2345', meet: null, trainer: null));
+    expect(readTyped('abcd 2345'), (handle: null, team: 'ABCD2345', meet: null, trainer: null));
+    expect(readTyped('ABCD234567'), (handle: 'abcd234567', team: null, meet: null, trainer: 'ABCD234567'));
+    expect(readTyped('k7mq 2xpab'), (handle: null, team: null, meet: 'K7MQ2XPAB', trainer: null));
     // O, 0, I and 1 are in no code.
-    expect(readTyped('anukurio'), (handle: 'anukurio', team: null, trainer: null));
-    expect(readTyped('!!'), (handle: null, team: null, trainer: null));
+    expect(readTyped('anukurio'), (handle: 'anukurio', team: null, meet: null, trainer: null));
+    expect(readTyped('!!'), (handle: null, team: null, meet: null, trainer: null));
   });
 
   testWidgets('my code first, black on white, and my link to send', (tester) async {
@@ -318,7 +318,6 @@ void main() {
     await tester.pump();
     await hit(tester, find.text('Find'));
     expect(find.byType(JoinPage), findsOneWidget);
-    expect(find.byType(TeamPage, skipOffstage: false), findsNothing);
     expect(service.requests.where((r) => r == 'POST /v1/teams/look'), hasLength(1));
   });
 
@@ -329,7 +328,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ankumars');
     await tester.pump();
     await hit(tester, find.text('Find'));
-    expect(find.byType(TeamPage), findsNothing);
+    expect(find.byType(JoinPage), findsNothing);
     expect(find.textContaining('Nothing found. Check the letters.', findRichText: true), findsOneWidget);
   });
 

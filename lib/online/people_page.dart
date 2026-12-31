@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
@@ -250,6 +251,7 @@ class _PeoplePageState extends State<PeoplePage> {
                               style: dim,
                             ),
                           ),
+                        const MeetRows(),
                         if (empty) ...[
                           const Nobody('Nobody here yet.'),
                           Padding(

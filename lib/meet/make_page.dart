@@ -1,0 +1,471 @@
+/// "Train together": now or on a day, which workout, with whom. The days, the time and the workout are
+/// filled in, and the button says what happens.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fit_app/team/invite_page.dart' show openInvite;
+import 'package:fit_app/app.dart';
+import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/meet/meet_page.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/online/profile_page.dart' show keptProfile;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/beside.dart';
+
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/team/entry.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _timeKept = 'meetTime';
+
+/// Opens the page, asking for an account and a name first. [now] where it is opened from today's workout.
+Future<void> openMake(
+  BuildContext context, {
+  List<Person> withWhom = const [],
+  DateTime? day,
+  Meet? was,
+  Startable? routine,
+  bool now = false,
+}) async {
+  if (team == null || meets == null) return;
+
+  try {
+    if (!await readyForTeam(context) || !context.mounted) return;
+  } on Object catch (e) {
+    if (context.mounted) showError(context, e);
+    return;
+  }
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => MakePage(withWhom: withWhom, day: day, was: was, routine: routine, now: now),
+    ),
+  );
+}
+
+typedef _Data = ({Routines routines, List<Person> friends, int? first, DateTime day});
+
+class MakePage extends StatefulWidget {
+  const MakePage({super.key, this.withWhom = const [], this.day, this.was, this.routine, this.now = false});
+
+  /// Ticked from the start.
+  final List<Person> withWhom;
+  final DateTime? day;
+
+  /// The one being changed.
+  final Meet? was;
+
+  /// The workout it was opened from.
+  final Startable? routine;
+  final bool now;
+
+  @override
+  State<MakePage> createState() => _MakePageState();
+}
+
+class _MakePageState extends State<MakePage> {
+  late bool _now = widget.now && widget.was == null;
+  DateTime? _day;
+  TimeOfDay? _time;
+  int? _routine;
+
+  /// The workout of the one being changed, until another is chosen.
+  late bool _same = widget.was != null;
+  late bool _every = widget.was?.every ?? false;
+  late final _picked = <String, Person>{
+    for (final p in widget.withWhom) p.id: p,
+    for (final p in widget.was?.people ?? const []) p.person.id: p.person,
+  };
+  var _busy = false;
+
+  DateTime get _today => today();
+
+  Future<_Data> _load() async {
+    final routines = await loadRoutines();
+    var first = widget.routine == null ? null : await widget.routine!.save();
+    var day = widget.day;
+    // The next day of my plan, with its workout.
+    final week = await viewOverview(_today);
+    for (var i = 0; i < 7; i++) {
+      final at = daysFrom(_today, 8)[i];
+      if (day != null && at != day) continue;
+      final sameWeek = weekStart(at) == weekStart(_today);
+      final id = sameWeek ? week.days[at.weekday - 1].routineId : week.next[_today.weekday - 1]?.routineId;
+      if (id == null || day == null && i == 0) continue;
+      first ??= id;
+      day ??= at;
+      break;
+    }
+    final friends = <Person>[];
+    try {
+      String? next;
+      for (var page = 0; page < 5; page++) {
+        final found = await online!.ask((api) => api.friends(cursor: next));
+        friends.addAll(found.items);
+        if ((next = found.next) == null) break;
+      }
+    } on Problem catch (p) {
+      // Without internet there is nobody to tick; a code still works later.
+      if (p.code != 'offline' && p.code != 'timeout') rethrow;
+    }
+    // Only friends can be asked: who was trained with may not be one.
+    if (widget.was == null && friends.isNotEmpty) {
+      _picked.removeWhere((id, _) => !friends.any((f) => f.id == id));
+    }
+    return (
+      routines: routines,
+      friends: friends,
+      first: first ?? routines.list.firstOrNull?.id,
+      day: day ?? DateTime(_today.year, _today.month, _today.day + 1),
+    );
+  }
+
+  DateTime _start(_Data data) {
+    final was = widget.was?.next(DateTime.fromMillisecondsSinceEpoch(live.now()));
+    final before = was == null ? null : DateTime.fromMillisecondsSinceEpoch(was);
+    final day = _day ?? (before == null ? data.day : DateTime(before.year, before.month, before.day));
+    final kept = online!.kept[_timeKept] as int?;
+    final time =
+        _time ??
+        (before != null
+            ? TimeOfDay.fromDateTime(before)
+            : kept != null
+            ? TimeOfDay(hour: kept ~/ 60, minute: kept % 60)
+            : const TimeOfDay(hour: 18, minute: 0));
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  }
+
+  String _button() {
+    if (widget.was != null) return 'Save the change';
+    if (_now) return 'Start together';
+    final names = [for (final p in _picked.values) firstName(p)];
+    return switch (names.length) {
+      0 => 'Get a code',
+      1 || 2 => 'Ask ${namesOf(names)}',
+      final n => 'Ask $n people',
+    };
+  }
+
+  Future<void> _go(_Data data) async {
+    if (_busy) return;
+    final routine = data.routines.byId[_routine ?? data.first];
+    final was = widget.was;
+    final start = _start(data);
+    if (!_now && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
+      return showError(context, StateError('That time is over. Pick a later one.'));
+    }
+    if (routine == null && !_same && (!_now || live.workout == null))
+      return showError(context, StateError('Make a workout first.'));
+    setState(() => _busy = true);
+    await attempt(context, () => _now ? _startNow(routine) : _plan(was, routine, start));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _startNow(Routine? routine) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ask = [..._picked.keys];
+    // Asked first, so that a workout is not started for nothing.
+    if (!await readyForTeam(context) || !mounted) return;
+
+    beside?.stay();
+    if (live.workout == null) {
+      if (!await live.start(routine!.id)) return;
+      dataChanged.value++;
+    }
+    if (!mounted) return;
+    try {
+      await leavingTheOther(context, team!.start);
+      for (final id in ask) {
+        await team!.invite(id);
+      }
+    } on Problem catch (p) {
+      // The workout runs all the same.
+      showNote(messenger, p.sentence);
+    }
+    navigator.popUntil((r) => r.isFirst);
+    showTeamWorkout(navigator);
+    // Nobody was ticked: how the others get in, over the workout once it is there.
+    if (ask.isEmpty && team!.attached) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => openInvite(navigator.overlay!.context));
+    }
+  }
+
+  Future<void> _plan(Meet? was, Routine? routine, DateTime start) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final file = !_same && routine != null
+        ? jsonDecode(await planFileOf(routine)) as Map<String, dynamic>
+        : (await meets!.open(was!)).plan;
+    if (file == null) throw Problem('offline');
+    await online!.keep(online!.current!, _timeKept, start.hour * 60 + start.minute);
+    final removed = [
+      for (final p in was?.people ?? <Asked>[])
+        if (!_picked.containsKey(p.person.id)) p.person.id,
+    ];
+    final starts = _every ? weeklyFrom(start) : [start];
+    var sent = Sent.now;
+    final id = was?.id ?? newId();
+    sent = await meets!.plan(
+      was: was,
+      id: id,
+      file: file,
+      title: ((file['routines'] as List).first as Map)['name'] as String,
+      starts: starts,
+      every: _every,
+      people: [..._picked.values],
+      remove: removed,
+      myName: keptProfile(online!)?.name ?? '',
+    );
+    if (sent == Sent.later) showNote(messenger, 'Sent when you are back.');
+    unawaited(meets!.askToAlert());
+    if (was != null) return navigator.pop();
+    await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => MeetPage(id)));
+  }
+
+  Future<void> _cancel() async {
+    final was = widget.was!;
+    final at = was.next(DateTime.fromMillisecondsSinceEpoch(live.now()));
+    final names = [for (final p in was.people) firstName(p.person)];
+    final sure = await confirm(
+      context,
+      title: 'Cancel ${at == null ? was.title : whenWords(at, _today)}?',
+      body: names.isEmpty ? null : '${namesOf(names)} ${names.length == 1 ? 'sees' : 'see'} it.',
+      action: 'Cancel it',
+    );
+    if (!sure || !mounted) return;
+    final navigator = Navigator.of(context);
+    if (await attempt(context, () => meets!.cancel(was))) navigator.popUntil((r) => r.isFirst);
+  }
+
+  Future<void> _pickTime(_Data data) async {
+    final found = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_start(data)));
+    if (found != null && mounted) setState(() => _time = found);
+  }
+
+  Future<void> _pickDate(_Data data) async {
+    final found = await showDatePicker(
+      context: context,
+      initialDate: _start(data).isBefore(_today) ? _today : _start(data),
+      firstDate: _today,
+      lastDate: DateTime(_today.year + 1, _today.month, _today.day - 1),
+    );
+    if (found != null && mounted) setState(() => _day = found);
+  }
+
+  Future<void> _pickWorkout(_Data data) async {
+    final found = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const SectionTitle('Your workouts'),
+            for (final r in data.routines.list)
+              ValueRow(r.name, under: '${r.exercises.length} exercises', onTap: () => Navigator.pop(context, r.id)),
+          ],
+        ),
+      ),
+    );
+    if (found != null && mounted) {
+      setState(() {
+        _routine = found;
+        _same = false;
+      });
+    }
+  }
+
+  void _tick(Person person) {
+    if (!_picked.containsKey(person.id) && _picked.length >= 7) {
+      return showError(context, StateError('Up to 8 people, you included.'));
+    }
+    setState(() => _picked.remove(person.id) == null ? _picked[person.id] = person : null);
+  }
+
+  Widget _days(_Data data) {
+    final chosen = _start(data);
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 4,
+          children: [
+            for (final day in daysFrom(_today, 7))
+              Semantics(
+                button: true,
+                selected: day == DateTime(chosen.year, chosen.month, chosen.day),
+                label: fullDay(day, _today),
+                excludeSemantics: true,
+                onTap: () => setState(() => _day = day),
+                child: InkWell(
+                  onTap: () => setState(() => _day = day),
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 64),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: ShapeDecoration(
+                      color: day == DateTime(chosen.year, chosen.month, chosen.day) ? c.ink : null,
+                      shape: const SkewBorder(),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final (words, size) in [
+                          (day == _today ? 'Today' : weekdayNames[day.weekday - 1].substring(0, 3), 13.0),
+                          ('${day.day}', 17.0),
+                        ])
+                          Text(
+                            words,
+                            style: AppType.weight(
+                              700,
+                              size,
+                            ).copyWith(color: day == DateTime(chosen.year, chosen.month, chosen.day) ? c.up : c.ink),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: online!.signedIn && !online!.adult
+          ? const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [PageHead(), Say(adultsOnly)])
+          : Loader(
+              header: const PageHead(),
+              load: _load,
+              builder: (context, data) {
+                final start = _start(data);
+                final routine = data.routines.byId[_routine ?? data.first];
+                final people = {..._picked, for (final f in data.friends) f.id: f}.values.toList();
+                final dim = TextStyle(color: context.colors.dim);
+                final running = _now ? live.workout : null;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const PageHead(),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        children: [
+                          const PageTitle('Train together'),
+                          if (widget.was == null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: Wrap(
+                                spacing: 8,
+                                children: [
+                                  for (final (now, words) in const [(false, 'On a day'), (true, 'Now')])
+                                    Semantics(
+                                      selected: _now == now,
+                                      child: _now == now
+                                          ? SlantButton(words, () {})
+                                          : TextAction(words, () => setState(() => _now = now)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          if (!_now) ...[
+                            _days(data),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Wrap(
+                                spacing: 16,
+                                children: [
+                                  TextAction(
+                                    'Time ${timeOfDayText(start.millisecondsSinceEpoch)}',
+                                    () => _pickTime(data),
+                                    semanticLabel: 'Time, ${timeOfDayText(start.millisecondsSinceEpoch)}',
+                                  ),
+                                  TextAction(
+                                    start.difference(_today).inDays >= 7 ? fullDay(start, _today) : 'A later date',
+                                    () => _pickDate(data),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (_now) const HideWeightsRow(),
+                          const SectionTitle('Workout'),
+                          ValueRow(
+                            running?.name ?? (_same ? widget.was!.title : routine?.name ?? 'Make a workout first'),
+                            under: running != null
+                                ? running.exercises.any((e) => e.sets.isNotEmpty)
+                                      ? 'The workout you are doing'
+                                      : 'First add an exercise to your workout.'
+                                : _same || routine == null
+                                ? null
+                                : '${routine.exercises.length} exercises',
+                            forward: running == null,
+                            onTap: running != null || data.routines.list.isEmpty ? null : () => _pickWorkout(data),
+                          ),
+                          const SectionTitle('Who'),
+                          if (people.isEmpty) const Nobody('Nobody here yet.'),
+                          for (final person in people)
+                            CheckboxListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                              value: _picked.containsKey(person.id),
+                              onChanged: (_) => _tick(person),
+                              secondary: ExcludeSemantics(child: pictureOf(person.avatar, firstName(person), 44)),
+                              title: Text(person.name, style: AppType.weight(650, 17)),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                            child: Text(
+                              people.isEmpty
+                                  ? 'You get a code to send next.'
+                                  : 'Someone else? You get a code to send next.',
+                              style: dim,
+                            ),
+                          ),
+                          if (!_now)
+                            SwitchRow(
+                              'Every ${weekdayNames[start.weekday - 1]}',
+                              under: 'Until you end it',
+                              value: _every,
+                              onChanged: (on) => setState(() => _every = on),
+                            ),
+                          if (widget.was != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: TextAction('Cancel the workout', _cancel),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: BigButton(_button(), _busy ? null : () => _go(data)),
+                    ),
+                  ],
+                );
+              },
+            ),
+    ),
+  );
+}

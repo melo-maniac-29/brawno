@@ -16,6 +16,9 @@ class _Alerts implements MeetAlerts {
 
   @override
   Future<void> set(List<MeetAlert> alerts) async => wanted = alerts;
+
+  @override
+  Future<void> ask() async {}
 }
 
 void main() {

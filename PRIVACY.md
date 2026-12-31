@@ -181,8 +181,8 @@ A team workout can have a day. You ask people you follow who follow you, both 18
 be every week.
 
 **What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
-the workout (its name and description, exercises, names of exercises you made, notes on exercises, and planned sets,
-reps and rest, as for a team workout); who was asked, their answer, whether they have opened it, and which dates of a
+the workout (its name and description, exercises, names of exercises you made, and planned sets,
+reps and rest, as for a team workout; the app sends no notes and no weights); who was asked, their answer, whether they have opened it, and which dates of a
 weekly one they skip.
 
 **Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
@@ -195,7 +195,12 @@ other planned.
 once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
 ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
-The service sends no messages about it: the app asks when you open it.
+The service sends no messages about it: the app asks when you open it, at most every 15 minutes, and after your own
+changes. Without an account it asks nothing.
+
+**On your phone:** the planned workouts you are in, as the service gave them, and what you still have to send about
+them. They are not in backups, and signing out removes them. The alert one hour before is made by your phone, with the
+names of who is coming; you can turn it off under Settings.
 
 ### What stays after deleting your account
 
