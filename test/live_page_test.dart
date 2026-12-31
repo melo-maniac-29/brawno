@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 // The workout, one set at a time, and the rest between sets.
 import 'package:fit_app/app.dart';
@@ -7,9 +8,12 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/open_workout.dart';
+import 'package:fit_app/workout/rest_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
@@ -126,6 +130,39 @@ void main() {
     expect(pill('Set 1'), findsNothing);
     expect(pill('Set 2'), findsOneWidget);
   });
+
+  for (final size in const [Size(390, 844), Size(360, 780)]) {
+    testWidgets('the time stays on the sun from the start of a rest to its end ($size)', (tester) async {
+      await tester.open(size: size);
+      await tester.hit(done());
+      for (final (passed, shown) in [(0, '1:30'), (45000, '0:45'), (44000, '0:01')]) {
+        clock += passed;
+        await tester.pump(const Duration(seconds: 1));
+        final scene = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is ScenePainter);
+        final box = tester.getRect(scene);
+        final digits = tester.getRect(find.text(shown)).shift(-box.topLeft);
+        final pixels = await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          (tester.widget<CustomPaint>(scene).painter! as ScenePainter).paint(Canvas(recorder), box.size);
+          final image = await recorder.endRecording().toImage(box.width.ceil(), box.height.ceil());
+          return (await image.toByteData())!;
+        });
+        // The line box has room above and below the digits themselves.
+        final ink = digits.deflate(digits.height * 0.15);
+        for (var y = ink.top; y < ink.bottom; y += 3) {
+          for (var x = ink.left; x < ink.right; x += 3) {
+            final at = (y.floor() * box.width.ceil() + x.floor()) * 4;
+            final behind = Color.fromARGB(255, pixels!.getUint8(at), pixels.getUint8(at + 1), pixels.getUint8(at + 2));
+            final light = behind.computeLuminance() + 0.05, dark = AppColors.dark.onHot.computeLuminance() + 0.05;
+            expect(light / dark, greaterThanOrEqualTo(4.5), reason: '$shown at $x,$y on $behind');
+          }
+        }
+        // And the heading stands clear above the sun.
+        final (centre, radius) = ScenePainter.sun(Time.rest, box.size, Sunset.part(live.restLeft!, 90));
+        expect(tester.getRect(find.text('Rest until the sun is down')).bottom - box.top, lessThan(centre.dy - radius));
+      }
+    });
+  }
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
     await tester.open();

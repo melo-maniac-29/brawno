@@ -139,16 +139,17 @@ class RestPage extends StatelessWidget {
       if (or != null) readAt(3, _instead(or)),
       readAt(3, TogetherOnRest(actions.together)),
     ];
+    // The correction comes before the record, which is said again on the set and the done page.
     final did = [
-      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
       if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
+      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
     ];
-    final stacked = isBigText(context) || size.width < 380;
+    final stacked = isBigText(context) || size.width < 340;
     final buttons = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
-        // Large words and narrow phones: one above the other, each across the page.
+        // Large words and the narrowest phones: one above the other, each across the page.
         child: Flex(
           direction: stacked ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
@@ -156,7 +157,8 @@ class RestPage extends StatelessWidget {
           children: [
             Flexible(
               // Wider, so that its words stay on one line.
-              flex: stacked ? 0 : 3,
+              // shortcut: on a narrow phone equal halves, where the longer words take two lines.
+              flex: stacked ? 0 : (size.width < 380 ? 2 : 3),
               fit: FlexFit.tight,
               child: readAt(
                 1,
@@ -187,7 +189,10 @@ class RestPage extends StatelessWidget {
       ),
     );
     // With little height or large words, what was done scrolls with what comes next.
-    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130;
+    // The sun needs this much height to stand clear under the heading; a phone too low for it and
+    // what comes next shows the time without the sun.
+    final sky = MediaQuery.paddingOf(context).top + 480;
+    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130 && size.height >= 720;
     final page = side
         // Two halves: the time on the left, what comes and what was done on the right.
         ? SafeArea(
@@ -245,25 +250,31 @@ class RestPage extends StatelessWidget {
                   ),
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    readAt(
-                      1,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...then, ...did]),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: size.height - sky),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: readAt(
+                          1,
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...then, ...did]),
+                          ),
+                        ),
                       ),
-                    ),
-                    readAt(2, buttons),
-                  ],
+                      readAt(2, buttons),
+                    ],
+                  ),
                 ),
               ),
             ],
           )
-        // Large words need the room the scene would take.
+        // Large words and low phones need the room the scene would take.
         : WorkoutFrame(
             header: header,
             line: false,
@@ -327,7 +338,7 @@ class RestPage extends StatelessWidget {
       _ => '${value == null ? '–' : amount.text(value)} ${unitOf(exercise, field).replaceAll('\n', ' ')}'.trim(),
     };
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 2),
       child: Row(
         spacing: 4,
         children: [
