@@ -58,6 +58,16 @@ void main() {
     expect(find.byType(LineGraph), findsNothing);
   });
 
+  testWidgets('after a lighter day the best is said first, not how much less it was', (tester) async {
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 3), grams: 22500);
+      await lifted(DateTime(2026, 12, 18), grams: 17500);
+    });
+    await tester.show(history());
+    expect(find.text('Your best is 22.5 kg, on 3 October.'), findsOneWidget);
+    expect(find.textContaining('less than'), findsNothing);
+  });
+
   testWidgets('history says the change, draws it, and shows the best and every time', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() async {
@@ -92,7 +102,7 @@ void main() {
     await down('Your best');
     await down('Heaviest set');
     expect(find.text('22.5 kg, 8 times'), findsWidgets);
-    await down('You could lift once, about');
+    await down('Your best single lift, about');
     expect(find.text('Worked out from 22.5 kg, 8 times'), findsOneWidget);
     expect(find.text('28.5 kg'), findsOneWidget);
     await down('Most in one set');
@@ -125,9 +135,9 @@ void main() {
     expect(find.text('What to show'), findsOneWidget);
     expect(find.text('Worked out from weight and times'), findsOneWidget);
     expect(find.text('All weight lifted that day'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Everything together'));
-    expect(find.text('Shows: everything together'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Everything together, 3 entries')), findsOneWidget);
+    await tester.tapAndAnswer(find.text('All weight lifted'));
+    expect(find.text('Shows: all weight lifted'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^All weight lifted, 3 entries')), findsOneWidget);
     handle.dispose();
   });
 
@@ -238,6 +248,24 @@ void main() {
       find.bySemanticsLabel('Body weight, 2 entries. First 78.3 kg on 3 October, latest 76.5 kg on 14 December.'),
       findsOneWidget,
     );
+    handle.dispose();
+  });
+
+  testWidgets('a screen reader steps along the graph and hears each exact value', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.core(() async {
+      await store.addBodyWeight(grams: 78300, atMs: at(10, 3));
+      await store.addBodyWeight(grams: 76500, atMs: at(12, 14));
+    });
+    await tester.show(BodyWeightPage(now: () => now));
+    final graph = find.bySemanticsLabel(RegExp('^Body weight, 2 entries'));
+    expect(
+      tester.getSemantics(graph),
+      isSemantics(value: '76.5 kg, 14 December', hasDecreaseAction: true, hasIncreaseAction: false),
+    );
+    tester.semantics.decrease(find.semantics.byLabel(RegExp('^Body weight, 2 entries')));
+    await tester.pump();
+    expect(tester.getSemantics(graph), isSemantics(value: '78.3 kg, 3 October', hasIncreaseAction: true));
     handle.dispose();
   });
 

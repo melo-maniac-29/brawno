@@ -83,7 +83,7 @@ impl Store {
         // Asked first: most backups are larger than a plan may be.
         ensure!(
             !is_backup(json),
-            "This is a backup, not a plan. Restore it from Settings."
+            "This is a backup. Open it in You, Backup."
         );
         let plan = file::read(json, shipped(&self.db))?;
         let week = plan.week_days();

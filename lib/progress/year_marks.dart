@@ -1,9 +1,10 @@
-/// One mark for each workout, a week to a column. Says how often, never on which days.
+/// One star for each workout, a week to a column. A week without one is left empty, never marked.
 library;
 
 import 'dart:math';
 
 import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,39 +43,15 @@ class _Marks extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final (:width, :step) = _columns(size.width, size.height, weeks.length);
-    final most = weeks.reduce(max);
-    // As high as fits, but no mark looks like a wall.
-    final cap =
-        size.height *
-        (most <= 1
-            ? 44
-            : most <= 2
-            ? 36
-            : 28) /
-        88;
-    // Wide enough that the workouts of one week are told apart also where the picture is small.
-    final gap = min(size.height * 6 / 88, size.height / max(most, 1) / 3);
-    final high = min(cap, (size.height - gap * (most - 1)) / max(most, 1));
-    canvas.translate(0, size.height);
+    // Stars stacked from the foot, as large as their column and the busiest week allow.
+    final most = max(weeks.reduce(max), 1);
+    final apart = min(min(step, 14.0), size.height / most);
+    final radius = min(step, apart) * 0.45;
     final paint = Paint();
-    final current_ = current < 0 ? weeks.length : current;
     for (final (i, n) in weeks.indexed) {
-      final left = i * step;
-      if (n == 0) {
-        paint.color = i > current_ ? colors.up2 : colors.planned;
-        canvas.drawRect(Rect.fromLTWH(left, -2, width, 2), paint);
-        continue;
-      }
       paint.color = i == current ? colors.mark : colors.ink;
       for (var k = 0; k < n; k++) {
-        final bottom = -k * (high + gap);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(left, bottom - high, left + width, bottom),
-            Radius.circular(min(width, high) / 2),
-          ),
-          paint,
-        );
+        canvas.drawCircle(Offset(i * step + width / 2, size.height - radius - k * apart), radius, paint);
       }
     }
   }
@@ -136,6 +113,81 @@ class MarkLabels extends StatelessWidget {
             return Stack(clipBehavior: Clip.none, children: placed);
           },
         ),
+      ),
+    );
+  }
+}
+
+/// One dot for each workout, a month to a column, two dots across, from the month of [from] to that of
+/// [to]. This month is orange. Months without one stay empty and are not said.
+class MonthDots extends StatelessWidget {
+  const MonthDots(this.days, {super.key, required this.from, required this.to, required this.now});
+
+  /// The days of the workouts; those outside [from] to [to] are left out.
+  final List<DateTime> days;
+  final DateTime from, to, now;
+
+  static const _dot = 9.0, _gap = 2.0;
+
+  List<(DateTime, int)> get months => [
+    for (var m = DateTime(from.year, from.month); !m.isAfter(to); m = DateTime(m.year, m.month + 1))
+      (m, days.where((d) => d.year == m.year && d.month == m.month && !d.isBefore(from) && !d.isAfter(to)).length),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shown = months;
+    final most = shown.fold(0, (most, m) => max(most, m.$2));
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: [
+        for (final (month, n) in shown)
+          if (n > 0) '${monthName(month, month)} $n',
+      ].join(', '),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (month, n) in shown)
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  SizedBox(
+                    width: 2 * _dot + _gap,
+                    height: max((most + 1) ~/ 2, 3) * (_dot + _gap),
+                    child: Wrap(
+                      spacing: _gap,
+                      runSpacing: _gap,
+                      verticalDirection: VerticalDirection.up,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          SizedBox.square(
+                            dimension: _dot,
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: const CircleBorder(),
+                                color: month.year == now.year && month.month == now.month ? c.mark : c.ink,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    // Its first letter where the whole short name has no room.
+                    child: Text(
+                      monthName(month, month).substring(0, shown.length > 7 ? 1 : 3),
+                      style: AppType.small.copyWith(color: c.dim),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

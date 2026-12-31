@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('do it again starts the same exercises and opens them', (tester) async {
     await open(tester);
-    await tester.tapAndAnswer(action('Do it again'));
+    await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Do it again'));
     await tester.answer();
     final running = (await tester.core(activeWorkout))!;
     expect(running.name, 'Pull');
@@ -100,7 +100,7 @@ void main() {
     await open(tester);
     final other = await tester.core(() => startWorkout(nowMs: 1));
     await tester.core(live.load); // as the app does when it starts
-    await tester.tapAndAnswer(action('Do it again'));
+    await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Do it again'));
     await tester.answer();
     expect(find.text('A workout is already running. Finish it first.'), findsOneWidget);
     expect((await tester.core(activeWorkout))!.id, other.id);
@@ -188,7 +188,7 @@ void main() {
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Done'));
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Save'));
     expect((await tester.core(() => workout(id: id))).exercises.single.notes, 'Elbows in');
-    expect(find.text('Elbows in'), findsOneWidget);
+    expect(find.textContaining('Elbows in'), findsOneWidget);
   });
 
   testWidgets('a loaded carry takes a weight and a distance in metres', (tester) async {

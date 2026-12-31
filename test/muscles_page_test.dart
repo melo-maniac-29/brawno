@@ -78,12 +78,12 @@ void main() {
   testWidgets('what is low is said only with a week in use', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 28, 18)));
     await tester.show(page());
-    expect(find.textContaining('low so far'), findsNothing);
+    expect(find.textContaining('Not much for'), findsNothing);
 
     await tester.core(week);
     await tester.show(const SizedBox());
     await tester.show(page());
-    expect(find.text('Legs are low so far. Thursday is Legs.', findRichText: true), findsOneWidget);
+    expect(find.text('Not much for legs yet. Thursday is Legs.', findRichText: true), findsOneWidget);
   });
 
   testWidgets('nothing since Monday is one line and no bars', (tester) async {

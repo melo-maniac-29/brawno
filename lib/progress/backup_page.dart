@@ -184,7 +184,7 @@ class _BackupPageState extends State<BackupPage> {
   });
 
   void _refuseWhileRunning() {
-    if (live.workout != null) throw StateError('Finish the running workout first.');
+    if (live.workout != null) throw StateError('Finish your workout first.');
   }
 
   Future<void> _replaceWith(String json) async {
@@ -202,12 +202,12 @@ class _BackupPageState extends State<BackupPage> {
     final nothingHere = _empty(here);
     final yes = await confirm(
       context,
-      title: nothingHere ? 'Bring this back?' : 'Replace everything?',
+      title: nothingHere ? 'Restore this?' : 'Replace everything?',
       body: nothingHere
           ? inFile
-          : '$inFile\n\n**On this phone now:** ${_holds(here)}. They go, your settings too.'
-                '\n\nWe keep a copy first, so you can go back.',
-      action: nothingHere ? 'Bring it back' : 'Replace everything',
+          : '$inFile\n\n**On this phone now:** ${_holds(here)}. It will be replaced, your settings too.'
+                '\n\nWe keep a copy first, so you can undo this.',
+      action: nothingHere ? 'Restore' : 'Replace everything',
       cancel: nothingHere ? 'Not now' : 'Keep what I have',
       takes: !nothingHere,
       grave: !nothingHere,
@@ -217,7 +217,7 @@ class _BackupPageState extends State<BackupPage> {
     final navigator = Navigator.of(context);
     await restoreBackup(json);
     // Back from here on, whatever happens while showing it.
-    showNote(messenger, 'Back again: ${_holds(file)}');
+    showNote(messenger, 'Restored: ${_holds(file)}');
     await reloadApp();
     if (widget.welcome) navigator.popUntil((route) => route.isFirst);
   }
@@ -302,8 +302,8 @@ class _BackupPageState extends State<BackupPage> {
         final on = drive?.on ?? false;
         final other = drive == null || !on ? null : _otherPhone(drive);
         final bringFile = ValueRow(
-          'Bring a backup back',
-          under: running ? 'Finish the running workout first' : 'It replaces what is on this phone',
+          'Restore a backup',
+          under: running ? 'Finish your workout first' : 'From a file. It replaces what is on this phone',
           forward: true,
           pale: running,
           onTap: _busy || running ? null : _restore,
@@ -314,90 +314,109 @@ class _BackupPageState extends State<BackupPage> {
             widget.welcome ? 'Choose a file' : (on ? 'Back up now' : 'Make a backup'),
             _busy ? null : (widget.welcome ? _restore : (on ? () => _backUp(drive!) : _make)),
           ),
-          child: ListView(
+          // Not a lazy list: it is short, and a screen reader finds all of it.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              const PageTitle('Backup'),
-              _Words(
-                widget.welcome
-                    ? 'Bring your training back.'
-                    : on
-                    ? _driveLine(drive!)
-                    : last == null
-                    ? 'None yet.'
-                    : 'The last one was on ${_day(last)}.',
-                style: AppType.say,
-              ),
-              _Words(
-                widget.welcome
-                    ? 'Choose the backup file you made with Brawno. You see what is in it before anything happens.'
-                    : on
-                    ? 'In your own Google Drive, in a place only Brawno can open. We never see it.'
-                    : _keptInDrive(drive)
-                    ? 'Your backups stay in your Google Drive, and no new ones are made there. Turn it on again, or '
-                          'send a backup file somewhere else.'
-                    : 'Your workouts are only on this phone. A backup is one file with all of them. '
-                          'Send it somewhere else, for example to yourself.',
-              ),
-              if (drive != null) ...[
-                if (on && drive.needsPermission) ...[
-                  const _Words('Brawno may no longer use your Google Drive.'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: BigButton('Allow again', _busy ? null : () => _do(drive.allow), kind: BigKind.second),
-                  ),
-                ] else if (on && drive.problem != null)
-                  _Words(drive.problem!),
-                if (drive.deleting)
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const PageTitle('Backup'),
+                _Words(
+                  widget.welcome
+                      ? 'Bring your training back.'
+                      : on
+                      ? _driveLine(drive!)
+                      : last == null
+                      ? 'None yet.'
+                      : 'The last one was on ${_day(last)}.',
+                  style: AppType.say,
+                ),
+                if (widget.welcome)
+                  const _Words(
+                    'Choose the backup file you made with Brawno. You see what is in it before anything happens.',
+                  )
+                else ...[
                   _Words(
-                    drive.needsPermission
-                        ? 'Brawno may no longer use your Google Drive, so it cannot delete the backups there. '
-                              'Delete them in Google Drive: Settings, Manage apps.'
-                        : 'The backups in Google Drive are not all deleted yet. Brawno tries again.',
+                    on
+                        ? 'In your own Google Drive, in a place only Brawno can open. We never see it.'
+                        : _keptInDrive(drive)
+                        ? 'Your backups stay in your Google Drive, and no new ones are made there. Turn it on again, or '
+                              'send a backup file somewhere else.'
+                        : 'Your workouts are only on this phone. If you lose it, they are gone. A backup is one file '
+                              'with all of them. Send it somewhere else, for example to yourself.',
                   ),
-                if (drive.notice != null) _Words(drive.notice!),
-                if (other != null) _Words(other),
-                SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
-                if (on)
-                  ValueRow(
-                    'Google account',
-                    under: drive.email ?? 'Which account cannot be shown',
-                    forward: true,
-                    onTap: _busy ? null : () => _do(drive.turnOn),
+                  const SectionTitle('What a backup holds'),
+                  const _Words('Your workouts, saved workouts, plans, your own exercises, body weight and settings.'),
+                  const SectionTitle('On a new phone'),
+                  _Words(
+                    on
+                        ? 'Get Brawno, say you used it before, and restore from the same Google account.'
+                        : 'Get Brawno, say you used it before, and choose your backup file.',
                   ),
-              ],
-              if (_drive != null)
-                ValueRow(
-                  'Bring back from Google Drive',
-                  under: running ? 'Finish the running workout first' : 'From this phone or another',
-                  forward: true,
-                  pale: running,
-                  onTap: _busy || running ? null : () => _fromDrive(_drive),
-                ),
-              if (!widget.welcome) ...[
-                if (on) ...[
-                  const SectionTitle('Without Google'),
-                  ValueRow('Save a file', forward: true, onTap: _busy ? null : _make),
+                  const SizedBox(height: 8),
                 ],
-                bringFile,
-                ValueRow(
-                  'A table of all sets',
-                  under: 'For a spreadsheet. It cannot be brought back',
-                  forward: true,
-                  onTap: _busy ? null : () => _do(shareCsv),
-                ),
-                if (before != null)
+                if (drive != null) ...[
+                  if (on && drive.needsPermission) ...[
+                    const _Words('Brawno may no longer use your Google Drive.'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: BigButton('Allow again', _busy ? null : () => _do(drive.allow), kind: BigKind.second),
+                    ),
+                  ] else if (on && drive.problem != null)
+                    _Words(drive.problem!),
+                  if (drive.deleting)
+                    _Words(
+                      drive.needsPermission
+                          ? 'Brawno may no longer use your Google Drive, so it cannot delete the backups there. '
+                                'Delete them in Google Drive: Settings, Manage apps.'
+                          : 'The backups in Google Drive are not all deleted yet. Brawno tries again.',
+                    ),
+                  if (drive.notice != null) _Words(drive.notice!),
+                  if (other != null) _Words(other),
+                  SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
+                  if (on)
+                    ValueRow(
+                      'Google account',
+                      under: drive.email ?? 'Which account cannot be shown',
+                      forward: true,
+                      onTap: _busy ? null : () => _do(drive.turnOn),
+                    ),
+                ],
+                if (_drive != null)
                   ValueRow(
-                    'Go back to before',
-                    under: running
-                        ? 'Finish the running workout first'
-                        : '${capitalised(_holds(before))}, from ${_when(before.madeMs)}',
+                    'Restore from Google Drive',
+                    under: running ? 'Finish your workout first' : 'From this phone or another',
                     forward: true,
                     pale: running,
-                    onTap: _busy || running ? null : _putBack,
+                    onTap: _busy || running ? null : () => _fromDrive(_drive),
                   ),
+                if (!widget.welcome) ...[
+                  if (on) ...[
+                    const SectionTitle('Without Google'),
+                    ValueRow('Save a file', forward: true, onTap: _busy ? null : _make),
+                  ],
+                  const SectionTitle('Restore'),
+                  const _Words('What is in the backup takes the place of what is on this phone. You see both first.'),
+                  bringFile,
+                  ValueRow(
+                    'A table of all sets',
+                    under: 'For a spreadsheet. It cannot be restored',
+                    forward: true,
+                    onTap: _busy ? null : () => _do(shareCsv),
+                  ),
+                  if (before != null)
+                    ValueRow(
+                      'Undo the last restore',
+                      under: running
+                          ? 'Finish your workout first'
+                          : '${capitalised(_holds(before))}, from ${_when(before.madeMs)}',
+                      forward: true,
+                      pale: running,
+                      onTap: _busy || running ? null : _putBack,
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },

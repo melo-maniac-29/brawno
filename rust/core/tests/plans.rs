@@ -1090,7 +1090,7 @@ fn a_backup_is_told_apart_from_a_bad_plan() {
     for file in [&backup, &large] {
         assert_eq!(
             refused(file),
-            "This is a backup, not a plan. Restore it from Settings."
+            "This is a backup. Open it in You, Backup."
         );
     }
     assert!(refused(r#"{"workouts":[]}"#).contains("not valid"));

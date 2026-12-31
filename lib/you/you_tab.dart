@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/account_rows.dart';
@@ -25,7 +27,6 @@ import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
-import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Ten years back is as far as a run is counted.
@@ -35,7 +36,9 @@ typedef _Data = ({
   /// The latest workout, or null before the first one.
   WorkoutSummary? last,
   int run,
-  int thisMonth,
+
+  /// The day of every workout that counts: a star each.
+  List<DateTime> days,
   bool stronger,
   List<Lift> lifts,
   DateTime month,
@@ -45,9 +48,6 @@ typedef _Data = ({
   YearMarksData? year,
   Review? review,
 });
-
-/// The number rises once a day.
-DateTime? _rose;
 
 class YouTab extends StatefulWidget {
   const YouTab({super.key, this.now = DateTime.now});
@@ -62,19 +62,9 @@ class YouTab extends StatefulWidget {
 class _YouTabState extends State<YouTab> {
   /// Null means the current month, also after it rolls over.
   DateTime? _chosen;
-  late final bool _rises;
 
   DateTime get _thisMonth => DateTime(widget.now().year, widget.now().month);
   DateTime get _month => _chosen ?? _thisMonth;
-
-  @override
-  void initState() {
-    super.initState();
-    final now = widget.now();
-    final today = DateTime(now.year, now.month, now.day);
-    _rises = _rose != today;
-    _rose = today;
-  }
 
   Future<_Data> _load() async {
     final now = widget.now();
@@ -86,7 +76,7 @@ class _YouTabState extends State<YouTab> {
       return (
         last: null,
         run: 0,
-        thisMonth: 0,
+        days: <DateTime>[],
         stronger: false,
         lifts: <Lift>[],
         month: month,
@@ -98,7 +88,6 @@ class _YouTabState extends State<YouTab> {
       );
     }
     final monday = weekStart(now);
-    final current = _thisMonth;
     // All of them, once. The calendar shows every one; the numbers only those that count.
     final all = await allWorkouts(now);
     final counted = [
@@ -121,7 +110,7 @@ class _YouTabState extends State<YouTab> {
             DateTime(monday.year, monday.month, monday.day - 7 * i).millisecondsSinceEpoch,
         ]),
       ),
-      thisMonth: of(counted, current).length,
+      days: days,
       stronger: stronger,
       lifts: lifts,
       month: month,
@@ -140,131 +129,108 @@ class _YouTabState extends State<YouTab> {
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  Widget _title() => PageTitle('You', action: QuietAction('Settings', () => _open(const SettingsPage())));
+  Widget _settings() => QuietAction('Settings', () => _open(const SettingsPage()));
 
   @override
   Widget build(BuildContext context) => Loader(
     of: _month,
     load: _load,
-    header: SafeArea(bottom: false, child: _title()),
-    builder: (context, data) {
-      // Read as it stands: the title, the number, then Settings.
-      Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
-      final number = _number(context, data);
-      final top = Theme(
-        data: AppTheme.dark,
-        child: Builder(
-          // Material, so that plain words take the night's pale ink also on a light phone.
-          builder: (context) => Material(
-            type: MaterialType.transparency,
-            child: Scene(
-              Time.night,
-              stars: data.year?.count ?? 0,
-              child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 72),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                        child: Row(
-                          spacing: 16,
-                          children: [
-                            Expanded(child: read(0, Headline('You', AppType.question, header: true))),
-                            read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
-                          ],
-                        ),
-                      ),
-                      // Mine first, and what did not work.
-                      if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
-                      if (number != null) read(1, number),
-                      // A new person's night has no stars yet, and says so.
-                      if (data.last == null) read(1.5, _nothingYet()),
-                    ],
-                  ),
-                ),
-              ),
+    header: SafeArea(bottom: false, child: PageTitle('You', action: _settings())),
+    builder: (context, data) =>
+        // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
+        UnderStatusBar(
+          Skies.night.sky,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._sky(context, data),
+                // What I have with others. Without an account, one row at the end.
+                const CoachRows(),
+                if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+                if (online case final part? when !part.signedIn) const TrainWithOthers(),
+              ],
             ),
           ),
         ),
-      );
-      // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
-      return UnderStatusBar(
-        Skies.night.sky,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              top,
-              // What I have with others. Without an account, one row at the end.
-              const CoachRows(),
-              if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
-              if (online case final part? when !part.signedIn) const TrainWithOthers(),
-            ],
-          ),
-        ),
-      );
-    },
   );
 
-  /// The weeks in a row, or with fewer than two the workouts of this month; never a zero.
-  Widget? _number(BuildContext context, _Data data) {
-    if (data.last == null) return null;
-    final (count, words) = data.run >= 2
-        ? (data.run, 'weeks in a row with a workout')
-        : (data.thisMonth, 'workout${data.thisMonth == 1 ? '' : 's'} this month');
-    if (count == 0) return null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: Semantics(
-        container: true,
-        label: '$count $words',
-        excludeSemantics: true,
-        child: Rise(
-          duration: _rises ? motion(context, 280) : Duration.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Headline('$count', AppType.word),
-              Text(words, style: AppType.say),
-            ],
+  /// The night of the workouts: the count, the stars in a band that nothing is written on, the
+  /// words below them and the hills down to the page.
+  List<Widget> _sky(BuildContext context, _Data data) {
+    final count = data.days.length;
+    final band = max(120.0, MediaQuery.sizeOf(context).height * 0.22);
+    final String? since = count == 0
+        ? null
+        : '${plural(count, 'workout')} since '
+              '${monthName(data.days.reduce((a, b) => a.isBefore(b) ? a : b), widget.now())}';
+    return [
+      Scene(
+        Time.night,
+        hills: 0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Wrap(
+                alignment: since == null ? WrapAlignment.end : WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                children: [
+                  if (since != null) Text(since, style: AppType.small),
+                  _settings(),
+                ],
+              ),
+            ),
+            // Mine first, and what did not work.
+            if (online case final part? when part.signedIn) AccountRows(now: widget.now),
+          ],
+        ),
+      ),
+      ExcludeSemantics(
+        child: Scene(
+          Time.night,
+          stars: count,
+          hills: 0,
+          // Before the first one, the place that waits for it.
+          child: SizedBox(
+            height: band,
+            child: count > 0
+                ? null
+                : Center(
+                    child: SizedBox.square(
+                      dimension: 28,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: CircleBorder(side: BorderSide(color: AppColors.dark.hot, width: 2)),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _nothingYet() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        Headline('Nothing yet', AppType.day),
-        Text('Your first star comes with your first workout.', style: AppType.say),
-        // The place waiting for it.
-        ExcludeSemantics(
-          child: Align(
-            alignment: Alignment(0.6, 0),
-            child: SizedBox.square(
-              dimension: 22,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: CircleBorder(side: BorderSide(color: AppColors.dark.hot, width: 2)),
+      Scene(
+        Time.night,
+        hills: 80,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 96),
+          child: count > 0
+              ? Headline('Every star is a workout.', AppType.question, header: true)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [
+                    Text('Your first star comes with your first workout.', style: AppType.say),
+                    BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
+                  ],
                 ),
-              ),
-            ),
-          ),
         ),
-        BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
-      ],
-    ),
-  );
+      ),
+    ];
+  }
 
   List<Widget> _nothing(BuildContext context, _Data data) => [
     // The weight can be written down before the first workout.
@@ -290,13 +256,25 @@ class _YouTabState extends State<YouTab> {
         SectionTitle(data.stronger ? 'Getting stronger' : 'What you do most'),
         for (final lift in data.lifts)
           LiftRow(lift, key: ValueKey(lift.exercise.id), stronger: data.stronger, now: widget.now),
+        const SizedBox(height: 16),
       ],
+      ValueRow(
+        'All workouts',
+        under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',
+        onTap: () => _open(WorkoutsPage(now: widget.now)),
+      ),
+      _weightRow(data),
+      ValueRow(
+        'Muscles this week',
+        under: muscles,
+        onTap: () => _open(MusclesPage(now: widget.now)),
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 20, 8, 0),
         child: Row(
           children: [
             Expanded(
-              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(600, 16))),
+              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(600, 23))),
             ),
             IconButton(
               tooltip: 'Previous month',
@@ -311,33 +289,26 @@ class _YouTabState extends State<YouTab> {
           ],
         ),
       ),
+      if (data.run >= 2)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(
+            '${data.run} weeks in a row with a workout',
+            style: AppType.small.copyWith(color: context.colors.dim),
+          ),
+        ),
       // The month on screen may be newer than what is loaded.
       _Calendar(month: month, now: now, workouts: data.month == month ? data.inMonth : const [], open: _openDay),
       const SizedBox(height: 10),
       if (data.review case final review?)
-        ValueRow(
-          'Your ${review.year}',
-          under: plural(review.count, 'workout'),
-          onTap: () => _open(YourYearPage(review, now: widget.now)),
-          forward: true,
-        ),
+        ValueRow('Your ${review.year}', onTap: () => _open(YourYearPage(review, now: widget.now)), forward: true),
       // The month says which days, the year says how it goes.
       if (data.year case final year?)
-        if (year.count > 0)
-          YearBlock(year, onTap: () => _open(YearPage(now: widget.now)))
-        else
-          ValueRow('Earlier years', onTap: () => _open(YearPage(now: widget.now)), forward: true),
-      ValueRow(
-        'All workouts',
-        under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',
-        onTap: () => _open(WorkoutsPage(now: widget.now)),
-      ),
-      ValueRow(
-        'Muscles this week',
-        under: muscles,
-        onTap: () => _open(MusclesPage(now: widget.now)),
-      ),
-      _weightRow(data),
+        ValueRow(
+          year.count > 0 ? 'Your year' : 'Earlier years',
+          onTap: () => _open(YearPage(now: widget.now)),
+          forward: true,
+        ),
       if (online?.signedIn ?? false) const PeopleRow(),
     ];
   }
