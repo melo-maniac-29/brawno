@@ -28,10 +28,8 @@ typedef Data = Map<String, dynamic>;
 
 const _weeks = 52, _months = 12, _nameBytes = 60;
 
-/// The label of a change that only takes away, which goes before all else and is never given up.
+/// How a choice that only takes away is named while it waits.
 const lessShownLabel = 'Showing less on your profile';
-const _label = 'What people see';
-const _weekly = 'Updating your profile';
 const shownPath = '/v1/me/shown';
 
 /// The whole of what is chosen and sent, as the service has it.
@@ -284,25 +282,11 @@ Future<Map<Graph, Data?>> ownGraphs(
 
 bool _emptyWeek(Data? week) => week == null || (week['days'] as List).every((d) => d == null);
 
-/// What was last kept of [Shown] on this phone, for the account signed in.
-Shown? cachedShown(Online online) => switch (online.kept['shown']) {
-  final Map<dynamic, dynamic> json => Shown.fromJson(json.cast<String, dynamic>()),
-  _ => null,
-};
-
-/// The graphs whose numbers on the service came from this phone's history.
-Set<Graph> _mine(Online online) => {
-  for (final name in (online.kept['mine'] as List?) ?? const []) Graph.values.byName(name as String),
-};
-
 /// [chosen] with what there is to show put in. Where this phone has nothing and never had, what
 /// another phone of the account sent stays.
-Future<({Shown shown, Set<Graph> mine})> _filled(Online online, Shown chosen, DateTime now) async {
-  final local = await ownGraphs(
-    now,
-    exercise: chosen.data[Graph.lift]?['exercise'] as String? ?? online.kept['exercise'] as String?,
-  );
-  final before = _mine(online);
+Future<({Shown shown, Set<Graph> mine})> _filled(_Record kept, Shown chosen, DateTime now) async {
+  final local = await ownGraphs(now, exercise: chosen.data[Graph.lift]?['exercise'] as String? ?? kept.exercise);
+  final before = kept.mine;
   final data = <Graph, Data>{};
   final mine = <Graph>{};
   for (final g in Graph.values) {
@@ -325,96 +309,174 @@ Future<({Shown shown, Set<Graph> mine})> _filled(Online online, Shown chosen, Da
   return (shown: chosen.copy(data: data), mine: mine);
 }
 
-/// The exercise of what is shown stays the chosen one, also once nobody sees it any more.
-Future<void> _keepExercise(Online online, SignIn by, Shown shown) async {
-  if (shown.data[Graph.lift]?['exercise'] case final String id) await online.keep(by, 'exercise', id);
+/// Everything this phone keeps of what is shown, for the account signed in. It is one value, written
+/// in one go, so that whenever the app is closed it is whole.
+class _Record {
+  _Record(Online online)
+    : this._(switch (online.kept[_key]) {
+        final Map<dynamic, dynamic> json => jsonDecode(jsonEncode(json)) as Data,
+        _ => <String, dynamic>{},
+      });
+  _Record._(this.json);
+
+  static const _key = 'see';
+  final Data json;
+
+  Future<void> save(Online online, SignIn by) => online.keep(by, _key, json);
+
+  /// The service's last answer and nothing else; null before the first.
+  Shown? get answer => json['answer'] == null ? null : Shown.fromJson(json['answer'] as Data);
+  set answer(Shown? value) => json['answer'] = value?.toJson();
+
+  /// What was chosen and is not known to have arrived, at most one for each part and for `may_name`:
+  /// `{'for': …}`, for the exercise also `{'exercise': …}`, and `{'on': …}`. All of them were made
+  /// on [answer]: an answer they no longer fit drops them.
+  Data get wants => (json['wants'] ??= <String, dynamic>{}) as Data;
+
+  /// What was sent since [answer], to know the service's state by where the answer to it was lost,
+  /// and how many sendings that was: each raises `n` by one at most.
+  List<dynamic> get sent => (json['sent'] ??= <dynamic>[]) as List<dynamic>;
+  int get tries => json['tries'] as int? ?? 0;
+
+  /// The answer to "Show the training on this phone on your profile?"
+  bool get agreed => json['agreed'] == true;
+
+  String? get exercise => json['exercise'] as String?;
+
+  /// The graphs whose numbers on the service came from this phone's history.
+  Set<Graph> get mine => {for (final name in (json['mine'] as List?) ?? const []) Graph.values.byName(name as String)};
+  set mine(Set<Graph> value) => json['mine'] = [for (final g in value) g.name];
+
+  /// Whether this want only takes from what is shown: it needs no asking first and always counts.
+  bool takes(String part) {
+    final want = wants[part] as Map;
+    if (part == 'may_name') return want['on'] == false;
+    final wanted = Audience.values.byName(want['for'] as String);
+    return wanted == Audience.nobody || wanted.index < (answer?.of(Graph.values.byName(part)).index ?? 0);
+  }
+
+  /// [answer] with what waits laid over it: what the page shows.
+  Shown? get page {
+    var shown = answer;
+    if (shown == null) return null;
+    for (final g in Graph.values) {
+      final want = wants[g.name] as Map?;
+      if (want == null) continue;
+      shown = shown!.withAudience(g, Audience.values.byName(want['for'] as String));
+      // Another exercise: the numbers there are those of the one before.
+      final other = want['exercise'];
+      if (other != null && other != shown.data[g]?['exercise']) shown = shown.copy(data: {...shown.data}..remove(g));
+    }
+    if (wants['may_name'] case final Map<dynamic, dynamic> want) shown = shown!.copy(mayName: want['on'] as bool);
+    return shown!.copy(data: {...shown.data}..removeWhere((g, _) => shown!.of(g) == Audience.nobody));
+  }
+
+  /// Whether [state] has what [part] wants.
+  bool _met(String part, Shown state) {
+    final want = wants[part] as Map;
+    if (part == 'may_name') return state.mayName == want['on'];
+    final g = Graph.values.byName(part);
+    final exercise = want['exercise'];
+    return state.of(g).name == want['for'] && (exercise == null || state.data[g]?['exercise'] == exercise);
+  }
+
+  /// Whether [state] is what was last answered, or that with what this phone has sent since.
+  bool _ours(Shown state) {
+    final last = answer;
+    if (last == null || state.n == last.n) return true;
+    if (state.n < last.n || state.n - last.n > tries) return false;
+    var states = <Shown>[last];
+    for (final body in sent) {
+      states = [...states, for (final one in states) _with(one, body as Data)];
+    }
+    return states.skip(1).any(state.sameAs);
+  }
+
+  /// Takes [state] as the service's. [answered] are the wants of the request it answers: they are
+  /// done with, unless changed while it was under way. What gives and no longer fits is dropped, and
+  /// [dropped] says so.
+  void hear(Shown state, DateTime now, {Data answered = const {}}) {
+    final ours = _ours(state);
+    for (final part in wants.keys.toList()) {
+      final was = answered[part];
+      final done = was != null && _plain(was) == _plain(wants[part]);
+      final met = _met(part, state);
+      // What takes away is kept until its own answer: it counts, whatever was said elsewhere.
+      if (!done && takes(part)) continue;
+      if (!met && !ours) {
+        dropped('', now);
+        wants.remove(part);
+      } else if (done || met) {
+        wants.remove(part);
+      }
+    }
+    answer = state;
+    json.remove('sent');
+    json.remove('tries');
+    // The exercise of what is shown stays the chosen one, unless another is on its way.
+    final shown = state.data[Graph.lift]?['exercise'];
+    if (shown != null && (wants['lift'] as Map?)?['exercise'] == null) json['exercise'] = shown;
+  }
+
+  /// Something chosen here will not be: [why] is empty where it was changed elsewhere. Nothing new is
+  /// sent by itself until the week is over.
+  void dropped(String why, DateTime now) {
+    json['dropped'] = why;
+    json['held'] = dateText(weekStart(now));
+  }
 }
 
-Future<void> _keep(Online online, SignIn by, Shown shown, Set<Graph> mine) async {
-  await _keepExercise(online, by, shown);
-  await online.keep(by, 'shown', shown.toJson());
-  await online.keep(by, 'mine', [for (final g in mine) g.name]);
-}
+/// What the page shows of what is chosen: the service's last answer with what waits laid over it.
+Shown? cachedShown(Online online) => _Record(online).page;
 
-Future<List<Outgoing>> _queued(Online online) async => [
-  for (final c in await online.waiting())
-    if (c.path == shownPath && c.failed == null) c,
-];
+/// The exercise chosen on this phone, also while nobody sees it.
+String? chosenExercise(Online online) => _Record(online).exercise;
+
+/// Null, or why something chosen on this phone was not saved: empty where it was changed elsewhere.
+String? shownDropped(Online online) => _Record(online).json['dropped'] as String?;
+
+Future<void> forgetDropped(Online online) async {
+  if (online.current case final by?) await (_Record(online)..json.remove('dropped')).save(online, by);
+}
 
 /// Whether the person has yet to say that the training on this phone may be shown: something is
 /// shown already, chosen before this sign-in, and the phone may hold someone else's training, or a
 /// little of one's own.
-bool mustAgree(Online online, Shown shown) => shown.any && online.kept['agreed'] != true;
+bool mustAgree(Online online) {
+  final kept = _Record(online);
+  return (kept.answer?.any ?? false) && !kept.agreed;
+}
 
 /// The answer to "Show the training on this phone on your profile?", kept until signing out.
 Future<void> agreeToShow(Online online, bool yes) async {
   if (online.current case final by?) {
-    await online.keep(by, 'agreed', yes);
-    await online.keep(by, 'asked', null);
-    await online.keep(by, 'held', null);
+    final kept = _Record(online)
+      ..json['agreed'] = yes
+      ..json.remove('asked')
+      ..json.remove('held');
+    await kept.save(online, by);
   }
 }
 
-/// What is chosen as this phone knows it: from the service, or what was last kept where it cannot be
-/// asked or a change still waits. Null when neither is there.
-Future<Shown?> loadShown(Online online) async {
-  final mine = online.hold();
-  if (mine == null) return null;
-  if ((await _queued(online)).isEmpty) {
-    try {
-      final shown = Shown.fromJson(await online.act(mine.by, 'GET', shownPath));
-      await online.keep(mine.by, 'shown', shown.toJson());
-      return shown;
-    } on Problem catch (p) {
-      // A service that does not know this yet: nothing of it is saved.
-      if (p.code == 'not_found') {
-        await online.keep(mine.by, 'shown', null);
-        rethrow;
-      }
-    }
-  }
-  return mine.still() ? cachedShown(online) : null;
+/// The parts that wait to be sent: those that only take away, and those that give.
+({Set<String> less, Set<String> more}) waitingShown(Online online) {
+  final kept = _Record(online);
+  final less = kept.wants.keys.where(kept.takes).toSet();
+  return (less: less, more: kept.wants.keys.toSet().difference(less));
 }
 
-/// What to send of a queued choice, asked just before it goes. It keeps the `n` it was made with, so
-/// that the service only takes away where something was chosen elsewhere meanwhile. Only where what
-/// is stored is what this phone's own sending left, does it count on from there: after an answer that
-/// was lost, or after the part of a choice that went first.
-Future<String> shownToSend(Online online, SignIn by, String body) async {
-  final stored = Shown.fromJson(await online.act(by, 'GET', shownPath));
-  final asked = jsonDecode(body) as Data;
-  final sent = [for (final one in (online.kept['sent'] as List?) ?? const []) one as String];
-  if (sent.any((one) => _plain(jsonDecode(one)) == _plain(stored.toJson()))) asked['n'] = stored.n + 1;
-  // What the service will keep if it does all of it, to know it by if its answer is lost.
-  final left = (asked['n'] as int) > stored.n ? jsonEncode(_with(stored, asked).toJson()) : null;
-  // The last few are enough: each was one try.
-  await online.keep(by, 'sent', [...sent.skip(sent.length > 4 ? sent.length - 4 : 0), ?left]);
-  return jsonEncode(asked);
+/// Takes back what waits to give. What takes away cannot be taken back.
+Future<void> forgetShown(Online online) async {
+  final by = online.current;
+  if (by == null) return;
+  final kept = _Record(online);
+  final more = waitingShown(online).more;
+  kept.wants.removeWhere((part, _) => more.contains(part));
+  await kept.save(online, by);
+  online.changed();
 }
 
-/// The answer to what was sent is what there is. Where it differs, another phone of the account said
-/// otherwise meanwhile: this one takes it over and sends nothing more until the person chooses again,
-/// or a new week begins. A choice of which something was left out that way is told to them.
-Future<void> shownAnswered(Online online, SignIn by, String label, String sent, Data answer) async {
-  if (answer['n'] is! int) return;
-  final kept = Shown.fromJson(answer), asked = jsonDecode(sent) as Data;
-  final left = [for (final one in (online.kept['sent'] as List?) ?? const []) one as String].lastOrNull;
-  final whole = left != null && _plain(jsonDecode(left)) == _plain(kept.toJson());
-  if (_differs(asked, kept)) await online.keep(by, 'held', online.kept['week'] ?? '');
-  if (label == _label) {
-    final given = _with(kept, asked);
-    final exercise = given.data[Graph.lift]?['exercise'], now = kept.data[Graph.lift]?['exercise'];
-    if (given.widerThan(kept) || (exercise != null && now != null && exercise != now)) {
-      await online.keep(by, 'dropped', true);
-    }
-  }
-  // Another part of the same choice may still wait: it counts on from here.
-  await online.keep(by, 'sent', whole ? [left] : null);
-  await _keepExercise(online, by, kept);
-  await online.keep(by, 'shown', kept.toJson());
-}
-
-/// Choosing and refreshing take turns: one that read before the other sent would send what was before.
+/// Sending and refreshing take turns: one that read before the other sent would send what was before.
 Future<T> _inTurn<T>(Online online, Future<T> Function() work) async {
   while (online.showing != null) {
     await online.showing;
@@ -429,171 +491,209 @@ Future<T> _inTurn<T>(Online online, Future<T> Function() work) async {
   }
 }
 
-/// Changes what is shown and sends it, or queues it. Throws the [Problem] the service gave, and one
-/// named `offline` when nothing is known of what is shown and it cannot be asked.
-Future<Sent> chooseShown(Online online, Shown Function(Shown) change, DateTime now) async {
-  final sent = await _inTurn(online, () => _choose(online, change, now));
-  if (sent == Sent.now && online.kept['asked'] == null && (cachedShown(online)?.any ?? false)) {
-    await refreshShown(online, now);
-  }
-  return sent;
+/// Asks what is stored, and takes it over.
+Future<Shown> _ask(Online online, SignIn by) async {
+  final state = Shown.fromJson(await online.act(by, 'GET', shownPath));
+  final kept = _Record(online)..hear(state, online.now());
+  await kept.save(online, by);
+  return state;
 }
 
-Future<Sent> _choose(Online online, Shown Function(Shown) change, DateTime now) async {
-  final mine = online.hold();
-  if (mine == null) throw Problem('signed_out');
-  await online.keep(mine.by, 'week', dateText(weekStart(now)));
-  // What still waits goes first, as it was made.
-  if ((await _queued(online)).isNotEmpty) await online.flush();
-  final waiting = await _queued(online);
-  Shown? base;
-  if (waiting.isEmpty) {
+/// One sending: noted first, so that it is known again if the answer is lost.
+Future<void> _put(Online online, SignIn by, Data body, Data answered) async {
+  final before = _Record(online);
+  before.json['tries'] = before.tries + 1;
+  Data bare(Object? one) => {...one as Data}..remove('n');
+  if (!before.sent.any((one) => _plain(bare(one)) == _plain(bare(body)))) {
+    before.sent.add(body);
+    // The last few are enough.
+    if (before.sent.length > 4) before.sent.removeAt(0);
+  }
+  await before.save(online, by);
+  final state = Shown.fromJson(await online.act(by, 'PUT', shownPath, body: body));
+  final kept = _Record(online)..hear(state, online.now(), answered: answered);
+  await kept.save(online, by);
+}
+
+/// Sends what waits, looking at the record and nothing else. Returns why something still waits, or
+/// null. What the service refuses is dropped, and said by [Online.shownRefused].
+Future<Problem?> sendShown(Online online) => _inTurn(online, () async {
+  final by = online.current;
+  if (by == null) return null;
+  while (identical(by, online.current)) {
+    var kept = _Record(online);
+    if (kept.wants.isEmpty) return null;
+    var answered = <String, dynamic>{
+      for (final part in kept.wants.keys)
+        if (kept.takes(part)) part: {...kept.wants[part] as Map},
+    };
     try {
-      base = Shown.fromJson(await online.act(mine.by, 'GET', shownPath));
+      if (answered.isNotEmpty) {
+        // What takes away goes first and alone, without asking: nothing can stand in its way.
+        await _put(online, by, {
+          'n': kept.answer!.n + 1,
+          for (final MapEntry(:key, :value) in answered.entries)
+            key: key == 'may_name' ? false : {'for': (value as Map)['for']},
+        }, answered);
+      } else {
+        final state = await _ask(online, by);
+        kept = _Record(online);
+        if (kept.wants.isEmpty) continue;
+        answered = {
+          for (final part in kept.wants.keys) part: {...kept.wants[part] as Map},
+        };
+        final filled = await _filled(kept, kept.page!, online.now());
+        final full = filled.shown.toJson();
+        kept = _Record(online);
+        kept.mine = {
+          ...kept.mine.where((g) => !answered.containsKey(g.name)),
+          ...filled.mine.where((g) => answered.containsKey(g.name)),
+        };
+        await kept.save(online, by);
+        await _put(online, by, {'n': state.n + 1, for (final part in answered.keys) part: full[part]}, answered);
+      }
     } on Problem catch (p) {
-      if (p.code == 'not_found') await online.keep(mine.by, 'shown', null);
-      if (p.code != 'offline') rethrow;
+      if (!identical(by, online.current)) return null;
+      if (p.waits) return p;
+      // Refused: not sent again, and the page goes back to what there is.
+      final after = _Record(online);
+      after.wants.removeWhere((part, want) => answered.isEmpty || _plain(answered[part]) == _plain(want));
+      after.json.remove('sent');
+      after.json.remove('tries');
+      after.dropped(p.sentence, online.now());
+      await after.save(online, by);
+      online.shownRefused = p;
+      online.changed();
     }
   }
-  if (!mine.still()) throw Problem('signed_out');
-  base ??= cachedShown(online);
-  // Nothing is sent by a phone that does not know what is chosen.
-  if (base == null) throw Problem('offline');
-  final next = change(base);
-  // One more than the last answer, never a time: what was said meanwhile elsewhere is not undone. A
-  // choice made while another waits counts no further than that one did.
-  final n = waiting.isEmpty ? base.n + 1 : (jsonDecode(waiting.first.body) as Data)['n'] as int;
-  final taken = _taken(base, next);
-  final picked = next.data[Graph.lift]?['exercise'] != base.data[Graph.lift]?['exercise'];
-  // Whether more of one's training is asked to be shown, or other training.
-  final gives =
-      Graph.values.any((g) => next.of(g).index > base!.of(g).index) || picked && next.of(Graph.lift) != Audience.nobody;
-  if (gives) {
-    if (mustAgree(online, base)) throw Problem('ask_first');
-    await online.keep(mine.by, 'agreed', true);
-  }
-  if (picked) await _keepExercise(online, mine.by, next);
-  final before = cachedShown(online);
-  await online.keep(mine.by, 'held', null);
+  return null;
+});
 
-  Future<Sent> send(String label, Data body) async {
-    try {
-      return await online.change(label, 'PUT', shownPath, body: body, account: mine.account);
-    } on Problem {
-      await online.keep(mine.by, 'shown', before?.toJson());
+/// What is chosen as this phone knows it: from the service, or what was last kept where it cannot be
+/// asked. Null when neither is there.
+Future<Shown?> loadShown(Online online) => _inTurn(online, () async {
+  final mine = online.hold();
+  if (mine == null) return null;
+  try {
+    await _ask(online, mine.by);
+  } on Problem catch (p) {
+    // A service that does not know this yet: nothing of it is saved.
+    if (p.code == 'not_found') {
+      await online.keep(mine.by, _Record._key, null);
       rethrow;
     }
   }
+  return mine.still() ? cachedShown(online) : null;
+});
 
-  List<Outgoing> labelled(bool less) => [
-    for (final c in waiting)
-      if ((c.label == lessShownLabel) == less) c,
-  ];
-
-  // My name on friends' pictures is nothing of my training: it goes alone too.
-  if (!gives && taken.isEmpty && next.mayName != base.mayName) {
-    await online.keep(mine.by, 'shown', next.copy(n: n).toJson());
-    return send(_label, {'n': n, 'may_name': next.mayName});
+/// Keeps what was chosen and sends it, or leaves it waiting. Throws the [Problem] the service gave,
+/// and one named `offline` when nothing is known of what is shown and it cannot be asked.
+Future<Sent> chooseShown(Online online, Shown Function(Shown) change, DateTime now) async {
+  final mine = online.hold();
+  if (mine == null) throw Problem('signed_out');
+  try {
+    await loadShown(online);
+  } on Problem catch (p) {
+    // Where the service cannot just now, what was last heard is chosen from.
+    if (!p.waits) rethrow;
   }
-
-  // What only takes away goes alone and before all else: nothing else there is can have it refused.
-  if (taken.isNotEmpty && !gives) {
-    final body = <String, dynamic>{for (final old in labelled(true)) ...jsonDecode(old.body) as Data, ...taken, 'n': n};
-    final given = [for (final old in labelled(false)) Shown.fromJson(jsonDecode(old.body) as Data)];
-    for (final old in waiting) {
-      await online.dismiss(old);
-    }
-    await online.keep(mine.by, 'shown', next.copy(n: n).toJson());
-    // What is shown more narrowly, not hidden, has its numbers sent anew.
-    if (taken.values.any((part) => part is Map && part['for'] != 'nobody')) await online.keep(mine.by, 'asked', null);
-    final sent = await send(lessShownLabel, body);
-    // What was given and still waits goes on waiting, without what has been taken back.
-    for (final was in given) {
-      final lower = was.copy(
-        who: {for (final g in Graph.values) g: taken.containsKey(g.name) ? next.of(g) : was.of(g)},
-        mayName: was.mayName && !taken.containsKey('may_name'),
-      );
-      try {
-        await send(_label, lower.toJson());
-      } on Problem {
-        // What takes away has gone; the rest was refused and is as before.
-      }
-    }
-    return sent;
-  }
-
-  if (!gives) return Sent.now;
-
-  final filled = await _filled(online, next, now);
-  final shown = filled.shown.copy(n: n);
   if (!mine.still()) throw Problem('signed_out');
-  for (final old in labelled(false)) {
-    await online.dismiss(old);
+  final kept = _Record(online);
+  final page = kept.page;
+  // Nothing is chosen on a phone that does not know what is shown.
+  if (page == null) throw Problem('offline');
+  final next = change(page);
+  final picked = next.data[Graph.lift]?['exercise'] != page.data[Graph.lift]?['exercise'];
+  // Whether more of one's training is asked to be shown, or other training.
+  final gives =
+      Graph.values.any((g) => next.of(g).index > page.of(g).index) || picked && next.of(Graph.lift) != Audience.nobody;
+  if (gives) {
+    if (mustAgree(online)) throw Problem('ask_first');
+    kept.json['agreed'] = true;
   }
-  await _keep(online, mine.by, shown, filled.mine);
-  return send(_label, shown.toJson());
+  for (final g in Graph.values) {
+    if (next.of(g) != page.of(g)) kept.wants[g.name] = {'for': next.of(g).name};
+  }
+  if (picked) {
+    final exercise = next.data[Graph.lift]?['exercise'] as String?;
+    kept.json['exercise'] = exercise;
+    if (next.of(Graph.lift) != Audience.nobody) {
+      kept.wants['lift'] = {'for': next.of(Graph.lift).name, 'exercise': exercise};
+    }
+  }
+  if (next.mayName != page.mayName) kept.wants['may_name'] = {'on': next.mayName};
+  // What is shown more narrowly is without its numbers until they are sent anew.
+  if (kept.wants.keys.any(
+    (part) => kept.takes(part) && part != 'may_name' && next.of(Graph.values.byName(part)) != Audience.nobody,
+  )) {
+    kept.json.remove('asked');
+  }
+  kept.json.remove('held');
+  final chosen = [for (final part in kept.wants.keys) part];
+  await kept.save(online, mine.by);
+  if (chosen.isEmpty) return Sent.now;
+  online.shownRefused = null;
+  await online.flush();
+  if (!mine.still()) throw Problem('signed_out');
+  if (online.shownRefused case final refused?) {
+    // Said now, to the one who chose.
+    await forgetDropped(online);
+    throw refused;
+  }
+  final after = _Record(online);
+  if (after.wants.isNotEmpty) return Sent.later;
+  if (after.json['asked'] == null && (after.answer?.any ?? false)) await refreshShown(online, now);
+  return Sent.now;
 }
 
 /// Sends anew what is shown if it has changed: once a week has ended for the year and the exercise,
 /// as it happens for the week. Asks the service nothing while nobody is shown anything, but once a
 /// week, since another phone may have chosen. Never throws.
-Future<void> refreshShown(Online online, DateTime now) => _inTurn(online, () => _refresh(online, now));
+Future<void> refreshShown(Online online, DateTime now) async {
+  if (online.current == null || !online.adult) return;
+  // What waits goes first.
+  if (_Record(online).wants.isNotEmpty) await online.flush();
+  await _inTurn(online, () => _refresh(online, now));
+}
 
 Future<void> _refresh(Online online, DateTime now) async {
   final mine = online.hold();
-  if (mine == null || !online.adult) return;
+  if (mine == null) return;
   try {
     final monday = dateText(weekStart(now));
-    await online.keep(mine.by, 'week', monday);
-    // Held for the week in which it was answered otherwise. It asks first in any case.
-    if (online.kept['held'] == monday) return;
-    final cached = cachedShown(online);
-    if (online.kept['asked'] == monday) {
-      if (cached == null || !cached.any || mustAgree(online, cached)) return;
-      if ((await _filled(online, cached, now)).shown.sameAs(cached)) return;
+    var kept = _Record(online);
+    // Held for the week in which it was answered otherwise.
+    if (kept.wants.isNotEmpty || kept.json['held'] == monday) return;
+    final cached = kept.answer;
+    if (kept.json['asked'] == monday) {
+      if (cached == null || !cached.any || !kept.agreed) return;
+      if ((await _filled(kept, cached, now)).shown.sameAs(cached)) return;
     }
-    // What waits goes first; the next time finds it sent.
-    if ((await _queued(online)).isNotEmpty) return;
-    final server = Shown.fromJson(await online.act(mine.by, 'GET', shownPath));
-    if (mustAgree(online, server)) {
-      // What is there stays as it is.
-      await online.keep(mine.by, 'shown', server.toJson());
-      await online.keep(mine.by, 'asked', monday);
-      return;
+    final server = await _ask(online, mine.by);
+    kept = _Record(online);
+    // What is there stays as it is, until the person agrees.
+    if (kept.agreed || !server.any) {
+      final filled = await _filled(kept, server, now);
+      if (!mine.still()) return;
+      kept = _Record(online)..mine = filled.mine;
+      await kept.save(online, mine.by);
+      if (server.any && !filled.shown.sameAs(server)) {
+        final full = filled.shown.toJson();
+        await _put(online, mine.by, {
+          'n': server.n + 1,
+          for (final g in Graph.values)
+            if (server.of(g) != Audience.nobody) g.name: full[g.name],
+        }, const {});
+      }
     }
-    final filled = await _filled(online, server, now);
-    if (!mine.still()) return;
-    final next = server.any && !filled.shown.sameAs(server) ? filled.shown.copy(n: server.n + 1) : null;
-    await _keep(online, mine.by, next ?? server, filled.mine);
-    await online.keep(mine.by, 'asked', monday);
-    if (next != null) await online.change(_weekly, 'PUT', shownPath, body: next.toJson(), account: mine.account);
+    await (_Record(online)..json['asked'] = monday).save(online, mine.by);
   } on Problem {
     // Tried again the next time.
   }
 }
 
-/// The parts of [to] that show less than in [from], as they are sent alone.
-Data _taken(Shown from, Shown to) => {
-  for (final g in Graph.values)
-    if (to.of(g).index < from.of(g).index) g.name: {'for': to.of(g).name},
-  if (from.mayName && !to.mayName) 'may_name': false,
-};
-
 /// [stored] with the parts that [body] has in their place; a part it has not stays.
 Shown _with(Shown stored, Data body) => Shown.fromJson({...stored.toJson(), ...body});
-
-/// Whether [answer] has something else where [asked] says something.
-bool _differs(Data asked, Shown answer) {
-  final has = answer.toJson();
-  for (final g in Graph.values) {
-    if (asked[g.name] case final Map<dynamic, dynamic> part) {
-      final other = has[g.name] as Map;
-      if (part['for'] != other['for']) return true;
-      if (part['data'] != null && _plain(part['data']) != _plain(other['data'])) return true;
-    }
-  }
-  return asked['may_name'] != null && asked['may_name'] != has['may_name'];
-}
 
 /// The year of a profile as it stands for the one looking at [now]: weeks after the last one sent are
 /// empty, and this week is there only with [week]. Null when nothing is left.

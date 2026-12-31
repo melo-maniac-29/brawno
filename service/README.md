@@ -103,8 +103,8 @@ when there is none.
 
 **What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
 `anyone`. And `may_name`. `PUT /v1/me/shown` is at most 1 KB. A part that is sent replaces the stored one; **one left
-out stays as it is** (so an app that does not know a later part never deletes it). The app sends all the parts when
-more is to be shown. **What only takes away goes alone**, as `{"n":…, "week":{"for":"nobody"}}`, the narrower `for`
+out stays as it is** (so an app that does not know a later part never deletes it). The app sends the parts chosen, and
+weekly the parts shown, with their numbers. **What only takes away goes alone**, as `{"n":…, "week":{"for":"nobody"}}`, the narrower `for`
 or `"may_name":false`, with nothing else in it that could have it refused; a part shown more narrowly is so without
 its numbers until the app sends them anew. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
 without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again shows nothing else.
@@ -132,11 +132,11 @@ come back with the spaces around them cut off.
   a used-up day such a one, late and with nothing to take, is answered with what is stored.
 - **After a sign-in**, where something is shown already, the app sends no numbers from that phone until the person
   has said once that its training may be shown. Taking away needs no yes.
-- **A choice still waiting to be sent keeps the `n` it was made with.** A `GET` never gives it a new one, and a
-  second choice made while the first waits takes its place with the same `n`. Before sending what waited, the app
-  does `GET`. If what is stored, `n` and all, is something this phone sent (the answer was lost), it goes on with
-  that `n` plus one. Otherwise it sends the choice as made: if `n` has moved, the service only takes away, the app
-  takes the answer over, the rest of the choice is dropped, and the person is told.
+- **What waits on the phone** is one record for each account: the last answer, and at most one choice for each part
+  and for `may_name` that has not arrived. What takes away goes first, alone, as `n` one above the last answer's,
+  without asking. Before anything that gives, the app does `GET`, and it goes only if the state is the one the choice
+  was made on, or that with what this phone has sent since (its answer lost): `n` then has moved by no more than the
+  number of sendings. Otherwise the choice is dropped and the person told.
 - **The app** takes the answer's state as its own. If it differs from what was sent, it sends again only when the
   person chooses again. After a sign-in, also on a new or reinstalled phone, it does `GET` before its first `PUT`
   and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`

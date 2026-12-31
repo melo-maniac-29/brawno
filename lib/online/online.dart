@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
-import 'package:fit_app/online/shown.dart' show lessShownLabel, shownAnswered, shownPath, shownToSend;
+import 'package:fit_app/online/shown.dart' show sendShown, shownPath;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
 import 'package:flutter/foundation.dart';
@@ -46,7 +46,6 @@ const _faultsHeld = 5;
 bool _takesAway(Outgoing change) =>
     change.path == coachEnd ||
     change.label == lessLabel ||
-    change.label == lessShownLabel ||
     (change.method == 'PUT' && change.path.startsWith('/v1/blocks/'));
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
@@ -67,6 +66,7 @@ class Online extends ChangeNotifier {
     required this.vault,
     Send? send,
     this.retryAfter = const Duration(minutes: 1),
+    this.now = DateTime.now,
   }) {
     api = Api(base, token: () => _session?.token, send: send, heardMe: _heardMe);
   }
@@ -82,6 +82,9 @@ class Online extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// The clock, by which what is sent of one's training is worked out.
+  final DateTime Function() now;
 
   /// How soon what had to wait is tried again while the app is open.
   final Duration retryAfter;
@@ -112,8 +115,11 @@ class Online extends ChangeNotifier {
   /// Whether the last session ended because the person left, and not because the service ended it.
   var leaving = false;
 
-  /// The choosing or refreshing of what is shown that is under way.
+  /// The sending of what is shown that is under way.
   Future<void>? showing;
+
+  /// What the service last refused of what was chosen to be shown.
+  Problem? shownRefused;
 
   /// Says that what is shown of the account should be read again.
   void changed() => notifyListeners();
@@ -458,12 +464,22 @@ class Online extends ChangeNotifier {
     final sender = api.as(mine.token);
     var changed = false;
     var stopped = false;
+    // What people see waits in a record of its own, and what it takes away goes before all else.
+    final before = jsonEncode(kept['see']);
+    final shown = await sendShown(this);
+    if (shown != null) _held = shown;
+    if (identical(mine, _session) && jsonEncode(kept['see']) != before) changed = true;
     // Those that keep failing, passed by in this round, and why the last one failed.
     final passed = <int>{};
     Problem? behind;
     while (identical(mine, _session)) {
       // Read each time: one may have been removed meanwhile.
       var queued = [...(await store.outbox(account: mine.accountId)).where((c) => c.failed == null)];
+      // Left by an earlier try of this app, which kept such choices here.
+      for (final old in queued.where((c) => c.path == shownPath)) {
+        await store.outboxRemove(id: old.id);
+      }
+      queued.removeWhere((c) => c.path == shownPath);
       if (passed.isNotEmpty) {
         final held = <String>{};
         for (final change in queued.where((c) => passed.contains(c.id))) {
@@ -478,16 +494,14 @@ class Online extends ChangeNotifier {
       final change = queued.where(_takesAway).firstOrNull ?? queued.firstOrNull;
       if (change == null || !identical(mine, _session)) break;
       try {
-        final body = change.path == shownPath ? await shownToSend(this, mine, change.body) : change.body;
-        if (!identical(mine, _session)) break;
-        final answer = await sender.write(
+        final body = change.body;
+        await sender.write(
           change.method == _first ? 'PUT' : change.method,
           change.path,
           body: body.isEmpty ? null : body,
           writeId: change.writeId,
         );
-        _held = null;
-        if (change.path == shownPath) await shownAnswered(this, mine, change.label, body, answer);
+        _held = shown;
         await _sent(change);
         changed = true;
       } on Problem catch (p) {
@@ -525,8 +539,8 @@ class Online extends ChangeNotifier {
     _retry?.cancel();
     if (behind != null) _held = behind;
     // While the app is open. It also tries when the app comes back into view.
-    if (stopped || behind != null) {
-      _retry = Timer(waitFor(behind ?? _held), flush);
+    if (stopped || behind != null || shown != null) {
+      _retry = Timer(waitFor(behind ?? _held ?? shown), flush);
     }
     if (changed) notifyListeners();
   }

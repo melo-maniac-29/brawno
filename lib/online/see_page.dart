@@ -47,8 +47,8 @@ class _SeePageState extends State<SeePage> {
   var _asked = 0;
   var _busy = false;
 
-  /// A choice made on this phone was left out, and has not been chosen over since.
-  var _dropped = false;
+  /// Why a choice made on this phone was not saved, until chosen over.
+  String? _dropped;
 
   Future<_Data> _load() async {
     final now = widget.now();
@@ -61,9 +61,9 @@ class _SeePageState extends State<SeePage> {
       problem = p.code == 'not_found' ? _notNow : p.sentence;
     }
     final part = online!;
-    if (part.kept['dropped'] == true) {
-      _dropped = true;
-      if (part.current case final by?) await part.keep(by, 'dropped', null);
+    if (shownDropped(part) case final why?) {
+      _dropped = why;
+      await forgetDropped(part);
       part.changed();
     }
     final lifts = await liftChoices(now);
@@ -74,13 +74,21 @@ class _SeePageState extends State<SeePage> {
       problem: problem,
       year: own[Graph.year] == null ? null : yearSeen(own[Graph.year]!, null, now),
       lifts: lifts,
-      without: id == null || lifts.any((l) => l.exercise.id == id) ? null : await store.exercise(id: id),
+      without: id == null || lifts.any((l) => l.exercise.id == id) ? null : await _named(id),
     );
   }
 
+  /// Null for an exercise of a newer app, which knows more of them.
+  Future<Exercise?> _named(String id) async {
+    try {
+      return await store.exercise(id: id);
+    } on Object {
+      return null;
+    }
+  }
+
   /// The exercise chosen, if any: as it is shown, or else as this phone remembers it.
-  String? _picked(Shown? shown) =>
-      shown?.data[Graph.lift]?['exercise'] as String? ?? online!.kept['exercise'] as String?;
+  String? _picked(Shown? shown) => shown?.data[Graph.lift]?['exercise'] as String? ?? chosenExercise(online!);
 
   Future<void> _change(Shown Function(Shown) change) async {
     if (_busy) return;
@@ -229,19 +237,21 @@ class _SeePageState extends State<SeePage> {
                         style: dim,
                       ),
                     ),
-                    if (_dropped)
+                    if (_dropped case final why?)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            'A choice made on this phone was not saved, because this was changed somewhere else in '
-                            'the meantime. Below is what is set now.',
+                            why.isEmpty
+                                ? 'A choice made on this phone was not saved, because this was changed somewhere else '
+                                      'in the meantime. Below is what is set now.'
+                                : 'A choice made on this phone was not saved. $why Below is what is set now.',
                             style: TextStyle(color: context.colors.hotText),
                           ),
                         ),
                       ),
-                    if (shown != null && mustAgree(online!, shown)) ...[
+                    if (shown != null && mustAgree(online!)) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                         child: Text(

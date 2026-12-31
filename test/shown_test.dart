@@ -265,7 +265,13 @@ void main() {
     /// A phone, [fresh] as after installing anew.
     Future<Online> phone(WidgetTester tester) async {
       final vault = FakeVault()..text = jsonEncode({'token': 't', 'account': FakeService.myId, 'adult': true});
-      final part = Online(Uri.parse('https://example.com'), google: FakeGoogle(), vault: vault, send: service.send);
+      final part = Online(
+        Uri.parse('https://example.com'),
+        google: FakeGoogle(),
+        vault: vault,
+        send: service.send,
+        now: () => now,
+      );
       await tester.runAsync(part.load);
       return part;
     }
@@ -344,7 +350,7 @@ void main() {
       await tester.runAsync(two.flush);
       expect((whoSees('week'), whoSees('year')), ('nobody', 'nobody'));
       expect(cachedShown(two)!.of(Graph.week), Audience.nobody);
-      expect(two.kept['dropped'], isTrue);
+      expect(shownDropped(two), isNotNull);
       two.dispose();
     });
 
@@ -359,13 +365,13 @@ void main() {
       service.offline = false;
       await tester.runAsync(one.flush);
       expect(whoSees('year'), 'anyone');
-      expect(one.kept['dropped'], isNot(true));
+      expect(shownDropped(one), isNull);
       // And chosen with internet, straight after a lost one.
       loseNextAnswer();
       await choose(tester, one, Graph.week, Audience.friends);
       await choose(tester, one, Graph.year, Audience.friends);
       expect((whoSees('year'), whoSees('week')), ('friends', 'friends'));
-      expect(one.kept['dropped'], isNot(true));
+      expect(shownDropped(one), isNull);
       one.dispose();
     });
 
@@ -377,7 +383,7 @@ void main() {
       elsewhereNobody(n: 1);
       await tester.runAsync(one.flush);
       expect(whoSees('year'), 'nobody');
-      expect(one.kept['dropped'], isTrue);
+      expect(shownDropped(one), isNotNull);
       one.dispose();
     });
 
@@ -393,7 +399,7 @@ void main() {
       await tester.runAsync(one.flush);
       expect((whoSees('year'), whoSees('week')), ('nobody', 'nobody'));
       expect(cachedShown(one)!.any, isFalse);
-      expect(one.kept['dropped'], isTrue);
+      expect(shownDropped(one), isNotNull);
       one.dispose();
     });
 
@@ -456,7 +462,7 @@ void main() {
       service.offline = false;
       await tester.runAsync(one.flush);
       expect((whoSees('year'), whoSees('week')), ('nobody', 'friends'));
-      expect(one.kept['dropped'], isNot(true));
+      expect(shownDropped(one), isNull);
       // And the other way round: given and taken back before either went.
       service.offline = true;
       await choose(tester, one, Graph.year, Audience.anyone);
@@ -464,7 +470,7 @@ void main() {
       service.offline = false;
       await tester.runAsync(one.flush);
       expect((whoSees('year'), whoSees('week')), ('nobody', 'friends'));
-      expect(one.kept['dropped'], isNot(true));
+      expect(shownDropped(one), isNull);
       one.dispose();
     });
 
@@ -515,12 +521,12 @@ void main() {
       final one = await phone(tester);
       await trained(tester);
       await choose(tester, one, Graph.year, Audience.friends);
-      expect(mustAgree(one, cachedShown(one)!), isFalse);
+      expect(mustAgree(one), isFalse);
       service.answers['DELETE /v1/sessions/current'] = null;
       await tester.runAsync(one.signOut);
       final again = await phone(tester);
       await tester.runAsync(() => loadShown(again));
-      expect(mustAgree(again, cachedShown(again)!), isTrue);
+      expect(mustAgree(again), isTrue);
     });
 
     Map<String, dynamic>? liftSent() => ((server['lift'] as Map)['data'] as Map?)?.cast<String, dynamic>();
@@ -572,7 +578,7 @@ void main() {
       expect(liftSent(), isNull);
       await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
       expect(liftSent(), isNull);
-      expect(one.kept['exercise'], 'barbell-deadlift');
+      expect(chosenExercise(one), 'barbell-deadlift');
     });
 
     testWidgets('a phone that lost against another sends again in a new week, without what was dropped', (
@@ -592,7 +598,7 @@ void main() {
       };
       await choose(tester, one, Graph.week, Audience.friends);
       expect(whoSees('week'), 'nobody');
-      expect(one.kept['dropped'], isTrue);
+      expect(shownDropped(one), isNotNull);
       service.answers['PUT /v1/me/shown'] = (Asked a) =>
           server = _merged(server, (a.body! as Map).cast<String, dynamic>());
       final sent = puts().length;
@@ -661,9 +667,16 @@ void main() {
       server = nothing();
       service = FakeService()
         ..answers['GET /v1/me/shown'] = ((Asked _) => server)
-        ..answers['PUT /v1/me/shown'] = (Asked asked) => server = (asked.body! as Map).cast<String, Object?>();
+        ..answers['PUT /v1/me/shown'] = (Asked asked) =>
+            server = {...server, ...(asked.body! as Map).cast<String, Object?>()};
       final vault = FakeVault()..text = jsonEncode({'token': 't', 'account': account, 'adult': true});
-      part = Online(Uri.parse('https://example.com'), google: FakeGoogle(), vault: vault, send: service.send);
+      part = Online(
+        Uri.parse('https://example.com'),
+        google: FakeGoogle(),
+        vault: vault,
+        send: service.send,
+        now: () => now,
+      );
       await tester.runAsync(part.load);
     }
 
@@ -695,7 +708,8 @@ void main() {
         'for': 'friends',
         'data': {'weeks': '${'-' * 44}10000001', 'to': '2026-12-21'},
       });
-      expect(sent().single['lift'], {'for': 'nobody'});
+      // Only what was chosen goes: a part left out stays as it is.
+      expect(sent().single.keys, ['n', 'year']);
       expect(sent().single['n'], greaterThan(0));
 
       await tester.core(() => finished('Extra', DateTime(2026, 12, 30, 7)));
@@ -719,15 +733,17 @@ void main() {
         () => chooseShown(part, (s) => s.withAudience(Graph.year, Audience.nobody), now),
       );
       expect(result, Sent.later);
-      final queued = (await tester.runAsync(part.waiting))!.single;
-      expect(queued.label, lessShownLabel);
-      final body = jsonDecode(queued.body) as Map;
-      expect(body['year'], {'for': 'nobody'});
-      // Above what this phone knows, so it counts, and below whatever another phone said since.
-      expect(body['n'], before + 1);
+      expect(waitingShown(part).less, {'year'});
+      expect(cachedShown(part)!.of(Graph.year), Audience.nobody);
       service.offline = false;
       await tester.runAsync(part.flush);
-      expect(sent().last['year'], {'for': 'nobody'});
+      // Above what this phone knows, so it counts, and below whatever another phone said since.
+      expect(sent().last, {
+        'n': before + 1,
+        'year': {'for': 'nobody'},
+      });
+      expect(waitingShown(part).less, isEmpty);
+      part.dispose();
     });
 
     testWidgets('another phone’s choice is kept, and a phone without history takes nothing away', (tester) async {
@@ -759,7 +775,13 @@ void main() {
     testWidgets('someone under 18 is not asked about', (tester) async {
       await start(tester);
       final vault = FakeVault()..text = jsonEncode({'token': 't', 'account': FakeService.myId, 'adult': false});
-      part = Online(Uri.parse('https://example.com'), google: FakeGoogle(), vault: vault, send: service.send);
+      part = Online(
+        Uri.parse('https://example.com'),
+        google: FakeGoogle(),
+        vault: vault,
+        send: service.send,
+        now: () => now,
+      );
       await tester.runAsync(part.load);
       await tester.runAsync(() => refreshShown(part, now));
       expect(service.asked, isEmpty);

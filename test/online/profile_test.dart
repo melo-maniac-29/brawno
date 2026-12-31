@@ -234,7 +234,7 @@ void main() {
         ..answers.addAll({
           'GET /v1/me': FakeService.me(),
           'GET /v1/me/shown': ((Asked _) => shown),
-          'PUT /v1/me/shown': (Asked a) => shown = (a.body! as Map).cast<String, Object?>(),
+          'PUT /v1/me/shown': (Asked a) => shown = {...shown, ...(a.body! as Map).cast<String, Object?>()},
           'GET /v1/me/plans': {'items': <Object>[], 'next': null},
         });
     });
@@ -288,7 +288,7 @@ void main() {
 
     testWidgets('a choice that was dropped is said, under You and on the page, once', (tester) async {
       online = await signedIn(mine);
-      await tester.runAsync(() => online!.keep(online!.current!, 'dropped', true));
+      await tester.runAsync(() => online!.keep(online!.current!, 'see', {'dropped': ''}));
       await open(tester, Scaffold(body: AccountRows(now: () => now)));
       expect(find.text('A choice of what people see was not saved'), findsOneWidget);
       await hit(tester, find.text('A choice of what people see was not saved'));
@@ -330,9 +330,33 @@ void main() {
     testWidgets('an exercise there is not enough of yet is said plainly', (tester) async {
       online = await signedIn(mine);
       await trained(tester);
-      await tester.runAsync(() => online!.keep(online!.current!, 'exercise', 'barbell-deadlift'));
+      await tester.runAsync(() => online!.keep(online!.current!, 'see', {'exercise': 'barbell-deadlift'}));
       await open(tester, SeePage(now: () => now));
       expect(find.text('Not enough of Barbell deadlift yet to draw it'), findsOneWidget);
+    });
+
+    testWidgets('an exercise this app does not know has no name, and Nobody can still be chosen', (tester) async {
+      shown = {
+        ...shown,
+        'n': 3,
+        'lift': {
+          'for': 'friends',
+          'data': {
+            'exercise': 'moon-squat',
+            'reps': 5,
+            'from': '2026-11',
+            'weights': [60000, 75000],
+          },
+        },
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, SeePage(now: () => now));
+      expect(find.text('One exercise over time'), findsOneWidget);
+      await hit(tester, find.text('One exercise over time'));
+      await hit(tester, find.text('Who sees it'));
+      await hit(tester, find.text('Nobody').last);
+      expect((shown['lift']! as Map)['for'], 'nobody');
     });
 
     testWidgets('the exercise is chosen from those with weights in two months', (tester) async {
@@ -438,18 +462,22 @@ void main() {
 
   group('a Nobody still waiting', () {
     Future<FakeService> waiting(WidgetTester tester) async {
-      final fake = FakeService()..offline = true;
+      final fake = FakeService()
+        ..answers['GET /v1/me/shown'] = {
+          'n': 1,
+          'year': {'for': 'friends'},
+          'lift': {'for': 'nobody'},
+          'week': {'for': 'friends'},
+          'may_name': false,
+        };
       online = await signedIn(fake);
+      await tester.runAsync(() => loadShown(online!));
+      fake.offline = true;
       await tester.runAsync(
-        () => online!.change(
-          lessShownLabel,
-          'PUT',
-          shownPath,
-          body: {
-            'n': 2,
-            'year': {'for': 'nobody'},
-            'week': {'for': 'nobody'},
-          },
+        () => chooseShown(
+          online!,
+          (s) => s.withAudience(Graph.year, Audience.nobody).withAudience(Graph.week, Audience.nobody),
+          now,
         ),
       );
       await open(tester, const AccountPage());

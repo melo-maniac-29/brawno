@@ -118,10 +118,10 @@ class _ProfilePageState extends State<ProfilePage> {
       // Worked out here as it is sent; what only another phone knows is drawn as that one sent it.
       final own = await ownGraphs(
         now,
-        exercise: shown.data[Graph.lift]?['exercise'] as String? ?? online!.kept['exercise'] as String?,
+        exercise: shown.data[Graph.lift]?['exercise'] as String? ?? chosenExercise(online!),
       );
       // Until this phone's training may be shown, others see what was there.
-      final theirs = mustAgree(online!, shown);
+      final theirs = mustAgree(online!);
       Data? of(Graph g) => shown!.of(g) == Audience.nobody ? null : (theirs ? null : own[g]) ?? shown.data[g];
       // Before anything is said, the year is shown to its owner alone.
       final year = shown.answered ? of(Graph.year) : own[Graph.year];
@@ -240,7 +240,7 @@ class _AccountPageState extends State<AccountPage> {
 
   /// That someone can still read, when they can: the end of coaching, or a choice to show less, has
   /// not reached the service.
-  Future<bool> _leaveSeen(Outgoing? end, List<Outgoing> less, int others) async =>
+  Future<bool> _leaveSeen(Outgoing? end, Set<String> less, int others) async =>
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -267,17 +267,16 @@ class _AccountPageState extends State<AccountPage> {
       false;
 
   /// What the changes that wait take away, in words.
-  String _stillSeen(List<Outgoing> less) {
+  String _stillSeen(Set<String> less) {
     const named = {
       'year': 'your year',
       'lift': 'your exercise over time',
       'week': 'your week',
       'may_name': 'your name on friends’ pictures',
     };
-    final keys = {for (final change in less) ...(jsonDecode(change.body) as Map).keys};
     final words = [
       for (final MapEntry(:key, :value) in named.entries)
-        if (keys.contains(key)) value,
+        if (less.contains(key)) value,
     ];
     return words.length < 2 ? words.join() : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
   }
@@ -289,19 +288,18 @@ class _AccountPageState extends State<AccountPage> {
     try {
       var waiting = await _unsent();
       Outgoing? end() => waiting.where((c) => c.label.startsWith(endLabel)).firstOrNull;
-      List<Outgoing> less() => [
-        for (final c in waiting)
-          if (c.label == lessShownLabel) c,
-      ];
+      Set<String> less() => waitingShown(online!).less;
+      // What gives and waits counts as one change, and so does what takes away.
+      int choices() => (less().isEmpty ? 0 : 1) + (waitingShown(online!).more.isEmpty ? 0 : 1);
       // Deleting the account ends both too. Otherwise they are tried once more before they are lost.
       if (ask && (end() != null || less().isNotEmpty)) {
         await online!.flush();
         waiting = await _unsent();
       }
-      final unsent = waiting.length;
+      final unsent = waiting.length + choices();
       if (!mounted || !online!.signedIn) return;
       if (ask && (end() != null || less().isNotEmpty)) {
-        final others = unsent - less().length - (end() == null ? 0 : 1);
+        final others = unsent - (less().isEmpty ? 0 : 1) - (end() == null ? 0 : 1);
         if (!await _leaveSeen(end(), less(), others) || !mounted) return;
       } else if (ask && unsent > 0) {
         final sure = await confirm(
@@ -347,12 +345,26 @@ class _AccountPageState extends State<AccountPage> {
           Text(reason, style: TextStyle(color: context.colors.hotText))
         else
           Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
-        // What takes away cannot be taken back: the pages say it is so already.
-        if (change.failed != null || change.label != lessShownLabel)
-          TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),
+        TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),
       ],
     ),
   );
+
+  /// The choices of what people see that wait: what takes away cannot be taken back.
+  List<Widget> _chosen(TextStyle dim) {
+    final (:less, :more) = waitingShown(online!);
+    Widget row(String label, {bool removable = false}) => Ruled(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
+          if (removable) TextAction('Remove', () => forgetShown(online!), semanticLabel: 'Remove $label'),
+        ],
+      ),
+    );
+    return [if (less.isNotEmpty) row(lessShownLabel), if (more.isNotEmpty) row('What people see', removable: true)];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -387,9 +399,10 @@ class _AccountPageState extends State<AccountPage> {
                 'They see nothing of you, and you nothing of them.',
                 () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage(blocked: true))),
               ),
-              if (waiting.data case final changes? when changes.isNotEmpty) ...[
+              if ((waiting.data?.isNotEmpty ?? false) || _chosen(dim).isNotEmpty) ...[
                 const SectionTitle('Changes on their way'),
-                for (final change in changes) _change(change, dim),
+                ..._chosen(dim),
+                for (final change in waiting.data ?? const <Outgoing>[]) _change(change, dim),
               ],
             ],
           ),

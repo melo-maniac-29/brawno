@@ -55,13 +55,13 @@ class AccountRows extends StatelessWidget {
                   ? ValueRow('A change could not be sent', forward: true, onTap: () => open(const AccountPage()))
                   : const SizedBox.shrink(),
             ),
-            if (cachedShown(online!) case final shown? when mustAgree(online!, shown))
+            if (mustAgree(online!))
               ValueRow(
                 'Your training here is not on your profile',
                 forward: true,
                 onTap: () => open(SeePage(now: now)),
               ),
-            if (online!.kept['dropped'] == true)
+            if (shownDropped(online!) != null)
               ValueRow(
                 'A choice of what people see was not saved',
                 forward: true,
