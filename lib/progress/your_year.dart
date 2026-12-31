@@ -63,7 +63,6 @@ class _YourYearPageState extends State<YourYearPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The night sky: one star for each workout of the year. Nothing is written on it.
           ColoredBox(
             color: Skies.night.sky,
             child: pages.length == 1
@@ -84,10 +83,6 @@ class _YourYearPageState extends State<YourYearPage> {
                       ),
                     ),
                   ),
-          ),
-          SizedBox(
-            height: MediaQuery.sizeOf(context).height * (MediaQuery.sizeOf(context).height < 600 ? 0.2 : 0.4),
-            child: Scene(Time.night, stars: review.count, child: const SizedBox.expand()),
           ),
           Expanded(
             child: AnimatedSwitcher(
@@ -128,17 +123,36 @@ class _YourYearPageState extends State<YourYearPage> {
     );
   }
 
-  /// Words on the margin, on the ground under the sky.
-  Widget _words(List<Widget> children) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-  );
+  /// The night sky, one star for each workout of the year, in a band that nothing is written on;
+  /// then the hills. The words stand on the night above the hills, or on the ground below them.
+  Widget _night(BuildContext context, List<Widget> words, {bool night = false}) {
+    final high = MediaQuery.sizeOf(context).height;
+    final said = Padding(
+      padding: EdgeInsets.fromLTRB(24, 8, 24, night ? 96 : 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: words),
+    );
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Scene(
+            Time.night,
+            stars: widget.review.count,
+            hills: 0,
+            child: SizedBox(height: high * (high < 600 ? 0.15 : 0.3)),
+          ),
+          Scene(Time.night, hills: 80, child: night ? said : const SizedBox(height: 96)),
+          if (!night) said,
+        ],
+      ),
+    );
+  }
 
   Widget _howMany(BuildContext context) {
     final review = widget.review;
     final said = '${review.count == 1 ? 'workout' : 'workouts'}, in ${plural(review.weeksWith, 'week')}';
-    return _words([
-      Text('Your ${review.year}', style: AppType.say.copyWith(color: context.colors.dim)),
+    return _night(context, night: true, [
+      Text('Your ${review.year}', style: AppType.say.copyWith(color: AppColors.dark.dim)),
       const SizedBox(height: 12),
       Semantics(
         label: '${review.count} $said',
@@ -157,7 +171,7 @@ class _YourYearPageState extends State<YourYearPage> {
 
   Widget _lift(BuildContext context, Grown grown) {
     final lift = sharedLift(grown);
-    return _words([
+    return _night(context, [
       Text(lift.exercise, style: AppType.say.copyWith(color: context.colors.dim)),
       const SizedBox(height: 12),
       Semantics(

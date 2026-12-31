@@ -69,42 +69,6 @@ class Counted extends StatelessWidget {
   }
 }
 
-/// The year as it stands on You, under the month: the number and the marks, and a way to the page.
-class YearBlock extends StatelessWidget {
-  const YearBlock(this.year, {super.key, required this.onTap});
-  final YearMarksData year;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: 'Your year. ${year.spoken}',
-    onTap: onTap,
-    excludeSemantics: true,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(child: Counted(year.count, number: 34, word: 34)),
-                Glyph(Glyphs.forward, size: 16, color: context.colors.dim),
-              ],
-            ),
-            YearMarks(year.weeks, current: year.current, height: 64),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class YearPage extends StatelessWidget {
   const YearPage({super.key, this.now = DateTime.now});
   final DateTime Function() now;
@@ -170,7 +134,7 @@ class YearPage extends StatelessWidget {
               children: [
                 Counted(year.count, number: 96, word: 34),
                 Text(year.since(now()), style: AppType.say),
-                Text('One star for each workout.', style: AppType.text.copyWith(color: dim)),
+                Text('One dot for each workout.', style: AppType.text.copyWith(color: dim)),
               ],
             ),
           ),

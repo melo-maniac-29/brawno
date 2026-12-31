@@ -217,8 +217,8 @@ void main() {
     await open(tester, const Scaffold(body: YouTab()));
     double top(Finder found) => tester.getTopLeft(found).dy;
     final me = find.text('Your profile');
-    expect(top(me), greaterThan(top(find.text('You'))));
-    expect(top(me), lessThan(top(find.textContaining('workout').first)));
+    expect(top(me), greaterThan(top(find.textContaining('workouts since'))));
+    expect(top(me), lessThan(top(find.text('Every star is a day you went.'))));
     expect(top(find.text('People')), greaterThan(top(find.text('Body weight'))));
     expect(
       tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,

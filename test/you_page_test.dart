@@ -1,4 +1,4 @@
-// The You tab: one number, what got stronger, the month, then three rows.
+// The You tab: a night of stars, what got stronger, then the rows and the month.
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/history_page.dart';
@@ -84,9 +84,8 @@ void main() {
 
   testWidgets('before the first workout there is nothing yet, no calendar and no zero', (tester) async {
     await tester.show(you());
-    expect(find.text('You'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Nothing yet'), findsOneWidget);
+    expect(find.text('Go to my first workout'), findsOneWidget);
     expect(find.text('Your first star comes with your first workout.'), findsOneWidget);
     expect(find.text('December'), findsNothing);
     expect(find.textContaining('0'), findsNothing);
@@ -96,46 +95,26 @@ void main() {
     expect(find.byType(BodyWeightPage), findsOneWidget);
   });
 
-  testWidgets('weeks in a row is the big number, and with one week the workouts of the month', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.core(() => lifted(DateTime(2026, 12, 28, 18)));
+  testWidgets('every workout is counted once, over the stars, with the weeks in a row by the month', (tester) async {
+    await tester.core(() => lifted(DateTime(2026, 8, 3, 18)));
     await tester.show(you());
-    expect(said('1 workout this month'), findsOneWidget);
+    expect(find.text('1 workout since August'), findsOneWidget);
+    expect(find.text('Every star is a day you went.'), findsOneWidget);
     expect(find.textContaining('in a row'), findsNothing);
+    expect(find.text('What you do most'), findsNothing, reason: 'nothing in the last 3 months');
 
     await tester.core(() async {
-      for (final day in [21, 14, 7]) {
+      for (final day in [28, 21, 14, 7]) {
         await lifted(DateTime(2026, 12, day, 18));
       }
     });
     await tester.show(const SizedBox());
     await tester.show(you());
-    expect(said('4 weeks in a row with a workout'), findsOneWidget);
-    // Read as it stands: the title, the number, then Settings.
-    final read = [for (final node in tester.semantics.simulatedAccessibilityTraversal()) node.label];
-    int at(String label) => read.indexWhere((said) => said.startsWith(label));
-    expect(at('You'), lessThan(at('4 weeks in a row')));
-    expect(at('4 weeks in a row'), lessThan(at('Settings')));
-    handle.dispose();
-  });
-
-  testWidgets('a broken run shows the workouts of the month, or no number at all', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.core(() => lifted(DateTime(2026, 8, 3, 18)));
-    await tester.show(you());
-    expect(said(RegExp('this month|in a row')), findsNothing);
-    expect(find.textContaining(RegExp(r'^0\b')), findsNothing);
-    expect(find.text('What you do most'), findsNothing, reason: 'nothing in the last 3 months');
-
-    await tester.core(() async {
-      await lifted(DateTime(2026, 12, 1, 18));
-      await lifted(DateTime(2026, 12, 2, 18));
-    });
-    await tester.show(const SizedBox());
-    await tester.show(you());
-    expect(said('2 workouts this month'), findsOneWidget);
-    expect(said(RegExp('in a row')), findsNothing);
-    handle.dispose();
+    tester.view.physicalSize = const Size(360, 2400);
+    await tester.answer();
+    expect(find.text('5 workouts since August'), findsOneWidget);
+    expect(find.text('4 weeks in a row with a workout'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+ workouts')), findsOneWidget, reason: 'the count is said once');
   });
 
   testWidgets('a warm-up alone does not count, stretches alone do', (tester) async {
@@ -149,7 +128,7 @@ void main() {
       await parts(DateTime(2026, 12, 2, 18), [part(core.Section.stretch, bench)], did: {core.Section.stretch});
     });
     await tester.show(you());
-    expect(said('1 workout this month'), findsOneWidget);
+    expect(said('1 workout since December'), findsOneWidget);
     expect(said('Wednesday 2 December, Parts'), findsOneWidget);
     // The calendar has every workout; only the numbers leave a warm-up out.
     expect(said('Tuesday 1 December, Parts'), findsOneWidget);
@@ -197,7 +176,7 @@ void main() {
     });
     await tester.show(you());
     expect(find.text('Getting stronger'), findsOneWidget);
-    expect(find.text('10 kg less help'), findsOneWidget);
+    expect(find.text('−10 kg'), findsOneWidget);
     expect(find.text('20 kg help now, since October'), findsOneWidget);
   });
 
@@ -242,12 +221,9 @@ void main() {
     expect(find.text('Not written down yet'), findsOneWidget);
   });
 
-  testWidgets('with less motion the number is there at once', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  testWidgets('nothing moves by itself', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 28, 18)));
     await tester.show(you());
-    expect(tester.widget<Rise>(find.byType(Rise)).duration, Duration.zero);
     expect(tester.hasRunningAnimations, isFalse);
   });
 
@@ -265,7 +241,7 @@ void main() {
       await tester.show(you(), textScale: 2, dark: dark);
       tester.view.physicalSize = const Size(320, 568);
       await tester.answer();
-      expect(said('160 weeks in a row with a workout'), findsOneWidget);
+      expect(said(RegExp('^160 workouts since ')), findsOneWidget);
       for (var i = 0; i < 10; i++) {
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         expect(tester.takeException(), isNull);

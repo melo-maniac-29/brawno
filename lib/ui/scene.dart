@@ -46,7 +46,7 @@ class UnderStatusBar extends StatelessWidget {
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
-  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.space, this.child});
+  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.space, this.hills, this.child});
   final Time time;
 
   /// Of a rest, what is left: the sun stands high at 1 and is behind the hills at 0.
@@ -57,6 +57,9 @@ class Scene extends StatelessWidget {
 
   /// By day and when done, the height left clear of words for the sun; no sun without it.
   final double? space;
+
+  /// At night, how high the hills stand; none at 0, for a band of stars alone.
+  final double? hills;
   final Widget? child;
 
   @override
@@ -65,7 +68,7 @@ class Scene extends StatelessWidget {
     // Words on a sky take the ink that can be read there: black on orange, also in the dark theme.
     final onSky = sky.sky.computeLuminance() > 0.18 ? AppTheme.light : AppTheme.dark;
     return CustomPaint(
-      painter: ScenePainter(time, sky, context.colors.bg, progress: progress, stars: stars, space: space),
+      painter: ScenePainter(time, sky, context.colors.bg, progress: progress, stars: stars, space: space, hills: hills),
       child: child == null
           ? const SizedBox.expand()
           : Theme(
@@ -77,13 +80,13 @@ class Scene extends StatelessWidget {
 }
 
 class ScenePainter extends CustomPainter {
-  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0, this.space});
+  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0, this.space, this.hills});
   final Time time;
   final SkyColors colors;
   final Color ground;
   final double progress;
   final int stars;
-  final double? space;
+  final double? space, hills;
 
   /// Under the week, where the room for the sun begins.
   static const top = 84.0;
@@ -105,8 +108,14 @@ class ScenePainter extends CustomPainter {
     final paint = Paint();
     canvas
       ..save()
-      ..clipRect(Offset.zero & size)
-      ..drawRect(Offset.zero & size, paint..color = colors.sky);
+      // Not smoothed: two scenes one below the other would show a seam.
+      ..clipRect(Offset.zero & size, doAntiAlias: false)
+      ..drawRect(
+        Offset.zero & size,
+        Paint()
+          ..color = colors.sky
+          ..isAntiAlias = false,
+      );
     if (time == Time.night) {
       _night(canvas, size, paint);
     } else {
@@ -125,12 +134,13 @@ class ScenePainter extends CustomPainter {
 
   /// The same places every time, so a star stays where it was.
   void _night(Canvas canvas, Size size, Paint paint) {
-    var seed = 7;
+    var seed = 1234567;
     double next() => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (var i = 0; i < min(stars, 400); i++) {
       final x = next(), y = next(), k = next();
       // Whole inside the sky, also at its edges.
-      final radius = 2 + k * k * 2;
+      // Few are larger, so that the sky is not empty.
+      final radius = stars <= 10 ? 6 + k * k * 5 : 2 + k * k * 2;
       final at = Offset(radius + x * (size.width - 2 * radius), radius + 4 + y * (size.height - 2 * radius - 4));
       paint.color = k > 0.55
           ? colors.sun
@@ -139,7 +149,8 @@ class ScenePainter extends CustomPainter {
           : colors.outer;
       canvas.drawCircle(at, radius, paint);
     }
-    _hills(canvas, size, paint, min(size.height * 0.3, 80));
+    final high = hills ?? min(size.height * 0.3, 80);
+    if (high > 0) _hills(canvas, size, paint, high);
   }
 
   void _hills(Canvas canvas, Size size, Paint paint, double high) {
@@ -150,7 +161,7 @@ class ScenePainter extends CustomPainter {
       ..drawPath(_middle, paint..color = colors.middle)
       // The nearest hill is the page itself; a pixel more, so no seam shows.
       ..drawPath(_near, paint..color = time == Time.rest ? colors.near : ground)
-      ..drawRect(const Rect.fromLTWH(0, 418, 1440, 6), paint);
+      ..drawRect(const Rect.fromLTWH(0, 390, 1440, 34), paint);
   }
 
   @override
@@ -160,6 +171,7 @@ class ScenePainter extends CustomPainter {
       old.ground != ground ||
       old.progress != progress ||
       old.stars != stars ||
+      old.hills != hills ||
       old.space != space;
 }
 
