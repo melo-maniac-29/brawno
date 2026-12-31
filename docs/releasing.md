@@ -91,7 +91,9 @@ you own, with the privacy policy on the same domain.
 
 Then try it on a phone, which no test does: turn the switch on, see that Google asks only for the app's own data in
 Drive, finish a workout, bring a backup back, take the permission away in the Google Account and open the page again,
-and sign out of Brawno with the switch on. With two Google accounts on the phone, see which one is asked.
+and sign out of Brawno with the switch on. With two Google accounts on the phone, see that Google asks which one, and
+then, with the backup on, sign in to Brawno with the second: the backups must stay in the first. Do all of it once with
+a release build too (`flutter build apk --release` with both settings), as only that one shrinks the code.
 
 ## Version numbers
 
