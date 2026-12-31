@@ -247,6 +247,41 @@ class _MeetPageState extends State<MeetPage> {
     if (sure) await _once(() => meets!.cancel(meet, start: at));
   }
 
+  /// One date of one's own weekly one, to another day or time before the date after it.
+  Future<void> _moveDate(Meet meet, int at) async {
+    final following = meet.starts.firstWhere((s) => s > at);
+    final was = DateTime.fromMillisecondsSinceEpoch(at);
+    final day = await showDatePicker(
+      context: context,
+      helpText: 'Move only this date',
+      initialDate: dayOf(at),
+      firstDate: DateTime(_now().year, _now().month, _now().day),
+      lastDate: dayOf(following),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(was));
+    if (time == null || !mounted) return;
+    final to = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final moment = to.millisecondsSinceEpoch;
+    if (moment == at) return;
+    if (!to.isAfter(_now())) return showError(context, StateError('That time is over. Pick a later one.'));
+    if (moment >= following) {
+      return showError(context, StateError('Pick a time before the next date, ${whenWords(following, _now())}.'));
+    }
+    final names = [for (final p in meet.people) firstName(p.person)];
+    final sure = await confirm(
+      context,
+      title: 'Move to ${whenWords(moment, _now())}?',
+      body: [
+        'Only this date moves. The other dates and the answers stay.',
+        if (names.isNotEmpty) '${namesOf(names)} ${names.length == 1 ? 'sees' : 'see'} it.',
+      ].join(' '),
+      action: 'Move it',
+      takes: false,
+    );
+    if (sure) await _once(() => meets!.move(meet, at, to));
+  }
+
   String _theirTime(Meet meet, int at) {
     final offset = meet.hostOffset(at);
     final here = DateTime.fromMillisecondsSinceEpoch(at);
@@ -287,6 +322,10 @@ class _MeetPageState extends State<MeetPage> {
     final day = dayOf(at);
     final when = whenWords(at, _now());
     final time = timeOfDayText(at);
+    // One date of a weekly one can be elsewhere than the others.
+    final usual = meet.every ? meet.usual! : at;
+    final regular = '${weekdayNames[dayOf(usual).weekday - 1]} ${timeOfDayText(usual)}';
+    final odd = meet.every && regular != '${weekdayNames[day.weekday - 1]} $time';
     final their = _theirTime(meet, at);
     final onDay = day == today() && meet.coming(me, at);
     final asked = !mine && (answer == 'seen' || _asking);
@@ -333,7 +372,7 @@ class _MeetPageState extends State<MeetPage> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          '${meet.every ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
+                          '${meet.every && !odd ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
                           style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
                         ),
                       ),
@@ -343,6 +382,9 @@ class _MeetPageState extends State<MeetPage> {
                     [
                       meet.every ? 'Next on ${fullDay(day, _now())}' : fullDay(day, _now()),
                       if (their.isNotEmpty) their,
+                      if (odd)
+                        'Moved, this date only. Otherwise every ${weekdayNames[dayOf(usual).weekday - 1]} at '
+                            '${timeOfDayText(usual)}',
                       if (was != null) 'It was ${otherDay ? whenWords(was, _now()) : timeOfDayText(was)}',
                     ].join('. '),
                     style: dim,
@@ -398,6 +440,9 @@ class _MeetPageState extends State<MeetPage> {
                         () => _answer(meet, skipped, start: at),
                       ),
                   ],
+                  // Not the last one: the later dates are counted from it.
+                  if (mine && meet.every && at > live.now() && at < meet.starts.last)
+                    action('Move only this date', () => _moveDate(meet, at)),
                   if (mine && meet.every) action('Cancel only this date', () => _cancelDate(meet, at)),
                   if (_names.isNotEmpty) ...[
                     const SectionTitle('What you will do'),

@@ -193,6 +193,31 @@ test('a weekly one gets later dates without asking again', async () => {
   assert.equal(once.version, 3)
 })
 
+test('one date of a weekly one is moved alone: nobody is asked again, and a skip goes with it', async () => {
+  const [host, guest] = await friends()
+  const starts = [1, 8, 15].map((d) => [Date.now() + d * DAY, 0])
+  const made = await make(host, { starts, every: true, people: [guest.id] })
+  await answer(guest, made.id, { answer: 'yes', version: 1 })
+  await answer(guest, made.id, { answer: 'no', version: 1, start: starts[1][0] })
+  const to = [starts[1][0] + DAY, 0]
+  const moving = { id: made.id, starts: [starts[0], to, starts[2]], every: true, version: 1, plan_version: 1, moving: starts[1][0] }
+  const writeId = hex()
+  const moved = await make(host, moving, { writeId })
+  assert.deepEqual([moved.version, moved.plan_version, moved.starts, moved.last_start], [1, 2, [starts[0], to, starts[2]], starts[2][0]])
+  assert.deepEqual([entry(moved, guest).answer, entry(moved, guest).skipped], ['yes', [to[0]]])
+  // Sent again it is done already; from a phone that has not heard of it, it is refused.
+  assert.equal((await make(host, moving, { writeId })).plan_version, 2)
+  await refused(ask(host, { ...moving, plan_version: 1 }), 'changed')
+  // The last date is what later ones are counted from: it cannot go past it, nor be moved itself.
+  const past = { id: made.id, every: true, version: 1, plan_version: 2 }
+  await refused(ask(host, { ...past, starts: [starts[0], starts[2], [starts[2][0] + DAY, 0]], moving: to[0] }), 'bad_request')
+  await refused(ask(host, { ...past, starts: [starts[0], to, [starts[2][0] - DAY / 24, 0]], moving: starts[2][0] }), 'bad_request')
+  // Nor two at once, nor a date it does not have.
+  await refused(ask(host, { ...past, starts: [[starts[0][0] + 1, 0], [to[0] + 1, 0], starts[2]], moving: to[0] }), 'bad_request')
+  await refused(ask(host, { ...past, starts: [starts[0], [to[0] + 1, 0], starts[2]], moving: to[0] + 5 }), 'bad_request')
+  assert.deepEqual((await inbox(host)).meets[0].starts, [starts[0], to, starts[2]])
+})
+
 test('one date is skipped, by a guest for themselves and by the host for all', async () => {
   const [host, guest] = await friends()
   const starts = [1, 8, 15].map((d) => [Date.now() + d * DAY, 0])

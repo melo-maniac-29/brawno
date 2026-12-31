@@ -1,6 +1,7 @@
 // Planned workouts on the phone: what is asked and when, what waits without internet, what is laid over
 // a date, and which alerts are set.
 import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/online/api.dart' show Problem;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../library_support.dart';
@@ -329,6 +330,56 @@ void main() {
     ]);
     await tester.core(() => meets.sync(force: true));
     expect(meets.notice, 'Anu moved Legs to Saturday 19:30.');
+  });
+
+  testWidgets('one date of a weekly one is moved alone, and a skip goes with it', (tester) async {
+    final later = [for (var i = 0; i < 3; i++) saturday.add(Duration(days: 7 * i))];
+    final part = await phone(
+      tester,
+      meets: [meet(host: _me, starts: later, every: true)..['plan'] = null],
+    );
+    service.answers['GET /v1/meets/$_id'] = {
+      ...meet(host: _me, starts: later, every: true),
+      'plan': {'title': 'Legs'},
+    };
+    service.offline = true;
+    final to = later[0].add(const Duration(days: 1));
+    // Without the workout on the phone, nothing is half done.
+    await tester.core(() async {
+      await expectLater(part.move(part.byId(_id)!, ms(later[0]), to), throwsA(isA<Problem>()));
+    });
+    service.offline = false;
+    await tester.core(() => part.open(part.byId(_id)!));
+    service.offline = true;
+    await tester.core(() => part.move(part.byId(_id)!, ms(later[0]), to));
+    final shown = part.byId(_id)!;
+    expect(shown.starts, [ms(to), ms(later[1]), ms(later[2])]);
+    expect([shown.version, shown.planVersion], [1, 2]);
+    expect(shown.people.single.answer, 'yes');
+    expect(alerts.wanted.map((a) => a.at), contains(ms(to) - alertBefore.inMilliseconds));
+    service.offline = false;
+    service.answers['PUT /v1/meets/$_id'] = {...shown.json};
+    await tester.core(() => part.online.flush());
+    final sent = service.asked.lastWhere((a) => a.method == 'PUT').body! as Map;
+    expect([sent['moving'], sent['version'], sent['plan_version'], sent['every']], [ms(later[0]), 1, 1, true]);
+  });
+
+  testWidgets('who was asked is told that one date moved, not that it was cancelled', (tester) async {
+    final later = [for (var i = 0; i < 3; i++) saturday.add(Duration(days: 7 * i))];
+    final part = await phone(tester, meets: [meet(starts: later, every: true)]);
+    final to = later[0].add(const Duration(days: 1));
+    service.answers['GET /v1/me/inbox'] = inbox([
+      meet(starts: [to, later[1], later[2]], every: true)..['plan_version'] = 2,
+    ]);
+    await tester.core(() => part.sync(force: true));
+    expect(part.notice, 'Anu moved Legs from Saturday 18:30 to Sunday 18:30.');
+  });
+
+  test('every week is at the time most dates have, not at that of one moved', () {
+    final later = [for (var i = 0; i < 3; i++) saturday.add(Duration(days: 7 * i))];
+    Meet of(List<DateTime> starts) => Meet(meet(starts: starts, every: true));
+    expect(of([later[0].add(const Duration(days: 1)), later[1], later[2]]).usual, ms(later[2]));
+    expect(of([later[0].add(const Duration(hours: 1)), later[1]]).usual, ms(later[1]));
   });
 
   testWidgets('signing out leaves nothing of them', (tester) async {

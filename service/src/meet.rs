@@ -327,6 +327,34 @@ fn kept(old: &Row, sent: &[Date], now: i64) -> Answer<Vec<Date>> {
     Ok(all)
 }
 
+/// The dates with the one at `from` at the time `sent` has beside them, and the old and new moment.
+fn shift(old: &Row, sent: &[Date], every: bool, from: i64, now: i64) -> Answer<(Vec<Date>, i64)> {
+    let mut dates = old.dates()?;
+    let new: Vec<&Date> = sent
+        .iter()
+        .filter(|d| !dates.iter().any(|b| b.0 == d.0))
+        .collect();
+    let ahead = |t: i64| t > now && t < old.last_start;
+    match new[..] {
+        [&to]
+            if every
+                && old.every != 0
+                && ahead(from)
+                && ahead(to.0)
+                && dates.iter().any(|d| d.0 == from) =>
+        {
+            dates.retain(|d| d.0 != from);
+            dates.push(to);
+            dates.sort_by_key(|d| d.0);
+            Ok((dates, to.0))
+        }
+        _ => Err(Fail::saying(
+            Code::BadRequest,
+            "Only one date before the last can be moved, to before the last",
+        )),
+    }
+}
+
 /// Takes the write's note out again if the statement before it did nothing, so that the same write is
 /// refused again when sent again. Run right after that statement, in its transaction.
 fn unless_done(call: &Call, write: &Write) -> Answer<D1PreparedStatement> {
@@ -450,12 +478,18 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
             statements.push(sql!(&call.db, &add, id, new, 1, caller.id)?);
         }
         Some(old) => {
-            let starts = if asked.every && old.every != 0 {
-                kept(old, &asked.starts, call.now)?
-            } else {
-                asked.starts.clone()
+            // One date alone moves; else the dates are as sent.
+            let (starts, shifted) = match asked.moving {
+                Some(from) => {
+                    let (dates, to) = shift(old, &asked.starts, asked.every, from, call.now)?;
+                    (dates, Some((from, to)))
+                }
+                None if asked.every && old.every != 0 => {
+                    (kept(old, &asked.starts, call.now)?, None)
+                }
+                None => (asked.starts.clone(), None),
             };
-            let moved = moved(old, &starts, asked.every, call.now)?;
+            let moved = shifted.is_none() && moved(old, &starts, asked.every, call.now)?;
             let removed: Vec<&String> = asked
                 .remove
                 .iter()
@@ -488,24 +522,26 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
                 statements.push(sql!(&call.db, &out, id, version, plan_version, removed)?);
             }
             // A session that has started goes with a time that is moved.
-            if let (0, false, [was], [is]) =
-                (old.every, asked.every, &old.dates()?[..], &starts[..])
-            {
-                if was.0 != is.0 {
-                    let along = format!(
-                        "UPDATE OR REPLACE meet_starts SET start = ?5 WHERE meet_id = ?1 AND start = ?4
-                         AND {same}"
-                    );
-                    statements.push(sql!(
-                        &call.db,
-                        &along,
-                        id,
-                        version,
-                        plan_version,
-                        was.0,
-                        is.0
-                    )?);
-                }
+            let one_off = match (old.every, asked.every, &old.dates()?[..], &starts[..]) {
+                (0, false, [was], [is]) if was.0 != is.0 => Some((was.0, is.0)),
+                _ => None,
+            };
+            if let Some((was, is)) = one_off.or(shifted) {
+                let along = format!(
+                    "UPDATE OR REPLACE meet_starts SET start = ?5 WHERE meet_id = ?1 AND start = ?4
+                     AND {same}"
+                );
+                statements.push(sql!(&call.db, &along, id, version, plan_version, was, is)?);
+            }
+            // Who skipped that date skips it where it is now.
+            if let Some((was, is)) = shifted {
+                let skip = format!(
+                    "UPDATE meet_people SET skipped =
+                       (SELECT json_group_array(CASE value WHEN ?4 THEN CAST(?5 AS INTEGER) ELSE value END)
+                        FROM json_each(meet_people.skipped))
+                     WHERE meet_id = ?1 AND {same}"
+                );
+                statements.push(sql!(&call.db, &skip, id, version, plan_version, was, is)?);
             }
             if asks {
                 let add = format!(
@@ -539,7 +575,7 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
                 i64::from(moved),
                 last,
                 every,
-                plan_version + i64::from(plan != old.plan),
+                plan_version + i64::from(plan != old.plan || shifted.is_some()),
                 code
             )?);
             statements.push(unless_done(call, &write)?);

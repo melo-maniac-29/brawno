@@ -102,6 +102,10 @@ pub struct Change {
     /// The `plan_version` changed; goes with `version`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_version: Option<i64>,
+    /// The one date of a weekly one that `starts` has at another time: that alone moves. Nobody is
+    /// asked again, and it cannot be the last date nor go past it, as later ones are counted from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<i64>,
 }
 
 /// `POST /v1/meets/look`.

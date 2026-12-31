@@ -582,4 +582,41 @@ void main() {
     final put = service.asked.singleWhere((a) => a.method == 'PUT' && a.path.startsWith('/v1/meets/'));
     expect((((put.body! as Map)['plan'] as Map)['routines'] as List).single['name'], 'Legs');
   });
+
+  testWidgets('one date of a weekly one is moved from its page, and the heading says when it usually is', (
+    tester,
+  ) async {
+    final dates = [for (var i = 0; i < 3; i++) saturday.add(Duration(days: 7 * i))];
+    Map<String, Object?> weekly(List<DateTime> at) => meet(at.first, host: _me)
+      ..['every'] = true
+      ..['starts'] = [
+        for (final d in at) [d.millisecondsSinceEpoch, d.timeZoneOffset.inMinutes],
+      ]
+      ..['last_start'] = at.last.millisecondsSinceEpoch;
+    await phone(tester, [weekly(dates)]);
+    await open(tester, const MeetPage(_id));
+    await hit(tester, find.text('Move only this date'));
+    await hit(tester, find.text('3'));
+    await hit(tester, find.text('OK'));
+    await hit(tester, find.text('OK'));
+    expect(find.text('Move to Tomorrow 18:30?'), findsNothing);
+    expect(find.textContaining('Only this date moves.'), findsOneWidget);
+    final moved = [dates[0].add(const Duration(days: 1)), dates[1], dates[2]];
+    // The service has it at the new time only once it was asked.
+    service.answers['PUT /v1/meets/$_id'] = (dynamic _) {
+      service.answers['GET /v1/meets/$_id'] = {...weekly(moved), 'plan': plan};
+      service.answers['GET /v1/me/inbox'] = {
+        'now': now.millisecondsSinceEpoch,
+        'meets': [weekly(moved)],
+        'more': false,
+      };
+      return {...weekly(moved), 'plan': plan};
+    };
+    await hit(tester, find.text('Move it'));
+    final put = service.asked.firstWhere((a) => a.method == 'PUT' && (a.body! as Map)['moving'] != null);
+    expect((put.body! as Map)['moving'], dates[0].millisecondsSinceEpoch);
+    expect(find.text('Sunday\n18:30'), findsOneWidget);
+    expect(find.textContaining('Moved, this date only. Otherwise every Saturday at 18:30'), findsOneWidget);
+  });
+
 }

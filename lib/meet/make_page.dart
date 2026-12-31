@@ -469,7 +469,8 @@ class _MakePageState extends State<MakePage> {
                           ),
                           if (!_now)
                             SwitchRow(
-                              'Every ${weekdayNames[start.weekday - 1]}',
+                              // Untouched, a moved date is not what the others are on.
+                              'Every ${weekdayNames[(_day == null && _time == null && (widget.was?.every ?? false) ? dayOf(widget.was!.usual ?? start.millisecondsSinceEpoch) : start).weekday - 1]}',
                               under: 'Until you end it',
                               value: _every,
                               onChanged: (on) => setState(() => _every = on),
