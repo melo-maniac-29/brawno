@@ -320,7 +320,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   }
 
   String _weight(Exercise exercise, int? grams) {
-    if (grams == null || exercise.kind == Kind.bodyweightReps) return '';
+    if (grams == null || exercise.kind == Kind.bodyweightReps || noWeightAdded(exercise.kind, grams)) return '';
     final pounds = settings.value.pounds;
     final what = switch (exercise.kind) {
       Kind.bodyweightAdded => ' extra',

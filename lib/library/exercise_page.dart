@@ -207,7 +207,6 @@ class _ExercisePageState extends State<ExercisePage> {
     final day = relativeDay(dayOf(points.firstWhere((p) => p.value == best).ms), now, inText: true);
     final when = [
       if (measure == Measure.weight && help) 'of help',
-      if (measure == Measure.weight && e.kind == Kind.bodyweightAdded) 'added',
       if (reps != null) plural(reps, 'time'),
       day == 'today' || day == 'yesterday' ? day : 'on $day',
     ].join(', ');
@@ -224,7 +223,7 @@ class _ExercisePageState extends State<ExercisePage> {
     }
 
     // "30 kg": the number large, its unit small beside it.
-    final written = format(best);
+    final written = valueText(measure, e, best);
     final space = written.indexOf(' ');
     final number = space < 0 ? written : written.substring(0, space);
     final unit = space < 0 ? '' : written.substring(space);

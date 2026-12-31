@@ -57,7 +57,7 @@ String bestText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
     _ => value,
   };
   final old = before.where((r) => r.kind == kind).firstOrNull;
-  if (old == null) return now;
+  if (old == null || noWeightAdded(e.kind, old.set_.weightGrams) && kind == RecordKind.heaviestWeight) return now;
   final pounds = settings.value.pounds;
   return switch (kind) {
     RecordKind.heaviestWeight || RecordKind.leastAssistance =>

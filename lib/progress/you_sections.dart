@@ -53,7 +53,11 @@ Future<({bool stronger, List<Lift> lifts})> loadLifts(DateTime now) async {
   final lifts = <Lift>[];
   for (final done in await store.mostDone(fromMs: from, limit: _looked)) {
     final progress = await store.exerciseProgress(id: done.exercise.id, fromMs: from);
-    final measure = measuresFor(done.exercise, progress).firstOrNull;
+    var measure = measuresFor(done.exercise, progress).firstOrNull;
+    // With the weight left off the last time, it is the reps that say how it is now.
+    if (measure == Measure.weight && noWeightAdded(done.exercise.kind, progress.last.weightGrams)) {
+      measure = Measure.reps;
+    }
     final points = measure == null ? const <Point>[] : series(progress, measure);
     // With one time there is nothing to compare, so say what was done.
     final latest = points.length == 1
@@ -94,7 +98,7 @@ class LiftRow extends StatelessWidget {
     String? right;
     var says = under;
     if (points.isNotEmpty) {
-      final value = '${format(points.last.value)}${help ? ' help' : ''}';
+      final value = '${valueText(measure!, e, points.last.value)}${help ? ' help' : ''}';
       final since = sinceText(points.first.ms, at);
       if (stronger) {
         final by = format((points.last.value - points.first.value).abs());
@@ -102,13 +106,13 @@ class LiftRow extends StatelessWidget {
         under = '$value now, since $since';
         says = '$by ${help ? 'less help' : 'more'}, $value now, since $since';
       } else if (lift.once == null) {
-        right = format(points.last.value);
+        right = valueText(measure, e, points.last.value);
         under = '${help ? 'help, ' : ''}since $since';
         says = '$value now, since $since';
       } else {
         final day = relativeDay(dayOf(points.last.ms), at, inText: true);
         final reps = measure != Measure.reps ? lift.once!.reps : null;
-        right = format(points.last.value);
+        right = valueText(measure, e, points.last.value);
         under = '${help ? 'help, ' : ''}${reps == null ? '' : '${plural(reps, 'rep')}, '}$day';
         says = '$value, ${reps == null ? '' : '${plural(reps, 'rep')}, '}$day';
       }

@@ -829,6 +829,29 @@ fn a_workout_in_a_list_says_whether_it_counts() {
 }
 
 #[test]
+fn a_warm_up_set_of_a_lift_alone_does_not_count() {
+    const DAY: i64 = 86_400_000;
+    let starts: Vec<i64> = (0..8).map(|i| MONDAY + i * DAY).collect();
+    let dates: Vec<String> = (1..8).map(|d| format!("2027-03-{d:02}")).collect();
+    let mut s = store();
+    let warm_up = PlannedSet {
+        set_type: SetType::WarmUp,
+        ..plan(kg(4, 10))
+    };
+    let id = s
+        .save_routine(routine(
+            "Push",
+            vec![item("press", vec![warm_up, plan(kg(40, 8))])],
+        ))
+        .unwrap();
+    s.set_date(dates[0].clone(), Some(id)).unwrap();
+    assert_eq!(weeks_after(&mut s, id, &["press"]), 0);
+    assert!(!s.workouts(None, 1).unwrap()[0].counts);
+    let view = s.week_view(starts, dates, 0).unwrap();
+    assert!(!view[0].planned_done && view[0].done_workout.is_none());
+}
+
+#[test]
 fn what_is_kept_to_say_nothing_was_trained_never_shows() {
     let mut s = store();
     let id = full(&mut s);

@@ -392,11 +392,12 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
 }
 
 /// Whether a finished workout does a planned day and counts for weeks in a row: a set of its
-/// workout part was done, or it has no such part, as stretches alone. A warm-up or a stretch done
-/// of a workout that had one is kept in history only.
+/// workout part was done that is not a warm-up set, or it has no such part, as stretches alone. A
+/// warm-up or a stretch done of a workout that had one is kept in history only.
 pub(crate) const TRAINED: &str = "(EXISTS (SELECT 1 FROM workout_exercises e
     JOIN workout_sets s ON s.workout_exercise_id = e.id
-    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL)
+    WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"' AND s.done_at_ms IS NOT NULL
+    AND s.set_type <> '\"WarmUp\"')
     OR NOT EXISTS (SELECT 1 FROM workout_exercises e
     WHERE e.workout_id = workouts.id AND e.section = '\"Workout\"'))";
 
