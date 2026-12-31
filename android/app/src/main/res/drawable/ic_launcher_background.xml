@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#0B0C0D" />
-</shape>
+<!-- docs/design/logo/icon.svg: its 100 square is the middle 72 of 108, so every mask keeps it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="18" android:translateY="18">
+        <path android:fillColor="#ff7a45" android:pathData="M-26,-26H126V126H-26Z" />
+        <path android:fillColor="#ff8a2b" android:pathData="M6,58a50,50 0 1,0 100,0a50,50 0 1,0 -100,0z" />
+        <path android:fillColor="#ffb45c" android:pathData="M19,58a37,37 0 1,0 74,0a37,37 0 1,0 -74,0z" />
+        <path android:fillColor="#fff0d9" android:pathData="M38,57a16,16 0 1,0 32,0a16,16 0 1,0 -32,0z" />
+        <path android:fillColor="#f0522b" android:pathData="M-26,80C-18,84 -8,79 0,72C22,56 46,66 66,72S92,68 100,64L126,58V126H-26Z" />
+        <path android:fillColor="#262423" android:pathData="M-26,94C-18,96 -8,93 0,86C26,72 56,90 100,78L126,74V126H-26Z" />
+    </group>
+</vector>

@@ -1,3 +1,5 @@
+import 'package:fit_app/ui/shapes.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -167,7 +169,7 @@ void main() {
   testWidgets('the date and the name can be taken off', (t) async {
     await t.show(card(workout, on: (weights: true, best: true, date: false, name: false)));
     expect(find.textContaining('December'), findsNothing);
-    expect(find.text('brawno'), findsNothing);
+    expect(find.byType(Wordmark), findsNothing);
   });
 
   testWidgets('a workout from the phone: the heaviest of each, its best and the muscles', (t) async {

@@ -402,11 +402,7 @@ class ShareCard extends StatelessWidget {
         Expanded(
           child: Text(on.date ? date ?? '' : '', style: AppType.small.copyWith(fontSize: 15, color: colors.dim)),
         ),
-        if (on.name) ...[
-          const BrandMark(size: 18),
-          const SizedBox(width: 5),
-          Text('brawno', style: AppType.weight(600, 15)),
-        ],
+        if (on.name) ...[const Wordmark(height: 22)],
       ],
     );
   }

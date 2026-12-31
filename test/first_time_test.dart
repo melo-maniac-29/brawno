@@ -22,8 +22,8 @@ import 'support.dart';
 /// The workouts of the week for those new to the gym.
 const _start = ['Full body 1', 'Full body 2', 'Full body 3'];
 
-const _words = 'Walk in\nknowing\nwhat to do.';
-const _promise = 'Brawno gives you a plan, shows you every exercise and remembers what you lifted.';
+const _words = 'Walk in.\nKnow what\nto do.';
+const _promise = 'A plan made for you, every exercise shown, your weights remembered.';
 const _safety =
     'Stop if something hurts, or if you feel chest pain, feel faint or cannot catch your breath. '
     'Ask a doctor first if you have a health problem.';
@@ -76,6 +76,7 @@ extension on WidgetTester {
     await toQuestions();
     await hit(find.text(place));
     await hit(find.bySemanticsLabel('$days days a week'));
+    await hit(find.text('Next'));
     await hit(find.text(lifted));
     await until(find.text('Use this plan'));
   }
@@ -106,10 +107,10 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.openApp();
     expect(find.text(_words), findsOneWidget);
-    expect(find.bySemanticsLabel('Walk in knowing what to do.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Walk in. Know what to do.'), findsOneWidget);
     expect(find.text(_promise), findsOneWidget);
-    expect(find.text('At the gym or at home. Free, no account.'), findsOneWidget);
-    expect(find.text('Bring a backup back'), findsOneWidget);
+    expect(find.text('Free. No account.'), findsOneWidget);
+    expect(find.text('I used Brawno before'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.byType(TabNav), findsNothing);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -120,10 +121,10 @@ void main() {
   testWidgets('every line of the way to a backup is in the middle, also when it breaks', (tester) async {
     await tester.openApp(textScale: 2, size: const Size(320, 640));
     final words = tester.renderObject<RenderParagraph>(
-      find.descendant(of: find.text('Bring a backup back'), matching: find.byType(RichText)),
+      find.descendant(of: find.text('I used Brawno before'), matching: find.byType(RichText)),
     );
     final lines = <double, Rect>{};
-    for (final box in words.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 19))) {
+    for (final box in words.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 20))) {
       final rect = box.toRect().shift(words.localToGlobal(Offset.zero));
       lines.update(rect.top, (line) => line.expandToInclude(rect), ifAbsent: () => rect);
     }
@@ -135,7 +136,7 @@ void main() {
   });
 
   for (final (size, font) in [
-    (const Size(320, 640), 60.0),
+    (const Size(320, 640), 58.0),
     (const Size(360, 780), 68.0),
     (const Size(412, 900), 80.0),
     (const Size(360, 568), 48.0),
@@ -171,10 +172,11 @@ void main() {
     }
     await tester.hit(find.text('Gym'));
     for (var days = 2; days <= 6; days++) {
-      expect(tester.getSemantics(find.bySemanticsLabel('$days days a week')), isSemantics(isSelected: false));
+      expect(tester.getSemantics(find.bySemanticsLabel('$days days a week')), isSemantics(isSelected: days == 3));
     }
-    expect(find.text('Not sure? Take 3. You can change it at any time.'), findsOneWidget);
+    expect(find.text('Not sure? Take 3. You can change it later.'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('4 days a week'));
+    await tester.hit(find.text('Next'));
     for (final answer in ['I am new to it', 'Yes, I already lift', 'I want to go gently']) {
       expect(tester.getSemantics(find.text(answer)), isSemantics(isButton: true, isSelected: false));
     }
@@ -254,6 +256,7 @@ void main() {
     ]) {
       await tester.hit(find.text(place));
       await tester.hit(find.bySemanticsLabel('3 days a week'));
+      await tester.hit(find.text('Next'));
       expect(title(question), findsOneWidget, reason: place);
       for (final answer in ['I am new to it', yes, 'I want to go gently']) {
         expect(find.text(answer), findsOneWidget, reason: place);
@@ -309,6 +312,7 @@ void main() {
     await tester.hit(find.text('Gym'));
     for (var days = 2; days <= 6; days++) {
       await tester.hit(find.bySemanticsLabel('$days days a week'));
+      await tester.hit(find.text('Next'));
       await tester.hit(find.text('I want to go gently'));
       await tester.until(find.text('Use this plan'));
       expect(title('Gentle start, 3 days'), findsOneWidget, reason: '$days');
@@ -387,6 +391,7 @@ void main() {
     await tester.hit(find.text('Another number of days'));
     expect(title('How many days a week?'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('6 days a week'));
+    await tester.hit(find.text('Next'));
     await tester.hit(find.text('I am new to it'));
     await tester.until(find.text('Use this plan'));
     expect(title('New to the gym, 4 days'), findsOneWidget);
@@ -397,7 +402,7 @@ void main() {
     await tester.until(find.text('At the gym, 4 days a week'));
     expect(find.textContaining('6\u00a0days'), findsNothing);
     await tester.hit(find.text('Another place'));
-    expect(title('Where do you train?'), findsOneWidget);
+    expect(title('Where will you train?'), findsOneWidget);
   });
 
   testWidgets('a plan from the other plans can be used', (tester) async {
@@ -421,21 +426,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(seconds: 1));
     await tester.systemBack();
-    expect(title('Where do you train?'), findsOneWidget);
+    expect(title('Where will you train?'), findsOneWidget);
   });
 
   testWidgets('back while an answer is lit does not open the next question', (tester) async {
     await tester.openApp();
     await tester.toQuestions();
     await tester.hit(find.text('Gym'));
-    await tester.tap(find.bySemanticsLabel('3 days a week'));
+    await tester.hit(find.text('Next'));
+    await tester.tap(find.text('I am new to it'));
     await tester.pump(const Duration(milliseconds: 40));
     await tester.binding.handlePopRoute();
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(title('Where do you train?'), findsOneWidget);
-    expect(title('Have you lifted weights before?'), findsNothing);
+    expect(title('How many days a week?'), findsOneWidget);
+    expect(find.text('Use this plan'), findsNothing);
   });
 
   testWidgets('a plan that could not be saved says so and can be tried again', (tester) async {
@@ -473,7 +479,7 @@ void main() {
     await tester.hit(find.text('I have my own plan'));
     await tester.until(find.text('Save'));
     await tester.systemBack();
-    expect(title('Where do you train?'), findsOneWidget);
+    expect(title('Where will you train?'), findsOneWidget);
     expect(await tester.welcomed(), isFalse);
 
     await tester.hit(find.text('I have my own plan'));
@@ -503,8 +509,8 @@ void main() {
   testWidgets('Just start opens an empty workout over Today', (tester) async {
     await tester.openApp();
     await tester.toQuestions();
-    await tester.tap(find.text('Just start'));
-    await tester.tap(find.text('Just start'), warnIfMissed: false);
+    await tester.tap(find.text('Skip, I know what to do'));
+    await tester.tap(find.text('Skip, I know what to do'), warnIfMissed: false);
     await tester.until(find.text('What are you doing first?'));
     expect(find.byType(LivePage), findsOneWidget);
     expect(await tester.welcomed(), isTrue);
@@ -546,6 +552,7 @@ void main() {
       await tester.hit(find.text('Gym'));
       await check();
       await tester.hit(find.bySemanticsLabel('6 days a week'));
+      await tester.hit(find.text('Next'));
       await check();
       await tester.hit(find.text('I am new to it'));
       await tester.until(find.text('Use this plan'));
@@ -576,12 +583,12 @@ void main() {
         if (n.label != '' || n.tooltip != '') n.label == '' ? n.tooltip : n.label,
     ];
     expect(heard, [
-      'Where do you train?',
-      'Gym\nMachines, barbells and dumbbells',
+      'Where will you train?',
+      'Gym\nMachines and weights',
       'Home, with dumbbells\nNo bench needed',
-      'No equipment\nJust a bit of floor',
+      'No equipment\nA bit of floor is enough',
       'I have my own plan',
-      'Just start',
+      'Skip, I know what to do',
       'Back',
     ]);
     semantics.dispose();
