@@ -102,11 +102,16 @@ class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
         if (requestCode != ASK) return false
         val result = asking ?: return true
         asking = null
+        // Backed out of, with nothing said.
+        if (data == null) {
+            result.success(null)
+            return true
+        }
         try {
             result.success(client.getAuthorizationResultFromIntent(data).accessToken)
         } catch (e: ApiException) {
-            // Closed, or no.
-            result.success(null)
+            // Closed, or no. Anything else, as a wrong setup, is said.
+            if (e.statusCode == CommonStatusCodes.CANCELED) result.success(null) else failed(result, e)
         }
         return true
     }

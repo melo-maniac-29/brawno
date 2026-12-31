@@ -396,6 +396,11 @@ void main() {
     expect(File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync(), contains('NETWORK_ERROR'));
   });
 
+  test('only closing Google’s question is silent', () {
+    final part = File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync();
+    expect(part, contains('CommonStatusCodes.CANCELED'));
+  });
+
   test('turned off while a backup is on its way, it stays off and nothing breaks', () async {
     final backup = await backedUp(1);
     for (var i = 0; i < 20; i++) {
