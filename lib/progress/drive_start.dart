@@ -27,11 +27,12 @@ Future<VoidCallback?> startDriveBackup({DrivePhone? phone, DriveSend send = http
   }
   driveBackup = backup;
   // Nobody waits for it: training goes on whatever becomes of it.
-  void run() => unawaited(backup.runIfDue().catchError((Object _) {}));
+  void run({bool workoutEnded = false}) =>
+      unawaited(backup.runIfDue(workoutEnded: workoutEnded).catchError((Object _) {}));
   var training = live.workout != null;
   void watch() {
     final still = live.workout != null;
-    if (training && !still) run();
+    if (training && !still) run(workoutEnded: true);
     training = still;
   }
 

@@ -70,7 +70,6 @@ void main() {
       return stop;
     });
     addTearDown(stop!);
-    day = DateTime(2026, 12, 2);
 
     Future<void> leave() async {
       for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
@@ -87,9 +86,11 @@ void main() {
     expect(drive.files, isEmpty, reason: 'not while training');
     await tester.runAsync(() => live.discard());
     await settle(tester);
-    expect(drive.files, hasLength(1), reason: 'when the workout ends');
-    day = DateTime(2026, 12, 3);
+    expect(drive.files, hasLength(1), reason: 'when the workout ends, on the same day too');
     await tester.runAsync(() => lifted(DateTime(2026, 11, 21)));
+    await leave();
+    expect(drive.files, hasLength(1), reason: 'other changes wait a day');
+    day = DateTime(2026, 12, 2);
     await leave();
     expect(drive.files, hasLength(2), reason: 'when the app is left');
   });

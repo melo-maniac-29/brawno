@@ -73,8 +73,8 @@ you can choose another account. The backups in the old one stay there.
   Drive, under its [privacy policy](https://policies.google.com/privacy).
 - **Who can read them:** this app on a phone with your Google account, and Google. Other apps cannot, we cannot, and
   you do not see them among your files in Drive.
-- **When they are made:** when you turn it on; after that at most once a day, only when something changed, after a
-  workout or when you leave the app. It uses the connection you have, mobile data too. **Back up now** does it at
+- **When they are made:** when you turn it on; after that only when something changed: when a workout ends, and when
+  you leave the app at most once a day. It uses the connection you have, mobile data too. **Back up now** does it at
   once.
 - **How to delete them:** turn the switch off and choose **Turn off and delete them**, which deletes the backups of
   every phone. Or in Google Drive on a computer: **Settings**, **Manage apps**, Brawno, **Delete hidden app data**.

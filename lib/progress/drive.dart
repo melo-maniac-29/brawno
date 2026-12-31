@@ -217,14 +217,15 @@ class DriveBackup extends ChangeNotifier {
   /// The button: now, whether it is due or not.
   Future<void> backUpNow() => _queue(() => _backUp(always: true));
 
-  /// Called after a workout and when the app is left: once a day at most, only when something
-  /// changed and never during a workout, on any connection: many people have no Wi‑Fi.
-  Future<void> runIfDue() => _queue(() async {
+  /// Called when a workout ends and when the app is left: only when something changed and never
+  /// during a workout, on any connection, as many people have no Wi‑Fi. Leaving the app backs up once
+  /// a day at most; the end of a workout does not wait for that.
+  Future<void> runIfDue({bool workoutEnded = false}) => _queue(() async {
     await _delete();
     if (!_on) return;
     if (_untidy) await _finishTidying();
     final last = _lastMs, tried = _triedMs, now = _now;
-    if (last != null && last <= now && _sameDay(last, now)) return;
+    if (!workoutEnded && last != null && last <= now && _sameDay(last, now)) return;
     if (_failingSinceMs != null && tried != null && tried <= now && now - tried < _again.inMilliseconds) return;
     if (await store.activeWorkout() != null) return;
     await _backUp(always: false);

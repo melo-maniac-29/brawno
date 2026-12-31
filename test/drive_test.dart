@@ -110,6 +110,15 @@ void main() {
       expect(drive.log.length, after, reason: 'nothing changed');
     });
 
+    test('the end of a workout does not wait for the next day', () async {
+      final backup = await backedUp(1);
+      await lifted(DateTime(2026, 12, 1, 19));
+      await backup.runIfDue();
+      expect(await kept(), [1]);
+      await backup.runIfDue(workoutEnded: true);
+      expect(await kept(), contains(2));
+    });
+
     test('without a connection it counts as failed, and the next time goes', () async {
       final backup = await backedUp(1);
       drive.offline = true;
