@@ -138,6 +138,7 @@ class TeamMember {
   const TeamMember({
     required this.id,
     required this.name,
+    this.avatar = '',
     required this.here,
     required this.n,
     this.at = 0,
@@ -147,12 +148,16 @@ class TeamMember {
     : this(
         id: json['id'] as String,
         name: json['name'] as String,
+        avatar: json['avatar'] as String? ?? '',
         here: json['here'] as bool,
         n: json['n'] as int,
         at: json['at'] as int? ?? 0,
         state: TeamState.fromJson(json['state'] as Map<String, dynamic>),
       );
   final String id, name;
+
+  /// Empty where they have none, or the service says none.
+  final String avatar;
 
   /// Whether their phone is connected.
   final bool here;

@@ -5,7 +5,7 @@ library;
 
 import 'dart:async';
 
-import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/online/person_page.dart' show pictureOf;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show WorkoutPerson;
 import 'package:fit_app/team/session.dart';
@@ -29,7 +29,7 @@ const cheersInAWorkout = 20;
 
 /// Someone this workout was trained with: what they last said, where it is still known, and whether
 /// they have gone since.
-typedef Companion = ({String id, String name, TeamState? state, int n, bool gone});
+typedef Companion = ({String id, String name, String avatar, TeamState? state, int n, bool gone});
 
 int setsOf(TeamState? state) => state == null ? 0 : state.exercises.fold(0, (sum, e) => sum + e.sets.length);
 
@@ -78,7 +78,9 @@ class Beside extends ChangeNotifier {
     if (!session.attached) {
       // Over for me while my workout goes on: what they do from here on is not heard.
       if (id == _workout) {
-        _seen.updateAll((_, one) => (id: one.id, name: one.name, state: one.state, n: one.n, gone: true));
+        _seen.updateAll(
+          (_, one) => (id: one.id, name: one.name, avatar: one.avatar, state: one.state, n: one.n, gone: true),
+        );
       }
       return;
     }
@@ -95,10 +97,12 @@ class Beside extends ChangeNotifier {
     // Who went before doing a set was not trained with.
     _seen.removeWhere((key, one) => !here.containsKey(key) && one.state != null && setsOf(one.state) == 0);
     for (final MapEntry(:key, value: one) in _seen.entries.toList()) {
-      if (!here.containsKey(key)) _seen[key] = (id: one.id, name: one.name, state: one.state, n: one.n, gone: true);
+      if (!here.containsKey(key)) {
+        _seen[key] = (id: one.id, name: one.name, avatar: one.avatar, state: one.state, n: one.n, gone: true);
+      }
     }
     for (final m in here.values) {
-      _seen[m.id] = (id: m.id, name: m.name, state: m.state, n: m.n, gone: false);
+      _seen[m.id] = (id: m.id, name: m.name, avatar: m.avatar, state: m.state, n: m.n, gone: false);
     }
     _queue(() => _keep(id));
   }
@@ -107,7 +111,10 @@ class Beside extends ChangeNotifier {
   Future<void> _recall(int workout) async {
     final kept = await store.workoutPeople(id: workout);
     if (workout != _workout) return;
-    _seen = {for (final p in kept) p.account: (id: p.account, name: p.name, state: null, n: 0, gone: false), ..._seen};
+    _seen = {
+      for (final p in kept) p.account: (id: p.account, name: p.name, avatar: '', state: null, n: 0, gone: false),
+      ..._seen,
+    };
     _kept = _key(kept.map((p) => (p.account, p.name)));
   }
 
@@ -210,7 +217,7 @@ class _CompanionsState extends State<Companions> {
     if (held.isNotEmpty) return held;
     return [
       for (final p in await store.workoutPeople(id: widget.workout))
-        (id: p.account, name: p.name, state: null, n: 0, gone: false),
+        (id: p.account, name: p.name, avatar: '', state: null, n: 0, gone: false),
     ];
   }
 
@@ -242,7 +249,7 @@ class _CompanionsState extends State<Companions> {
                 child: Row(
                   spacing: 14,
                   children: [
-                    if (!isBigText(context)) Initials(one.name, size: 44),
+                    if (!isBigText(context)) pictureOf(one.avatar, one.name, 44),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

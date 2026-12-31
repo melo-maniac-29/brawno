@@ -146,7 +146,7 @@ A team workout lets up to 8 adults see each other's workout while they train. Wh
 link, and can invite people who follow them and whom they follow. It needs a name on your profile. Nothing about your
 workout goes to anyone unless you start or join one.
 
-**What the others in it see:** your name and handle; which exercise and set you are on and how long you still rest;
+**What the others in it see:** your name, handle and avatar; which exercise and set you are on and how long you still rest;
 the sets you have done, with their reps, weights, times and distances; whether you have finished; whether your phone
 is connected and when it last said something; and your cheers. With **Hide my weights** on they do not see your
 weights, also not those already shown. If you start one, they see the workout's name, its exercises (with the names

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
+import 'package:fit_app/online/person_page.dart' show Initials;
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
@@ -273,6 +274,33 @@ void main() {
     await tester.answer();
     expect(team!.attached, false);
     expect(live.workout, isNotNull);
+    await rig.close(tester);
+  });
+
+  testWidgets('a member’s avatar is drawn on the line, on Together and on Done', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester, withOthers: false);
+    final face = const Face().code;
+    rig.welcome(
+      others: [
+        {...rig.others.first, 'avatar': face},
+        rig.others[1],
+      ],
+    );
+    await tester.answer();
+    void drawn() {
+      expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
+      expect(find.byType(Initials), findsOneWidget);
+    }
+
+    await tester.load(const LivePage());
+    drawn();
+    await tester.together();
+    expect(tester.widget<FacePicture>(find.byType(FacePicture).last).code, face);
+    await tester.load(Material(child: Companions(live.workout!.id)));
+    await tester.answer();
+    drawn();
     await rig.close(tester);
   });
 

@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
-import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/online/person_page.dart' show pictureOf;
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
@@ -190,7 +190,7 @@ class _LineState extends State<_Line> {
               children: [
                 // Large words leave the pictures no room.
                 if (!isBigText(context))
-                  for (final m in others.take(3)) Initials(m.name, size: 32),
+                  for (final m in others.take(3)) pictureOf(m.avatar, m.name, 32),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: motion(context, _fade),

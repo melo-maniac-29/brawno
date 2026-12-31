@@ -391,3 +391,28 @@ test('with the day’s writes used up one can still leave, remove, end, take bac
   await gone('DELETE', '/v1/sessions', removed)
   await gone('DELETE', '/v1/me', stays)
 })
+
+test('a member comes with the avatar of their account, and loses it when the profile is emptied', async () => {
+  const { team, host, members } = await group(1)
+  const guest = members[1]
+  const avatar = 'a1bfkaaacbdaa'
+  await db.prepare('UPDATE accounts SET avatar = ? WHERE id = ?').bind(avatar, guest.id).run()
+  const h = await phone(host, team.id)
+  const g = await phone(guest, team.id)
+  const arrived = (await h.next('member')).member
+  assert.equal(arrived.avatar, avatar)
+  // Without one, nothing is said of it.
+  assert.ok(!('avatar' in g.welcome.members.find((m) => m.id === host.id)))
+  // What a phone says of itself does not count.
+  g.send({ type: 'update', n: 1, state: {}, avatar: 'a1zzzzzzzzzzz' })
+  assert.equal((await h.next('member')).member.avatar, avatar)
+  // What it adds to a message, for each member who has one.
+  const bytes = (member) => Buffer.byteLength(JSON.stringify(member))
+  const { avatar: _, ...without } = arrived
+  assert.equal(bytes(arrived) - bytes(without), 25)
+  // As `review clear-profile` does it.
+  await db.prepare("UPDATE accounts SET avatar = '' WHERE id = ?").bind(guest.id).run()
+  const emptied = (await h.next('member')).member
+  assert.equal(emptied.id, guest.id)
+  assert.ok(!('avatar' in emptied))
+})
