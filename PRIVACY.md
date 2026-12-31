@@ -217,8 +217,8 @@ in.
 
 With a trainer, the app's data and so Android's backups also hold: who your trainer is, what you share, what they
 changed, which of your week, dates, workouts and body weights they have, and which week the service last heard of.
-A trainer's copy of their clients' training is in a file of its own that Android's backups leave out. Signing out erases both. If the service ends your
-sign-in instead, your clients' training is erased at once, with any changes of their plans not yet sent; what is about
+A trainer's copy of their clients' training is in a file of its own that Android's backups leave out. Signing out erases both. If the service
+ends your sign-in instead, your clients' training is erased at once, with any changes of their plans not yet sent; what is about
 your trainer stays until another account signs in. Signing in again brings your clients back.
 
 ## Notifications
