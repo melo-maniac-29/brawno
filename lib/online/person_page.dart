@@ -11,6 +11,7 @@ import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -179,7 +180,8 @@ class ProfileHead extends StatelessWidget {
         spacing: 16,
         children: [
           // Large text needs the whole width.
-          if (!isBigText(context)) Initials(profile.name),
+          if (!isBigText(context))
+            if (profile.avatar.isEmpty) Initials(profile.name, size: 88) else FacePicture(profile.avatar, size: 88),
           Expanded(child: words),
         ],
       ),

@@ -3,10 +3,14 @@ library;
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/you/avatar_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,8 +35,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     for (final url in widget.profile.links) TextEditingController(text: url),
     if (widget.profile.links.isEmpty) TextEditingController(),
   ];
+  late var _avatar = widget.profile.avatar;
   var _busy = false;
   String? _failed;
+
+  Future<void> _picture() async {
+    final chosen = await Navigator.push(context, MaterialPageRoute<String>(builder: (_) => AvatarPage(_avatar)));
+    if (chosen != null && mounted) setState(() => _avatar = chosen);
+  }
 
   @override
   void dispose() {
@@ -57,6 +67,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         // Never onto whoever signed in since the page was opened.
         account: widget.profile.id,
         body: {
+          // Left out, the service keeps the one there is.
+          if (_avatar.isNotEmpty) 'avatar': _avatar,
           'name': _name.text.trim(),
           'handle': handle.isEmpty ? null : handle,
           'line': _line.text.trim(),
@@ -112,6 +124,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 children: [
                   Text(widget.why ?? 'Anyone can see this.', style: TextStyle(color: c.dim)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Wrap(
+                      spacing: 16,
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      children: [
+                        GestureDetector(
+                          onTap: _picture,
+                          excludeFromSemantics: true,
+                          child: _avatar.isEmpty
+                              ? Initials(widget.profile.name, size: 112)
+                              : FacePicture(_avatar, size: 112),
+                        ),
+                        QuietAction('Another picture', _picture),
+                      ],
+                    ),
+                  ),
                   _field('Name', _name, 50, capitals: TextCapitalization.words),
                   _field('Handle', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
                   _field('A line about you (optional)', _line, 160),

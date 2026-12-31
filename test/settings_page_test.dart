@@ -164,7 +164,7 @@ void main() {
     String textFor(String name) =>
         all.where((l) => l.packages.contains(name)).expand((l) => l.paragraphs).map((p) => p.text).join(' ');
     expect(textFor('gym3d (exercise equipment)'), contains('Copyright (c) 2026 devteamdrew'));
-    expect(textFor('3D exercises and player'), contains('Mustafa Cihat Aykaş'));
+    expect(textFor('3D exercises and player, and the figure of the avatar'), contains('Mustafa Cihat Aykaş'));
     expect(all.where((l) => l.packages.contains('gym3d (exercise equipment)')), hasLength(1));
   });
 

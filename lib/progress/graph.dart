@@ -8,6 +8,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/words.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Room for the mark at an end.
@@ -150,42 +151,7 @@ class RangeWords extends StatelessWidget {
   final ValueChanged<int> onChoose;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget word(int months, String label) {
-      final on = months == chosen;
-      return Semantics(
-        container: true,
-        button: true,
-        selected: on,
-        inMutuallyExclusiveGroup: true,
-        label: label,
-        excludeSemantics: true,
-        onTap: () => onChoose(months),
-        child: InkWell(
-          onTap: () => onChoose(months),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Center(
-              widthFactor: 1,
-              child: Container(
-                padding: const EdgeInsets.only(bottom: 2),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: on ? c.ink : Colors.transparent, width: 3)),
-                ),
-                child: Text(label, style: AppType.weight(on ? 700 : 500, 16).copyWith(color: on ? c.ink : c.dim)),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(spacing: 24, children: [for (final MapEntry(:key, :value) in ranges.entries) word(key, value)]),
-    );
-  }
+  Widget build(BuildContext context) => ChosenWords(ranges, chosen, onChoose);
 }
 
 /// Where each point is from left to right: by its date, from the first one to the latest.

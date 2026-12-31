@@ -170,6 +170,9 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
+An avatar is put together from drawings that come inside the app; nothing is downloaded for it and nothing is made
+from a photo. With your profile the app sends a few letters that say which hair, colours and clothes you chose.
+
 The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
 published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been

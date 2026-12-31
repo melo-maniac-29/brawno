@@ -9,6 +9,7 @@ import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -592,6 +593,41 @@ void main() {
     await tester.tapText('Save');
     await tester.see('You are signed out. Sign in again.');
     expect(service.requests, isNot(contains('PUT /v1/me/profile')));
+  });
+
+  testWidgets('a picture is chosen on editing and goes with the profile, and only when there is one', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['PUT /v1/me/profile'] = null;
+    online = await signedIn(service);
+    Object? sent() => service.asked.lastWhere((a) => a.path == '/v1/me/profile').body;
+
+    await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
+    expect(find.byType(FacePicture), findsNothing);
+    await tester.tapText('Save');
+    expect(sent(), isNot(contains('avatar')));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
+    await tester.tapText('Another picture');
+    await tester.tapText('Use this');
+    final code = tester.widget<FacePicture>(find.byType(FacePicture)).code;
+    await tester.tapText('Save');
+    expect(sent(), containsPair('avatar', code));
+  });
+
+  testWidgets('a profile shows its avatar, and the letters without one', (tester) async {
+    final service = _service()..signsIn();
+    final asha = service.answers['GET /v1/profiles/asha']! as Map<String, Object?>;
+    online = await signedIn(service);
+    await tester.load(const PersonPage('asha'));
+    await tester.see('Asha Menon');
+    expect(find.byType(FacePicture), findsNothing);
+    service.answers['GET /v1/profiles/asha'] = {...asha, 'avatar': 'a1bfaaaaaaaaa'};
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const PersonPage('asha'));
+    await tester.see('Asha Menon');
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, 'a1bfaaaaaaaaa');
   });
 
   testWidgets('the list of people is asked again for another account', (tester) async {

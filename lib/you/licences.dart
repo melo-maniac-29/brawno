@@ -58,7 +58,7 @@ void addLicences() {
   if (_added) return;
   _added = true;
   LicenseRegistry.addLicense(() async* {
-    yield const LicenseEntryWithLineBreaks(['3D exercises and player'], _exercises);
+    yield const LicenseEntryWithLineBreaks(['3D exercises and player, and the figure of the avatar'], _exercises);
     yield const LicenseEntryWithLineBreaks(['gym3d (exercise equipment)'], _gym3d);
     yield LicenseEntryWithLineBreaks(['Hanken Grotesk (font)'], await rootBundle.loadString('assets/fonts/OFL.txt'));
     for (final entry in (await rootBundle.loadString('assets/licences/native.txt')).split('\n=====\n')) {

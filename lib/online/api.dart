@@ -108,10 +108,18 @@ class Problem implements Plain {
 
 /// Someone, as lists show them.
 class Person {
-  const Person({required this.id, required this.handle, required this.name});
+  const Person({required this.id, required this.handle, required this.name, this.avatar = ''});
   Person.fromJson(Map<String, dynamic> json)
-    : this(id: json['id'] as String, handle: json['handle'] as String?, name: json['name'] as String);
+    : this(
+        id: json['id'] as String,
+        handle: json['handle'] as String?,
+        name: json['name'] as String,
+        avatar: json['avatar'] as String? ?? '',
+      );
   final String id, name;
+
+  /// The letters of the avatar, or empty.
+  final String avatar;
   final String? handle;
 }
 
@@ -124,6 +132,7 @@ class Profile {
     this.town = '',
     this.links = const [],
     this.follows = false,
+    this.avatar = '',
   });
   Profile.fromJson(Map<String, dynamic> json)
     : this(
@@ -134,8 +143,12 @@ class Profile {
         town: json['town'] as String,
         links: [for (final link in json['links'] as List) (link as Map)['url'] as String],
         follows: json['follows'] as bool? ?? false,
+        avatar: json['avatar'] as String? ?? '',
       );
   final String id, name, line, town;
+
+  /// The letters of the avatar, or empty.
+  final String avatar;
   final String? handle;
   final List<String> links;
 
