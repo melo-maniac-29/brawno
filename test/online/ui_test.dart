@@ -308,7 +308,7 @@ void main() {
       ..answers['DELETE /v1/me'] = null;
     online = await signedIn(service);
     await tester.load(const SettingsPage());
-    await tester.tapText('Account');
+    await tester.tapText('Your account');
     await tester.tapText('Delete account');
     expect(find.textContaining('Your workouts stay on this one.'), findsOneWidget);
     expect(service.requests, isNot(contains('DELETE /v1/me')));

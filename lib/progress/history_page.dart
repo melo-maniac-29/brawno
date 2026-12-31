@@ -129,6 +129,11 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(said, style: AppType.say),
           ),
+          if (widget.source.own)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Text('After your first time, what you lift shows here as a hill that grows.', style: dim),
+            ),
         ],
       );
     }
@@ -248,7 +253,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
         day,
         times(),
       ),
-      RecordKind.oneRepMax => ('You could lift once, about', 'Worked out from ${times()}', aboutWeight(record.value)),
+      RecordKind.oneRepMax => ('Your best single lift, about', 'Worked out from ${times()}', aboutWeight(record.value)),
       RecordKind.setVolume => ('Most in one set', times(), weightText(record.value)),
       RecordKind.mostReps => ('Most times', day, times()),
       RecordKind.leastAssistance => ('Least help', day, times()),
@@ -306,7 +311,7 @@ class _Pair extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 78),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: SizedBox(
@@ -321,7 +326,7 @@ class _Pair extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(label, style: AppType.weight(650, 17)),
+                      Text(label, style: AppType.weight(600, 19)),
                       if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                     ],
                   ),

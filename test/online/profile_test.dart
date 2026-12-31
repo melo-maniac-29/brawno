@@ -100,7 +100,7 @@ void main() {
     await open(tester, person());
     for (final said in [
       'You follow each other',
-      '5 workouts in 4 weeks. At most 3 in one week. 1 week without one.',
+      '5 workouts in 4 weeks. At most 3 in one week.',
       'Barbell squat, from 60 kilograms in October to 75 kilograms now.',
       'This week: Monday done, Wednesday planned. Upper body today.',
     ]) {

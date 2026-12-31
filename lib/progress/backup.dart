@@ -57,7 +57,7 @@ Future<String?> safetyCopy() async {
 /// Replaces everything with [json], after saving what is here. On any failure nothing has
 /// changed, neither the data nor the copy from before the last restore.
 Future<void> restoreBackup(String json) async {
-  if (await store.activeWorkout() != null) throw StateError('Finish or discard the running workout first.');
+  if (await store.activeWorkout() != null) throw StateError('Finish your workout first.');
   // A file that will be refused must not reach the copy.
   await store.lookAtBackup(json: json);
   final copy = await _file(_safety);

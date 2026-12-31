@@ -94,7 +94,7 @@ class LiftRow extends StatelessWidget {
     final help = measure != null && lowerIsBetter(measure, e.kind);
     String format(int n) => measureText(measure!, e, n);
 
-    var under = 'Nothing to compare yet';
+    var under = 'Do it twice to compare';
     String? right;
     var says = under;
     if (points.isNotEmpty) {

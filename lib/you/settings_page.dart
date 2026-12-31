@@ -17,6 +17,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/words.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/licences_page.dart';
 import 'package:fit_app/you/privacy_page.dart';
@@ -93,8 +94,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _delete() async {
     final yes = await confirm(
       context,
-      title: 'Delete loaded movements?',
-      body: 'They load again when you open them. That needs internet.',
+      title: 'Delete saved 3D pictures?',
+      body: 'They load again with internet.',
       action: 'Delete',
       cancel: 'Keep them',
     );
@@ -120,7 +121,6 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
     final megabytes = _downloaded / 1000000;
-    const between = SizedBox(height: 18);
 
     Widget setting<T>(String name, String title, Map<T, String> options, T now, core.Settings Function(T) changed) =>
         ValueRow(name, value: options[now], onTap: () => _choose(title, options, now, changed));
@@ -135,15 +135,66 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const PageTitle('Settings'),
+            // First, so that it is found without scrolling.
+            const SectionTitle('Look'),
+            ChosenWords(
+              const {core.Theme.system: 'As the phone', core.Theme.light: 'Light', core.Theme.dark: 'Dark'},
+              now.theme,
+              (v) => _change(now.change(theme: v)),
+            ),
+            const SectionTitle('Workouts'),
+            setting(
+              'Rest between sets',
+              'Rest between sets',
+              {for (final seconds in _rests) seconds: restText(seconds)},
+              now.restS,
+              (v) => now.change(restS: v),
+            ),
+            SwitchRow(
+              'Screen stays on while I train',
+              value: now.keepAwake,
+              onChanged: (v) => _change(now.change(keepAwake: v)),
+            ),
+            setting('Weight', 'Weight', const {false: 'kg', true: 'lb'}, now.pounds, (v) => now.change(pounds: v)),
+            setting('Distance', 'Distance', const {false: 'km', true: 'miles'}, now.miles, (v) => now.change(miles: v)),
+            setting(
+              '3D figure',
+              '3D figure',
+              const {false: 'Man', true: 'Woman'},
+              now.femaleBody,
+              (v) => now.change(femaleBody: v),
+            ),
+            ValueRow(
+              'Saved 3D pictures',
+              value: _downloaded == 0
+                  ? 'None'
+                  : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
+              onTap: _downloaded == 0 ? null : _delete,
+            ),
+            const SectionTitle('Alerts'),
+            // Signed in, this and the rest of the alerts have a page of their own.
+            if (online case final part?)
+              ListenableBuilder(
+                listenable: part,
+                builder: (context, _) => part.signedIn
+                    ? ValueRow('What your phone tells you', forward: true, onTap: () => _open(const AlertsPage()))
+                    : rest,
+              )
+            else
+              rest,
+            const SectionTitle('Keep your workouts safe'),
+            const BackupRow(),
             if (online case final part?)
               ListenableBuilder(
                 listenable: part,
                 builder: (context, _) => !part.signedIn
                     ? const SizedBox.shrink()
                     : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          const SectionTitle('Account'),
                           ValueRow(
-                            'Account',
+                            'Your account',
                             under: 'Signed in with Google',
                             value: keptProfile(part)?.name,
                             forward: keptProfile(part) == null,
@@ -157,58 +208,10 @@ class _SettingsPageState extends State<SettingsPage> {
                               onTap: () => _open(const SeePage()),
                             ),
                           if (part.adult) const CoachStart(),
-                          ValueRow('Alerts', forward: true, onTap: () => _open(const AlertsPage())),
-                          between,
                         ],
                       ),
               ),
-            setting(
-              'Light or dark',
-              'Light or dark',
-              const {core.Theme.system: 'As the phone', core.Theme.dark: 'Dark', core.Theme.light: 'Light'},
-              now.theme,
-              (v) => now.change(theme: v),
-            ),
-            setting('Weight', 'Weight', const {false: 'kg', true: 'lb'}, now.pounds, (v) => now.change(pounds: v)),
-            setting('Distance', 'Distance', const {false: 'km', true: 'miles'}, now.miles, (v) => now.change(miles: v)),
-            setting(
-              'The figure',
-              'The figure',
-              const {false: 'Man', true: 'Woman'},
-              now.femaleBody,
-              (v) => now.change(femaleBody: v),
-            ),
-            between,
-            setting(
-              'Rest between sets',
-              'Rest between sets',
-              {for (final seconds in _rests) seconds: restText(seconds)},
-              now.restS,
-              (v) => now.change(restS: v),
-            ),
-            // Signed in, this and the rest of the alerts are under Alerts, above.
-            if (online case final part?)
-              ListenableBuilder(
-                listenable: part,
-                builder: (context, _) => part.signedIn ? const SizedBox.shrink() : rest,
-              )
-            else
-              rest,
-            SwitchRow(
-              'Screen stays on while I train',
-              value: now.keepAwake,
-              onChanged: (v) => _change(now.change(keepAwake: v)),
-            ),
-            between,
-            const BackupRow(),
-            ValueRow(
-              'Loaded movements',
-              value: _downloaded == 0
-                  ? 'None'
-                  : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
-              onTap: _downloaded == 0 ? null : _delete,
-            ),
-            between,
+            const SectionTitle('About'),
             ValueRow('Privacy', forward: true, onTap: () => _open(const PrivacyPage())),
             if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
             ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
@@ -218,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Text.rich(
                 TextSpan(
                   text: 'The plans and how-to texts are made with care. ',
-                  children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(600, 14))],
+                  children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(600, 15))],
                 ),
                 style: AppType.small.copyWith(color: dim),
               ),
