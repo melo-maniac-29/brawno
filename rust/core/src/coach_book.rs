@@ -14,7 +14,8 @@ use crate::{
     weeks, CoachChange, CoachClient, CoachWaiting, CoachWeight, Plan, Result, Routine, Store, Week,
 };
 
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE clients (
     relation TEXT PRIMARY KEY,
     account TEXT NOT NULL,
@@ -46,9 +47,11 @@ CREATE TABLE changes (
     as_week INTEGER NOT NULL,
     PRIMARY KEY (relation, key)
 );
-", "
+",
+    "
 ALTER TABLE clients ADD COLUMN weight_ms INTEGER;
-"];
+",
+];
 
 /// The name of a week made for someone who had none.
 const NEW_WEEK: &str = "My plan";
