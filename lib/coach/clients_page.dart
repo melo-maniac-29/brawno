@@ -1,4 +1,4 @@
-/// "My clients" under You: who has trained, who to look at first, and inviting.
+/// "My clients" under You: who needs a look today, and inviting.
 library;
 
 import 'package:fit_app/coach/client_page.dart';
@@ -6,14 +6,15 @@ import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/invite.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
-import 'package:fit_app/week/week_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// From this many on, a name can be searched for.
@@ -22,28 +23,58 @@ const _searchFrom = 8;
 /// One line about a client, and where they stand in the list: the lower, the sooner to look.
 typedef Standing = ({String words, int rank});
 
-/// How a client is doing this week, in neutral words. [now] is today.
-Standing standing(CoachClient client, DateTime now) {
-  final last = client.lastTrained;
-  final trained = last == null
-      ? 'No workouts yet'
-      : 'Last trained ${fullDay(DateTime.fromMillisecondsSinceEpoch(last), now)}';
-  // Their phone has not said anything of this week, so nothing is known of it.
-  if (client.weekOf != dateText(weekStart(now))) return (words: trained, rank: 20);
-  final missed = [
-    for (var day = 0; day < now.weekday - 1; day++)
-      if (client.planned & (1 << day) != 0 && client.done & (1 << day) == 0) weekdayNames[day],
-  ];
-  if (missed.isNotEmpty) {
-    final which = missed.length > 2 ? '${missed.length} days' : missed.join(' and ');
-    return (words: 'No workout on $which', rank: 10 - missed.length);
+/// "Monday, Wednesday and Friday".
+String _listed(List<String> words) =>
+    words.length < 2 ? words.join() : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+
+/// The days of [mask], Monday first.
+List<String> _days(int mask) => [
+  for (var i = 0; i < 7; i++)
+    if (mask & (1 << i) != 0) weekdayNames[i],
+];
+
+/// How a client is doing, in neutral words. [now] is today, [asks] what they ask to have back.
+Standing standing(CoachClient client, DateTime now, {List<CoachChange> asks = const []}) {
+  final asked = {
+    for (final ask in asks)
+      for (final day in ask.days) weekdayNames[day.day],
+  }.toList();
+  if (asks.isNotEmpty) {
+    final which = asked.isEmpty || asked.length > 2 ? 'the old plan' : _listed(asked);
+    return (words: 'Asks for $which back', rank: 0);
   }
-  final planned = _ones(client.planned);
-  if (planned == 0) return (words: trained, rank: 30);
-  return (words: '${_ones(client.done)} of $planned done', rank: 40);
+  final monday = weekStart(now);
+  if (client.weekOf != dateText(monday)) {
+    // Their phone has not said anything of this week, so nothing is known of it: not "missed".
+    final of = client.weekOf;
+    if (of == null) return (words: 'Nothing from their phone yet', rank: 30);
+    final week = DateTime.parse(of);
+    if (of == dateText(DateTime(monday.year, monday.month, monday.day - 7))) {
+      return (words: 'Nothing from this week yet', rank: 30);
+    }
+    // The end of the last week it told about: it has sent nothing since.
+    final sunday = DateTime(week.year, week.month, week.day + 6);
+    return (words: 'Did not send anything since ${sunday.day} ${monthName(sunday, now)}', rank: 30);
+  }
+  final before = (1 << (now.weekday - 1)) - 1;
+  final missed = _days(client.planned & before & ~client.done);
+  if (missed.isNotEmpty) {
+    final which = missed.length > 1 ? '${missed.length} days' : missed.single;
+    return (words: 'Missed $which', rank: 10 - missed.length);
+  }
+  final planned = _days(client.planned).length, done = _days(client.done).length;
+  final rank = done == 0 ? 20 : 30;
+  if (planned == 0) {
+    final last = client.lastTrained;
+    final words = last == null
+        ? 'No workouts yet'
+        : 'Last trained ${fullDay(DateTime.fromMillisecondsSinceEpoch(last), now)}';
+    return (words: words, rank: rank);
+  }
+  return (words: done >= planned ? 'All done this week' : '$done of $planned done', rank: rank);
 }
 
-int _ones(int mask) => [for (var i = 0; i < 7; i++) (mask >> i) & 1].fold(0, (a, b) => a + b);
+typedef _Row = ({CoachClient client, Standing standing});
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -56,10 +87,24 @@ class _ClientsPageState extends State<ClientsPage> {
   String _search = '';
   String? _offline;
 
+  /// Counts up each time what is held has changed.
+  var _held = 0;
+
   @override
   void initState() {
     super.initState();
+    coaching!.addListener(_changed);
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    coaching?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() => _held++);
   }
 
   Future<void> _refresh() async {
@@ -71,173 +116,206 @@ class _ClientsPageState extends State<ClientsPage> {
     }
   }
 
+  /// The clients with their sentence, the one to look at first.
+  Future<List<_Row>> _load() async {
+    final part = coaching!;
+    final account = part.online.accountId;
+    final now = today();
+    final rows = <_Row>[];
+    for (final client in [...part.clients]) {
+      var asks = <CoachChange>[];
+      if (account != null) {
+        try {
+          asks = (await store.bookWaiting(account: account, relation: client.relation)).asked;
+        } on Object {
+          // Gone meanwhile; the next load leaves it out.
+        }
+      }
+      rows.add((client: client, standing: standing(client, now, asks: asks)));
+    }
+    return rows..sort((a, b) {
+      final rank = a.standing.rank.compareTo(b.standing.rank);
+      return rank != 0 ? rank : a.client.name.toLowerCase().compareTo(b.client.name.toLowerCase());
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => SubPage(
-    top: PageTop(
-      back: true,
-      title: 'My clients',
-      action: SlantButton('Invite', () => openInvite(context), icon: Icons.add),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHead(action: QuietAction('Invite', () => openInvite(context))),
+          Expanded(
+            child: Loader(of: _held, load: _load, builder: _list),
+          ),
+        ],
+      ),
     ),
-    child: ListenableBuilder(listenable: coaching!, builder: (context, _) => _list(context)),
+    bottomNavigationBar: ListenableBuilder(
+      listenable: coaching!,
+      builder: (context, _) => coaching!.clients.isNotEmpty
+          ? const SizedBox.shrink()
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: BigButton('Invite someone', () => openInvite(context)),
+              ),
+            ),
+    ),
   );
 
-  Widget _list(BuildContext context) {
+  Widget _list(BuildContext context, List<_Row> all) {
     final part = coaching!;
-    final c = context.colors;
-    final dim = TextStyle(color: c.dim);
+    // Signed out meanwhile: what was read before is nobody's to see.
+    if (part.clients.isEmpty) all = const [];
+    final dim = AppType.text.copyWith(color: context.colors.dim);
     final now = today();
-    final all = [for (final client in part.clients) (client, standing(client, now))]
-      ..sort((a, b) {
-        final rank = a.$2.rank.compareTo(b.$2.rank);
-        return rank != 0 ? rank : a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase());
-      });
     final wanted = _search.trim().toLowerCase();
     final shown = [
-      for (final one in all)
-        if (one.$1.name.toLowerCase().contains(wanted)) one,
+      for (final row in all)
+        if (row.client.name.toLowerCase().contains(wanted)) row,
     ];
-    Widget words(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: Text(text, style: dim),
+    Widget words(String text, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Text(text, style: style ?? dim),
     );
-    return ListView(
+    return ListView.builder(
       padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        if (all.length >= _searchFrom)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-            child: TextField(
-              decoration: const InputDecoration(hintText: 'Search by name', prefixIcon: Icon(Icons.search)),
-              onChanged: (text) => setState(() => _search = text),
-            ),
-          ),
-        if (all.isEmpty) const Say('Nobody has accepted yet.'),
-        for (final (client, standing) in shown) _Client(client, standing.words, now),
-        if (part.invited.isNotEmpty) ...[
-          const SectionTitle('Invitations not used yet'),
-          for (final open in part.invited)
-            Ruled(
-              child: Row(
+      itemCount: shown.length + 2,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageTitle('My clients'),
+              if (all.length >= _searchFrom)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: TextField(
+                    decoration: const InputDecoration(hintText: 'Search by name', prefixIcon: Icon(Icons.search)),
+                    onChanged: (text) => setState(() => _search = text),
+                  ),
+                ),
+              if (all.isEmpty) ...[
+                words('Nobody has said yes yet.', style: AppType.say),
+                words('Invite someone with a code. They see what you will see before they say yes.'),
+              ],
+            ],
+          );
+        }
+        if (i <= shown.length) return _Client(shown[i - 1], now);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (part.invited.isNotEmpty) ...[
+              const SectionTitle('Not used yet'),
+              for (final open in part.invited) _Code(open, now),
+            ],
+            if (_offline != null) words(_offline!),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One client, heard and tapped as one thing.
+class _Client extends StatelessWidget {
+  const _Client(this.row, this.now);
+  final _Row row;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:client, :standing) = row;
+    final dim = AppType.small.copyWith(color: context.colors.dim);
+    final waiting = client.waiting > 0;
+    final current = client.weekOf == dateText(weekStart(now));
+    final planned = current ? _days(client.planned) : const <String>[];
+    final done = current ? _days(client.done) : const <String>[];
+    final bars = <DayBar>[
+      for (var i = 0; i < 7; i++)
+        if (current && (client.planned | client.done) & (1 << i) != 0)
+          (day: weekdayNames[i], done: client.done & (1 << i) != 0, today: i == now.weekday - 1),
+    ];
+    final says = [
+      client.name,
+      standing.words[0].toLowerCase() + standing.words.substring(1),
+      if (planned.isNotEmpty) 'planned ${_listed(planned)}',
+      if (planned.isNotEmpty || done.isNotEmpty) done.isEmpty ? 'none done' : '${_listed(done)} done',
+      if (waiting) 'your changes are waiting to be sent',
+    ].join(', ');
+    void open() =>
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientPage(client.relation, client.name)));
+    return Semantics(
+      container: true,
+      button: true,
+      label: says,
+      onTap: open,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 spacing: 16,
                 children: [
+                  if (!isBigText(context)) Initials(client.name, size: 44),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(open.code, semanticsLabel: 'Code ${open.code.split('').join(' ')}'),
-                        Text('Until ${fullDay(open.expires, now)}', style: dim),
+                        Text(client.name, style: AppType.weight(650, 17)),
+                        Text(standing.words, style: dim),
+                        if (waiting) Text('Your changes are waiting to be sent', style: dim),
                       ],
                     ),
                   ),
-                  TextAction(
-                    'Take back',
-                    () => attempt(context, () => part.decline(open.code)),
-                    semanticLabel: 'Take back the code ${open.code}',
-                  ),
+                  Glyph(Glyphs.forward, size: 16, color: context.colors.dim),
                 ],
               ),
-            ),
-        ],
-        if (all.isNotEmpty)
-          words(
-            'Open someone to change their coming days. They see it the next time they open the app. '
-            'Finished workouts never change.',
-          ),
-        if (_offline != null) words(_offline!),
-      ],
-    );
-  }
-}
-
-class _Client extends StatelessWidget {
-  const _Client(this.client, this.words, this.now);
-  final CoachClient client;
-  final String words;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final dim = TextStyle(color: c.dim);
-    final waiting = client.waiting > 0;
-    return Ruled(
-      onTap: () =>
-          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientPage(client.relation, client.name))),
-      child: Column(
-        children: [
-          Row(
-            spacing: 16,
-            children: [
-              if (!isBigText(context)) Initials(client.name, size: 48),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(client.name, style: Theme.of(context).textTheme.titleSmall),
-                    Text(words, style: dim),
-                    if (waiting) Text('Your changes are waiting to be sent', style: dim),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: c.dim),
+              if (bars.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: DayBars2(bars, onTap: null)),
             ],
           ),
-          _Week(client, now),
-        ],
-      ),
-    );
-  }
-}
-
-/// This week of a client: ticked when trained, filled when planned.
-class _Week extends StatelessWidget {
-  const _Week(this.client, this.now);
-  final CoachClient client;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final style = Theme.of(context).textTheme.labelSmall!.copyWith(color: c.dim);
-    final current = client.weekOf == dateText(weekStart(now));
-    bool on(int mask, int day) => mask & (1 << day) != 0;
-    return Semantics(
-      label: [
-        for (var i = 0; i < 7; i++)
-          if (current && on(client.done, i))
-            '${weekdayNames[i]} done'
-          else if (on(client.planned, i))
-            '${weekdayNames[i]} planned',
-      ].join(', '),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Row(
-          children: [
-            for (var i = 0; i < 7; i++)
-              Expanded(
-                child: Column(
-                  spacing: 4,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(weekdayNames[i][0], style: style),
-                    ),
-                    DayBlock(
-                      width: 30,
-                      height: 22,
-                      color: current && on(client.done, i) ? c.hot : (on(client.planned, i) ? c.planned : null),
-                      border: current && on(client.done, i) ? c.hot : (on(client.planned, i) ? c.planned : c.up2),
-                      child: current && on(client.done, i)
-                          ? const Icon(Icons.check, size: 14, color: Colors.white)
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
-          ],
         ),
       ),
     );
   }
+}
+
+/// A code nobody has used yet.
+class _Code extends StatelessWidget {
+  const _Code(this.open, this.now);
+  final Invited open;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(codeGroups(open.code), semanticsLabel: codeSays(open.code), style: AppType.weight(650, 17)),
+              Text('Until ${fullDay(open.expires, now)}', style: AppType.small.copyWith(color: context.colors.dim)),
+            ],
+          ),
+        ),
+        QuietAction(
+          'Take back',
+          () => attempt(context, () => coaching!.decline(open.code)),
+          says: 'Take back the code ${open.code}',
+        ),
+      ],
+    ),
+  );
 }

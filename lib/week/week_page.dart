@@ -236,45 +236,15 @@ class _WeekPageState extends State<WeekPage> {
 
   Widget _day(BuildContext context, _Data data, int day) {
     final routine = data.routines.byId[data.week.days[day]];
-    final dim = context.colors.dim;
     final minutes = routine == null ? 0 : routineMinutes(routine, data.routines.exercises);
-    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.text.copyWith(color: dim));
-    final words = routine == null
-        ? Text('Rest', style: AppType.text.copyWith(color: dim))
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(routine.name, style: AppType.weight(650, 17)),
-              Text('$minutes min', style: AppType.small.copyWith(color: dim)),
-            ],
-          );
-    return Semantics(
-      container: true,
-      button: true,
-      label: routine == null
+    return PlanDayRow(
+      day: day,
+      name: routine?.name,
+      under: routine == null ? null : '$minutes min',
+      says: routine == null
           ? '${weekdayNames[day]}, rest, add a workout'
           : '${weekdayNames[day]}, ${routine.name}, ${plural(minutes, 'minute')}, change',
       onTap: () => _tap(data, day),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => _tap(data, day),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Row(
-            children: [
-              // With large words the day stands above the name.
-              if (!isBigText(context)) SizedBox(width: 44, child: dayName),
-              Expanded(
-                child: isBigText(context)
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [dayName, words])
-                    : words,
-              ),
-              if (routine == null) Glyph(Glyphs.plus, size: 16, color: dim),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -423,5 +393,59 @@ class _WeekPageState extends State<WeekPage> {
             },
     );
     _busy = false;
+  }
+}
+
+/// One of the seven days of a plan, one's own or a client's: the workout [name], or rest.
+class PlanDayRow extends StatelessWidget {
+  const PlanDayRow({super.key, required this.day, this.name, this.under, required this.says, required this.onTap});
+
+  /// 0 is Monday.
+  final int day;
+  final String? name, under;
+
+  /// What the screen reader hears.
+  final String says;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.text.copyWith(color: dim));
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        name == null
+            ? Text('Rest', style: AppType.text.copyWith(color: dim))
+            : Text(name!, style: AppType.weight(650, 17)),
+        if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
+      ],
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      label: says,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Row(
+            children: [
+              // With large words the day stands above the name.
+              if (!isBigText(context)) SizedBox(width: 44, child: dayName),
+              Expanded(
+                child: isBigText(context)
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [dayName, words])
+                    : words,
+              ),
+              if (name == null) Glyph(Glyphs.plus, size: 16, color: dim),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

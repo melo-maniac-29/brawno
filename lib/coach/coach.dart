@@ -68,8 +68,8 @@ const lostWords = 'Your sign-in ended before some changes to your clients’ pla
 
 /// What ending coaching does with what the trainer has, said before it is done.
 String endWords(String name) =>
-    'We delete our copy. $name’s app is told to delete theirs the next time it connects. '
-    'We can’t undo what they saw or saved elsewhere.';
+    '$name sees nothing more of your training, and $name’s copy is deleted. '
+    'What $name wrote down elsewhere we cannot delete. Your plan stays as it is.';
 
 /// Whose session a piece of work belongs to.
 typedef _Hold = ({SignIn by, String account, bool Function() still});

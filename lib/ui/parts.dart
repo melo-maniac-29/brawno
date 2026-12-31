@@ -243,7 +243,19 @@ class PageTitle extends StatelessWidget {
 
 /// A row with a name and, at the right, how it is now. With large words that goes below.
 class ValueRow extends StatelessWidget {
-  const ValueRow(this.name, {super.key, this.value, this.under, this.onTap, this.forward = false, this.pale = false});
+  const ValueRow(
+    this.name, {
+    super.key,
+    this.value,
+    this.under,
+    this.onTap,
+    this.forward = false,
+    this.pale = false,
+    this.side = 24,
+  });
+
+  /// The margin left and right; 0 where the page already has its own.
+  final double side;
   final String name;
   final String? value, under;
   final VoidCallback? onTap;
@@ -277,7 +289,7 @@ class ValueRow extends StatelessWidget {
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
         child: now != null && isBigText(context)
             ? Column(
                 mainAxisAlignment: MainAxisAlignment.center,

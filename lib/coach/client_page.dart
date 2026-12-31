@@ -1,26 +1,25 @@
-/// One client: their seven days, to be changed with the sheets of one's own week, a week to give
-/// them, what they have done, and the way to end it.
+/// One client: their plan as one's own is shown, to be changed with the same rows and sheets,
+/// another plan to give them, what they have done, and the way to end it.
 library;
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/coach/give_page.dart';
 import 'package:fit_app/coach/source.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/online/api.dart';
-import 'package:fit_app/plans/paged_plans.dart';
-import 'package:fit_app/plans/plans.dart';
-import 'package:fit_app/plans/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/week/week.dart';
+import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/workout_block.dart';
@@ -55,6 +54,9 @@ class _ClientPageState extends State<ClientPage> {
   final _account = coaching!.online.accountId!;
   late final _source = ClientSource(_account, widget.relation);
 
+  /// The name in a sentence about them.
+  late final _first = widget.name.split(' ').first;
+
   @override
   void initState() {
     super.initState();
@@ -85,20 +87,23 @@ class _ClientPageState extends State<ClientPage> {
     }
   }
 
-  Future<_Data?> _load() async {
-    final client = _client;
-    if (client == null || coaching!.online.accountId != _account) return null;
-    final relation = widget.relation;
-    final monday = weekStart(today());
-    final days = daysFrom(monday, 14);
-    final week = await store.viewWeek(
+  Future<WeekOverview> _week() {
+    final days = daysFrom(weekStart(today()), 14);
+    return store.viewWeek(
       account: _account,
-      relation: relation,
+      relation: widget.relation,
       dayStartsMs: Int64List.fromList([for (final d in days.take(8)) d.millisecondsSinceEpoch]),
       dates: [for (final d in days.take(7)) dateText(d)],
       nextDates: [for (final d in days.skip(7)) dateText(d)],
       today: today().weekday - 1,
     );
+  }
+
+  Future<_Data?> _load() async {
+    final client = _client;
+    if (client == null || coaching!.online.accountId != _account) return null;
+    final relation = widget.relation;
+    final week = await _week();
     final routines = {for (final r in week.routines) r.id: r};
     final exercises = <String, Exercise>{};
     for (final routine in week.routines) {
@@ -112,7 +117,7 @@ class _ClientPageState extends State<ClientPage> {
       routines: routines,
       exercises: exercises,
       waiting: await store.bookWaiting(account: _account, relation: relation),
-      recent: await _source.workouts(limit: 3),
+      recent: await _source.workouts(limit: 2),
       grams: await store.bookWeight(account: _account, relation: relation),
     );
   }
@@ -125,84 +130,123 @@ class _ClientPageState extends State<ClientPage> {
     await coaching!.changed();
   }
 
+  /// What [week] has on [days], to see whether it changed while a choice about it was open.
+  String _on(WeekOverview week, List<int> days) {
+    final routines = {for (final r in week.routines) r.id: r};
+    return [
+      for (final day in days)
+        if (routines[week.week?.days[day]] case final r?)
+          [
+            r.name,
+            for (final e in r.exercises) ...[
+              e.exerciseId,
+              for (final s in e.sets)
+                '${s.setType} ${s.target.reps} ${s.repsMax} ${s.target.durationS} ${s.target.distanceM} ${s.restS}',
+            ],
+          ].join(',')
+        else
+          'rest',
+    ].join('|');
+  }
+
+  /// Makes a change to [days] chosen while [shown] was on the page, unless the client's own change
+  /// came in meanwhile: that is never written over without a word.
+  Future<void> _changeDays(WeekOverview shown, List<int> days, Future<void> Function() change, [String? note]) async {
+    final messenger = ScaffoldMessenger.of(context);
+    String? now;
+    if (!await attempt(context, () async => now = _on(await _week(), days)) || !mounted) return;
+    if (now != _on(shown, days)) {
+      showNote(messenger, 'Their plan changed meanwhile, so nothing was saved. This is how it is now.');
+      return;
+    }
+    await _change(change, note);
+  }
+
   @override
-  Widget build(BuildContext context) => SubPage(
-    top: PageTop(back: true, title: widget.name),
-    child: Loader(
-      of: _held,
-      load: _load,
-      builder: (context, data) => data == null ? const Say('Coaching with them has ended.') : _page(context, data),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PageHead(),
+          Expanded(
+            child: Loader(
+              of: _held,
+              load: _load,
+              builder: (context, data) => data == null ? const Say('Coaching with them has ended.') : _page(data),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
-  Widget _page(BuildContext context, _Data data) {
+  Widget _page(_Data data) {
     final (:client, :week, :routines, :exercises, :waiting, :recent, :grams) = data;
-    final dim = TextStyle(color: context.colors.dim);
+    final dim = AppType.text.copyWith(color: context.colors.dim);
     final now = today();
-    Widget words(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      child: Text(text, style: dim),
+    Widget words(String text, {TextStyle? style, double below = 8}) => Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, below),
+      child: Text(text, style: style ?? dim),
     );
-    Widget button(String label, VoidCallback onTap, {IconData? icon}) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: SlantButton(label, onTap, wide: true, icon: icon),
+    Widget action(String label, VoidCallback onTap) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Align(alignment: Alignment.centerLeft, child: QuietAction(label, onTap)),
     );
     final last = client.lastTrained;
-    final history = [
-      if (recent.isNotEmpty) ...[
-        const SectionTitle('Their workouts'),
-        for (final summary in recent)
-          WorkoutRow(
-            summary,
-            key: ValueKey(summary.id),
-            now: now,
-            onTap: () => openPastWorkout(context, summary.id, source: _source),
-          ),
-        button(
-          'All workouts',
-          () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => WorkoutsPage(source: _source, title: widget.name),
-            ),
-          ),
-        ),
-      ],
-    ];
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        PageTitle(widget.name),
         words(
-          last == null
-              ? 'No workouts yet.'
-              : 'Last trained ${fullDay(DateTime.fromMillisecondsSinceEpoch(last), now)}.',
+          [
+            last == null
+                ? 'No workouts yet.'
+                : 'Last trained ${relativeDay(DateTime.fromMillisecondsSinceEpoch(last), now, inText: true)}.',
+            if (grams != null)
+              'Body weight: ${formatWeight(grams, pounds: settings.value.pounds)} '
+                  '${weightUnit(pounds: settings.value.pounds)}.',
+          ].join(' '),
         ),
-        if (grams != null)
-          words(
-            'Body weight: ${formatWeight(grams, pounds: settings.value.pounds)} ${weightUnit(pounds: settings.value.pounds)}.',
-          ),
-        for (final change in waiting.asked) _asked(context, change.key),
+        if (waiting.asked.isNotEmpty) ...[
+          SectionTitle('$_first asks'),
+          for (final ask in waiting.asked) ..._asked(ask),
+        ],
         for (final key in waiting.refused)
           words('Your change to ${_what(key)} was not taken: the day has passed or they changed it first.'),
-        if (waiting.waiting.isNotEmpty) words('Your changes are waiting to be sent.'),
-        const SectionTitle('This week'),
-        for (var day = 0; day < 7; day++) _day(context, data, day),
+        SectionTitle('$_first’s plan'),
+        for (var day = 0; day < 7; day++) _day(data, day),
         for (final change in week.coming)
           if (change.date.compareTo(dateText(daysFrom(weekStart(now), 7).last)) > 0)
-            Ruled(
+            ValueRow(
+              fullDay(DateTime.parse(change.date), now),
+              under: '${routines[change.routineId]?.name ?? 'Rest'}, only that day',
               onTap: () => _asWeek(change.date),
-              child: Text(
-                '${fullDay(DateTime.parse(change.date), now)}: '
-                '${routines[change.routineId]?.name ?? 'Rest'}, only that day',
+            ),
+        if (waiting.waiting.isNotEmpty) words('Your changes go out when you are connected.'),
+        action(week.week == null ? 'Give a plan' : 'Give another plan', () => _give(data)),
+        if (recent.isNotEmpty) ...[
+          const SectionTitle('Workouts'),
+          for (final summary in recent)
+            WorkoutRow(
+              summary,
+              key: ValueKey(summary.id),
+              now: now,
+              onTap: () => openPastWorkout(context, summary.id, source: _source),
+            ),
+          action(
+            'All workouts',
+            () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => WorkoutsPage(source: _source, title: widget.name),
               ),
             ),
-        button('Give a plan', () => _give(data), icon: Icons.calendar_view_week_outlined),
-        ...history,
+          ),
+        ],
         if (_offline != null) words(_offline!),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-          child: SlantButton('End coaching', () => _end(client), wide: true),
-        ),
+        const SizedBox(height: 24),
+        action('End coaching', () => _end(client)),
       ],
     );
   }
@@ -211,48 +255,61 @@ class _ClientPageState extends State<ClientPage> {
       key.startsWith('date:') ? fullDay(DateTime.parse(key.substring(5)), today()) : 'their plan';
 
   /// "Ask for it back": give what was there, or keep the change.
-  Widget _asked(BuildContext context, String key) {
+  List<Widget> _asked(CoachChange ask) {
     Future<void> answer(bool giveBack) =>
-        _change(() => store.bookAnswer(account: _account, relation: widget.relation, key: key, giveBack: giveBack));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-      child: Material(
-        color: context.colors.up,
-        borderRadius: BorderRadius.circular(3),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Text(
-                '${widget.name} asks for ${_what(key)} back as it was.',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              MainButton('Give it back', () => answer(true)),
-              SlantButton('Keep my change', () => answer(false)),
-            ],
-          ),
+        _change(() => store.bookAnswer(account: _account, relation: widget.relation, key: ask.key, giveBack: giveBack));
+    final days = [
+      for (final d in ask.days)
+        '${weekdayNames[d.day]} back as it was: '
+            '${d.old == null
+                ? 'a rest day'
+                : d.old == d.new_
+                ? '${d.old} with the old exercises'
+                : d.old}.',
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(days.isEmpty ? '${_what(ask.key)} back as it was.' : days.join('\n'), style: AppType.text),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Wrap(
+          spacing: 32,
+          children: [
+            QuietAction('Give it back', () => answer(true)),
+            QuietAction('Keep my change', () => answer(false)),
+          ],
         ),
       ),
-    );
+    ];
   }
 
-  Widget _day(BuildContext context, _Data data, int day) {
+  Widget _day(_Data data, int day) {
     final plan = data.week.days[day];
     final routine = data.routines[plan.routineId];
+    final minutes = routine == null ? 0 : routineMinutes(routine, data.exercises);
+    final done = plan.doneWorkout != null;
     final under = [
-      if (routine != null) '${routineMinutes(routine, data.exercises)} min',
-      if (plan.changed) 'only this time',
-      if (plan.doneWorkout != null) 'done',
+      if (routine != null) '$minutes min',
+      if (plan.changed) 'only this week',
+      if (done) 'done',
     ].join(', ');
-    return DayRow(
-      day: weekdayNames[day].substring(0, 3),
-      name: routine?.name ?? 'Rest',
+    return PlanDayRow(
+      day: day,
+      name: routine?.name,
       under: under.isEmpty ? null : under,
-      trailing: Icons.more_horiz,
-      off: routine == null,
-      lifted: day == today().weekday - 1,
+      says: [
+        weekdayNames[day],
+        routine?.name ?? 'rest',
+        if (routine != null) plural(minutes, 'minute'),
+        plan.changed
+            ? 'only this week'
+            : routine == null
+            ? 'add a workout'
+            : 'every week',
+        if (done) 'done',
+      ].join(', '),
       onTap: () => plan.changed ? _asWeek(plan.date) : _options(data, day),
     );
   }
@@ -262,7 +319,7 @@ class _ClientPageState extends State<ClientPage> {
     final yes = await confirm(
       context,
       title: fullDay(DateTime.parse(date), today()),
-      body: 'This day was changed just once. Go back to what the plan says?',
+      body: 'Only this day was changed. Go back to what the plan says?',
       action: 'Back to the plan',
       cancel: 'Keep the change',
     );
@@ -273,43 +330,50 @@ class _ClientPageState extends State<ClientPage> {
   Future<void> _options(_Data data, int day) async {
     final days = data.week.week?.days ?? List<int?>.filled(7, null);
     final routine = data.routines[days[day]];
-    final chosen = await chooseDayOption(
-      context,
-      day: day,
-      routine: routine,
-      exercises: data.exercises,
-      also: [
-        for (var i = 0; i < 7; i++)
-          if (i != day && days[i] == days[day]) weekdayNames[i],
-      ],
-      copy: 'Only for ${widget.name}',
-    );
-    if (!mounted || chosen == null) return;
     final relation = widget.relation;
-    Future<void> set(Routine? routine, String note) => _change(
+    Future<void> set(Routine? routine, String note) => _changeDays(
+      data.week,
+      [day],
       () =>
           store.bookSetDay(account: _account, relation: relation, day: day, routine: routine, today: dateText(today())),
       note,
     );
+    final every = 'For $_first, every week.';
+    // A rest day has one thing to offer.
+    final chosen = routine == null
+        ? 'put'
+        : await chooseDayOption(
+            context,
+            day: day,
+            routine: routine,
+            exercises: data.exercises,
+            also: const [],
+            about: '${routine.name}, ${routineMinutes(routine, data.exercises)} min. $every',
+            editSays: 'Only for $_first. The weights stay $_first’s own',
+          );
+    if (!mounted || chosen == null) return;
     switch (chosen) {
       case 'put':
-        final choice = await pickWorkout(context, title: weekdayNames[day], about: 'Every week from now on.');
+        final choice = await pickWorkout(context, title: '${weekdayNames[day]}s', about: every);
         if (choice == null || !mounted) return;
         Routine? picked = choice.routine;
         if (picked == null &&
             !await attempt(context, () async => picked = (await choice.plan!.open()).routines.single)) {
           return;
         }
-        await set(picked, '${picked!.name} is on ${weekdayNames[day]} now');
+        if (!mounted) return;
+        await set(picked, '${picked!.name} is on ${weekdayNames[day]}s now');
       case 'rest':
         await set(null, '${weekdayNames[day]} is a rest day now');
       case 'move':
         final names = [for (final id in days) data.routines[id]?.name];
         final to = await chooseSwap(context, names, day);
         if (to == null || !mounted) return;
-        await _change(
+        await _changeDays(
+          data.week,
+          [day, to],
           () => store.bookSwap(account: _account, relation: relation, a: day, b: to, today: dateText(today())),
-          'Swapped ${weekdayNames[day]} and ${weekdayNames[to]}',
+          '${weekdayNames[day]} and ${weekdayNames[to]} changed places',
         );
       case 'edit':
         final changed = await Navigator.push(
@@ -317,99 +381,35 @@ class _ClientPageState extends State<ClientPage> {
           MaterialPageRoute<Routine>(builder: (_) => RoutineEditor.of(routine!, lookUp: _source.exercise)),
         );
         if (changed == null || !mounted) return;
-        await _change(() => store.bookSaveRoutine(account: _account, relation: relation, routine: changed));
+        await _changeDays(data.week, [
+          day,
+        ], () => store.bookSaveRoutine(account: _account, relation: relation, routine: changed));
     }
   }
 
   Future<void> _give(_Data data) async {
-    final plan = await pickWeek(context, widget.name);
-    if (plan == null || !mounted) return;
     final current = data.week.week;
-    if (current != null) {
-      final yes = await confirmReplace(
-        context,
-        title: 'Give ${widget.name} this plan?',
-        body:
-            '“${plan.title}” takes the place of “${current.name}” when their phone next connects. '
-            'What they did stays.',
-        action: 'Give this plan',
-      );
-      if (yes != Take.now || !mounted) return;
-    }
+    final given = await Navigator.push(
+      context,
+      MaterialPageRoute<Plan>(builder: (_) => GivePage(_first, current: current)),
+    );
+    if (given == null || !mounted) return;
     await _change(
-      () => store.bookGive(account: _account, relation: widget.relation, plan: plan),
-      '${plan.title} is their plan now',
+      () => store.bookGive(account: _account, relation: widget.relation, plan: given),
+      '$_first gets “${given.title}” when their phone is next connected.',
     );
   }
 
   Future<void> _end(CoachClient client) async {
     final yes = await confirm(
       context,
-      title: 'End coaching with ${client.name}?',
-      body:
-          'We delete our copy, and this app deletes yours. ${client.name} keeps their plan. '
-          'We can’t undo what you saved elsewhere.',
+      title: 'End coaching with $_first?',
+      body: 'You see nothing more of $_first’s training, and your copy is deleted. $_first keeps the plan.',
       action: 'End coaching',
-      cancel: 'Keep coaching',
+      cancel: 'Go on with $_first',
     );
     if (!yes || !mounted) return;
     final navigator = Navigator.of(context);
     if (await attempt(context, () => coaching!.drop(client))) navigator.pop();
   }
-}
-
-/// A week to give: one of the trainer's own, or a plan.
-Future<Plan?> pickWeek(BuildContext context, String name) async {
-  final weeks = await store.weeks();
-  final routines = (await loadRoutines()).byId;
-  if (!context.mounted) return null;
-  final own = [
-    for (final week in weeks)
-      if (week.days.any((d) => routines[d] != null)) week,
-  ];
-  return openSheet<Plan>(context, (context) {
-    return PagedPlans(
-      shrinkWrap: true,
-      filter: planFilter(),
-      row: (card) => DayRow(
-        name: card.title,
-        under: daysAWeek(card.days),
-        trailing: Icons.chevron_right,
-        onTap: () async {
-          final plan = await card.open();
-          if (context.mounted) Navigator.pop(context, plan);
-        },
-      ),
-      leading: [
-        SheetTitle('A plan for $name', about: 'One of yours, or a plan.'),
-        if (own.isNotEmpty) const SectionTitle('My plans'),
-        for (final week in own)
-          DayRow(
-            name: week.name,
-            under: daysAWeek(week.days.nonNulls.length),
-            trailing: Icons.chevron_right,
-            onTap: () => Navigator.pop(context, weekPlan(week, routines)),
-          ),
-        const SectionTitle('Plans'),
-      ],
-    );
-  });
-}
-
-/// A saved week as a plan.
-Plan weekPlan(Week week, Map<int, Routine> routines) {
-  final used = <int>[];
-  final days = [
-    for (final id in week.days)
-      if (routines[id] == null) null else used.contains(id) ? used.indexOf(id!) : (used..add(id!)).length - 1,
-  ];
-  return Plan(
-    title: week.name,
-    about: '',
-    author: '',
-    place: Place.gym,
-    days: days.nonNulls.length,
-    week: days,
-    routines: [for (final id in used) routines[id]!],
-  );
 }

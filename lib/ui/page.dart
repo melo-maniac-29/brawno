@@ -381,9 +381,12 @@ class Ruled extends StatelessWidget {
 
 /// A setting that is on or off. The whole row switches it.
 class SwitchRow extends StatelessWidget {
-  const SwitchRow(this.label, {super.key, required this.value, required this.onChanged, this.under});
+  const SwitchRow(this.label, {super.key, required this.value, required this.onChanged, this.under, this.says});
   final String label;
   final String? under;
+
+  /// Read out instead of [label].
+  final String? says;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -403,7 +406,7 @@ class SwitchRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: AppType.weight(650, 17)),
+                    Text(label, semanticsLabel: says, style: AppType.weight(650, 17)),
                     if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                   ],
                 ),

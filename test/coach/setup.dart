@@ -219,3 +219,79 @@ Future<void> haveClients(WidgetTester tester, Coaching part, {int extra = 0}) as
     await part.load();
   });
 }
+
+Map<String, Object?> _slot(String key, int version, Object? value, Object? was, {bool asked = false}) => {
+  'key': key,
+  'version': version,
+  'author': 'trainer',
+  'at': weekStart(today()).millisecondsSinceEpoch,
+  'value': value,
+  'as_week': false,
+  'was': was,
+  'was_as_week': false,
+  'asked': asked,
+};
+
+String _answer(int seq, List<Map<String, Object?>> slots) => jsonEncode({
+  'relation': '1',
+  'seq': seq,
+  'slots': slots,
+  'log': <Object>[],
+  'lost': <Object>[],
+  'weights': <Object>[],
+});
+
+/// Anu asks for two changes back: a day of the week that was rest, and the date after it, which
+/// was rest too. Gives the names of the two days.
+Future<(String, String)> haveAsks(WidgetTester tester, Coaching part) async {
+  final day = today().weekday - 1;
+  final free = (day + 1) % 7;
+  final other = (day + 3) % 7;
+  // Next week's, on a weekday of its own.
+  final date = today().add(const Duration(days: 10));
+  await tester.core(() async {
+    final week = _plan('My week', {day: 'Push', (day + 2) % 7: 'Legs'});
+    final changed = _plan('My week', {day: 'Push', (day + 2) % 7: 'Legs', free: 'Arms'});
+    final one = _plan('Easy', {0: 'Easy day'});
+    await store.bookApplyTraining(
+      account: me,
+      relation: '1',
+      answer: _answer(3, [
+        _slot('week', 2, changed, week, asked: true),
+        _slot('date:${dateText(date)}', 3, one, null, asked: true),
+      ]),
+    );
+    await part.load();
+  });
+  expect(other, isNot(free));
+  return (weekdayNames[free], weekdayNames[date.weekday - 1]);
+}
+
+/// The trainer's plan [title] arrives on the client's phone, with [workout] on every day.
+Future<void> givePlan(WidgetTester tester, Coaching part, String title, String workout) async {
+  await tester.core(() async {
+    final plan = _plan(title, {for (var i = 0; i < 7; i++) i: workout});
+    await store.coachApply(
+      account: me,
+      answer: _answer(5, [_slot('week', 5, plan, null)]),
+      today: dateText(today()),
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await part.load();
+  });
+}
+
+/// Anu's own change of day [day] of their week arrives on the trainer's phone.
+Future<void> clientChanged(Coaching part, int day, String workout) async {
+  await store.bookApplyTraining(
+    account: me,
+    relation: '1',
+    answer: _answer(7, [
+      {
+        ..._slot('week', 7, _plan('My week', {day: workout}), null),
+        'author': 'client',
+      },
+    ]),
+  );
+  await part.load();
+}

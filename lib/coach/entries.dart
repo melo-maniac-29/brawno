@@ -5,18 +5,13 @@ import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
-import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _row(BuildContext context, String label, Widget Function() page) => Ruled(
-  line: false,
+Widget _row(BuildContext context, String label, Widget Function() page) => ValueRow(
+  label,
+  forward: true,
   onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page())),
-  child: Row(
-    children: [
-      Expanded(child: Text(label)),
-      const Icon(Icons.chevron_right),
-    ],
-  ),
 );
 
 /// Under You: only what the person has. Nothing at all for anyone else.

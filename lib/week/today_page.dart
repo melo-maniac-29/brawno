@@ -392,6 +392,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       // Left a while ago: it may be over, and only needs saving.
       action: live.recent ? null : QuietAction('Finish it', () => finishWorkout(context)),
       entry: const TeamEntry(quiet: true),
+      // A trainer's change waits until the workout is over.
+      changes: false,
     );
   }
 
@@ -590,7 +592,11 @@ class _Layout extends StatefulWidget {
     this.button,
     this.action,
     this.entry,
+    this.changes = true,
   });
+
+  /// Whether what a trainer changed is said here.
+  final bool changes;
   final Widget? bars, button, action;
 
   /// The way into a team workout, where no list holds it.
@@ -622,7 +628,7 @@ class _LayoutState extends State<_Layout> {
 
   @override
   Widget build(BuildContext context) {
-    final _Layout(:bars, :body, :list, :listGap, :button, :action, :entry) = widget;
+    final _Layout(:bars, :body, :list, :listGap, :button, :action, :entry, :changes) = widget;
     final shape = (MediaQuery.sizeOf(context), MediaQuery.textScalerOf(context), list.length, body.length);
     if (shape != _tried) {
       _tried = shape;
@@ -633,7 +639,7 @@ class _LayoutState extends State<_Layout> {
         if (_roomy && said.metrics.maxScrollExtent > 0) setState(() => _roomy = false);
         return false;
       },
-      child: _column(context, bars, body, list, listGap, button, action, entry),
+      child: _column(context, bars, body, list, listGap, button, action, entry, changes),
     );
   }
 
@@ -646,6 +652,7 @@ class _LayoutState extends State<_Layout> {
     Widget? button,
     Widget? action,
     Widget? entry,
+    bool changes,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -661,7 +668,7 @@ class _LayoutState extends State<_Layout> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // What a trainer changed stands above the day, and scrolls with it.
-                const ChangeNotes(side: 0, below: 16),
+                if (changes) const ChangeNotes(side: 0, below: 16),
                 ...body,
                 // The buttons at the foot are read here.
                 Semantics(
