@@ -10,6 +10,7 @@ import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/coach/give_page.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
@@ -758,5 +759,19 @@ void main() {
     expect(find.text('Until 6 January'), findsOneWidget);
     await tester.hit(find.text('Invite someone'));
     expect(find.text('Read out this code, or send it. It works once, until 6 January.'), findsOneWidget);
+  });
+
+  test('a plan given beside one of the same name gets the next number, and stays within 80 letters', () {
+    expect(secondName('Push'), 'Push 2');
+    expect(secondName('Push 2'), 'Push 3');
+    expect(secondName('Push 99'), 'Push 100');
+    // A year or a distance is part of the name.
+    expect(secondName('Winter 2026'), 'Winter 2026 2');
+    expect(secondName('Push 100'), 'Push 100 2');
+    expect(secondName('a' * 80), '${'a' * 78} 2');
+    expect(secondName('a' * 79), '${'a' * 78} 2');
+    expect(secondName('${'a' * 77} 99'), '${'a' * 76} 100');
+    // Two letters that are one on the screen are kept together or left out together.
+    expect(secondName('${'a' * 77}e\u0301'), '${'a' * 77} 2');
   });
 }

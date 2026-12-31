@@ -17,6 +17,19 @@ import 'package:material_ui/material_ui.dart';
 
 typedef _Own = ({List<Week> weeks, Map<int, Routine> routines});
 
+/// [title] with the next number after it, within the 80 letters a plan's name may have.
+String secondName(String title) {
+  // A number of three digits or more is a year or a distance, not a count.
+  final numbered = RegExp(r'^(.*) (\d{1,2})$').firstMatch(title);
+  var name = (numbered?[1] ?? title).characters;
+  final number = ' ${numbered == null ? 2 : int.parse(numbered[2]!) + 1}';
+  // The service counts code points; a letter is left out whole.
+  while (name.toString().runes.length + number.length > 80) {
+    name = name.skipLast(1);
+  }
+  return '${name.toString().trimRight()}$number';
+}
+
 class GivePage extends StatefulWidget {
   const GivePage(this.name, {super.key, this.current});
   final String name;
@@ -72,9 +85,8 @@ class _GivePageState extends State<GivePage> {
   /// theirs changed, and theirs is to be kept.
   Plan _beside(Plan plan) {
     if (widget.current?.name != plan.title) return plan;
-    final numbered = RegExp(r'^(.*) (\d+)$').firstMatch(plan.title);
     return Plan(
-      title: numbered == null ? '${plan.title} 2' : '${numbered[1]} ${int.parse(numbered[2]!) + 1}',
+      title: secondName(plan.title),
       about: plan.about,
       author: plan.author,
       place: plan.place,
