@@ -328,11 +328,8 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
-    ),
+    padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
+    child: Semantics(header: true, child: Text(text, style: AppType.weight(600, 23).copyWith(height: 1.2))),
   );
 }
 
