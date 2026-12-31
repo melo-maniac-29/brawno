@@ -231,7 +231,7 @@ class SetPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   readAt(3, header),
-                  TeamStrip(),
+                  TeamStrip(actions.together),
                   Expanded(
                     child: readAt(1, SingleChildScrollView(child: Column(children: _stretched(top)))),
                   ),

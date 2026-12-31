@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
@@ -24,8 +25,8 @@ import '../support.dart';
 import 'rig.dart';
 
 extension on WidgetTester {
-  /// A person in the strip, by name.
-  Future<void> person(String name) => tapOn(find.text(name));
+  /// Through the line under the header to "Together".
+  Future<void> together() => tapOn(find.byType(TeamStrip));
 
   /// Does the set in hand.
   Future<void> tickFirst() => tapOn(find.widgetWithText(BigButton, 'Done'));
@@ -55,7 +56,7 @@ void main() {
     expect(find.text('Train together'), findsNothing);
     await tester.load(const Material(child: Column(children: [TeamEntry()])));
     expect(find.text('Train together'), findsNothing);
-    await tester.load(Material(child: Column(children: [TeamStrip()])));
+    await tester.load(Material(child: Column(children: [TeamStrip(() {})])));
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
   });
 
@@ -68,7 +69,7 @@ void main() {
     await rig.close(tester);
   });
 
-  testWidgets('starting goes to the workout with the code on top, and the workout stays the main thing', (
+  testWidgets('starting goes to the workout with the code in a sheet on top, and the workout stays the main thing', (
     tester,
   ) async {
     final rig = Rig();
@@ -78,15 +79,14 @@ void main() {
     await tester.tapOn(find.text('Start Upper together'));
     expect(find.text('K7MQ 2XPA'), findsOneWidget);
     expect(rig.service.requests, contains('POST /v1/teams'));
-    await tester.tapOn(find.byTooltip('Back'));
+    await tester.tapOn(find.text('Close'));
     expect(find.byType(LivePage), findsOneWidget);
     expect(find.text('Connecting…'), findsOneWidget);
     rig.welcome(others: rig.others);
     await tester.answer();
-    // Three others: letters and one short state each.
-    expect(find.text('0:47'), findsOneWidget);
-    expect(find.descendant(of: find.byType(TeamStrip), matching: find.text('Done')), findsOneWidget);
-    expect(find.text('Joined'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TeamStrip), matching: find.textContaining('3 others')), findsOneWidget);
     // Ticking a set is as ever.
     await tester.tickFirst();
     expect(live.done, 1);
@@ -247,26 +247,31 @@ void main() {
     await rig.close(tester);
   });
 
-  testWidgets('a person shows their sets and can be cheered; the sheet hides weights and leaves', (tester) async {
+  testWidgets('a person shows their sets; on Together one cheers, hides the weights and leaves', (tester) async {
     final rig = Rig();
     await rig.open(tester);
     await rig.join(tester);
     await tester.load(const LivePage());
-    await tester.tapOn(find.byKey(const ValueKey(ravi)));
-    expect(find.text('Barbell squat'), findsOneWidget);
-    expect(find.text('10 reps'), findsOneWidget);
+    await tester.together();
+    await tester.tapOn(find.text('Ravi'));
+    Finder onSheet(String words) => find.descendant(of: find.byType(BottomSheet), matching: find.text(words));
+    expect(onSheet('Barbell squat'), findsOneWidget);
+    expect(onSheet('10 reps'), findsOneWidget);
+    Navigator.pop(tester.element(onSheet('10 reps')));
+    await tester.answer();
     await tester.tapOn(find.text('Nice!'));
-    expect(rig.socket.line.said.last, containsPair('to', ravi));
-    await tester.tapOn(find.byTooltip('Team workout'));
+    expect(rig.socket.line.said.last, containsPair('to', asha));
     await tester.tapOn(find.text('Hide my weights'));
     expect(team!.hideWeights, true);
-    await tester.tapOn(find.text('Cheers'));
+    await tester.tapOn(find.text('Turn cheers off'));
     expect(team!.cheersOn, false);
-    await tester.tapOn(find.text('Leave the team workout'));
+    expect(find.text('Nice!'), findsNothing);
+    await tester.tapOn(find.text('Leave the others'));
     expect(find.text(youLeft), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.answer();
+    expect(team!.attached, false);
     expect(live.workout, isNotNull);
-    await tester.tapOn(find.byTooltip('Close'));
-    expect(find.text(youLeft), findsNothing);
     await rig.close(tester);
   });
 
@@ -275,7 +280,8 @@ void main() {
     await rig.open(tester);
     await rig.join(tester);
     await tester.load(const LivePage());
-    await tester.person('AM');
+    await tester.together();
+    await tester.tapOn(find.text('Asha'));
     await tester.tapOn(find.text('Remove from the team workout'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/$asha')));
     await tester.tapOn(find.text('Let them stay'));
@@ -283,7 +289,6 @@ void main() {
     await tester.tapOn(find.text('Remove from the team workout'));
     await tester.tapOn(find.text('Remove'));
     expect(rig.service.requests, contains('DELETE /v1/teams/$teamId/members/$asha'));
-    await tester.tapOn(find.byTooltip('Team workout'));
     await tester.tapOn(find.text('End it for everyone'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId')));
     await tester.tapOn(find.text('Go on training'));
@@ -299,69 +304,11 @@ void main() {
     await rig.open(tester);
     await rig.join(tester, host: false);
     await tester.load(const LivePage());
-    await tester.tapOn(find.byTooltip('Team workout'));
+    await tester.together();
     expect(find.text('Invite'), findsNothing);
     expect(find.text('End it for everyone'), findsNothing);
     await tester.tapOn(find.text('Ravi'));
     expect(find.text('Remove from the team workout'), findsNothing);
-    await rig.close(tester);
-  });
-
-  testWidgets('three and more others fit side by side, none cut in half; a set just done says more', (tester) async {
-    final rig = Rig();
-    await rig.open(tester);
-    await rig.join(tester, withOthers: false);
-    final ids = [for (var i = 1; i <= 6; i++) '$i' * 32];
-    Map<String, Object?> one(int i, {int sets = 0}) => rig.member(
-      ids[i],
-      'Person $i',
-      state: {
-        'of': 3,
-        'exercises': [
-          if (sets > 0)
-            {
-              'slot': 0,
-              'sets': [
-                for (var s = 0; s < sets; s++) {'set': s, 'reps': 8},
-              ],
-            },
-        ],
-      },
-    );
-
-    for (final (count, width, atLeast) in [(3, 360.0, 3), (4, 360.0, 4), (6, 360.0, 3), (3, 320.0, 3), (6, 320.0, 3)]) {
-      rig.welcome(others: [for (var i = 0; i < count; i++) one(i)]);
-      await tester.load(const LivePage());
-      tester.view.physicalSize = Size(width, 780);
-      await tester.answer();
-
-      void whole(String when) {
-        final strip = tester.getRect(find.byType(TeamStrip));
-        final button = tester.getRect(find.byTooltip('Team workout'));
-        final seen = [
-          for (final id in ids.take(count))
-            if (find.byKey(ValueKey(id)).evaluate().isNotEmpty) tester.getRect(find.byKey(ValueKey(id))),
-        ];
-        expect(seen.length, greaterThanOrEqualTo(atLeast == 4 && when != 'quiet' ? 3 : atLeast), reason: when);
-        for (final each in seen) {
-          expect(each.left >= strip.left && each.right <= button.left + 0.1, true, reason: '$when $count $width');
-        }
-        final hidden = count - seen.length;
-        expect(find.text('+$hidden'), hidden > 0 ? findsOneWidget : findsNothing, reason: '$when $count $width');
-        expect(tester.takeException(), isNull);
-      }
-
-      whole('quiet');
-      expect(find.text('Set 1'), findsWidgets);
-      // The last of them finishes a set.
-      rig.socket.line.hear({'type': 'member', 'member': one(count - 1, sets: 1)});
-      await tester.answer();
-      expect(find.byKey(ValueKey(ids[count - 1])), findsOneWidget);
-      // In words, when that leaves three in sight.
-      if (width == 360 || count == 3) expect(find.text('Bench press'), findsOneWidget, reason: '$count $width');
-      whole('news');
-      await tester.pumpWidget(const SizedBox());
-    }
     await rig.close(tester);
   });
 
@@ -384,7 +331,10 @@ void main() {
     await tester.tickFirst();
     await tester.finishNow();
     await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
-    expect(find.text('Trained with Asha Menon, Ravi and Meera Krishnan.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Meera Krishnan'), 100);
+    for (final name in ['Asha Menon', 'Ravi', 'Meera Krishnan']) {
+      expect(find.descendant(of: find.byType(Companions), matching: find.text(name)), findsOneWidget);
+    }
     await rig.close(tester);
   });
 
@@ -449,7 +399,7 @@ void main() {
     await rig.close(tester);
   });
 
-  testWidgets('without a connection the sheet and the done page say when the others see it', (tester) async {
+  testWidgets('without a connection Together and the done page say when the others see it', (tester) async {
     final rig = Rig();
     await rig.open(tester);
     await rig.join(tester);
@@ -461,11 +411,12 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
     await tester.answer();
-    await tester.tapOn(find.byTooltip('Team workout'));
+    // Resting, where the line is not.
+    await tester.tapOn(find.text('Together'));
     expect(find.text(othersLater), findsNothing);
     await tester.tapOn(find.text('Hide my weights'));
-    expect(find.text(othersLater), findsOneWidget);
-    Navigator.pop(tester.element(find.text('Hide my weights')));
+    await tester.scrollUntilVisible(find.text(othersLater), 100);
+    Navigator.pop(tester.element(find.text(othersLater)));
     await tester.answer();
     await tester.finishNow();
     await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
@@ -564,12 +515,18 @@ void main() {
     for (final dark in [true, false]) {
       for (final scale in [1.0, 2.0]) {
         await show('live', const LivePage(), dark: dark, scale: scale);
-        await tester.tapOn(find.byTooltip('Team workout'));
-        await check('sheet');
+        await tester.together();
+        await check('together');
+        await tester.scrollUntilVisible(find.text('Ravi'), 100);
         await tester.tapOn(find.text('Ravi'));
         await check('person');
         await tester.pumpWidget(const SizedBox());
-        await show('invite', const InvitePage(), dark: dark, scale: scale);
+        await show(
+          'invite',
+          const Material(child: InviteSheet()),
+          dark: dark,
+          scale: scale,
+        );
         await tester.pumpWidget(const SizedBox());
       }
     }

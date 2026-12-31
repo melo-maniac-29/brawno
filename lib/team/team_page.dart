@@ -8,6 +8,7 @@ import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/sign_in.dart';
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
 import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
@@ -83,13 +84,10 @@ class TeamEntry extends StatelessWidget {
   }
 }
 
-/// Opens the running workout over the tabs, with [then] on top of it.
-void showTeamWorkout(NavigatorState navigator, {Widget? then}) {
+/// Opens the running workout over the tabs.
+void showTeamWorkout(NavigatorState navigator) {
   navigator.popUntil((route) => route.isFirst || route.settings.name == liveRoute);
   if (!live.pageOpen) unawaited(openWorkout(navigator.context));
-  if (then != null) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => navigator.push(MaterialPageRoute<void>(builder: (_) => then)));
-  }
 }
 
 /// True when the account may train with others: adult and with a name, asking for either if need be.
@@ -190,6 +188,7 @@ class _TeamPageState extends State<TeamPage> {
     if (!await readyForTeam(context) || !mounted) return;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    beside?.stay();
     if (live.workout == null) {
       final id = await widget.routine!.save();
       if (!await live.start(id)) return;
@@ -204,7 +203,11 @@ class _TeamPageState extends State<TeamPage> {
       showTeamWorkout(navigator);
       return;
     }
-    if (team!.attached) showTeamWorkout(navigator, then: const InvitePage());
+    if (team!.attached) {
+      showTeamWorkout(navigator);
+      // Over the workout, once it is there.
+      WidgetsBinding.instance.addPostFrameCallback((_) => openInvite(navigator.overlay!.context));
+    }
   });
 
   Future<void> _look({String? code, String? invited}) => _once(() async {

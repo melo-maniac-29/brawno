@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
+import 'package:fit_app/team/together_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -280,6 +281,17 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     if (row.skipped) await _model.skipExercise(row.id, skipped: false);
     final now = _model.workout?.exercises.where((e) => e.id == row.id).firstOrNull;
     if (now != null) await goTo(now);
+  }
+
+  @override
+  Future<void> together() async {
+    _acted();
+    final set = await Navigator.push(context, MaterialPageRoute<int>(builder: (_) => const TogetherPage()));
+    final current = _model.current;
+    if (set == null || current == null || !mounted) return;
+    final (row, at) = current;
+    // Only the set the button named, and only while it is still to do.
+    if (row.sets[at].id == set && row.sets[at].doneAtMs == null) await done(row, at);
   }
 
   @override

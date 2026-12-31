@@ -3,6 +3,7 @@
 library;
 
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter/widgets.dart';
@@ -97,11 +98,14 @@ class Rig {
       online = await signedIn(service, adult: adult);
       team = TeamSession(online!, memo: memo, dial: socket.dial, settle: const Duration(milliseconds: 1));
       await team!.load();
+      beside = Beside(team!);
     });
   }
 
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
+    beside?.dispose();
+    beside = null;
     team?.dispose();
     team = null;
     online = null;

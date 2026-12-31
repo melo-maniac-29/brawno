@@ -1,4 +1,4 @@
-/// Getting others in: a code to read out, a link to send, and friends to ask.
+/// Getting others in, on a sheet: a code to read out, a link to send, and friends to ask.
 library;
 
 import 'package:fit_app/online/api.dart';
@@ -6,18 +6,22 @@ import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-class InvitePage extends StatefulWidget {
-  const InvitePage({super.key});
+Future<void> openInvite(BuildContext context) => openSheet<void>(context, (_) => const InviteSheet());
+
+class InviteSheet extends StatefulWidget {
+  const InviteSheet({super.key});
 
   @override
-  State<InvitePage> createState() => _InvitePageState();
+  State<InviteSheet> createState() => _InviteSheetState();
 }
 
-class _InvitePageState extends State<InvitePage> {
+class _InviteSheetState extends State<InviteSheet> {
   final _invited = <String>{};
 
   Future<List<Person>> _load() async {
@@ -30,56 +34,60 @@ class _InvitePageState extends State<InvitePage> {
   }
 
   @override
-  Widget build(BuildContext context) => SubPage(
-    top: const PageTop(back: true, title: 'Invite'),
-    child: ListenableBuilder(
-      listenable: team!,
-      builder: (context, _) {
-        final c = context.colors;
-        final code = team!.info?.code;
-        final link = team!.info?.link;
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: team!,
+    builder: (context, _) {
+      final c = context.colors;
+      final code = team!.info?.code;
+      final link = team!.info?.link;
+      final ours = team!.attached && team!.hosting;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!team!.attached)
-              const Say('The team workout is over.')
-            else if (!team!.hosting)
-              const Say('Only the person who started it can invite.')
-            else ...[
-              if (code != null) ...[
-                const Say('Your code'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${code.substring(0, code.length ~/ 2)} ${code.substring(code.length ~/ 2)}',
-                      semanticsLabel: 'Code: ${code.split('').join(' ')}',
-                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-                      style: Theme.of(context).textTheme.displaySmall!.copyWith(fontSize: 56, letterSpacing: 2),
-                    ),
+            SheetTitle(
+              'Invite someone',
+              about: !team!.attached
+                  ? 'The team workout is over.'
+                  : !team!.hosting
+                  ? 'Only the person who started it can invite.'
+                  : 'They type this code under Train together.',
+            ),
+            if (ours && code != null) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Lean(
+                    '${code.substring(0, code.length ~/ 2)} ${code.substring(code.length ~/ 2)}',
+                    AppType.day,
+                    semanticsLabel: 'Code: ${code.split('').join(' ')}',
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                  child: MainButton(
-                    'Share link',
-                    link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
-                    icon: Icons.ios_share,
-                  ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: BigButton(
+                  'Send the link',
+                  link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
                 ),
-              ],
-              const SectionTitle('Invite someone you follow'),
+              ),
+            ],
+            Center(child: QuietAction('Close', () => Navigator.pop(context), centred: true)),
+            // Under what nearly everyone came for.
+            if (ours)
               Loader(
                 part: true,
                 load: _load,
                 builder: (context, friends) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (friends.isNotEmpty) const SectionTitle('Or invite someone you follow'),
                     if (friends.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                         child: Text('People appear here when you follow each other.', style: TextStyle(color: c.dim)),
                       ),
                     for (final person in friends)
@@ -99,10 +107,9 @@ class _InvitePageState extends State<InvitePage> {
                   ],
                 ),
               ),
-            ],
           ],
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 }
