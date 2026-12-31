@@ -156,6 +156,19 @@ test('a late nobody that changes nothing still moves n, so an older waiting choi
   assert.deepEqual(await show(me, { n: 1, week: { for: 'nobody' } }), none(3))
 })
 
+test('a huge n never locks anybody out of nobody', async () => {
+  const me = await person()
+  const most = 1_000_000_000
+  await show(me, state('friends', { n: most }))
+  // The next one is taken though it is over the limit, and so is the one after.
+  assert.deepEqual(await show(me, none(most + 1)), none(most + 1))
+  assert.deepEqual(await show(me, state('friends', { n: most + 2 })), state('friends', { n: most + 2 }))
+  // A choice that waited with an n from before is taken too, and only takes away.
+  assert.deepEqual(await show(me, { n: most + 1, week: { for: 'nobody' } }), { ...state('friends', { n: most + 3 }), week: { for: 'nobody' } })
+  // Over the limit nothing else counts.
+  assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: none(most + 5) })).code, 'bad_request')
+})
+
 test('of two phones that send for the first time, the second only takes away and is refused after', async () => {
   const me = await person()
   const first = state('friends', { n: 1 })

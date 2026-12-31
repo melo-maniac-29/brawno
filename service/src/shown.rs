@@ -116,6 +116,11 @@ pub async fn put(call: &mut Call) -> Answer {
         return Err(Fail::new(Code::NameNeeded));
     }
     let now = now.shown();
+    // No phone counts this far, and one huge number must not use up those left to count. What
+    // counts on from the stored one is taken all the same: nobody is ever locked out of "nobody".
+    if asked.n > MOST_N.max(now.n + 1) {
+        return Err(Fail::saying(Code::BadRequest, "The number is not valid"));
+    }
     fn narrower<T>(asked: &Option<Part<T>>, now: &Part<T>) -> bool {
         asked.as_ref().is_some_and(|a| a.audience < now.audience)
     }
@@ -190,8 +195,8 @@ fn monday(text: &str) -> Option<i64> {
 
 fn checked(asked: &mut ShownEdit, now: i64) -> Answer<()> {
     let bad = |what: &str| Fail::saying(Code::BadRequest, format!("The {what} is not valid"));
-    // No phone counts this far, and one huge number must not use up those left to count.
-    if !(1..=MOST_N).contains(&asked.n) {
+    // How far is too far is known only beside what is stored.
+    if asked.n < 1 {
         return Err(bad("number"));
     }
     // The date where it is latest, 14 hours ahead: no phone's week or month is past it.

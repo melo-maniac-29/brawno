@@ -120,7 +120,8 @@ The answer is what is stored now, with every part, and so is `GET /v1/me/shown` 
 `{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`). Names of days
 come back with the spaces around them cut off.
 
-- **`n` is the last answer's `n` plus one, never a time**, and at most 1,000,000,000. A request whose `n` is above
+- **`n` is the last answer's `n` plus one, never a time**, and at most 1,000,000,000 or, past that, the stored one plus one, so that
+  nobody is ever locked out of `nobody`. A request whose `n` is above
   the stored one is done as sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or
   replace, and the stored `n` then goes above both, so that what another phone sends without having seen this is
   refused in turn. A request that says `nobody` or `may_name` false raises `n` also where that was so already. On
