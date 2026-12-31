@@ -365,7 +365,7 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         Text(change.label),
         if (change.failed case final reason?)
-          Text(reason, style: TextStyle(color: context.colors.hotText))
+          Text(reason)
         else
           Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
         TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),

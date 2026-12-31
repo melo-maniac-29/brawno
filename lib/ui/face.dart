@@ -4,8 +4,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Behind every face, in both themes: black hair and white hair both stand out from it.
-const faceGround = Color(0xff4b5156);
+import 'theme.dart';
 
 /// The eleven choices, in the order of their letters. The lists only ever grow at the end: a letter stands for
 /// its place, on every phone that reads it.
@@ -212,7 +211,7 @@ class FacePicture extends StatelessWidget {
         width: size,
         height: size,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: faceGround, borderRadius: BorderRadius.circular(3)),
+        decoration: BoxDecoration(color: AppColors.dark.planned, borderRadius: BorderRadius.circular(3)),
         child: Stack(
           fit: StackFit.expand,
           children: [

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Which theme the app shows. Settings changes this.
 final themeMode = ValueNotifier(ThemeMode.system);
 
-/// The colours of the approved design.
+/// The colours: Forest. An error is said in words, in [ink], with no colour of its own.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.bg,
@@ -14,7 +14,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.dim,
     required this.line,
     required this.hot,
-    required this.hotText,
+    required this.onHot,
   });
 
   /// Two steps up from the background: [up] for docks and tiles, [up2] for controls.
@@ -24,31 +24,31 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color planned;
   final Color ink, dim, line;
 
-  /// Only for working muscles and finished work, never for decoration. [hotText] is its readable form.
-  final Color hot, hotText;
+  /// Only for what is done, never for decoration, and never the only sign of it. [onHot] is the tick on it.
+  final Color hot, onHot;
 
   static const dark = AppColors(
-    bg: Color(0xff0b0c0d),
-    up: Color(0xff141618),
-    up2: Color(0xff212427),
-    planned: Color(0xff62666a),
-    ink: Color(0xfffafafa),
-    dim: Color(0xff969ba0),
-    line: Color(0xff1e2123),
-    hot: Color(0xfff0383b),
-    hotText: Color(0xffff6a66),
+    bg: Color(0xff0d1914),
+    up: Color(0xff14231c),
+    up2: Color(0xff1c2c25),
+    planned: Color(0xff5f7369),
+    ink: Color(0xffedf2ec),
+    dim: Color(0xff98a89f),
+    line: Color(0xff1c2c25),
+    hot: Color(0xff7ddc9c),
+    onHot: Color(0xff0d1914),
   );
 
   static const light = AppColors(
-    bg: Color(0xfff4f4f2),
-    up: Color(0xffffffff),
-    up2: Color(0xffe2e3e1),
-    planned: Color(0xff85888a),
-    ink: Color(0xff0f1011),
-    dim: Color(0xff5c6063),
-    line: Color(0xffdcdddb),
-    hot: Color(0xffe02a30),
-    hotText: Color(0xffb81e25),
+    bg: Color(0xffeef1eb),
+    up: Color(0xfff8faf6),
+    up2: Color(0xffdce2d9),
+    planned: Color(0xff7c8b82),
+    ink: Color(0xff10211a),
+    dim: Color(0xff506058),
+    line: Color(0xffdce2d9),
+    hot: Color(0xff14704a),
+    onHot: Color(0xffffffff),
   );
 
   @override
@@ -61,7 +61,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? dim,
     Color? line,
     Color? hot,
-    Color? hotText,
+    Color? onHot,
   }) => AppColors(
     bg: bg ?? this.bg,
     up: up ?? this.up,
@@ -71,7 +71,7 @@ class AppColors extends ThemeExtension<AppColors> {
     dim: dim ?? this.dim,
     line: line ?? this.line,
     hot: hot ?? this.hot,
-    hotText: hotText ?? this.hotText,
+    onHot: onHot ?? this.onHot,
   );
 
   @override
@@ -87,7 +87,7 @@ class AppColors extends ThemeExtension<AppColors> {
       dim: mix(dim, other.dim),
       line: mix(line, other.line),
       hot: mix(hot, other.hot),
-      hotText: mix(hotText, other.hotText),
+      onHot: mix(onHot, other.onHot),
     );
   }
 }
@@ -128,8 +128,8 @@ abstract final class AppTheme {
         primary: c.ink,
         onPrimary: c.bg,
         secondary: c.hot,
-        onSecondary: Colors.white,
-        error: c.hotText,
+        onSecondary: c.onHot,
+        error: c.ink,
         onError: c.bg,
         surface: c.bg,
         onSurface: c.ink,

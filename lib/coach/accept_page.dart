@@ -9,7 +9,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -130,10 +129,7 @@ class _AcceptPageState extends State<AcceptPage> {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(_failed!, style: AppType.text.copyWith(color: context.colors.hotText)),
-          ),
+          child: Semantics(liveRegion: true, child: Text(_failed!, style: AppType.text)),
         );
 
   Widget _ask(BuildContext context) => ListView(

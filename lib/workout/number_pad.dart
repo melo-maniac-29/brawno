@@ -248,11 +248,7 @@ class _NumberPadState extends State<NumberPad> {
                 ],
               ),
             ),
-            if (_error != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
-              ),
+            if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: AppType.text)),
             if (amount.field == Field.weight && widget.about == null) ...[
               const SizedBox(height: 8),
               _steps(context, (_typed.isEmpty ? shown : amount.parse(_typed)) ?? 0),

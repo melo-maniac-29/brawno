@@ -259,11 +259,7 @@ class _EntryState extends State<_Entry> {
                 ],
               ),
             ),
-            if (_error != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
-              ),
+            if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: AppType.text)),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               spacing: 32,

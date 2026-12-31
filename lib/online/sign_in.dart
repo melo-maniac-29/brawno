@@ -158,11 +158,7 @@ class _SignInState extends State<_SignIn> {
                     ),
                   ),
                 ],
-                if (_failed != null)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(_failed!, style: TextStyle(color: c.hotText)),
-                  ),
+                if (_failed != null) Semantics(liveRegion: true, child: Text(_failed!)),
                 const SizedBox(height: 8),
                 MainButton(age ? 'Continue' : 'Continue with Google', _busy ? null : (age ? _born : _google)),
               ],

@@ -4,7 +4,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One day of the month. A day with a workout is bold over a slanted red line; today is bold, over an
+/// One day of the month. A day with a workout is bold over a slanted line; today is bold, over an
 /// empty one while nothing is done.
 class CalendarDay extends StatelessWidget {
   const CalendarDay(this.day, {super.key, required this.now, required this.workouts, this.onTap});

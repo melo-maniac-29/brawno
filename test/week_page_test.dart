@@ -370,7 +370,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
-      expect(text.style?.color, isNot(anyOf(colors.hot, colors.hotText)), reason: text.data);
+      expect(text.style?.color, isNot(colors.hot), reason: text.data);
     }
   });
 

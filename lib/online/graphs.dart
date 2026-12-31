@@ -129,7 +129,7 @@ class _Line extends CustomPainter {
         ..strokeWidth = 2.5
         ..strokeJoin = StrokeJoin.round,
     );
-    // A small slanted mark where it begins, and a red one where it ends.
+    // A small slanted mark where it begins, and a green one where it ends.
     void mark(Offset o, Color colour) {
       const lean = 2.0;
       canvas.drawPath(

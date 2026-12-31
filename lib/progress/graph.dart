@@ -205,7 +205,7 @@ class _Line extends CustomPainter {
         ..color = colors.ink,
     );
     canvas.restore();
-    // The red slant says where the latest is, and nothing about whether that is good.
+    // The green slant says where the latest is, and nothing about whether that is good.
     if (part == 1) {
       final end = spots.last;
       canvas.drawPath(

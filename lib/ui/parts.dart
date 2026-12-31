@@ -480,7 +480,7 @@ class DayBars extends StatelessWidget {
         decoration: ShapeDecoration(color: color, shape: const SkewBorder()),
         child: child,
       );
-      const tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: Colors.white);
+      final tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: c.onHot);
       final rest = d.today ? c.ink : c.planned;
       if (!d.done) return block(rest);
       final part = filling?.bar == i ? filling!.part : null;

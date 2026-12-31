@@ -205,10 +205,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
               if (_failed != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(_failed!, style: TextStyle(color: c.hotText)),
-                  ),
+                  child: Semantics(liveRegion: true, child: Text(_failed!)),
                 ),
               if (_free case final free?)
                 Align(
