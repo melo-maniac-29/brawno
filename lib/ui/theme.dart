@@ -128,8 +128,8 @@ abstract final class Skies {
     sun: Color(0xfffff0d9),
     inner: Color(0xffffcb85),
     outer: Color(0xffffb45c),
-    far: Color(0xffff6b35),
-    middle: Color(0xfff0522b),
+    far: Color(0xfff0522b),
+    middle: Color(0xff262423),
     near: Color(0xfffdf6ef),
   );
 
