@@ -76,7 +76,7 @@ void main() {
     await tester.show(const ExercisePage('arc-trainer'));
     fake.download.completeError(Exception('offline'));
     await tester.answer();
-    expect(find.textContaining('The movement needs internet the first time.', findRichText: true), findsOneWidget);
+    expect(find.textContaining('You need internet the first time.', findRichText: true), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
   });
 
@@ -85,7 +85,7 @@ void main() {
     fake.bytes = (got: 1400000, total: 3500000);
     clips.received.value++;
     await tester.pump();
-    expect(find.text('Loading the movement, 1.4 of 3.5 MB'), findsOneWidget);
+    expect(find.text('Loading, 1.4 of 3.5 MB'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -206,7 +206,9 @@ void main() {
     expect(find.text('30 kg'), findsOneWidget);
     expect(find.text('6 times, on 8 October'), findsOneWidget);
     expect(find.text('7.5 kg more than in October'), findsOneWidget);
-    expect(find.byType(LineGraph), findsNothing);
+    // The last times and their curve are on the page; every time is one tap away.
+    expect(find.text('Last times'), findsOneWidget);
+    expect(find.byType(LineGraph), findsOneWidget);
     await tester.hit(find.text('All your times'));
     await tester.scrollUntilVisible(find.text('27.5 kg: 8'), 100, scrollable: find.byType(Scrollable).last);
   });
