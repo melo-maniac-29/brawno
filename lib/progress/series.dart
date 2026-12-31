@@ -35,7 +35,10 @@ List<Measure> measuresFor(Exercise e, List<ProgressPoint> points) => [
     Kind.duration => const [Measure.time],
     Kind.distanceDuration => const [Measure.distance, Measure.time],
   })
-    if (points.any((p) => _valueOf(p, measure) != null)) measure,
+    if (points.any(
+      (p) => _valueOf(p, measure) != null && !(measure == Measure.weight && noWeightAdded(e.kind, p.weightGrams)),
+    ))
+      measure,
 ];
 
 String measureName(Measure measure, Kind kind) => switch (measure) {
@@ -79,6 +82,13 @@ String measureText(Measure measure, Exercise e, int value) => switch (measure) {
     '${formatDistance(value, miles: settings.value.miles, short: isLoadedCarry(e))} '
         '${distanceUnit(miles: settings.value.miles, short: isLoadedCarry(e))}',
 };
+
+/// A value as it stands, where [measureText] also writes differences: added weight has its plus, and
+/// a day with none says so.
+String valueText(Measure measure, Exercise e, int value) {
+  if (measure != Measure.weight || e.kind != Kind.bodyweightAdded) return measureText(measure, e, value);
+  return value == 0 ? 'no weight' : '+${measureText(measure, e, value)}';
+}
 
 /// "3 October", with the year when that is not this year.
 String shortDay(int ms, DateTime now) {

@@ -145,6 +145,12 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     final points = measure == null ? const <Point>[] : series(shown, measure);
     final sessions = [...data.latest, ..._older];
 
+    // A best of no added weight is no best.
+    final records = [
+      for (final r in data.records)
+        if (r.value != 0 || e.kind != Kind.bodyweightAdded) r,
+    ];
+
     final top = <Widget>[
       _name(e),
       Padding(
@@ -164,7 +170,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           LineGraph(
             points,
             name: measureName(measure, e.kind),
-            format: (n) => measureText(measure, e, n),
+            format: (n) => valueText(measure, e, n),
             now: now,
             lowerIsBetter: lowerIsBetter(measure, e.kind),
           ),
@@ -181,9 +187,9 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             ),
           ),
       ],
-      if (data.records.isNotEmpty) ...[
+      if (records.isNotEmpty) ...[
         const SectionTitle('Your best'),
-        for (final record in data.records) _best(context, e, record, now),
+        for (final record in records) _best(context, e, record, now),
       ],
       const SectionTitle('Every time'),
     ];
@@ -227,7 +233,9 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     String times() {
       final reps = v.reps;
       final grams = v.weightGrams;
-      if (reps == null || grams == null || e.kind == Kind.bodyweightReps) return whole();
+      if (reps == null || grams == null || e.kind == Kind.bodyweightReps || noWeightAdded(e.kind, grams)) {
+        return whole();
+      }
       final sign = e.kind == Kind.bodyweightAdded ? '+' : '';
       final help = e.kind == Kind.bodyweightAssisted ? ' help' : '';
       return '$sign${weightText(grams)}$help, ${reps == 1 ? 'once' : '$reps times'}';

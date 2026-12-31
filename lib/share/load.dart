@@ -117,7 +117,8 @@ Future<Best?> _best(Workout workout) async {
       (exercise: exercise.name, weight: heavy, unit: unit, reps: reps, other: other, before: then);
   switch (kind) {
     case RecordKind.heaviestWeight:
-      final old = _most(before.map((p) => p.weightGrams));
+      var old = _most(before.map((p) => p.weightGrams));
+      if (noWeightAdded(exercise.kind, old)) old = null;
       return best(
         heavy: weight(v.weightGrams ?? 0),
         unit: unit,
@@ -203,9 +204,11 @@ String _weight(Exercise e, int grams) =>
     '${e.kind == Kind.bodyweightAdded ? '+' : ''}${formatWeight(grams, pounds: settings.value.pounds)}';
 
 /// "Barbell squat: 30 to 75 kg".
-String grownLine(Grown g) =>
-    '${g.exercise.name}: ${_weight(g.exercise, g.then)} to ${_weight(g.exercise, g.now)} '
-    '${weightUnit(pounds: settings.value.pounds)}';
+String grownLine(Grown g) => noWeightAdded(g.exercise.kind, g.then)
+    ? '${g.exercise.name}: from no added weight to ${_weight(g.exercise, g.now)} '
+          '${weightUnit(pounds: settings.value.pounds)}'
+    : '${g.exercise.name}: ${_weight(g.exercise, g.then)} to ${_weight(g.exercise, g.now)} '
+          '${weightUnit(pounds: settings.value.pounds)}';
 
 SharedLift sharedLift(Grown g) {
   final month = monthName(dayOf(g.thenMs), dayOf(g.thenMs));
@@ -213,7 +216,9 @@ SharedLift sharedLift(Grown g) {
     exercise: g.exercise.name,
     now: _weight(g.exercise, g.now),
     unit: weightUnit(pounds: settings.value.pounds),
-    then: 'In $month it was ${_weight(g.exercise, g.then)}.',
+    then: noWeightAdded(g.exercise.kind, g.then)
+        ? 'In $month it was without added weight.'
+        : 'In $month it was ${_weight(g.exercise, g.then)}.',
     month: month,
   );
 }
