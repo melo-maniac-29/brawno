@@ -211,6 +211,13 @@ test('a day is not planned if the plan was changed after it, unless it was done'
   assert.equal((await summary()).planned, 0x7f)
 })
 
+/** As if what was just changed of the week had been changed `at`. */
+const movedTo = async (client, at) => {
+  await server.behind(client, `UPDATE slots SET at = ${Date.parse(at)} WHERE key = 'week'`)
+  // Those written by the clock of this run: the earlier ones were moved already.
+  await server.behind(client, `UPDATE changed SET at = ${Date.parse(at)} WHERE at > ${Date.parse('2026-02-01')}`)
+}
+
 /** A client of a phone whose midnight began `from`, who did nothing in the week of 5 January 2026. */
 async function then(from) {
   const { trainer, client } = await pair()
@@ -223,7 +230,7 @@ async function then(from) {
     week_of,
     /** The planned days, as if the plan had last been changed `at`. */
     planned: async (at) => {
-      await server.behind(client, `UPDATE slots SET at = ${Date.parse(at)} WHERE key = 'week'`)
+      await movedTo(client, at)
       await synced(client, { week_of })
       return (await clients(trainer)).items[0].summary.planned
     },
@@ -265,6 +272,28 @@ test('a change of one day of the week leaves the other days planned', async () =
     assert.equal(await one.planned('2026-01-07T08:00:00Z'), 0x7f, `${who}, on Wednesday`)
     assert.equal(await one.planned('2026-01-10T08:00:00Z'), 0x6f, `${who}, on Saturday`)
   }
+})
+
+test('a day added after it had passed is still not planned after a later change', async () => {
+  const { trainer, client } = await pair()
+  const week_of = '2026-01-05'
+  await db.prepare('UPDATE coaching SET from_ms = ? WHERE client_id = ?').bind(Date.parse('2026-01-01T00:00:00Z'), client.id).run()
+  /** A week that trains on `days` alone, Monday being 0, as changed `at`. */
+  const change_to = async (days, at) => {
+    const plan = planFile({
+      title: 'Some days',
+      days: days.length,
+      week: [0, 1, 2, 3, 4, 5, 6].map((day) => (days.includes(day) ? 0 : null)),
+      routines: [{ name: 'All', exercises: [{ id: 'bodyweight-squat', sets: [{ count: 3, reps: [8, 12], rest: 90 }] }] }],
+    })
+    await synced(client, { week_of, changes: [change('week', plan)] })
+    await movedTo(client, at)
+  }
+  await change_to([4], '2026-01-01T00:00:00Z')
+  await change_to([0, 4], '2026-01-07T08:00:00Z')
+  await change_to([0, 4, 5], '2026-01-07T08:01:00Z')
+  await synced(client, { week_of })
+  assert.equal((await clients(trainer)).items[0].summary.planned, 0b0110000, 'Friday and Saturday')
 })
 
 test('the list says which days a client asks to have back', async () => {

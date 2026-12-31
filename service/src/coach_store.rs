@@ -42,7 +42,7 @@ const MOST_BYTES: usize = 40 * 1024 * 1024;
 /// store again.
 const FORGET_MS: u64 = 3_600_000;
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 8] = [
     // forgot: the newest entry of the log that is no longer kept. had: the client's phone says it has
     // everything up to here.
     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL,
@@ -62,6 +62,9 @@ const TABLES: [&str; 7] = [
     // theirs are the client's, with their number of words; ours the trainer's.
     "CREATE TABLE IF NOT EXISTS theirs (hash INTEGER PRIMARY KEY, words INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS ours (hash INTEGER PRIMARY KEY)",
+    // When the plan of each day of the week, Monday being 0, last changed. A slot's `was` cannot say
+    // it: a later change of the week replaces it.
+    "CREATE TABLE IF NOT EXISTS changed (day INTEGER PRIMARY KEY, at INTEGER NOT NULL)",
 ];
 const INDEX: &str = "CREATE INDEX IF NOT EXISTS workouts_n ON workouts (n)";
 
@@ -349,7 +352,7 @@ impl Db<'_> {
 
     fn wipe(&self) -> Answer<()> {
         for table in [
-            "meta", "slots", "log", "workouts", "weights", "theirs", "ours",
+            "meta", "slots", "log", "workouts", "weights", "theirs", "ours", "changed",
         ] {
             self.run(&format!("DELETE FROM {table}"), vec![])?;
         }
@@ -555,6 +558,15 @@ impl Db<'_> {
                 } else {
                     slot.value.clone()
                 };
+            }
+            if key == WEEK {
+                let before = found.and_then(|s| s.value);
+                for (day, (was, is)) in (0..).zip(days(&before)?.iter().zip(&days(&value)?)) {
+                    if was != is {
+                        let query = "INSERT OR REPLACE INTO changed (day, at) VALUES (?, ?)";
+                        self.run(query, vec![int(day), int(now())])?;
+                    }
+                }
             }
             let slot = SlotRow {
                 n: self.note(&id, &key, head.trainer)?,
@@ -880,6 +892,16 @@ impl Db<'_> {
                 if now != was {
                     *at = week.at;
                 }
+            }
+        }
+        #[derive(Deserialize)]
+        struct Day {
+            day: usize,
+            at: i64,
+        }
+        for one in self.all::<Day>("SELECT day, at FROM changed", vec![])? {
+            if let Some(at) = changed.get_mut(one.day) {
+                *at = (*at).max(one.at);
             }
         }
         if let Some(json) = week.and_then(|w| w.value).filter(|v| v != "null") {
