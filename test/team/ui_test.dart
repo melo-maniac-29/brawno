@@ -318,6 +318,7 @@ void main() {
     await tester.answer();
     expect(find.byType(FacePicture), findsOneWidget);
     expect(find.text('Invite'), findsOneWidget);
+    expect(find.text('They type this code under You, People, Add.'), findsOneWidget);
     await rig.close(tester);
   });
 

@@ -1,6 +1,7 @@
 /// A trainer's invitation: a code to read out, or to send with a link.
 library;
 
+import 'package:fit_app/online/site.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
@@ -47,7 +48,7 @@ Future<bool> openInvite(BuildContext context) async {
                 context,
                 () => shareText(
                   'Train with me in Brawno. Open ${inviteLink(code)} or sign in and type the code $code under '
-                  'You, People, Add.',
+                  '$whereCodesGo.',
                 ),
               ),
             ),

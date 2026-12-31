@@ -1,6 +1,7 @@
 /// Getting others in, on a sheet: a code to read out, a link to send, and friends to ask.
 library;
 
+import 'package:fit_app/online/site.dart';
 import 'package:fit_app/online/people_page.dart' show PersonRow;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
@@ -52,7 +53,7 @@ class _InviteSheetState extends State<InviteSheet> {
                   ? 'The team workout is over.'
                   : !team!.hosting
                   ? 'Only the person who started it can invite.'
-                  : 'They type this code under Train together.',
+                  : 'They type this code under $whereCodesGo.',
             ),
             if (ours && code != null) ...[
               BigCode(code),

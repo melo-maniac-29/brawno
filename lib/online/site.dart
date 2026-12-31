@@ -8,3 +8,6 @@ const website = 'https://brawno.pages.dev';
 String profileLink(String handle) => '$website/u/$handle';
 
 const rulesLink = '$website/rules';
+
+/// Where a code is typed, of a team workout or a trainer: said the same everywhere.
+const whereCodesGo = 'You, People, Add';
