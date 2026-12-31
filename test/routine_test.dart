@@ -169,11 +169,12 @@ void main() {
     expect(await routines(tester), isEmpty);
   });
 
-  testWidgets('changing a workout shows no pictures', (tester) async {
+  testWidgets('changing a workout shows the picture of each exercise', (tester) async {
     final id = await tester.routine('Upper', [entry(bench)]);
     await open(tester, RoutineEditor(id: id));
     expect(find.text('Dumbbell press'), findsOneWidget);
-    expect(find.byType(ExerciseImage), findsNothing);
+    // The drawn target wins over the earlier rule of 1b31618: a beginner knows an exercise by its picture.
+    expect(find.byType(ExerciseImage), findsOneWidget);
   });
 
   testWidgets('a name is required and the core says so', (tester) async {
@@ -281,7 +282,7 @@ void main() {
     await open(tester, RoutineEditor(id: id));
     await exercise(tester, 'Dumbbell press');
     expect(find.text('Warm-up set'), findsOneWidget);
-    expect(find.text('Set 2, drop set'), findsOneWidget);
+    expect(find.text('Set 2, lighter set'), findsOneWidget);
     await tester.hit(find.text('Make them all the same'));
     expect(find.text('and 1 warm-up set'), findsOneWidget);
     await done(tester);
@@ -485,6 +486,11 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.hit(find.text('Change'));
     expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('Dumbbell press'),
+      100,
+      scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+    );
     await exercise(tester, 'Dumbbell press');
     expect(tester.takeException(), isNull);
     final list = find.byType(Scrollable).last;

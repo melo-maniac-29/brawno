@@ -1,4 +1,4 @@
-/// Your year: how often, as one mark for each workout, and the body of the last four weeks.
+/// Your year: how often, as one dot for each workout, and the body of the last four weeks.
 library;
 
 import 'package:fit_app/app.dart';
@@ -17,7 +17,13 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({YearMarksData? year, List<PastYear> past, Map<String, double> red, List<(String, int)> most});
+typedef _Data = ({
+  List<DateTime> days,
+  YearMarksData? year,
+  List<PastYear> past,
+  Map<String, double> red,
+  List<(String, int)> most,
+});
 
 Future<_Data> _load(DateTime now) async {
   final days = await trainedDays(now);
@@ -30,6 +36,7 @@ Future<_Data> _load(DateTime now) async {
   }
   final most = [for (final e in groups.entries) (e.key, e.value)]..sort((a, b) => b.$2 - a.$2);
   return (
+    days: days,
     year: YearMarksData.from(days, now),
     past: pastYears(days, now),
     red: await redBetween(from, to),
@@ -60,42 +67,6 @@ class Counted extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The year as it stands on You, under the month: the number and the marks, and a way to the page.
-class YearBlock extends StatelessWidget {
-  const YearBlock(this.year, {super.key, required this.onTap});
-  final YearMarksData year;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: 'Your year. ${year.spoken}',
-    onTap: onTap,
-    excludeSemantics: true,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(child: Counted(year.count, number: 34, word: 34)),
-                Glyph(Glyphs.forward, size: 16, color: context.colors.dim),
-              ],
-            ),
-            YearMarks(year.weeks, current: year.current, height: 64),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class YearPage extends StatelessWidget {
@@ -131,7 +102,6 @@ class YearPage extends StatelessWidget {
                       );
                     },
                   ),
-                  kind: BigKind.second,
                 ),
               ),
           ],
@@ -163,31 +133,18 @@ class YearPage extends StatelessWidget {
               spacing: 8,
               children: [
                 Counted(year.count, number: 96, word: 34),
-                Text(year.since(now()), style: AppType.text.copyWith(color: dim)),
+                Text(year.since(now()), style: AppType.say),
+                Text('One dot for each workout.', style: AppType.text.copyWith(color: dim)),
               ],
             ),
           ),
           8,
         ),
-        line(
-          Semantics(
-            container: true,
-            label: year.spoken,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 4,
-              children: [
-                YearMarks(year.weeks, current: year.current, height: 88),
-                MarkLabels(year, marksHeight: 88, few: isBigText(context)),
-              ],
-            ),
-          ),
-          24,
-        ),
+        line(MonthDots(data.days, from: year.start, to: now(), now: now()), 24),
       ],
       if (data.past.isNotEmpty) ...[
         const SectionTitle('Year by year'),
-        for (final past in data.past) line(_past(context, past), 8),
+        for (final past in data.past) line(_past(context, past, data.days), 16),
       ],
       if (data.red.isNotEmpty) ...[
         const SectionTitle('The last 4 weeks'),
@@ -212,41 +169,22 @@ class YearPage extends StatelessWidget {
     ];
   }
 
-  /// "2025", its marks and its number.
-  Widget _past(BuildContext context, PastYear past) {
-    final name = Text('${past.year}', style: AppType.weight(650, 16));
-    final count = Text('${past.count}', style: AppType.text.copyWith(color: context.colors.dim));
-    final marks = YearMarks(past.weeks, current: -1, height: 26);
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: '${past.year}, ${plural(past.count, 'workout')}',
-      child: isBigText(context)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 4,
-              children: [
-                Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, children: [name, count]),
-                marks,
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 12,
-              children: [
-                SizedBox(width: 44, child: name),
-                Expanded(child: marks),
-                SizedBox(
-                  width: 34,
-                  child: Text(
-                    '${past.count}',
-                    textAlign: TextAlign.right,
-                    softWrap: false,
-                    style: AppType.text.copyWith(color: context.colors.dim),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
+  /// "2025", its number and its months.
+  Widget _past(BuildContext context, PastYear past, List<DateTime> days) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      MergeSemantics(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text('${past.year}', style: AppType.weight(600, 19)),
+            Text(plural(past.count, 'workout'), style: AppType.text.copyWith(color: context.colors.dim)),
+          ],
+        ),
+      ),
+      MonthDots(days, from: DateTime(past.year), to: DateTime(past.year, 12, 31), now: now()),
+    ],
+  );
 }

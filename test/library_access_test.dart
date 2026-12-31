@@ -84,6 +84,11 @@ void main() {
       await check(tester, 'routine');
       await show(RoutineEditor(id: id));
       await check(tester, 'editor');
+      await tester.scrollUntilVisible(
+        find.text('Dumbbell press'),
+        100,
+        scrollable: find.descendant(of: find.byType(ReorderableListView), matching: find.byType(Scrollable)).first,
+      );
       await tester.hit(find.text('Dumbbell press').first);
       await check(tester, 'sets of an exercise');
       await tester.scrollUntilVisible(
@@ -105,6 +110,12 @@ void main() {
       tester.view.physicalSize = const Size(320, 700);
       await tester.pump();
       await check(tester, 'picker');
+      // At 200% the body parts fill the first screen.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('barbell-bench-press')),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.hit(find.byKey(const ValueKey('barbell-bench-press')));
       await check(tester, 'selected');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);

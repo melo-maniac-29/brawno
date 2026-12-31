@@ -83,7 +83,7 @@ class Problem implements Plain {
     'adults_only' => 'This needs you to be 18 or older.',
     'forbidden' => 'You are not allowed to do that.',
     'not_found' => 'It is not there any more.',
-    'handle_taken' => 'That handle is taken. Choose another.',
+    'handle_taken' => 'That username is taken. Try another.',
     'name_needed' => 'Add your name to your profile first.',
     'changed' => 'It was changed meanwhile.',
     'write_id_needed' || 'write_id_reused' => 'That change could not be sent. Make it again.',

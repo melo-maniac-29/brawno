@@ -4,7 +4,9 @@ library;
 import 'dart:async';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart' show pictureOf;
+import 'package:fit_app/online/profile_page.dart' show keptProfile;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
@@ -191,9 +193,11 @@ class _TogetherPageState extends State<TogetherPage> {
           session.cheersOn ? 'Turn cheers off' : 'Turn cheers on',
           () => session.cheersOn = !session.cheersOn,
         ),
-        QuietAction('Leave the others', _leave),
-        if (session.hosting) QuietAction('End it for everyone', _end),
       ]),
+      // Apart from the two switches above, so that neither is tapped for the other.
+      const SizedBox(height: 40),
+      actions([QuietAction('Leave the others', _leave)]),
+      if (session.hosting) actions([QuietAction('End it for everyone', _end)]),
       if (session.unsent case final unsent?) words(unsent),
     ];
   }
@@ -202,43 +206,61 @@ class _TogetherPageState extends State<TogetherPage> {
       ? ''
       : setsText(sets, kind, pounds: settings.value.pounds, miles: settings.value.miles).work.replaceAll('\n', ', ');
 
-  /// Name, marks, where they are and what they have lifted, one under the other.
-  static Widget _block(BuildContext context, {required Widget name, List<Mark>? marks, required List<String> lines}) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
+  /// One person: face, name and what they do now, then their sets over the whole width.
+  static Widget _block(
+    BuildContext context, {
+    required String name,
+    required Widget face,
+    required List<Mark> marks,
+    required String now,
+    required String lifted,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      Row(
+        spacing: 14,
         children: [
-          name,
-          if (marks != null && marks.isNotEmpty) SetMarks(marks),
-          for (final (i, line) in lines.indexed)
-            if (line.isNotEmpty)
-              Text(line, style: AppType.text.copyWith(color: i == 0 ? null : context.colors.dim, height: 1.25)),
+          if (!isBigText(context)) ExcludeSemantics(child: face),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+                if (now.isNotEmpty) Text(now, style: AppType.text.copyWith(height: 1.25)),
+              ],
+            ),
+          ),
         ],
-      );
+      ),
+      if (marks.isNotEmpty) _Bars(marks),
+      if (lifted.isNotEmpty) Text(lifted, style: AppType.text.copyWith(color: context.colors.dim, height: 1.25)),
+    ],
+  );
 
   Widget _me(BuildContext context) {
     final current = live.current;
     final row = current?.$1;
     final at = current?.$2 ?? 0;
+    final me = keptProfile(online!);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: MergeSemantics(
         child: _block(
           context,
-          name: Text('You', style: AppType.weight(600, 17)),
+          name: 'You',
+          face: pictureOf(me?.avatar ?? '', me?.name ?? 'You', 56),
           marks: [
             for (final s in row?.sets ?? const <WorkoutSet>[])
               (warmup: s.setType == SetType.warmUp, done: s.doneAtMs != null, current: s.id == row!.sets[at].id),
           ],
-          lines: [
-            if (row != null) ...[
-              setRow(row.sets, at),
-              _sets([
-                for (final s in row.sets)
-                  if (s.doneAtMs != null) (s.values, s.setType),
-              ], row.exercise.kind),
-            ],
-          ],
+          now: row == null ? '' : setRow(row.sets, at),
+          lifted: row == null
+              ? ''
+              : _sets([
+                  for (final s in row.sets)
+                    if (s.doneAtMs != null) (s.values, s.setType),
+                ], row.exercise.kind),
         ),
       ),
     );
@@ -281,7 +303,7 @@ class _TogetherPageState extends State<TogetherPage> {
     void open() => openPerson(context, member.id);
     return Padding(
       key: ValueKey(member.id),
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -297,13 +319,8 @@ class _TogetherPageState extends State<TogetherPage> {
                 constraints: const BoxConstraints(minHeight: 48),
                 child: _block(
                   context,
-                  name: Row(
-                    spacing: 12,
-                    children: [
-                      if (!isBigText(context)) pictureOf(member.avatar, member.name, 44),
-                      Flexible(child: Text(name, style: AppType.weight(600, 17))),
-                    ],
-                  ),
+                  name: name,
+                  face: pictureOf(member.avatar, member.name, 56),
                   marks: [
                     for (var i = 0; i < state.of; i++)
                       (
@@ -312,23 +329,34 @@ class _TogetherPageState extends State<TogetherPage> {
                         current: !state.finished && i == state.set,
                       ),
                   ],
-                  lines: [shown, lifted],
+                  now: shown,
+                  lifted: lifted,
                 ),
               ),
             ),
           ),
           // To someone who rests or has just finished a set.
           if (cheerable && (rest > 0 || session.news == member.id))
-            Wrap(
-              spacing: 32,
-              children: [
-                for (final cheer in Cheer.values)
-                  QuietAction(
-                    cheer.words,
-                    () => beside!.cheer(cheer, member.id),
-                    says: 'Say ${cheer.words.replaceAll('!', '')} to $name',
-                  ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final cheer in Cheer.values)
+                    FilledButton(
+                      onPressed: () => beside!.cheer(cheer, member.id),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(72, 48),
+                        shape: const StadiumBorder(),
+                        backgroundColor: context.colors.up,
+                        foregroundColor: context.colors.ink,
+                        elevation: 0,
+                      ),
+                      child: Text(cheer.words, semanticsLabel: 'Say ${cheer.words.replaceAll('!', '')} to $name'),
+                    ),
+                ],
+              ),
             ),
         ],
       ),
@@ -337,4 +365,37 @@ class _TogetherPageState extends State<TogetherPage> {
 
   static String _counted(int n) =>
       const {2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine'}[n] ?? '$n';
+}
+
+/// The sets as bars that share the width; a warm-up set counts for half.
+class _Bars extends StatelessWidget {
+  const _Bars(this.marks);
+  final List<Mark> marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ExcludeSemantics(
+      child: Row(
+        spacing: 4,
+        children: [
+          for (final mark in marks)
+            Expanded(
+              flex: mark.warmup ? 1 : 2,
+              child: Container(
+                height: 14,
+                decoration: ShapeDecoration(
+                  color: mark.done
+                      ? c.hot
+                      : mark.current
+                      ? c.ink
+                      : c.planned,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

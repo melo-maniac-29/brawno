@@ -20,11 +20,12 @@ class TrainWithOthers extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueRow(
     'Train with others',
-    under: 'Find friends and plan a workout. Needs an account',
+    under: 'Find friends and plan a workout. Needs an account, 18 and over',
     forward: true,
     onTap: () => ensureSignedIn(
       context,
-      'Sign in to find friends, plan a workout together and show your plans. What you train stays on this phone.',
+      'Sign in to find friends, plan a workout together and show your plans. What you train stays on this phone. '
+      'Training together is for 18 and over.',
       title: 'Train with others',
     ),
   );
@@ -79,7 +80,7 @@ class PeopleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueRow(
-    'People',
+    'Friends',
     forward: true,
     onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage())),
   );

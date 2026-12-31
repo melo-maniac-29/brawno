@@ -5,6 +5,7 @@ import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/ui/painted_body.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +41,7 @@ void main() {
 
   testWidgets('no workout: no year on You, and the page says where it starts', (t) async {
     await t.show(you());
-    expect(find.byType(YearBlock), findsNothing);
+    expect(find.widgetWithText(ValueRow, 'Your year'), findsNothing);
     await t.show(YearPage(now: () => now));
     expect(find.text('Your first workout starts this page.'), findsOneWidget);
     expect(find.text('Share a picture'), findsNothing);
@@ -50,12 +51,11 @@ void main() {
     final handle = t.ensureSemantics();
     await train(t, 1);
     await t.show(you());
-    await down(t, find.byType(YearBlock));
-    expect(find.bySemanticsLabel('Your year. 1 workout in 1 week. At most 1 in one week.'), findsOneWidget);
-    await t.tapAndAnswer(find.byType(YearBlock));
+    await down(t, find.widgetWithText(ValueRow, 'Your year'));
+    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'Your year'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.bySemanticsLabel('1 workout, this week. The first of many.'), findsOneWidget);
-    expect(find.bySemanticsLabel('1 workout in 1 week. At most 1 in one week.'), findsOneWidget);
+    expect(find.bySemanticsLabel('December 1'), findsOneWidget);
     expect(find.text('Year by year'), findsNothing);
     handle.dispose();
   });
@@ -73,9 +73,10 @@ void main() {
   testWidgets('400 workouts: year by year, and the number is that of the marks', (t) async {
     await train(t, 400);
     await t.show(YearPage(now: () => now));
-    final marks = t.widget<YearMarks>(find.byType(YearMarks).first);
+    final dots = t.widget<MonthDots>(find.byType(MonthDots).first);
     final counted = t.widget<Counted>(find.byType(Counted));
-    expect(counted.count, marks.weeks.fold(0, (a, b) => a + b));
+    // One dot for each workout that the number counts.
+    expect(counted.count, dots.months.fold(0, (sum, m) => sum + m.$2));
     expect(find.text('Year by year'), findsOneWidget);
     expect(find.text('2025'), findsOneWidget);
     await t.tapAndAnswer(find.text('Share a picture'));
@@ -130,7 +131,7 @@ void main() {
     await t.core(() => lifted(DateTime(2025, 3, 3, 18)));
     await t.show(you());
     await down(t, find.text('Earlier years'));
-    expect(find.byType(YearBlock), findsNothing);
+    expect(find.widgetWithText(ValueRow, 'Your year'), findsNothing);
     expect(find.textContaining('0 workouts'), findsNothing);
     await t.tapAndAnswer(find.text('Earlier years'));
     expect(find.byType(YearPage), findsOneWidget);

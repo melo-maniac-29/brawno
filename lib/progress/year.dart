@@ -95,9 +95,6 @@ class YearMarksData {
   int get count => weeks.fold(0, (sum, n) => sum + n);
   int get max => weeks.reduce((a, b) => a > b ? a : b);
 
-  /// Weeks without a workout. This one is still running and does not count.
-  int get without => weeks.take(end == 'Last week' ? current + 1 : current).where((n) => n == 0).length;
-
   /// The line under the number.
   String since(DateTime now) => switch (current) {
     0 => 'this week. The first of many.',
@@ -106,10 +103,8 @@ class YearMarksData {
     _ => 'since ${monthName(start, now)}',
   };
 
-  /// The whole picture in one sentence, for a screen reader.
-  String get spoken =>
-      '${plural(count, 'workout')} in ${plural(current + 1, 'week')}. At most $max in one week.'
-      '${without == 0 ? '' : ' ${plural(without, 'week')} without one.'}';
+  /// The whole picture in one sentence, for a screen reader. It never counts what was missed.
+  String get spoken => '${plural(count, 'workout')} in ${plural(current + 1, 'week')}. At most $max in one week.';
 
   /// What stands under the marks, each at a column. With [few], the first month and "Now".
   List<(int, String)> labels({bool few = false}) {

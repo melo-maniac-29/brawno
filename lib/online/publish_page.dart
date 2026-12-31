@@ -108,7 +108,7 @@ class _PublishPageState extends State<PublishPage> {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(
-        builder: (_) => EditProfilePage(me.profile, why: 'Others see your name and handle with your plan.'),
+        builder: (_) => EditProfilePage(me.profile, why: 'Others see your name and username with your plan.'),
       ),
     );
     return saved ?? false;

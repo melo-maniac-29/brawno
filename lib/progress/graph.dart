@@ -23,8 +23,9 @@ String graphSays(String name, List<Point> points, String Function(int) format, D
       'best ${format(best)}.';
 }
 
-/// A line through [points], oldest first, with the first and the latest under it. Tapping or sliding
-/// along it shows one point. [points] must not be empty. It draws itself from the left once.
+/// A hill through [points], oldest first, with the first and the latest under it. Tapping or sliding
+/// along it shows one point, and a screen reader steps from one to the next. [points] must not be
+/// empty. The hill grows from the ground once.
 class LineGraph extends StatefulWidget {
   const LineGraph(
     this.points, {
@@ -70,6 +71,8 @@ class _LineGraphState extends State<LineGraph> {
     if (nearest != _picked) setState(() => _picked = nearest);
   }
 
+  String _at(int i) => '${widget.format(widget.points[i].value)}, ${shortDay(widget.points[i].ms, widget.now)}';
+
   String _says() {
     final points = widget.points;
     if (!widget.weight || points.length == 1) {
@@ -94,10 +97,17 @@ class _LineGraphState extends State<LineGraph> {
       ],
     );
 
+    final last = points.length - 1;
+    final at = picked == null ? last : _picked!;
     return Semantics(
       container: true,
       excludeSemantics: true,
       label: _says(),
+      value: last == 0 ? null : _at(at),
+      increasedValue: at >= last ? null : _at(at + 1),
+      decreasedValue: at <= 0 || last == 0 ? null : _at(at - 1),
+      onIncrease: at >= last ? null : () => setState(() => _picked = at + 1),
+      onDecrease: at <= 0 || last == 0 ? null : () => setState(() => _picked = at - 1),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
@@ -121,7 +131,7 @@ class _LineGraphState extends State<LineGraph> {
                   duration: motion(context, 400),
                   curve: Curves.easeOut,
                   builder: (context, part, _) => CustomPaint(
-                    size: Size(size.maxWidth, 170),
+                    size: Size(size.maxWidth, 200),
                     painter: _Line(points, c, part: part, lowerIsBetter: widget.lowerIsBetter, picked: _picked),
                   ),
                 ),
@@ -181,32 +191,40 @@ class _Line extends CustomPainter {
       low = min(low, p.value);
       high = max(high, p.value);
     }
+    // The lowest point still stands a quarter up, so that there is always a hill.
+    final ground = size.height;
     double y(int value) {
-      if (high == low) return size.height / 2;
+      if (high == low) return ground * 0.45;
       final up = (value - low) / (high - low);
-      return _edge + (size.height - 2 * _edge) * (lowerIsBetter ? up : 1 - up);
+      return _edge + (ground * 0.75 - _edge) * (lowerIsBetter ? up : 1 - up);
     }
 
     final x = _xs(points, size.width);
-    final spots = [for (final (i, p) in points.indexed) Offset(x[i], y(p.value))];
-    final path = Path()..moveTo(spots.first.dx, spots.first.dy);
-    for (final spot in spots.skip(1)) {
-      path.lineTo(spot.dx, spot.dy);
+    // It grows from the ground.
+    final spots = [for (final (i, p) in points.indexed) Offset(x[i], ground - (ground - y(p.value)) * part)];
+    if (spots.length > 1) {
+      final ridge = Path()..moveTo(spots.first.dx, spots.first.dy);
+      for (final spot in spots.skip(1)) {
+        ridge.lineTo(spot.dx, spot.dy);
+      }
+      final hill = Path.from(ridge)
+        ..lineTo(spots.last.dx, ground)
+        ..lineTo(spots.first.dx, ground)
+        ..close();
+      canvas
+        ..drawPath(hill, Paint()..color = colors.hot)
+        ..drawPath(
+          ridge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeJoin = StrokeJoin.round
+            ..strokeCap = StrokeCap.round
+            ..color = colors.ink,
+        );
     }
-    canvas.save();
-    if (part < 1) canvas.clipRect(Rect.fromLTWH(0, 0, size.width * part, size.height));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = colors.ink,
-    );
-    canvas.restore();
     // The dot says where the latest is, and nothing about whether that is good.
-    if (part == 1) canvas.drawCircle(spots.last, 6, Paint()..color = colors.mark);
+    canvas.drawCircle(spots.last, 6, Paint()..color = colors.ink);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);

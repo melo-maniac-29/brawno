@@ -129,6 +129,11 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(said, style: AppType.say),
           ),
+          if (widget.source.own)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Text('After your first time, what you lift shows here as a hill that grows.', style: dim),
+            ),
         ],
       );
     }
@@ -155,7 +160,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       _name(e),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text(_sentence(e, measures.firstOrNull, shown, data.latest.first, now), style: AppType.say),
+        child: Text(
+          _sentence(e, measures.firstOrNull, data.progress, shown, data.latest.first, now),
+          style: AppType.say,
+        ),
       ),
       if (measure != null) ...[
         if (points.isEmpty)
@@ -207,18 +215,37 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     );
   }
 
-  /// "15 kg more than in October.", or with one time only, when that was.
-  String _sentence(Exercise e, Measure? main, List<ProgressPoint> shown, ExerciseSession last, DateTime now) {
-    final change = main == null
-        ? null
-        : changeText(
-            series(shown, main),
-            (n) => measureText(main, e, n),
-            now,
-            help: lowerIsBetter(main, e.kind),
-            by: main == Measure.time ? (n) => spokenTime(Duration(seconds: n)) : null,
-          );
-    if (change != null) return '${capitalised(change)}.';
+  /// Never a telling-off: after a lighter day the best is said, and an earlier month is compared only
+  /// with what went up. Otherwise when it was last done.
+  String _sentence(
+    Exercise e,
+    Measure? main,
+    List<ProgressPoint> all,
+    List<ProgressPoint> shown,
+    ExerciseSession last,
+    DateTime now,
+  ) {
+    if (main != null) {
+      final help = lowerIsBetter(main, e.kind);
+      String said(int n) => measureText(main, e, n);
+      final ever = series(all, main);
+      if (ever.isNotEmpty) {
+        final best = ever.reduce((a, b) => (help ? b.value < a.value : b.value > a.value) ? b : a);
+        if (said(ever.last.value) != said(best.value)) {
+          final whose = widget.source.own ? 'Your best' : 'The best';
+          return '$whose is ${said(best.value)}${help ? ' help' : ''}, on ${shortDay(best.ms, now)}.';
+        }
+      }
+      // The latest is the best here, so the change is never downwards.
+      final change = changeText(
+        series(shown, main),
+        said,
+        now,
+        help: help,
+        by: main == Measure.time ? (n) => spokenTime(Duration(seconds: n)) : null,
+      );
+      if (change != null) return '${capitalised(change)}.';
+    }
     final day = relativeDay(dayOf(last.startedMs), now, inText: true);
     final on = day == 'today' || day == 'yesterday' ? day : 'on $day';
     return 'Last time $on.';
@@ -248,7 +275,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
         day,
         times(),
       ),
-      RecordKind.oneRepMax => ('You could lift once, about', 'Worked out from ${times()}', aboutWeight(record.value)),
+      RecordKind.oneRepMax => ('Your best single lift, about', 'Worked out from ${times()}', aboutWeight(record.value)),
       RecordKind.setVolume => ('Most in one set', times(), weightText(record.value)),
       RecordKind.mostReps => ('Most times', day, times()),
       RecordKind.leastAssistance => ('Least help', day, times()),
@@ -306,7 +333,7 @@ class _Pair extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 78),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: SizedBox(
@@ -321,7 +348,7 @@ class _Pair extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(label, style: AppType.weight(650, 17)),
+                      Text(label, style: AppType.weight(600, 19)),
                       if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                     ],
                   ),

@@ -24,13 +24,16 @@ import 'package:material_ui/material_ui.dart';
 /// A plan of one's own before anything is on it.
 const ownPlan = Week(id: 0, name: 'My own plan', days: [null, null, null, null, null, null, null], active: false);
 
-typedef _Data = ({Week week, Routines routines});
+typedef _Data = ({Week week, Routines routines, WeekOverview? shown});
 
 /// Seven days, each a workout or rest: the plan in use, the one with [id], or a [draft] that is
 /// saved only when asked to.
 class WeekPage extends StatefulWidget {
-  const WeekPage({super.key, this.id, this.draft});
+  const WeekPage({super.key, this.id, this.draft, this.day});
   final int? id;
+
+  /// The day, 0 for Monday, whose choices open at once: where one tapped it elsewhere.
+  final int? day;
   final Week? draft;
 
   @override
@@ -50,13 +53,16 @@ class _WeekPageState extends State<WeekPage> {
 
   /// Still shown while the page leaves, once its plan is deleted.
   _Data? _last;
+  late var _asked = widget.day;
 
   Future<_Data> _load() async {
     final weeks = await store.weeks();
     final week = _draft ?? weeks.where((w) => _id == null ? w.active : w.id == _id).firstOrNull;
     if (week == null) throw StateError('That plan does not exist');
     if (_draft == null) _id = week.id;
-    return (week: week, routines: await loadRoutines());
+    // What is done and what is today is only known of the plan in use.
+    final shown = week.active && _draft == null ? await viewOverview(today()) : null;
+    return (week: week, routines: await loadRoutines(), shown: shown);
   }
 
   static Week _with(Week week, {String? name, List<int?>? days}) =>
@@ -165,7 +171,7 @@ class _WeekPageState extends State<WeekPage> {
     final leave = await confirm(
       context,
       title: 'Leave without saving?',
-      body: 'This plan is not kept.',
+      body: 'This plan is not saved.',
       action: 'Leave',
       cancel: 'Go on with it',
     );
@@ -183,20 +189,26 @@ class _WeekPageState extends State<WeekPage> {
         of: _draft,
         header: const SafeArea(child: PageHead()),
         load: () async => _deleted ? _last! : _last = await _load(),
-        builder: (context, data) => Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PageHead(),
-                Expanded(child: _days(context, data)),
-              ],
+        builder: (context, data) {
+          if (_asked case final day?) {
+            _asked = null;
+            WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tap(data, day) : null);
+          }
+          return Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const PageHead(),
+                  Expanded(child: _days(context, data)),
+                ],
+              ),
             ),
-          ),
-          // The button stays at the bottom, where a note lands above it and not on it.
-          bottomNavigationBar: SafeArea(child: _foot(context, data)),
-        ),
+            // The button stays at the bottom, where a note lands above it and not on it.
+            bottomNavigationBar: SafeArea(child: _foot(context, data)),
+          );
+        },
       ),
     ),
   );
@@ -205,10 +217,10 @@ class _WeekPageState extends State<WeekPage> {
     final week = data.week;
     final draft = _draft != null;
     final says = draft
-        ? 'Tap a day and put a workout on it.'
+        ? 'Tap a day you want to train, then choose a workout.'
         : week.active
         ? 'Every week the same, until you change it.'
-        : 'Kept for later. You follow another plan now.';
+        : 'Saved for later. You use another plan now.';
     // With no plan in use there is no other one to speak of.
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -237,34 +249,15 @@ class _WeekPageState extends State<WeekPage> {
     );
   }
 
-  Widget _day(BuildContext context, _Data data, int day) {
-    final routine = data.routines.byId[data.week.days[day]];
-    final minutes = routine == null ? 0 : routineMinutes(routine, data.routines.exercises);
-    // A planned workout with others stands on its date of this week; the plan under it is as it was.
-    final date = daysFrom(weekStart(today()), 7)[day];
-    final meet = _draft == null && data.week.active && !date.isBefore(today()) ? meets?.on(date).firstOrNull : null;
-    if (meet != null) {
-      final at = meets!.startOn(meet, date)!;
-      final names = meet.withMe(meets!.me, at);
-      final with_ = '${timeOfDayText(at)}${names.isEmpty ? '' : ' with ${namesOf(names)}'}';
-      return PlanDayRow(
-        day: day,
-        name: meet.title,
-        under: with_,
-        says: '${weekdayNames[day]}, ${meet.title}, $with_, open',
-        onTap: () => _open(MeetPage(meet.id)),
-      );
-    }
-    return PlanDayRow(
-      day: day,
-      name: routine?.name,
-      under: routine == null ? null : '$minutes min',
-      says: routine == null
-          ? '${weekdayNames[day]}, rest, add a workout'
-          : '${weekdayNames[day]}, ${routine.name}, ${plural(minutes, 'minute')}, change',
-      onTap: () => _tap(data, day),
-    );
-  }
+  Widget _day(BuildContext context, _Data data, int day) => planDay(
+    context,
+    week: data.week,
+    day: day,
+    routines: data.routines,
+    shown: data.shown,
+    meet: _draft == null && data.week.active,
+    onTap: () => _tap(data, day),
+  );
 
   Future<void> _tap(_Data data, int day) async {
     final week = data.week;
@@ -276,13 +269,13 @@ class _WeekPageState extends State<WeekPage> {
       day: day,
       routine: routine,
       exercises: data.routines.exercises,
+      // A draft's workouts are not the person's yet, or are looked at where they were made.
+      seeSays: _draft == null ? 'And start it, send it or delete it' : null,
       also: [
         for (var i = 0; i < 7; i++)
           if (i != day && week.days[i] == week.days[day]) weekdayNames[i],
       ],
-      // Those of a plan kept for later are in no list, so their page is reached from here.
       more: [
-        if (_draft == null && !week.active) ('open', null, 'Open this workout', 'Start, send, copy or delete'),
         if (meets != null && _draft == null && week.active)
           ('together', null, 'Train together', 'Ask friends for a day'),
       ],
@@ -389,7 +382,7 @@ class _WeekPageState extends State<WeekPage> {
         children: _draft != null
             ? [
                 BigButton('Use this plan', use),
-                Center(child: QuietAction('Keep for later', _keepForLater, centred: true)),
+                Center(child: QuietAction('Save for later', _keepForLater, centred: true)),
               ]
             : [
                 if (week.active)
@@ -425,6 +418,61 @@ class _WeekPageState extends State<WeekPage> {
   }
 }
 
+/// The day [day] of [week]: its workout, or a planned one with others, which [meet] allows for.
+/// With [shown] it says which is done and which is today.
+Widget planDay(
+  BuildContext context, {
+  required Week week,
+  required int day,
+  required Routines routines,
+  required VoidCallback onTap,
+  WeekOverview? shown,
+  bool meet = false,
+}) {
+  // A planned workout with others stands on its date of this week; the plan under it is as it was.
+  final date = daysFrom(weekStart(today()), 7)[day];
+  final together = meet && !date.isBefore(today()) ? meets?.on(date).firstOrNull : null;
+  if (together != null) {
+    final at = meets!.startOn(together, date)!;
+    final names = together.withMe(meets!.me, at);
+    final with_ = '${timeOfDayText(at)}${names.isEmpty ? '' : ' with ${namesOf(names)}'}';
+    return PlanDayRow(
+      day: day,
+      name: together.title,
+      under: with_,
+      says: '${weekdayNames[day]}, ${together.title}, $with_, open',
+      onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MeetPage(together.id))),
+    );
+  }
+  final routine = routines.byId[week.days[day]];
+  final minutes = routine == null ? 0 : routineMinutes(routine, routines.exercises);
+  final now = shown?.days[day];
+  final done = now != null && (now.doneWorkout != null || now.madeUp);
+  final todays = shown != null && day == today().weekday - 1;
+  // A single date that was changed differs from what the plan says for every week.
+  final only = now == null || !now.changed || done || now.routineId == week.days[day]
+      ? null
+      : 'This week: ${routines.byId[now.routineId]?.name ?? 'rest'}';
+  final under = [
+    if (done) 'Done' else if (todays && routine != null) 'Today',
+    if (routine != null && !done) '$minutes min',
+  ].join(', ');
+  final lines = [if (under.isNotEmpty) under, ?only].join('. ');
+  return PlanDayRow(
+    day: day,
+    name: routine?.name,
+    under: lines.isEmpty ? null : lines,
+    says: [
+      weekdayNames[day],
+      if (routine == null) 'rest' else ...[routine.name, plural(minutes, 'minute')],
+      if (done) 'done' else if (todays) 'today',
+      ?only,
+      if (routine == null) 'add a workout' else 'change',
+    ].join(', '),
+    onTap: onTap,
+  );
+}
+
 /// One of the seven days of a plan, one's own or a client's: the workout [name], or rest.
 class PlanDayRow extends StatelessWidget {
   const PlanDayRow({super.key, required this.day, this.name, this.under, required this.says, required this.onTap});
@@ -440,13 +488,15 @@ class PlanDayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
-    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.text.copyWith(color: dim));
+    final big = isBigText(context);
+    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.weight(600, 16));
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         name == null
-            ? Text('Rest', style: AppType.text.copyWith(color: dim))
-            : Text(name!, style: AppType.weight(650, 17)),
+            ? Text('Rest', style: AppType.weight(400, 19).copyWith(color: dim, height: 1.2))
+            : Text(name!, style: AppType.weight(600, 19).copyWith(height: 1.2)),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
@@ -459,18 +509,17 @@ class PlanDayRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 78),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Row(
+            spacing: 8,
             children: [
               // With large words the day stands above the name.
-              if (!isBigText(context)) SizedBox(width: 44, child: dayName),
+              if (!big) SizedBox(width: 45, child: dayName),
               Expanded(
-                child: isBigText(context)
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [dayName, words])
-                    : words,
+                child: big ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [dayName, words]) : words,
               ),
-              if (name == null) Glyph(Glyphs.plus, size: 16, color: dim),
+              Glyph(name == null ? Glyphs.plus : Glyphs.forward, size: 16, color: dim),
             ],
           ),
         ),

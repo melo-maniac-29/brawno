@@ -20,18 +20,18 @@ import 'package:flutter/foundation.dart';
 /// Null when the app was built without the online part: then it shows nothing of this.
 TeamSession? team;
 
-const hostEnded = 'The host ended the team workout. Yours goes on.';
-const youEnded = 'You ended the team workout. Yours goes on.';
-const youLeft = 'You left the team workout. Yours goes on.';
-const removed = 'The host removed you from the team workout. Yours goes on.';
-const timeUp = 'Time is up for the team workout. Yours goes on.';
-const over = 'The team workout is over. Yours goes on.';
+const hostEnded = 'The host ended the workout together. Yours goes on.';
+const youEnded = 'You ended the workout together. Yours goes on.';
+const youLeft = 'You left the workout together. Yours goes on.';
+const removed = 'The host removed you from the workout together. Yours goes on.';
+const timeUp = 'Time is up for the workout together. Yours goes on.';
+const over = 'The workout together is over. Yours goes on.';
 
 /// Said while something could not be told yet.
 const othersLater = 'The others see this as soon as you are online.';
 
 /// Said on signing out here before the leave could be told.
-const leftAtSignOut = 'The others see that you left when you sign in here again, or when the team workout ends.';
+const leftAtSignOut = 'The others see that you left when you sign in here again, or when the workout together ends.';
 
 /// A leave the service has not heard of yet: of whom, from what, and until when it matters.
 typedef _Owed = ({String team, String account, int endsAt, String writeId});

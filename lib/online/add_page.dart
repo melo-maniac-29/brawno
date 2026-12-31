@@ -2,6 +2,8 @@
 /// name, and nothing is suggested.
 library;
 
+import 'dart:math';
+
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/meet/meet.dart';
@@ -23,7 +25,6 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What was typed or pasted: a handle, a code, or either.
@@ -147,7 +148,7 @@ class _AddPageState extends State<AddPage> {
         if (!mounted) return;
       }
       if (trainer != null && coaching != null) return await openAccept(context, code: trainer);
-      _failed = ('Nothing found.', ' Check the letters.');
+      _failed = ('Nothing found.', ' Check what you typed.');
     } on Object catch (e) {
       _failed = ('', errorText(e));
     } finally {
@@ -155,9 +156,14 @@ class _AddPageState extends State<AddPage> {
     }
   }
 
+  Widget _foot(Widget button) => Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: button);
+
   @override
   Widget build(BuildContext context) {
     final dim = TextStyle(color: context.colors.dim);
+    final shown = online!.adult && _asked;
+    final mine = shown ? _handle : null;
+    final unnamed = shown && _handle == null;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -168,27 +174,34 @@ class _AddPageState extends State<AddPage> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  const PageTitle('Add someone'),
+                  const PageTitle('Add a friend'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                    child: Text(
+                      online!.adult
+                          ? 'You both have to follow each other. Then you can train together.'
+                          : 'Follow people to use their plans.',
+                      style: AppType.text,
+                    ),
+                  ),
                   // Under 18 nobody else sees a profile, so there is no code of one's own.
-                  if (online!.adult && _asked)
+                  if (mine case final handle?)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 4,
                         children: [
-                          if (_handle case final handle?) ...[
-                            QrBox(profileLink(handle)),
-                            const SizedBox(height: 4),
-                            Text('@$handle', style: AppType.weight(600, 16)),
-                            Text('They point their phone’s camera at it.', style: dim),
-                            TextAction('Send my link', () => attempt(context, () => shareText(profileLink(handle)))),
-                          ] else ...[
-                            Text('With a handle you get a code others can read.', style: dim),
-                            TextAction('Choose a handle', _choose),
-                          ],
+                          QrBox(profileLink(handle), size: min(MediaQuery.sizeOf(context).width - 48, 264)),
+                          const SizedBox(height: 4),
+                          Text('@$handle', textAlign: TextAlign.center, style: AppType.weight(600, 19)),
+                          Text('They point their phone’s camera at it.', textAlign: TextAlign.center, style: dim),
                         ],
                       ),
+                    )
+                  else if (unnamed)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                      child: Text('Choose a username to get your own code.', style: dim),
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -203,7 +216,7 @@ class _AddPageState extends State<AddPage> {
                             autocorrect: false,
                             textInputAction: TextInputAction.search,
                             onSubmitted: (_) => _find(),
-                            decoration: const InputDecoration(hintText: 'Handle or code'),
+                            decoration: const InputDecoration(hintText: 'Username or code'),
                           ),
                         ),
                         if (_failed case (final what, final then))
@@ -227,14 +240,13 @@ class _AddPageState extends State<AddPage> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: BigButton(
-                'Find',
-                _busy || _typed.text.trim().isEmpty ? null : _find,
-                kind: _typed.text.trim().isEmpty ? BigKind.second : BigKind.main,
-              ),
-            ),
+            // One button: what is typed is looked for; with nothing typed, one's own is given.
+            if (_typed.text.trim().isNotEmpty)
+              _foot(BigButton('Find', _busy ? null : _find))
+            else if (mine case final handle?)
+              _foot(BigButton('Send my link', () => attempt(context, () => shareText(profileLink(handle)))))
+            else if (unnamed)
+              _foot(BigButton('Choose a username', _choose)),
           ],
         ),
       ),

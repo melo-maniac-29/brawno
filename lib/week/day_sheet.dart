@@ -132,14 +132,16 @@ Future<String?> chooseDayOption(
   List<(String, IconData?, String, String?)> more = const [],
   String? about,
   String? editSays,
+  String? seeSays,
 }) => chooseOption<String>(
   context,
   title: '${weekdayNames[day]}s',
   about: about ?? (routine == null ? 'Rest' : '${routine.name}, ${routineMinutes(routine, exercises)} min'),
   options: [
+    if (routine != null && seeSays != null) ('open', null, 'See the exercises', seeSays),
+    if (routine != null) ('move', null, 'Move it to another day', 'The two days change places'),
     ('put', null, routine == null ? 'Put a workout on it' : 'Another workout', null),
     if (routine != null) ...[
-      ('move', null, 'Move it to another day', 'The two days change places'),
       (
         'edit',
         null,
@@ -195,7 +197,7 @@ Future<Take?> confirmReplace(
             alignment: WrapAlignment.center,
             spacing: 32,
             children: [
-              if (canKeep) QuietAction('Keep for later', () => Navigator.pop(context, Take.later)),
+              if (canKeep) QuietAction('Save for later', () => Navigator.pop(context, Take.later)),
               QuietAction('Not now', () => Navigator.pop(context)),
             ],
           ),
@@ -243,9 +245,9 @@ Future<void> takeWeek(
       body: [
         '“$name” starts today, on ${_and(days)}.',
         [
-          if (old != null) '“${old!.name}” is kept in Plans.',
+          if (old != null) '“${old!.name}” is saved in Plans.',
           'What you did stays.',
-          if (changes) 'Your changes for single days go.',
+          if (changes) 'Changes you made to single days are lost.',
         ].join(' '),
       ].join('\n\n'),
       action: old == null ? 'Use it' : 'Change it',
@@ -255,7 +257,7 @@ Future<void> takeWeek(
     if (chosen != Take.now) return;
   }
   if (!context.mounted || !await attempt(context, use)) return;
-  if (!quiet) showNote(messenger, old == null ? 'Your new plan is on.' : 'Your new plan is on. The old one is kept.');
+  if (!quiet) showNote(messenger, old == null ? 'Your new plan is on.' : 'Your new plan is on. The old one is saved.');
   if (!keepBelow) return goHome(navigator);
   dataChanged.value++;
   navigator.pop();

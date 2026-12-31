@@ -22,6 +22,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -173,6 +174,7 @@ class _MeetPageState extends State<MeetPage> {
   var _asking = false;
   var _gone = false;
   List<String> _names = const [];
+  List<String> _ids = const [];
   List<String> _sets = const [];
 
   String get _id => widget.looked?.id ?? widget.id;
@@ -203,6 +205,7 @@ class _MeetPageState extends State<MeetPage> {
       final shipped = await exercisesById(routine.ids.where((id) => !routine.own.containsKey(id)));
       if (!mounted) return;
       setState(() {
+        _ids = [...routine.ids];
         _names = [for (final id in routine.ids) routine.own[id]?.name ?? shipped[id]?.name ?? 'An exercise'];
         _sets = [
           for (var i = 0; i < routine.ids.length; i++)
@@ -373,21 +376,32 @@ class _MeetPageState extends State<MeetPage> {
                         : '${meet.host.name} asks you to train',
                     style: AppType.weight(600, 16),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                    child: Semantics(
-                      header: true,
-                      // As large as it is drawn; with large words no wider than the page.
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${meet.every && !odd ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
-                          style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
+                  // Asked: what it is comes first, then when. Otherwise when, large.
+                  if (asked) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Headline(meet.title, AppType.question.copyWith(fontSize: 46), header: true),
+                    ),
+                    line(
+                      '${meet.every && !odd ? 'Every ' : ''}${weekdayNames[day.weekday - 1]} $time',
+                      style: AppType.say,
+                    ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Semantics(
+                        header: true,
+                        // As large as it is drawn; with large words no wider than the page.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '${meet.every && !odd ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
+                            style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   line(
                     [
                       meet.every ? 'Next on ${fullDay(day, _now())}' : fullDay(day, _now()),
@@ -401,7 +415,7 @@ class _MeetPageState extends State<MeetPage> {
                   ),
                   if (meet.every && meet.starts.isNotEmpty)
                     line('Planned up to ${fullDay(dayOf(meet.starts.last), _now())}.', style: dim),
-                  ValueRow(meet.title, under: _names.isEmpty ? null : plural(_names.length, 'exercise')),
+                  if (!asked) ValueRow(meet.title, under: _names.isEmpty ? null : plural(_names.length, 'exercise')),
                   const SectionTitle('Who'),
                   if (meet.people.isEmpty && mine) line('Nobody yet. Send someone the code.', style: dim),
                   for (final (person, said, out) in [
@@ -453,32 +467,30 @@ class _MeetPageState extends State<MeetPage> {
                   // Not the last one: the later dates are counted from it.
                   if (mine && meet.every && at > live.now() && at < meet.starts.last)
                     action('Move only this date', () => _moveDate(meet, at)),
-                  if (mine && meet.every) action('Cancel only this date', () => _cancelDate(meet, at)),
                   if (_names.isNotEmpty) ...[
                     const SectionTitle('What you will do'),
                     for (final (i, name) in _names.indexed)
-                      MergeSemantics(
-                        child: Ruled(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name),
-                              Text(_sets[i], style: dim),
-                            ],
-                          ),
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: PictureRow(name, picture: ExerciseImage(_ids[i]), under: _sets[i]),
                       ),
+                  ],
+                  if (mine && meet.every) ...[
+                    const SizedBox(height: 24),
+                    action('Cancel only this date', () => _cancelDate(meet, at)),
                   ],
                 ],
               ),
             ),
             if (asked)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: _two(
-                  context,
-                  PillButton('I can’t', _busy ? null : () => _answer(meet, false), wide: true),
-                  MainButton('I’m coming', _busy ? null : () => _answer(meet, true)),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BigButton('I am in', _busy ? null : () => _answer(meet, true)),
+                    QuietAction('Not this time', _busy ? null : () => _answer(meet, false), centred: true),
+                  ],
                 ),
               )
             else if (onDay && team != null)
@@ -491,22 +503,6 @@ class _MeetPageState extends State<MeetPage> {
       ),
     );
   }
-
-  /// Side by side; with large words one above the other.
-  Widget _two(BuildContext context, Widget no, Widget yes) => isBigText(context)
-      ? Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [no, yes],
-        )
-      : Row(
-          spacing: 8,
-          children: [
-            Expanded(child: no),
-            Expanded(child: yes),
-          ],
-        );
 
   Widget _who(Person person, String answer, bool skipped, String me) {
     final words = skipped
@@ -526,12 +522,12 @@ class _MeetPageState extends State<MeetPage> {
         child: Row(
           spacing: 14,
           children: [
-            ExcludeSemantics(child: pictureOf(person.avatar, name, 44)),
+            if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, name, PictureRow.round)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: AppType.weight(650, 17)),
+                  Text(name, style: AppType.weight(600, 19)),
                   Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
                 ],
               ),

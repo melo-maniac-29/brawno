@@ -6,9 +6,12 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/workout/routine_exercise_editor.dart';
 import 'package:fit_app/workout/sections.dart';
@@ -213,7 +216,19 @@ class _RoutineEditorState extends State<RoutineEditor> {
     },
     child: SubPage(
       top: const PageHead(),
-      foot: _loading || _error != null ? null : BigButton('Save', _save),
+      foot: _loading || _error != null
+          ? null
+          // Where there is nothing yet, adding is the thing to do.
+          : _entries.isNotEmpty
+          ? BigButton('Save', _save)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                BigButton('Add an exercise', () => _add(Section.workout)),
+                BigButton('Save', _save, kind: BigKind.second),
+              ],
+            ),
       child: _body(context),
     ),
   );
@@ -228,33 +243,61 @@ class _RoutineEditorState extends State<RoutineEditor> {
       padding: const EdgeInsets.only(bottom: 16),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-        child: TextField(
-          controller: _name,
-          textCapitalization: TextCapitalization.sentences,
-          style: AppType.weight(600, 20),
-          onChanged: (_) => _change(() {}),
-          decoration: const InputDecoration(labelText: 'Name'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Headline(
+              widget.id == null && widget.draft == null ? 'New workout' : 'Change workout',
+              AppType.question,
+              header: true,
+            ),
+            if (_entries.isEmpty)
+              Text(
+                'Give it a name, then add the exercises you want to do. Each starts with 3 sets, '
+                'and you can change that.',
+                style: AppType.say,
+              ),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.sentences,
+              style: AppType.weight(600, 20),
+              onChanged: (_) => _change(() {}),
+              decoration: const InputDecoration(labelText: 'Name', helperText: 'Like Arms day'),
+            ),
+          ],
         ),
       ),
       itemCount: rows.length,
       onReorderItem: _move,
       itemBuilder: (context, i) => switch (rows[i]) {
-        final Section section =>
-          _entries.any((e) => e.section == section)
-              ? SectionTitle(key: ValueKey(section), sectionName(section))
-              : SizedBox(key: ValueKey(section), height: 8),
+        final Section section => Column(
+          key: ValueKey(section),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTitle(section == Section.workout ? 'Exercises' : sectionName(section)),
+            if (section == Section.workout && _entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text('None yet.', style: AppType.small.copyWith(color: context.colors.dim)),
+              ),
+          ],
+        ),
         final ExerciseDraft entry => _exercise(context, entry, i),
         (add: final Section section) => Padding(
           key: ValueKey('add $section'),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: QuietAction(switch (section) {
-              Section.warmUp => 'Add a warm-up',
-              Section.workout => 'Add an exercise',
-              Section.stretch => 'Add a stretch',
-            }, () => _add(section)),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+          child: switch (section) {
+            // With nothing yet it is the button at the bottom.
+            Section.workout =>
+              _entries.isEmpty
+                  ? const SizedBox.shrink()
+                  : BigButton('Add an exercise', () => _add(section), kind: BigKind.second),
+            _ => Align(
+              alignment: Alignment.centerLeft,
+              child: QuietAction(section == Section.warmUp ? 'Add a warm-up' : 'Add a stretch', () => _add(section)),
+            ),
+          },
         ),
         _ => throw StateError('No such row'),
       },
@@ -276,27 +319,14 @@ class _RoutineEditorState extends State<RoutineEditor> {
           child: Row(
             children: [
               Expanded(
-                child: MergeSemantics(
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: () => _open(entry),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 56),
-                        padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
-                        alignment: Alignment.centerLeft,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
-                              style: AppType.weight(650, 17),
-                            ),
-                            Text(entry.line, style: AppType.small.copyWith(color: dim)),
-                          ],
-                        ),
-                      ),
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 24, right: 8),
+                  child: PictureRow(
+                    nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
+                    picture: ExerciseImage(pictureId(entry.exercise)),
+                    under: entry.line,
+                    forward: true,
+                    onTap: () => _open(entry),
                   ),
                 ),
               ),

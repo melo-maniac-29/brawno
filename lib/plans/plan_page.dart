@@ -15,6 +15,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -110,21 +111,33 @@ class PlanFailed extends StatelessWidget {
 
 /// A row leading to another plan.
 class PlanLink extends StatelessWidget {
-  const PlanLink({super.key, required this.title, required this.under, required this.onTap, this.minHeight = 64});
+  const PlanLink({
+    super.key,
+    required this.title,
+    required this.under,
+    required this.onTap,
+    this.minHeight = 64,
+    this.value,
+  });
   final String title, under;
+
+  /// At the right: how long it takes.
+  final String? value;
   final VoidCallback onTap;
   final double minHeight;
 
   @override
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
+    final big = isBigText(context);
+    final end = value == null ? null : Text(value!, style: AppType.weight(600, 16));
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minHeight: minHeight),
+            constraints: BoxConstraints(minHeight: max(minHeight, 78)),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,11 +147,19 @@ class PlanLink extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: AppType.weight(650, 17)),
-                      Text(under, style: underRow.copyWith(color: dim)),
+                      Text(title, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+                      // Large words are never cut off.
+                      Text(
+                        under,
+                        maxLines: big ? null : 2,
+                        overflow: big ? null : TextOverflow.ellipsis,
+                        style: AppType.small.copyWith(color: dim),
+                      ),
+                      if (big) ?end,
                     ],
                   ),
                 ),
+                if (!big) ?end,
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Glyph(Glyphs.forward, size: 18, color: dim),
@@ -259,7 +280,7 @@ class _PlanPageState extends State<PlanPage> {
     Future<void> save() => store.savePlanWeek(name: _plan.title, routines: _plan.routines, days: _plan.week);
     if (!await attempt(context, save)) return;
     dataChanged.value++;
-    showNote(messenger, 'Kept for later. It is in Plans.');
+    showNote(messenger, 'Saved for later, in Plans.');
   }
 
   /// The one-day workout among the person's own routines.
@@ -342,15 +363,18 @@ class _PlanPageState extends State<PlanPage> {
         header: SafeArea(child: _head(context)),
         failed: (message, again) => PlanFailed(again),
         builder: (context, data) => Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                _head(context),
-                Expanded(child: _body(context, data)),
-              ],
-            ),
-          ),
+          body: _offered
+              // The sky runs behind the status bar and scrolls away with the page.
+              ? UnderStatusBar(Skies.day.sky, child: _body(context, data))
+              : SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      _head(context),
+                      Expanded(child: _body(context, data)),
+                    ],
+                  ),
+                ),
           bottomNavigationBar: SafeArea(child: _foot(context, data)),
         ),
       ),
@@ -372,7 +396,7 @@ class _PlanPageState extends State<PlanPage> {
                   children: [
                     QuietAction('Put on a day', _putOnDay),
                     QuietAction('Save', _save),
-                    TeamEntry(quiet: true, label: 'With others', routine: (name: _plan.title, save: _keep)),
+                    TeamEntry(quiet: true, label: 'Train together', routine: (name: _plan.title, save: _keep)),
                   ],
                 ),
               ),
@@ -381,14 +405,43 @@ class _PlanPageState extends State<PlanPage> {
               if (data.yours)
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Text('You follow this one.', textAlign: TextAlign.center, style: AppType.text),
+                  child: Text('This is your plan.', textAlign: TextAlign.center, style: AppType.text),
                 )
               else
                 BigButton('Use this plan', _useWeek),
-              if (widget.offer != null) Center(child: QuietAction('Other plans', _others)),
+              if (widget.offer != null) Center(child: QuietAction('See other plans', _others)),
             ],
     ),
   );
+
+  /// The first plan offered is shown as the week to come, under the sun.
+  bool get _offered => widget.offer != null && !widget.offer!.fromOthers;
+
+  Widget _sky(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    // A small or large-worded screen needs the room for the week, not for the sun.
+    final space = isBigText(context) || screen.height < 700 ? null : 120.0;
+    // The day's colours in both themes, on the page's own ground.
+    return Theme(
+      data: Theme.of(context).copyWith(brightness: Brightness.light),
+      child: Scene(
+        Time.day,
+        space: space,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _head(context),
+            SizedBox(height: space == null ? 0 : space - 56),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Headline('Here is\nyour week.', AppType.question, header: true),
+            ),
+            SizedBox(height: space == null ? 56 : 96),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _body(BuildContext context, _Data data) {
     final c = context.colors;
@@ -409,7 +462,11 @@ class _PlanPageState extends State<PlanPage> {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        across(Headline(_plan.title, AppType.question, header: true)),
+        if (_offered) ...[
+          _sky(context),
+          across(Headline(_plan.title, AppType.next, header: true)),
+        ] else
+          across(Headline(_plan.title, AppType.question, header: true)),
         if (published != null)
           across(Align(alignment: Alignment.centerLeft, child: publishedBy(context, published)))
         else if (_plan.author.isNotEmpty && _plan.author != 'Brawno')
@@ -433,13 +490,10 @@ class _PlanPageState extends State<PlanPage> {
         ],
         if (data.gentle case (final card, final plan)) ...[
           const SizedBox(height: 8),
-          PlanLink(title: 'Older or unsteady?', under: '${card.title}, at home', onTap: () => _gentle(card, plan)),
+          PlanLink(title: 'Want it gentler?', under: '${card.title}, at home', onTap: () => _gentle(card, plan)),
         ],
         across(Text(safetyLine, style: AppType.small.copyWith(color: c.dim)), top: 12),
-        if (rest.isNotEmpty) ...[
-          across(Semantics(header: true, child: Text('How to train', style: AppType.weight(600, 17))), top: 28),
-          across(Text(rest), top: 4),
-        ],
+        if (rest.isNotEmpty) ...[const SectionTitle('How to train'), across(Text(rest))],
         const SizedBox(height: 20),
       ],
     );
@@ -457,17 +511,19 @@ class _PlanPageState extends State<PlanPage> {
     ];
     final line = firstExercises(names);
     void toggle() => setState(() => _open = open ? null : key);
+    final length = '${routineMinutes(routine, exercises)} min';
     final day = weekday == null
         ? null
         : Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Text(weekday.substring(0, 3), style: AppType.text.copyWith(color: c.dim)),
+            child: Text(weekday.substring(0, 3), style: AppType.weight(600, 16)),
           );
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(routine.name, style: AppType.weight(650, 17)),
-        if (!open) Text(line, style: underRow.copyWith(color: c.dim)),
+        Text(routine.name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+        if (!open) Text(line, style: AppType.small.copyWith(color: c.dim)),
+        if (big) Text(length, style: AppType.weight(600, 16)),
       ],
     );
     final arrow = Padding(
@@ -485,13 +541,13 @@ class _PlanPageState extends State<PlanPage> {
           button: true,
           expanded: open,
           // In the middle of the sentence the first exercise has a small letter too.
-          label: [?weekday, routine.name, if (line.isNotEmpty) _midway(line)].join(', '),
+          label: [?weekday, routine.name, if (line.isNotEmpty) _midway(line), length].join(', '),
           onTap: toggle,
           excludeSemantics: true,
           child: InkWell(
             onTap: toggle,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
+              constraints: const BoxConstraints(minHeight: 78),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,6 +559,11 @@ class _PlanPageState extends State<PlanPage> {
                         ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [day, words])
                         : words,
                   ),
+                  if (!big)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1, left: 8),
+                      child: Text(length, style: AppType.weight(600, 16)),
+                    ),
                   SizedBox(width: 20, child: arrow),
                 ],
               ),
@@ -516,7 +577,7 @@ class _PlanPageState extends State<PlanPage> {
           child: !open
               ? const SizedBox(width: double.infinity)
               : Padding(
-                  padding: EdgeInsets.only(left: big || weekday == null ? 0 : 48, bottom: 12),
+                  padding: EdgeInsets.only(left: big || weekday == null ? 0 : 48 * grown, bottom: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: _exercises(context, routine, exercises),

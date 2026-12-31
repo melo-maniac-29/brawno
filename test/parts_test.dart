@@ -304,7 +304,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
-    expect(find.byType(ExerciseImage), findsNothing);
+    // The design the owner saw has a small round picture in each row, here as on Today and Done.
+    expect(find.byType(ExerciseImage), findsWidgets);
   });
 
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {
@@ -399,7 +400,7 @@ void main() {
       ]),
     ))!;
     await tester.show(RoutineEditor(id: id));
-    for (final label in ['Add a warm-up', 'Workout', 'Add an exercise', 'Add a stretch']) {
+    for (final label in ['Add a warm-up', 'Exercises', 'Add an exercise', 'Add a stretch']) {
       await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).first);
     }
     await tester.scrollUntilVisible(find.text('Add a warm-up'), -200, scrollable: find.byType(Scrollable).first);
@@ -428,7 +429,7 @@ void main() {
     await tester.touch(find.text('Make the sets different'));
     await tester.touch(find.text('Set 1'));
     expect(find.text('Take the set out'), findsOneWidget);
-    expect(find.text('Drop set'), findsNothing);
+    expect(find.text('Lighter set'), findsNothing);
   });
 
   testWidgets('a team is given the parts of the workout', (tester) async {

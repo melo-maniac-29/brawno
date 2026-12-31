@@ -65,7 +65,7 @@ const endLabel = 'End of coaching with ';
 const lostWords = 'Your sign-in ended before some changes to your clients’ plans were sent. They are lost.';
 
 /// Said where the service has nothing of coaching yet.
-const noCoaching = 'Coaching is not possible with the service yet. Nothing on your phone is lost.';
+const noCoaching = 'Trainers are not ready yet. Nothing is lost.';
 
 /// What ending coaching does with what the trainer has, said before it is done.
 String endWords(String name) =>

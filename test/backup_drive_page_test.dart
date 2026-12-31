@@ -151,7 +151,7 @@ void main() {
     await withDrive(tester, on: true);
     await tester.core(() => lifted(DateTime(2026, 12, 21)));
     await tester.show(const BackupPage());
-    await choose(tester, 'Bring back from Google Drive');
+    await choose(tester, 'Restore from Google Drive');
     expect(find.textContaining('Pixel 8, today at '), findsOneWidget);
     await tester.tapAndAnswer(find.textContaining('Pixel 8, today at '));
     await settle(tester);
@@ -217,7 +217,7 @@ void main() {
     await withDrive(tester, on: true);
     await tester.show(const BackupPage(welcome: true));
     expect(find.text('Google Drive'), findsNothing, reason: 'no switch before there is anything');
-    await choose(tester, 'Bring back from Google Drive');
+    await choose(tester, 'Restore from Google Drive');
     expect(find.textContaining('Pixel 8, today at '), findsOneWidget);
   });
 

@@ -251,15 +251,6 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                         maxLines: null,
                         textInputAction: TextInputAction.done,
                         textCapitalization: TextCapitalization.sentences,
-                        // A line under the name, as the frames have it.
-                        decoration: InputDecoration(
-                          filled: false,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.colors.ink)),
-                          focusedBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: context.colors.ink, width: 2),
-                          ),
-                        ),
                         onChanged: (text) => setState(() => _name = text),
                       ),
                     ),
@@ -307,7 +298,7 @@ class FieldRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60, minWidth: double.infinity),
+          constraints: const BoxConstraints(minHeight: 78, minWidth: double.infinity),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Wrap(
@@ -316,8 +307,8 @@ class FieldRow extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 16,
               children: [
-                Text(name, style: AppType.weight(650, 17)),
-                Text(said, style: AppType.weight(650, 16)),
+                Text(name, style: AppType.weight(600, 19)),
+                Text(said, style: AppType.weight(600, 18)),
               ],
             ),
           ),

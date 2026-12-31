@@ -100,7 +100,7 @@ void main() {
     await open(tester, person());
     for (final said in [
       'You follow each other',
-      '5 workouts in 4 weeks. At most 3 in one week. 1 week without one.',
+      '5 workouts in 4 weeks. At most 3 in one week.',
       'Barbell squat, from 60 kilograms in October to 75 kilograms now.',
       'This week: Monday done, Wednesday planned. Upper body today.',
     ]) {
@@ -143,7 +143,7 @@ void main() {
     online = await signedIn(service(profile(follows: true, followsMe: true)));
     team = TeamSession(online!);
     await open(tester, person());
-    expect(find.text('Train together'), findsOneWidget);
+    expect(find.text('Plan a workout together'), findsOneWidget);
     await hit(tester, find.byTooltip('More'));
     expect(find.text('Stop following'), findsOneWidget);
   });
@@ -202,7 +202,7 @@ void main() {
     expect(find.textContaining('Plans'), findsNothing);
   });
 
-  testWidgets('with an account, I stand under the title and People with the other rows', (tester) async {
+  testWidgets('with an account, I stand under the count and Friends with the other rows', (tester) async {
     final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
     fake.answers['GET /v1/me/following'] = {
       'items': [
@@ -217,9 +217,9 @@ void main() {
     await open(tester, const Scaffold(body: YouTab()));
     double top(Finder found) => tester.getTopLeft(found).dy;
     final me = find.text('Your profile');
-    expect(top(me), greaterThan(top(find.text('You'))));
-    expect(top(me), lessThan(top(find.textContaining('workout').first)));
-    expect(top(find.text('People')), greaterThan(top(find.text('Body weight'))));
+    expect(top(me), greaterThan(top(find.textContaining('workouts since'))));
+    expect(top(me), lessThan(top(find.text('Every star is a workout.'))));
+    expect(top(find.text('Friends')), greaterThan(top(find.text('Body weight'))));
     expect(
       tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,
       greaterThanOrEqualTo(80),
@@ -439,7 +439,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Meera Pillai');
       await tester.enterText(find.byType(TextField).last, 'meera');
       await hit(tester, find.text('Save'));
-      expect(find.text('@meera is taken.'), findsOneWidget);
+      expect(find.text('@meera is taken. Try another.'), findsOneWidget);
       await hit(tester, find.text('Take @meera_p, it is free'));
       expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'meera_p');
     });
@@ -527,7 +527,7 @@ void main() {
   testWidgets('You has one row without an account, and me with one', (tester) async {
     online = fakeOnline(FakeService());
     await open(tester, const Scaffold(body: TrainWithOthers()));
-    expect(find.text('Find friends and plan a workout. Needs an account'), findsOneWidget);
+    expect(find.text('Find friends and plan a workout. Needs an account, 18 and over'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
 
     final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
@@ -551,7 +551,7 @@ void main() {
       ),
     );
     expect(find.text('Your profile'), findsOneWidget);
-    expect(find.text('People'), findsOneWidget);
+    expect(find.text('Friends'), findsOneWidget);
     expect(settings.value.pounds, isFalse);
   });
 }

@@ -19,7 +19,7 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Why signing in is asked for here.
-const _whySignIn = 'Team workouts need an account, so that only people you let in see your sets.';
+const _whySignIn = 'Sign in, so only people you choose see your sets. Training together is for 18 and over.';
 
 /// Settled before anyone sees anything, and changed any time in the team workout.
 class HideWeightsRow extends StatelessWidget {
@@ -65,7 +65,7 @@ class TeamEntry extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([session, live]),
       builder: (context, _) {
-        final label = session.attached ? 'Your team workout' : this.label;
+        final label = session.attached ? 'Your workout together' : this.label;
         void open() => session.attached
             ? openWorkout(context)
             // From today's workout it is "now"; elsewhere the day is chosen.
@@ -87,7 +87,7 @@ void showTeamWorkout(NavigatorState navigator) {
 }
 
 /// Said wherever someone under 18 tries.
-const adultsOnly = 'Team workouts are for people 18 and over. You can still share a plan and train side by side.';
+const adultsOnly = 'Live training together is for 18 and over. You can still share a plan.';
 
 /// True when the account may train with others: adult and with a name, asking for either if need be.
 Future<bool> readyForTeam(BuildContext context) async {
@@ -120,7 +120,7 @@ Future<void> leavingTheOther(BuildContext context, Future<void> Function() job) 
     if (p.code != 'too_many' || !context.mounted) rethrow;
     final sure = await confirm(
       context,
-      title: 'Leave your other team workout?',
+      title: 'Leave your other workout together?',
       body: 'You can be in one at a time.',
       action: 'Leave it',
       cancel: 'Stay in it',

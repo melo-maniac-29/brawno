@@ -141,7 +141,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
       final free = taken ? await _near(handle) : null;
       if (mounted) {
         setState(() {
-          _failed = taken ? '@$handle is taken.' : errorText(e);
+          _failed = taken ? '@$handle is taken. Try another.' : errorText(e);
           _free = free;
           _busy = false;
         });
@@ -200,7 +200,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 ),
               ),
               _field('Name', _name, 50, capitals: TextCapitalization.words),
-              _field('Handle', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
+              _field('Username', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
               Text('Friends find you by it.', style: dim),
               if (_failed != null)
                 Padding(
@@ -229,8 +229,9 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 const SizedBox(height: 8),
               ],
               Text(
-                'Anyone with your handle sees your name and picture.'
-                '${first ? ' Nothing about your training.' : ' Your training only as you choose.'}',
+                first
+                    ? 'Anyone can see your name, username and picture. Nothing about your training.'
+                    : 'Anyone can see what is on this page. Your training only as you choose.',
                 style: dim,
               ),
             ],

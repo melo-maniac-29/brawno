@@ -12,6 +12,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -58,7 +59,7 @@ Standing standing(CoachClient client, DateTime now, {List<CoachChange> asks = co
       : _days(listed);
   if (asks.isNotEmpty || listed != 0) {
     final which = asked.isEmpty || asked.length > 2 ? 'the old plan' : _listed(asked);
-    return (words: 'Asks for $which back', rank: 0);
+    return (words: 'Wants $which back', rank: 0);
   }
   final monday = weekStart(now);
   if (client.weekOf != dateText(monday)) {
@@ -248,8 +249,11 @@ class _ClientsPageState extends State<ClientsPage> {
                   ),
                 ),
               if (all.isEmpty && !_none) ...[
-                const Nobody('Nobody has said yes yet.'),
-                words('Invite someone with a code. They see what you will see before they say yes.'),
+                const Nobody('No clients yet.'),
+                words(
+                  'Here you see how each client is doing, and change their plan. They see what you will see before '
+                  'they say yes.',
+                ),
               ],
             ],
           );
@@ -322,13 +326,13 @@ class _Client extends StatelessWidget {
                     pictureOf(
                       (coaching!.online.kept['faces'] as Map?)?[client.account] as String? ?? '',
                       client.name,
-                      44,
+                      PictureRow.round,
                     ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(client.name, style: AppType.weight(650, 17)),
+                        Text(client.name, style: AppType.weight(600, 19)),
                         Text(standing.words, style: dim),
                         if (counted != null) Text(counted, style: dim),
                         if (waiting) Text('Your changes are waiting to be sent', style: dim),

@@ -1,15 +1,15 @@
 /// What You shows of the lifts: what got stronger, or else what is done most.
 library;
 
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How many are listed, and how many of the most done are looked at for them.
@@ -94,7 +94,7 @@ class LiftRow extends StatelessWidget {
     final help = measure != null && lowerIsBetter(measure, e.kind);
     String format(int n) => measureText(measure!, e, n);
 
-    var under = 'Nothing to compare yet';
+    var under = 'Do it twice to compare';
     String? right;
     var says = under;
     if (points.isNotEmpty) {
@@ -102,7 +102,8 @@ class LiftRow extends StatelessWidget {
       final since = sinceText(points.first.ms, at);
       if (stronger) {
         final by = format((points.last.value - points.first.value).abs());
-        right = help ? '$by less help' : '+$by';
+        // With less help, the line under it says "help".
+        right = help ? '−$by' : '+$by';
         under = '$value now, since $since';
         says = '$by ${help ? 'less help' : 'more'}, $value now, since $since';
       } else if (lift.once == null) {
@@ -118,22 +119,6 @@ class LiftRow extends StatelessWidget {
       }
     }
 
-    final won = right == null
-        ? null
-        : Text(
-            right,
-            style: stronger && help || right.length > 9
-                ? AppType.weight(600, 17)
-                : AppType.weight(600, 26).copyWith(height: 1.1),
-          );
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(e.name, style: AppType.weight(650, 17)),
-        Text(under, style: AppType.small.copyWith(color: context.colors.dim)),
-      ],
-    );
     void open() => openExerciseHistory(context, e.id, now: now);
     return Semantics(
       container: true,
@@ -141,27 +126,14 @@ class LiftRow extends StatelessWidget {
       excludeSemantics: true,
       label: _spoken('${e.name}, $says'),
       onTap: open,
-      child: InkWell(
-        onTap: open,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60, minWidth: double.infinity),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-            child: isBigText(context)
-                // Large words need the width.
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [words, ?won],
-                  )
-                : Row(
-                    spacing: 16,
-                    children: [
-                      Expanded(child: words),
-                      ?won,
-                    ],
-                  ),
-          ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: PictureRow(
+          e.name,
+          picture: IgnorePointer(child: ExerciseImage(pictureId(e), height: PictureRow.round)),
+          under: under,
+          value: right,
+          onTap: open,
         ),
       ),
     );

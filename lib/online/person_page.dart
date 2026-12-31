@@ -241,7 +241,7 @@ class _PersonPageState extends State<PersonPage> {
             );
           } else if (friend && team != null) {
             button = BigButton(
-              'Train together',
+              'Plan a workout together',
               () => openMake(
                 context,
                 withWhom: [Person(id: profile.id, handle: profile.handle, name: profile.name, avatar: profile.avatar)],
@@ -252,6 +252,15 @@ class _PersonPageState extends State<PersonPage> {
           } else {
             button = BigButton('Follow', () => _follow(profile, false));
           }
+          // Said before, not after: training together takes both.
+          final both = mine || trainer || friend || team == null || !online!.adult
+              ? null
+              : follows
+              ? 'Once they follow you too, you can plan a workout together, and see here what they show only to friends.'
+              : profile.followsMe
+              ? 'Follow them back to plan a workout together, and to see what they show only to friends.'
+              : 'When you both follow each other, you can plan a workout together, and see here what they show only to '
+                    'friends.';
           final connection = friend
               ? 'You follow each other'
               : follows
@@ -276,13 +285,20 @@ class _PersonPageState extends State<PersonPage> {
                   source: _plans,
                   filter: planFilter(),
                   heading: 'Plans by ${profile.name}',
-                  leading: profileParts(
-                    profile,
-                    graphs!,
-                    widget.now(),
-                    connection: connection,
-                    since: at == null ? null : sinceWords(at, widget.now()),
-                  ),
+                  leading: [
+                    ...profileParts(
+                      profile,
+                      graphs!,
+                      widget.now(),
+                      connection: connection,
+                      since: at == null ? null : sinceWords(at, widget.now()),
+                    ),
+                    if (both != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                        child: Text(both, style: AppType.say),
+                      ),
+                  ],
                   row: (plan) => PlanRow(plan, byline: false),
                 ),
               ),
@@ -357,16 +373,23 @@ class Initials extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final letters = name.split(' ').where((w) => w.isNotEmpty).take(2);
+    final c = context.colors;
+    // The same one for a name every time.
+    final (fill, words) = [
+      (c.hot, c.onHot),
+      (Skies.day.inner, c.onHot),
+      (c.ink, c.bg),
+    ][name.codeUnits.fold(0, (sum, unit) => sum + unit) % 3];
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: context.colors.up2, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
         child: Text(
           letters.map((w) => w.characters.first.toUpperCase()).join(),
           textScaler: TextScaler.noScaling,
-          style: size < 72 ? text.titleSmall : text.headlineMedium,
+          style: (size < 72 ? text.titleSmall : text.headlineMedium)!.copyWith(color: words),
         ),
       ),
     );

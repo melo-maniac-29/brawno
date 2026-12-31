@@ -81,15 +81,24 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
       top: const PageHead(),
       child: _list.isEmpty && !_more
           ? ListView(
+              padding: const EdgeInsets.only(bottom: 16),
               children: [
                 title,
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                   child: Text(
-                    widget.source.own ? 'None yet. Do one and it stands here.' : 'None yet.',
+                    widget.source.own ? 'None yet. Your workouts show here.' : 'None yet.',
                     style: AppType.say,
                   ),
                 ),
+                if (widget.source.own)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: BigButton('Go to Today', () {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                      homeTab.value = HomeTab.today.index;
+                    }),
+                  ),
               ],
             )
           : ListView.builder(

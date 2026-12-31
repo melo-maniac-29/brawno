@@ -173,7 +173,7 @@ String setText(
 }
 
 /// Past sets as everywhere: the weight once, then the reps, "47.5 kg: 10, 10, 9", and a new weight on a
-/// new line. Warm-up sets come apart, to be written last and paler. "drop set" and "to the limit"
+/// new line. Warm-up sets come apart, to be written last and paler. "lighter set" and "all you can"
 /// stand after their number.
 ({String work, String warmUp}) setsText(
   List<(Values, SetType)> sets,
@@ -196,8 +196,8 @@ String setText(
     final groups = <(String?, List<(Values, SetType)>)>[];
     final apart = <String>[];
     String marked(String text, SetType type) => switch (type) {
-      SetType.drop => '$text, drop set',
-      SetType.failure => '$text, to the limit',
+      SetType.drop => '$text, lighter set',
+      SetType.failure => '$text, all you can',
       SetType.normal || SetType.warmUp => text,
     };
     for (final (v, type) in of) {

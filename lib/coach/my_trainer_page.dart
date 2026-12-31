@@ -46,7 +46,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
   Future<void> _share(List<bool> shared) => attempt(context, () async {
     final messenger = ScaffoldMessenger.of(context);
     final sent = await coaching!.share(history: shared[0], weight: shared[1], notes: shared[2]);
-    if (sent == Sent.later) showNote(messenger, 'This reaches the service when you are connected.');
+    if (sent == Sent.later) showNote(messenger, 'It is sent when you are online.');
   });
 
   Future<void> _end(String name) async {
@@ -130,9 +130,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               value: on,
               onChanged: (value) => _share([mine.history, mine.weight, mine.notes]..[i] = value),
             ),
-          words(
-            'Lines that repeat yours are removed. Your trainer’s own words about your notes stay until coaching ends.',
-          ),
+          words('Your notes are removed there. Your trainer’s own words about them stay until coaching ends.'),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Align(alignment: Alignment.centerLeft, child: QuietAction('End coaching', () => _end(mine.name))),
@@ -149,7 +147,19 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               child: QuietAction('Say no', () => attempt(context, () => part.decline(invitation.code)), centred: true),
             ),
           ],
-          if (part.invitations.isEmpty && !part.ending) const PageTitle('You have no trainer'),
+          if (part.invitations.isEmpty && !part.ending) ...[
+            const PageTitle('You have no trainer'),
+            words(
+              'A trainer sees your workouts and can change your plan. Ask yours for a code. Trainers are for 18 '
+              'and over.',
+              style: AppType.say,
+              below: 20,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: BigButton('I have a code', () => openAccept(context)),
+            ),
+          ],
         ],
         if (_offline != null) words(_offline!),
       ],

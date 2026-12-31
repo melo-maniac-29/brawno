@@ -22,6 +22,7 @@ class WorkoutRow extends StatelessWidget {
       under: underMonth && said == fullDay(day, now) ? '${weekdayNames[day.weekday - 1]} ${day.day}' : said,
       value: timeBetween(summary.startedMs, summary.endedMs),
       onTap: onTap,
+      forward: true,
     );
   }
 }

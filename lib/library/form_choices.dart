@@ -1,5 +1,6 @@
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/type.dart';
@@ -72,10 +73,7 @@ class _FormChoicesState extends State<FormChoices> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-          child: Semantics(header: true, child: Text('Often done wrong', style: AppType.weight(600, 17))),
-        ),
+        const SectionTitle('Often done wrong'),
         _choice('The right way', null),
         for (final m in _mistakes) _choice(m.label, m.id),
       ],

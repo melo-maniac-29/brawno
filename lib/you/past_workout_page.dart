@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/progress/source.dart';
@@ -16,8 +17,10 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
@@ -80,6 +83,11 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
             Expanded(
               child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
             ),
+            if (widget.source.own)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BigButton('Do it again', () => openWorkout(context, again: widget.id)),
+              ),
           ],
         ),
       ),
@@ -103,12 +111,17 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       if (widget.source.own) TrainedWith(widget.id, padding: const EdgeInsets.fromLTRB(24, 0, 24, 8)),
       line(
         Text(
-          '${fullDay(dayOf(workout.startedMs), now)}, '
-          '${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}',
-          style: AppType.text,
+          '${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}',
+          style: AppType.say,
         ),
       ),
-      line(Text('${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}', style: dim)),
+      line(
+        Text(
+          '${fullDay(dayOf(workout.startedMs), now)}, '
+          '${timeOfDayText(workout.startedMs)} to ${timeOfDayText(ended)}',
+          style: dim,
+        ),
+      ),
       NewRecords(workout),
       if (workout.notes.isNotEmpty) line(Text('“${workout.notes}”', style: AppType.text), 16),
       const SizedBox(height: 8),
@@ -117,27 +130,28 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
         for (final e in workout.exercises)
           if (e.section == part) _exercise(context, e),
       ],
-      if (widget.source.own)
+      if (widget.source.own) ...[
         line(
           Wrap(
             spacing: 32,
             children: [
+              QuietAction(
+                'Share a picture',
+                () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
+              ),
               QuietAction(
                 'Fix a mistake',
                 () =>
                     Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
               ),
-              QuietAction('Do it again', () => openWorkout(context, again: widget.id)),
-              QuietAction(
-                'Share a picture',
-                () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
-              ),
-              QuietAction('Delete', _delete),
             ],
           ),
           16,
         ),
+        // Apart from the others, so that a slow finger does not land on it.
+        line(Align(alignment: Alignment.centerLeft, child: QuietAction('Delete', _delete)), 32),
+      ],
     ];
   }
 
@@ -150,34 +164,21 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       miles: settings.value.miles,
       carry: isLoadedCarry(e),
     );
-    final pale = AppType.small.copyWith(color: context.colors.dim);
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: () => widget.source.own
-              ? openExercise(context, e.id)
-              : Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ExerciseHistoryPage(e.id, now: widget.now, source: widget.source),
-                  ),
-                ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60, minWidth: double.infinity),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.name, style: AppType.weight(650, 17)),
-                  if (work.isNotEmpty) Text(work, style: AppType.text),
-                  if (warmUp.isNotEmpty) Text(warmUp, style: pale),
-                  if (row.notes.isNotEmpty) Text(row.notes, style: pale),
-                ],
-              ),
+    void open() => widget.source.own
+        ? openExercise(context, e.id)
+        : Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ExerciseHistoryPage(e.id, now: widget.now, source: widget.source),
             ),
-          ),
-        ),
+          );
+    final said = [work, warmUp, row.notes].where((t) => t.isNotEmpty).join('\n');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: PictureRow(
+        e.name,
+        picture: IgnorePointer(child: ExerciseImage(pictureId(e), height: PictureRow.round)),
+        under: said.isEmpty ? null : said,
+        onTap: open,
       ),
     );
   }

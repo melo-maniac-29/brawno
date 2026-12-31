@@ -43,10 +43,51 @@ class UnderStatusBar extends StatelessWidget {
   }
 }
 
+/// Dark in both themes, so the status bar's icons are light: the first pages.
+class Night extends StatelessWidget {
+  const Night({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: AppTheme.dark,
+    child: AnnotatedRegion(
+      value: SystemUiOverlayStyle.light,
+      child: Material(color: AppColors.dark.bg, child: child),
+    ),
+  );
+}
+
+/// The night before the first workout, behind the top of a first page from the edge of the screen.
+/// [x], [y] and [radius] are parts of the width, the height and the width again.
+class FirstSky extends StatelessWidget {
+  const FirstSky({super.key, required this.height, required this.x, required this.y, required this.radius});
+  final double height, x, y, radius;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: height,
+    child: LayoutBuilder(
+      builder: (context, size) => CustomPaint(
+        painter: ScenePainter(
+          Time.day,
+          Skies.of(context, Time.day),
+          context.colors.bg,
+          at: (Offset(size.maxWidth * x, size.maxHeight * y), size.maxWidth * radius),
+          hills: size.maxHeight * 0.36,
+        ),
+      ),
+    ),
+  );
+}
+
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
-  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.space, this.child});
+  const Scene(this.time, {super.key, this.progress = 1, this.stars = 0, this.space, this.hills, this.child});
   final Time time;
 
   /// Of a rest, what is left: the sun stands high at 1 and is behind the hills at 0.
@@ -57,6 +98,9 @@ class Scene extends StatelessWidget {
 
   /// By day and when done, the height left clear of words for the sun; no sun without it.
   final double? space;
+
+  /// At night, how high the hills stand; none at 0, for a band of stars alone.
+  final double? hills;
   final Widget? child;
 
   @override
@@ -65,7 +109,7 @@ class Scene extends StatelessWidget {
     // Words on a sky take the ink that can be read there: black on orange, also in the dark theme.
     final onSky = sky.sky.computeLuminance() > 0.18 ? AppTheme.light : AppTheme.dark;
     return CustomPaint(
-      painter: ScenePainter(time, sky, context.colors.bg, progress: progress, stars: stars, space: space),
+      painter: ScenePainter(time, sky, context.colors.bg, progress: progress, stars: stars, space: space, hills: hills),
       child: child == null
           ? const SizedBox.expand()
           : Theme(
@@ -77,7 +121,22 @@ class Scene extends StatelessWidget {
 }
 
 class ScenePainter extends CustomPainter {
-  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0, this.space});
+  const ScenePainter(
+    this.time,
+    this.colors,
+    this.ground, {
+    this.progress = 1,
+    this.stars = 0,
+    this.space,
+    this.at,
+    this.hills,
+  });
+
+  /// Where a first page puts its sun, and how large; its bands are then the wide ones.
+  final (Offset, double)? at;
+
+  /// How high the hills stand, where not as usual; none at 0, for a band of stars alone.
+  final double? hills;
   final Time time;
   final SkyColors colors;
   final Color ground;
@@ -89,12 +148,22 @@ class ScenePainter extends CustomPainter {
   static const top = 84.0;
 
   /// Where the sun stands, and how large it is.
-  static (Offset, double) sun(Time time, Size size, double progress, [double? space]) {
+  static (Offset, double) sun(Time time, Size size, double progress, [double? space, bool dark = false]) {
     if (time == Time.rest) {
       final left = progress.clamp(0.0, 1.0);
       return (Offset(size.width / 2, size.height * (0.66 - 0.2 * left)), min(size.width * 0.3, size.height * 0.21));
     }
     final high = space ?? 0;
+    // By day a large one stands at the right, its foot behind the first line of the name.
+    if (time == Time.day && space != null) {
+      // Light words cannot cross an orange sun, so on a dark sky it stays above the name.
+      if (dark) {
+        final radius = min(66.0, high / 2 - 2);
+        return (Offset(size.width - 30 - radius, top + radius), radius);
+      }
+      final radius = (size.width * 0.17).clamp(52.0, 66.0);
+      return (Offset(size.width - 30 - radius, top + high - 10), radius);
+    }
     // The outer band reaches 1.5 of the radius: the whole of it stays in the room.
     final radius = min(size.width * 0.2, high / 3);
     return (Offset(size.width * 0.72, top + high / 2), radius);
@@ -105,19 +174,25 @@ class ScenePainter extends CustomPainter {
     final paint = Paint();
     canvas
       ..save()
-      ..clipRect(Offset.zero & size)
-      ..drawRect(Offset.zero & size, paint..color = colors.sky);
+      // Not smoothed: two scenes one below the other would show a seam.
+      ..clipRect(Offset.zero & size, doAntiAlias: false)
+      ..drawRect(
+        Offset.zero & size,
+        Paint()
+          ..color = colors.sky
+          ..isAntiAlias = false,
+      );
     if (time == Time.night) {
       _night(canvas, size, paint);
     } else {
-      final (centre, radius) = sun(time, size, progress, space);
-      final rest = time == Time.rest;
+      final (centre, radius) = at ?? sun(time, size, progress, space, colors.sky.computeLuminance() < 0.18);
+      final rest = time == Time.rest || at != null;
       canvas
         ..drawCircle(centre, radius * (rest ? 1.9 : 1.5), paint..color = colors.outer)
         ..drawCircle(centre, radius * (rest ? 1.42 : 1.25), paint..color = colors.inner)
         ..drawCircle(centre, radius, paint..color = colors.sun);
       // Under the sky the hills stay low, however tall the sky is.
-      final high = time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0);
+      final high = hills ?? (time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0));
       _hills(canvas, size, paint, high);
     }
     canvas.restore();
@@ -125,19 +200,23 @@ class ScenePainter extends CustomPainter {
 
   /// The same places every time, so a star stays where it was.
   void _night(Canvas canvas, Size size, Paint paint) {
-    var seed = 7;
+    var seed = 1234567;
     double next() => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (var i = 0; i < min(stars, 400); i++) {
-      final at = Offset(next() * size.width, next() * size.height);
-      final k = next();
+      final x = next(), y = next(), k = next();
+      // Whole inside the sky, also at its edges.
+      // Few are larger, so that the sky is not empty.
+      final radius = stars <= 10 ? 6 + k * k * 5 : 2 + k * k * 2;
+      final at = Offset(radius + x * (size.width - 2 * radius), radius + 4 + y * (size.height - 2 * radius - 4));
       paint.color = k > 0.55
           ? colors.sun
           : k > 0.25
           ? colors.inner
           : colors.outer;
-      canvas.drawCircle(at, 1.2 + k * k * 2.2, paint);
+      canvas.drawCircle(at, radius, paint);
     }
-    _hills(canvas, size, paint, min(size.height * 0.3, 80));
+    final high = hills ?? min(size.height * 0.3, 80);
+    if (high > 0) _hills(canvas, size, paint, high);
   }
 
   void _hills(Canvas canvas, Size size, Paint paint, double high) {
@@ -148,7 +227,7 @@ class ScenePainter extends CustomPainter {
       ..drawPath(_middle, paint..color = colors.middle)
       // The nearest hill is the page itself; a pixel more, so no seam shows.
       ..drawPath(_near, paint..color = time == Time.rest ? colors.near : ground)
-      ..drawRect(const Rect.fromLTWH(0, 418, 1440, 6), paint);
+      ..drawRect(const Rect.fromLTWH(0, 390, 1440, 34), paint);
   }
 
   @override
@@ -158,7 +237,9 @@ class ScenePainter extends CustomPainter {
       old.ground != ground ||
       old.progress != progress ||
       old.stars != stars ||
-      old.space != space;
+      old.space != space ||
+      old.at != at ||
+      old.hills != hills;
 }
 
 Path _hill(double from, List<double> curves) {

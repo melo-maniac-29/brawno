@@ -8,12 +8,12 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is stored about someone who signs in, in one sentence.
-const whatIsStored =
-    'Brawno keeps Google’s number for you and the month you turn 18, not your email address or your name.';
+const whatIsStored = 'Brawno keeps an ID from Google and the month you turn 18. Not your email or name.';
 
 /// True when signed in, asking to if need be. [why] says what it is for.
 Future<bool> ensureSignedIn(BuildContext context, String why, {String title = 'Sign in'}) async {
@@ -81,7 +81,7 @@ class _SignInState extends State<_SignIn> {
 
   Future<void> _born() => _run(() async {
     final born = _birth;
-    if (born == null) throw StateError('Choose the month, and type the year with four digits.');
+    if (born == null) throw StateError('Choose a month. Type the year, like 1990.');
     try {
       await online!.signIn(_token!, born: born);
     } on Problem catch (p) {
@@ -160,7 +160,7 @@ class _SignInState extends State<_SignIn> {
                 ],
                 if (_failed != null) Semantics(liveRegion: true, child: Text(_failed!)),
                 const SizedBox(height: 8),
-                MainButton(age ? 'Continue' : 'Continue with Google', _busy ? null : (age ? _born : _google)),
+                BigButton(age ? 'Continue' : 'Continue with Google', _busy ? null : (age ? _born : _google)),
               ],
             ),
           ),

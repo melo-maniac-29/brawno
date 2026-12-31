@@ -6,6 +6,8 @@ import 'package:fit_app/library/form_choices.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/plans/plan_page.dart' show sentences;
+import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -23,7 +25,12 @@ import 'package:material_ui/material_ui.dart';
 Future<void> openExercise(BuildContext context, String id) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ExercisePage(id)));
 
-typedef _Data = ({Exercise exercise, List<ProgressPoint> progress, List<ExerciseRecord> records});
+typedef _Data = ({
+  Exercise exercise,
+  List<ProgressPoint> progress,
+  List<ExerciseRecord> records,
+  List<ExerciseSession> last,
+});
 
 class ExercisePage extends StatefulWidget {
   const ExercisePage(this.id, {super.key, this.now = DateTime.now});
@@ -46,7 +53,8 @@ class _ExercisePageState extends State<ExercisePage> {
     final exercise = await store.exercise(id: widget.id);
     final progress = await store.exerciseProgress(id: widget.id, fromMs: 0);
     final records = await store.exerciseRecords(id: widget.id);
-    return (exercise: exercise, progress: progress, records: records);
+    final last = await store.exerciseHistory(exerciseId: widget.id, limit: 3);
+    return (exercise: exercise, progress: progress, records: records, last: last);
   }
 
   Future<void> _delete(Exercise e) async {
@@ -88,13 +96,32 @@ class _ExercisePageState extends State<ExercisePage> {
     ),
   );
 
-  /// 290 high, 220 on a low screen and half of one on its side. Large words under the picture
+  /// 360 high, 220 on a low screen and half of one on its side. Large words under the picture
   /// need room of their own.
   double _stageHeight(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final height = screen.width > screen.height ? screen.height / 2 : (screen.height < 600 ? 220.0 : 290.0);
+    final height = screen.width > screen.height ? screen.height / 2 : (screen.height < 700 ? 220.0 : 360.0);
     return isBigText(context) ? max(height, min(MediaQuery.textScalerOf(context).scale(200), 400)) : height;
   }
+
+  /// How to do it, one short step under the other.
+  List<Widget> _steps(BuildContext context, List<String> steps) => [
+    for (final (i, step) in steps.indexed)
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: MergeSemantics(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              if (steps.length > 1)
+                Text('${i + 1}', style: AppType.weight(600, 18).copyWith(color: context.colors.dim)),
+              Expanded(child: Text(step, style: AppType.text.copyWith(fontSize: 18))),
+            ],
+          ),
+        ),
+      ),
+  ];
 
   Widget _body(BuildContext context, _Data data) {
     final dim = context.colors.dim;
@@ -155,10 +182,7 @@ class _ExercisePageState extends State<ExercisePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
-                  if (howText(e) case final how?) ...[
-                    const SizedBox(height: 12),
-                    Text(how, style: AppType.text.copyWith(fontSize: 18)),
-                  ],
+                  if (howText(e) case final how?) ..._steps(context, sentences(how)),
                   if (works.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(works, style: AppType.text.copyWith(color: dim)),
@@ -234,13 +258,18 @@ class _ExercisePageState extends State<ExercisePage> {
     };
     final dim = context.colors.dim;
     return [
+      const SizedBox(height: 16),
+      for (final (i, session) in data.last.indexed) ...[
+        if (i == 0) const SectionTitle('Last times'),
+        _time(context, e, session, now),
+      ],
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
         child: MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Your best', style: AppType.weight(600, 17)),
+              Semantics(header: true, child: Text('Your best', style: AppType.weight(600, 23))),
               const SizedBox(height: 4),
               Semantics(
                 label: said,
@@ -269,7 +298,40 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
         ),
       ),
+      if (points.length > 1)
+        LineGraph(
+          points,
+          name: measureName(measure, e.kind),
+          format: (n) => valueText(measure, e, n),
+          now: now,
+          lowerIsBetter: help,
+        ),
       all,
     ];
+  }
+
+  /// The day of one time, and what was done on it.
+  Widget _time(BuildContext context, Exercise e, ExerciseSession session, DateTime now) {
+    final sets = setsText(
+      [for (final (i, v) in session.sets.indexed) (v, session.setTypes[i])],
+      e.kind,
+      pounds: settings.value.pounds,
+      miles: settings.value.miles,
+      carry: isLoadedCarry(e),
+    );
+    final day = capitalised(relativeDay(dayOf(session.startedMs), now, inText: true));
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text(day, style: AppType.text.copyWith(color: context.colors.dim)),
+            Text(sets.work.isEmpty ? sets.warmUp : sets.work, style: AppType.weight(600, 16)),
+          ],
+        ),
+      ),
+    );
   }
 }

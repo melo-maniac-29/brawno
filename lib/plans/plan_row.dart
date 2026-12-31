@@ -26,22 +26,26 @@ class PlanRow extends StatelessWidget {
   final bool byline;
 
   String get under {
-    if (followed) return 'You follow this one.';
+    if (followed) return 'This is your plan.';
     final published = plan.published;
     return [
+      // First, so a cut line never hides it.
+      if (published != null && published.status != PlanStatus.listed) '(${statusName(published.status)})',
       if (showPlace) '${placeName(plan.place)}.',
       if (published != null && byline) 'By ${plan.author}.',
       if (published == null) ?sentences(plan.about).firstOrNull,
-      '${plan.minutes} min a day${published != null && published.uses >= 10 ? '.' : ''}',
       // Said from 10 on only: a small number says nothing.
-      if (published != null && published.uses >= 10) '${thousands(published.uses)} follow it',
-      if (published != null && published.status != PlanStatus.listed) '(${statusName(published.status)})',
+      if (published != null && published.uses >= 10) '${thousands(published.uses)} people use it',
     ].join(' ');
   }
 
   @override
-  Widget build(BuildContext context) =>
-      PlanLink(title: held(plan.title), under: under, minHeight: 72, onTap: () => openPlan(context, plan));
+  Widget build(BuildContext context) => PlanLink(
+    title: held(plan.title),
+    under: under,
+    value: '${plan.minutes} min',
+    onTap: () => openPlan(context, plan),
+  );
 }
 
 /// A one-day workout in a list: what it trains.

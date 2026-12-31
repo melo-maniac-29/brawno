@@ -286,7 +286,7 @@ class DriveBackup extends ChangeNotifier {
   static String _words(Object error) => switch (error) {
     DriveError() => error.message,
     PlatformException(code: 'offline') => _noConnection,
-    PlatformException() => error.message ?? 'The phone could not do that.',
+    PlatformException() => error.message ?? 'That did not work. Try again.',
     SocketException() || HandshakeException() || HttpException() => _noConnection,
     TimeoutException() => 'Google did not answer. Brawno tries again.',
     _ => 'The backup did not work.',
@@ -461,7 +461,7 @@ class DriveBackup extends ChangeNotifier {
       }
       return utf8.decode(bytes);
     } on Object catch (error) {
-      throw StateError(error is FormatException ? 'This backup is damaged' : _words(error));
+      throw StateError(error is FormatException ? 'This backup is broken. Choose another.' : _words(error));
     }
   });
 }

@@ -5,17 +5,21 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/meet/make_page.dart';
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/meet/friends_week_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -212,7 +216,7 @@ class _PeoplePageState extends State<PeoplePage> {
 
   @override
   Widget build(BuildContext context) {
-    final head = PageHead(action: TextAction('Add', () => _open(const AddPage())));
+    const head = PageHead();
     return ListenableBuilder(
       listenable: online!,
       builder: (context, _) => Scaffold(
@@ -227,6 +231,23 @@ class _PeoplePageState extends State<PeoplePage> {
               final why = online!.whyWaiting(DateTime.now());
               final dim = TextStyle(color: context.colors.dim);
               final empty = nobody && fresh.isEmpty && friends.isEmpty;
+              // Planning needs a friend, and both of age.
+              final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
+              final buttons = Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (canPlan) ...[
+                      BigButton('Plan a workout together', () => openMake(context)),
+                      QuietAction('Add a friend', () => _open(const AddPage()), centred: true),
+                    ] else
+                      BigButton('Add a friend', () => _open(const AddPage())),
+                  ],
+                ),
+              );
+              // Where large words leave little room, the buttons come at the end of the list.
+              final after = isBigText(context) && MediaQuery.sizeOf(context).height < 700;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -235,7 +256,7 @@ class _PeoplePageState extends State<PeoplePage> {
                     child: ListView(
                       padding: const EdgeInsets.only(bottom: 24),
                       children: [
-                        const PageTitle('People'),
+                        const PageTitle('Friends'),
                         if (at != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -253,13 +274,14 @@ class _PeoplePageState extends State<PeoplePage> {
                           ),
                         const MeetRows(),
                         if (empty) ...[
-                          const Nobody('Nobody here yet.'),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                             child: Text(
-                              'Show a friend your code, or type their handle. When you follow each other you can '
-                              'plan a workout together.',
-                              style: dim,
+                              online!.adult
+                                  ? 'Plan a workout together with friends. Show a friend your code, or type '
+                                        'theirs. You both have to follow each other.'
+                                  : 'Follow people to use their plans. Training together is for 18 and over.',
+                              style: AppType.say,
                             ),
                           ),
                         ] else ...[
@@ -274,7 +296,7 @@ class _PeoplePageState extends State<PeoplePage> {
                               ),
                           ],
                           if (friends.isNotEmpty) ...[
-                            const SectionTitle('Friends'),
+                            if (fresh.isNotEmpty) const SectionTitle('Your friends'),
                             for (final one in inOrder(friends, widget.now()))
                               PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
                           ],
@@ -315,14 +337,11 @@ class _PeoplePageState extends State<PeoplePage> {
                             onTap: () => _open(const PeopleList(PeopleKind.followers)),
                           ),
                         ],
+                        if (after) buttons,
                       ],
                     ),
                   ),
-                  if (empty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: BigButton('Add someone', () => _open(const AddPage())),
-                    ),
+                  if (!after) buttons,
                 ],
               );
             },
@@ -355,20 +374,20 @@ class PersonRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(_name(person), style: AppType.weight(650, 17)),
+        Text(_name(person), style: AppType.weight(600, 19).copyWith(height: 1.2)),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
     final about = Row(
       spacing: 14,
       children: [
-        ExcludeSemantics(child: pictureOf(person.avatar, _name(person), 44)),
+        if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, _name(person), PictureRow.round)),
         Expanded(child: words),
         if (action == null && onTap != null) Glyph(Glyphs.forward, size: 16, color: dim),
       ],
     );
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 72),
+      constraints: const BoxConstraints(minHeight: 78),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         child: action == null
@@ -512,11 +531,25 @@ class _PeopleListState extends State<PeopleList> {
                   );
                 }
                 if (_people.isNotEmpty) return const SizedBox(height: 24);
-                return Nobody(switch (widget.kind) {
+                final said = Nobody(switch (widget.kind) {
                   PeopleKind.following => 'You do not follow anyone yet.',
                   PeopleKind.followers => 'Nobody follows you yet.',
                   PeopleKind.blocked => 'You have not blocked anyone.',
                 });
+                if (widget.kind == PeopleKind.blocked) return said;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    said,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: BigButton(
+                        'Add a friend',
+                        () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AddPage())),
+                      ),
+                    ),
+                  ],
+                );
               },
             ),
           ),

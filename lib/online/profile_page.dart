@@ -151,7 +151,9 @@ class _ProfilePageState extends State<ProfilePage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageHead(action: me == null ? null : QuietAction('Change', () => _open(EditProfilePage(me.profile)))),
+              PageHead(
+                action: me == null ? null : QuietAction('Edit profile', () => _open(EditProfilePage(me.profile))),
+              ),
               Expanded(
                 child: me == null
                     ? Align(alignment: Alignment.topLeft, child: ErrorNote(problem!, _again))
@@ -168,6 +170,16 @@ class _ProfilePageState extends State<ProfilePage> {
                             since: at == null ? null : sinceWords(at, widget.now()),
                             paleYear: prompt,
                           ),
+                          // What others find here, while there is nothing to look at.
+                          if (nothing)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                              child: Text(
+                                'Anyone can see your name, username, picture and what you add to your profile. Your '
+                                'training stays hidden unless you choose to show it.',
+                                style: AppType.say,
+                              ),
+                            ),
                           if (prompt)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -210,7 +222,7 @@ class _FromEighteen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
           children: [
-            Headline('Profiles from 18', AppType.question, header: true),
+            Headline('Profiles are for 18 and over', AppType.question, header: true),
             const SizedBox(height: 16),
             Text('Until then nobody can find you here, and nothing about you is shown.', style: AppType.say),
             const SizedBox(height: 12),
@@ -404,7 +416,7 @@ class _AccountPageState extends State<AccountPage> {
               const PageTitle('Account'),
               ValueRow('Sign out', under: 'On this phone', forward: true, onTap: () => _leave(online!.signOut)),
               ValueRow(
-                'Sign out everywhere',
+                'Sign out on all phones',
                 under: 'On every phone with this account',
                 forward: true,
                 onTap: () => _leave(online!.signOutEverywhere),
@@ -425,8 +437,12 @@ class _AccountPageState extends State<AccountPage> {
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
                 child: Text('Your workouts stay on this phone, whatever you do here.', style: dim),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Text('To remove them too, uninstall Brawno.', style: dim),
+              ),
               if ((waiting.data?.isNotEmpty ?? false) || _chosen(dim).isNotEmpty) ...[
-                const SectionTitle('Changes on their way'),
+                const SectionTitle('Not sent yet'),
                 ..._chosen(dim),
                 for (final change in waiting.data ?? const <Outgoing>[]) _change(change, dim),
               ],

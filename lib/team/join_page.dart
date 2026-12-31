@@ -8,7 +8,10 @@ import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/sections.dart';
@@ -59,13 +62,13 @@ class _JoinPageState extends State<JoinPage> {
           Expanded(
             child: ListView(
               children: [
-                Say('${host.isEmpty ? 'Someone' : host} invites you to train.'),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                  child: Semantics(
-                    header: true,
-                    child: Text(routine.name, style: Theme.of(context).textTheme.headlineLarge),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Text('${host.isEmpty ? 'Someone' : host} invites you to train.', style: AppType.say),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  child: Headline(routine.name, AppType.question.copyWith(fontSize: 46), header: true),
                 ),
                 Loader(
                   part: true,
@@ -75,22 +78,16 @@ class _JoinPageState extends State<JoinPage> {
                     children: [
                       ...inSections(names.indexed, (entry) => routine.parts[entry.$1], (entry) {
                         final (i, name) = entry;
-                        return MergeSemantics(
-                          child: Ruled(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(name),
-                                Text(
-                                  [
-                                    plural(routine.sets[i], 'set'),
-                                    if (routine.reps[i] case final reps when reps.isNotEmpty)
-                                      'of $reps ${reps == '1' ? 'time' : 'times'}',
-                                  ].join(' '),
-                                  style: TextStyle(color: c.dim),
-                                ),
-                              ],
-                            ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: PictureRow(
+                            name,
+                            picture: ExerciseImage(routine.ids[i]),
+                            under: [
+                              plural(routine.sets[i], 'set'),
+                              if (routine.reps[i] case final reps when reps.isNotEmpty)
+                                'of $reps ${reps == '1' ? 'time' : 'times'}',
+                            ].join(' '),
                           ),
                         );
                       }),
@@ -111,7 +108,7 @@ class _JoinPageState extends State<JoinPage> {
               children: [
                 if (live.workout != null)
                   Text('Your workout comes with you. Nothing is lost.', style: TextStyle(color: c.dim)),
-                MainButton('Join', _busy ? null : _join),
+                BigButton('Join', _busy ? null : _join),
               ],
             ),
           ),
