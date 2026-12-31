@@ -86,7 +86,8 @@ void main() {
       () => store.setWorkoutPeople(
         id: workout,
         people: const [
-          WorkoutPerson(account: asha, name: 'Asha Menon'),
+          // The name they had then.
+          WorkoutPerson(account: asha, name: 'Ash'),
           WorkoutPerson(account: ravi, name: 'Ravi'),
           WorkoutPerson(account: meera, name: 'Meera'),
         ],
@@ -97,6 +98,7 @@ void main() {
     expect(await t.core(() => with_.names), ['Asha Menon']);
     final year = (await t.core(() => mostOftenWith(DateTime(2026), DateTime(2027))))!;
     expect((year.most, year.count), (true, 1));
+    expect(await t.core(() => year.names), ['Asha Menon']);
     rig.service.offline = true;
     expect(await t.core(() async => (await companyOf(workout))!.names), isEmpty);
     await rig.close(t);

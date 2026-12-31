@@ -1,5 +1,6 @@
 /// Who a shared picture may say it was with. A name is only there for a friend who allows it on
-/// pictures, which is asked of the service at that moment: not known means no name.
+/// pictures, which is asked of the service at that moment: not known means no name. It is the name
+/// they have now, not the one kept with the workout.
 library;
 
 import 'package:fit_app/online/online.dart';
@@ -7,18 +8,18 @@ import 'package:fit_app/share/card.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show WorkoutPerson;
 
-/// The accounts that allow their name, as far as the service can be asked now.
-Future<Set<String>> _allowing() async {
+/// The name of each account that allows it, as far as the service can be asked now.
+Future<Map<String, String>> _allowing() async {
   final part = online;
   final by = part?.current;
   if (part == null || by == null) return const {};
   try {
-    final allowing = <String>{};
+    final allowing = <String, String>{};
     String? cursor;
     do {
       final page = await part.act(by, 'GET', '/v1/me/friends', query: {'cursor': cursor});
       for (final friend in page['items'] as List) {
-        if (friend case {'id': final String id, 'may_name': true}) allowing.add(id);
+        if (friend case {'id': final String id, 'name': final String name, 'may_name': true}) allowing[id] = name;
       }
       cursor = page['next'] as String?;
     } while (cursor != null);
@@ -30,10 +31,7 @@ Future<Set<String>> _allowing() async {
 
 Future<List<String>> _named(List<WorkoutPerson> people) async {
   final allowing = await _allowing();
-  return [
-    for (final person in people)
-      if (allowing.contains(person.account)) person.name,
-  ];
+  return [for (final person in people) ?allowing[person.account]];
 }
 
 /// Those [workout] was trained with, or null where it was done alone.
