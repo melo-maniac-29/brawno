@@ -4,12 +4,14 @@ import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/add_page.dart';
+import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -474,5 +476,58 @@ void main() {
     expect(find.byType(MeetPage), findsOneWidget);
     expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
     expect(service.requests, isNot(contains('PUT /v1/meets/$_id/answer')));
+  });
+
+  testWidgets('the link to send holds the code, which stays on the page', (tester) async {
+    await phone(tester, [meet(saturday, host: _me)]);
+    final shared = <Object?>[];
+    const channel = MethodChannel('online');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'shareText') shared.add((call.arguments as Map)['text']);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await open(tester, const MeetPage(_id));
+    expect(find.byType(BigCode), findsOneWidget);
+    await hit(tester, find.text('Send the link'));
+    expect(shared.single, contains('https://brawno.pages.dev/w/K7MQ2XPAB'));
+  });
+
+  testWidgets('a link to a planned workout opens the same page as typing its code', (tester) async {
+    await phone(tester, []);
+    service.answers['POST /v1/meets/look'] = {
+      'id': _id,
+      'host': {'id': _anu, 'name': 'Anu Kurian', 'handle': null},
+      'starts': [
+        [saturday.millisecondsSinceEpoch, saturday.timeZoneOffset.inMinutes],
+      ],
+      'every': false,
+      'version': 1,
+      'plan': plan,
+    };
+    const channel = MethodChannel('online');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'takeLink' ? 'w/k7mq2xpab' : null,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(onPressed: () => openSharedPlan(context), child: const Text('go')),
+      ),
+      size: const Size(360, 800),
+    );
+    await hit(tester, find.text('go'));
+    expect(find.byType(MeetPage), findsOneWidget);
+    expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
+    final look = service.asked.singleWhere((a) => a.path == '/v1/meets/look');
+    expect(look.body, {'code': 'K7MQ2XPAB'});
+  });
+
+  test('a pasted link to a planned workout is read as its code', () {
+    for (final pasted in ['https://brawno.pages.dev/w/K7MQ2XPAB', 'brawno://w/k7mq2xpab/']) {
+      expect(readTyped(pasted).meet, 'K7MQ2XPAB', reason: pasted);
+    }
   });
 }

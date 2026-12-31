@@ -4,6 +4,7 @@ library;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/online/online.dart';
 
 import 'package:fit_app/online/person_page.dart';
@@ -30,6 +31,11 @@ Future<void> openSharedPlan(BuildContext context) async {
     // "join/CODE" asks into a team workout.
     if (RegExp(r'^join/[0-9A-Za-z]{8}$').firstMatch(id) != null) {
       if (team != null && navigator.mounted) await openJoin(navigator.context, code: id.substring(5));
+      return;
+    }
+    // "w/CODE" asks into a planned workout.
+    if (RegExp(r'^w/[0-9A-Za-z]{9}$').hasMatch(id)) {
+      if (navigator.mounted) await openMeetCode(navigator.context, id.substring(2).toUpperCase());
       return;
     }
     // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".

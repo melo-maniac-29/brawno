@@ -26,7 +26,6 @@ the update does.
 **Planning a workout**
 - Only one's own workouts can be chosen, not a friend's or a ready one.
 - In a weekly one a date can be skipped, but not moved alone.
-- There is a code to send, no link.
 - Today does not say that the others have started. "Start together" joins them.
 - People see an invitation when they next open the app. There are no messages yet.
 - For six hours after a date, a change to that workout is refused with "That time is over".

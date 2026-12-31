@@ -138,6 +138,21 @@ Future<void> startMeet(BuildContext context, Meet meet, int at) async {
   }
 }
 
+/// Shows what one is asked into by the [code] of a link.
+Future<void> openMeetCode(BuildContext context, String code) async {
+  if (meets == null || team == null) return;
+  if (!await readyForTeam(context) || !context.mounted) return;
+  final Meet found;
+  try {
+    found = await meets!.look(code);
+  } on Problem catch (p) {
+    if (p.code != 'not_found') rethrow;
+    throw Problem('bad_plan', message: '$meetGone. Ask for a new code.');
+  }
+  if (!context.mounted) return;
+  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MeetPage.looked(found, code: code)));
+}
+
 class MeetPage extends StatefulWidget {
   const MeetPage(this.id, {super.key}) : looked = null, code = null;
 
@@ -344,16 +359,16 @@ class _MeetPageState extends State<MeetPage> {
                     _who(person, said, out, me),
                   if (mine) ...[
                     if (meet.people.any((p) => p.answer == 'new'))
-                      line('They see it when they next open Brawno. Is it soon? Send the code too.', style: dim),
+                      line('They see it when they next open Brawno. Is it soon? Send the link too.', style: dim),
                     if (meet.code case final code?) ...[
                       BigCode(code),
                       action(
-                        'Send the code',
+                        'Send the link',
                         () => attempt(
                           context,
                           () => shareText(
-                            'Train ${meet.title} with me on Brawno, $when. Open Brawno and type $code under '
-                            '$whereCodesGo.',
+                            'Train ${meet.title} with me on Brawno, $when: ${meetLink(code)}\n'
+                            'Or type $code under $whereCodesGo.',
                           ),
                         ),
                       ),
