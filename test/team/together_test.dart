@@ -313,6 +313,21 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('after I left, Done says what they had done, not that they still train', (tester) async {
+    final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
+    await tester.runAsync(team!.leave);
+    await tester.answer();
+    await tapOn(tester, _done);
+    final workout = live.workout!.id;
+    await tester.runAsync(() => live.finish(name: 'Push', notes: '', endedMs: clock + 1000, updateRoutine: false));
+    await tester.answer();
+    await tester.load(DonePage(workout, before: const {}));
+    await tester.scrollUntilVisible(find.text('Anu'), 100);
+    expect(find.descendant(of: find.byType(Companions), matching: find.text('1 set')), findsOneWidget);
+    expect(find.textContaining('Still training'), findsNothing);
+    await rig.close(tester);
+  });
+
   testWidgets('leaving without a connection says when the others see it', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: at(1))]);
     await toTogether(tester);

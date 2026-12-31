@@ -73,7 +73,14 @@ class Beside extends ChangeNotifier {
 
   void _note() {
     final id = _live.workout?.id;
-    if (!session.attached || id == null) return;
+    if (id == null) return;
+    if (!session.attached) {
+      // Over for me while my workout goes on: what they do from here on is not heard.
+      if (id == _workout) {
+        _seen.updateAll((_, one) => (id: one.id, name: one.name, state: one.state, n: one.n, gone: true));
+      }
+      return;
+    }
     if (id != _workout) {
       _workout = id;
       _seen = {};
@@ -203,7 +210,9 @@ class _CompanionsState extends State<Companions> {
     if (state == null) return null;
     if (one.n == 0) return 'Not started';
     if (!state.finished && !one.gone && state.of > 0) return 'Still training, set ${state.set + 1} of ${state.of}';
-    return plural(setsOf(state), 'set');
+    // Still at the first one when last heard from: nothing to say.
+    final sets = setsOf(state);
+    return sets == 0 ? null : plural(sets, 'set');
   }
 
   @override
