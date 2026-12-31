@@ -168,6 +168,14 @@ void main() {
     expect(sinceWords(DateTime(2026, 12, 28).millisecondsSinceEpoch, now), 'This is from Monday.');
   });
 
+  testWidgets('my own profile without internet and never seen offers to try again', (tester) async {
+    final fake = service(profile());
+    online = await signedIn(fake);
+    fake.offline = true;
+    await open(tester, const ProfilePage());
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets('nothing overflows at 320 wide with text at 200%, with graphs and without', (tester) async {
     for (final shows in [true, false]) {
       online = await signedIn(service(profile(shows: shows, follows: true)));

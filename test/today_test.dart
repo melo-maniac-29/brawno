@@ -108,6 +108,9 @@ void main() {
     await tester.load(const Shell());
     expect(find.byType(LivePage), findsNothing);
     expect(find.text('Continue'), findsOneWidget);
+    // Not "4 h so far": nobody trained all that time.
+    expect(find.textContaining('Nothing since'), findsOneWidget);
+    expect(find.textContaining('so far'), findsNothing);
     await tester.hit(find.text('Finish it'));
     expect(find.byType(FinishSheet), findsOneWidget);
   });

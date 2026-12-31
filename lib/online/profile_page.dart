@@ -154,10 +154,7 @@ class _ProfilePageState extends State<ProfilePage> {
               PageHead(action: me == null ? null : QuietAction('Change', () => _open(EditProfilePage(me.profile)))),
               Expanded(
                 child: me == null
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(problem!, style: dim),
-                      )
+                    ? Align(alignment: Alignment.topLeft, child: ErrorNote(problem!, _again))
                     : PagedPlans(
                         key: ValueKey(_asked),
                         source: _plans,

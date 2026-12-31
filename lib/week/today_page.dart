@@ -435,7 +435,16 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       bars: data.week.week == null ? null : _bars(context, data),
       body: [
         _title(running.name),
-        _said(context, data, null, says, '${timeBetween(running.startedMs, live.now())} so far'),
+        _said(
+          context,
+          data,
+          null,
+          says,
+          // Left for hours, the time since it began says nothing.
+          live.workout == null || live.recent
+              ? '${timeBetween(running.startedMs, live.now())} so far'
+              : 'Nothing since ${endedEarlier(live)}',
+        ),
       ],
       button: BigButton('Continue', () => openWorkout(context)),
       // Left a while ago: it may be over, and only needs saving.
