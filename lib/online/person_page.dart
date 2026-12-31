@@ -44,7 +44,15 @@ class PersonPlans implements Plans {
   @override
   Future<PlanResults> find(PlanFilter filter, {String? after, int limit = 20}) async {
     final page = await online!.ask((api) => api.profilePlans(handle, cursor: after));
-    return (plans: await _cards.of(page.items), next: page.next);
+    // Asked for single workouts, weeks are left out: the service has no such filter here.
+    final cards = await _cards.of(page.items);
+    return (
+      plans: [
+        for (final c in cards)
+          if (!filter.oneDay || c.oneDay) c,
+      ],
+      next: page.next,
+    );
   }
 }
 

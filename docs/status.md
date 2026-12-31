@@ -24,7 +24,7 @@ the update does.
 ## Known gaps
 
 **Planning a workout**
-- Only one's own workouts can be chosen, not a friend's or a ready one.
+- A friend's workout can be chosen only if they have published it as a single workout; their own list is not shared.
 - In a weekly one a date can be skipped, but not moved alone.
 - Today does not say that the others have started. "Start together" joins them.
 - People see an invitation when they next open the app. There are no messages yet.

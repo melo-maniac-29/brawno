@@ -32,6 +32,7 @@ Future<Choice?> pickWorkout(
   required String title,
   required String about,
   bool allowEmpty = false,
+  List<({String name, Plans plans})> friends = const [],
 }) async {
   final routines = await loadRoutines();
   if (!context.mounted) return null;
@@ -55,10 +56,32 @@ Future<Choice?> pickWorkout(
             trailing: Icons.chevron_right,
             onTap: () => pick((routine: routine, plan: null)),
           ),
+        for (final friend in friends)
+          SheetOption(Icons.group_outlined, 'Shared by ${friend.name}', () async {
+            final found = await openSheet<Choice>(context, (context) => _Shared(friend.name, friend.plans));
+            if (found != null && context.mounted) pick(found);
+          }),
         const SectionTitle('Single workouts'),
       ],
     );
   });
+}
+
+/// The single workouts a friend has published, on a sheet over the other ones.
+class _Shared extends StatelessWidget {
+  const _Shared(this.name, this.plans);
+  final String name;
+  final Plans plans;
+
+  @override
+  Widget build(BuildContext context) => PagedPlans(
+    shrinkWrap: true,
+    source: plans,
+    filter: planFilter(oneDay: true),
+    heading: 'Shared by $name',
+    empty: '$name has shared no single workouts.',
+    row: (plan) => WorkoutRow(plan, onTap: () => Navigator.pop(context, (routine: null, plan: plan))),
+  );
 }
 
 /// What a day held beside what it holds now.

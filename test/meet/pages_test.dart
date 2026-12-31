@@ -6,6 +6,8 @@ import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/plans/plan_row.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -18,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_support.dart' hide bench, planned;
 import '../live_support.dart';
 import '../online/fake.dart';
+import '../online/plans.dart';
 import '../progress_data.dart';
 import '../support.dart';
 
@@ -529,5 +532,54 @@ void main() {
     for (final pasted in ['https://brawno.pages.dev/w/K7MQ2XPAB', 'brawno://w/k7mq2xpab/']) {
       expect(readTyped(pasted).meet, 'K7MQ2XPAB', reason: pasted);
     }
+  });
+
+  testWidgets('with no workout of one’s own, a ready one can be planned, and is not kept', (tester) async {
+    await phone(tester, []);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, const MakePage());
+    await hit(tester, find.text('Choose a workout'));
+    expect(find.text('Single workouts'), findsOneWidget);
+    await hit(tester, find.byType(WorkoutRow).first);
+    await hit(tester, find.text('Get a code'));
+    final put = service.asked.singleWhere((a) => a.method == 'PUT' && a.path.startsWith('/v1/meets/'));
+    final sent = (put.body! as Map)['plan'] as Map;
+    expect((sent['routines'] as List).single['exercises'], isNotEmpty);
+    await tester.runAsync(() async => expect(await store.routines(), isEmpty));
+  });
+
+  testWidgets('a ticked friend’s shared workout can be planned', (tester) async {
+    await phone(tester, []);
+    service.answers.addAll({
+      'GET /v1/me/friends': {
+        'items': [
+          {'id': _anu, 'name': 'Anu Kurian', 'handle': 'asha'},
+        ],
+        'next': null,
+      },
+      'GET /v1/profiles/asha/plans': {
+        'items': [
+          summary(title: 'Ten minutes of legs', uses: 3),
+          summary(
+            id: 'p1111111111111111111111111111111',
+            title: 'A whole week',
+            days: 2,
+            week: [0, 0, null, null, null, null, null],
+          ),
+        ],
+        'next': null,
+      },
+      'GET /v1/plans/p0000000000000000000000000000000': detail(summary(title: 'Ten minutes of legs')),
+    });
+    await open(tester, const MakePage());
+    await hit(tester, find.text('Anu Kurian'));
+    await hit(tester, find.text('Choose a workout'));
+    await hit(tester, find.text('Shared by Anu'));
+    expect(find.text('A whole week'), findsNothing);
+    await hit(tester, find.text('Ten minutes of legs'));
+    expect(find.text('Legs'), findsOneWidget);
+    await hit(tester, find.text('Ask Anu'));
+    final put = service.asked.singleWhere((a) => a.method == 'PUT' && a.path.startsWith('/v1/meets/'));
+    expect((((put.body! as Map)['plan'] as Map)['routines'] as List).single['name'], 'Legs');
   });
 }
