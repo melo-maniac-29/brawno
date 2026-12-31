@@ -52,8 +52,21 @@ int? parseWeight(String text, {required bool pounds}) {
   return grams <= _maxGrams ? grams.round() : null;
 }
 
-/// The number only, without a unit.
-String formatWeight(int grams, {required bool pounds}) => _trimmed(grams / (pounds ? gramsPerPound : 1000));
+/// The number only, without a unit. What was typed comes back as typed; a weight that is round in the
+/// other unit, or was worked out, is written with one decimal: 77.5 kg is "170.9" lb.
+String formatWeight(int grams, {required bool pounds}) {
+  final unit = pounds ? gramsPerPound : 1000.0;
+  final value = grams / unit;
+  bool exact(double shown) => (shown * unit).round() == grams;
+  // Plates go down to an eighth.
+  final eighths = (value * 8).round() / 8;
+  if (exact(eighths)) return '$eighths'.replaceFirst(RegExp(r'\.0$'), '');
+  // Stored from the other unit: whole kilos end in 50 g or 00 g, pounds are halves.
+  const halfPound = gramsPerPound / 2;
+  final other = pounds ? grams % 50 == 0 : ((grams / halfPound).round() * halfPound).round() == grams;
+  if (!other && exact(double.parse(value.toStringAsFixed(2)))) return _trimmed(value);
+  return value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+}
 
 /// Metres from what was typed, or null if it is not a distance from 0 to 1000 km.
 /// With [short] the number is in metres, otherwise in kilometres or miles.
