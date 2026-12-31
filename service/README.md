@@ -307,8 +307,7 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
   asked for. Body weight from before the first day is never kept or given, whatever an app sends.
 - The list's summary of a client has `planned` and `done`, bit 0 Monday, and `asks`: bit 7 when the client asks for
   something back, the others the days it is about. A day is not planned if its plan was changed after it and it was not
-  done, so a day counts only when the client could have known of it. The asks are stored above the days in
-  `coaching.planned`; a service from before `asks` cannot read a row that has one.
+  done, so a day counts only when the client could have known of it.
 
 Each line of a note on a planned exercise is one more item, at most 300 a request. The store keeps a mark for at most
 2,000 lines of each side; a line it cannot mark is not kept.
@@ -373,7 +372,7 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's. `0001_first.sql` has
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`. `0001_first.sql` has
 run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).

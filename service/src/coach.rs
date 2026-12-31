@@ -566,9 +566,9 @@ async fn write_object(
 async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Answer<()> {
     let summary = response.headers().get("x-summary")?.unwrap_or_default();
     let summary: Listed = serde_json::from_str(&summary).map_err(Fail::internal)?;
-    let query = "UPDATE coaching SET last_ms = ?3, week_of = ?4, planned = ?5, done = ?6
+    let query = "UPDATE coaching SET last_ms = ?3, week_of = ?4, planned = ?5, done = ?6, asks = ?7
                  WHERE client_id = ?1 AND n = ?2
-                 AND (last_ms IS NOT ?3 OR week_of IS NOT ?4 OR planned <> ?5 OR done <> ?6)";
+                 AND (last_ms IS NOT ?3 OR week_of IS NOT ?4 OR planned <> ?5 OR done <> ?6 OR asks <> ?7)";
     sql!(
         &call.db,
         query,
@@ -576,9 +576,9 @@ async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Ans
         found.n,
         summary.last_ms,
         summary.week_of,
-        // The asks share the column with the days, above them, so that no new column is needed.
-        summary.planned | summary.asks << 8,
-        summary.done
+        summary.planned,
+        summary.done,
+        summary.asks
     )?
     .run()
     .await?;
@@ -740,8 +740,9 @@ struct ClientRow {
     notes: i64,
     last_ms: Option<i64>,
     week_of: Option<String>,
-    planned: i64,
+    planned: u8,
     done: u8,
+    asks: u8,
 }
 
 pub async fn clients(call: &mut Call) -> Answer {
@@ -771,9 +772,9 @@ pub async fn clients(call: &mut Call) -> Answer {
             summary: Summary {
                 last_trained: r.last_ms,
                 week_of: r.week_of,
-                planned: (r.planned & 0x7f) as u8,
+                planned: r.planned,
                 done: r.done,
-                asks: (r.planned >> 8) as u8,
+                asks: r.asks,
             },
         },
     );
