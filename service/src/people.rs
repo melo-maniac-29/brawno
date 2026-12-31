@@ -7,6 +7,7 @@ use crate::{
     may::{may, About, Action, Who},
     reply::{self, Answer, Fail},
     session::{self, Caller},
+    shown,
     store::{self, sql, Write},
     team,
     web::{self, Call},
@@ -22,6 +23,7 @@ struct Account {
     line: String,
     town: String,
     links: String,
+    avatar: String,
     version: i64,
 }
 
@@ -40,12 +42,17 @@ impl Account {
             line: self.line,
             town: self.town,
             follows: false,
+            follows_me: false,
+            avatar: self.avatar,
+            year: None,
+            lift: None,
+            week: None,
         })
     }
 }
 
 const ACCOUNT: &str =
-    "SELECT id, adult_month, tier, handle, name, line, town, links, version FROM accounts";
+    "SELECT id, adult_month, tier, handle, name, line, town, links, avatar, version FROM accounts";
 
 async fn account(call: &Call, column: &str, value: &str) -> Answer<Option<Account>> {
     let query = format!("{ACCOUNT} WHERE {column} = ?1");
@@ -110,7 +117,7 @@ pub async fn own(call: &Call) -> Answer<Caller> {
 async fn answer_me(call: &Call, id: &str) -> Answer {
     let found = account(call, "id", id).await?;
     let found = found.ok_or_else(|| Fail::new(Code::SignedOut))?;
-    reply::json(&Me {
+    reply::private(&Me {
         adult: found.adult_month <= call.month(),
         tier: found.tier.clone(),
         version: found.version,
@@ -136,8 +143,9 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
         let edit = check::profile(web::parse::<ProfileEdit>(&body)?)?;
         let links = serde_json::to_string(&edit.links).map_err(Fail::internal)?;
         let query = "UPDATE accounts SET handle = ?2, name = ?3, line = ?4, town = ?5, links = ?6,
-                     version = version + 1, updated_at = ?7
-                     WHERE id = ?1 AND (handle IS NOT ?2 OR name <> ?3 OR line <> ?4 OR town <> ?5 OR links <> ?6)";
+                     avatar = coalesce(?8, avatar), version = version + 1, updated_at = ?7
+                     WHERE id = ?1 AND (handle IS NOT ?2 OR name <> ?3 OR line <> ?4 OR town <> ?5 OR links <> ?6
+                     OR avatar <> coalesce(?8, avatar))";
         let update = sql!(
             &call.db,
             query,
@@ -147,7 +155,8 @@ pub async fn edit_profile(call: &mut Call) -> Answer {
             edit.line,
             edit.town,
             links,
-            call.now
+            call.now,
+            edit.avatar
         )?;
         store::once(&call.db, &write, call.now, vec![update])
             .await
@@ -197,14 +206,72 @@ pub async fn delete_me(call: &mut Call) -> Answer {
     reply::done()
 }
 
+/// A profile and what it shows the one asking, in one look at the database.
+#[derive(Deserialize)]
+struct Found {
+    id: String,
+    adult_month: i64,
+    handle: Option<String>,
+    name: String,
+    line: String,
+    town: String,
+    links: String,
+    avatar: String,
+    blocked: i64,
+    /// None when not followed; 0 for a follow made under 18.
+    i_follow: Option<i64>,
+    follows_me: i64,
+    year_for: Option<i64>,
+    year_to: Option<String>,
+    year: Option<String>,
+    lift_for: Option<i64>,
+    lift: Option<String>,
+    week_for: Option<i64>,
+    week_of: Option<String>,
+    week: Option<String>,
+}
+
 pub async fn profile(call: &mut Call, handle: &str) -> Answer {
     let caller = session::caller(call).await?;
-    let mut found = seen_by(call, &caller, handle).await?;
-    if let Some(caller) = &caller {
-        let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
-        found.follows = store::number(sql!(&call.db, query, caller.id, found.id)?).await? != 0;
-    }
-    reply::json(&found)
+    let viewer = caller.as_ref().map_or("", |c| &c.id);
+    let query = include_str!("queries/profile.sql");
+    let statement = sql!(&call.db, query, handle, viewer, call.now / 1000)?;
+    let found = store::one::<Found>(statement).await?;
+    let found = found.ok_or_else(|| Fail::new(Code::NotFound))?;
+    let about = About::Person {
+        id: &found.id,
+        public: found.adult_month <= call.month() && !found.name.is_empty(),
+        blocked: found.blocked != 0,
+    };
+    may(who(&caller).as_ref(), Action::See, about)?;
+    let friend = found.i_follow == Some(1) && found.follows_me != 0;
+    let sees = |stored| {
+        let about = About::Part {
+            owner: &found.id,
+            audience: shown::audience(stored),
+            friend,
+        };
+        may(who(&caller).as_ref(), Action::SeeFacts, about).is_ok()
+    };
+    let (year, lift, week) = (
+        sees(found.year_for),
+        sees(found.lift_for),
+        sees(found.week_for),
+    );
+    reply::private(&Profile {
+        links: serde_json::from_str(&found.links).map_err(Fail::internal)?,
+        year: shown::year(found.year, found.year_to).filter(|_| year),
+        lift: shown::lift(found.lift).filter(|_| lift),
+        week: shown::week(found.week, found.week_of).filter(|_| week),
+        follows: found.i_follow.is_some(),
+        follows_me: found.follows_me != 0,
+        avatar: found.avatar,
+        id: found.id,
+        handle: found.handle,
+        name: found.name,
+        line: found.line,
+        town: found.town,
+    })
 }
 
 /// The profile with this handle, if the caller may see it.
@@ -289,17 +356,25 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
     if new {
         let caller = Some(caller);
         may(who(&caller).as_ref(), Action::Block, itself(id))?;
-        let (handle, name) = match seen_id(call, &caller, id).await? {
-            Some(seen) => (seen.handle, seen.name),
-            None => (None, String::new()),
+        let (handle, name, avatar) = match seen_id(call, &caller, id).await? {
+            Some(seen) => (seen.handle, seen.name, seen.avatar),
+            None => (None, String::new(), String::new()),
         };
-        let block =
-            "INSERT INTO blocks (account_id, other_id, n, handle, name) VALUES (?1, ?2, ?3, ?4, ?5)
-                     ON CONFLICT (account_id, other_id) DO NOTHING";
+        let block = "INSERT INTO blocks (account_id, other_id, n, handle, name, avatar)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account_id, other_id) DO NOTHING";
         let unfollow = "DELETE FROM follows WHERE (account_id = ?1 AND other_id = ?2)
                         OR (account_id = ?2 AND other_id = ?1)";
         let mut statements = vec![
-            sql!(&call.db, block, me, id, call.order_number()?, handle, name)?,
+            sql!(
+                &call.db,
+                block,
+                me,
+                id,
+                call.order_number()?,
+                handle,
+                name,
+                avatar
+            )?,
             sql!(&call.db, unfollow, me, id)?,
         ];
         statements.extend(coach::part(&call.db, &me, id)?);
@@ -343,6 +418,10 @@ struct Listed {
     id: String,
     handle: Option<String>,
     name: String,
+    avatar: String,
+    /// Only the friends list asks for it.
+    #[serde(default)]
+    may_name: i64,
     n: i64,
 }
 
@@ -357,6 +436,8 @@ async fn list(call: &Call, query: &str) -> Answer {
             id: r.id,
             handle: r.handle,
             name: r.name,
+            avatar: r.avatar,
+            may_name: r.may_name != 0,
         },
     ))
 }

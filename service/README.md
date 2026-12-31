@@ -62,7 +62,8 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/sessions/current` | Sign out | yes |
 | `DELETE /v1/sessions` | Sign out everywhere | yes |
 | `GET /v1/me` | Your account | yes |
-| `PUT /v1/me/profile` | Name, handle, line, town, links | yes |
+| `PUT /v1/me/profile` | Name, handle, line, town, links, [avatar](#the-profile) | yes |
+| `GET`, `PUT /v1/me/shown` | [What your profile shows](#the-profile) | yes |
 | `DELETE /v1/me` | Delete the account and everything in it | yes |
 | `GET /v1/me/following`, `/followers`, `/blocks`, `/plans` | Your lists | yes |
 | `GET /v1/profiles/{handle}` | A public profile | no |
@@ -88,6 +89,85 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/teams/{team}/members/{account}` | Leave (your own id), or remove someone (host) | yes |
 | `DELETE /v1/teams/{team}` | End it for everyone (host) | yes |
 | `GET /v1/teams/{team}/socket` | The web socket of the session | yes |
+
+## The profile
+
+The types are in [`rust/api/src/lib.rs`](../rust/api/src/lib.rs) and [`shown.rs`](../rust/api/src/shown.rs).
+
+**Avatar.** `a1` and eleven small letters, such as `a1bfkaaacbdaa`. In `PUT /v1/me/profile`, leaving `avatar` out
+keeps the one there is (older apps do not know it) and `""` takes it away. It comes back in `GET /v1/me`, a
+profile, and each person of the lists (following, followers, friends, blocked), invitations and coaching, left out
+when there is none.
+
+**What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
+`anyone`. And `may_name`. `PUT /v1/me/shown` always carries the whole of it, at most 1 KB, and replaces what was
+there. A part left out is `nobody`. A part that is `nobody` has no `data`, and what was stored of it is deleted at
+once. A part may be `friends` or `anyone` without `data`, while there is nothing to show yet. No `Write-Id` is
+needed: sending it again changes nothing.
+
+```json
+PUT /v1/me/shown
+{
+  "n": 1798700000000,
+  "year": { "for": "anyone", "data": { "weeks": "------------------------------0123012301230123012301", "to": "2026-12-21" } },
+  "lift": { "for": "friends", "data": { "exercise": "barbell-squat", "reps": 5, "from": "2026-10", "weights": [60000, null, 72500] } },
+  "week": { "for": "friends", "data": { "of": "2026-12-28", "days": [{ "name": "Legs and glutes", "done": 1 }, null, null, { "name": "Back", "done": 0 }, null, null, null] } },
+  "may_name": true
+}
+```
+
+The answer is what is stored now, in the same shape, and so is `GET /v1/me/shown` (before the first `PUT`:
+`{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`).
+
+- **`n`** grows with every change: the time, or the last answer's `n` plus one if that is higher. A request whose
+  `n` is not above the stored one can only take away (a narrower `for`, `may_name` off), never widen or replace, so
+  one that arrives late undoes nothing.
+- **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
+  month: the app puts in it only what was done in weeks that are over.
+- **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
+  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 60 bytes of UTF-8 (60
+  Latin letters, 20 Malayalam ones; cut between letters).
+- A change counts as one of the day's writes. What takes away is never stopped by the limit.
+- Under 18: `adults_only`. Without a saved name: `name_needed`.
+
+**Seeing it.** `GET /v1/profiles/{handle}` gives `year`, `lift` and `week` as the `data` above, each only if the one
+asking may see it. There is no `for` there and no sign of a part that is hidden.
+
+```json
+GET /v1/profiles/meera
+{ "id": "…", "handle": "meera", "name": "Meera", "line": "", "town": "", "links": [], "avatar": "a1bfkaaacbdaa",
+  "follows": true, "follows_me": true,
+  "year": { "weeks": "…", "to": "2026-12-21" }, "week": { "of": "2026-12-28", "days": ["…"] } }
+```
+
+| Who asks | Sees a part for `friends` | for `anyone` |
+|---|---|---|
+| The person | yes | yes |
+| A friend: each follows the other, both 18 or older | yes | yes |
+| Another signed-in adult, also a follower or one followed | no | yes |
+| Under 18, or signed out | no | no |
+| Either has blocked the other | `not_found`, the whole profile | `not_found` |
+
+A part out of date is left out: the week 8 days after its Monday, the year 52 weeks after `to`, the exercise 12
+months after its last month.
+
+**How long it is kept.** Until it is replaced, chosen `nobody`, or the account is deleted. A part out of date is
+read out to nobody else, and stays stored until then. Blocking and unfollowing change who sees it at once. Signing
+out, also everywhere, keeps it, like the profile.
+
+### What it costs on the free plan
+
+Rows as D1 counts them (`test/profile_cost.test.mjs`, among 1,000 other accounts), with the session's two:
+
+| | Rows read | Rows written |
+|---|---|---|
+| Open a profile (one query, also when nothing may be seen) | 6 | 0 |
+| Send what is shown | 11 | 2 |
+
+The free plan's 100,000 rows written a day are 50,000 sends, and its 5 million rows read are some 800,000 profile
+openings, so the 100,000 requests a day run out first. The app sends when a week has ended and when "My week"
+changes: a few times a week for each person who shows something. The list of friends reads one row more for each
+friend who shows something.
 
 ## Team workouts
 
@@ -157,12 +237,14 @@ until 00:00 UTC, and everyone's own logging goes on.
   at least 7 days old **hide** a plan, and the author's next plan waits again. Every report reaches the maintainer. Once
   a version is approved or its reports dismissed, only reports about a later version can hide it.
 - A changed plan replaces the file and its version number rises. The id of a plan that is gone is never used again.
-- A block list keeps the name and handle only as they could be seen when blocking. A handle used for 7 days is held
+- A block list keeps the name, handle and avatar only as they could be seen when blocking. A handle used for 7 days is held
   90 days for its former owner when given up; one used for less is free at once. One taken away by the maintainer is
   held however long it was used. Handles that pass for the app or its staff are refused.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
+  `PUT /v1/me/shown` keeps no `Write-Id`: what would change nothing writes and counts nothing, and what only takes
+  away is done also on a used-up day.
   Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
   is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The

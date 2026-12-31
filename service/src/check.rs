@@ -140,6 +140,14 @@ pub fn web_address(text: &str) -> Option<String> {
     (named && url.username().is_empty() && url.password().is_none()).then(|| url.to_string())
 }
 
+/// None, or `a1` and a small letter for each of its eleven choices. Which letters there are is the
+/// app's own, so that a newer one can offer more.
+fn avatar(text: &str) -> bool {
+    let choices = text.strip_prefix("a1");
+    text.is_empty()
+        || choices.is_some_and(|c| c.len() == 11 && c.bytes().all(|b| b.is_ascii_lowercase()))
+}
+
 pub fn profile(mut edit: ProfileEdit) -> Answer<ProfileEdit> {
     let bad = |what: &str| Fail::saying(Code::BadRequest, what.to_string());
     line(&mut edit.name, "name", 50)?;
@@ -152,6 +160,9 @@ pub fn profile(mut edit: ProfileEdit) -> Answer<ProfileEdit> {
         return Err(bad(
             "A handle is 3 to 30 of a-z, 0-9 and _, and starts with a letter",
         ));
+    }
+    if edit.avatar.as_deref().is_some_and(|a| !avatar(a)) {
+        return Err(bad("The avatar is not valid"));
     }
     if edit.links.len() > LINKS {
         return Err(bad("A profile has at most 5 links"));

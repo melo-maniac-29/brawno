@@ -134,6 +134,15 @@ pub fn json<T: Serialize>(value: &T) -> Answer {
     Ok(Response::from_json(value)?)
 }
 
+/// For one account's eyes: nothing on the way may keep it for another.
+pub fn private<T: Serialize>(value: &T) -> Answer {
+    let response = Response::from_json(value)?;
+    response
+        .headers()
+        .set("Cache-Control", "private, no-store")?;
+    Ok(response)
+}
+
 /// An answer that is JSON already.
 pub fn text(json: String) -> Answer {
     let response = Response::ok(json)?;

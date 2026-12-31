@@ -16,6 +16,7 @@ mod plans;
 mod reply;
 mod room;
 mod session;
+mod shown;
 mod store;
 mod team;
 mod web;
@@ -84,6 +85,8 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Get, ["v1", "me"]) => to!("GET me", people::me(&mut call)),
         (Delete, ["v1", "me"]) => to!("DELETE me", people::delete_me(&mut call)),
         (Put, ["v1", "me", "profile"]) => to!("PUT profile", people::edit_profile(&mut call)),
+        (Get, ["v1", "me", "shown"]) => to!("GET shown", shown::get(&mut call)),
+        (Put, ["v1", "me", "shown"]) => to!("PUT shown", shown::put(&mut call)),
         (Get, ["v1", "me", "following"]) => to!("GET following", people::following(&mut call)),
         (Get, ["v1", "me", "followers"]) => to!("GET followers", people::followers(&mut call)),
         (Get, ["v1", "me", "blocks"]) => to!("GET blocks", people::blocked(&mut call)),

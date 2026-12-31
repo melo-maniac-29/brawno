@@ -235,12 +235,13 @@ struct Offer {
     expires_at: i64,
     handle: Option<String>,
     name: String,
+    avatar: String,
     adult_month: i64,
 }
 
 /// The invitation with this code, if the caller may accept it. Every other code answers the same.
 async fn offer(call: &Call, caller: &Caller, code: &str) -> Answer<Offer> {
-    let query = "SELECT i.trainer_id, i.expires_at, a.handle, a.name, a.adult_month
+    let query = "SELECT i.trainer_id, i.expires_at, a.handle, a.name, a.avatar, a.adult_month
                  FROM coach_invites i JOIN accounts a ON a.id = i.trainer_id
                  WHERE i.code = ?1 AND i.expires_at > ?2 AND (i.client_id IS NULL OR i.client_id = ?3)";
     let found: Option<Offer> =
@@ -282,6 +283,8 @@ pub async fn preview(call: &mut Call) -> Answer {
             id: found.trainer_id,
             handle: found.handle,
             name: found.name,
+            avatar: found.avatar,
+            may_name: false,
         },
         expires_at: found.expires_at,
     })
@@ -347,6 +350,7 @@ struct Named {
     id: String,
     handle: Option<String>,
     name: String,
+    avatar: String,
 }
 
 impl Named {
@@ -355,6 +359,8 @@ impl Named {
             id: self.id,
             handle: self.handle,
             name: self.name,
+            avatar: self.avatar,
+            may_name: false,
         }
     }
 }
@@ -371,7 +377,7 @@ async fn state(call: &Call, caller: &Caller) -> Answer<MyCoaching> {
     let trainer = match relation(call, &caller.id).await? {
         None => None,
         Some(found) => {
-            let query = "SELECT id, handle, name FROM accounts WHERE id = ?1";
+            let query = "SELECT id, handle, name, avatar FROM accounts WHERE id = ?1";
             let named: Option<Named> = store::one(sql!(&call.db, query, found.trainer_id)?).await?;
             named.map(|named| Trainer {
                 relation: found.n.to_string(),
@@ -724,6 +730,7 @@ struct ClientRow {
     client_id: String,
     handle: Option<String>,
     name: String,
+    avatar: String,
     from_ms: i64,
     history: i64,
     weight: i64,
@@ -749,6 +756,8 @@ pub async fn clients(call: &mut Call) -> Answer {
                 id: r.client_id,
                 handle: r.handle,
                 name: r.name,
+                avatar: r.avatar,
+                may_name: false,
             },
             from_ms: r.from_ms,
             sharing: Sharing {
