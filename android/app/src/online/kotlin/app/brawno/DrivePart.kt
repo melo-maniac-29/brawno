@@ -11,6 +11,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -80,11 +81,20 @@ class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
                         activity.startIntentSenderForResult(question.intentSender, ASK, null, 0, 0, 0)
                     } catch (e: Exception) {
                         asking = null
-                        result.error("google", NO, null)
+                        failed(result, e)
                     }
                 }
             }
-            .addOnFailureListener { result.error("google", NO, null) }
+            .addOnFailureListener { failed(result, it) }
+    }
+
+    /** Without a connection Dart says so in its own words; anything else names Google's code. */
+    private fun failed(result: MethodChannel.Result, error: Exception) {
+        when (val code = (error as? ApiException)?.statusCode) {
+            CommonStatusCodes.NETWORK_ERROR -> result.error("offline", null, null)
+            null -> result.error("google", NO, null)
+            else -> result.error("google", "Google did not let Brawno in (error $code).", null)
+        }
     }
 
     /** True if this was the answer to Google's question. */

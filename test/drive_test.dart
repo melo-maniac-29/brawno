@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/progress/drive.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'drive_stand_in.dart';
@@ -384,6 +385,15 @@ void main() {
       expect(backup.deleting, isFalse);
       expect(backup.notice, isNull);
     });
+  });
+
+  test('no connection on the phone’s side is said as no connection', () async {
+    final backup = await backedUp(1);
+    phone.fails = PlatformException(code: 'offline', message: 'whatever Android says');
+    await train();
+    await backup.runIfDue();
+    expect(backup.problem, 'No connection to Google. Brawno tries again.');
+    expect(File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync(), contains('NETWORK_ERROR'));
   });
 
   test('turned off while a backup is on its way, it stays off and nothing breaks', () async {

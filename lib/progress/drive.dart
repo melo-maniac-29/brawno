@@ -262,13 +262,13 @@ class DriveBackup extends ChangeNotifier {
     }
   }
 
+  static const _noConnection = 'No connection to Google. Brawno tries again.';
+
   static String _words(Object error) => switch (error) {
     DriveError() => error.message,
+    PlatformException(code: 'offline') => _noConnection,
     PlatformException() => error.message ?? 'The phone could not do that.',
-    SocketException() ||
-    HandshakeException() ||
-    HttpException() ||
-    TimeoutException() => 'No connection to Google. Brawno tries again.',
+    SocketException() || HandshakeException() || HttpException() || TimeoutException() => _noConnection,
     _ => 'The backup did not work.',
   };
 

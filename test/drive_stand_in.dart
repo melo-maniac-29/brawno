@@ -159,11 +159,15 @@ class StandInPhone implements DrivePhone {
   var asked = 0;
   late String folderPath;
 
+  /// What Google's part answers with instead of a token.
+  Object? fails;
+
   @override
   Future<bool> available() async => true;
 
   @override
   Future<String?> token({required bool ask, String? account, bool choose = false}) async {
+    if (fails case final error?) throw error;
     if (choose || !allowed || (account == null && signedOut)) {
       if (!ask) return null;
       asked++;
