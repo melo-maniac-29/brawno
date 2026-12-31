@@ -25,16 +25,17 @@ the update does.
 
 **Planning a workout**
 - A friend's workout can be chosen only if they have published it as a single workout; their own list is not shared.
-- In a weekly one a date can be skipped, but not moved alone.
-- Today does not say that the others have started. "Start together" joins them.
+- In a weekly one, the last planned date cannot be moved alone, and no date past it. Who was asked is not asked again
+  about a moved date: they are told, and can leave it out.
+- Today says that the others have started only once the app has asked again: when it is opened, at most every 15
+  minutes. "Start together" joins them.
 - People see an invitation when they next open the app. There are no messages yet.
-- For six hours after a date, a change to that workout is refused with "That time is over".
 - If the answer to "Start together" never arrives at all, the others may see somebody who then trains on their own.
 - A weekly one is planned eight dates ahead and ends if whoever asked does not open the app for that long.
 
 **Trainers**
-- The date of a body weight is not shown.
-- Days in a client's list are counted from what the client's phone last sent.
+- Days in a client's list are counted from what the client's phone last sent. The list says so when the last workout
+  it sent is older than the days it counts; when it sent is not known.
 
 **Everywhere**
 - About 550 exercises outside our plans have mistakes whose labels nobody has checked one by one.

@@ -219,7 +219,8 @@ reps and rest, as for a team workout; the app sends no notes and no weights); wh
 weekly one they skip.
 
 **Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
-answer, and which dates someone skips. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
+answer, and which dates someone skips. They also see which of them have started the team workout of a date and are
+still in it. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
 planner's name, handle and avatar, the dates and the workout before answering. People you block, or who blocked you,
 are not shown to you. Blocking, or either of you no longer following the other, takes each of you out of what the
 other planned.

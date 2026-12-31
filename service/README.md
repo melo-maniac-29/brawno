@@ -281,6 +281,11 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   with `changed`. A changed workout or a date taken out raises only `plan_version`, and answers stay; a change says
   both. Of two changes at once the second does nothing. Later dates of a weekly one are not a change, and a date
   about to be is kept though a phone with a fast clock leaves it out.
+- **Who has started** comes with each one as `started`: a date and an account, for those still in its team workout. No
+  other request is made for it.
+- **One date of a weekly one** is moved with `moving`, the moment it had: `starts` has it at its new time. Nobody is
+  asked again, `plan_version` grows, and who skipped it skips the new time. Neither the old nor the new time may be
+  the last date or after it, so that later dates are still counted from the usual time.
 - **Twice or late.** A `Write-Id` seen before does nothing. Making one that exists changes nothing. A cancelled one
   stays cancelled.
 - **Blocking, unfollowing or removing a follower**, either way, takes each out of what the other planned, at once. A block also reaches

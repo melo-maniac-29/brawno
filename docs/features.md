@@ -102,7 +102,7 @@ hidden. One's own workout never waits for the others or for the connection. `lib
 
 "Saturday 18:30 with Anu and Vishnu": a day, a time, a workout (one of one's own, a ready one, or one a ticked friend has published) and friends, once or every week. Those asked answer "I'm
 coming" or "I can't". A new time asks everybody again. The own plan stays underneath, and cancelling gives the day
-back. The phone reminds an hour before. Others get a code to type, or a link that opens the same page. `lib/meet`, `service/src/meet.rs`
+back. One date of a weekly one can be moved alone, and Today says who has started. The phone reminds an hour before. Others get a code to type, or a link that opens the same page. `lib/meet`, `service/src/meet.rs`
 
 ### Personal trainers
 
