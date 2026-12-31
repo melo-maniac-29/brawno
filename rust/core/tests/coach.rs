@@ -500,6 +500,8 @@ fn page(clients: &[(&str, &str)]) -> String {
                     id: format!("id-{name}"),
                     handle: None,
                     name: (*name).into(),
+                    avatar: String::new(),
+                    may_name: false,
                 },
                 from_ms: MONDAY,
                 sharing: api::Sharing::default(),
