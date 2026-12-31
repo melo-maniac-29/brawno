@@ -374,6 +374,32 @@ void main() {
     expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
   });
 
+  testWidgets('all seven days are in sight, and time and date are rows of their own', (tester) async {
+    await tester.core(() => saveRoutine([item(bench, List.filled(3, planned(reps: 8)))], name: 'Push'));
+    await phone(tester, []);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, const MakePage(), size: const Size(360, 780));
+    expect(tester.getRect(find.text('5')).right, lessThanOrEqualTo(360));
+    expect(tester.getRect(find.text('A later date')).top, greaterThan(tester.getRect(find.text('Time')).bottom));
+    expect(find.text('1 exercise'), findsOneWidget);
+  });
+
+  testWidgets('on my own line I have not answered, and a move is said once on its page', (tester) async {
+    await phone(tester, [meet(saturday, answer: 'yes')]);
+    final later = meet(saturday.add(const Duration(hours: 1)), answer: 'new')..['version'] = 2;
+    service.answers['GET /v1/me/inbox'] = {
+      'now': now.millisecondsSinceEpoch,
+      'meets': [later],
+      'more': false,
+    };
+    service.answers['GET /v1/meets/$_id'] = {...later, 'plan': plan};
+    await tester.core(() => meets!.sync(force: true));
+    await open(tester, const MeetPage(_id));
+    expect(find.text('Has not seen it yet'), findsNothing);
+    expect(find.text('No answer yet'), findsOneWidget);
+    expect(find.textContaining('moved Legs'), findsNothing);
+  });
+
   testWidgets('a code of a planned workout typed in Add opens it, unanswered', (tester) async {
     await phone(tester, []);
     service.answers['POST /v1/meets/look'] = {

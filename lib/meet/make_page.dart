@@ -18,6 +18,7 @@ import 'package:fit_app/team/beside.dart';
 
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/entry.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
@@ -278,7 +279,11 @@ class _MakePageState extends State<MakePage> {
           children: [
             const SectionTitle('Your workouts'),
             for (final r in data.routines.list)
-              ValueRow(r.name, under: '${r.exercises.length} exercises', onTap: () => Navigator.pop(context, r.id)),
+              ValueRow(
+                r.name,
+                under: plural(r.exercises.length, 'exercise'),
+                onTap: () => Navigator.pop(context, r.id),
+              ),
           ],
         ),
       ),
@@ -302,11 +307,10 @@ class _MakePageState extends State<MakePage> {
     final chosen = _start(data);
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          spacing: 4,
           children: [
             for (final day in daysFrom(_today, 7))
               Semantics(
@@ -319,7 +323,6 @@ class _MakePageState extends State<MakePage> {
                   onTap: () => setState(() => _day = day),
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 64),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: ShapeDecoration(
                       color: day == DateTime(chosen.year, chosen.month, chosen.day) ? c.ink : null,
                       shape: const SkewBorder(),
@@ -390,22 +393,16 @@ class _MakePageState extends State<MakePage> {
                             ),
                           if (!_now) ...[
                             _days(data),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                              child: Wrap(
-                                spacing: 16,
-                                children: [
-                                  TextAction(
-                                    'Time ${timeOfDayText(start.millisecondsSinceEpoch)}',
-                                    () => _pickTime(data),
-                                    semanticLabel: 'Time, ${timeOfDayText(start.millisecondsSinceEpoch)}',
-                                  ),
-                                  TextAction(
-                                    start.difference(_today).inDays >= 7 ? fullDay(start, _today) : 'A later date',
-                                    () => _pickDate(data),
-                                  ),
-                                ],
-                              ),
+                            ValueRow(
+                              'Time',
+                              value: timeOfDayText(start.millisecondsSinceEpoch),
+                              onTap: () => _pickTime(data),
+                            ),
+                            ValueRow(
+                              'A later date',
+                              value: start.difference(_today).inDays >= 7 ? fullDay(start, _today) : null,
+                              forward: true,
+                              onTap: () => _pickDate(data),
                             ),
                           ],
                           if (_now) const HideWeightsRow(),
@@ -418,7 +415,7 @@ class _MakePageState extends State<MakePage> {
                                       : 'First add an exercise to your workout.'
                                 : _same || routine == null
                                 ? null
-                                : '${routine.exercises.length} exercises',
+                                : plural(routine.exercises.length, 'exercise'),
                             forward: running == null,
                             onTap: running != null || data.routines.list.isEmpty ? null : () => _pickWorkout(data),
                           ),

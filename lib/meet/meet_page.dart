@@ -278,7 +278,8 @@ class _MeetPageState extends State<MeetPage> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  if (meets!.notice case final notice?) ...[
+                  // What the page itself says is not said twice.
+                  if (meets!.notice case final notice? when was == null) ...[
                     line(notice, style: AppType.say),
                     action('OK', meets!.read),
                   ],
@@ -294,9 +295,14 @@ class _MeetPageState extends State<MeetPage> {
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                     child: Semantics(
                       header: true,
-                      child: Text(
-                        '${meet.every ? 'Every ' : ''}${weekdayNames[day.weekday - 1]}\n$time',
-                        style: Theme.of(context).textTheme.headlineLarge,
+                      // As large as it is drawn; with large words no wider than the page.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${meet.every ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
+                          style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
+                        ),
                       ),
                     ),
                   ),
@@ -424,6 +430,8 @@ class _MeetPageState extends State<MeetPage> {
             _ => 'No answer yet',
           };
     final name = person.id == me ? 'You' : person.name;
+    // Whoever reads this has seen it.
+    final said = person.id == me && answer == 'new' ? 'No answer yet' : words;
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -436,7 +444,7 @@ class _MeetPageState extends State<MeetPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, style: AppType.weight(650, 17)),
-                  Text(words, style: AppType.small.copyWith(color: context.colors.dim)),
+                  Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
                 ],
               ),
             ),
