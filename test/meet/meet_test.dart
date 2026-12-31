@@ -1,0 +1,226 @@
+// Planned workouts on the phone: what is asked and when, what waits without internet, what is laid over
+// a date, and which alerts are set.
+import 'package:fit_app/meet/meet.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../library_support.dart';
+import '../live_support.dart' show useLiveModel;
+import '../online/fake.dart';
+
+const _me = FakeService.myId;
+const _anu = 'b1000000000000000000000000000000';
+const _id = 'c1000000000000000000000000000000';
+
+class _Alerts implements MeetAlerts {
+  var wanted = <MeetAlert>[];
+
+  @override
+  Future<void> set(List<MeetAlert> alerts) async => wanted = alerts;
+}
+
+void main() {
+  useLiveModel();
+  // A Wednesday at 12:00.
+  var now = DateTime(2026, 12, 30, 12);
+  final saturday = DateTime(2027, 1, 2, 18, 30);
+  int ms(DateTime t) => t.millisecondsSinceEpoch;
+
+  Map<String, Object?> meet({
+    String id = _id,
+    String host = _anu,
+    String answer = 'yes',
+    List<DateTime>? starts,
+    int version = 1,
+    bool every = false,
+    List<int> skipped = const [],
+  }) => {
+    'id': id,
+    'host': {'id': host, 'name': host == _me ? 'Me' : 'Anu Kurian', 'handle': null},
+    'starts': [
+      for (final s in starts ?? [saturday]) [ms(s), s.timeZoneOffset.inMinutes],
+    ],
+    'last_start': ms((starts ?? [saturday]).lastOrNull ?? saturday),
+    'every': every,
+    'version': version,
+    'plan_version': 1,
+    'title': 'Legs',
+    'people': [
+      if (host != _me)
+        {'id': _me, 'name': 'Me', 'handle': null, 'answer': answer, if (skipped.isNotEmpty) 'skipped': skipped},
+      {'id': host == _me ? _anu : 'b2', 'name': 'Vishnu Menon', 'handle': null, 'answer': 'yes'},
+    ],
+  };
+  Map<String, Object?> inbox(List<Object> meets, {bool more = false, DateTime? at}) => {
+    'now': ms(at ?? now),
+    'meets': meets,
+    'more': more,
+  };
+
+  late FakeService service;
+  late _Alerts alerts;
+
+  Future<Meets> phone(WidgetTester tester, {bool adult = true, List<Object>? meets}) async {
+    now = DateTime(2026, 12, 30, 12);
+    service = FakeService()..answers['GET /v1/me/inbox'] = inbox(meets ?? [meet()]);
+    alerts = _Alerts();
+    final part = await signedIn(service, adult: adult);
+    final made = Meets(part, alerts: alerts, now: () => now);
+    addTearDown(() {
+      made.dispose();
+      part.dispose();
+    });
+    await tester.core(made.sync);
+    return made;
+  }
+
+  int asked() => service.requests.where((r) => r == 'GET /v1/me/inbox').length;
+
+  testWidgets('one that is answered yes stands on its date; one not answered does not', (tester) async {
+    final meets = await phone(tester);
+    expect([for (final m in meets.on(saturday)) m.title], ['Legs']);
+    expect(meets.on(now), isEmpty);
+    service.answers['GET /v1/me/inbox'] = inbox([meet(answer: 'seen', version: 2)]);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.on(saturday), isEmpty);
+    expect(meets.all.single.title, 'Legs');
+  });
+
+  testWidgets('asked at most every 15 minutes, and never without an adult’s account', (tester) async {
+    final meets = await phone(tester);
+    now = now.add(const Duration(minutes: 14));
+    await tester.core(meets.sync);
+    expect(asked(), 1);
+    now = now.add(const Duration(minutes: 2));
+    await tester.core(meets.sync);
+    expect(asked(), 2);
+    await phone(tester, adult: false);
+    expect(asked(), 0);
+  });
+
+  testWidgets('a service that does not know them is said so, and nothing is kept', (tester) async {
+    final meets = await phone(tester);
+    service.answers.remove('GET /v1/me/inbox');
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.unavailable, true);
+  });
+
+  testWidgets('one that is missing with a date ahead was cancelled, said once; not when there are more', (
+    tester,
+  ) async {
+    final meets = await phone(tester);
+    service.answers['GET /v1/me/inbox'] = inbox([], more: true);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.all.single.cancelled, false);
+    service.answers['GET /v1/me/inbox'] = inbox([]);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.all.single.cancelled, true);
+    expect(meets.on(saturday), isEmpty);
+    expect(alerts.wanted, isEmpty);
+    await tester.core(() => meets.forget(_id));
+    expect(meets.all, isEmpty);
+  });
+
+  testWidgets('a date is dropped only 6 hours after it, by the service’s clock', (tester) async {
+    final meets = await phone(tester);
+    service.answers['GET /v1/me/inbox'] = inbox([meet()], at: saturday.add(const Duration(hours: 5)));
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.all, hasLength(1));
+    service.answers['GET /v1/me/inbox'] = inbox([meet()], at: saturday.add(const Duration(hours: 7)));
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.all, isEmpty);
+  });
+
+  testWidgets('answered without internet: shown at once, sent later, and not undone by what is read', (tester) async {
+    final meets = await phone(tester, meets: [meet(answer: 'seen')]);
+    service.offline = true;
+    await tester.core(() => meets.answer(meets.all.single, yes: true));
+    expect(meets.on(saturday), hasLength(1));
+    expect(alerts.wanted, hasLength(1));
+    service.offline = false;
+    // The send fails once more; what the service still says must not put the question back.
+    service.answers['PUT /v1/meets/$_id/answer'] = FakeService.error(503, 'internal');
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.on(saturday), hasLength(1));
+  });
+
+  testWidgets('refused as changed: said in words with the new time, and the truth is shown', (tester) async {
+    final meets = await phone(tester, meets: [meet(answer: 'seen')]);
+    service.offline = true;
+    await tester.core(() => meets.answer(meets.all.single, yes: true));
+    service.offline = false;
+    service.answers['PUT /v1/meets/$_id/answer'] = FakeService.error(409, 'changed');
+    service.answers['GET /v1/me/inbox'] = inbox([
+      meet(answer: 'new', version: 2, starts: [saturday.add(const Duration(hours: 1))]),
+    ]);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.notice, 'Anu Kurian changed Legs. It is now Saturday 19:30.');
+    expect(meets.on(saturday), isEmpty);
+  });
+
+  testWidgets('cancelling goes before what else waits, and gives the day back', (tester) async {
+    final meets = await phone(tester, meets: [meet(host: _me)]);
+    expect(meets.on(saturday), hasLength(1));
+    service.offline = true;
+    await tester.core(() => meets.online.change('Follow', 'PUT', '/v1/follows/$_anu'));
+    await tester.core(() => meets.cancel(meets.all.single));
+    expect(meets.on(saturday), isEmpty);
+    expect(alerts.wanted, isEmpty);
+    service.offline = false;
+    service.answers['DELETE /v1/meets/$_id'] = (204, null);
+    service.answers['PUT /v1/follows/$_anu'] = (204, null);
+    service.asked.clear();
+    await tester.core(meets.online.flush);
+    expect(service.requests.first, 'DELETE /v1/meets/$_id');
+  });
+
+  testWidgets('one hour before, with names; not for one asked less than an hour before; off by setting', (
+    tester,
+  ) async {
+    final soon = DateTime(2026, 12, 30, 12, 40);
+    final meets = await phone(
+      tester,
+      meets: [
+        meet(),
+        meet(id: 'c2', starts: [soon]),
+      ],
+    );
+    expect(alerts.wanted.single.at, ms(saturday.subtract(const Duration(hours: 1))));
+    expect(alerts.wanted.single.title, 'Legs at 18:30');
+    expect(alerts.wanted.single.body, 'With Anu and Vishnu.');
+    await tester.core(() => meets.setAlerts(false));
+    expect(alerts.wanted, isEmpty);
+    await tester.core(() => meets.setAlerts(true));
+    expect(alerts.wanted, hasLength(1));
+  });
+
+  testWidgets('a date of a weekly one that is skipped is not on the day and has no alert', (tester) async {
+    final next = saturday.add(const Duration(days: 7));
+    final meets = await phone(
+      tester,
+      meets: [
+        meet(every: true, starts: [saturday, next], skipped: [ms(saturday)]),
+      ],
+    );
+    expect(meets.on(saturday), isEmpty);
+    expect(meets.on(next), hasLength(1));
+    expect(alerts.wanted.single.at, ms(next.subtract(const Duration(hours: 1))));
+  });
+
+  testWidgets('signing out leaves nothing of them', (tester) async {
+    final meets = await phone(tester);
+    await tester.core(meets.online.signOut);
+    expect(meets.all, isEmpty);
+    expect(alerts.wanted, isEmpty);
+  });
+
+  test('a time is said for the day, and every week keeps the wall clock', () {
+    final at = DateTime(2026, 12, 30, 12);
+    expect(whenWords(ms(DateTime(2026, 12, 30, 18, 30)), at), 'Today 18:30');
+    expect(whenWords(ms(DateTime(2026, 12, 31, 8)), at), 'Tomorrow 08:00');
+    expect(whenWords(ms(saturday), at), 'Saturday 18:30');
+    expect(whenWords(ms(DateTime(2027, 1, 16, 18, 30)), at), 'Saturday 16 January 2027 18:30');
+    final weeks = weeklyFrom(DateTime(2027, 3, 20, 18, 30));
+    expect(weeks, hasLength(8));
+    expect({for (final d in weeks) (d.weekday, d.hour, d.minute)}, {(DateTime.saturday, 18, 30)});
+  });
+}

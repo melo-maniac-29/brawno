@@ -42,12 +42,15 @@ const lessLabel = 'Sharing less with your trainer';
 /// After this many faults in a row, a change that takes away no longer holds up the others.
 const _faultsHeld = 5;
 
-/// Ending coaching, sharing less, blocking and removing a follower go before everything else that waits.
+/// Ending coaching, sharing less, blocking, removing a follower and cancelling a planned workout go
+/// before everything else that waits.
 bool _takesAway(Outgoing change) =>
     change.path == coachEnd ||
     change.label == lessLabel ||
     (change.method == 'PUT' && change.path.startsWith('/v1/blocks/')) ||
-    (change.method == 'DELETE' && change.path.startsWith('/v1/followers/'));
+    (change.method == 'DELETE' && change.path.startsWith('/v1/followers/')) ||
+    // Cancelling a planned workout, or one date of it.
+    (change.method == 'DELETE' && change.path.startsWith('/v1/meets/'));
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
 /// and another begin, during any wait.
@@ -439,6 +442,12 @@ class Online extends ChangeNotifier {
   /// or be refused.
   Future<void> _overtaken(String account, String method, String path, Object? body) async {
     if (path == coachEnd) await dropSharing(account);
+    // What was still to be said about one that is cancelled would be refused, or make it anew.
+    if (method == 'DELETE' && !path.contains('?') && path.startsWith('/v1/meets/')) {
+      for (final change in await store.outbox(account: account)) {
+        if (change.path == path || change.path.startsWith('$path/')) await store.outboxRemove(id: change.id);
+      }
+    }
     if (method != 'PUT' || !path.startsWith('/v1/blocks/')) return;
     final person = path.substring('/v1/blocks/'.length);
     for (final change in await store.outbox(account: account)) {
@@ -568,6 +577,8 @@ class Online extends ChangeNotifier {
 
   /// What a change is about: those about the same thing keep their order.
   Future<String> _about(Outgoing change) async {
+    // What is said about one planned workout stays in its order.
+    if (RegExp(r'^/v1/meets/[0-9a-f]+').firstMatch(change.path) case final meet?) return meet[0]!;
     if (change.path.startsWith('/v1/coach/')) return 'coaching ${(jsonDecode(change.body) as Map)['relation']}';
     final person = RegExp(r'^/v1/(?:blocks|follows|followers)/(.+)$').firstMatch(change.path)?[1];
     if (person == null) return change.path;
