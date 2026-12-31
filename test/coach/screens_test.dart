@@ -91,7 +91,8 @@ void main() {
     await tester.load(const AcceptPage(code: code));
     expect(find.text('Rahul wants to be your trainer'), findsOneWidget);
     expect(phone.service.requests, ['POST /v1/coach/preview'], reason: 'nothing is shared by looking');
-    expect(find.textContaining('keeps a copy of it on their phone'), findsOneWidget);
+    expect(find.text('Their app keeps a copy on their phone.'), findsOneWidget);
+    expect(find.textContaining('told to erase'), findsNothing);
     await tester.scrollUntilVisible(
       find.textContaining('Then Rahul’s copy is deleted, on their phone when it is next connected.'),
       100,
@@ -741,5 +742,21 @@ void main() {
     expect(find.text('Not now'), findsOneWidget);
     expect(phone.service.requests.where((r) => r.contains('accept')), isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a code is said to work until a day and its month, also into the next year', (tester) async {
+    final phone = await coachingPhone(tester);
+    final until = DateTime(today().year + 1, 1, 6, 12).millisecondsSinceEpoch;
+    final open = {'code': code, 'expires_at': until};
+    phone.service.answers['GET /v1/coach/invites'] = {
+      'items': [open],
+    };
+    phone.service.answers['POST /v1/coach/invites'] = open;
+    phone.service.answers['GET /v1/coach'] = {'invites': <Object>[]};
+    phone.service.answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'active': 0};
+    await tester.load(const ClientsPage());
+    expect(find.text('Until 6 January'), findsOneWidget);
+    await tester.hit(find.text('Invite someone'));
+    expect(find.text('Read out this code, or send it. It works once, until 6 January.'), findsOneWidget);
   });
 }

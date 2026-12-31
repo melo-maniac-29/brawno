@@ -45,7 +45,7 @@ Future<bool> openInvite(BuildContext context) async {
         children: [
           SheetTitle(
             'Invite one person',
-            about: 'Read out this code, or send it. It works once, until ${fullDay(expires, DateTime.now())}.',
+            about: 'Read out this code, or send it. It works once, until ${codeDay(expires)}.',
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
@@ -75,3 +75,6 @@ Future<bool> openInvite(BuildContext context) async {
   );
   return true;
 }
+
+/// "6 January": a code lives a week, so neither the weekday nor the year says more.
+String codeDay(DateTime day) => '${day.day} ${monthName(day, day)}';

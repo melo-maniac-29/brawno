@@ -343,7 +343,7 @@ class _Code extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(codeGroups(open.code), semanticsLabel: codeSays(open.code), style: AppType.weight(650, 17)),
-              Text('Until ${fullDay(open.expires, now)}', style: AppType.small.copyWith(color: context.colors.dim)),
+              Text('Until ${codeDay(open.expires)}', style: AppType.small.copyWith(color: context.colors.dim)),
             ],
           ),
         ),

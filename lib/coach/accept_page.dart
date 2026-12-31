@@ -172,7 +172,7 @@ class _AcceptPageState extends State<AcceptPage> {
         PageTitle('${from.name} wants to be your trainer'),
         SectionTitle('${from.name} sees'),
         words(alwaysShared),
-        words('Their app keeps a copy of it on their phone. When coaching ends, it is told to erase it.'),
+        words('Their app keeps a copy on their phone.'),
         SectionTitle('${from.name} can'),
         words('Change your plan and coming days. You see each change and can ask for the old one back.'),
         words(
