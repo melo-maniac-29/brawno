@@ -132,7 +132,6 @@ class StandInPhone implements DrivePhone {
 
   /// The token Google's library still has, which may be an old one.
   String? cached;
-  var wifi = true;
   var asked = 0;
   late String folderPath;
 
@@ -160,9 +159,6 @@ class StandInPhone implements DrivePhone {
     allowed = false;
     drive.token = 'token-revoked';
   }
-
-  @override
-  Future<bool> unmetered() async => wifi;
 
   @override
   Future<String> name() async => model;

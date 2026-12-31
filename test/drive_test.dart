@@ -110,15 +110,15 @@ void main() {
       expect(drive.log.length, after, reason: 'nothing changed');
     });
 
-    test('not on a paid or missing connection', () async {
+    test('without a connection it counts as failed, and the next time goes', () async {
       final backup = await backedUp(1);
-      phone.wifi = false;
+      drive.offline = true;
       await train();
       await backup.runIfDue();
-      expect(await kept(), [1]);
-      expect(backup.failingSinceMs, isNull);
-      // The button does what it says on any connection.
-      await backup.backUpNow();
+      expect(backup.failingSinceMs, now.millisecondsSinceEpoch);
+      drive.offline = false;
+      now = now.add(const Duration(hours: 2));
+      await backup.runIfDue();
       expect(await kept(), [1, 2]);
     });
 

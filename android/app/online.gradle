@@ -23,11 +23,3 @@ if (online) {
         implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
     }
 }
-
-if (online) {
-    androidComponents {
-        onVariants(selector().all()) { variant ->
-            variant.sources.manifests.addStaticManifestFile('src/online/AndroidManifest.xml')
-        }
-    }
-}

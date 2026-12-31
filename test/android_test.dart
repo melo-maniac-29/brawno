@@ -86,9 +86,10 @@ void main() {
     }
     // A phone's id for Drive must not travel to another phone.
     expect(part, contains('noBackupFilesDir'));
+    // It backs up on any connection, so nothing asks which one there is.
     expect(manifest, isNot(contains('ACCESS_NETWORK_STATE')));
-    expect(File('android/app/src/online/AndroidManifest.xml').readAsStringSync(), contains('ACCESS_NETWORK_STATE'));
-    expect(File('android/app/online.gradle').readAsStringSync(), contains("'src/online/AndroidManifest.xml'"));
+    expect(File('android/app/src/online/AndroidManifest.xml').existsSync(), isFalse);
+    expect(part, isNot(contains('ConnectivityManager')));
   });
 
   test('the release is refused without the fingerprint of its key', () async {

@@ -1,5 +1,5 @@
 /// What only the phone can do for the Drive backup: ask Google for the one permission, and say
-/// what it is connected to. Android answers in DrivePart.kt, which only a build with the online
+/// what it is called. Android answers in DrivePart.kt, which only a build with the online
 /// part has.
 library;
 
@@ -16,9 +16,6 @@ abstract interface class DrivePhone {
 
   /// Forgets a token Drive no longer takes.
   Future<void> forgetToken(String token);
-
-  /// Whether the connection is one that costs nothing by the amount, as Wi-Fi.
-  Future<bool> unmetered();
 
   /// What the person calls this phone.
   Future<String> name();
@@ -44,9 +41,6 @@ class AndroidDrivePhone implements DrivePhone {
 
   @override
   Future<void> forgetToken(String token) => _channel.invokeMethod<void>('forget', {'token': token});
-
-  @override
-  Future<bool> unmetered() async => await _channel.invokeMethod<bool>('unmetered') ?? false;
 
   @override
   Future<String> name() async => await _channel.invokeMethod<String>('name') ?? 'Phone';

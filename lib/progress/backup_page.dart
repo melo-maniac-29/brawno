@@ -43,7 +43,7 @@ String _holds(BackupSummary s) {
 int? _later(int? a, int? b) => a == null || b == null ? a ?? b : max(a, b);
 
 /// What the top of the page says of the Drive backup. "Not backed up since" only after three days of
-/// trying: a day without Wi-Fi is nothing to worry about.
+/// trying: a day without a connection is nothing to worry about.
 String _driveLine(DriveBackup drive) {
   final last = drive.lastMs, failing = drive.failingSinceMs;
   if (failing != null && drive.now().millisecondsSinceEpoch - failing >= const Duration(days: 3).inMilliseconds) {
@@ -92,7 +92,7 @@ class _BackupRowState extends State<BackupRow> {
       final last = _later(_last, driveBackup?.lastMs);
       return ValueRow(
         'Backup',
-        under: driveBackup?.on ?? false ? 'Google Drive, every day on Wi‑Fi' : 'Your workouts are only on this phone',
+        under: driveBackup?.on ?? false ? 'Google Drive, every day' : 'Your workouts are only on this phone',
         value: last == null ? 'Never' : capitalised(relativeDay(dayOf(last), DateTime.now(), inText: true)),
         onTap: _open,
       );
@@ -337,7 +337,7 @@ class _BackupPageState extends State<BackupPage> {
                         : 'The backups in Google Drive are not all deleted yet. Brawno tries again.',
                   ),
                 if (other != null) _Words(other),
-                SwitchRow('Google Drive', under: 'Every day, on Wi‑Fi', value: on, onChanged: (_) => _switch(drive)),
+                SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
               ],
               if (_drive != null)
                 ValueRow(

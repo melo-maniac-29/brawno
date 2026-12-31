@@ -2,7 +2,6 @@ package app.brawno
 
 import android.app.Activity
 import android.content.Intent
-import android.net.ConnectivityManager
 import android.os.Build
 import android.provider.Settings
 import com.google.android.gms.auth.GoogleAuthUtil
@@ -44,9 +43,6 @@ class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
                     )
                     "token" -> token(call.argument("ask")!!, result)
                     "forget" -> forget(call.argument("token")!!, result)
-                    "unmetered" -> result.success(
-                        activity.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == false,
-                    )
                     "name" -> result.success(
                         Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)
                             ?: Build.MODEL,
