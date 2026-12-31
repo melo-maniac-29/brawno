@@ -27,7 +27,7 @@ The files that draw the 3D figure, and in a build with online features what is u
 
 The files of a few simple stretches and walks come inside the app and are not downloaded.
 
-Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Loaded movements**. The app sends nothing about
+Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Saved 3D pictures**. The app sends nothing about
 you with these requests. As with any download, GitHub receives your IP address, the name of the file, which tells
 it which exercise it is, and the time. GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
@@ -103,7 +103,7 @@ app of someone 18 or older also asks once who their trainer and clients are.
 
 - That you sign in with Google, and Google's number for you.
 - The month from which you are 18, worked out from the month and year of birth you give. Not the date itself.
-- What you put in your profile: name, handle, a line, town and links. Anyone can see it.
+- What you put in your profile: name, username, a line, town and links. Anyone can see it.
 - Your avatar, if you make one: a few letters that say which hair, colours and clothes you chose. Anyone can see it.
   It is not made from a photo of you: it is put together from drawings that come inside the app.
 - What you choose to [show on your profile](#what-your-profile-shows).
@@ -112,13 +112,13 @@ app of someone 18 or older also asks once who their trainer and clients are.
   never part of them.
 - That you are counted on a plan, only if you say so. Others see the number of people, not who.
 - What you report, and what you wrote about it.
-- While you are in a team workout, what is under [Team workouts](#team-workouts).
-- The team workouts you plan or are asked to, what is under [Planned workouts](#planned-workouts).
+- While you are in a workout together, what is under [Workouts together](#workouts-together).
+- The workouts together you plan or are asked to, what is under [Planned workouts](#planned-workouts).
 - That you are signed in (for 90 days), which changes have been made so that none is made twice (30 days), and how
-  many you made today, including team workouts started and tries at joining one.
+  many you made today, including workouts together started and tries at joining one.
 
 Under 13 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
-cannot take part in team workouts.
+cannot work out together.
 
 The service uses your network address to limit how much one address can ask, and does not store it. It keeps no
 log of requests; a fault in the service is logged without what you sent.
@@ -129,11 +129,12 @@ Three things about your training can be on your profile. All are off until you t
 phone works each one out and sends only the small summary below, never your workouts, sets, notes, body weight or the
 time of day.
 
-| Part | What is sent | Who you can let see it |
-|---|---|---|
-| My year | How many workouts you did in each of the last 52 weeks, not on which days | Friends, or anyone |
-| One exercise over time | The exercise you pick, a number of reps, and the heaviest weight for them in each of up to 12 months | Friends, or anyone |
-| My week | This week's seven days: the name of the workout and how many you did. It says when you are out | Friends only |
+- **My year:** how many workouts you did in each of the last 52 weeks, not on which days. You can let friends see it,
+  or anyone.
+- **One exercise over time:** the exercise you pick, a number of times, and the heaviest weight for them in each of up
+  to 12 months. You can let friends see it, or anyone.
+- **My week:** this week's seven days: the name of the workout and how many you did. It says when you are out, so you
+  can let only friends see it.
 
 A friend is someone you follow who follows you, both 18 or older. "Anyone" means anyone 18 or older who is signed in;
 without an account, and under 18, nobody sees these parts. You also say whether friends may put your name on pictures
@@ -158,31 +159,31 @@ your choice of who may see that part stays. Blocking someone or no longer follow
 as your phone is connected. Signing out keeps it, like the rest of your profile. Cloudflare can restore the database
 as it was for some days afterwards (7 on the free plan).
 
-### People
+### Friends
 
 Nobody can find you by your name, nothing is suggested and your contacts are never read. Somebody reaches your profile
-with your handle: typed, sent as a link, or read by their phone's camera from your code. A plan you published leads
+with your username: typed, sent as a link, or read by their phone's camera from your code. A plan you published leads
 there too. The code is drawn on your
-phone and holds only the link, `https://brawno.pages.dev/u/` and your handle. The app uses no camera.
+phone and holds only the link, `https://brawno.pages.dev/u/` and your username. The app uses no camera.
 
-When you open **People**, the app asks the service whom you follow each other with, your newest followers and how many
+When you open **Friends**, the app asks the service whom you follow each other with, your newest followers and how many
 there are of each. **Account** asks how many you have blocked. A friend who shows you their week is listed with whether they train today. Your phone keeps the
 last such list, so that you can read it without internet, and which followers are new; signing out erases both. You
 can remove a follower. They are not told, and may follow you again; blocking stops that.
 
 **Rules** and the lines "Saving means you accept the rules." and "Publishing means you accept the rules." open the website in your phone's browser.
 
-### Team workouts
+### Workouts together
 
-A team workout lets up to 8 adults see each other's workout while they train. Whoever starts it gets a code and a
+A workout together lets up to 8 adults see each other's workout while they train. Whoever starts it gets a code and a
 link, and can invite people who follow them and whom they follow. It needs a name on your profile. Nothing about your
 workout goes to anyone unless you start or join one.
 
-**What the others in it see:** your name, handle and avatar; which exercise and set you are on and how long you still rest;
-the sets you have done, with their reps, weights, times and distances; whether you have finished; whether your phone
+**What the others in it see:** your name, username and avatar; which exercise and set you are on and how long you still rest;
+the sets you have done, with how many times, weights, durations and distances; whether you have finished; whether your phone
 is connected and when it last said something; and your cheers. With **Hide my weights** on they do not see your
 weights, also not those already shown. If you start one, they see the workout's name, its exercises (with the names
-of exercises you made) and the planned sets, reps and rest. Anyone who has the code or link and an account can see
+of exercises you made) and the planned sets, times and rest. Anyone who has the code or link and an account can see
 that and your name before joining. They never see your history, notes, body weight or planned weights. An exercise
 you made and do instead of a planned one is shown only as another exercise.
 
@@ -194,7 +195,7 @@ routine as their workout: its exercises (with those you made) and planned sets s
 and its history, and they are asked afterwards whether to keep it among their routines. Apart from that, nothing of
 your routine or your exercises stays on their phone. A phone that could not reach the service keeps a note of what it
 still has to tell (that you left or finished) until the session's end. Your own workout is yours as always and stays on
-your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that long
+your phone. Cloudflare keeps recovery copies of the storage a workout together runs in for up to 30 days, so for that long
 deleted data still exists in them.
 
 **Who you trained with** stays on your phone with the workout: the name and account number of each of the others who did a set, so
@@ -208,28 +209,28 @@ the picture once you switch it on.
 
 ### Planned workouts
 
-A team workout can have a day. You ask people you follow who follow you, both 18 or older, or send its code. It can
+A workout together can have a day. You ask people you follow who follow you, both 18 or older, or send its code. It can
 be every week. "Send the link" shares an address of the website with the code in it, where you send it. Opened on a
 phone without the app, or before the phone knows the app takes such addresses, the browser asks Cloudflare for that
 page, code and all.
 
 **What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
 the workout (its name and description, exercises, names of exercises you made, and planned sets,
-reps and rest, as for a team workout; the app sends no notes and no weights); who was asked, their answer, whether they have opened it, and which dates of a
+times and rest, as for a workout together; the app sends no notes and no weights); who was asked, their answer, whether they have opened it, and which dates of a
 weekly one they skip.
 
-**Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
-answer, and which dates someone skips. They also see which of them have started the team workout of a date and are
+**Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, username, avatar and
+answer, and which dates someone skips. They also see which of them have started the workout together of a date and are
 still in it. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
-planner's name, handle and avatar, the dates and the workout before answering. People you block, or who blocked you,
+planner's name, username and avatar, the dates and the workout before answering. People you block, or who blocked you,
 are not shown to you. Blocking, or either of you no longer following the other, takes each of you out of what the
 other planned.
 
 **How long it is kept:** until the day after its last date. A cancelled one loses its workout and who was asked at
 once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
-ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
+ordinary workout together, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
-The app asks the service about them: when you open it, at most every 15 minutes; every time you open People or a
+The app asks the service about them: when you open it, at most every 15 minutes; every time you open Friends or a
 planned workout; after your own changes; and when a [message](#messages-through-google) arrives. Without an account it
 asks nothing.
 
@@ -267,19 +268,19 @@ does not copy.
 
 ### What stays after deleting your account
 
-**You**, **Settings**, **Account**, **Delete account** removes all of the above at
+**You**, **Settings**, **Your account**, **Delete account** removes all of the above at
 once, with these exceptions:
 
 - A scrambled form of your Google number, which names nobody without the service's secret, with a reason and an
   end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
-- The same scrambled number with how many changes, sign-ins, team workouts and tries at joining you made that day,
+- The same scrambled number with how many changes, sign-ins, workouts together and tries at joining you made that day,
   and how many things to or from a trainer you sent, until the next day.
-- A handle you used for 7 days or more, or one a maintainer took away, is held for 90 days so that nobody else
+- A username you used for 7 days or more, or one a maintainer took away, is held for 90 days so that nobody else
   takes it, and a scrambled form of the id of every plan is kept for good, for the same reason. Neither says whose
   it was.
-- Cloudflare keeps recovery copies of the database for 7 days, and of the storage a team workout runs in and of the
+- Cloudflare keeps recovery copies of the database for 7 days, and of the storage a workout together runs in and of the
   store of a client's shared training for up to
   30 days, so for that long deleted data still exists in them.
 - Plans that others saved to their phones stay there.
@@ -333,13 +334,13 @@ profile open in your browser and are then between you and that site.
 The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
 same way: your own profile as the service last gave it, who sees which part of your
 training and the summaries last sent for it, the last 8 profiles you opened, so that they show without internet, what
-[People](#people) keeps, and your clients' avatars.
+[Friends](#friends) keeps, and your clients' avatars.
 Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
 stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
-published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
-told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
-you have not said whether to keep. Signing out leaves the team workout first and throws away what has not been sent,
+published, the plans you are counted on, which workout together you are in, your two settings for it, what it has not been
+told yet (with the sets of your last message, if you finished without a connection) and the routine of a workout together
+you have not said whether to keep. Signing out leaves the workout together first and throws away what has not been sent,
 except a leave the service has not heard of yet, and so does moving to a new phone. An end of coaching that has not
 been sent is tried once more first; if it cannot go, you are told who can still see your training, and can stay signed
 in.
