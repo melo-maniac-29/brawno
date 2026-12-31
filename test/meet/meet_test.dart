@@ -13,6 +13,8 @@ const _anu = 'b1000000000000000000000000000000';
 const _id = 'c1000000000000000000000000000000';
 
 class _Alerts implements MeetAlerts {
+  @override
+  Future<void> clear() async {}
   var wanted = <MeetAlert>[];
 
   @override

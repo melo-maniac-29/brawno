@@ -35,6 +35,9 @@ class _Phone implements PushPhone {
 }
 
 class _Alerts implements MeetAlerts {
+  var cleared = 0;
+  @override
+  Future<void> clear() async => cleared++;
   @override
   Future<void> set(List<MeetAlert> alerts) async {}
   @override
@@ -114,6 +117,16 @@ void main() {
     service.answers['DELETE /v1/sessions/current'] = null;
     await tester.core(online!.signOut);
     expect(phone.log.last, 'off');
+  });
+
+  testWidgets('a sign-in the service ended takes away what is shown', (tester) async {
+    await start(tester);
+    await tester.core(() => push!.answer(true));
+    service.answers['GET /v1/me/inbox'] = FakeService.error(401, 'signed_out');
+    await tester.core(() => meets!.sync(force: true));
+    expect(online!.signedIn, isFalse);
+    expect(phone.log.last, 'off');
+    expect((meets!.alerts as _Alerts).cleared, 1);
   });
 
   testWidgets('the question is asked once, with the reason first', (tester) async {

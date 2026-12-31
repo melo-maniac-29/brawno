@@ -26,6 +26,23 @@ import java.util.Calendar
 import java.util.Locale
 
 private const val CHANNEL = "others"
+private const val TAG = "push"
+
+/** Held around every check and write of [state] and what is shown: messages arrive beside "off". */
+private val lock = Any()
+
+/**
+ * Takes away what is shown: the alerts from other people, which name them. With [planned] also those an
+ * hour before a planned workout (lib/meet/alerts.dart).
+ */
+private fun takeAway(context: Context, planned: Boolean = false) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    for (shown in manager.activeNotifications) {
+        if (shown.tag == TAG || planned && shown.notification.channelId == "meet") {
+            manager.cancel(shown.tag, shown.id)
+        }
+    }
+}
 
 /** For which account messages are shown, and the planned workouts it last had. In no backup. */
 private fun state(context: Context) = AtomicFile(File(context.noBackupFilesDir, "push.json"))
@@ -53,26 +70,29 @@ class PushPart(private val activity: Activity, messenger: BinaryMessenger) {
         open = heard
         channel.setMethodCallHandler { call, result ->
             try {
-                when (call.method) {
-                    "available" -> result.success(true)
-                    "on" -> on(call.argument("account")!!, result)
-                    "off" -> {
-                        // Never registered: nothing to take back, and Google is not to hear of this phone.
-                        if (readState(activity) == null) return@setMethodCallHandler result.success(null)
-                        state(activity).delete()
-                        // Without internet Google keeps the address; nothing is shown for it here.
-                        FirebaseMessaging.getInstance().unregister()
-                            .addOnCompleteListener { result.success(null) }
-                    }
-                    "known" -> {
-                        val account = call.argument<String>("account")!!
-                        val inbox = JSONObject(call.argument<String>("inbox")!!)
-                        if (readState(activity)?.optString("account") == account) {
-                            writeState(activity, JSONObject().put("account", account).put("known", inbox.getJSONArray("meets")))
+                synchronized(lock) {
+                    when (call.method) {
+                        "available" -> result.success(true)
+                        "on" -> on(call.argument("account")!!, result)
+                        "off" -> {
+                            takeAway(activity)
+                            // Never registered: nothing to take back, and Google is not to hear of this phone.
+                            if (readState(activity) == null) return@synchronized result.success(null)
+                            state(activity).delete()
+                            // Without internet Google keeps the address; nothing is shown for it here.
+                            FirebaseMessaging.getInstance().unregister()
+                                .addOnCompleteListener { result.success(null) }
                         }
-                        result.success(null)
+                        "known" -> {
+                            val account = call.argument<String>("account")!!
+                            val inbox = JSONObject(call.argument<String>("inbox")!!)
+                            if (readState(activity)?.optString("account") == account) {
+                                writeState(activity, JSONObject().put("account", account).put("known", inbox.getJSONArray("meets")))
+                            }
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
                     }
-                    else -> result.notImplemented()
                 }
             } catch (e: Exception) {
                 result.error("phone", "The phone could not do that.", null)
@@ -83,6 +103,8 @@ class PushPart(private val activity: Activity, messenger: BinaryMessenger) {
     /** Registers with Google and gives the address the service is to send to, or null. */
     private fun on(account: String, result: MethodChannel.Result) {
         val had = readState(activity)?.takeIf { it.optString("account") == account }
+        // Another account now: nothing of the one before stays.
+        if (had == null) takeAway(activity)
         writeState(activity, had ?: JSONObject().put("account", account))
         FirebaseMessaging.getInstance().register()
             .continueWithTask { registered ->
@@ -120,8 +142,14 @@ class Messages : FirebaseMessagingService() {
         var inbox: JSONObject? = null
         if (kind != "trainer") {
             try {
-                // The session has ended: there is nobody here to tell.
-                inbox = fetch(token) ?: return
+                inbox = fetch(token)
+                // The session has ended: there is nobody here to tell, and nothing of theirs stays.
+                if (inbox == null) {
+                    synchronized(lock) {
+                        if (readState(this)?.optString("account") == account) takeAway(this, planned = true)
+                    }
+                    return
+                }
             } catch (e: Exception) {
                 // Not in time: the general sentence.
             }
@@ -131,10 +159,12 @@ class Messages : FirebaseMessagingService() {
         val said = runCatching {
             pushWords(kind, account, meets, kept.optJSONArray("known"), inbox?.optBoolean("more") == true, now, ::moment)
         }.getOrNull() ?: pushWords(kind, account, null, null, false, now, ::moment) ?: return
-        // Still the same account: fetching took a while.
-        if (readState(this)?.optString("account") != account) return
-        show(manager, said)
-        if (meets != null) writeState(this, JSONObject().put("account", account).put("known", meets))
+        synchronized(lock) {
+            // Still the same account: fetching took a while.
+            if (readState(this)?.optString("account") != account) return
+            show(manager, said)
+            if (meets != null) writeState(this, JSONObject().put("account", account).put("known", meets))
+        }
     }
 
     /** The planned workouts, or null if the sign-in has ended. Throws when they do not come in time. */
@@ -193,6 +223,6 @@ class Messages : FirebaseMessagingService() {
             .setAutoCancel(true)
             .build()
         // Never the number of the rest timer's or a planned workout's own alert: the tag keeps them apart.
-        manager.notify("push", id, notification)
+        manager.notify(TAG, id, notification)
     }
 }

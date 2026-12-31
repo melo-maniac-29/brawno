@@ -3,6 +3,8 @@
 /// Nothing is registered until someone signed in and 18 or older has said yes.
 library;
 
+import 'dart:async';
+
 import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
@@ -66,11 +68,27 @@ Future<Push?> configuredPush(Online online, {required void Function() onMessage}
 
 class Push extends ChangeNotifier {
   Push(this.online, this.phone) {
-    online.onLeave.add(_leave);
+    _of = online.accountId;
+    online.addListener(_heard);
   }
 
   final Online online;
   final PushPhone phone;
+
+  String? _of;
+
+  /// Signed out, by choice or because the service ended the sign-in: off, and nothing stays shown.
+  void _heard() {
+    final before = _of;
+    _of = online.accountId;
+    if (before != null && before != _of) unawaited(_off());
+  }
+
+  @override
+  void dispose() {
+    online.removeListener(_heard);
+    super.dispose();
+  }
 
   Map<String, dynamic>? get _chosen => online.kept[_kept] as Map<String, dynamic>?;
 
@@ -130,7 +148,7 @@ class Push extends ChangeNotifier {
     }
   }
 
-  Future<void> _leave() async {
+  Future<void> _off() async {
     try {
       await phone.off();
     } on Object catch (e) {
