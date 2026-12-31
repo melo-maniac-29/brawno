@@ -1,5 +1,5 @@
-//! Messages through Google. A message holds a [`Kind`] and, for a planned workout, which one:
-//! `{"kind": "asked", "meet": "<id>"}`. The phone makes the words.
+//! Messages through Google. A message holds a [`Kind`] and nothing else: `{"kind": "asked"}`. No
+//! name, date, workout or id. The phone asks for the rest itself and makes the words.
 
 use serde::{Deserialize, Serialize};
 

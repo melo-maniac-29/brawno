@@ -1,5 +1,5 @@
-//! Messages through Google (Firebase Cloud Messaging, HTTP v1). A message is a kind and, for a
-//! planned workout, which one; the phone makes the words. They are sent after the answer has gone,
+//! Messages through Google (Firebase Cloud Messaging, HTTP v1). A message is a kind and nothing
+//! else; the phone makes the words. They are sent after the answer has gone,
 //! so sending never holds up or fails what caused it.
 //!
 //! Without the secret `FCM_SERVICE_ACCOUNT` (the service account's JSON key) no address is kept,
@@ -42,11 +42,17 @@ const AT_ONCE: usize = 6;
 /// One thing to tell some people.
 pub struct Note {
     kind: Kind,
-    /// Which planned workout.
-    meet: Option<String>,
     /// Who did it. Nobody with a block either way hears of it.
     by: String,
     to: Vec<String>,
+}
+
+/// What a message needs to read. A failure means no message, never a failed request.
+pub fn or_none<T: Default>(found: Answer<T>) -> T {
+    found.unwrap_or_else(|fail| {
+        fail.log("message");
+        T::default()
+    })
 }
 
 /// Whether messages are sent at all.
@@ -56,12 +62,11 @@ pub fn on(env: &Env) -> bool {
 
 impl Call {
     /// To be sent once the request is answered.
-    pub fn tell(&mut self, kind: Kind, meet: Option<&str>, by: &str, mut to: Vec<String>) {
+    pub fn tell(&mut self, kind: Kind, by: &str, mut to: Vec<String>) {
         to.retain(|id| id != by);
         if !to.is_empty() && on(&self.env) {
             self.notes.push(Note {
                 kind,
-                meet: meet.map(str::to_string),
                 by: by.to_string(),
                 to,
             });
@@ -193,10 +198,7 @@ async fn send(env: &Env, note: Note) -> Answer<()> {
     let phones = store::all::<Phone>(sql!(&db, query, people, wanted)?).await?;
 
     let access = access(&key, now).await?;
-    let data = match &note.meet {
-        Some(meet) => serde_json::json!({ "kind": note.kind, "meet": meet }),
-        None => serde_json::json!({ "kind": note.kind }),
-    };
+    let data = serde_json::json!({ "kind": note.kind });
     // That it has begun is of no use to hear tomorrow.
     let ttl = if note.kind == Kind::Started {
         "10800s"
@@ -207,6 +209,8 @@ async fn send(env: &Env, note: Note) -> Answer<()> {
         "https://fcm.googleapis.com/v1/projects/{}/messages:send",
         key.project_id
     );
+    // At most 7 others (PEOPLE) with 5 phones each and one token: under the free plan's 50 outside
+    // requests for one of ours.
     for some in phones.chunks(AT_ONCE) {
         let sends = some.iter().map(|phone| {
             let message = serde_json::json!({ "message": {

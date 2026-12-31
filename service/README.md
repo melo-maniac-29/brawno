@@ -294,8 +294,8 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   checked as a team's is. `look`, and an answer by code, count with the 40 tries a day at team codes.
 - **Kept** until the day after its last date (the daily job). A cancelled one keeps no plan and nobody's name, except
   the plan while a report about its host is open, 30 days at most.
-- **No push.** The app asks `GET /v1/me/inbox` when it is opened, at most every 15 minutes, and after its own
-  changes. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true). It gives
+- **Asking.** The app asks `GET /v1/me/inbox` when it is opened, at most every 15 minutes, after its own changes and
+  when a [message](#messages-through-google) arrives. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true). It gives
   40 at most and counts against an account's requests a minute.
 - Names typed into one are the host's: they can be reported as a profile is. `./review meets <account>` shows them
   and `clear-profile` takes them away.
@@ -324,6 +324,27 @@ and **18,000 rows written** (18% of 100,000), the tidying up included. **The liv
 333 workouts of an hour for three write about 80,000 of the 100,000 object rows a day
 ([above](#what-the-free-plan-holds)), so about 1,200 such people a day fit on the free plan, if all of them train
 together every day.
+
+## Messages through Google
+
+[`src/push.rs`](src/push.rs), types in [`rust/api/src/push.rs`](../rust/api/src/push.rs). Firebase Cloud Messaging
+(HTTP v1), only with the secret `FCM_SERVICE_ACCOUNT` (a service account's JSON key,
+[setup](../docs/releasing.md#set-up-messages-through-google-once)). Without it no address is kept and nothing is sent.
+
+| | | Signed in |
+|---|---|---|
+| `PUT /v1/me/push/{address}` | This phone's Firebase installation id, with `{"kinds":[…]}` (all if left out). Under 18 nothing is kept. 204 | yes |
+| `DELETE /v1/me/push/{address}` | No more to this phone | yes |
+
+- A message is `{"kind":"asked"}` and nothing else: `asked`, `answered`, `changed`, `cancelled`, `started`,
+  `trainer`. High priority, kept by Google for a day (`started` for 3 hours).
+- Sent after the answer has gone (`waitUntil`). A failure is logged and changes nothing about the request.
+- At most 5 phones an account and 20 messages a day to each account. One request sends at most 36 outside requests
+  (7 people with 5 phones, and Google's token), under the free plan's 50.
+- Nobody with a block either way is told. `trainer` at most once in 10 minutes for a client.
+- An address goes with its sign-in, after 60 days unused (the daily job), with the account, and when Google says it
+  is gone.
+- `0006_push.sql` adds a table and three columns. Apply it before deploying this Worker.
 
 ## Rules worth knowing
 
@@ -461,7 +482,7 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts'. `0001_first.sql` has
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages'. `0001_first.sql` has
 run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).

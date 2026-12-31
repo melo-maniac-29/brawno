@@ -567,18 +567,18 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
         return Err(Fail::new(Code::Changed));
     }
     if did && push::on(&call.env) {
-        let (asked, others): (Vec<String>, Vec<String>) = guests(call, id, false, None)
-            .await?
-            .into_iter()
-            .partition(|p| added.contains(p));
-        call.tell(Kind::Asked, Some(id), &caller.id, asked);
+        let (asked, others): (Vec<String>, Vec<String>) =
+            push::or_none(guests(call, id, false, None).await)
+                .into_iter()
+                .partition(|p| added.contains(p));
+        call.tell(Kind::Asked, &caller.id, asked);
         if let Some(moved) = differs {
             // Another time asks everyone again, also who had said no.
             let others = others
                 .into_iter()
                 .filter(|p| moved || !refused.contains(p))
                 .collect();
-            call.tell(Kind::Changed, Some(id), &caller.id, others);
+            call.tell(Kind::Changed, &caller.id, others);
         }
     }
     let meet = live(call, "id", id).await?;
@@ -672,26 +672,7 @@ async fn say(
         return Ok(());
     }
     // What the host knows already is not told again.
-    #[derive(Deserialize)]
-    struct Before {
-        answer: String,
-        skipped: String,
-    }
-    let query = "SELECT answer, skipped FROM meet_people WHERE meet_id = ?1 AND account_id = ?2";
-    let news = if push::on(&call.env) {
-        let before = store::one::<Before>(sql!(&call.db, query, id, caller.id)?).await?;
-        match (reply.start, before) {
-            (None, before) => before.is_none_or(|b| b.answer != said),
-            (Some(start), Some(before)) => {
-                let skipped: Vec<i64> =
-                    serde_json::from_str(&before.skipped).map_err(Fail::internal)?;
-                skipped.contains(&start) != (said == "no")
-            }
-            (Some(_), None) => false,
-        }
-    } else {
-        false
-    };
+    let news = push::on(&call.env) && push::or_none(news(call, id, caller, reply, said).await);
     let statement = match reply.start {
         None => {
             // Asked again in the statement: a change, a block or one person too many may have come.
@@ -744,12 +725,7 @@ async fn say(
     let did = store::once(&call.db, write, call.now, statements).await?;
     if store::seen(&call.db, write).await? {
         if did && news {
-            call.tell(
-                Kind::Answered,
-                Some(id),
-                &caller.id,
-                vec![meet.host_id.clone()],
-            );
+            call.tell(Kind::Answered, &caller.id, vec![meet.host_id.clone()]);
         }
         return Ok(());
     }
@@ -760,6 +736,26 @@ async fn say(
     } else {
         Code::NotFound
     }))
+}
+
+/// Whether an answer says something else than the one there is.
+async fn news(call: &Call, id: &str, caller: &Caller, reply: &Reply, said: &str) -> Answer<bool> {
+    #[derive(Deserialize)]
+    struct Before {
+        answer: String,
+        skipped: String,
+    }
+    let query = "SELECT answer, skipped FROM meet_people WHERE meet_id = ?1 AND account_id = ?2";
+    let before = store::one::<Before>(sql!(&call.db, query, id, caller.id)?).await?;
+    Ok(match (reply.start, before) {
+        (None, before) => before.is_none_or(|b| b.answer != said),
+        (Some(start), Some(before)) => {
+            let skipped: Vec<i64> =
+                serde_json::from_str(&before.skipped).map_err(Fail::internal)?;
+            skipped.contains(&start) != (said == "no")
+        }
+        (Some(_), None) => false,
+    })
 }
 
 /// Takes one date of it out, or all of it back.
@@ -795,7 +791,7 @@ pub async fn cancel(call: &mut Call, id: &str) -> Answer {
     let date = one.filter(|_| !all);
     let over = date.is_some_and(|start| start <= call.now - OVER_MS);
     let told = if push::on(&call.env) && !meet.gone(call.now) && !over {
-        guests(call, id, true, date).await?
+        push::or_none(guests(call, id, true, date).await)
     } else {
         Vec::new()
     };
@@ -819,7 +815,7 @@ pub async fn cancel(call: &mut Call, id: &str) -> Answer {
         vec![sql!(&call.db, query, id, one)?]
     };
     if store::once(&call.db, &write, call.now, statements).await? {
-        call.tell(Kind::Cancelled, Some(id), &caller.id, told);
+        call.tell(Kind::Cancelled, &caller.id, told);
     }
     reply::done()
 }
@@ -835,6 +831,18 @@ async fn guests(call: &Call, id: &str, coming: bool, date: Option<i64>) -> Answe
         AND (?3 IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(skipped) WHERE value = ?3))";
     let coming = i64::from(coming);
     let rows: Vec<Id> = store::all(sql!(&call.db, query, id, coming, date)?).await?;
+    Ok(rows.into_iter().map(|r| r.account_id).collect())
+}
+
+/// Who said they come to the date at `start`.
+async fn coming(call: &Call, id: &str, start: i64) -> Answer<Vec<String>> {
+    #[derive(Deserialize)]
+    struct Id {
+        account_id: String,
+    }
+    let query = "SELECT account_id FROM meet_people WHERE meet_id = ?1 AND answer = 'yes'
+        AND NOT EXISTS (SELECT 1 FROM json_each(skipped) WHERE value = ?2)";
+    let rows: Vec<Id> = store::all(sql!(&call.db, query, id, start)?).await?;
     Ok(rows.into_iter().map(|r| r.account_id).collect())
 }
 
@@ -900,17 +908,9 @@ pub async fn start(call: &mut Call, id: &str) -> Answer {
     match opened {
         Ok(()) => {
             if push::on(&call.env) {
-                #[derive(Deserialize)]
-                struct Id {
-                    account_id: String,
-                }
-                let query =
-                    "SELECT account_id FROM meet_people WHERE meet_id = ?1 AND answer = 'yes'
-                    AND NOT EXISTS (SELECT 1 FROM json_each(skipped) WHERE value = ?2)";
-                let rows: Vec<Id> = store::all(sql!(&call.db, query, id, start)?).await?;
-                let mut to: Vec<String> = rows.into_iter().map(|r| r.account_id).collect();
+                let mut to = push::or_none(coming(call, id, start).await);
                 to.push(meet.host_id.clone());
-                call.tell(Kind::Started, Some(id), &caller.id, to);
+                call.tell(Kind::Started, &caller.id, to);
             }
             team::current_team(call, &caller).await
         }

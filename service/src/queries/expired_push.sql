@@ -1,1 +1,1 @@
-DELETE FROM push_tokens WHERE seen_day < ?1 / 86400000 - 60
+DELETE FROM push_tokens WHERE seen_day < CAST(?1 / 86400000 AS INTEGER) - 60

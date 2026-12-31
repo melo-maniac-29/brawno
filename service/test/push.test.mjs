@@ -1,7 +1,7 @@
 // Messages through Google: whose phones are kept, who is told what, and that nothing else changes.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { coachServer } from './coach_harness.mjs'
+import { change, coachServer, week } from './coach_harness.mjs'
 import { DAY, HOUR, hex, routine } from './meet_harness.mjs'
 import { account as serviceAccount, fcmStandIn, pushServer } from './push_harness.mjs'
 
@@ -35,8 +35,9 @@ test('a phone’s address is kept, five at most for each account, and can be tak
 })
 
 test('under 18 nothing is kept', async () => {
-  const { register, stored, person } = await pushServer()
-  await register(await person('Kid', { born: { year: new Date().getFullYear() - 15, month: 1 } }))
+  const { register, stored, account } = await pushServer()
+  // No name: under 18 no profile is kept.
+  await register(await account({ born: { year: new Date().getFullYear() - 15, month: 1 } }))
   assert.deepEqual(await stored(), [])
 })
 
@@ -78,13 +79,13 @@ test('without the key the service works as before, keeps no address and sends no
   assert.deepEqual(fetched.filter((url) => !url.endsWith('/certs')), [])
 })
 
-test('asked, answered, changed and cancelled: each to who it concerns, holding only a kind and which one', async () => {
+test('asked, answered, changed and cancelled: each to who it concerns, holding only a kind', async () => {
   const { phones, make, answer, arrived, got, ok, google, logs } = await pushServer()
   const [host, guest] = await phones()
   const id = hex()
   await make(host, { id, people: [guest.id] })
   const [asked] = await arrived()
-  assert.deepEqual(asked, { fid: guest.fid, data: { kind: 'asked', meet: id }, android: { priority: 'HIGH', ttl: '86400s' } })
+  assert.deepEqual(asked, { fid: guest.fid, data: { kind: 'asked' }, android: { priority: 'HIGH', ttl: '86400s' } })
 
   assert.equal((await answer(guest, id, { answer: 'yes', version: 1 })).status, 200)
   assert.deepEqual(await got(host, guest), [[0, 'answered']])
@@ -214,7 +215,8 @@ test('a trainer’s changes to the plan tell the client once in ten minutes', as
   const [trainer, client] = [await person(), await person()]
   await follow(trainer, client)
   await ok('PUT', `/v1/me/push/fid_of_the_client_0001`, { token: client.token, body: {} })
-  await pair(trainer, client)
+  await pair({}, trainer, client)
+  const edit = () => plan(trainer, client, [change('week', week())])
   const settle = async () => {
     let before = -1
     while (before !== fetched.length) {
@@ -224,10 +226,25 @@ test('a trainer’s changes to the plan tell the client once in ten minutes', as
     return fcm.sent.splice(0).map((m) => m.data)
   }
   await settle()
-  await plan(trainer, client)
-  await plan(trainer, client)
+  await edit()
+  await edit()
   assert.deepEqual(await settle(), [{ kind: 'trainer' }])
   await db.prepare('UPDATE coaching SET told_ms = told_ms - 600000').run()
-  await plan(trainer, client)
+  await edit()
   assert.deepEqual(await settle(), [{ kind: 'trainer' }])
+})
+
+test('the most one request can send stays under the free plan’s outside requests', async () => {
+  const { make, arrived, person, follow, register } = await pushServer()
+  const host = await person()
+  const guests = []
+  for (let i = 0; i < 7; i++) {
+    const one = await person()
+    await follow(host, one)
+    for (let phone = 0; phone < 6; phone++) await register(one)
+    guests.push(one)
+  }
+  await make(host, { people: guests.map((g) => g.id) })
+  // Five phones each, the sixth having made the first one go: 35 and one for the token.
+  assert.equal((await arrived()).length, 35)
 })

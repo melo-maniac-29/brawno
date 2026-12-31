@@ -699,14 +699,13 @@ pub async fn plan(call: &mut Call, client: &str) -> Answer {
     if push::on(&call.env) && response.status_code() == 200 {
         let query = "UPDATE coaching SET told_ms = ?3 WHERE client_id = ?1 AND n = ?2 AND told_ms <= ?3 - 600000
                      RETURNING 1 AS n";
-        let due = sql!(&call.db, query, found.client_id, found.n, call.now)?;
-        if store::number(due).await? != 0 {
-            call.tell(
-                Kind::Trainer,
-                None,
-                &caller.id,
-                vec![found.client_id.clone()],
-            );
+        let due = sql!(&call.db, query, found.client_id, found.n, call.now);
+        let due = match due {
+            Ok(due) => push::or_none(store::number(due).await),
+            Err(fail) => push::or_none(Err(fail)),
+        };
+        if due != 0 {
+            call.tell(Kind::Trainer, &caller.id, vec![found.client_id.clone()]);
         }
     }
     Ok(response)

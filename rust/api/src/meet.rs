@@ -1,7 +1,8 @@
 //! Planned workouts: a team workout with a day, "meet" in code and never on a screen.
 //!
-//! The requests are under `/v1/meets`; `GET /v1/me/inbox` lists them. There is no push and no socket:
-//! the phone asks when the app is opened, at most every 15 minutes, and after its own changes.
+//! The requests are under `/v1/meets`; `GET /v1/me/inbox` lists them. There is no socket: the phone
+//! asks when the app is opened, at most every 15 minutes, after its own changes, and when a message
+//! ([`crate::push`]) says that something is new.
 //!
 //! A change of a day or time raises [`Meet::version`] and asks everybody again. Changes and answers
 //! say which version they are about, so that one made without internet, after the other side moved
