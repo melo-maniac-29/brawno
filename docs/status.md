@@ -29,6 +29,8 @@ the update does.
 - There is a code to send, no link.
 - Today does not say that the others have started. "Start together" joins them.
 - People see an invitation when they next open the app. There are no messages yet.
+- For six hours after a date, a change to that workout is refused with "That time is over".
+- If "Start together" gets no answer in time, the others may see somebody who then trains on their own.
 - A weekly one is planned eight dates ahead and ends if whoever asked does not open the app for that long.
 
 **Trainers**
