@@ -43,6 +43,21 @@ class UnderStatusBar extends StatelessWidget {
   }
 }
 
+/// Dark in both themes, so the status bar's icons are light: the first pages.
+class Night extends StatelessWidget {
+  const Night({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: AppTheme.dark,
+    child: AnnotatedRegion(
+      value: SystemUiOverlayStyle.light,
+      child: Material(color: AppColors.dark.bg, child: child),
+    ),
+  );
+}
+
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
@@ -95,6 +110,11 @@ class ScenePainter extends CustomPainter {
       return (Offset(size.width / 2, size.height * (0.54 - 0.12 * left)), min(size.width * 0.3, size.height * 0.21));
     }
     final high = space ?? 0;
+    // By day a large one stands at the right, its foot behind the first line of the name.
+    if (time == Time.day && space != null) {
+      final radius = (size.width * 0.17).clamp(52.0, 66.0);
+      return (Offset(size.width - 30 - radius, top + high - 10), radius);
+    }
     // The outer band reaches 1.5 of the radius: the whole of it stays in the room.
     final radius = min(size.width * 0.2, high / 3);
     return (Offset(size.width * 0.72, top + high / 2), radius);

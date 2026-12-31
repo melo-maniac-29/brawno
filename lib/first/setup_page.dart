@@ -8,6 +8,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -36,8 +37,11 @@ Future<void> makeOwnPlan(BuildContext context) async {
 
 /// One question on a page. A tap is the answer and goes on.
 class _Question extends StatelessWidget {
-  const _Question(this.words, this.answers, {this.foot, this.gap = 20});
+  const _Question(this.words, this.answers, {required this.sun, this.foot, this.gap = 20});
   final String words;
+
+  /// How high the sun stands, 0 to 1.
+  final double sun;
   final List<Widget> answers;
   final Widget? foot;
   final double gap;
@@ -52,7 +56,10 @@ class _Question extends StatelessWidget {
     return _page(context, follows ? foot : null, follows ? null : foot);
   }
 
-  Widget _page(BuildContext context, Widget? within, Widget? below) => Scaffold(
+  Widget _page(BuildContext context, Widget? within, Widget? below) =>
+      Night(child: Builder(builder: (context) => _scaffold(context, within, below)));
+
+  Widget _scaffold(BuildContext context, Widget? within, Widget? below) => Scaffold(
     body: SafeArea(
       // The tap that brought this page was about here; a double tap must not answer it.
       child: Settle(
@@ -67,6 +74,9 @@ class _Question extends StatelessWidget {
                 ListView(
                   padding: EdgeInsets.zero,
                   children: [
+                    // The sun is the progress: a step higher with every answer.
+                    if (!isBigText(context) && MediaQuery.sizeOf(context).height >= 700)
+                      SizedBox(height: 150, child: Scene(Time.rest, progress: sun)),
                     Padding(
                       padding: EdgeInsets.fromLTRB(24, 12, 24, gap),
                       child: Headline(words, AppType.question, header: true),
@@ -133,13 +143,14 @@ class _WherePageState extends State<WherePage> with _Answering<WherePage> {
     final choices = widget.choices;
     return _Question(
       'Where do you train?',
+      sun: 0,
       [
         for (final (place, name, under) in const [
           (Place.gym, 'Gym', 'Machines, barbells and dumbbells'),
           (Place.dumbbells, 'Home, with dumbbells', 'No bench needed'),
           (Place.none, 'No equipment', 'Just a bit of floor'),
         ])
-          _Answer(
+          Answer(
             name,
             under,
             marked: choices.place == place,
@@ -151,7 +162,7 @@ class _WherePageState extends State<WherePage> with _Answering<WherePage> {
         spacing: 32,
         children: [
           QuietAction('I have my own plan', () => makeOwnPlan(context)),
-          QuietAction('Just start', _justStart),
+          QuietAction('Skip, I know what to do', _justStart),
         ],
       ),
     );
@@ -179,6 +190,7 @@ class _DaysPageState extends State<DaysPage> with _Answering<DaysPage> {
   Widget build(BuildContext context) => _Question(
     'How many days a week?',
     gap: 28,
+    sun: 0.5,
     [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -229,13 +241,13 @@ class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
     final choices = widget.choices;
     // Without equipment there is nothing to lift.
     final lifting = choices.place != Place.none;
-    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', [
+    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', sun: 1, [
       for (final (start, name, under) in [
         (Start.newToIt, 'I am new to it', 'Or starting again'),
         (Start.lifts, 'Yes, I already ${lifting ? 'lift' : 'train'}', 'For a few months or longer'),
-        (Start.gently, 'I want to go gently', 'Older, unsteady, or back after a long time'),
+        (Start.gently, 'I want to go gently', 'Slowly and carefully, or back after a long time'),
       ])
-        _Answer(
+        Answer(
           name,
           under,
           marked: choices.start == start,
@@ -246,9 +258,20 @@ class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
   }
 }
 
-/// One answer. The one given before has the slanted mark.
-class _Answer extends StatelessWidget {
-  const _Answer(this.name, this.under, {required this.marked, required this.lit, required this.onTap});
+/// One answer, a soft pill. The one given before is orange.
+class Answer extends StatelessWidget {
+  const Answer(
+    this.name,
+    this.under, {
+    super.key,
+    this.marked = false,
+    this.lit = false,
+    this.side = 16,
+    required this.onTap,
+  });
+
+  /// The margin left and right; 0 where the page already has its own.
+  final double side;
   final String name, under;
   final bool marked, lit;
   final VoidCallback onTap;
@@ -260,33 +283,29 @@ class _Answer extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: marked,
-        child: ColoredBox(
-          color: lit ? c.up2 : Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 80),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              alignment: Alignment.centerLeft,
-              child: Row(
-                spacing: 16,
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name, style: AppType.weight(600, 22).copyWith(height: 1.2)),
-                        Text(under, style: AppType.text.copyWith(color: c.dim)),
-                      ],
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(side, 0, side, 10),
+          child: Material(
+            color: marked || lit ? c.hot : c.up,
+            borderRadius: const BorderRadius.all(Radius.circular(44)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 88),
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: AppType.weight(600, 21).copyWith(height: 1.2, color: marked || lit ? c.onHot : c.ink),
                     ),
-                  ),
-                  if (marked)
-                    DecoratedBox(
-                      decoration: ShapeDecoration(color: c.ink, shape: const StadiumBorder()),
-                      child: const SizedBox(width: 28, height: 10),
-                    ),
-                ],
+                    Text(under, style: AppType.small.copyWith(color: marked || lit ? c.onHot : c.dim)),
+                  ],
+                ),
               ),
             ),
           ),
@@ -296,7 +315,7 @@ class _Answer extends StatelessWidget {
   }
 }
 
-/// One number of days, a slanted block.
+/// One number of days, a round one.
 class _Day extends StatelessWidget {
   const _Day(this.days, {required this.marked, required this.lit, required this.onTap});
   final int days;
@@ -316,9 +335,9 @@ class _Day extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: DecoratedBox(
-          decoration: ShapeDecoration(color: on ? c.ink : c.up2, shape: const StadiumBorder()),
-          child: SizedBox(
-            height: 88,
+          decoration: ShapeDecoration(color: on ? c.hot : c.up, shape: const CircleBorder()),
+          child: AspectRatio(
+            aspectRatio: 1,
             child: Center(
               child: Text(
                 '$days',
@@ -326,7 +345,7 @@ class _Day extends StatelessWidget {
                 style: AppType.day.copyWith(
                   fontSize: 34,
                   letterSpacing: max(-1.2, AppType.day.letterSpacing!),
-                  color: on ? c.bg : c.ink,
+                  color: on ? c.onHot : c.ink,
                 ),
               ),
             ),

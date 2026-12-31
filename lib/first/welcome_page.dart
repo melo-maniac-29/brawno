@@ -1,5 +1,7 @@
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/progress/backup_page.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -30,8 +32,12 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Night(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final c = context.colors;
+    // The sunrise gives way first where there is little room.
+    final sunrise = !isBigText(context) && MediaQuery.sizeOf(context).height >= 700;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -46,11 +52,16 @@ class _WelcomePageState extends State<WelcomePage> {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: size.maxHeight - 4),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                      mainAxisAlignment: sunrise ? MainAxisAlignment.start : MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SizedBox(height: 16),
                         _Words(size.maxWidth - 48),
+                        if (sunrise)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: SizedBox(height: 220, child: Scene(Time.rest, progress: 0)),
+                          ),
                         const SizedBox(height: 20),
                         Text(
                           'Brawno gives you a plan, shows you every exercise and remembers what you lifted.',

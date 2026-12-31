@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/meet/notes.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/meet/meet.dart';
@@ -267,20 +268,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       bars: _bars(context, data),
       body: [
         _title(routine.name),
-        if (!back && !first)
-          _read(
-            2,
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(parts, style: AppType.text),
-                  Text('About ${routineMinutes(routine, exercises)} min', style: AppType.text),
-                ],
-              ),
-            ),
-          ),
         _read(
           2,
           Column(
@@ -326,6 +313,11 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                     _weight(exercise, data.weights.elementAtOrNull(i)),
                     () => openExercise(context, exercise.id),
                   ),
+              if (!back)
+                Text(
+                  '$parts, about ${routineMinutes(routine, exercises)} min',
+                  style: AppType.small.copyWith(color: context.colors.dim),
+                ),
               TeamEntry(routine: sessionName, quiet: true),
             ],
       listGap: back ? 12 : 24,
@@ -427,15 +419,17 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       bars: _bars(context, data),
       body: [
         _title('Rest', style: AppType.word),
-        open == null
-            ? _said(context, data, day, 'Nothing to do today.', _next(data))
-            : _said(
-                context,
-                data,
-                day,
-                'You can still do ${weekdayNames[missed!]}’s workout.',
-                '${open.name}, ${routineMinutes(open, data.routines.exercises)} min',
-              ),
+        if (open == null) ...[
+          _said(context, data, day, 'Nothing to do today.', ''),
+          _nextRow(data),
+        ] else
+          _said(
+            context,
+            data,
+            day,
+            'You can still do ${weekdayNames[missed!]}’s workout.',
+            '${open.name}, ${routineMinutes(open, data.routines.exercises)} min',
+          ),
       ],
       button: open == null
           ? null
@@ -496,6 +490,15 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             children: [
               Text('Choose one. Then you know what to do each day.', style: AppType.say),
               ..._coming(context, data),
+              if (routines.isEmpty) ...[
+                const SizedBox(height: 16),
+                for (final (place, name, under) in const [
+                  (Place.gym, 'Gym', 'Machines, barbells and dumbbells'),
+                  (Place.dumbbells, 'Home, with dumbbells', 'No bench needed'),
+                  (Place.none, 'No equipment', 'Just a bit of floor'),
+                ])
+                  Answer(name, under, side: 0, onTap: () => _open(DaysPage(SetupChoices()..place = place))),
+              ],
             ],
           ),
         ),
@@ -547,6 +550,40 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   );
 
   /// "Friday: Legs and glutes, 55 min", or empty when nothing is ahead.
+  /// The next workout with its day and length, read as one sentence.
+  Widget _nextRow(_Data data) {
+    final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
+    if (next == null) return const SizedBox.shrink();
+    final minutes = routineMinutes(next.routine, data.routines.exercises);
+    final words = [
+      Text(weekdayNames[next.day].substring(0, 3), style: AppType.weight(600, 17)),
+      Text(next.routine.name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+      Text('$minutes min', style: AppType.weight(600, 17)),
+    ];
+    return _read(
+      2,
+      Semantics(
+        container: true,
+        label: _next(data),
+        excludeSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 78),
+          alignment: Alignment.centerLeft,
+          child: isBigText(context)
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: words)
+              : Row(
+                  spacing: 14,
+                  children: [
+                    words[0],
+                    Expanded(child: words[1]),
+                    words[2],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
   String _next(_Data data) {
     final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
     if (next == null) return '';
@@ -661,9 +698,35 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     1,
     Rise(
       duration: _rises == true ? motion(context, 280) : Duration.zero,
-      child: Headline(name, style ?? AppType.question.copyWith(fontSize: 48), header: true),
+      child: style != null
+          ? Headline(name, style, header: true)
+          : LayoutBuilder(
+              builder: (context, room) => Headline(name, _named(context, name, room.maxWidth), header: true),
+            ),
     ),
   );
+
+  /// The large name of a day: smaller until it takes two lines.
+  static TextStyle _named(BuildContext context, String name, double width) {
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
+    final base = DefaultTextStyle.of(context).style.merge(AppType.question);
+    var size = 48.0;
+    while (size > 32) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: name,
+          style: base.copyWith(fontSize: size, letterSpacing: size * -0.035),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout(maxWidth: width);
+      final lines = painter.computeLineMetrics().length;
+      painter.dispose();
+      if (lines <= 2) break;
+      size -= 2;
+    }
+    return AppType.question.copyWith(fontSize: size, letterSpacing: size * -0.035);
+  }
 }
 
 /// A part of the page that is read at this place, whatever stands above it.
@@ -724,7 +787,7 @@ class _Layout extends StatelessWidget {
     final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
     final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
     // Under the words, so that none of them stands on a hill.
-    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 76.0);
+    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
     final sun = Skies.of(context, sky).sun;
     return UnderStatusBar(
       Skies.of(context, sky).sky,

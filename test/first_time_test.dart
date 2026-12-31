@@ -503,8 +503,8 @@ void main() {
   testWidgets('Just start opens an empty workout over Today', (tester) async {
     await tester.openApp();
     await tester.toQuestions();
-    await tester.tap(find.text('Just start'));
-    await tester.tap(find.text('Just start'), warnIfMissed: false);
+    await tester.tap(find.text('Skip, I know what to do'));
+    await tester.tap(find.text('Skip, I know what to do'), warnIfMissed: false);
     await tester.until(find.text('What are you doing first?'));
     expect(find.byType(LivePage), findsOneWidget);
     expect(await tester.welcomed(), isTrue);
@@ -581,7 +581,7 @@ void main() {
       'Home, with dumbbells\nNo bench needed',
       'No equipment\nJust a bit of floor',
       'I have my own plan',
-      'Just start',
+      'Skip, I know what to do',
       'Back',
     ]);
     semantics.dispose();
