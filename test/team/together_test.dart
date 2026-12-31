@@ -361,6 +361,27 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('on the smallest phone, weight and reps are whole with the line, without the how-to', (tester) async {
+    final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const LivePage());
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.answer();
+    // Where the numbers scroll ends, and the words under it begin.
+    final end = tester.getRect(find.byType(SingleChildScrollView).first).bottom;
+    for (final number in ['22.5', '8']) {
+      expect(tester.getRect(find.text(number)).bottom, lessThanOrEqualTo(end), reason: number);
+    }
+    expect(tester.getRect(_done).bottom, lessThanOrEqualTo(568));
+    expect(find.textContaining('dumbbells on your thighs'), findsNothing);
+    expect(find.text('How to'), findsOneWidget);
+    // Where there is room, the first times still say how.
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.answer();
+    expect(find.textContaining('dumbbells on your thighs'), findsOneWidget);
+    await rig.close(tester);
+  });
+
   testWidgets('eight people fit 320 px and 200% text', (tester) async {
     final rig = await training(
       tester,
