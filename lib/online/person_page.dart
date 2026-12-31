@@ -245,7 +245,6 @@ class _PersonPageState extends State<PersonPage> {
                   source: _plans,
                   filter: planFilter(),
                   heading: 'Plans by ${profile.name}',
-                  empty: 'No plans here yet.',
                   leading: profileParts(
                     profile,
                     graphs!,

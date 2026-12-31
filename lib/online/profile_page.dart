@@ -163,7 +163,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         source: _plans,
                         filter: planFilter(),
                         heading: 'Plans by ${me.profile.name}',
-                        empty: 'No plans here yet.',
                         leading: [
                           ...profileParts(
                             me.profile,

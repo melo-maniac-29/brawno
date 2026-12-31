@@ -12,6 +12,7 @@ import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/face.dart';
+import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -177,6 +178,42 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('without plans there is no word about plans', (tester) async {
+    online = await signedIn(service(profile(follows: true)));
+    await open(tester, person());
+    expect(find.textContaining('plans', findRichText: true), findsNothing);
+    expect(find.textContaining('Plans'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    online = await signedIn(service(profile())..answers['GET /v1/me'] = FakeService.me());
+    await open(tester, ProfilePage(now: () => now));
+    expect(find.textContaining('plans'), findsNothing);
+    expect(find.textContaining('Plans'), findsNothing);
+  });
+
+  testWidgets('with an account, I stand under the title and People with the other rows', (tester) async {
+    final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
+    fake.answers['GET /v1/me/following'] = {
+      'items': [
+        {'id': _id, 'handle': 'vishnu_m', 'name': 'Vishnu Menon'},
+      ],
+      'next': null,
+    };
+    online = await signedIn(fake);
+    await tester.runAsync(() => lifted(DateTime.now().subtract(const Duration(days: 8))));
+    await tester.runAsync(() => lifted(DateTime.now().subtract(const Duration(days: 1))));
+    await tester.runAsync(() => refreshAccount(online!, now));
+    await open(tester, const Scaffold(body: YouTab()));
+    double top(Finder found) => tester.getTopLeft(found).dy;
+    final me = find.text('Your profile');
+    expect(top(me), greaterThan(top(find.text('You'))));
+    expect(top(me), lessThan(top(find.textContaining('workout').first)));
+    expect(top(find.text('People')), greaterThan(top(find.text('Body weight'))));
+    expect(
+      tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,
+      greaterThanOrEqualTo(80),
+    );
   });
 
   group('mine', () {
@@ -352,7 +389,17 @@ void main() {
     };
     online = await signedIn(fake);
     await tester.runAsync(() => refreshAccount(online!, now));
-    await open(tester, Scaffold(body: AccountRows(now: () => now)));
+    await open(
+      tester,
+      Scaffold(
+        body: Column(
+          children: [
+            AccountRows(now: () => now),
+            const PeopleRow(),
+          ],
+        ),
+      ),
+    );
     expect(find.text('Your profile'), findsOneWidget);
     expect(find.text('People'), findsOneWidget);
     expect(settings.value.pounds, isFalse);

@@ -1,5 +1,5 @@
-/// The rows of You that are about the account: me and my profile, one thing that waits, and the people
-/// I follow. Without an account, the one row that leads to it.
+/// The rows of You that are about the account: me and my profile and what did not work, under the
+/// title; the people I follow, with the other rows. Without an account, the one row that leads to it.
 library;
 
 import 'package:fit_app/online/online.dart';
@@ -43,7 +43,6 @@ class AccountRows extends StatelessWidget {
         final name = me == null || me.name.isEmpty ? null : me.name;
         return Column(
           children: [
-            const SizedBox(height: 8),
             _Me(
               name: name,
               avatar: me?.avatar ?? '',
@@ -61,13 +60,29 @@ class AccountRows extends StatelessWidget {
                 forward: true,
                 onTap: () => open(SeePage(now: now)),
               ),
-            if (keptFollows(online!))
-              ValueRow('People', forward: true, onTap: () => open(const PeoplePage(blocked: false))),
           ],
         );
       },
     );
   }
+}
+
+/// Only for someone who follows anyone.
+class PeopleRow extends StatelessWidget {
+  const PeopleRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: online!,
+    builder: (context, _) => !keptFollows(online!)
+        ? const SizedBox.shrink()
+        : ValueRow(
+            'People',
+            forward: true,
+            onTap: () =>
+                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage(blocked: false))),
+          ),
+  );
 }
 
 class _Me extends StatelessWidget {

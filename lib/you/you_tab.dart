@@ -165,6 +165,8 @@ class _YouTabState extends State<YouTab> {
                 ],
               ),
             ),
+            // Mine first, and what did not work.
+            if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
             if (number != null) read(1, number),
           ],
         ),
@@ -176,8 +178,7 @@ class _YouTabState extends State<YouTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             top,
-            // Mine first, and what I have with others. Without an account, one row at the end.
-            if (online case final part? when part.signedIn) AccountRows(now: widget.now),
+            // What I have with others. Without an account, one row at the end.
             const CoachRows(),
             if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
             if (online case final part? when !part.signedIn) const TrainWithOthers(),
@@ -229,6 +230,7 @@ class _YouTabState extends State<YouTab> {
     ),
     // The weight can be written down before the first workout.
     _weightRow(data),
+    if (online?.signedIn ?? false) const PeopleRow(),
   ];
 
   List<Widget> _training(BuildContext context, _Data data) {
@@ -297,6 +299,7 @@ class _YouTabState extends State<YouTab> {
         onTap: () => _open(MusclesPage(now: widget.now)),
       ),
       _weightRow(data),
+      if (online?.signedIn ?? false) const PeopleRow(),
     ];
   }
 
