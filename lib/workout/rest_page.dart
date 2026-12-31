@@ -130,7 +130,10 @@ class RestPage extends StatelessWidget {
         // Over the sun it keeps to one line, so that it never reaches down to it.
         child: Semantics(
           header: true,
-          child: apart ? FittedBox(fit: BoxFit.scaleDown, child: said) : said,
+          // Large words grow it less, so that what comes next stays in sight.
+          child: apart
+              ? FittedBox(fit: BoxFit.scaleDown, child: said)
+              : MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: said),
         ),
       ),
     );
