@@ -103,9 +103,9 @@ class _TogetherPageState extends State<TogetherPage> {
     if (!ModalRoute.of(context)!.isCurrent) return;
     final messenger = ScaffoldMessenger.of(context);
     final held = beside!;
-    held.leaveSoon();
     Navigator.pop(context);
-    showNote(messenger, youLeft, undo: held.stay, only: (changes: held, holds: () async => held.leaving));
+    final until = showNote(messenger, youLeft, undo: held.stay, only: (changes: held, holds: () async => held.leaving));
+    held.leaveSoon(until: until);
   }
 
   Future<void> _end() async {
@@ -252,8 +252,8 @@ class _TogetherPageState extends State<TogetherPage> {
     final done = state.exercises.where((e) => e.slot == state.exercise).firstOrNull;
     final theirs = nameOfExercise(session, state);
     final myName = live.current?.$1.exercise.name;
-    final myPlace = myName == null ? -1 : session.exerciseNames.indexOf(myName);
-    final ahead = myPlace < 0 ? 0 : state.exercise - myPlace;
+    final myPlace = session.myPlace;
+    final ahead = myName == null || myPlace == null ? 0 : state.exercise - myPlace;
     final of = 'set ${state.set + 1} of ${state.of}';
     final setOf = 'Set ${state.set + 1} of ${state.of}';
     final (String shown, String said) = switch (null) {

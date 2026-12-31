@@ -21,7 +21,7 @@ import 'package:material_ui/material_ui.dart';
 /// Null when there is no [team].
 Beside? beside;
 
-/// How long "Leave the others" can be taken back.
+/// How long "Leave the others" can be taken back, unless the note that offers it stays longer.
 const _takeBack = Duration(seconds: 6);
 
 /// The most cheers one gives in a workout.
@@ -50,10 +50,11 @@ class Beside extends ChangeNotifier {
   Future<void> _last = Future.value();
   var _cheered = 0;
   Timer? _leaving;
+  var _held = false;
   var _disposed = false;
 
   /// Whether "Leave the others" was tapped and can still be taken back: nothing of them is shown.
-  bool get leaving => _leaving != null;
+  bool get leaving => _held;
 
   /// Whether that one has left is being sent: it was said already, in the note with "Undo".
   bool get saidLeft => _saidLeft;
@@ -114,11 +115,16 @@ class Beside extends ChangeNotifier {
 
   Future<void> _keep(int workout) async {
     if (workout != _workout) return;
-    final key = _key(_seen.values.map((p) => (p.id, p.name)));
+    // Trained with is who has done a set, or had before the app was last closed.
+    final trained = [
+      for (final p in _seen.values)
+        if (p.state == null || setsOf(p.state) > 0) p,
+    ];
+    final key = _key(trained.map((p) => (p.id, p.name)));
     if (key == _kept) return;
     await store.setWorkoutPeople(
       id: workout,
-      people: [for (final p in _seen.values) WorkoutPerson(account: p.id, name: p.name)],
+      people: [for (final p in trained) WorkoutPerson(account: p.id, name: p.name)],
     );
     _kept = key;
   }
@@ -128,23 +134,26 @@ class Beside extends ChangeNotifier {
     _last = _last.then((_) => job()).catchError((Object e) => debugPrint('team: who it was with not kept: $e'));
   }
 
-  void leaveSoon() {
+  /// Leaves once it can no longer be taken back: [until] completes, or else after a few seconds.
+  void leaveSoon({Future<void>? until}) {
+    _held = true;
     _leaving?.cancel();
-    _leaving = Timer(_takeBack, leaveNow);
+    _leaving = until == null ? Timer(_takeBack, leaveNow) : null;
+    until?.then((_) => leaveNow());
     notifyListeners();
   }
 
   void stay() {
+    _held = false;
     _leaving?.cancel();
-    _leaving = null;
     notifyListeners();
   }
 
   /// Sends a leave that was still held back, at once: the app may not get another chance.
   Future<void> leaveNow() async {
-    if (_leaving == null) return;
-    _leaving!.cancel();
-    _leaving = null;
+    if (!_held || _disposed) return;
+    _held = false;
+    _leaving?.cancel();
     _saidLeft = true;
     await session.leave();
     // Without a connection it says more by now, and that is left to be read.

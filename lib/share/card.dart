@@ -163,7 +163,7 @@ class ShareCard extends StatelessWidget {
   });
   final Shared shared;
 
-  /// "with 2 friends", over the date.
+  /// "with 2 others", over the date.
   final String? company;
   final Look look;
   final Ground ground;

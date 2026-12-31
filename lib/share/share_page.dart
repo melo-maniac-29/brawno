@@ -85,7 +85,7 @@ class _SharePageState extends State<SharePage> {
     }
   }
 
-  /// "with 2 friends", "with Ayla and 1 friend" or "Most often with Ayla".
+  /// "with 2 others", "with Ayla and 1 other" or "Most often with Ayla".
   String? get _companyWords {
     final company = _company;
     if (company == null) return null;
@@ -97,7 +97,7 @@ class _SharePageState extends State<SharePage> {
     if (company.most) return named.isEmpty ? null : 'Most often with ${named.single}';
     if (!_withCompany) return null;
     final others = company.count - named.length;
-    return 'with ${together([...named, if (others > 0) plural(others, 'friend')])}';
+    return 'with ${together([...named, if (others > 0) plural(others, 'other')])}';
   }
 
   void _choose({Look? look, Ground? ground, Shape? shape, OnIt? on}) {
@@ -223,7 +223,7 @@ class _SharePageState extends State<SharePage> {
         ('Date', on.date, (v) => _choose(on: (weights: on.weights, best: on.best, date: v, name: on.name))),
       ('The name brawno', on.name, (v) => _choose(on: (weights: on.weights, best: on.best, date: on.date, name: v))),
       if (company != null && !company.most)
-        ('With ${plural(company.count, 'friend')}', _withCompany, (v) => setState(() => _withCompany = v)),
+        ('With ${plural(company.count, 'other')}', _withCompany, (v) => setState(() => _withCompany = v)),
       for (final (i, name) in _names.indexed)
         ('Name $name', _named.contains(i), (v) => setState(() => v ? _named.add(i) : _named.remove(i))),
     ];

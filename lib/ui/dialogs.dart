@@ -210,9 +210,10 @@ Future<T?> choose<T>(BuildContext context, String title, List<(String, T)> optio
 );
 
 /// A short note at the bottom of the page about what was just done, one at a time. With a screen
-/// reader it stays until the next tap. [undo] takes it back. With [only], the note goes as soon as
+/// reader it stays until the next tap, and what is given back completes when it has gone; else it
+/// goes by itself and nothing is given back. [undo] takes it back. With [only], the note goes as soon as
 /// its `holds` says, after one of its `changes`, that undoing is no longer right.
-void showNote(
+Future<void>? showNote(
   ScaffoldMessengerState messenger,
   String text, {
   VoidCallback? undo,
@@ -233,7 +234,7 @@ void showNote(
       action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
     ),
   );
-  if (!stays) return;
+  if (!stays) return null;
   void tapped(PointerEvent event) {
     if (event is PointerUpEvent) note.close();
   }
@@ -241,7 +242,7 @@ void showNote(
   // From the next pointer on: not the tap that showed it.
   final router = GestureBinding.instance.pointerRouter;
   scheduleMicrotask(() => router.addGlobalRoute(tapped));
-  note.closed.whenComplete(() => scheduleMicrotask(() => router.removeGlobalRoute(tapped)));
+  return note.closed.then<void>((_) => scheduleMicrotask(() => router.removeGlobalRoute(tapped)));
 }
 
 /// The words of a note that goes when what it offers no longer holds. It listens only while the

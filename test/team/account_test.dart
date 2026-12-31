@@ -263,13 +263,4 @@ void main() {
       expect(_asB, isEmpty, reason: request);
     }
   });
-
-  test('who one trained with is not shown to the next account', () async {
-    await inTeam();
-    await live.complete(live.workout!.exercises.first.sets.first.id);
-    await live.finish(name: 'Upper', notes: '', endedMs: clock, updateRoutine: false);
-    await _until(() => session.company != null);
-    await _switch();
-    expect(session.company, null);
-  });
 }

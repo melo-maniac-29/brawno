@@ -60,6 +60,19 @@ Map<String, Object?> resting({bool hide = false}) => {
 
 Map<String, Object?> at(int set, {int exercise = 0}) => {'exercise': exercise, 'set': set, 'of': 3};
 
+/// What someone about to do set [set] says, with the ones before it done.
+Map<String, Object?> did(int set) => {
+  ...at(set),
+  'exercises': [
+    {
+      'slot': 0,
+      'sets': [
+        for (var i = 0; i < set; i++) {'set': i, 'reps': 8},
+      ],
+    },
+  ],
+};
+
 /// The workout page of one who is in a team workout with [others].
 Future<Rig> training(WidgetTester tester, List<Map<String, Object?>> Function(Rig rig) others) async {
   final rig = Rig();
@@ -268,6 +281,83 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('where an exercise comes twice, my place is the one in the routine', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester, withOthers: false);
+    final shared = Rig.plan['routines']! as List;
+    final exercises = (shared.single as Map)['exercises'] as List;
+    // The bench again, after the pulldown, and the other one is there as well.
+    final twice = {
+      ...Rig.plan,
+      'routines': [
+        {
+          'name': 'Push together',
+          'exercises': [...exercises, exercises.first],
+        },
+      ],
+    };
+    await tester.runAsync(() async {
+      await live.addExercises([bench]);
+      for (final row in live.workout!.exercises.take(2)) {
+        for (final set in row.sets) {
+          await live.complete(set.id);
+        }
+      }
+      await live.skipRest();
+    });
+    rig.welcome(
+      routine: twice,
+      others: [rig.member(asha, 'Anu', state: at(0, exercise: 2))],
+    );
+    await tester.answer();
+    await tester.load(const TogetherPage());
+    expect(find.textContaining('exercises ahead'), findsNothing);
+    // Mine and theirs.
+    expect(find.text('Set 1 of 3'), findsNWidgets(2));
+    await rig.close(tester);
+  });
+
+  testWidgets('with a screen reader, Undo of leaving holds until the next tap', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: at(1))]);
+    final leave = 'DELETE /v1/teams/$teamId/members/${FakeService.myId}';
+    await toTogether(tester);
+    await tapOn(tester, find.text('Leave the others'));
+    await tester.pump(const Duration(seconds: 60));
+    await tester.answer();
+    expect(rig.service.requests, isNot(contains(leave)));
+    await tapOn(tester, find.text('Undo'));
+    expect(team!.attached, true);
+    expect(rig.service.requests, isNot(contains(leave)));
+
+    await tester.pumpAndSettle();
+    await toTogether(tester);
+    await tapOn(tester, find.text('Leave the others'));
+    await tester.pump(const Duration(seconds: 60));
+    expect(rig.service.requests, isNot(contains(leave)));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.answer();
+    expect(rig.service.requests, contains(leave));
+    expect(team!.attached, false);
+    await rig.close(tester);
+  });
+
+  testWidgets('who has not done a set is not counted as trained with', (tester) async {
+    final rig = await training(
+      tester,
+      (rig) => [rig.member(asha, 'Anu', state: resting()), rig.member(meera, 'Grace', n: 0)],
+    );
+    final workout = live.workout!.id;
+    final kept = await tester.core(() => store.workoutPeople(id: workout));
+    expect([for (final p in kept) p.name], ['Anu']);
+    await rig.close(tester);
+  });
+
   testWidgets('three words to whoever rests, not to me, and not after twenty', (tester) async {
     final rig = await training(
       tester,
@@ -349,7 +439,7 @@ void main() {
       tester,
       (rig) => [
         rig.member(asha, 'Anu Kurian', state: {...resting(), 'finished': true}),
-        rig.member(ravi, 'Vishnu Menon', state: at(1)),
+        rig.member(ravi, 'Vishnu Menon', state: did(1)),
         rig.member('e' * 32, 'Ayla', state: resting()),
         rig.member(meera, 'Grace', n: 0),
       ],
@@ -395,7 +485,7 @@ void main() {
       beside!.dispose();
       beside = Beside(team!);
     });
-    rig.welcome(others: [rig.member(ravi, 'Vishnu', state: at(1))]);
+    rig.welcome(others: [rig.member(ravi, 'Vishnu', state: did(1))]);
     await tester.answer();
     final kept = await tester.core(() => store.workoutPeople(id: workout));
     expect([for (final p in kept) p.name], ['Anu', 'Vishnu']);

@@ -43,19 +43,19 @@ void main() {
   testWidgets('a workout’s picture counts the friends, and names those who allow it once switched on', (t) async {
     final id = await t.core(() => lifted(DateTime(2026, 12, 30, 18)));
     await t.load(SharePage(() => sharedWorkout(id), company: () async => company(names: ['Ayla Demir'])));
-    expect(onIt(t), contains('with 2 friends'));
+    expect(onIt(t), contains('with 2 others'));
     expect(onIt(t), isNot(contains('Ayla')));
     await tapAndAnswer(t, find.text('On it'));
     await tapAndAnswer(t, find.text('Name Ayla Demir'));
-    expect(onIt(t), contains('with Ayla and 1 friend'));
-    await tapAndAnswer(t, find.text('With 2 friends'));
+    expect(onIt(t), contains('with Ayla and 1 other'));
+    await tapAndAnswer(t, find.text('With 2 others'));
     expect(onIt(t), isNot(contains('with ')));
   });
 
   testWidgets('where it is not known who allows it, there is no name', (t) async {
     final id = await t.core(() => lifted(DateTime(2026, 12, 30, 18)));
     await t.load(SharePage(() => sharedWorkout(id), company: () async => company(count: 1)));
-    expect(onIt(t), contains('with 1 friend'));
+    expect(onIt(t), contains('with 1 other'));
     await tapAndAnswer(t, find.text('On it'));
     expect(find.textContaining('Name '), findsNothing);
   });
