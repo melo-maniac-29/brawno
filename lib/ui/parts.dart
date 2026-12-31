@@ -511,32 +511,54 @@ class DayBars2 extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            // Six share the width: larger words would run into each other.
+            // Larger words than this would not fit even as one letter.
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.4,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
-                children: [
-                  for (final (i, d) in days.indexed)
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 6,
-                        children: [
-                          bar(i, d),
-                          Text(
-                            d.day.substring(0, 3),
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.visible,
-                            style: d.today ? AppType.weight(700, 14) : AppType.small.copyWith(color: c.dim),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // Each name in full, or one letter for every day where the widest has no room.
+                  // The screen reader hears the whole names either way.
+                  final room = (box.maxWidth - 6 * (days.length - 1)) / days.length;
+                  final painter = TextPainter(
+                    textDirection: TextDirection.ltr,
+                    textScaler: MediaQuery.textScalerOf(context),
+                  );
+                  var letters = 3;
+                  for (final d in days) {
+                    painter
+                      ..text = TextSpan(
+                        text: d.day.substring(0, 3),
+                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(700, 14)),
+                      )
+                      ..layout();
+                    if (painter.width > room) letters = 1;
+                  }
+                  painter.dispose();
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      for (final (i, d) in days.indexed)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              bar(i, d),
+                              Text(
+                                d.day.substring(0, letters),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
+                                style: d.today ? AppType.weight(700, 14) : AppType.small.copyWith(color: c.dim),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                ],
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
