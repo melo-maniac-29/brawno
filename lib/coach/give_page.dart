@@ -68,20 +68,32 @@ class _GivePageState extends State<GivePage> {
     );
   }();
 
-  Future<void> _ask(Plan plan) async {
+  /// [plan], under another name where it has that of theirs: a plan of the same name would be
+  /// theirs changed, and theirs is to be kept.
+  Plan _beside(Plan plan) {
+    if (widget.current?.name != plan.title) return plan;
+    final numbered = RegExp(r'^(.*) (\d+)$').firstMatch(plan.title);
+    return Plan(
+      title: numbered == null ? '${plan.title} 2' : '${numbered[1]} ${int.parse(numbered[2]!) + 1}',
+      about: plan.about,
+      author: plan.author,
+      place: plan.place,
+      days: plan.days,
+      week: plan.week,
+      routines: plan.routines,
+    );
+  }
+
+  Future<void> _ask(Plan chosen) async {
     final current = widget.current;
+    final plan = _beside(chosen);
     final name = widget.name;
     final answer = await confirmReplace(
       context,
       title: 'Give $name this plan?',
       body: [
         '“${held(plan.title)}” starts when $name’s phone is next connected.',
-        if (current != null)
-          [
-            // One of the same name is that plan changed, so no old one stays.
-            if (current.name != plan.title) '“${current.name}” is kept in $name’s plans.',
-            'What $name did stays.',
-          ].join(' '),
+        if (current != null) '“${current.name}” is kept in $name’s plans. What $name did stays.',
       ].join('\n\n'),
       action: 'Give it',
     );

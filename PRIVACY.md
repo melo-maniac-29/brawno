@@ -170,7 +170,10 @@ Only if you accept a trainer's invitation, and only if you are 18 or older. You 
 see before you accept. From that day on the service keeps a copy of these, for your trainer:
 
 - your week, the dates you change in it, and your finished workouts (exercises, sets and times),
-- and, only if you turn each on: workouts finished earlier, your body weight, and your notes.
+- and, only if you turn each on: workouts finished earlier, your body weight from that day on, and your notes.
+
+Body weight from before that day is not sent. Earlier versions of the app sent it with the latest 100: it is
+deleted from the service when your app next sends something, and from the trainer's phone when that next reads.
 
 Your trainer can change your week and coming days. You see what they changed. They see your name and profile.
 
@@ -190,8 +193,10 @@ The trainer's app also keeps a copy on their phone, to work without internet. Wh
 erase it, and does the next time it connects. We cannot undo screenshots, notes they made themselves or a changed
 app.
 
-The service also keeps that you are linked, since when, which days of this week had a workout and when you last
-trained, and how many things you sent today.
+The service also keeps that you are linked, since when, which days of this week have a workout planned and had one,
+when you last trained, whether you ask to have a change back and for which days, and how many things you sent today.
+In each new week in which you open the app, it tells the service once that the week has begun, also when there is
+nothing else to send, so that your trainer can tell a week without a workout from a phone that was not opened.
 
 ### Who else is involved
 
@@ -211,8 +216,8 @@ been sent is tried once more first; if it cannot go, you are told who can still 
 in.
 
 With a trainer, the app's data and so Android's backups also hold: who your trainer is, what you share, what they
-changed, and which of your week, dates, workouts and body weights they have. A trainer's copy of their clients'
-training is in a file of its own that Android's backups leave out. Signing out erases both. If the service ends your
+changed, which of your week, dates, workouts and body weights they have, and which week the service last heard of.
+A trainer's copy of their clients' training is in a file of its own that Android's backups leave out. Signing out erases both. If the service ends your
 sign-in instead, your clients' training is erased at once, with any changes of their plans not yet sent; what is about
 your trainer stays until another account signs in. Signing in again brings your clients back.
 

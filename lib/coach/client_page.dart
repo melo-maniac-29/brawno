@@ -54,8 +54,12 @@ class _ClientPageState extends State<ClientPage> {
   final _account = coaching!.online.accountId!;
   late final _source = ClientSource(_account, widget.relation);
 
-  /// The name in a sentence about them.
-  late final _first = widget.name.split(' ').first;
+  /// The name in a sentence about them: the first, unless another client has it too.
+  String get _first {
+    String first(String name) => name.split(' ').first;
+    final shared = coaching!.clients.where((c) => first(c.name) == first(widget.name)).length > 1;
+    return shared ? widget.name : first(widget.name);
+  }
 
   @override
   void initState() {
@@ -140,7 +144,8 @@ class _ClientPageState extends State<ClientPage> {
   /// Makes a change here, which shows at once and is sent when it can be.
   Future<void> _change(Future<void> Function() change, [String? note]) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (!await attempt(context, change)) return;
+    // What was on the page may be why it was refused.
+    if (!await attempt(context, change)) return _changed();
     if (note != null) showNote(messenger, note);
     await coaching!.changed();
   }
@@ -223,10 +228,7 @@ class _ClientPageState extends State<ClientPage> {
                   '${weightUnit(pounds: settings.value.pounds)}.',
           ].join(' '),
         ),
-        if (waiting.asked.isNotEmpty) ...[
-          SectionTitle('$_first asks'),
-          for (final ask in waiting.asked) ..._asked(ask),
-        ],
+        if (waiting.asked.isNotEmpty) ...[SectionTitle('$_first asks'), for (final ask in waiting.asks) ..._asked(ask)],
         for (final key in waiting.refused)
           words('Your change to ${_what(key)} was not taken: the day has passed or they changed it first.'),
         SectionTitle('$_first’s plan'),
@@ -282,6 +284,7 @@ class _ClientPageState extends State<ClientPage> {
                 ? '${d.old} with the old exercises'
                 : d.old}.',
     ];
+    final named = ask.days.isEmpty ? _what(ask.key) : ask.days.map((d) => weekdayNames[d.day]).join(' and ');
     return [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -292,8 +295,8 @@ class _ClientPageState extends State<ClientPage> {
         child: Wrap(
           spacing: 32,
           children: [
-            QuietAction('Give it back', () => answer(true)),
-            QuietAction('Keep my change', () => answer(false)),
+            QuietAction('Give it back', () => answer(true), says: 'Give $named back'),
+            QuietAction('Keep my change', () => answer(false), says: 'Keep my change of $named'),
           ],
         ),
       ),
@@ -354,6 +357,11 @@ class _ClientPageState extends State<ClientPage> {
       note,
     );
     final every = 'For $_first, every week.';
+    // The other days with the same workout: a change of its exercises is theirs too.
+    final also = [
+      for (var i = 0; i < 7; i++)
+        if (routine != null && i != day && days[i] == days[day]) i,
+    ];
     // A rest day has one thing to offer.
     final chosen = routine == null
         ? 'put'
@@ -362,9 +370,11 @@ class _ClientPageState extends State<ClientPage> {
             day: day,
             routine: routine,
             exercises: data.exercises,
-            also: const [],
+            also: [for (final i in also) weekdayNames[i]],
             about: '${routine.name}, ${routineMinutes(routine, data.exercises)} min. $every',
-            editSays: 'Only for $_first. The weights stay $_first’s own',
+            editSays: also.isEmpty
+                ? 'Only for $_first. The weights stay $_first’s own'
+                : 'Also on ${also.map((i) => '${weekdayNames[i]}s').join(' and ')}. The weights stay $_first’s own',
           );
     if (!mounted || chosen == null) return;
     switch (chosen) {
@@ -398,6 +408,7 @@ class _ClientPageState extends State<ClientPage> {
         if (changed == null || !mounted) return;
         await _changeDays(data.week, [
           day,
+          ...also,
         ], () => store.bookSaveRoutine(account: _account, relation: relation, routine: changed));
     }
   }
@@ -409,7 +420,9 @@ class _ClientPageState extends State<ClientPage> {
       MaterialPageRoute<Plan>(builder: (_) => GivePage(_first, current: current)),
     );
     if (given == null || !mounted) return;
-    await _change(
+    await _changeDays(
+      data.week,
+      [for (var i = 0; i < 7; i++) i],
       () => store.bookGive(account: _account, relation: widget.relation, plan: given),
       '$_first gets “${given.title}” when their phone is next connected.',
     );
@@ -419,7 +432,9 @@ class _ClientPageState extends State<ClientPage> {
     final yes = await confirm(
       context,
       title: 'End coaching with $_first?',
-      body: 'You see nothing more of $_first’s training, and your copy is deleted. $_first keeps the plan.',
+      body:
+          'You see nothing more of $_first’s training, and your copy is deleted, on any other phone of yours '
+          'when it is next connected. $_first keeps the plan.',
       action: 'End coaching',
       cancel: 'Go on with $_first',
     );

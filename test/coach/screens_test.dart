@@ -92,7 +92,10 @@ void main() {
     expect(find.text('Rahul wants to be your trainer'), findsOneWidget);
     expect(phone.service.requests, ['POST /v1/coach/preview'], reason: 'nothing is shared by looking');
     expect(find.textContaining('keeps a copy of it on their phone'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('Then Rahul’s copy is deleted.'), 100);
+    await tester.scrollUntilVisible(
+      find.textContaining('Then Rahul’s copy is deleted, on their phone when it is next connected.'),
+      100,
+    );
     await tester.scrollUntilVisible(find.text('Body weight'), 100);
     await tester.hit(find.text('Body weight'));
     await tester.hit(find.text('Yes, be my trainer'));
@@ -128,7 +131,7 @@ void main() {
     await tester.hit(find.text('End coaching'));
     expect(
       find.text(
-        'Rahul sees nothing more of your training, and Rahul’s copy is deleted. '
+        'Rahul sees nothing more of your training, and Rahul’s copy is deleted, on their phone when it is next connected. '
         'What Rahul wrote down elsewhere we cannot delete. Your plan stays as it is.',
       ),
       findsOneWidget,
@@ -152,13 +155,13 @@ void main() {
     expect(find.text('Anu'), findsNothing);
   });
 
-  testWidgets('a day gone by without a workout is named as missed, from two on counted', (tester) async {
+  testWidgets('a day gone by without a workout is named, from two on counted, and never called missed', (tester) async {
     final phone = await coachingPhone(tester);
     await haveClients(tester, phone.part);
     final everyDay = phone.part.clients.firstWhere((c) => c.name == 'Vishnu');
     DateTime day(int n) => daysFrom(weekStart(today()), 7)[n];
-    expect(standing(everyDay, day(1)).words, 'Missed Monday');
-    expect(standing(everyDay, day(4)).words, 'Missed 4 days');
+    expect(standing(everyDay, day(1)).words, 'No workout on Monday yet');
+    expect(standing(everyDay, day(4)).words, '4 workouts not done yet');
   });
 
   testWidgets('another account sees none of it', (tester) async {
@@ -382,6 +385,7 @@ void main() {
       weekOf: dateText(DateTime(monday.year, monday.month, monday.day - 7 * weeksAgo)),
       planned: 0x7f,
       done: 0,
+      asks: 0,
       waiting: 0,
     );
     // Sunday of this week: every earlier day would be missed, were anything known.
@@ -389,7 +393,7 @@ void main() {
     final since = DateTime(monday.year, monday.month, monday.day - 8);
     expect(standing(last(2), now).words, 'Did not send anything since ${since.day} ${monthName(since, now)}');
     expect(standing(last(1), now).words, 'Nothing from this week yet');
-    expect(standing(last(0), now).words, 'Missed 6 days');
+    expect(standing(last(0), now).words, '6 workouts not done yet');
     expect(standing(last(0), now).rank, lessThan(standing(last(2), now).rank));
   });
 
@@ -470,7 +474,11 @@ void main() {
     await haveClients(tester, phone.part);
     await tester.load(const ClientsPage());
     expect(
-      find.bySemanticsLabel(RegExp(r'^Vishnu, (missed|0 of 7 done).*planned Monday, .* and Sunday, none done$')),
+      find.bySemanticsLabel(
+        RegExp(
+          r'^Vishnu, (No workout on \w+ yet|\d workouts not done yet|0 of 7 done).*planned Monday, .* and Sunday, none done$',
+        ),
+      ),
       findsOneWidget,
     );
     await tester.load(const ClientPage('1', 'Anu'));
@@ -529,7 +537,10 @@ void main() {
     final phone = await coachingPhone(tester);
     await haveTrainer(tester, phone.part);
     await tester.load(const MyTrainerPage());
-    expect(find.text('Your plan, the days you change in it, and the workouts you finish.'), findsOneWidget);
+    expect(
+      find.text('Your name and profile, your plan, the days you change in it, and the workouts you finish.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a service without coaching is said once, and nothing is offered that cannot be done', (tester) async {
@@ -564,5 +575,171 @@ void main() {
     // Nothing answers, so the end is answered 404: it is gone at the service.
     await tester.core(() => phone.part.drop(phone.part.clients.firstWhere((c) => c.name == 'Anu')));
     expect(phone.part.clients.map((c) => c.name), isNot(contains('Anu')));
+  });
+
+  CoachClient listed({int? from, int weeks = 0, int asks = 0, int waiting = 0, int done = 0}) {
+    final monday = weekStart(today());
+    return CoachClient(
+      relation: '1',
+      account: me,
+      name: 'Sofia',
+      fromMs: daysFrom(monday, 7)[from ?? 0].millisecondsSinceEpoch,
+      weekOf: dateText(DateTime(monday.year, monday.month, monday.day + 7 * weeks)),
+      planned: 0x7f,
+      done: done,
+      asks: asks,
+      waiting: waiting,
+    );
+  }
+
+  test('days from before coaching began are not counted against anyone', () {
+    final friday = daysFrom(weekStart(today()), 7)[4];
+    expect(standing(listed(from: 3), friday).words, 'No workout on Thursday yet');
+    expect(standing(listed(from: 3, done: 1 << 3), friday).words, '1 of 4 done');
+  });
+
+  test('a client a week ahead is not said to be silent, and a new week is not sunk to the bottom', () {
+    final now = daysFrom(weekStart(today()), 7)[6];
+    expect(standing(listed(weeks: 1), now).words, 'Nothing from this week yet');
+    for (final weeks in [-1, -3, 1]) {
+      expect(standing(listed(weeks: weeks), now).rank, 20, reason: '$weeks');
+    }
+  });
+
+  test('an ask shows in the list before the client is opened', () {
+    final now = today();
+    expect(standing(listed(asks: 0x80 | 1 << 3), now), (words: 'Asks for Thursday back', rank: 0));
+    expect(standing(listed(asks: 0x80), now).words, 'Asks for the old plan back');
+    // An answer that waits to be sent.
+    expect(standing(listed(asks: 0x80, waiting: 1), now).rank, isNot(0));
+  });
+
+  testWidgets('a day that is on another day too says so', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    final day = today().weekday - 1;
+    final other = (day + 1) % 7;
+    await tester.core(() => clientChanged(phone.part, day, 'Twice', also: other));
+    phone.service.offline = true;
+    await tester.load(const ClientPage('1', 'Anu'));
+    await tester.scrollUntilVisible(find.text('Twice').first, 200);
+    await tester.hit(find.text('Twice').first);
+    expect(find.textContaining('Also on ${weekdayNames[other]}s'), findsOneWidget);
+  });
+
+  testWidgets('a plan is not given over a change that came in while it was looked for', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    phone.service.offline = true;
+    await tester.load(const ClientPage('1', 'Anu'));
+    await tester.scrollUntilVisible(find.text('Give another plan'), 200);
+    await tester.hit(find.text('Give another plan'));
+    await tester.core(() => clientChanged(phone.part, today().weekday - 1, 'Their own'));
+    final plan = find.textContaining(RegExp(r', \d\sdays$'));
+    for (var i = 0; i < 20 && plan.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+      await tester.answer();
+    }
+    await tester.hit(plan.first);
+    await tester.hit(find.text('Give it'));
+    expect(find.textContaining('nothing was saved'), findsOneWidget);
+    expect(phone.part.clients.firstWhere((c) => c.name == 'Anu').waiting, 0);
+  });
+
+  testWidgets('a plan of the same name as theirs is given under another, so theirs is kept', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    phone.service.offline = true;
+    final id = await tester.routine('Mine to give', [entry('bodyweight-squat')]);
+    await tester.core(
+      () => store.saveWeek(
+        week: Week(id: 0, name: 'My week', days: [id, null, null, null, null, null, null], active: false),
+        todayDate: dateText(today()),
+      ),
+    );
+    await tester.load(const ClientPage('1', 'Anu'));
+    await tester.scrollUntilVisible(find.text('Give another plan'), 200);
+    await tester.hit(find.text('Give another plan'));
+    await tester.hit(find.text('My week'));
+    expect(find.text('“My week 2” starts when Anu’s phone is next connected.'), findsOneWidget);
+    expect(find.text('“My week” is kept in Anu’s plans. What Anu did stays.'), findsOneWidget);
+  });
+
+  testWidgets('two clients of one first name are asked about by their whole names', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part, extra: 2);
+    phone.service.offline = true;
+    await tester.load(const ClientPage('4', 'Client 0'));
+    await tester.scrollUntilVisible(find.text('End coaching'), 200);
+    await tester.hit(find.text('End coaching'));
+    expect(find.text('End coaching with Client 0?'), findsOneWidget);
+    expect(
+      find.text(
+        'You see nothing more of Client 0’s training, and your copy is deleted, on any other phone of yours '
+        'when it is next connected. Client 0 keeps the plan.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('each of two asks is heard with its day', (tester) async {
+    final handle = tester.ensureSemantics();
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    phone.service.offline = true;
+    final (first, second) = await haveAsks(tester, phone.part);
+    await tester.load(const ClientPage('1', 'Anu'));
+    for (final day in [first, second]) {
+      expect(find.bySemanticsLabel('Give $day back'), findsOneWidget);
+      expect(find.bySemanticsLabel('Keep my change of $day'), findsOneWidget);
+    }
+    handle.dispose();
+  });
+
+  testWidgets('an ask about a change that has been changed again is not said to be seen', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    phone.service.offline = true;
+    await tester.load(const Scaffold(body: TodayPage()));
+    await tester.hit(find.textContaining('Rahul changed'));
+    await givePlan(tester, phone.part, 'Another', 'Something new');
+    await tester.hit(find.text('Ask for the old one back'));
+    expect(find.textContaining('will see that you asked'), findsNothing);
+    expect(find.textContaining('nothing was asked'), findsOneWidget);
+  });
+
+  testWidgets('a new week is told to the service once, also with nothing else to say', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    phone.service.answers['POST /v1/coach/sync'] = {
+      'relation': '1',
+      'seq': 2,
+      'slots': <Object>[],
+      'log': <Object>[],
+      'lost': <Object>[],
+      'weights': <Object>[],
+    };
+    int sent() => phone.service.requests.where((r) => r == 'POST /v1/coach/sync').length;
+    await tester.core(() => phone.part.sync());
+    expect(sent(), 1);
+    await tester.core(() => phone.part.sync());
+    expect(sent(), 1);
+  });
+
+  testWidgets('the consent names what is seen, and at the smallest screen Yes comes after it', (tester) async {
+    final phone = await coachingPhone(tester, service: _accepting());
+    await tester.load(const AcceptPage(code: code));
+    expect(find.textContaining('Your name and profile,'), findsOneWidget);
+    expect(find.text('Yes, be my trainer').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.load(const AcceptPage(code: code), textScale: 2);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.answer();
+    expect(find.text('Yes, be my trainer').hitTestable(), findsNothing);
+    await tester.scrollUntilVisible(find.text('Yes, be my trainer'), 200, maxScrolls: 100);
+    expect(find.text('Not now'), findsOneWidget);
+    expect(phone.service.requests.where((r) => r.contains('accept')), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

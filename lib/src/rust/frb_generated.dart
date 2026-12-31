@@ -164,7 +164,7 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 nowMs,
   });
 
-  Future<void> crateApiStoreCoachAsk({required String key, required bool ask, required PlatformInt64 version});
+  Future<bool> crateApiStoreCoachAsk({required String key, required bool ask, required PlatformInt64 version});
 
   Future<List<CoachChange>> crateApiStoreCoachChanges({required String account, required String today});
 
@@ -173,6 +173,7 @@ abstract class RustLibApi extends BaseApi {
     required String today,
     required String weekOf,
     required PlatformInt64 nowMs,
+    required bool newWeek,
   });
 
   Future<void> crateApiStoreCoachKeepOnly({required String account});
@@ -1112,7 +1113,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "coach_apply", argNames: ["account", "request", "answer", "today", "nowMs"]);
 
   @override
-  Future<void> crateApiStoreCoachAsk({required String key, required bool ask, required PlatformInt64 version}) {
+  Future<bool> crateApiStoreCoachAsk({required String key, required bool ask, required PlatformInt64 version}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -1122,7 +1123,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(version, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28, port: port_);
         },
-        codec: SseCodec(decodeSuccessData: sse_decode_unit, decodeErrorData: sse_decode_AnyhowException),
+        codec: SseCodec(decodeSuccessData: sse_decode_bool, decodeErrorData: sse_decode_AnyhowException),
         constMeta: kCrateApiStoreCoachAskConstMeta,
         argValues: [key, ask, version],
         apiImpl: this,
@@ -1160,6 +1161,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String today,
     required String weekOf,
     required PlatformInt64 nowMs,
+    required bool newWeek,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1169,18 +1171,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(today, serializer);
           sse_encode_String(weekOf, serializer);
           sse_encode_i_64(nowMs, serializer);
+          sse_encode_bool(newWeek, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_opt_String, decodeErrorData: sse_decode_AnyhowException),
         constMeta: kCrateApiStoreCoachComposeConstMeta,
-        argValues: [account, today, weekOf, nowMs],
+        argValues: [account, today, weekOf, nowMs, newWeek],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiStoreCoachComposeConstMeta =>
-      const TaskConstMeta(debugName: "coach_compose", argNames: ["account", "today", "weekOf", "nowMs"]);
+      const TaskConstMeta(debugName: "coach_compose", argNames: ["account", "today", "weekOf", "nowMs", "newWeek"]);
 
   @override
   Future<void> crateApiStoreCoachKeepOnly({required String account}) {
@@ -3777,7 +3780,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoachClient dco_decode_coach_client(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10) throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return CoachClient(
       relation: dco_decode_String(arr[0]),
       account: dco_decode_String(arr[1]),
@@ -3787,7 +3790,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weekOf: dco_decode_opt_String(arr[5]),
       planned: dco_decode_u_8(arr[6]),
       done: dco_decode_u_8(arr[7]),
-      waiting: dco_decode_i_64(arr[8]),
+      asks: dco_decode_u_8(arr[8]),
+      waiting: dco_decode_i_64(arr[9]),
     );
   }
 
@@ -3826,11 +3830,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoachWaiting dco_decode_coach_waiting(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return CoachWaiting(
       waiting: dco_decode_list_String(arr[0]),
       refused: dco_decode_list_String(arr[1]),
-      asked: dco_decode_list_coach_change(arr[2]),
+      asked: dco_decode_list_String(arr[2]),
+      asks: dco_decode_list_coach_change(arr[3]),
     );
   }
 
@@ -4906,6 +4911,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_weekOf = sse_decode_opt_String(deserializer);
     var var_planned = sse_decode_u_8(deserializer);
     var var_done = sse_decode_u_8(deserializer);
+    var var_asks = sse_decode_u_8(deserializer);
     var var_waiting = sse_decode_i_64(deserializer);
     return CoachClient(
       relation: var_relation,
@@ -4916,6 +4922,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       weekOf: var_weekOf,
       planned: var_planned,
       done: var_done,
+      asks: var_asks,
       waiting: var_waiting,
     );
   }
@@ -4960,8 +4967,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_waiting = sse_decode_list_String(deserializer);
     var var_refused = sse_decode_list_String(deserializer);
-    var var_asked = sse_decode_list_coach_change(deserializer);
-    return CoachWaiting(waiting: var_waiting, refused: var_refused, asked: var_asked);
+    var var_asked = sse_decode_list_String(deserializer);
+    var var_asks = sse_decode_list_coach_change(deserializer);
+    return CoachWaiting(waiting: var_waiting, refused: var_refused, asked: var_asked, asks: var_asks);
   }
 
   @protected
@@ -6348,6 +6356,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.weekOf, serializer);
     sse_encode_u_8(self.planned, serializer);
     sse_encode_u_8(self.done, serializer);
+    sse_encode_u_8(self.asks, serializer);
     sse_encode_i_64(self.waiting, serializer);
   }
 
@@ -6379,7 +6388,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_String(self.waiting, serializer);
     sse_encode_list_String(self.refused, serializer);
-    sse_encode_list_coach_change(self.asked, serializer);
+    sse_encode_list_String(self.asked, serializer);
+    sse_encode_list_coach_change(self.asks, serializer);
   }
 
   @protected

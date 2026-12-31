@@ -1165,6 +1165,7 @@ fn wire__crate__api__store__coach_compose_impl(
             let api_today = <String>::sse_decode(&mut deserializer);
             let api_week_of = <String>::sse_decode(&mut deserializer);
             let api_now_ms = <i64>::sse_decode(&mut deserializer);
+            let api_new_week = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -1174,6 +1175,7 @@ fn wire__crate__api__store__coach_compose_impl(
                             api_today,
                             api_week_of,
                             api_now_ms,
+                            api_new_week,
                         )?;
                         std::result::Result::Ok(output_ok)
                     })(),
@@ -5223,6 +5225,7 @@ const _: fn() = || {
         let _: Option<String> = CoachClient.week_of;
         let _: u8 = CoachClient.planned;
         let _: u8 = CoachClient.done;
+        let _: u8 = CoachClient.asks;
         let _: i64 = CoachClient.waiting;
     }
     {
@@ -5248,7 +5251,8 @@ const _: fn() = || {
         let CoachWaiting = None::<fit_core::model::CoachWaiting>.unwrap();
         let _: Vec<String> = CoachWaiting.waiting;
         let _: Vec<String> = CoachWaiting.refused;
-        let _: Vec<fit_core::model::CoachChange> = CoachWaiting.asked;
+        let _: Vec<String> = CoachWaiting.asked;
+        let _: Vec<fit_core::model::CoachChange> = CoachWaiting.asks;
     }
     {
         let DateChange = None::<fit_core::model::DateChange>.unwrap();
@@ -5631,6 +5635,7 @@ impl SseDecode for fit_core::model::CoachClient {
         let mut var_weekOf = <Option<String>>::sse_decode(deserializer);
         let mut var_planned = <u8>::sse_decode(deserializer);
         let mut var_done = <u8>::sse_decode(deserializer);
+        let mut var_asks = <u8>::sse_decode(deserializer);
         let mut var_waiting = <i64>::sse_decode(deserializer);
         return fit_core::model::CoachClient {
             relation: var_relation,
@@ -5641,6 +5646,7 @@ impl SseDecode for fit_core::model::CoachClient {
             week_of: var_weekOf,
             planned: var_planned,
             done: var_done,
+            asks: var_asks,
             waiting: var_waiting,
         };
     }
@@ -5693,11 +5699,13 @@ impl SseDecode for fit_core::model::CoachWaiting {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_waiting = <Vec<String>>::sse_decode(deserializer);
         let mut var_refused = <Vec<String>>::sse_decode(deserializer);
-        let mut var_asked = <Vec<fit_core::model::CoachChange>>::sse_decode(deserializer);
+        let mut var_asked = <Vec<String>>::sse_decode(deserializer);
+        let mut var_asks = <Vec<fit_core::model::CoachChange>>::sse_decode(deserializer);
         return fit_core::model::CoachWaiting {
             waiting: var_waiting,
             refused: var_refused,
             asked: var_asked,
+            asks: var_asks,
         };
     }
 }
@@ -7341,6 +7349,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::CoachClient> 
             self.0.week_of.into_into_dart().into_dart(),
             self.0.planned.into_into_dart().into_dart(),
             self.0.done.into_into_dart().into_dart(),
+            self.0.asks.into_into_dart().into_dart(),
             self.0.waiting.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -7415,6 +7424,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::CoachWaiting>
             self.0.waiting.into_into_dart().into_dart(),
             self.0.refused.into_into_dart().into_dart(),
             self.0.asked.into_into_dart().into_dart(),
+            self.0.asks.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8445,6 +8455,7 @@ impl SseEncode for fit_core::model::CoachClient {
         <Option<String>>::sse_encode(self.week_of, serializer);
         <u8>::sse_encode(self.planned, serializer);
         <u8>::sse_encode(self.done, serializer);
+        <u8>::sse_encode(self.asks, serializer);
         <i64>::sse_encode(self.waiting, serializer);
     }
 }
@@ -8479,7 +8490,8 @@ impl SseEncode for fit_core::model::CoachWaiting {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<String>>::sse_encode(self.waiting, serializer);
         <Vec<String>>::sse_encode(self.refused, serializer);
-        <Vec<fit_core::model::CoachChange>>::sse_encode(self.asked, serializer);
+        <Vec<String>>::sse_encode(self.asked, serializer);
+        <Vec<fit_core::model::CoachChange>>::sse_encode(self.asks, serializer);
     }
 }
 

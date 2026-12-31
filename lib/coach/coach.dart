@@ -58,8 +58,6 @@ typedef Invitation = ({String code, String trainerId, String name});
 /// An open invitation of one's own.
 typedef Invited = ({String code, DateTime expires});
 
-const _weekKey = 'week';
-
 /// The name of a queued end of coaching, before the trainer's: the phone forgets them at once.
 const endLabel = 'End of coaching with ';
 
@@ -71,7 +69,7 @@ const noCoaching = 'Coaching is not possible with the service yet. Nothing on yo
 
 /// What ending coaching does with what the trainer has, said before it is done.
 String endWords(String name) =>
-    '$name sees nothing more of your training, and $name’s copy is deleted. '
+    '$name sees nothing more of your training, and $name’s copy is deleted, on their phone when it is next connected. '
     'What $name wrote down elsewhere we cannot delete. Your plan stays as it is.';
 
 /// Whose session a piece of work belongs to.
@@ -88,6 +86,7 @@ class Coaching extends ChangeNotifier {
     _asking = File('$folder/coach/asking');
     _lost = File('$folder/coach/lost');
     _had = File('$folder/coach/sharing');
+    _week = File('$folder/coach/week');
     await store.openBook(path: '$folder/coach/clients.db');
     online.onLeave.add(_leave);
     online.addListener(_session);
@@ -108,6 +107,9 @@ class Coaching extends ChangeNotifier {
 
   /// What the service has of the sharing, or will have before anything else, while changes of it wait.
   late File _had;
+
+  /// Holds the coaching and the week the service has last heard of.
+  late File _week;
 
   /// Holds that [lostWords] have still to be said.
   late File _lost;
@@ -291,16 +293,22 @@ class Coaching extends ChangeNotifier {
       // Each round takes a part; what cannot be sent does not come again for ever.
       for (var round = 0; round < 100 && hold.still(); round++) {
         final day = today();
+        // A new week is told once even with nothing else to say: the trainer's list cannot tell a
+        // week without a workout from a phone that was never opened.
+        final told = '${here.relation} ${dateText(weekStart(day))}';
+        final newWeek = !_week.existsSync() || _week.readAsStringSync() != told;
         final request = await store.coachCompose(
           account: account,
           today: dateText(day),
           weekOf: dateText(weekStart(day)),
           nowMs: DateTime.now().millisecondsSinceEpoch,
+          newWeek: newWeek,
         );
         if (!hold.still() || request == null) return;
         final answer = await _ask(hold, 'POST', '/v1/coach/sync', body: request);
         if (!hold.still()) return;
         await _apply(hold, request, answer);
+        if (newWeek && hold.still()) _week.writeAsStringSync(told);
       }
     } on Problem catch (p) {
       // It has ended.
@@ -574,16 +582,18 @@ class Coaching extends ChangeNotifier {
     await load();
   }
 
-  Future<void> ask(CoachChange change, bool ask) async {
-    await store.coachAsk(key: change.key, ask: ask, version: change.version);
+  /// False where the change asked about is no longer the latest, on this phone or, when it could
+  /// be sent, at the service.
+  Future<bool> ask(CoachChange change, bool ask) async {
+    final taken = await store.coachAsk(key: change.key, ask: ask, version: change.version);
     await load();
-    unawaited(sync());
+    if (!taken) return false;
+    await sync();
+    return !ask || changes.any((c) => c.key == change.key && c.asked);
   }
 
   static String newWriteId() {
     final random = Random.secure();
     return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
   }
-
-  static bool isWeek(CoachChange change) => change.key == _weekKey;
 }

@@ -33,36 +33,56 @@ List<String> _days(int mask) => [
     if (mask & (1 << i) != 0) weekdayNames[i],
 ];
 
-/// How a client is doing, in neutral words. [now] is today, [asks] what they ask to have back.
+/// The days of the week the client's plan has, without those from before coaching began that
+/// nothing was done on: nobody can know what was meant for them.
+int plannedSince(CoachClient client, DateTime now) {
+  final monday = weekStart(now);
+  final first = dayOf(client.fromMs);
+  var planned = client.planned;
+  for (final (i, day) in daysFrom(monday, 7).indexed) {
+    if (day.isBefore(first) && client.done & (1 << i) == 0) planned &= ~(1 << i);
+  }
+  return planned;
+}
+
+/// How a client is doing, in neutral words. [now] is today, [asks] what they ask to have back, as
+/// far as their training has been read here.
 Standing standing(CoachClient client, DateTime now, {List<CoachChange> asks = const []}) {
-  final asked = {
-    for (final ask in asks)
-      for (final day in ask.days) weekdayNames[day.day],
-  }.toList();
-  if (asks.isNotEmpty) {
+  // Else as the list says, unless an answer waits to be sent.
+  final listed = client.waiting == 0 ? client.asks : 0;
+  final asked = asks.isNotEmpty
+      ? {
+          for (final ask in asks)
+            for (final day in ask.days) weekdayNames[day.day],
+        }.toList()
+      : _days(listed);
+  if (asks.isNotEmpty || listed != 0) {
     final which = asked.isEmpty || asked.length > 2 ? 'the old plan' : _listed(asked);
     return (words: 'Asks for $which back', rank: 0);
   }
   final monday = weekStart(now);
   if (client.weekOf != dateText(monday)) {
-    // Their phone has not said anything of this week, so nothing is known of it: not "missed".
+    // Their phone has not said anything of this week, so nothing is known of it.
     final of = client.weekOf;
-    if (of == null) return (words: 'Nothing from their phone yet', rank: 30);
+    if (of == null) return (words: 'Nothing from their phone yet', rank: 20);
     final week = DateTime.parse(of);
-    if (of == dateText(DateTime(monday.year, monday.month, monday.day - 7))) {
-      return (words: 'Nothing from this week yet', rank: 30);
+    // A week ahead is where their clock is.
+    if (week.isAfter(monday) || of == dateText(DateTime(monday.year, monday.month, monday.day - 7))) {
+      return (words: 'Nothing from this week yet', rank: 20);
     }
     // The end of the last week it told about: it has sent nothing since.
     final sunday = DateTime(week.year, week.month, week.day + 6);
-    return (words: 'Did not send anything since ${sunday.day} ${monthName(sunday, now)}', rank: 30);
+    return (words: 'Did not send anything since ${sunday.day} ${monthName(sunday, now)}', rank: 20);
   }
   final before = (1 << (now.weekday - 1)) - 1;
-  final missed = _days(client.planned & before & ~client.done);
-  if (missed.isNotEmpty) {
-    final which = missed.length > 1 ? '${missed.length} days' : missed.single;
-    return (words: 'Missed $which', rank: 10 - missed.length);
+  final mask = plannedSince(client, now);
+  // Not "missed": a workout may be on a phone that has not sent it.
+  final open = _days(mask & before & ~client.done);
+  if (open.isNotEmpty) {
+    final words = open.length > 1 ? '${open.length} workouts not done yet' : 'No workout on ${open.single} yet';
+    return (words: words, rank: 10 - open.length);
   }
-  final planned = _days(client.planned).length, done = _days(client.done).length;
+  final planned = _days(mask).length, done = _days(client.done).length;
   final rank = done == 0 ? 20 : 30;
   if (planned == 0) {
     final last = client.lastTrained;
@@ -142,7 +162,7 @@ class _ClientsPageState extends State<ClientsPage> {
       var asks = <CoachChange>[];
       if (account != null) {
         try {
-          asks = (await store.bookWaiting(account: account, relation: client.relation)).asked;
+          asks = (await store.bookWaiting(account: account, relation: client.relation)).asks;
         } on Object {
           // Gone meanwhile; the next load leaves it out.
         }
@@ -248,11 +268,12 @@ class _Client extends StatelessWidget {
     final dim = AppType.small.copyWith(color: context.colors.dim);
     final waiting = client.waiting > 0;
     final current = client.weekOf == dateText(weekStart(now));
-    final planned = current ? _days(client.planned) : const <String>[];
+    final mask = current ? plannedSince(client, now) : 0;
+    final planned = _days(mask);
     final done = current ? _days(client.done) : const <String>[];
     final bars = <DayBar>[
       for (var i = 0; i < 7; i++)
-        if (current && (client.planned | client.done) & (1 << i) != 0)
+        if (current && (mask | client.done) & (1 << i) != 0)
           (day: weekdayNames[i], done: client.done & (1 << i) != 0, today: i == now.weekday - 1),
     ];
     final says = [

@@ -282,13 +282,13 @@ Future<void> givePlan(WidgetTester tester, Coaching part, String title, String w
 }
 
 /// Anu's own change of day [day] of their week arrives on the trainer's phone.
-Future<void> clientChanged(Coaching part, int day, String workout) async {
+Future<void> clientChanged(Coaching part, int day, String workout, {int? also}) async {
   await store.bookApplyTraining(
     account: me,
     relation: '1',
     answer: _answer(7, [
       {
-        ..._slot('week', 7, _plan('My week', {day: workout}), null),
+        ..._slot('week', 7, _plan('My week', {day: workout, ?also: workout}), null),
         'author': 'client',
       },
     ]),

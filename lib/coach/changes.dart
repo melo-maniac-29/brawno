@@ -187,8 +187,11 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
     case 'see':
       await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RoutinePage(routine!.id)));
     case 'ask':
-      await part.ask(change, true);
-      showNote(messenger, '$name will see that you asked.');
+      final taken = await part.ask(change, true);
+      showNote(
+        messenger,
+        taken ? '$name will see that you asked.' : '$name changed it again meanwhile, so nothing was asked.',
+      );
     case 'keep':
       await part.ask(change, false);
   }

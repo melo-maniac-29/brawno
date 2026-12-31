@@ -151,6 +151,9 @@ class CoachClient {
   final int planned;
   final int done;
 
+  /// As the service's list says it: bit 7 for an ask, the others for its days.
+  final int asks;
+
   /// Changes of the trainer's still to be sent.
   final PlatformInt64 waiting;
 
@@ -163,6 +166,7 @@ class CoachClient {
     this.weekOf,
     required this.planned,
     required this.done,
+    required this.asks,
     required this.waiting,
   });
 
@@ -176,6 +180,7 @@ class CoachClient {
       weekOf.hashCode ^
       planned.hashCode ^
       done.hashCode ^
+      asks.hashCode ^
       waiting.hashCode;
 
   @override
@@ -191,6 +196,7 @@ class CoachClient {
           weekOf == other.weekOf &&
           planned == other.planned &&
           done == other.done &&
+          asks == other.asks &&
           waiting == other.waiting;
 }
 
@@ -285,13 +291,16 @@ class CoachWaiting {
   /// Keys the service did not take: the date passed or is too far off.
   final List<String> refused;
 
-  /// What the client asks to have back as before: `old` what was there, `new` what is there now.
-  final List<CoachChange> asked;
+  /// Keys the client asks to have back as before.
+  final List<String> asked;
 
-  const CoachWaiting({required this.waiting, required this.refused, required this.asked});
+  /// The same asks day by day: `old` what was there, `new` what is there now.
+  final List<CoachChange> asks;
+
+  const CoachWaiting({required this.waiting, required this.refused, required this.asked, required this.asks});
 
   @override
-  int get hashCode => waiting.hashCode ^ refused.hashCode ^ asked.hashCode;
+  int get hashCode => waiting.hashCode ^ refused.hashCode ^ asked.hashCode ^ asks.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -300,7 +309,8 @@ class CoachWaiting {
           runtimeType == other.runtimeType &&
           waiting == other.waiting &&
           refused == other.refused &&
-          asked == other.asked;
+          asked == other.asked &&
+          asks == other.asks;
 }
 
 /// A date on which something else is to be done than the week says.

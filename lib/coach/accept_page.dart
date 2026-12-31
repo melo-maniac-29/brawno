@@ -18,7 +18,8 @@ Future<void> openAccept(BuildContext context, {String? code}) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AcceptPage(code: code)));
 
 /// What is shared from the start, without a choice.
-const alwaysShared = 'Your plan, the days you change in it, and the workouts you finish from today.';
+const alwaysShared =
+    'Your name and profile, your plan, the days you change in it, and the workouts you finish from today.';
 
 /// The three choices, in the words both pages use.
 const choices = ['Earlier workouts', 'Body weight', 'Notes'];
@@ -93,6 +94,22 @@ class _AcceptPageState extends State<AcceptPage> {
   @override
   Widget build(BuildContext context) {
     final from = _from;
+    // Where large words leave little room, the buttons come at the end of what they answer, so
+    // that nothing is agreed to unseen.
+    final after = from != null && isBigText(context) && MediaQuery.sizeOf(context).height < 640;
+    final buttons = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: from == null
+            ? [BigButton('Continue', _busy || _code.text.trim().length < 10 ? null : _look)]
+            : [
+                BigButton('Yes, be my trainer', _busy ? null : _accept),
+                Center(child: QuietAction('Not now', () => Navigator.pop(context), centred: true)),
+              ],
+      ),
+    );
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -100,26 +117,12 @@ class _AcceptPageState extends State<AcceptPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const PageHead(),
-            Expanded(child: from == null ? _ask(context) : _terms(context, from)),
+            Expanded(child: from == null ? _ask(context) : _terms(context, from, after ? buttons : null)),
           ],
         ),
       ),
       // The button stays at the bottom, and every sentence scrolls above it.
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: from == null
-                ? [BigButton('Continue', _busy || _code.text.trim().length < 10 ? null : _look)]
-                : [
-                    BigButton('Yes, be my trainer', _busy ? null : _accept),
-                    Center(child: QuietAction('Not now', () => Navigator.pop(context), centred: true)),
-                  ],
-          ),
-        ),
-      ),
+      bottomNavigationBar: after ? null : SafeArea(child: buttons),
     );
   }
 
@@ -158,7 +161,7 @@ class _AcceptPageState extends State<AcceptPage> {
     ],
   );
 
-  Widget _terms(BuildContext context, Invitation from) {
+  Widget _terms(BuildContext context, Invitation from, Widget? last) {
     Widget words(String text, {TextStyle? style}) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Text(text, style: style ?? AppType.text),
@@ -172,7 +175,10 @@ class _AcceptPageState extends State<AcceptPage> {
         words('Their app keeps a copy of it on their phone. When coaching ends, it is told to erase it.'),
         SectionTitle('${from.name} can'),
         words('Change your plan and coming days. You see each change and can ask for the old one back.'),
-        words('You can end it at any time. Then ${from.name}’s copy is deleted.', style: AppType.weight(700, 16)),
+        words(
+          'You can end it at any time. Then ${from.name}’s copy is deleted, on their phone when it is next connected.',
+          style: AppType.weight(700, 16),
+        ),
         const SectionTitle('Also show, if you like'),
         for (final (i, choice) in choices.indexed)
           SwitchRow(
@@ -182,6 +188,7 @@ class _AcceptPageState extends State<AcceptPage> {
             onChanged: (on) => setState(() => _shared = [..._shared]..[i] = on),
           ),
         _failure(context),
+        ?last,
       ],
     );
   }

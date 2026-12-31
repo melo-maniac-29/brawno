@@ -398,7 +398,14 @@ Future<String?> coachCompose({
   required String today,
   required String weekOf,
   required PlatformInt64 nowMs,
-}) => RustLib.instance.api.crateApiStoreCoachCompose(account: account, today: today, weekOf: weekOf, nowMs: nowMs);
+  required bool newWeek,
+}) => RustLib.instance.api.crateApiStoreCoachCompose(
+  account: account,
+  today: today,
+  weekOf: weekOf,
+  nowMs: nowMs,
+  newWeek: newWeek,
+);
 
 Future<bool> coachApply({
   required String account,
@@ -420,7 +427,7 @@ Future<List<CoachChange>> coachChanges({required String account, required String
 Future<void> coachSeen({required String key, required PlatformInt64 version}) =>
     RustLib.instance.api.crateApiStoreCoachSeen(key: key, version: version);
 
-Future<void> coachAsk({required String key, required bool ask, required PlatformInt64 version}) =>
+Future<bool> coachAsk({required String key, required bool ask, required PlatformInt64 version}) =>
     RustLib.instance.api.crateApiStoreCoachAsk(key: key, ask: ask, version: version);
 
 Future<bool> bookWipe() => RustLib.instance.api.crateApiStoreBookWipe();

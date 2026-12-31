@@ -155,6 +155,7 @@ impl Book {
                 week_of: client.summary.week_of,
                 planned: client.summary.planned,
                 done: client.summary.done,
+                asks: client.summary.asks,
                 waiting,
             })
         })
@@ -222,6 +223,12 @@ impl Book {
         tx.execute(
             "UPDATE clients SET seq = ?2, weight = ?3 WHERE relation = ?1",
             params![relation, training.seq, weight],
+        )?;
+        // The list may still say that something is asked, from before this was read.
+        tx.execute(
+            "UPDATE clients SET data = json_set(data, '$.summary.asks', 0) WHERE relation = ?1
+             AND NOT EXISTS (SELECT 1 FROM slots WHERE relation = ?1 AND json_extract(data, '$.asked'))",
+            [relation],
         )?;
         tx.commit()?;
         Ok(())
@@ -306,20 +313,22 @@ impl Book {
             [relation],
             |r| r.get(0),
         )?;
-        let mut asked = Vec::new();
+        let (mut asked, mut asks) = (Vec::new(), Vec::new());
         let mut statement = self
             .db
             .prepare("SELECT data FROM slots WHERE relation = ?1 ORDER BY key")?;
         for data in statement.query_map([relation], |r| r.get::<_, String>(0))? {
             let slot: api::Slot = from_json(&data?)?;
             if slot.asked && !waiting.contains(&slot.key) {
-                asked.push(self.asked_back(relation, slot)?);
+                asked.push(slot.key.clone());
+                asks.push(self.asked_back(relation, slot)?);
             }
         }
         Ok(CoachWaiting {
             waiting,
             refused: from_json(&refused)?,
             asked,
+            asks,
         })
     }
 
@@ -602,6 +611,10 @@ impl Book {
     ) -> Result<()> {
         self.there(account, relation)?;
         let slot = self.slot(relation, key)?.context("That change is gone")?;
+        ensure!(
+            !give_back || slot.asked,
+            "The plan has changed since, so nothing was given back"
+        );
         let (value, as_week) = if give_back {
             (slot.was, slot.was_as_week)
         } else {

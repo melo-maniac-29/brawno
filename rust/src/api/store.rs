@@ -573,8 +573,9 @@ pub fn coach_compose(
     today: String,
     week_of: String,
     now_ms: i64,
+    new_week: bool,
 ) -> Result<Option<String>> {
-    with(|s| s.coach_compose(&account, &today, &week_of, now_ms))
+    with(|s| s.coach_compose(&account, &today, &week_of, now_ms, new_week))
 }
 
 pub fn coach_apply(
@@ -595,7 +596,7 @@ pub fn coach_seen(key: String, version: i64) -> Result<()> {
     with(|s| s.coach_seen(&key, version))
 }
 
-pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<()> {
+pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<bool> {
     with(|s| s.coach_ask(&key, ask, version))
 }
 
