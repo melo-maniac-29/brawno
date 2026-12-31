@@ -178,7 +178,10 @@ class PictureRow extends StatelessWidget {
                     ClipOval(
                       child: ColoredBox(
                         color: c.up,
-                        child: SizedBox.square(dimension: round, child: picture),
+                        child: SizedBox.square(
+                          dimension: round,
+                          child: ExcludeSemantics(child: picture),
+                        ),
                       ),
                     ),
                   Expanded(child: words),
