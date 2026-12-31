@@ -86,12 +86,12 @@ Future<(Routine, int)?> _workout(CoachDay day) async {
   return routine == null ? null : (routine, routineMinutes(routine, routines.exercises));
 }
 
-/// The date the change is about: the one it was made for, or the next with its weekday.
-String _date(CoachDay day) {
-  final now = today();
-  final date = day.date;
-  final of = date != null ? DateTime.parse(date) : daysFrom(now, 7)[(day.day - now.weekday + 1) % 7];
-  return '${of.day} ${monthName(of, now)}';
+/// When the change holds: one date, or every week. Among several days each is named.
+String _when(CoachDay day, {required bool single}) {
+  final date = day.date == null ? null : DateTime.parse(day.date!);
+  final said = date == null ? null : '${date.day} ${monthName(date, today())}';
+  if (single) return said ?? 'Every week';
+  return '${weekdayNames[day.day]}${said == null ? ', every week' : ' $said'}';
 }
 
 /// What is new and what it was, with the way to ask for the old one back.
@@ -134,7 +134,7 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(single ? _date(day) : weekdayNames[day.day], style: dim),
+                          Text(_when(day, single: single), style: dim),
                           Text.rich(
                             TextSpan(
                               children: [

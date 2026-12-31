@@ -111,6 +111,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     await tester.hit(find.text('Rahul changed $day'));
     expect(find.text('It was Legs.'), findsOneWidget);
+    expect(find.text('Every week'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Back and arms, \d+ min$')), findsOneWidget);
     expect(find.text('See the workout'), findsOneWidget);
     await tester.hit(find.text('Ask for the old one back'));
@@ -511,5 +512,23 @@ void main() {
     await tester.hit(find.text('Continue'));
     expect(phone.service.requests, ['POST /v1/coach/preview']);
     expect(find.text('Rahul wants to be your trainer'), findsOneWidget);
+  });
+
+  testWidgets('a change for one date says which date', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    final date = today().add(const Duration(days: 1));
+    await haveDateChanged(tester, phone.part, date, 'Easy day');
+    await tester.load(const MyTrainerPage());
+    await tester.hit(find.textContaining('Easy day instead of'));
+    expect(find.text('${date.day} ${monthName(date, today())}'), findsOneWidget);
+    expect(find.text('Every week'), findsNothing);
+  });
+
+  testWidgets('what the trainer sees is said as the frame says it', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveTrainer(tester, phone.part);
+    await tester.load(const MyTrainerPage());
+    expect(find.text('Your plan, the days you change in it, and the workouts you finish.'), findsOneWidget);
   });
 }

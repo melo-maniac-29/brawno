@@ -118,7 +118,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               ),
           ],
           SectionTitle('${mine.name} sees'),
-          words(alwaysShared.replaceFirst('from today', 'since that day'), style: AppType.text),
+          words(alwaysShared.replaceFirst(' from today', ''), style: AppType.text),
           for (final (i, (choice, on)) in [
             (choices[0], mine.history),
             (choices[1], mine.weight),

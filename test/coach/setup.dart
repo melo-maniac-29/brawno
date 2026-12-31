@@ -295,3 +295,17 @@ Future<void> clientChanged(Coaching part, int day, String workout) async {
   );
   await part.load();
 }
+
+/// The trainer's [workout] for the one day [date] arrives on the client's phone.
+Future<void> haveDateChanged(WidgetTester tester, Coaching part, DateTime date, String workout) async {
+  await tester.core(() async {
+    final plan = _plan('Only this', {0: workout});
+    await store.coachApply(
+      account: me,
+      answer: _answer(9, [_slot('date:${dateText(date)}', 9, plan, null)]),
+      today: dateText(today()),
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await part.load();
+  });
+}
