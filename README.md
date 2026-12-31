@@ -35,10 +35,14 @@ Brawno is not medical advice, and no coach has checked the plans. If something h
 
 ## Get it
 
-**It is not out yet.** To hear when it is, choose **Watch → Custom → Releases** at the top of this page.
+For phones with Android 12 or newer. There is no iPhone version.
 
-It will be a file to download here, under [Releases](../../releases), for phones with Android 12 or newer. There is no
-iPhone version.
+1. On your phone, open the [newest release](../../releases/latest) and tap the file that ends in `.apk`.
+2. Open it. The first time, Android asks whether your browser may install apps: allow it.
+3. Tap **Install**.
+
+Brawno does not update itself, and it does not tell you about a new version. To hear of one, choose
+**Watch → Custom → Releases** at the top of this page. Install it the same way, over the old one: your training stays.
 
 ## Look inside, or help
 
@@ -64,7 +68,7 @@ flutter install
 Your own build is signed with your computer's key, so a later release cannot update it. Before you change over, make a
 backup under **You → Settings → Backup**.
 
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
+[All documents](docs/README.md) · [What is done and what is missing](docs/status.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Plan files](docs/plan-format.md) ·
 [Backup files](docs/backup-format.md) · [Releasing](docs/releasing.md)
 
 ## Thanks

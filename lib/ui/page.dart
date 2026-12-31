@@ -348,6 +348,18 @@ class Say extends StatelessWidget {
   );
 }
 
+/// That there is nobody, or nothing of people, yet.
+class Nobody extends StatelessWidget {
+  const Nobody(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+    child: Text(text, style: AppType.say),
+  );
+}
+
 /// A full-width row, under a hairline unless [line] is false.
 class Ruled extends StatelessWidget {
   const Ruled({super.key, required this.child, this.onTap, this.selected, this.line = true, this.minHeight = 56});

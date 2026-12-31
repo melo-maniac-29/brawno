@@ -58,7 +58,7 @@ export class Team extends Real {
       env.DB.slowed = true
       env.DB.prepare = (sql) => {
         const statement = prepare(sql)
-        if (!sql.startsWith('SELECT account_id FROM team_members WHERE team_id')) return statement
+        if (!sql.startsWith('SELECT m.account_id, a.avatar FROM team_members')) return statement
         const bind = statement.bind.bind(statement)
         statement.bind = (...values) => {
           const bound = bind(...values)

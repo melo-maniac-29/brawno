@@ -1,0 +1,549 @@
+// The profile page for others and for oneself, what people see, and the rows under You.
+import 'package:fit_app/app.dart';
+import 'package:fit_app/online/account_rows.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/edit_profile_page.dart';
+import 'package:fit_app/online/graphs.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/online/see_page.dart';
+import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/ui/face.dart';
+import 'package:fit_app/you/settings_page.dart';
+import 'package:fit_app/you/you_tab.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library_support.dart';
+import '../progress_data.dart';
+import '../support.dart';
+import 'fake.dart';
+
+const _id = 'b0000000000000000000000000000000';
+
+void main() {
+  useRealStore();
+  useFakeClips();
+  tearDown(() {
+    online = null;
+    team = null;
+  });
+
+  // A Wednesday.
+  final now = DateTime(2026, 12, 30, 19);
+  final graphs = <String, Object?>{
+    'year': {'weeks': '${'-' * 49}103', 'to': '2026-12-21'},
+    'lift': {
+      'exercise': 'barbell-squat',
+      'reps': 5,
+      'from': '2026-10',
+      'weights': [60000, null, 75000],
+    },
+    'week': {
+      'of': '2026-12-28',
+      'days': [
+        {'name': 'Legs', 'done': 1},
+        null,
+        {'name': 'Upper body', 'done': 0},
+        null,
+        null,
+        null,
+        null,
+      ],
+    },
+  };
+
+  Map<String, Object?> profile({bool follows = false, bool followsMe = false, bool shows = true}) => {
+    'id': _id,
+    'handle': 'vishnu_m',
+    'name': 'Vishnu Menon',
+    'line': 'Deadlifts and dosa.',
+    'town': 'Thrissur',
+    'links': <Object>[],
+    'avatar': 'a1bfaaaaaaaaa',
+    'follows': follows,
+    'follows_me': followsMe,
+    if (shows) ...graphs,
+  };
+
+  FakeService service(Map<String, Object?> of) => FakeService()
+    ..answers.addAll({
+      'GET /v1/profiles/vishnu_m': of,
+      'GET /v1/profiles/vishnu_m/plans': {'items': <Object>[], 'next': null},
+      'GET /v1/me/plans': {'items': <Object>[], 'next': null},
+    });
+
+  Future<void> open(WidgetTester tester, Widget page, {double textScale = 1, Size? size}) async {
+    await tester.show(page, textScale: textScale);
+    tester.view.physicalSize = size ?? const Size(360, 2400);
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> hit(WidgetTester tester, Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.pump();
+    await tester.tap(found);
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Widget person() => PersonPage('vishnu_m', now: () => now);
+
+  testWidgets('a screen reader hears the person, then one sentence for each graph', (tester) async {
+    final handle = tester.ensureSemantics();
+    online = await signedIn(service(profile(follows: true, followsMe: true)));
+    await open(tester, person());
+    for (final said in [
+      'You follow each other',
+      '5 workouts in 4 weeks. At most 3 in one week. 1 week without one.',
+      'Barbell squat, from 60 kilograms in October to 75 kilograms now.',
+      'This week: Monday done, Wednesday planned. Upper body today.',
+    ]) {
+      expect(find.bySemanticsLabel(RegExp(RegExp.escape(said))), findsOneWidget, reason: said);
+    }
+    expect(find.textContaining('60 to 75'), findsOneWidget);
+    expect(find.byType(FacePicture), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('what is not shown is not there, and then the picture and name are large', (tester) async {
+    online = await signedIn(service(profile(shows: false)));
+    await open(tester, person());
+    expect(find.byType(YearGraph), findsNothing);
+    expect(find.byType(LiftGraph), findsNothing);
+    expect(find.byType(WeekGraph), findsNothing);
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).size, 144);
+    expect(find.textContaining('nothing'), findsNothing);
+  });
+
+  testWidgets('the button is for where one stands with them', (tester) async {
+    online = await signedIn(service(profile()));
+    await open(tester, person());
+    expect(find.text('Follow'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    final followed = service(profile(follows: true))..answers['DELETE /v1/follows/$_id'] = null;
+    online = await signedIn(followed);
+    await open(tester, person());
+    expect(find.text('You follow them'), findsOneWidget);
+    await hit(tester, find.text('Following'));
+    expect(find.textContaining('Stop following Vishnu'), findsOneWidget);
+    await hit(tester, find.text('Keep following'));
+    expect(followed.requests.where((r) => r.startsWith('DELETE')), isEmpty);
+    await hit(tester, find.text('Following'));
+    await hit(tester, find.text('Stop following'));
+    expect(followed.requests, contains('DELETE /v1/follows/$_id'));
+    await tester.pumpWidget(const SizedBox());
+
+    online = await signedIn(service(profile(follows: true, followsMe: true)));
+    team = TeamSession(online!);
+    await open(tester, person());
+    expect(find.text('Train together'), findsOneWidget);
+    await hit(tester, find.byTooltip('More'));
+    expect(find.text('Stop following'), findsOneWidget);
+  });
+
+  testWidgets('not there, blocked or under 18 all read alike', (tester) async {
+    online = await signedIn(FakeService());
+    await open(tester, person());
+    expect(find.textContaining('This profile is not'), findsOneWidget);
+    expect(find.byType(FacePicture), findsNothing);
+  });
+
+  testWidgets('without internet, the profile as last seen, and it says from when', (tester) async {
+    final fake = service(profile(follows: true));
+    online = await signedIn(fake);
+    await open(tester, person());
+    await tester.pumpWidget(const SizedBox());
+    fake.offline = true;
+    await open(tester, person());
+    expect(find.text('This is from today.'), findsOneWidget);
+    expect(find.textContaining('60 to 75'), findsOneWidget);
+    expect(sinceWords(DateTime(2026, 12, 22).millisecondsSinceEpoch, now), 'This is from 22 December.');
+    expect(sinceWords(DateTime(2026, 12, 28).millisecondsSinceEpoch, now), 'This is from Monday.');
+  });
+
+  testWidgets('nothing overflows at 320 wide with text at 200%, with graphs and without', (tester) async {
+    for (final shows in [true, false]) {
+      online = await signedIn(service(profile(shows: shows, follows: true)));
+      await open(tester, person(), textScale: 2, size: const Size(320, 568));
+      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('without plans there is no word about plans', (tester) async {
+    online = await signedIn(service(profile(follows: true)));
+    await open(tester, person());
+    expect(find.textContaining('plans', findRichText: true), findsNothing);
+    expect(find.textContaining('Plans'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    online = await signedIn(service(profile())..answers['GET /v1/me'] = FakeService.me());
+    await open(tester, ProfilePage(now: () => now));
+    expect(find.textContaining('plans'), findsNothing);
+    expect(find.textContaining('Plans'), findsNothing);
+  });
+
+  testWidgets('with an account, I stand under the title and People with the other rows', (tester) async {
+    final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
+    fake.answers['GET /v1/me/following'] = {
+      'items': [
+        {'id': _id, 'handle': 'vishnu_m', 'name': 'Vishnu Menon'},
+      ],
+      'next': null,
+    };
+    online = await signedIn(fake);
+    await tester.runAsync(() => lifted(DateTime.now().subtract(const Duration(days: 8))));
+    await tester.runAsync(() => lifted(DateTime.now().subtract(const Duration(days: 1))));
+    await tester.runAsync(() => refreshAccount(online!, now));
+    await open(tester, const Scaffold(body: YouTab()));
+    double top(Finder found) => tester.getTopLeft(found).dy;
+    final me = find.text('Your profile');
+    expect(top(me), greaterThan(top(find.text('You'))));
+    expect(top(me), lessThan(top(find.textContaining('workout').first)));
+    expect(top(find.text('People')), greaterThan(top(find.text('Body weight'))));
+    expect(
+      tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,
+      greaterThanOrEqualTo(80),
+    );
+  });
+
+  group('mine', () {
+    late Map<String, Object?> shown;
+    late FakeService mine;
+
+    setUp(() {
+      shown = {
+        'n': 0,
+        'year': {'for': 'nobody'},
+        'lift': {'for': 'nobody'},
+        'week': {'for': 'nobody'},
+        'may_name': false,
+      };
+      mine = FakeService()
+        ..answers.addAll({
+          'GET /v1/me': FakeService.me(),
+          'GET /v1/me/shown': ((Asked _) => shown),
+          'PUT /v1/me/shown': (Asked a) => shown = {...shown, ...(a.body! as Map).cast<String, Object?>()},
+          'GET /v1/me/plans': {'items': <Object>[], 'next': null},
+        });
+    });
+
+    Future<void> trained(WidgetTester tester) => tester.runAsync(() async {
+      for (final at in [DateTime(2026, 11, 3, 18), DateTime(2026, 12, 22, 18)]) {
+        await lifted(at, exercise: 'barbell-squat', grams: at.month == 11 ? 60000 : 75000);
+      }
+    });
+
+    testWidgets('before anything is said, my year is for me alone, and leads to What people see', (tester) async {
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, ProfilePage(now: () => now));
+      expect(find.text('Only you see this.'), findsOneWidget);
+      expect(find.byType(YearGraph), findsOneWidget);
+      expect(find.byType(LiftGraph), findsNothing);
+      expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty);
+
+      await hit(tester, find.text('Show it to friends'));
+      expect(find.byType(SeePage), findsOneWidget);
+      expect(find.text('Nobody'), findsNWidgets(3));
+      expect(find.textContaining('by following you back'), findsOneWidget);
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Friends').last);
+      expect((shown['year']! as Map)['for'], 'friends');
+      expect((shown['lift']! as Map)['for'], 'nobody');
+      expect(find.text('Friends'), findsOneWidget);
+
+      await hit(tester, find.byTooltip('Back'));
+      expect(find.text('Only you see this.'), findsNothing);
+      expect(find.byType(YearGraph), findsOneWidget);
+    });
+
+    testWidgets('nobody, offline, says when it is deleted', (tester) async {
+      shown = {
+        ...shown,
+        'n': 3,
+        'year': {'for': 'friends'},
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, SeePage(now: () => now));
+      mine.offline = true;
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Nobody').last);
+      expect(find.text('It is deleted as soon as your phone is connected.'), findsOneWidget);
+      // Or the next try stays waiting after the test.
+      online!.dispose();
+    });
+
+    testWidgets('a choice that was dropped is said, under You and on the page, once', (tester) async {
+      online = await signedIn(mine);
+      await tester.runAsync(() => online!.keep(online!.current!, 'see', {'dropped': ''}));
+      await open(tester, Scaffold(body: AccountRows(now: () => now)));
+      expect(find.text('A choice of what people see was not saved'), findsOneWidget);
+      await hit(tester, find.text('A choice of what people see was not saved'));
+      expect(find.textContaining('was changed somewhere else'), findsOneWidget);
+      await hit(tester, find.byTooltip('Back'));
+      expect(find.text('A choice of what people see was not saved'), findsNothing);
+    });
+
+    testWidgets('training from this phone is shown only after a yes', (tester) async {
+      shown = {
+        ...shown,
+        'n': 5,
+        'year': {
+          'for': 'friends',
+          'data': {'weeks': '${'-' * 51}3', 'to': '2026-12-21'},
+        },
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, Scaffold(body: AccountRows(now: () => now)));
+      await tester.runAsync(() => loadShown(online!));
+      online!.changed();
+      await tester.answer();
+      await hit(tester, find.text('Your training here is not on your profile'));
+      expect(find.byType(SeePage), findsOneWidget);
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Anyone in Brawno'));
+      expect(find.text('Show the training on this phone on your profile?'), findsOneWidget);
+      await hit(tester, find.text('No'));
+      expect((shown['year']! as Map)['for'], 'friends');
+      expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty);
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Anyone in Brawno'));
+      await hit(tester, find.text('Yes'));
+      expect((shown['year']! as Map)['for'], 'anyone');
+      expect(((shown['year']! as Map)['data'] as Map)['weeks'], endsWith('00001'));
+    });
+
+    testWidgets('an exercise there is not enough of yet is said plainly', (tester) async {
+      online = await signedIn(mine);
+      await trained(tester);
+      await tester.runAsync(() => online!.keep(online!.current!, 'see', {'exercise': 'barbell-deadlift'}));
+      await open(tester, SeePage(now: () => now));
+      expect(find.text('Not enough of Barbell deadlift yet to draw it'), findsOneWidget);
+    });
+
+    testWidgets('an exercise this app does not know has no name, and Nobody can still be chosen', (tester) async {
+      shown = {
+        ...shown,
+        'n': 3,
+        'lift': {
+          'for': 'friends',
+          'data': {
+            'exercise': 'moon-squat',
+            'reps': 5,
+            'from': '2026-11',
+            'weights': [60000, 75000],
+          },
+        },
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, SeePage(now: () => now));
+      expect(find.text('One exercise over time'), findsOneWidget);
+      await hit(tester, find.text('One exercise over time'));
+      await hit(tester, find.text('Who sees it'));
+      await hit(tester, find.text('Nobody').last);
+      expect((shown['lift']! as Map)['for'], 'nobody');
+    });
+
+    testWidgets('the exercise is chosen from those with weights in two months', (tester) async {
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, SeePage(now: () => now));
+      expect(find.text('Barbell squat, month by month'), findsOneWidget);
+      await hit(tester, find.text('One exercise over time'));
+      expect(find.text('60 to 75 kg'), findsOneWidget);
+      await hit(tester, find.text('Who sees it'));
+      await hit(tester, find.text('Anyone in Brawno'));
+      expect((shown['lift']! as Map)['for'], 'anyone');
+      expect(((shown['lift']! as Map)['data'] as Map)['weights'], [60000, 75000]);
+    });
+
+    testWidgets('a service that does not know this yet shows nothing as saved', (tester) async {
+      mine.answers['GET /v1/me/shown'] = FakeService.error(404, 'not_found');
+      online = await signedIn(mine);
+      await open(tester, SeePage(now: () => now));
+      expect(find.textContaining('not possible right now'), findsOneWidget);
+      expect(find.text('My year'), findsNothing);
+    });
+
+    testWidgets('a picture an older service drops is said not to be saved', (tester) async {
+      mine.answers['PUT /v1/me/profile'] = null;
+      online = await signedIn(mine);
+      await open(
+        tester,
+        Scaffold(
+          body: EditProfileForm(
+            const Profile(id: FakeService.myId, name: 'Meera'),
+            onSaved: () {},
+          ),
+        ),
+      );
+      await hit(tester, find.text('Another picture'));
+      await hit(tester, find.text('Use this'));
+      await hit(tester, find.text('Save'));
+      expect(find.textContaining('not the picture'), findsOneWidget);
+    });
+
+    testWidgets('a profile that was saved is not said to have failed when the picture cannot be looked up', (
+      tester,
+    ) async {
+      mine.answers['PUT /v1/me/profile'] = null;
+      mine.answers['GET /v1/me'] = FakeService.error(500, 'internal');
+      online = await signedIn(mine);
+      var saved = false;
+      await open(
+        tester,
+        Scaffold(
+          body: EditProfileForm(
+            const Profile(id: FakeService.myId, name: 'Meera'),
+            onSaved: () => saved = true,
+          ),
+        ),
+      );
+      await hit(tester, find.text('Another picture'));
+      await hit(tester, find.text('Use this'));
+      await hit(tester, find.text('Save'));
+      expect(saved, isTrue);
+    });
+
+    testWidgets('the first profile asks only for a picture, a name and a handle, and offers a free one', (
+      tester,
+    ) async {
+      mine.answers['PUT /v1/me/profile'] = FakeService.error(409, 'handle_taken');
+      mine.answers['GET /v1/profiles/meera'] = profile();
+      online = await signedIn(mine);
+      await open(tester, const EditProfilePage(Profile(id: FakeService.myId)));
+      expect(find.byType(TextField), findsNWidgets(2));
+      await tester.enterText(find.byType(TextField).first, 'Meera Pillai');
+      await tester.enterText(find.byType(TextField).last, 'meera');
+      await hit(tester, find.text('Save'));
+      expect(find.text('@meera is taken.'), findsOneWidget);
+      await hit(tester, find.text('Take @meera_p, it is free'));
+      expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'meera_p');
+    });
+  });
+
+  testWidgets('the months under a year never run into the end of it', (tester) async {
+    final monday = DateTime(2026, 12, 28);
+    // Narrow and large, and on every day a year can end.
+    for (final (width, scale) in const [(320.0, 1.0), (360.0, 1.0), (320.0, 2.0)]) {
+      for (var week = 0; week < 52; week++) {
+        final at = DateTime(monday.year, monday.month, monday.day - 7 * week);
+        final year = YearMarksData.seen(List.filled(52, 2), at, running: false);
+        await open(
+          tester,
+          Center(
+            child: SizedBox(width: width - 48, child: MarkLabels(year, marksHeight: 88)),
+          ),
+          textScale: scale,
+        );
+        final boxes = [for (final text in find.byType(Text).evaluate()) tester.getRect(find.byWidget(text.widget))]
+          ..sort((a, b) => a.left.compareTo(b.left));
+        for (var i = 1; i < boxes.length; i++) {
+          expect(boxes[i].left, greaterThanOrEqualTo(boxes[i - 1].right), reason: '$width at $scale, $at');
+        }
+      }
+    }
+  });
+
+  group('a Nobody still waiting', () {
+    Future<FakeService> waiting(WidgetTester tester) async {
+      final fake = FakeService()
+        ..answers['GET /v1/me/shown'] = {
+          'n': 1,
+          'year': {'for': 'friends'},
+          'lift': {'for': 'nobody'},
+          'week': {'for': 'friends'},
+          'may_name': false,
+        };
+      online = await signedIn(fake);
+      await tester.runAsync(() => loadShown(online!));
+      fake.offline = true;
+      await tester.runAsync(
+        () => chooseShown(
+          online!,
+          (s) => s.withAudience(Graph.year, Audience.nobody).withAudience(Graph.week, Audience.nobody),
+          now,
+        ),
+      );
+      await open(tester, const AccountPage());
+      return fake;
+    }
+
+    testWidgets('cannot be removed', (tester) async {
+      await waiting(tester);
+      expect(find.text(lessShownLabel), findsOneWidget);
+      expect(find.text('Remove'), findsNothing);
+      // Or its next try stays waiting after the test.
+      online!.dispose();
+    });
+
+    testWidgets('is tried once more at signing out, and then said', (tester) async {
+      await waiting(tester);
+      await hit(tester, find.text('Sign out'));
+      expect(find.textContaining('can still see your year and your week'), findsOneWidget);
+      await hit(tester, find.text('Stay signed in'));
+      expect(online!.signedIn, isTrue);
+      online!.dispose();
+    });
+  });
+
+  testWidgets('turning 18 while signed in is heard from any answer about me', (tester) async {
+    final fake = FakeService()..answers['GET /v1/me'] = FakeService.me(adult: true);
+    online = await signedIn(fake, adult: false);
+    await open(tester, const SettingsPage());
+    expect(find.text('What people see'), findsNothing);
+    await tester.runAsync(() => online!.ask((api) => api.me()));
+    await tester.answer();
+    expect(find.text('What people see'), findsOneWidget);
+    // And it stays so after a restart.
+    final again = fakeOnline(fake, vault: online!.vault as FakeVault);
+    await tester.runAsync(again.load);
+    expect(again.adult, isTrue);
+  });
+
+  testWidgets('You has one row without an account, and me with one', (tester) async {
+    online = fakeOnline(FakeService());
+    await open(tester, const Scaffold(body: TrainWithOthers()));
+    expect(find.text('Find friends and plan a workout. Needs an account'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
+    fake.answers['GET /v1/me/following'] = {
+      'items': [
+        {'id': _id, 'handle': 'vishnu_m', 'name': 'Vishnu Menon'},
+      ],
+      'next': null,
+    };
+    online = await signedIn(fake);
+    await tester.runAsync(() => refreshAccount(online!, now));
+    await open(
+      tester,
+      Scaffold(
+        body: Column(
+          children: [
+            AccountRows(now: () => now),
+            const PeopleRow(),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Your profile'), findsOneWidget);
+    expect(find.text('People'), findsOneWidget);
+    expect(settings.value.pounds, isFalse);
+  });
+}

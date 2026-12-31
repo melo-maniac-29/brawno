@@ -17,6 +17,9 @@ if (online) {
         implementation 'androidx.credentials:credentials:1.6.0'
         // Needed for it below Android 14.
         implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+        // Asks for the Drive backup's one permission. Google sign-in brings an older one in already; this
+        // one can ask which account. 21.5.0 has that, and 21.5.1 mends its build with code shrinking.
+        implementation 'com.google.android.gms:play-services-auth:21.5.1'
         // The Google ID token's own types.
         implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
     }

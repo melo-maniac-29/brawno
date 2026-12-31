@@ -451,8 +451,8 @@ class SetMark extends StatelessWidget {
 typedef DayBar = ({String day, bool done, bool today});
 
 /// The days of the week that have a workout, as one button.
-class DayBars2 extends StatelessWidget {
-  const DayBars2(this.days, {super.key, required this.onTap, this.filling});
+class DayBars extends StatelessWidget {
+  const DayBars(this.days, {super.key, required this.onTap, this.filling});
   final List<DayBar> days;
 
   /// Null where the bars only show.
@@ -694,4 +694,31 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.stroke != stroke || old.color != color;
+}
+
+/// A code in groups of four, easier to read out. The field that takes it drops the spaces.
+String codeGroups(String code) =>
+    [for (var i = 0; i < code.length; i += 4) code.substring(i, i + 4 > code.length ? code.length : i + 4)].join(' ');
+
+/// A code as the screen reader says it, letter by letter.
+String codeSays(String code) => 'Code ${code.split('').join(' ')}';
+
+/// A code to read out, as large as fits on one line.
+class BigCode extends StatelessWidget {
+  const BigCode(this.code, {super.key});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Lean(
+        codeGroups(code),
+        AppType.sheet.copyWith(fontSize: 40, letterSpacing: 0, color: context.colors.ink),
+        semanticsLabel: codeSays(code),
+      ),
+    ),
+  );
 }

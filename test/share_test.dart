@@ -7,6 +7,7 @@ import 'package:fit_app/share/choices.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show PlannedSet, SetType, Values;
 import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +18,7 @@ import 'fonts.dart';
 import 'live_support.dart';
 import 'progress_data.dart';
 import 'support.dart';
-import 'you_data.dart';
+import 'you_data.dart' hide bench;
 
 final workout = SharedWorkout(
   name: 'Back and biceps',
@@ -154,6 +155,24 @@ void main() {
     expect((shared.best?.weight, shared.best?.before), ('47.5', '45 kg before'));
     expect(shared.done, '40 min, 1 set');
     expect(shared.red.keys, contains('lats'));
+  });
+
+  testWidgets('a warm-up set is in the count no more than in the rows', (t) async {
+    final shared = await t.core(() async {
+      final routine = await saveRoutine([
+        item(bench, [
+          const PlannedSet(setType: SetType.warmUp, target: Values(weightGrams: 20000, reps: 10), restS: 90),
+          planned(grams: 40000, reps: 10),
+        ]),
+      ]);
+      final workout = await store.startWorkout(routineId: routine, nowMs: _day.millisecondsSinceEpoch);
+      for (final set in workout.exercises.single.sets) {
+        await store.completeSet(setId: set.id, nowMs: _day.millisecondsSinceEpoch);
+      }
+      final ended = _day.millisecondsSinceEpoch + 60000;
+      return sharedWorkout(await store.finishWorkout(name: 'x', notes: '', endedMs: ended, updateRoutine: false));
+    });
+    expect(shared.sets, 1);
   });
 
   testWidgets('in pounds the picture is in pounds', (t) async {

@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/meet/rows.dart';
+import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
+import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/team/words.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -47,6 +52,26 @@ extension on WidgetTester {
   }
 }
 
+/// Opens what a code of a team workout leads to, as its link does.
+class _ByCode extends StatefulWidget {
+  const _ByCode(this.code);
+  final String code;
+
+  @override
+  State<_ByCode> createState() => _ByCodeState();
+}
+
+class _ByCodeState extends State<_ByCode> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => attempt(context, () => openJoin(context, code: widget.code)));
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
 void main() {
   useLiveModel();
 
@@ -75,8 +100,8 @@ void main() {
     final rig = Rig();
     await rig.open(tester);
     final routine = await tester.core(upper);
-    await tester.load(TeamPage(routine: (name: 'Upper', save: () async => routine)));
-    await tester.tapOn(find.text('Start Upper together'));
+    await tester.load(MakePage(routine: (name: 'Upper', save: () async => routine), now: true));
+    await tester.tapOn(find.text('Start together'));
     expect(find.text('K7MQ 2XPA'), findsOneWidget);
     expect(rig.service.requests, contains('POST /v1/teams'));
     await tester.tapOn(find.text('Close'));
@@ -97,8 +122,8 @@ void main() {
     final rig = Rig(name: '');
     await rig.open(tester);
     final routine = await tester.core(upper);
-    await tester.load(TeamPage(routine: (name: 'Upper', save: () async => routine)));
-    await tester.tapOn(find.text('Start Upper together'));
+    await tester.load(MakePage(routine: (name: 'Upper', save: () async => routine), now: true));
+    await tester.tapOn(find.text('Start together'));
     expect(find.text('Add your name first, so others know who they are training with.'), findsOneWidget);
     expect(live.workout, null);
     expect(rig.service.requests, isNot(contains('POST /v1/teams')));
@@ -108,7 +133,7 @@ void main() {
   testWidgets('under 18 there is one sentence and nothing to start or join', (tester) async {
     final rig = Rig(adult: false);
     await rig.open(tester, adult: false);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     expect(find.textContaining('18 and over'), findsOneWidget);
     expect(find.text('Join'), findsNothing);
     expect(rig.service.requests, isEmpty);
@@ -118,7 +143,7 @@ void main() {
   testWidgets('a link shows who asks and what is trained, and joining starts that workout', (tester) async {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     expect(find.text('Asha Menon invites you to train.'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.text('3 sets of 8 reps'), findsOneWidget);
@@ -146,7 +171,7 @@ void main() {
       },
     };
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     expect(rig.service.requests, isNot(contains('POST /v1/teams/join')));
     expect(live.workout, null);
@@ -161,7 +186,7 @@ void main() {
       await live.addExercises(['barbell-squat']);
     });
     final workout = live.workout!.id;
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     expect(find.textContaining('comes with you. Nothing is lost.'), findsOneWidget);
     await tester.tapOn(find.text('Join').last);
     expect(live.workout!.id, workout);
@@ -176,7 +201,7 @@ void main() {
     rig.service.answers['POST /v1/teams/join'] = (Asked _) =>
         tries++ == 0 ? FakeService.error(409, 'too_many') : rig.info();
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     expect(find.text('Leave your other team workout?'), findsOneWidget);
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}')));
@@ -210,20 +235,22 @@ void main() {
       'POST /v1/sessions': {'token': 'token-b', 'expires_at': 0, 'account_id': meera},
     });
     await rig.open(tester);
-    await tester.load(const TeamPage());
+    await tester.load(const Material(child: MeetRows()));
     rig.service.answers['GET /v1/me/invites'] = from('For the second');
     await tester.runAsync(() async {
       await online!.signOut();
       await online!.signIn('google-b');
     });
     await tester.answer();
-    expect(find.text('For the second invites you to train.'), findsOneWidget);
+    expect(find.text('For the second'), findsOneWidget);
+    expect(find.text('For the first'), findsNothing);
     await tester.runAsync(() async {
       late.complete(from('For the first'));
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.answer();
-    expect(find.text('For the second invites you to train.'), findsOneWidget);
+    expect(find.text('For the second'), findsOneWidget);
+    expect(find.text('For the first'), findsNothing);
     await rig.close(tester);
   });
 
@@ -235,7 +262,7 @@ void main() {
       'POST /v1/sessions': {'token': 'token-b', 'expires_at': 0, 'account_id': meera},
     });
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     await tester.runAsync(() async {
       await online!.signOut();
@@ -272,6 +299,51 @@ void main() {
     await tester.answer();
     expect(team!.attached, false);
     expect(live.workout, isNotNull);
+    await rig.close(tester);
+  });
+
+  testWidgets('a member’s avatar is drawn on the line, on Together and on Done', (tester) async {
+    final rig = Rig();
+    await rig.open(tester);
+    await rig.join(tester, withOthers: false);
+    final face = const Face().code;
+    rig.welcome(
+      others: [
+        {...rig.others.first, 'avatar': face},
+        rig.others[1],
+      ],
+    );
+    await tester.answer();
+    void drawn() {
+      expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
+      expect(find.byType(Initials), findsOneWidget);
+    }
+
+    await tester.load(const LivePage());
+    drawn();
+    await tester.together();
+    expect(tester.widget<FacePicture>(find.byType(FacePicture).last).code, face);
+    await tester.load(Material(child: Companions(live.workout!.id)));
+    await tester.answer();
+    drawn();
+    await rig.close(tester);
+  });
+
+  testWidgets('whom one can invite is drawn with their avatar', (tester) async {
+    final rig = Rig();
+    rig.service.answers['GET /v1/me/friends'] = {
+      'items': [
+        {'id': asha, 'handle': 'asha', 'name': 'Asha Menon', 'avatar': const Face().code},
+      ],
+      'next': null,
+    };
+    await rig.open(tester);
+    await rig.join(tester);
+    await tester.load(const Material(child: InviteSheet()));
+    await tester.answer();
+    expect(find.byType(FacePicture), findsOneWidget);
+    expect(find.text('Invite'), findsOneWidget);
+    expect(find.text('They type this code under You, People, Add.'), findsOneWidget);
     await rig.close(tester);
   });
 
@@ -341,7 +413,7 @@ void main() {
   testWidgets('a routine one joined is kept among one’s own only when asked for', (tester) async {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     expect(await tester.core(store.routines), isEmpty);
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
@@ -359,7 +431,7 @@ void main() {
   testWidgets('a routine not kept is forgotten on leaving the done page', (tester) async {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     await tester.runAsync(() => live.setValues(live.benchSets.first.id, (v) => v.change(grams: 20000)));
     await tester.tickFirst();
@@ -381,7 +453,7 @@ void main() {
       final plan = await store.readPlan(json: jsonEncode(Rig.plan));
       await store.keepRoutine(routine: plan.routines.single);
     });
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
     expect(team!.keepOffer, null);
     expect(await tester.core(store.routines), hasLength(1));
@@ -391,8 +463,8 @@ void main() {
   testWidgets('weights can be hidden before starting or joining', (tester) async {
     final rig = Rig();
     await rig.open(tester);
-    await tester.load(const TeamPage());
-    expect(find.text('To start one, open a workout under Plans and tap With others.'), findsOneWidget);
+    await tester.load(const MakePage(now: true));
+
     await tester.tapOn(find.text('Hide my weights'));
     expect(team!.hideWeights, true);
     expect(rig.memo.text, contains('"hide_weights":true'));
@@ -469,10 +541,10 @@ void main() {
     final rig = Rig()..hosting = false;
     await rig.open(tester);
     Finder inList() => find.ancestor(of: find.text('Hide my weights'), matching: find.byType(ListView));
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'));
+    await tester.load(const _ByCode('K7MQ2XPA'));
     expect(inList(), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    await tester.load(const TeamPage(code: 'K7MQ2XPA'), textScale: 2);
+    await tester.load(const _ByCode('K7MQ2XPA'), textScale: 2);
     await tester.scrollUntilVisible(find.text('Hide my weights'), 200, scrollable: find.byType(Scrollable).last);
     expect(inList(), findsOneWidget);
     await rig.close(tester);
@@ -507,8 +579,8 @@ void main() {
     }
 
     for (final dark in [true, false]) {
-      await show('door', TeamPage(routine: (name: 'Upper', save: () async => 1)), dark: dark);
-      await show('join', const TeamPage(code: 'K7MQ2XPA'), dark: dark);
+      await show('door', MakePage(routine: (name: 'Upper', save: () async => 1), now: true), dark: dark);
+      await show('join', const _ByCode('K7MQ2XPA'), dark: dark);
       await tester.pumpWidget(const SizedBox());
     }
     await rig.join(tester);

@@ -1,6 +1,8 @@
 /// The week in a sheet: every day, and what can be done with it.
 library;
 
+import 'package:fit_app/meet/make_page.dart';
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -29,18 +31,22 @@ Future<void> somethingElse(BuildContext context, DateTime date, {required bool t
   if (choice == null || !context.mounted) return;
   if (choice.routine == null && choice.plan == null) return openWorkout(context);
   final name = choice.routine?.name ?? choice.plan!.title;
-  final start = await chooseOption<bool>(
+  final start = await chooseOption<int>(
     context,
     title: name,
     options: [
-      (true, Icons.play_arrow, 'Start now', null),
-      (false, Icons.event, 'Put it on $day', 'Only this date changes'),
+      (0, Icons.play_arrow, 'Start now', null),
+      (1, Icons.event, 'Put it on $day', 'Only this date changes'),
+      if (meets != null) (2, Icons.group_outlined, 'Train together', 'With friends, now or on a day'),
     ],
   );
   if (start == null || !context.mounted) return;
   var id = 0;
   if (!await attempt(context, () async => id = await routineOf(choice)) || !context.mounted) return;
-  if (start) return openWorkout(context, routineId: id);
+  if (start == 0) return openWorkout(context, routineId: id);
+  if (start == 2) {
+    return openMake(context, day: date, routine: (name: name, save: () async => id), now: todays);
+  }
   await changeDates(context, () => store.setDate(date: dateText(date), routineId: id));
 }
 

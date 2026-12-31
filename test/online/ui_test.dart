@@ -9,6 +9,7 @@ import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -19,6 +20,8 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/you/settings_page.dart';
+import 'package:fit_app/online/account_rows.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +108,7 @@ extension on WidgetTester {
 
 void main() {
   useRealStore();
+  useFakeClips();
   setUp(() => plans = ShippedPlans());
   tearDown(() => online = null);
 
@@ -117,7 +121,13 @@ void main() {
       SharePage(routineId: routine),
     ]) {
       await tester.load(page);
-      for (final words in ['Search by name', 'From other people', 'Profile and publishing', 'Let everyone find it']) {
+      for (final words in [
+        'Search by name',
+        'From other people',
+        'Your profile',
+        'Train with others',
+        'Let everyone find it',
+      ]) {
         expect(find.text(words), findsNothing);
       }
       await tester.pumpWidget(const SizedBox());
@@ -212,8 +222,8 @@ void main() {
     final service = _service()..signsIn();
     service.answers['POST /v1/sessions'] = FakeService.error(403, 'too_young');
     online = fakeOnline(service);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign in');
+    await tester.load(const Scaffold(body: TrainWithOthers()));
+    await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
     await tester.see('You have to be 13 or older to make an account. The rest of the app works without one.');
     expect(online!.signedIn, isFalse);
@@ -296,12 +306,12 @@ void main() {
       ..signsIn()
       ..answers['DELETE /v1/me'] = null;
     online = await signedIn(service);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign out or delete account');
+    await tester.load(const SettingsPage());
+    await tester.tapText('Account');
     await tester.tapText('Delete account');
-    expect(find.textContaining('Your training on this phone is not touched'), findsOneWidget);
+    expect(find.textContaining('Your workouts stay on this one.'), findsOneWidget);
     expect(service.requests, isNot(contains('DELETE /v1/me')));
-    await tester.tap(find.text('Delete account').last);
+    await tester.tap(find.text('Delete'));
     await tester.answer();
     expect(service.requests, contains('DELETE /v1/me'));
     expect(online!.signedIn, isFalse);
@@ -311,10 +321,11 @@ void main() {
     final service = _service()..answers['GET /v1/me'] = FakeService.me(adult: false, name: '');
     online = await signedIn(service, adult: false);
     await tester.load(const ProfilePage());
-    expect(find.textContaining('You are under 18'), findsOneWidget);
-    expect(find.text('Edit'), findsNothing);
-    expect(find.text('Publish a plan or workout'), findsNothing);
-    expect(find.text('Following'), findsOneWidget);
+    expect(find.textContaining('Profiles from'), findsOneWidget);
+    expect(find.text('Change'), findsNothing);
+    expect(find.text('Save'), findsNothing);
+    await tester.load(const SettingsPage());
+    expect(find.text('What people see'), findsNothing);
   });
 
   testWidgets('a spent sign-in brings the Google button back and keeps the birth date', (tester) async {
@@ -334,8 +345,8 @@ void main() {
     };
     final google = FakeGoogle();
     online = fakeOnline(service, google: google);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign in');
+    await tester.load(const Scaffold(body: TrainWithOthers()));
+    await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
     await tester.tapText('Choose a month');
     await tester.tapText('March');
@@ -512,7 +523,7 @@ void main() {
     final service = _service()..offline = true;
     online = await signedIn(service);
     await tester.core(() => online!.change('Follow Asha', 'PUT', '/v1/follows/$_author'));
-    await tester.load(const ProfilePage());
+    await tester.load(const AccountPage());
     await tester.tapText('Remove');
     expect(await tester.core(() => store.outbox(account: FakeService.myId)), isEmpty);
     online!.dispose();
@@ -594,6 +605,41 @@ void main() {
     expect(service.requests, isNot(contains('PUT /v1/me/profile')));
   });
 
+  testWidgets('a picture is chosen on editing and goes with the profile, and only when there is one', (tester) async {
+    final service = _service()
+      ..signsIn()
+      ..answers['PUT /v1/me/profile'] = null;
+    online = await signedIn(service);
+    Object? sent() => service.asked.lastWhere((a) => a.path == '/v1/me/profile').body;
+
+    await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
+    expect(find.byType(FacePicture), findsNothing);
+    await tester.tapText('Save');
+    expect(sent(), isNot(contains('avatar')));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
+    await tester.tapText('Another picture');
+    await tester.tapText('Use this');
+    final code = tester.widget<FacePicture>(find.byType(FacePicture)).code;
+    await tester.tapText('Save');
+    expect(sent(), containsPair('avatar', code));
+  });
+
+  testWidgets('a profile shows its avatar, and the letters without one', (tester) async {
+    final service = _service()..signsIn();
+    final asha = service.answers['GET /v1/profiles/asha']! as Map<String, Object?>;
+    online = await signedIn(service);
+    await tester.load(const PersonPage('asha'));
+    await tester.see('Asha\nMenon');
+    expect(find.byType(FacePicture), findsNothing);
+    service.answers['GET /v1/profiles/asha'] = {...asha, 'avatar': 'a1bfaaaaaaaaa'};
+    await tester.pumpWidget(const SizedBox());
+    await tester.load(const PersonPage('asha'));
+    await tester.see('Asha\nMenon');
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, 'a1bfaaaaaaaaa');
+  });
+
   testWidgets('the list of people is asked again for another account', (tester) async {
     final service = _service()
       ..signsIn()
@@ -605,8 +651,8 @@ void main() {
         'next': null,
       };
     online = await signedIn(service);
-    await tester.load(const PeoplePage(blocked: false));
-    await tester.see('Of A, @of_a');
+    await tester.load(const PeopleList(PeopleKind.following));
+    await tester.see('@of_a');
     service.answers['GET /v1/me/following'] = {'items': <Object>[], 'next': null};
     service.answers['POST /v1/sessions'] = {'token': 'b', 'expires_at': 0, 'account_id': _author};
     await tester.core(() async {
@@ -614,7 +660,7 @@ void main() {
       await online!.signIn('google-b');
     });
     await tester.answer();
-    expect(find.text('Of A, @of_a'), findsNothing);
+    expect(find.text('@of_a'), findsNothing);
     await tester.see('You do not follow anyone yet.');
   });
 
@@ -631,10 +677,10 @@ void main() {
               'next': 'page2',
             };
     online = await signedIn(service);
-    await tester.load(const PeoplePage(blocked: false));
+    await tester.load(const PeopleList(PeopleKind.following));
     Color? color() => tester.renderObject<RenderParagraph>(find.text('Loading…')).text.style?.color;
     expect(color(), AppColors.dark.dim);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const PeoplePage(blocked: false)));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const PeopleList(PeopleKind.following)));
     await tester.pump(const Duration(seconds: 1));
     expect(color(), AppColors.light.dim);
     // Answered, so that nothing is left waiting.

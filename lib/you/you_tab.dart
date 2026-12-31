@@ -1,6 +1,6 @@
 import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
-import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
@@ -165,6 +165,8 @@ class _YouTabState extends State<YouTab> {
                 ],
               ),
             ),
+            // Mine first, and what did not work.
+            if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
             if (number != null) read(1, number),
           ],
         ),
@@ -176,10 +178,10 @@ class _YouTabState extends State<YouTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             top,
-            if (online != null)
-              ValueRow('Profile and publishing', onTap: () => _open(const ProfilePage()), forward: true),
+            // What I have with others. Without an account, one row at the end.
             const CoachRows(),
             if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+            if (online case final part? when !part.signedIn) const TrainWithOthers(),
           ],
         ),
       );
@@ -228,6 +230,7 @@ class _YouTabState extends State<YouTab> {
     ),
     // The weight can be written down before the first workout.
     _weightRow(data),
+    if (online?.signedIn ?? false) const PeopleRow(),
   ];
 
   List<Widget> _training(BuildContext context, _Data data) {
@@ -296,6 +299,7 @@ class _YouTabState extends State<YouTab> {
         onTap: () => _open(MusclesPage(now: widget.now)),
       ),
       _weightRow(data),
+      if (online?.signedIn ?? false) const PeopleRow(),
     ];
   }
 

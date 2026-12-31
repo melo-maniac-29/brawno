@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:fit_app/meet/notes.dart';
+import 'package:fit_app/meet/meet_page.dart';
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
@@ -7,7 +10,7 @@ import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -165,11 +168,15 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       ),
     ),
     // It counts the minutes of a running workout.
-    builder: (context, data) => LiveBuilder(builder: (context) => _page(context, data)),
+    builder: (context, data) => ListenableBuilder(
+      listenable: meets ?? live,
+      builder: (context, _) => LiveBuilder(builder: (context) => _page(context, data)),
+    ),
   );
 
   Widget _page(BuildContext context, _Data data) {
     if (data.running case final running?) return _running(context, data, running);
+    if (_planned(data) case final meet?) return _together(context, data, meet);
     // Without a week, a date changed today or later in this one shows the week. A past one does not.
     final noWeek = data.week.week == null;
     if (noWeek && !data.week.days.any((d) => d.changed && d.day >= data.today.weekday - 1)) {
@@ -186,6 +193,48 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final ahead = data.last == null && routine == null ? nextWorkout(data.week, data.routines.byId, todays) : null;
     if (ahead != null) return _firstDay(context, data, day, ahead);
     return _rest(context, data, day);
+  }
+
+  /// The planned workout that stands on today: until it is done, or long over.
+  Meet? _planned(_Data data) {
+    final now = live.now();
+    for (final meet in meets?.on(data.today) ?? const <Meet>[]) {
+      final at = meets!.startOn(meet, data.today)!;
+      final done = data.week.done.any(
+        (d) => d.day == data.today.weekday - 1 && d.startedMs >= at - alertBefore.inMilliseconds,
+      );
+      if (!done && at + const Duration(hours: 6).inMilliseconds > now) return meet;
+    }
+    return null;
+  }
+
+  Widget _together(BuildContext context, _Data data, Meet meet) {
+    final at = meets!.startOn(meet, data.today)!;
+    final names = meet.withMe(meets!.me, at);
+    final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
+    final own = data.routines.byId[data.week.days[data.today.weekday - 1].routineId];
+    return _Layout(
+      bars: data.week.week == null ? null : _bars(context, data),
+      body: [
+        _title(meet.title),
+        _read(
+          2,
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(
+              'At ${timeOfDayText(at)}${names.isEmpty ? '. Nobody else has said yes yet.' : ' with ${namesOf(names)}'}',
+              style: AppType.say,
+            ),
+          ),
+        ),
+      ],
+      button: BigButton('Start together', () => startMeet(context, meet, at)),
+      action: QuietAction('Who is coming', () => _open(MeetPage(meet.id))),
+      entry: QuietAction(
+        'Something else',
+        () => own == null ? somethingElse(context, date, todays: true) : openWorkout(context, routineId: own.id),
+      ),
+    );
   }
 
   Widget _training(BuildContext context, _Data data, DayPlan day, Routine routine, DoneWorkout? other) {
@@ -535,7 +584,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
-            child: DayBars2(
+            child: DayBars(
               barMarks(days, todays),
               onTap: week,
               filling: still || filled < 0 ? null : (bar: filled, part: _fill),
@@ -669,6 +718,7 @@ class _LayoutState extends State<_Layout> {
               children: [
                 // What a trainer changed stands above the day, and scrolls with it.
                 if (changes) const ChangeNotes(side: 0, below: 16),
+                if (changes) MeetNotes(today()),
                 ...body,
                 // The buttons at the foot are read here.
                 Semantics(

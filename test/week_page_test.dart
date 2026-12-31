@@ -358,11 +358,11 @@ void main() {
   testWidgets('a missed day is as quiet as any planned one', (tester) async {
     await tester.usualWeek();
     await tester.load(const Scaffold(body: TodayPage()));
-    final colors = tester.element(find.byType(DayBars2)).colors;
+    final colors = tester.element(find.byType(DayBars)).colors;
     // Monday was missed, Friday is to come: the same block.
     final blocks = [
       for (final box in tester.widgetList<Container>(
-        find.descendant(of: find.byType(DayBars2), matching: find.byType(Container)),
+        find.descendant(of: find.byType(DayBars), matching: find.byType(Container)),
       ))
         (box.decoration! as ShapeDecoration).color,
     ];

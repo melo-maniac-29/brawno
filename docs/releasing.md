@@ -64,6 +64,37 @@ signed with the debug key and prints a warning: never share such a file.
 4. Add a rule so that only you can push tags matching `v*`.
 5. Under **Security**, turn on **private vulnerability reporting**, which `SECURITY.md` points people to.
 
+## Set up Google for the Drive backup, once
+
+Only for a build with online features, in the Google Cloud project that has the sign-in clients
+([service/README.md](../service/README.md)). Checked against Google's documents on 31 December 2026.
+
+1. **APIs & Services**, **Library**: enable the **Google Drive API**.
+   ([Google's guide](https://developers.google.com/workspace/drive/api/guides/enable-sdk))
+2. **Google Auth platform**, **Data Access**, **Add or remove scopes**: add
+   `https://www.googleapis.com/auth/drive.appdata` and save. No other Drive scope.
+   ([consent screen](https://developers.google.com/workspace/guides/configure-oauth-consent))
+3. **Clients**: there must be an **Android** client with the package name `app.brawno` and the SHA-1 of the release
+   key (`keytool -list -v`, as above). To try it with a build of your own computer, add a second Android client with
+   the SHA-1 of your debug key.
+4. **Audience**: **Publish app**, so the status is **In production**. While it is **Testing**, only the test users you
+   list can allow it, at most 100, and each permission ends after 7 days: backups would stop every week.
+   ([publishing status](https://support.google.com/cloud/answer/15549945))
+5. **Branding**: app name, support address, home page and the address of [PRIVACY.md](../PRIVACY.md) as the privacy
+   policy.
+
+**Does Google have to check the app for this scope?** No. Google lists `drive.appdata` as
+[non-sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth): no review of the scope,
+no warning screen, no limit of 100 users. To show the app's name and logo on Google's question, Google asks for the
+lighter [brand verification](https://support.google.com/cloud/answer/13464321), which needs a home page on a domain
+you own, with the privacy policy on the same domain.
+
+Then try it on a phone, which no test does: turn the switch on, see that Google asks only for the app's own data in
+Drive, finish a workout, bring a backup back, take the permission away in the Google Account and open the page again,
+and sign out of Brawno with the switch on. With two Google accounts on the phone, see that Google asks which one, and
+then, with the backup on, sign in to Brawno with the second: the backups must stay in the first. Do all of it once with
+a release build too (`flutter build apk --release` with both settings), as only that one shrinks the code.
+
 ## Version numbers
 
 `version` in `pubspec.yaml` is `name+code`, for example `1.0.1+2`.

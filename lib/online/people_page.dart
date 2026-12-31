@@ -1,29 +1,411 @@
-/// Whom you follow, and whom you have blocked.
+/// People: what waits for me, my friends and whether they train today, and the lists of whom I follow,
+/// who follows me and whom I have blocked. No suggestions and no search by name.
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/actions.dart';
+import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/meet/friends_week_page.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:material_ui/material_ui.dart';
 
-class PeoplePage extends StatefulWidget {
-  const PeoplePage({super.key, required this.blocked});
+/// Pages of friends read, to put those who train today first: 100 friends.
+const _friendPages = 5;
 
-  /// The blocked, instead of the followed.
-  final bool blocked;
+/// How long a new follower waits under "For you", and how many at most.
+const _newFor = Duration(days: 7);
+const _newAtMost = 4;
+
+/// "Trains today", "Trains today, done" or "Rests today"; null where their week is not there to see.
+String? todayOf(Map<String, dynamic>? week, DateTime now) {
+  if (week == null || week['of'] != dateText(weekStart(now))) return null;
+  final today = (week['days'] as List)[now.weekday - 1] as Map?;
+  if (today == null) return 'Rests today';
+  return (today['done'] as int) > 0 ? 'Trains today, done' : 'Trains today';
+}
+
+/// Who trains today first, then by name.
+List<Person> inOrder(List<Person> friends, DateTime now) {
+  int rank(Person p) => todayOf(p.week, now)?.startsWith('Trains') ?? false ? 0 : 1;
+  return [...friends]..sort((a, b) {
+    final by = rank(a) - rank(b);
+    return by != 0 ? by : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+}
+
+/// What the page has. [at] is when it was seen, if not just now. A count is null where the service does
+/// not give it. [cut]: there are more friends than were read.
+typedef _People = ({
+  List<Person> friends,
+  List<Person> fresh,
+  int? following,
+  int? followers,
+  bool nobody,
+  bool cut,
+  int? at,
+});
+
+class PeoplePage extends StatefulWidget {
+  const PeoplePage({super.key, this.now = DateTime.now});
+  final DateTime Function() now;
 
   @override
   State<PeoplePage> createState() => _PeoplePageState();
 }
 
 class _PeoplePageState extends State<PeoplePage> {
+  var _asked = 0;
+  var _busy = false;
+
+  Future<_People> _ask(SignIn by) async {
+    ({int following, int followers, int blocked})? counts;
+    try {
+      counts = await online!.ask((api) => api.counts());
+    } on Problem catch (p) {
+      // An older service: the rows have no numbers.
+      if (p.code != 'not_found') rethrow;
+    }
+    final friends = <Person>[];
+    String? next;
+    for (var page = 0; page < _friendPages; page++) {
+      final found = await online!.ask((api) => api.friends(cursor: next));
+      friends.addAll(found.items);
+      next = found.next;
+      if (next == null) break;
+    }
+    final followers = await online!.ask((api) => api.followers());
+    final nobody =
+        followers.items.isEmpty &&
+        (counts != null
+            ? counts.following == 0 && counts.followers == 0
+            : (await online!.ask((api) => api.following())).items.isEmpty);
+
+    // A follower who is not a friend is one I do not follow back.
+    // Where not all friends were read, nobody can be told apart from them.
+    final cut = next != null;
+    final mine = {for (final f in friends) f.id};
+    final since = {...(online!.kept['newFollowers'] as Map?)?.cast<String, Object?>() ?? <String, Object?>{}};
+    final now = widget.now();
+    final fresh = <Person>[];
+    for (final one in cut ? const <Person>[] : followers.items) {
+      if (mine.contains(one.id)) continue;
+      final first = since[one.id] as int? ?? now.millisecondsSinceEpoch;
+      since[one.id] = first;
+      if (now.millisecondsSinceEpoch - first < _newFor.inMilliseconds && fresh.length < _newAtMost) fresh.add(one);
+    }
+    since.removeWhere((id, _) => !followers.items.any((one) => one.id == id));
+    await online!.keep(by, 'newFollowers', since);
+    final people = (
+      friends: friends,
+      fresh: fresh,
+      following: counts?.following,
+      followers: counts?.followers,
+      nobody: nobody,
+      cut: cut,
+      at: null,
+    );
+    await online!.keep(by, 'people', {
+      'at': now.millisecondsSinceEpoch,
+      'friends': [for (final p in friends) p.json],
+      'fresh': [for (final p in fresh) p.json],
+      'following': counts?.following,
+      'followers': counts?.followers,
+      'nobody': nobody,
+      'cut': cut,
+    });
+    return people;
+  }
+
+  _People? _kept() {
+    final json = online!.kept['people'];
+    if (json is! Map) return null;
+    final kept = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+    List<Person> people(String key) => [for (final p in kept[key] as List) Person.fromJson(p as Map<String, dynamic>)];
+    return (
+      friends: people('friends'),
+      fresh: people('fresh'),
+      following: kept['following'] as int?,
+      followers: kept['followers'] as int?,
+      nobody: kept['nobody'] as bool,
+      cut: kept['cut'] == true,
+      at: kept['at'] as int,
+    );
+  }
+
+  /// With what waits to be sent already counted: someone I follow now no longer asks for it.
+  Future<(_People, List<String>)> _load() async {
+    final by = online!.current;
+    if (by == null) throw Problem('signed_out');
+    _People people;
+    try {
+      people = await _ask(by);
+    } on Problem catch (p) {
+      final kept = p.code == 'offline' && identical(by, online!.current) ? _kept() : null;
+      if (kept == null) rethrow;
+      people = kept;
+    }
+    final waiting = [...(await online!.waiting()).where((c) => c.failed == null)];
+    // In the order chosen: whom I now follow asks for nothing, and whom I now block, remove or unfollow
+    // is no friend any more.
+    final following = <String>{}, gone = <String>{};
+    for (final c in waiting) {
+      final [..., kind, id] = c.path.split('/');
+      switch ((c.method, kind)) {
+        case ('PUT', 'follows'):
+          following.add(id);
+          gone.remove(id);
+        case ('DELETE', 'follows'):
+          following.remove(id);
+          gone.add(id);
+        case ('PUT', 'blocks') || ('DELETE', 'followers'):
+          gone.add(id);
+      }
+    }
+    return (
+      (
+        friends: [...people.friends.where((p) => !gone.contains(p.id))],
+        fresh: [...people.fresh.where((p) => !following.contains(p.id) && !gone.contains(p.id))],
+        following: people.following,
+        followers: people.followers,
+        nobody: people.nobody,
+        cut: people.cut,
+        at: people.at,
+      ),
+      [for (final c in waiting) c.label],
+    );
+  }
+
+  // Coming back, the page asks again by itself.
+  void _open(Widget page) => unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)));
+
+  Future<void> _follow(Person person) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await send(context, 'Follow ${_name(person)}', 'PUT', '/v1/follows/${person.id}');
+      if (mounted) setState(() => _asked++);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  String _since(int at) {
+    final when = DateTime.fromMillisecondsSinceEpoch(at);
+    final now = widget.now();
+    String two(int n) => '$n'.padLeft(2, '0');
+    final today = when.year == now.year && when.month == now.month && when.day == now.day;
+    return today ? 'This is from ${two(when.hour)}:${two(when.minute)}.' : sinceWords(at, now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final head = PageHead(action: TextAction('Add', () => _open(const AddPage())));
+    return ListenableBuilder(
+      listenable: online!,
+      builder: (context, _) => Scaffold(
+        body: SafeArea(
+          child: Loader(
+            header: head,
+            // Another account has other people.
+            of: (online!.accountId, _asked),
+            load: _load,
+            builder: (context, data) {
+              final ((:friends, :fresh, :following, :followers, :nobody, :cut, :at), waiting) = data;
+              final why = online!.whyWaiting(DateTime.now());
+              final dim = TextStyle(color: context.colors.dim);
+              final empty = nobody && fresh.isEmpty && friends.isEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  head,
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      children: [
+                        const PageTitle('People'),
+                        if (at != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                            child: Text('You are not connected to the internet. ${_since(at)}'),
+                          ),
+                        if (waiting.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                            child: Text(
+                              waiting.length == 1
+                                  ? '“${waiting.single}” is waiting. $why'
+                                  : '${waiting.length} changes are waiting. ${why.replaceAll('It will', 'They will')}',
+                              style: dim,
+                            ),
+                          ),
+                        const MeetRows(),
+                        if (empty) ...[
+                          const Nobody('Nobody here yet.'),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              'Show a friend your code, or type their handle. When you follow each other you can '
+                              'plan a workout together.',
+                              style: dim,
+                            ),
+                          ),
+                        ] else ...[
+                          if (fresh.isNotEmpty) ...[
+                            const SectionTitle('For you'),
+                            for (final one in fresh)
+                              PersonRow(
+                                one,
+                                under: 'Follows you now',
+                                onTap: _onPerson(one),
+                                action: TextAction('Follow', () => _follow(one), semanticLabel: 'Follow ${_name(one)}'),
+                              ),
+                          ],
+                          if (friends.isNotEmpty) ...[
+                            const SectionTitle('Friends'),
+                            for (final one in inOrder(friends, widget.now()))
+                              PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
+                          ],
+                          if (showingWeek(friends, widget.now()).length >= 2)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: TextAction(
+                                  'Friends this week',
+                                  () => _open(FriendsWeekPage(friends, now: widget.now)),
+                                ),
+                              ),
+                            ),
+                          if (cut)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                              child: Text(
+                                'Not all your friends are listed. Everyone you follow is under Following.',
+                                style: AppType.small.merge(dim),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          ValueRow(
+                            'Following',
+                            value: following == null ? null : '$following',
+                            forward: following == null,
+                            onTap: () => _open(const PeopleList(PeopleKind.following)),
+                          ),
+                          ValueRow(
+                            'Followers',
+                            value: followers == null
+                                ? null
+                                : followers > 1000
+                                ? '1000+'
+                                : '$followers',
+                            forward: followers == null,
+                            onTap: () => _open(const PeopleList(PeopleKind.followers)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (empty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: BigButton('Add someone', () => _open(const AddPage())),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  VoidCallback? _onPerson(Person person) {
+    final handle = person.handle;
+    return handle == null ? null : () => _open(PersonPage(handle));
+  }
+}
+
+String _name(Person person) => person.name.isEmpty ? 'Someone' : person.name;
+
+/// A person: picture, name, a line about them, and at the right an action or the way on.
+class PersonRow extends StatelessWidget {
+  const PersonRow(this.person, {super.key, this.under, this.onTap, this.action});
+  final Person person;
+  final String? under;
+  final VoidCallback? onTap;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_name(person), style: AppType.weight(650, 17)),
+        if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
+      ],
+    );
+    final about = Row(
+      spacing: 14,
+      children: [
+        ExcludeSemantics(child: pictureOf(person.avatar, _name(person), 44)),
+        Expanded(child: words),
+        if (action == null && onTap != null) Glyph(Glyphs.forward, size: 16, color: dim),
+      ],
+    );
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: action == null
+            ? about
+            // With large words the action goes below.
+            : isBigText(context)
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [about, action!],
+              )
+            : Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: about),
+                  action!,
+                ],
+              ),
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, child: row);
+  }
+}
+
+enum PeopleKind { following, followers, blocked }
+
+/// One of the lists, 20 at a time.
+class PeopleList extends StatefulWidget {
+  const PeopleList(this.kind, {super.key});
+  final PeopleKind kind;
+
+  @override
+  State<PeopleList> createState() => _PeopleListState();
+}
+
+class _PeopleListState extends State<PeopleList> {
   final _people = <Person>[];
   String? _next, _failed;
   var _complete = false;
@@ -49,10 +431,14 @@ class _PeoplePageState extends State<PeoplePage> {
     if (online!.accountId == _of) return;
     setState(() {
       _of = online!.accountId;
-      _people.clear();
-      _next = _failed = null;
-      _complete = _loading = false;
+      _clear();
     });
+  }
+
+  void _clear() {
+    _people.clear();
+    _next = _failed = null;
+    _complete = _loading = false;
   }
 
   Future<void> _more() async {
@@ -62,7 +448,11 @@ class _PeoplePageState extends State<PeoplePage> {
     final asked = _of;
     try {
       final page = await online!.ask(
-        (api) => widget.blocked ? api.blocks(cursor: _next) : api.following(cursor: _next),
+        (api) => switch (widget.kind) {
+          PeopleKind.following => api.following(cursor: _next),
+          PeopleKind.followers => api.followers(cursor: _next),
+          PeopleKind.blocked => api.blocks(cursor: _next),
+        },
       );
       if (asked != _of) return;
       _people.addAll(page.items);
@@ -75,58 +465,81 @@ class _PeoplePageState extends State<PeoplePage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _undo(Person person) async {
-    final path = widget.blocked ? '/v1/blocks/${person.id}' : '/v1/follows/${person.id}';
-    final label = '${widget.blocked ? 'Unblock' : 'Unfollow'} ${person.name}';
-    if (await send(context, label, 'DELETE', path) && mounted) setState(() => _people.remove(person));
+  Future<void> _open(Person person) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PersonPage(person.handle!)));
+    // Whom one follows may have changed there.
+    if (mounted) setState(_clear);
+  }
+
+  Future<void> _remove(Person person) async {
+    if (await removeFollower(context, id: person.id, name: _name(person)) && mounted) {
+      setState(() => _people.remove(person));
+    }
+  }
+
+  Future<void> _undo(Person person, String label, String path) async {
+    if (await send(context, '$label ${_name(person)}', 'DELETE', path) && mounted) {
+      setState(() => _people.remove(person));
+    }
   }
 
   @override
-  Widget build(BuildContext context) => SubPage(
-    top: PageTop(back: true, title: widget.blocked ? 'Blocked' : 'Following'),
-    child: ListView.builder(
-      itemCount: _people.length + 1,
-      // Not the list's own context: a row that asks it for colours misses a change of theme.
-      itemBuilder: (_, i) {
-        if (i < _people.length) return _row(_people[i]);
-        if (_failed case final reason?) return ErrorNote(reason, () => setState(() => unawaited(_more())));
-        if (!_complete) {
-          if (!_loading) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _more() : null);
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Loading…', style: TextStyle(color: context.colors.dim)),
-          );
-        }
-        if (_people.isNotEmpty) return const SizedBox(height: 24);
-        return Say(widget.blocked ? 'You have not blocked anyone.' : 'You do not follow anyone yet.');
-      },
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PageHead(),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _people.length + 2,
+              // Not the list's own context: a row that asks it for colours misses a change of theme.
+              itemBuilder: (_, i) {
+                if (i == 0) {
+                  return PageTitle(switch (widget.kind) {
+                    PeopleKind.following => 'Following',
+                    PeopleKind.followers => 'Followers',
+                    PeopleKind.blocked => 'Blocked',
+                  });
+                }
+                if (i <= _people.length) return _row(_people[i - 1]);
+                if (_failed case final reason?) return ErrorNote(reason, () => setState(() => unawaited(_more())));
+                if (!_complete) {
+                  if (!_loading) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _more() : null);
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Loading…', style: TextStyle(color: context.colors.dim)),
+                  );
+                }
+                if (_people.isNotEmpty) return const SizedBox(height: 24);
+                return Nobody(switch (widget.kind) {
+                  PeopleKind.following => 'You do not follow anyone yet.',
+                  PeopleKind.followers => 'Nobody follows you yet.',
+                  PeopleKind.blocked => 'You have not blocked anyone.',
+                });
+              },
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
   Widget _row(Person person) {
-    final handle = person.handle;
-    final name = person.name.isEmpty ? 'Someone' : person.name;
-    return Ruled(
-      onTap: widget.blocked || handle == null
-          ? null
-          : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PersonPage(handle))),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(handle == null ? name : '$name, @$handle'),
-            SlantButton(
-              widget.blocked ? 'Unblock' : 'Unfollow',
-              () => _undo(person),
-              semanticLabel: '${widget.blocked ? 'Unblock' : 'Unfollow'} $name',
-              small: true,
-            ),
-          ],
-        ),
-      ),
-    );
+    Widget button(String label, String path) =>
+        TextAction(label, () => _undo(person, label, path), semanticLabel: '$label ${_name(person)}');
+    if (widget.kind == PeopleKind.blocked) {
+      return PersonRow(person, action: button('Unblock', '/v1/blocks/${person.id}'));
+    }
+    // Without a handle there is no page to open, so what the page offers stands here.
+    if (person.handle == null) {
+      return PersonRow(
+        person,
+        action: widget.kind == PeopleKind.following
+            ? button('Unfollow', '/v1/follows/${person.id}')
+            : TextAction('Remove', () => _remove(person), semanticLabel: 'Remove ${_name(person)}'),
+      );
+    }
+    return PersonRow(person, under: '@${person.handle}', onTap: () => _open(person));
   }
 }

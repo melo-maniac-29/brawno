@@ -14,6 +14,7 @@ where things are, how to run them, and what goes wrong most easily here.
 | `rust/src/api` | The bridge between `lib/` and `rust/core` |
 | `service/` | The online part, a Cloudflare Worker. Its [README](service/README.md) has the API and the limits |
 | `assets/plans` | The ready plans. [docs/plan-format.md](docs/plan-format.md) has their rules |
+| `docs/` | [What the app does](docs/features.md), [how it works](docs/how-it-works.md), [where it stands](docs/status.md) |
 | `tool/` | Makes the pictures, the catalogue and the licence page |
 | `rust_builder/` | Copied glue that builds Rust for Android. Leave it alone |
 

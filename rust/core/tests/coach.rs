@@ -512,6 +512,7 @@ fn page(clients: &[(&str, &str)]) -> String {
                     name: (*name).into(),
                     avatar: String::new(),
                     may_name: false,
+                    week: None,
                 },
                 from_ms: MONDAY,
                 sharing: api::Sharing::default(),

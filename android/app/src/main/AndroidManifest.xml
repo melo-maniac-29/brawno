@@ -69,6 +69,15 @@
                 <data android:scheme="brawno" android:host="plan"/>
                 <data android:scheme="brawno" android:host="join"/>
                 <data android:scheme="brawno" android:host="coach"/>
+                <data android:scheme="brawno" android:host="u"/>
+            </intent-filter>
+            <!-- A profile's address, which a camera reads from someone's code. Android opens it here once the
+                 website has confirmed the app (/.well-known/assetlinks.json); until then in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="brawno.pages.dev" android:pathPrefix="/u/"/>
             </intent-filter>
         </activity-alias>
         <!-- Hands out the file being shared, to the app it is shared with only. -->

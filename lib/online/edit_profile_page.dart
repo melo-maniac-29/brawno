@@ -3,26 +3,50 @@ library;
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/rules.dart';
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/you/avatar_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _links = 5;
 
 /// Pops true when saved, or waiting to be sent.
-class EditProfilePage extends StatefulWidget {
+class EditProfilePage extends StatelessWidget {
   const EditProfilePage(this.profile, {super.key, this.why});
   final Profile profile;
   final String? why;
 
   @override
-  State<EditProfilePage> createState() => _EditProfilePageState();
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: EditProfileForm(profile, why: why, first: profile.name.isEmpty),
+    ),
+  );
 }
 
-class _EditProfilePageState extends State<EditProfilePage> {
+/// The fields of a profile, with [first] only those a new one needs. Saved, it calls [onSaved], or
+/// else pops true.
+class EditProfileForm extends StatefulWidget {
+  const EditProfileForm(this.profile, {super.key, this.why, this.first = false, this.onSaved});
+  final Profile profile;
+  final String? why;
+  final bool first;
+  final VoidCallback? onSaved;
+
+  @override
+  State<EditProfileForm> createState() => _EditProfileFormState();
+}
+
+class _EditProfileFormState extends State<EditProfileForm> {
   late final _name = TextEditingController(text: widget.profile.name);
   late final _handle = TextEditingController(text: widget.profile.handle);
   late final _line = TextEditingController(text: widget.profile.line);
@@ -31,8 +55,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
     for (final url in widget.profile.links) TextEditingController(text: url),
     if (widget.profile.links.isEmpty) TextEditingController(),
   ];
+
+  /// A new profile has a face from the start, the first one, and that is what is saved.
+  late var _avatar = widget.first && widget.profile.avatar.isEmpty ? const Face().code : widget.profile.avatar;
   var _busy = false;
-  String? _failed;
+  String? _failed, _free;
+
+  Future<void> _picture() async {
+    final chosen = await Navigator.push(context, MaterialPageRoute<String>(builder: (_) => AvatarPage(_avatar)));
+    if (chosen != null && mounted) setState(() => _avatar = chosen);
+  }
 
   @override
   void dispose() {
@@ -42,21 +74,40 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
+  /// A handle close to the one taken that nobody has, or null when none of a few is free.
+  Future<String?> _near(String handle) async {
+    final names = _name.text.trim().toLowerCase().split(RegExp('[^a-z]+')).where((w) => w.isNotEmpty).toList();
+    for (final end in [if (names.length > 1) '_${names.last[0]}', '2', '_lifts']) {
+      final one = '$handle$end';
+      try {
+        await online!.ask((api) => api.profile(one));
+      } on Problem catch (p) {
+        if (p.code == 'not_found') return one;
+        return null;
+      }
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _failed = null;
+      _free = null;
     });
+    final handle = _handle.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final handle = _handle.text.trim();
-      await online!.change(
+      final sent = await online!.change(
         'Change your profile',
         'PUT',
         '/v1/me/profile',
         // Never onto whoever signed in since the page was opened.
         account: widget.profile.id,
         body: {
+          // Left out, the service keeps the one there is.
+          if (_avatar.isNotEmpty) 'avatar': _avatar,
           'name': _name.text.trim(),
           'handle': handle.isEmpty ? null : handle,
           'line': _line.text.trim(),
@@ -68,11 +119,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ],
         },
       );
-      if (mounted) Navigator.pop(context, true);
+      // An older service takes the rest and drops the picture: say that it is not saved.
+      if (sent == Sent.now && _avatar.isNotEmpty && _avatar != widget.profile.avatar) {
+        try {
+          final kept = await online!.ask((api) => api.me());
+          if (kept.profile.avatar != _avatar) {
+            showNote(messenger, 'Saved, but not the picture. That is not possible right now.');
+          }
+        } on Problem {
+          // Saved all the same, and nothing is known of the picture.
+        }
+      }
+      if (!mounted) return;
+      if (widget.onSaved case final saved?) {
+        saved();
+      } else {
+        Navigator.pop(context, true);
+      }
     } on Object catch (e) {
+      final taken = e is Problem && e.code == 'handle_taken';
+      final free = taken ? await _near(handle) : null;
       if (mounted) {
         setState(() {
-          _failed = errorText(e);
+          _failed = taken ? '@$handle is taken.' : errorText(e);
+          _free = free;
           _busy = false;
         });
       }
@@ -101,40 +171,77 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const PageTop(back: true, title: 'Your profile'),
-            Expanded(
-              child: ListView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                children: [
-                  Text(widget.why ?? 'Anyone can see this.', style: TextStyle(color: c.dim)),
-                  _field('Name', _name, 50, capitals: TextCapitalization.words),
-                  _field('Handle', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
-                  _field('A line about you (optional)', _line, 160),
-                  _field('Town (optional)', _town, 60, capitals: TextCapitalization.words),
-                  for (final (i, url) in _urls.indexed)
-                    _field('Link ${i + 1} (optional)', url, 200, keyboard: TextInputType.url, hint: 'https://'),
-                  if (_urls.length < _links)
-                    TextAction('Add a link', () => setState(() => _urls.add(TextEditingController())), icon: Icons.add),
-                ],
-              ),
-            ),
-            if (_failed != null)
+    final dim = TextStyle(color: c.dim);
+    final first = widget.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PageHead(),
+        Expanded(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            children: [
+              Lean(first ? 'This is you' : 'Your profile', AppType.question, header: true),
+              if (widget.why != null) Text(widget.why!, style: dim),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(_failed!, style: TextStyle(color: c.hotText)),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Wrap(
+                  spacing: 16,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  children: [
+                    GestureDetector(
+                      onTap: _picture,
+                      excludeFromSemantics: true,
+                      child: pictureOf(_avatar, widget.profile.name, 112),
+                    ),
+                    QuietAction('Another picture', _picture),
+                  ],
                 ),
               ),
-            Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: MainButton('Save', _busy ? null : _save)),
-          ],
+              _field('Name', _name, 50, capitals: TextCapitalization.words),
+              _field('Handle', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
+              Text('Friends find you by it.', style: dim),
+              if (_failed != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_failed!, style: TextStyle(color: c.hotText)),
+                  ),
+                ),
+              if (_free case final free?)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: QuietAction(
+                    'Take @$free, it is free',
+                    () => setState(() {
+                      _handle.text = free;
+                      _failed = _free = null;
+                    }),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              if (!first) ...[
+                _field('A line about you (optional)', _line, 160),
+                _field('Town (optional)', _town, 60, capitals: TextCapitalization.words),
+                for (final (i, url) in _urls.indexed)
+                  _field('Link ${i + 1} (optional)', url, 200, keyboard: TextInputType.url, hint: 'https://'),
+                if (_urls.length < _links)
+                  TextAction('Add a link', () => setState(() => _urls.add(TextEditingController())), icon: Icons.add),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                'Anyone with your handle sees your name and picture.'
+                '${first ? ' Nothing about your training.' : ' Your training only as you choose.'}',
+                style: dim,
+              ),
+            ],
+          ),
         ),
-      ),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: BigButton('Save', _busy ? null : _save)),
+        if (widget.first) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine('Saving')),
+      ],
     );
   }
 }

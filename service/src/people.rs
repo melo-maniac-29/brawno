@@ -1,5 +1,5 @@
 //! Your account, profiles, following and blocking.
-use brawno_api::{Code, Me, Person, Profile, ProfileEdit};
+use brawno_api::{Code, Counts, Me, Person, Profile, ProfileEdit};
 use serde::Deserialize;
 
 use crate::{
@@ -425,6 +425,10 @@ struct Listed {
     /// Only the friends list asks for it.
     #[serde(default)]
     may_name: i64,
+    #[serde(default)]
+    week: Option<String>,
+    #[serde(default)]
+    week_of: Option<String>,
     n: i64,
 }
 
@@ -441,6 +445,7 @@ async fn list(call: &Call, query: &str) -> Answer {
             name: r.name,
             avatar: r.avatar,
             may_name: r.may_name != 0,
+            week: shown::week(r.week, r.week_of),
         },
     ))
 }
@@ -457,6 +462,42 @@ pub async fn followers(call: &mut Call) -> Answer {
 /// Those you follow who follow you back, each as the other can see: whom one may invite.
 pub async fn friends(call: &mut Call) -> Answer {
     list(call, include_str!("queries/friends.sql")).await
+}
+
+#[derive(Deserialize)]
+struct Counted {
+    following: i64,
+    followers: i64,
+    blocked: i64,
+}
+
+pub async fn counts(call: &mut Call) -> Answer {
+    let caller = own(call).await?;
+    let query = include_str!("queries/counts.sql");
+    let found = store::one::<Counted>(sql!(&call.db, query, caller.id)?).await?;
+    let found = found.ok_or_else(|| Fail::new(Code::SignedOut))?;
+    reply::private(&Counts {
+        following: found.following,
+        followers: found.followers,
+        blocked: found.blocked,
+    })
+}
+
+/// The other one no longer follows. Nothing tells them, and they can follow again.
+pub async fn remove_follower(call: &mut Call, id: &str) -> Answer {
+    let caller = session::required(call).await?;
+    // Only takes away, so the day's limit does not stop it.
+    let write = call.write_to_end(&caller, b"").await?;
+    if !write.done {
+        let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
+        if store::number(sql!(&call.db, query, id, caller.id)?).await? != 0 {
+            let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
+            let mut statements = vec![sql!(&call.db, query, id, caller.id)?];
+            statements.extend(meet::part(call, &caller.id, id).await?);
+            store::once(&call.db, &write, call.now, statements).await?;
+        }
+    }
+    reply::done()
 }
 
 pub async fn blocked(call: &mut Call) -> Answer {

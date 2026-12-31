@@ -85,6 +85,7 @@ class Problem implements Plain {
     'not_found' => 'It is not there any more.',
     'handle_taken' => 'That handle is taken. Choose another.',
     'name_needed' => 'Add your name to your profile first.',
+    'changed' => 'It was changed meanwhile.',
     'write_id_needed' || 'write_id_reused' => 'That change could not be sent. Make it again.',
     'too_many' => _sentence(message ?? 'You have reached the most one account may have'),
     'rate_limited' => 'Too many requests at once. Wait a minute and try again.',
@@ -108,10 +109,24 @@ class Problem implements Plain {
 
 /// Someone, as lists show them.
 class Person {
-  const Person({required this.id, required this.handle, required this.name});
+  const Person({required this.id, required this.handle, required this.name, this.avatar = '', this.week});
   Person.fromJson(Map<String, dynamic> json)
-    : this(id: json['id'] as String, handle: json['handle'] as String?, name: json['name'] as String);
+    : this(
+        id: json['id'] as String,
+        handle: json['handle'] as String?,
+        name: json['name'] as String,
+        avatar: json['avatar'] as String? ?? '',
+        week: json['week'] as Map<String, dynamic>?,
+      );
   final String id, name;
+
+  /// In the list of friends alone: the week they show to friends.
+  final Map<String, dynamic>? week;
+
+  Map<String, dynamic> get json => {'id': id, 'handle': handle, 'name': name, 'avatar': avatar, 'week': ?week};
+
+  /// The letters of the avatar, or empty.
+  final String avatar;
   final String? handle;
 }
 
@@ -124,6 +139,12 @@ class Profile {
     this.town = '',
     this.links = const [],
     this.follows = false,
+    this.followsMe = false,
+    this.avatar = '',
+    this.year,
+    this.lift,
+    this.week,
+    this.json = const {},
   });
   Profile.fromJson(Map<String, dynamic> json)
     : this(
@@ -134,8 +155,26 @@ class Profile {
         town: json['town'] as String,
         links: [for (final link in json['links'] as List) (link as Map)['url'] as String],
         follows: json['follows'] as bool? ?? false,
+        avatar: json['avatar'] as String? ?? '',
+        followsMe: json['follows_me'] as bool? ?? false,
+        year: json['year'] as Map<String, dynamic>?,
+        lift: json['lift'] as Map<String, dynamic>?,
+        week: json['week'] as Map<String, dynamic>?,
+        json: json,
       );
   final String id, name, line, town;
+
+  /// Whether this one follows the account asking. With [follows], they are friends.
+  final bool followsMe;
+
+  /// The graphs the account asking may see: each as the service holds it.
+  final Map<String, dynamic>? year, lift, week;
+
+  /// As the service sent it, to be kept for without internet.
+  final Map<String, dynamic> json;
+
+  /// The letters of the avatar, or empty.
+  final String avatar;
   final String? handle;
   final List<String> links;
 
@@ -220,8 +259,11 @@ class Published {
 typedef Paged<T> = ({List<T> items, String? next});
 
 class Api {
-  Api(this.base, {required this.token, Send? send, this.timeout = const Duration(seconds: 15)})
+  Api(this.base, {required this.token, Send? send, this.timeout = const Duration(seconds: 15), this.heardMe})
     : _send = send ?? _overHttp();
+
+  /// Told of every answer about the account, with the token it was asked with.
+  final Future<void> Function(String token, Map<String, dynamic> me)? heardMe;
 
   final Uri base;
 
@@ -230,10 +272,10 @@ class Api {
   final Send _send;
   final Duration timeout;
 
-  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time);
+  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time, heardMe: heardMe);
 
   /// The same service, asked with [fixed] whoever is signed in by then.
-  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout);
+  Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout, heardMe: heardMe);
 
   Future<Map<String, dynamic>> _call(
     String method,
@@ -243,7 +285,10 @@ class Api {
     String? writeId,
   }) async {
     final asked = {for (final MapEntry(:key, :value) in query.entries) key: ?value};
-    final url = base.replace(path: path, queryParameters: asked.isEmpty ? null : asked);
+    // A queued change carries its query in the path: a "?" left there would be sent as %3F.
+    final [route, ...rest] = path.split('?');
+    if (rest.isNotEmpty) asked.addAll(Uri.splitQueryString(rest.join('?')));
+    final url = base.replace(path: route, queryParameters: asked.isEmpty ? null : asked);
     final signed = token();
     final Answer answer;
     try {
@@ -260,7 +305,9 @@ class Api {
     try {
       final json = answer.body.isEmpty ? null : jsonDecode(answer.body);
       if (answer.status >= 200 && answer.status < 300) {
-        return json is List ? {'items': json} : json as Map<String, dynamic>? ?? const {};
+        final given = json is List ? {'items': json} : json as Map<String, dynamic>? ?? const <String, dynamic>{};
+        if (method == 'GET' && path == '/v1/me' && signed != null) await heardMe?.call(signed, given);
+        return given;
       }
       final error = (json as Map)['error'] as Map;
       final retry = error['retry_at'] as int?;
@@ -287,7 +334,7 @@ class Api {
   }) => _call(method, path, body: body, writeId: writeId, query: query);
 
   /// A change. [writeId] is left out only for signing out and deleting the account.
-  Future<void> write(String method, String path, {Object? body, String? writeId}) =>
+  Future<Map<String, dynamic>> write(String method, String path, {Object? body, String? writeId}) =>
       _call(method, path, body: body, writeId: writeId);
 
   /// An answer that is not as expected is the service's fault, like any other.
@@ -362,6 +409,18 @@ class Api {
   Future<Paged<Published>> myPlans({String? cursor}) => _page('/v1/me/plans', Published.fromJson, cursor: cursor);
 
   Future<Paged<Person>> following({String? cursor}) => _page('/v1/me/following', Person.fromJson, cursor: cursor);
+
+  Future<Paged<Person>> followers({String? cursor}) => _page('/v1/me/followers', Person.fromJson, cursor: cursor);
+
+  Future<Paged<Person>> friends({String? cursor}) => _page('/v1/me/friends', Person.fromJson, cursor: cursor);
+
+  /// How many one follows, is followed by (counted to 1001) and has blocked.
+  Future<({int following, int followers, int blocked})> counts() async {
+    final json = await _call('GET', '/v1/me/counts');
+    return _read(
+      () => (following: json['following'] as int, followers: json['followers'] as int, blocked: json['blocked'] as int),
+    );
+  }
 
   Future<Paged<Person>> blocks({String? cursor}) => _page('/v1/me/blocks', Person.fromJson, cursor: cursor);
 

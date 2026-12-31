@@ -3,9 +3,9 @@
 This is about the Brawno app. There are two kinds of build:
 
 - **Without online features**, as the first release is: no account, no sign-in and no server of ours.
-- **With online features**, which can publish plans, follow people and train together. You can tell by **Profile
-  and publishing** under **You**. It works without an account too, and everything below holds for it as well as what is under
-  [Online features](#online-features).
+- **With online features**, which can publish plans, follow people and train together. You can tell by **Train with
+  others**, or **Your profile** once signed in, under **You**. It works without an account too, and everything below
+  holds for it as well as what is under [Online features](#online-features).
 
 ## What stays on your phone
 
@@ -53,6 +53,37 @@ backup file.
   picture, without the place, date or anything else its file said. The app keeps the last picture it handed over until the next file you share; your photo stays
   where it was.
 
+## Backup to your Google Drive
+
+Only in a build with online features, on a phone with Google's services. It is off until you turn on **Google Drive**
+under **Backup**. It needs no Brawno account, and our service never hears of it: the files go from your phone to
+Google and nowhere else.
+
+Turning it on asks Google for one permission: the app's own hidden folder in your Drive (`drive.appdata`). With it
+the app cannot see any of your other files. Google gives the app a short-lived key, which it holds in memory only. It
+is never written down and never sent to us.
+
+Google asks which of your accounts to use. The app keeps that account's address, and the id Drive has for it, on your
+phone only, so that backups keep going there whoever signs in to Brawno. The address is shown under **Backup**, where
+you can choose another account. The backups in the old one stay there.
+
+- **What lies there:** backup files, as **Make a backup** makes them, so everything you have: treat them as private.
+  Each is marked with your phone's name, when it was made and how many workouts it holds. Each phone keeps the newest of
+  each of the last three days it made one, and leaves the other phones' alone. We do not encrypt them: Google keeps them as it keeps the rest of your
+  Drive, under its [privacy policy](https://policies.google.com/privacy).
+- **Who can read them:** this app on a phone with your Google account, and Google. Other apps cannot, we cannot, and
+  you do not see them among your files in Drive.
+- **When they are made:** when you turn it on; after that only when something changed: when a workout ends, and when
+  you leave the app at most once a day. It uses the connection you have, mobile data too. **Back up now** does it at
+  once.
+- **How to delete them:** turn the switch off and choose **Turn off and delete them**, which deletes the backups of
+  every phone. Or in Google Drive on a computer: **Settings**, **Manage apps**, Brawno, **Delete hidden app data**.
+  Uninstalling the app or deleting a Brawno account does not delete them. To take the permission back, remove Brawno
+  in your [Google Account](https://myaccount.google.com/connections). Google may then remove the backups too.
+
+Signing out of Brawno leaves this backup on: it is not part of your account with us. That it is on, an id that tells
+your phones apart and when the last backup was are kept in a file on your phone that Android does not copy.
+
 ## Online features
 
 Only in a build that has them. Without an account you can browse and search published plans, open shared links and
@@ -61,9 +92,12 @@ If the service cannot be reached, the plans that come with the app are still the
 
 ### Signing in
 
-Asked for only to publish, follow, report, block, be counted or train together. You sign in with Google. Google learns that you
+Asked for only to publish, follow, report, block, be counted, train together or coach. You sign in with Google. Google learns that you
 signed in to Brawno. The proof of it that Google gives the app, which the app passes to our service, carries your
 email address and name; the service reads neither and keeps neither.
+
+When you open the app signed in, it asks for your own profile and, once a week, what you show. After you sign in, the
+app of someone 18 or older also asks once who their trainer and clients are.
 
 ### What the service keeps about you
 
@@ -71,7 +105,7 @@ email address and name; the service reads neither and keeps neither.
 - The month from which you are 18, worked out from the month and year of birth you give. Not the date itself.
 - What you put in your profile: name, handle, a line, town and links. Anyone can see it.
 - Your avatar, if you make one: a few letters that say which hair, colours and clothes you chose. Anyone can see it.
-  It is not made from a photo of you.
+  It is not made from a photo of you: it is put together from drawings that come inside the app.
 - What you choose to [show on your profile](#what-your-profile-shows).
 - Whom you follow and whom you block. Someone you follow can see that you do.
 - The plans you publish, which anyone can see with your name and profile. Your notes, weights and history are
@@ -105,6 +139,13 @@ A friend is someone you follow who follows you, both 18 or older. "Anyone" means
 without an account, and under 18, nobody sees these parts. You also say whether friends may put your name on pictures
 they share.
 
+**When your phone sends it.** While everything says Nobody, nothing of your training is sent. When you turn a part on,
+it is sent at once. After that the year and the exercise change once a week has ended, and the week when you open the
+app or finish or change something. If you correct or delete an earlier workout, the year and the exercise are sent
+anew at once, not only after a week. After you sign in, where your profile already shows training, nothing is sent from
+that phone until you say that its training may be shown. The app does this only while it is open. Before sending, it asks the service what
+is chosen, so that one phone does not undo what you chose on another.
+
 **What others can still work out.** The year and the exercise only hold weeks that are over, so they do not say on
 which day you trained. But your phone sends them the first time you open the app after a week has ended, so somebody
 who looks every day can see on which day that was. And "My week" changes as you train, so a friend who looks often can
@@ -117,13 +158,27 @@ your choice of who may see that part stays. Blocking someone or no longer follow
 as your phone is connected. Signing out keeps it, like the rest of your profile. Cloudflare can restore the database
 as it was for some days afterwards (7 on the free plan).
 
+### People
+
+Nobody can find you by your name, nothing is suggested and your contacts are never read. Somebody reaches your profile
+with your handle: typed, sent as a link, or read by their phone's camera from your code. A plan you published leads
+there too. The code is drawn on your
+phone and holds only the link, `https://brawno.pages.dev/u/` and your handle. The app uses no camera.
+
+When you open **People**, the app asks the service whom you follow each other with, your newest followers and how many
+there are of each. **Account** asks how many you have blocked. A friend who shows you their week is listed with whether they train today. Your phone keeps the
+last such list, so that you can read it without internet, and which followers are new; signing out erases both. You
+can remove a follower. They are not told, and may follow you again; blocking stops that.
+
+**Rules** and the lines "Saving means you accept the rules." and "Publishing means you accept the rules." open the website in your phone's browser.
+
 ### Team workouts
 
 A team workout lets up to 8 adults see each other's workout while they train. Whoever starts it gets a code and a
 link, and can invite people who follow them and whom they follow. It needs a name on your profile. Nothing about your
 workout goes to anyone unless you start or join one.
 
-**What the others in it see:** your name and handle; which exercise and set you are on and how long you still rest;
+**What the others in it see:** your name, handle and avatar; which exercise and set you are on and how long you still rest;
 the sets you have done, with their reps, weights, times and distances; whether you have finished; whether your phone
 is connected and when it last said something; and your cheers. With **Hide my weights** on they do not see your
 weights, also not those already shown. If you start one, they see the workout's name, its exercises (with the names
@@ -157,8 +212,8 @@ A team workout can have a day. You ask people you follow who follow you, both 18
 be every week.
 
 **What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
-the workout (its name and description, exercises, names of exercises you made, notes on exercises, and planned sets,
-reps and rest, as for a team workout); who was asked, their answer, whether they have opened it, and which dates of a
+the workout (its name and description, exercises, names of exercises you made, and planned sets,
+reps and rest, as for a team workout; the app sends no notes and no weights); who was asked, their answer, whether they have opened it, and which dates of a
 weekly one they skip.
 
 **Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
@@ -171,11 +226,18 @@ other planned.
 once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
 ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
-The service sends no messages about it: the app asks when you open it.
+The service sends no messages about it, so the app asks: when you open it, at most every 15 minutes; every time you
+open People or a planned workout; and after your own changes. Without an account it asks nothing.
+
+**On your phone:** the planned workouts you are in, as the service gave them, and what you still have to send about
+them. They are not in a Brawno backup file, but they are in the app's data, which Android's own backup copies. Signing
+out removes them. If the service ends your sign-in instead, their alerts are removed, and they stay until you sign in
+again and sign out, or clear the app's storage. The alert one hour before is made by your phone, with the names of who
+is coming; you can turn it off under Settings.
 
 ### What stays after deleting your account
 
-**You**, **Profile and publishing**, **Sign out or delete account**, **Delete account** removes all of the above at
+**You**, **Settings**, **Account**, **Delete account** removes all of the above at
 once, with these exceptions:
 
 - A scrambled form of your Google number, which names nobody without the service's secret, with a reason and an
@@ -194,7 +256,6 @@ once, with these exceptions:
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
 run out.
-After you sign in, the app of someone 18 or older asks the service once who their trainer and clients are.
 
 ### If you have a personal trainer, or are one
 
@@ -239,7 +300,12 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
-The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data, and
+The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
+same way: your own profile as the service last gave it, who sees which part of your
+training and the summaries last sent for it, the last 8 profiles you opened, so that they show without internet, what
+[People](#people) keeps, and your clients' avatars.
+Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
+stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
 published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
 told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
@@ -261,7 +327,7 @@ The alert at the end of a rest is made on your phone. You can turn it off.
 ## Deleting
 
 Uninstalling the app, or clearing its storage in Android's settings, deletes its data from the phone. Files you
-shared and Android's own backups are not deleted by this. Nor is an online account: delete it in the app first.
+shared, backups in your Google Drive and Android's own backups are not deleted by this. Nor is an online account: delete it in the app first.
 
 ## Questions
 

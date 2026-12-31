@@ -234,7 +234,7 @@ class _ClientsPageState extends State<ClientsPage> {
                   ),
                 ),
               if (all.isEmpty && !_none) ...[
-                words('Nobody has said yes yet.', style: AppType.say),
+                const Nobody('Nobody has said yes yet.'),
                 words('Invite someone with a code. They see what you will see before they say yes.'),
               ],
             ],
@@ -301,7 +301,12 @@ class _Client extends StatelessWidget {
               Row(
                 spacing: 16,
                 children: [
-                  if (!isBigText(context)) Initials(client.name, size: 44),
+                  if (!isBigText(context))
+                    pictureOf(
+                      (coaching!.online.kept['faces'] as Map?)?[client.account] as String? ?? '',
+                      client.name,
+                      44,
+                    ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +320,7 @@ class _Client extends StatelessWidget {
                   Glyph(Glyphs.forward, size: 16, color: context.colors.dim),
                 ],
               ),
-              if (bars.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: DayBars2(bars, onTap: null)),
+              if (bars.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: DayBars(bars, onTap: null)),
             ],
           ),
         ),

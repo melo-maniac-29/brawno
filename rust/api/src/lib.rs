@@ -127,6 +127,18 @@ pub struct Person {
     /// In the list of friends alone: they allow their name on your pictures.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub may_name: bool,
+    /// In the list of friends alone: the week they show to friends, unless it is long over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week: Option<shown::Week>,
+}
+
+/// The answer of `GET /v1/me/counts`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Counts {
+    pub following: i64,
+    /// Counted no further than 1001.
+    pub followers: i64,
+    pub blocked: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

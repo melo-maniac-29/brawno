@@ -426,7 +426,7 @@ void main() {
     on(3);
     await tester.finishAfter(1);
     await tester.save();
-    expect(find.byType(DayBars2), findsNothing);
+    expect(find.byType(DayBars), findsNothing);
     expect(find.text('Next'), findsNothing);
     expect(find.text('Done'), findsOneWidget);
   });

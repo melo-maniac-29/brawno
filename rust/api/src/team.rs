@@ -148,6 +148,9 @@ pub struct Member {
     pub id: String,
     pub name: String,
     pub handle: Option<String>,
+    /// As [`crate::Profile::avatar`], from their account; no phone says it. Left out when there is none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub avatar: String,
     /// Whether their phone is connected now.
     pub here: bool,
     /// 0 until their phone has sent a state.

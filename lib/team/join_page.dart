@@ -4,7 +4,7 @@ library;
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';

@@ -190,6 +190,16 @@ CREATE TABLE workout_people (
     UNIQUE (workout_id, account_id)
 );
 ",
+    // Planned workouts the account is in, each as the service last gave it. What waits to be sent
+    // about one is in the outbox. Not in backups: the service has them.
+    "
+CREATE TABLE meets (
+    account TEXT NOT NULL,
+    id TEXT NOT NULL,
+    meet TEXT NOT NULL,
+    UNIQUE (account, id)
+);
+",
 ];
 
 pub struct Store {
@@ -478,6 +488,16 @@ mod tests {
                 .finish_workout("Now".into(), String::new(), 13, false)
                 .unwrap();
             assert_eq!(store.workout_people(w.id).unwrap(), with, "{version}");
+            // Planned workouts can be kept, apart for each account.
+            assert!(store.meets("a").unwrap().is_empty(), "{version}");
+            store.meet_save("a", "1", "{}").unwrap();
+            store.meet_save("a", "1", "[1]").unwrap();
+            store.meet_save("b", "1", "{}").unwrap();
+            assert_eq!(store.meets("a").unwrap(), ["[1]"], "{version}");
+            store.meet_remove("a", "1").unwrap();
+            assert!(store.meets("a").unwrap().is_empty(), "{version}");
+            store.meets_clear().unwrap();
+            assert!(store.meets("b").unwrap().is_empty(), "{version}");
             assert_eq!(store.workouts(None, 10).unwrap().len(), 2, "{version}");
             assert_eq!(store.routines().unwrap()[0].name, "Upper");
         }

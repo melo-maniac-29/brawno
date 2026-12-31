@@ -114,12 +114,17 @@ class MarkLabels extends StatelessWidget {
 
             final placed = <Widget>[];
             var free = 0.0;
+            // What ends the year keeps its room: no month runs into it.
+            final end = switch (year.end) {
+              final end? => min(year.current * step, room.maxWidth - wide(end)) - 8,
+              null => double.infinity,
+            };
             for (final (column, text) in year.labels(few: few)) {
               final size = wide(text);
-              final last = text == 'Now';
+              final last = column == year.current && text == year.end;
               // "Now" ends with the marks; a month begins with its column.
               final left = min(column * step, room.maxWidth - size);
-              if (left < free && !last) continue;
+              if (!last && (left < free || left + size > end)) continue;
               free = left + size + 8;
               placed.add(
                 Positioned(

@@ -49,6 +49,7 @@ impl Row {
                 name: self.author,
                 avatar: String::new(),
                 may_name: false,
+                week: None,
             },
             id: self.id,
             title: self.title,

@@ -13,7 +13,8 @@ class ReceiveActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val link = intent.data
-        if (intent.action == Intent.ACTION_VIEW && link?.scheme == "brawno") {
+        val ours = link?.scheme == "brawno" || link?.scheme == "https" && link.host == "brawno.pages.dev"
+        if (intent.action == Intent.ACTION_VIEW && link != null && ours) {
             // The app reads which plan or team workout, as when it was started by the link itself.
             // Not again when picked from recent apps.
             if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {

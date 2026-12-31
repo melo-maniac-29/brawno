@@ -5,10 +5,10 @@ Accounts, profiles, following, published plans, team workouts (also planned for 
 [D1](https://developers.cloudflare.com/d1/) database and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout and for each client who
 has a trainer. What it is for:
-[the design](../docs/superpowers/specs/2026-12-29-people-design.md). The app works fully without it.
+[what the app does with it](../docs/features.md#with-the-online-part). The app works fully without it.
 
-It is deployed, with sign-in still refused, and without team workouts until `0002` is applied. Its address and ids are
-not in this repository, and running and testing it needs no Cloudflare or Google account.
+What is deployed now is in [docs/status.md](../docs/status.md). Its address and ids are not in this repository, and
+running and testing it needs no Cloudflare or Google account.
 
 ## Run and test it
 
@@ -66,6 +66,9 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `GET`, `PUT /v1/me/shown` | [What your profile shows](#the-profile) | yes |
 | `DELETE /v1/me` | Delete the account and everything in it | yes |
 | `GET /v1/me/following`, `/followers`, `/blocks`, `/plans` | Your lists | yes |
+| `GET /v1/me/friends` | Those you follow who follow you back, each with the `week` they show to friends | yes |
+| `GET /v1/me/counts` | `following`, `followers` (counted to 1001 at most) and `blocked` | yes |
+| `DELETE /v1/followers/{account}` | They no longer follow you. They are not told, and may follow again | yes |
 | `GET /v1/profiles/{handle}` | A public profile | no |
 | `GET /v1/profiles/{handle}/plans` | Their listed plans | no |
 | `PUT`, `DELETE /v1/follows/{account}` | Follow, unfollow | yes |
@@ -80,7 +83,6 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `POST /v1/reports` | Report a plan or a profile | yes |
 | `POST /v1/teams` | Start a team workout; the body is a plan file with one routine, up to 16 KB | yes |
 | `POST /v1/teams/look` | Who hosts and what is trained, before accepting; same body and refusals as joining | yes |
-| `GET /v1/me/friends` | Those you follow who follow you back | yes |
 | `POST /v1/teams/join` | Join with `{"code":…}`, or accept an invitation with `{"team":…}` | yes |
 | `GET /v1/me/team` | The one you are in, or `{"team":null}` | yes |
 | `GET /v1/me/invites` | Invitations to you | yes |
@@ -101,9 +103,11 @@ when there is none.
 
 **What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
 `anyone`. And `may_name`. `PUT /v1/me/shown` is at most 1 KB. A part that is sent replaces the stored one; **one left
-out stays as it is** (so an app that does not know a later part never deletes it). The app sends all it knows, every
-time. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
-without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again changes nothing.
+out stays as it is** (so an app that does not know a later part never deletes it). The app sends the parts chosen, and
+weekly the parts shown, with their numbers. **What only takes away goes alone**, as `{"n":…, "week":{"for":"nobody"}}`, the narrower `for`
+or `"may_name":false`, with nothing else in it that could have it refused; a part shown more narrowly is so without
+its numbers until the app sends them anew. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
+without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again shows nothing else.
 
 ```json
 PUT /v1/me/shown
@@ -120,13 +124,28 @@ The answer is what is stored now, with every part, and so is `GET /v1/me/shown` 
 `{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`). Names of days
 come back with the spaces around them cut off.
 
-- **`n` is the last answer's `n` plus one, never a time.** A request whose `n` is above the stored one is done as
-  sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or replace, and the stored `n`
-  then goes above both, so that what another phone sends without having seen this is refused in turn.
+- **`n` is the last answer's `n` plus one, never a time**, and at most 1,000,000,000 or, past that, the stored one plus one, so that
+  nobody is ever locked out of `nobody`. A request whose `n` is above
+  the stored one is done as sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or
+  replace, and the stored `n` then goes above both, so that what another phone sends without having seen this is
+  refused in turn. A request that says `nobody` or `may_name` false raises `n` also where that was so already. On
+  a used-up day such a one, late and with nothing to take, is answered with what is stored.
+- **After a sign-in**, where something is shown already, the app sends no numbers from that phone until the person
+  has said once that its training may be shown. Taking away needs no yes.
+- **What waits on the phone** is one record for each account: the last answer, and at most one choice for each part
+  and for `may_name` that has not arrived. What takes away goes first, alone, as `n` one above the last answer's,
+  without asking. Before anything that gives, the app does `GET`, and it goes only if the state is the one the choice
+  was made on, or that with what this phone has sent since (its answer lost), `n` then one step further at most, and
+  no fewer see that part than before. Otherwise the choice is dropped and the person told. What takes away outlives a
+  sign-in that the service ends, for the same account alone.
 - **The app** takes the answer's state as its own. If it differs from what was sent, it sends again only when the
   person chooses again. After a sign-in, also on a new or reinstalled phone, it does `GET` before its first `PUT`
-  and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
+  (but one that only takes away) and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
   first too, so that it does not take away what was turned on from another phone.
+- **`null` is refused** for a part and for `may_name`: it does not delete and it is not "left out". Only
+  `{"for":"nobody"}` deletes.
+- **Later:** a fourth part needs a "Nobody for everything" that an older app can send too. Today an older app
+  cannot take away a part it does not know, and it leaves it out, so it stays as it was.
 - **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
   month: the app puts in it only what was done in weeks that are over.
 - **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
@@ -181,6 +200,9 @@ The free plan's 100,000 rows written a day are some 50,000 sends, and its 5 mill
 openings, so the 100,000 requests a day run out first. The app sends when a week has ended and when "My week"
 changes: a few times a week for each person who shows something. The list of friends reads one row more for each
 friend who shows something.
+
+Counts read the account's row and one index row for each follower, 1001 at most: some 5,000 openings of People a day
+for an account with that many, within the free 5 million. Neither counting nor removing a follower needed a migration.
 
 ## Team workouts
 
@@ -261,7 +283,7 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   about to be is kept though a phone with a fast clock leaves it out.
 - **Twice or late.** A `Write-Id` seen before does nothing. Making one that exists changes nothing. A cancelled one
   stays cancelled.
-- **Blocking or unfollowing**, either way, takes each out of what the other planned, at once. A block also reaches
+- **Blocking, unfollowing or removing a follower**, either way, takes each out of what the other planned, at once. A block also reaches
   the session a planned workout started. Two guests who block each other do not see each other in the list, and only
   the first of them gets into the session. Whoever is taken out, the code is a new one.
 - **A first "no" by code** is answered 204 and adds nobody.
@@ -323,8 +345,8 @@ together every day.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
-  `PUT /v1/me/shown` keeps no `Write-Id`: what would change nothing writes and counts nothing, and what only takes
-  away is done also on a used-up day.
+  `PUT /v1/me/shown` keeps no `Write-Id`: a late request with nothing to take away writes and counts nothing, and
+  what takes away is done also on a used-up day.
   Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
   is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The

@@ -43,13 +43,17 @@ void main() {
     expect(receive, contains('"brawno"'));
   });
 
-  test('plan, team and trainer links go the same way into the running app, never a second copy of it', () {
+  test('plan, team, trainer and profile links go the same way into the running app, never a second copy of it', () {
     final alias = RegExp(r'<activity-alias(.*?)</activity-alias>', dotAll: true).firstMatch(manifest)![1]!;
-    for (final host in ['plan', 'join', 'coach']) {
+    for (final host in ['plan', 'join', 'coach', 'u']) {
       expect(alias, contains('<data android:scheme="brawno" android:host="$host"/>'), reason: host);
     }
     // No other door: a second component taking these links could start the app inside the sender.
-    expect('android:scheme="brawno"'.allMatches(manifest), hasLength(3));
+    expect('android:scheme="brawno"'.allMatches(manifest), hasLength(4));
+    // Of the website, a profile's address alone, and only where the website says the app may.
+    expect('android:scheme="https"'.allMatches(manifest), hasLength(1));
+    expect(alias, contains('<intent-filter android:autoVerify="true">'));
+    expect(alias, contains('<data android:scheme="https" android:host="brawno.pages.dev" android:pathPrefix="/u/"/>'));
     expect(manifest, contains('android:launchMode="singleTop"'));
     final receive = File('android/app/src/main/kotlin/app/brawno/ReceiveActivity.kt').readAsStringSync();
     expect(receive, contains('startActivity(toApp(Intent.ACTION_VIEW, link))'));
@@ -62,6 +66,12 @@ void main() {
     expect(part, contains('"plan" ->'));
     expect(part, contains('"join" ->'));
     expect(part, contains('"coach" ->'));
+    expect(part, contains('"u" ->'));
+    // Without a name there is no link: not "u/null".
+    expect(part, contains(r'"u" -> data.lastPathSegment?.let { "u/$it" } ?: return'));
+    for (final side in [part, receive]) {
+      expect(side, contains('"brawno.pages.dev"'));
+    }
   });
 
   test('a picture goes out with a fixed title, and a photo is read small and without its details', () {
@@ -73,6 +83,23 @@ void main() {
     expect(files, contains('setTargetSize'));
     expect(files, contains('compress(Bitmap.CompressFormat.JPEG'));
     expect(files, contains('"That picture could not be opened"'));
+  });
+
+  test('Drive is asked for the app’s own folder only, in a build with the online part only', () {
+    final part = File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync();
+    expect(RegExp(r'googleapis\.com/auth/[a-z.]+').allMatches(part).map((m) => m[0]), [
+      'googleapis.com/auth/drive.appdata',
+    ]);
+    // The token is handed to Dart and kept nowhere.
+    for (final keeps in ['Log.', 'println', 'SharedPreferences', 'FileOutputStream', 'writeText']) {
+      expect(part, isNot(contains(keeps)), reason: keeps);
+    }
+    // A phone's id for Drive must not travel to another phone.
+    expect(part, contains('noBackupFilesDir'));
+    // It backs up on any connection, so nothing asks which one there is.
+    expect(manifest, isNot(contains('ACCESS_NETWORK_STATE')));
+    expect(File('android/app/src/online/AndroidManifest.xml').existsSync(), isFalse);
+    expect(part, isNot(contains('ConnectivityManager')));
   });
 
   test('the release is refused without the fingerprint of its key', () async {

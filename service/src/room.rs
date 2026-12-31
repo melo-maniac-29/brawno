@@ -48,6 +48,8 @@ pub struct Start {
 struct Kept {
     name: String,
     handle: Option<String>,
+    #[serde(default)]
+    avatar: String,
     n: i64,
     state: Shared,
     updates: u32,
@@ -186,6 +188,7 @@ impl Team {
             id: account.to_string(),
             name: kept.name,
             handle: kept.handle,
+            avatar: kept.avatar,
             here,
             n: kept.n,
             at: kept.at,
@@ -206,7 +209,7 @@ impl Team {
         Ok(members)
     }
 
-    /// Makes sure that `account` is a member and keeps the name it shows. The database is asked here,
+    /// Makes sure that `account` is a member and keeps the name and avatar it shows. The database is asked here,
     /// in the object, as a request let through by the Worker may arrive after they have left.
     async fn take_in(
         &self,
@@ -221,8 +224,9 @@ impl Team {
         struct Named {
             name: String,
             handle: Option<String>,
+            avatar: String,
         }
-        let query = "SELECT a.name, a.handle FROM accounts a
+        let query = "SELECT a.name, a.handle, a.avatar FROM accounts a
                      JOIN team_members m ON m.account_id = a.id AND m.team_id = ?2 WHERE a.id = ?1";
         let named = self.env.d1("DB")?.prepare(query);
         let named = named.bind(&[account.into(), start.id.as_str().into()])?;
@@ -237,7 +241,9 @@ impl Team {
         // Before anything is kept, so that whoever finds them here also sees this.
         self.takes.set(self.takes.get().wrapping_add(1));
         let kept = self.kept(account).await?;
-        let same = |k: &Kept| k.name == named.name && k.handle == named.handle;
+        let same = |k: &Kept| {
+            (&k.name, &k.handle, &k.avatar) == (&named.name, &named.handle, &named.avatar)
+        };
         if let Some(kept) = kept.as_ref().filter(|k| same(k)) {
             return Ok(Ok(kept.clone()));
         }
@@ -254,7 +260,7 @@ impl Team {
                 }
             }
         };
-        (kept.name, kept.handle) = (named.name, named.handle);
+        (kept.name, kept.handle, kept.avatar) = (named.name, named.handle, named.avatar);
         self.keep(account, &kept).await?;
         Ok(Ok(kept))
     }
@@ -276,13 +282,15 @@ impl Team {
     }
 
     /// Takes out whoever the database no longer has: an account a maintainer took out, or one
-    /// deleted while this object could not be told.
+    /// deleted while this object could not be told. An avatar changed or taken away since is passed on.
     async fn reconcile(&self, start: &Start) -> Result<()> {
         #[derive(Deserialize)]
         struct In {
             account_id: String,
+            avatar: String,
         }
-        let query = "SELECT account_id FROM team_members WHERE team_id = ?1";
+        let query = "SELECT m.account_id, a.avatar FROM team_members m
+                     JOIN accounts a ON a.id = m.account_id WHERE m.team_id = ?1";
         let db = self.env.d1("DB")?;
         let asked = db.prepare(query).bind(&[start.id.as_str().into()])?;
         let before = (self.drops.get(), self.takes.get());
@@ -302,6 +310,17 @@ impl Team {
         for account in here {
             if !found.iter().any(|row| row.account_id == account) {
                 self.drop_member(&account, Why::Left).await?;
+            }
+        }
+        for row in found {
+            let Some(mut kept) = self.kept(&row.account_id).await? else {
+                continue;
+            };
+            if kept.avatar != row.avatar {
+                kept.avatar = row.avatar;
+                self.keep(&row.account_id, &kept).await?;
+                let member = self.member(&row.account_id, kept);
+                self.broadcast(&FromService::Member { member }, &row.account_id);
             }
         }
         Ok(())

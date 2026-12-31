@@ -385,14 +385,22 @@ class Coaching extends ChangeNotifier {
   /// Every page of the clients, and the invitations still open.
   Future<void> _list(_Hold hold) async {
     final pages = <String>[];
+    final faces = <String, String>{};
     String? cursor;
     do {
       final page = await _ask(hold, 'GET', '/v1/clients', query: {'cursor': cursor});
       if (!hold.still()) return;
       pages.add(jsonEncode(page));
+      for (final item in page['items'] as List) {
+        if (item case {'person': {'id': final String id, 'avatar': final String avatar}} when avatar.isNotEmpty) {
+          faces[id] = avatar;
+        }
+      }
       cursor = page['next'] as String?;
     } while (cursor != null);
     await store.bookSaveClients(account: hold.account, pages: pages);
+    // The book keeps no avatars: they stand beside the sign-in, and go with it.
+    await online.keep(hold.by, 'faces', faces);
     if (!hold.still()) return;
     final open = await _ask(hold, 'GET', '/v1/coach/invites');
     if (!hold.still()) return;

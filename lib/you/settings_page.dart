@@ -1,6 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/online/rules.dart';
+import 'package:fit_app/online/see_page.dart';
+import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -102,6 +109,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _open(Widget page) => unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)));
 
+  /// How many of the three graphs anyone sees; null where this phone does not know.
+  String? _seen(Shown? shown) {
+    if (shown == null) return null;
+    final seen = Graph.values.where((g) => shown.of(g) != Audience.nobody).length;
+    return seen == 0 ? 'Nothing' : plural(seen, 'thing');
+  }
+
   @override
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
@@ -119,6 +133,32 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const PageTitle('Settings'),
+            if (online case final part?)
+              ListenableBuilder(
+                listenable: part,
+                builder: (context, _) => !part.signedIn
+                    ? const SizedBox.shrink()
+                    : Column(
+                        children: [
+                          ValueRow(
+                            'Account',
+                            under: 'Signed in with Google',
+                            value: keptProfile(part)?.name,
+                            forward: keptProfile(part) == null,
+                            onTap: () => _open(const AccountPage()),
+                          ),
+                          if (part.adult)
+                            ValueRow(
+                              'What people see',
+                              value: _seen(cachedShown(part)),
+                              forward: cachedShown(part) == null,
+                              onTap: () => _open(const SeePage()),
+                            ),
+                          if (part.adult) const CoachStart(),
+                          between,
+                        ],
+                      ),
+              ),
             setting(
               'Colours',
               'Colours',
@@ -144,6 +184,19 @@ class _SettingsPageState extends State<SettingsPage> {
               (v) => now.change(restS: v),
             ),
             SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts),
+            if (meets case final part? when part.online.signedIn && part.online.adult)
+              ListenableBuilder(
+                listenable: part,
+                builder: (context, _) => SwitchRow(
+                  'Tell me before a planned workout',
+                  under: 'One hour before',
+                  value: part.alertsOn,
+                  onChanged: (on) async {
+                    await part.setAlerts(on);
+                    if (on) await part.askToAlert();
+                  },
+                ),
+              ),
             SwitchRow(
               'Screen stays on while I train',
               value: now.keepAwake,
@@ -160,6 +213,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             between,
             ValueRow('Privacy', forward: true, onTap: () => _open(const PrivacyPage())),
+            if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
             ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
             const ValueRow('Version', value: appVersion),
             Padding(

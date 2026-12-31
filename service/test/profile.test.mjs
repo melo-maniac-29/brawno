@@ -22,7 +22,7 @@ const year = (to = monday(1)) => ({ weeks: `${'-'.repeat(40)}012301230123`, to }
 const lift = (from = month(2)) => ({ exercise: 'barbell-squat', reps: 5, from, weights: [60_000, null, 72_500] })
 const week = (of = monday()) => ({ of, days: [{ name: 'Legs and glutes', done: 1 }, null, null, { name: 'Back', done: 0 }, null, null, null] })
 
-let counter = Date.now()
+let counter = 0
 /** A whole state, with everything for one audience unless said otherwise. */
 const state = (audience = 'anyone', changes = {}) => ({
   n: ++counter,
@@ -118,8 +118,8 @@ test('a request that arrives late can only take away', async () => {
   assert.deepEqual(await show(me, { ...old, year: { for: 'anyone', data: year(monday(2)) } }), now, 'nothing wider, nothing older')
   const narrowed = await show(me, { ...old, week: { for: 'nobody' }, may_name: false })
   assert.deepEqual(narrowed, { ...now, n: 3, week: { for: 'nobody' }, may_name: false })
-  // The same again changes nothing.
-  assert.deepEqual(await show(me, now), narrowed)
+  // The same again changes nothing but the number: it says nobody, and that counts from now on.
+  assert.deepEqual(await show(me, now), { ...narrowed, n: 4 })
 })
 
 test('nobody stays nobody, whatever another phone sends without having seen it', async () => {
@@ -139,6 +139,34 @@ test('nobody sent late on a used-up day is not undone the next day', async () =>
   await writes(0)
   assert.deepEqual(await show(me, state('friends', { n: 5 })), none(7))
   assert.deepEqual(await show(me, state('friends', { n: 7 })), none(7))
+})
+
+test('a late nobody that changes nothing still moves n, so an older waiting choice cannot go through', async () => {
+  const me = await person()
+  await show(me, none(1))
+  // Phone B made this offline, after seeing 1. Phone A had seen nothing yet when it chose nobody.
+  const waiting = state('friends', { n: 2 })
+  assert.deepEqual(await show(me, { n: 1, week: { for: 'nobody' } }), none(2))
+  assert.deepEqual(await show(me, waiting), none(2))
+  assert.deepEqual(await show(me, { n: 1, may_name: false }), none(3))
+  // What only gives never moves it.
+  assert.deepEqual(await show(me, { n: 1, may_name: true }), none(3))
+  // On a used-up day the answer is what is stored.
+  await db.prepare('UPDATE accounts SET write_day = ?, writes_today = ? WHERE id = ?').bind(Math.floor(Date.now() / DAY), 200, me.id).run()
+  assert.deepEqual(await show(me, { n: 1, week: { for: 'nobody' } }), none(3))
+})
+
+test('a huge n never locks anybody out of nobody', async () => {
+  const me = await person()
+  const most = 1_000_000_000
+  await show(me, state('friends', { n: most }))
+  // The next one is taken though it is over the limit, and so is the one after.
+  assert.deepEqual(await show(me, none(most + 1)), none(most + 1))
+  assert.deepEqual(await show(me, state('friends', { n: most + 2 })), state('friends', { n: most + 2 }))
+  // A choice that waited with an n from before is taken too, and only takes away.
+  assert.deepEqual(await show(me, { n: most + 1, week: { for: 'nobody' } }), { ...state('friends', { n: most + 3 }), week: { for: 'nobody' } })
+  // Over the limit nothing else counts.
+  assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: none(most + 5) })).code, 'bad_request')
 })
 
 test('of two phones that send for the first time, the second only takes away and is refused after', async () => {
@@ -202,6 +230,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
   const withLift = (data) => ({ lift: { for: 'friends', data: { ...lift(), ...data } } })
   const withWeek = (data) => ({ week: { for: 'friends', data: { ...week(), ...data } } })
   const seven = (day) => [day, null, null, null, null, null, null]
+  // Two ahead for what is to come: near the end of a week or month the next one has begun somewhere.
   const cases = [
     bad(withYear({ weeks: '0'.repeat(51) }), 'short'),
     bad(withYear({ weeks: '0'.repeat(53) }), 'long'),
@@ -209,7 +238,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withYear({ weeks: `0-${'0'.repeat(50)}` }), 'a gap after the first'),
     bad(withYear({ weeks: '-'.repeat(52) }), 'nothing at all'),
     bad(withYear({ to: date(Date.parse(monday(1)) + DAY) }), 'not a Monday'),
-    bad(withYear({ to: monday() }), 'the running week'),
+    bad(withYear({ to: monday(-1) }), 'a week that is not over'),
     bad(withYear({ to: '2026-02-30' }), 'no date'),
     bad(withYear({ day: 'Monday' }), 'more than asked'),
     bad(withLift({ exercise: 'my-own-thing' }), 'not ours'),
@@ -222,10 +251,10 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withLift({ weights: [1000, null] }), 'ends with nothing'),
     bad(withLift({ weights: [0] }), 'no weight'),
     bad(withLift({ weights: [2_000_001] }), 'too heavy'),
-    bad(withLift({ from: month(-1), weights: [1000] }), 'a month to come'),
+    bad(withLift({ from: month(-2), weights: [1000] }), 'a month to come'),
     bad(withLift({ from: '2026-13' }), 'no month'),
     bad(withWeek({ of: date(Date.parse(monday()) + DAY) }), 'not a Monday'),
-    bad(withWeek({ of: monday(-1) }), 'a week to come'),
+    bad(withWeek({ of: monday(-2) }), 'a week to come'),
     bad(withWeek({ days: seven(null).slice(1) }), 'six days'),
     bad(withWeek({ days: seven({ name: '', done: 0 }) }), 'no name'),
     bad(withWeek({ days: seven({ name: 'x'.repeat(61), done: 0 }) }), 'a long name'),
@@ -239,6 +268,11 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad({ notes: 'hello' }, 'more than asked'),
     bad({ n: 0 }, 'no n'),
     bad({ n: 2 ** 60 }, 'too large an n'),
+    bad({ n: 1_000_000_001 }, 'an n over a thousand million'),
+    bad({ year: null }, 'null is not left out: only nobody deletes'),
+    bad({ lift: null }, 'null for the exercise'),
+    bad({ week: null }, 'null for the week'),
+    bad({ may_name: null }, 'null for the name'),
   ]
   for (const [body, why] of cases) assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).code, 'bad_request', why)
   // The longest of everything there is: it has to fit, also with names JSON has to escape.
@@ -252,7 +286,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
   assert.ok(Buffer.byteLength(JSON.stringify(long)) <= 1024, `${Buffer.byteLength(JSON.stringify(long))} bytes`)
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: long })).status, 200)
   for (const name of ['"'.repeat(30), '\\'.repeat(30), 'x'.repeat(60)]) {
-    const body = { ...long, n: Number.MAX_SAFE_INTEGER, week: { for: 'friends', data: { of: monday(), days: Array(7).fill({ name, done: 9 }) } } }
+    const body = { ...long, n: 1_000_000_000, week: { for: 'friends', data: { of: monday(), days: Array(7).fill({ name, done: 9 }) } } }
     assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 1024, `${Buffer.byteLength(JSON.stringify(body))} bytes`)
     assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).status, 200, name)
   }

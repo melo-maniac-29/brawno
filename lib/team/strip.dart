@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
-import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/online/person_page.dart' show pictureOf;
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
@@ -16,6 +16,9 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Said where one is still alone in a team workout.
+const nobodyElse = 'Nobody else yet. They can join at any time.';
 
 /// The words change at most this often, fading over [_fade].
 const _atMost = Duration(seconds: 3);
@@ -59,7 +62,7 @@ String lineWords(TeamSession session) {
   if (others.where((m) => m.id == session.news).firstOrNull case final member?) {
     return '${calledIn(session, member)} did set ${_doneThere(member.state)}';
   }
-  if (others.isEmpty) return 'Nobody else yet. They can join at any time.';
+  if (others.isEmpty) return nobodyElse;
   if (others.length < 3) return [for (final m in others) _where(session, m)].join(', ');
   final resting = others.where((m) => !session.away(m) && session.restLeft(m.state) > 0).length;
   return switch (resting) {
@@ -187,7 +190,7 @@ class _LineState extends State<_Line> {
               children: [
                 // Large words leave the pictures no room.
                 if (!isBigText(context))
-                  for (final m in others.take(3)) Initials(m.name, size: 32),
+                  for (final m in others.take(3)) pictureOf(m.avatar, m.name, 32),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: motion(context, _fade),

@@ -1,20 +1,24 @@
 /// Opening what a link to the app names.
 library;
 
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/online.dart';
+
+import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows the plan whose link opened the app, if one did.
 Future<void> openSharedPlan(BuildContext context) async {
   final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  void cannot() => showNote(messenger, 'This link cannot be opened.');
   await attempt(context, () async {
     final id = await takeLink();
     if (id == null) return;
@@ -25,12 +29,18 @@ Future<void> openSharedPlan(BuildContext context) async {
     }
     // "join/CODE" asks into a team workout.
     if (RegExp(r'^join/[0-9A-Za-z]{8}$').firstMatch(id) != null) {
-      if (team != null) {
-        await navigator.push(MaterialPageRoute<void>(builder: (_) => TeamPage(code: id.substring(5))));
-      }
+      if (team != null && navigator.mounted) await openJoin(navigator.context, code: id.substring(5));
       return;
     }
-    if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return;
+    // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".
+    if (id.startsWith('u/')) {
+      final handle = id.substring(2).split('?').first.toLowerCase();
+      if (handle.isEmpty) return;
+      if (!RegExp(r'^[a-z][a-z0-9_]{2,29}$').hasMatch(handle)) return cannot();
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(handle)));
+      return;
+    }
+    if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return cannot();
     final found = await online!.ask((api) => api.plan(id));
     final plan = await store.readPlan(json: found.file);
     if (!navigator.mounted) return;

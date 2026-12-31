@@ -466,6 +466,7 @@ pub async fn invites(call: &mut Call) -> Answer {
             name: r.name,
             avatar: r.avatar,
             may_name: false,
+            week: None,
         },
     });
     reply::json(&Page {

@@ -4,7 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/online/person_page.dart' show pictureOf;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
@@ -180,7 +180,7 @@ class _TogetherPageState extends State<TogetherPage> {
     return [
       _me(context),
       for (final member in session.others) _person(context, session, member),
-      if (session.others.isEmpty) words('Nobody else yet. They can join at any time.'),
+      if (session.others.isEmpty) words(nobodyElse),
       const SizedBox(height: 8),
       actions([
         QuietAction(
@@ -300,7 +300,7 @@ class _TogetherPageState extends State<TogetherPage> {
                   name: Row(
                     spacing: 12,
                     children: [
-                      if (!isBigText(context)) Initials(member.name, size: 44),
+                      if (!isBigText(context)) pictureOf(member.avatar, member.name, 44),
                       Flexible(child: Text(name, style: AppType.weight(700, 17))),
                     ],
                   ),

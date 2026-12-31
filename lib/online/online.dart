@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/shown.dart' show sendShown, shownPath, takingAway;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
 import 'package:flutter/foundation.dart';
@@ -41,18 +42,24 @@ const lessLabel = 'Sharing less with your trainer';
 /// After this many faults in a row, a change that takes away no longer holds up the others.
 const _faultsHeld = 5;
 
-/// Ending coaching, sharing less and blocking go before everything else that waits.
+/// Ending coaching, sharing less, blocking, removing a follower and cancelling a planned workout go
+/// before everything else that waits.
 bool _takesAway(Outgoing change) =>
     change.path == coachEnd ||
     change.label == lessLabel ||
-    (change.method == 'PUT' && change.path.startsWith('/v1/blocks/'));
+    (change.method == 'PUT' && change.path.startsWith('/v1/blocks/')) ||
+    (change.method == 'DELETE' && change.path.startsWith('/v1/followers/')) ||
+    // Cancelling a planned workout. One date of it waits its turn: the planning may still be before it.
+    (change.method == 'DELETE' && change.path.startsWith('/v1/meets/') && !change.path.contains('?'));
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
 /// and another begin, during any wait.
 class SignIn {
   SignIn._(this.token, this.accountId, {required this.adult});
   final String token, accountId;
-  final bool adult;
+
+  /// Turns true on the day someone turns 18.
+  bool adult;
 }
 
 /// Tells its listeners when someone signs in or out, and when waiting changes are sent or given up.
@@ -63,9 +70,25 @@ class Online extends ChangeNotifier {
     required this.vault,
     Send? send,
     this.retryAfter = const Duration(minutes: 1),
+    this.now = DateTime.now,
   }) {
-    api = Api(base, token: () => _session?.token, send: send);
+    api = Api(base, token: () => _session?.token, send: send, heardMe: _heardMe);
   }
+
+  Future<void> _heardMe(String token, Map<String, dynamic> me) async {
+    final by = _session;
+    if (by == null || by.token != token || me['adult'] is! bool || me['adult'] == by.adult) return;
+    by.adult = me['adult'] as bool;
+    try {
+      await vault.write(_record(by));
+    } on Object {
+      // Heard again another time.
+    }
+    notifyListeners();
+  }
+
+  /// The clock, by which what is sent of one's training is worked out.
+  final DateTime Function() now;
 
   /// How soon what had to wait is tried again while the app is open.
   final Duration retryAfter;
@@ -75,8 +98,44 @@ class Online extends ChangeNotifier {
 
   SignIn? _session;
 
+  /// What is kept for the account signed in beside its session, on this phone alone: it goes where the
+  /// session goes.
+  final kept = <String, Object?>{};
+
+  /// Keeps [value] under [key] for the sign-in [by], if that is still the one.
+  Future<void> keep(SignIn by, String key, Object? value) async {
+    if (!identical(by, _session)) return;
+    kept[key] = value;
+    try {
+      await vault.write(_record(by));
+    } on Object {
+      // Asked for again another time.
+    }
+  }
+
+  String _record(SignIn by) => jsonEncode({
+    'token': by.token,
+    'account': by.accountId,
+    'adult': by.adult,
+    if (kept.isNotEmpty) 'kept': kept,
+    if (_left.isNotEmpty) 'left': _left,
+  });
+
+  /// By account: what still has to be taken from what is shown, where the service ended the sign-in
+  /// before it was sent. Only the same account takes it up again.
+  final _left = <String, Object?>{};
+
   /// Whether the last session ended because the person left, and not because the service ended it.
   var leaving = false;
+
+  /// The sending of what is shown that is under way.
+  Future<void>? showing;
+
+  /// What the service last refused of what was chosen to be shown.
+  Problem? shownRefused;
+
+  /// Says that what is shown of the account should be read again.
+  void changed() => notifyListeners();
 
   /// Run before signing out here, while the sign-in still works. It must not fail.
   Future<void> Function(SignIn by)? beforeSignOut;
@@ -102,12 +161,14 @@ class Online extends ChangeNotifier {
   /// its vault did not queue what it finds there: it is weeks old perhaps, and is dropped.
   Future<void> load() async {
     try {
-      final kept = await vault.read();
-      if (kept != null) {
-        final json = jsonDecode(kept) as Map<String, dynamic>;
-        // Empty after a session ended: what it left waits for signing in again.
-        if (json.isEmpty) return;
+      final stored = await vault.read();
+      if (stored != null) {
+        final json = jsonDecode(stored) as Map<String, dynamic>;
+        _left.addAll((json['left'] as Map?)?.cast<String, Object?>() ?? const {});
+        // No token after a session ended: what it left waits for signing in again.
+        if (json['token'] == null) return;
         _session = SignIn._(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+        kept.addAll((json['kept'] as Map?)?.cast<String, Object?>() ?? const {});
         return;
       }
     } on Object {
@@ -120,10 +181,19 @@ class Online extends ChangeNotifier {
   /// Forgets the session, which the service or the person has ended.
   Future<void> _end({bool keepQueue = true}) async {
     leaving = !keepQueue;
+    final ended = _session;
+    if (ended != null) {
+      // Leaving by choice asked first, and drops it.
+      final rest = keepQueue ? takingAway(kept['see']) : null;
+      rest == null ? _left.remove(ended.accountId) : _left[ended.accountId] = rest;
+    }
     _session = null;
     _held = null;
+    kept.clear();
     try {
-      await (keepQueue ? vault.write('{}') : vault.delete());
+      await (keepQueue || _left.isNotEmpty
+          ? vault.write(jsonEncode({if (_left.isNotEmpty) 'left': _left}))
+          : vault.delete());
     } on Object {
       // The phone cannot keep it just now. The token is dead, and is found to be at the next start.
     }
@@ -188,12 +258,16 @@ class Online extends ChangeNotifier {
   Future<void> signIn(String idToken, {({int year, int month})? born}) async {
     final given = await api.as(null).signIn(idToken, born: born);
     final adult = (await api.as(given.token).me()).adult;
-    await vault.write(jsonEncode({'token': given.token, 'account': given.accountId, 'adult': adult}));
-    _session = SignIn._(given.token, given.accountId, adult: adult);
+    final by = SignIn._(given.token, given.accountId, adult: adult);
+    kept.clear();
+    final rest = _left.remove(by.accountId);
+    if (rest != null) kept['see'] = rest;
+    await vault.write(_record(by));
+    _session = by;
     lists++;
     notifyListeners();
     // What an ended session left behind.
-    if ((await waiting()).isNotEmpty) unawaited(flush());
+    if (rest != null || (await waiting()).isNotEmpty) unawaited(flush());
   }
 
   /// Forgets the session and whatever was still waiting. Works offline too.
@@ -368,6 +442,14 @@ class Online extends ChangeNotifier {
   /// or be refused.
   Future<void> _overtaken(String account, String method, String path, Object? body) async {
     if (path == coachEnd) await dropSharing(account);
+    // What was still to be said about one that is cancelled would be refused, or make it anew.
+    if (method == 'DELETE' && !path.contains('?') && path.startsWith('/v1/meets/')) {
+      for (final change in await store.outbox(account: account)) {
+        if (change.path == path || change.path.startsWith('$path/') || change.path.startsWith('$path?')) {
+          await store.outboxRemove(id: change.id);
+        }
+      }
+    }
     if (method != 'PUT' || !path.startsWith('/v1/blocks/')) return;
     final person = path.substring('/v1/blocks/'.length);
     for (final change in await store.outbox(account: account)) {
@@ -414,12 +496,22 @@ class Online extends ChangeNotifier {
     final sender = api.as(mine.token);
     var changed = false;
     var stopped = false;
+    // What people see waits in a record of its own, and what it takes away goes before all else.
+    final before = jsonEncode(kept['see']);
+    final shown = await sendShown(this);
+    if (shown != null) _held = shown;
+    if (identical(mine, _session) && jsonEncode(kept['see']) != before) changed = true;
     // Those that keep failing, passed by in this round, and why the last one failed.
     final passed = <int>{};
     Problem? behind;
     while (identical(mine, _session)) {
       // Read each time: one may have been removed meanwhile.
       var queued = [...(await store.outbox(account: mine.accountId)).where((c) => c.failed == null)];
+      // Left by an earlier try of this app, which kept such choices here.
+      for (final old in queued.where((c) => c.path == shownPath)) {
+        await store.outboxRemove(id: old.id);
+      }
+      queued.removeWhere((c) => c.path == shownPath);
       if (passed.isNotEmpty) {
         final held = <String>{};
         for (final change in queued.where((c) => passed.contains(c.id))) {
@@ -434,13 +526,14 @@ class Online extends ChangeNotifier {
       final change = queued.where(_takesAway).firstOrNull ?? queued.firstOrNull;
       if (change == null || !identical(mine, _session)) break;
       try {
+        final body = change.body;
         await sender.write(
           change.method == _first ? 'PUT' : change.method,
           change.path,
-          body: change.body.isEmpty ? null : change.body,
+          body: body.isEmpty ? null : body,
           writeId: change.writeId,
         );
-        _held = null;
+        _held = shown;
         await _sent(change);
         changed = true;
       } on Problem catch (p) {
@@ -478,16 +571,18 @@ class Online extends ChangeNotifier {
     _retry?.cancel();
     if (behind != null) _held = behind;
     // While the app is open. It also tries when the app comes back into view.
-    if (stopped || behind != null) {
-      _retry = Timer(waitFor(behind ?? _held), flush);
+    if (stopped || behind != null || shown != null) {
+      _retry = Timer(waitFor(behind ?? _held ?? shown), flush);
     }
     if (changed) notifyListeners();
   }
 
   /// What a change is about: those about the same thing keep their order.
   Future<String> _about(Outgoing change) async {
+    // What is said about one planned workout stays in its order.
+    if (RegExp(r'^/v1/meets/[0-9a-f]+').firstMatch(change.path) case final meet?) return meet[0]!;
     if (change.path.startsWith('/v1/coach/')) return 'coaching ${(jsonDecode(change.body) as Map)['relation']}';
-    final person = RegExp(r'^/v1/(?:blocks|follows)/(.+)$').firstMatch(change.path)?[1];
+    final person = RegExp(r'^/v1/(?:blocks|follows|followers)/(.+)$').firstMatch(change.path)?[1];
     if (person == null) return change.path;
     // Blocking a trainer ends the coaching.
     final mine = await store.coachMine(account: change.account);

@@ -40,6 +40,7 @@ const values = {
   following: [viewer, TOP],
   followers: [viewer, TOP],
   blocked: [viewer, TOP],
+  counts: [viewer],
   profile: ['author1', viewer, 0],
   shown_mine: [viewer],
   shown_put: [viewer, 1, 0, null, null, 0, null, 0, null, null, 0, 1],
@@ -76,6 +77,8 @@ for (const [name, bound] of Object.entries(values)) {
     for (const step of steps) {
       // The search index is a virtual table: its "scan" is the lookup of the words.
       if (/^SCAN \w+ VIRTUAL TABLE INDEX/.test(step)) continue
+      // Reading what a LIMITed subquery gave: how it got that is another step, checked like any.
+      if (name === 'counts' && step.startsWith('SCAN (subquery')) continue
       // Once a day, over every row: each has to be looked at, and there is no index to keep up for it.
       if (name === 'expired_shown' || name === 'expired_meet_plans') continue
       assert.ok(!/^SCAN/.test(step) || /USING (COVERING )?INDEX/.test(step), `reads a whole table: ${steps.join(' | ')}`)

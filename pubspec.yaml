@@ -15,6 +15,7 @@ dependencies:
   flutter_rust_bridge: 2.13.0
   material_ui: ^1.1.0
   path_provider: ^2.1.7
+  qr: ^3.0.3
   rust_lib_fit_app:
     path: rust_builder
   timezone: ^0.11.2
@@ -41,6 +42,7 @@ flutter:
     - assets/3d/rigs/
     - assets/3d/skins/
     - assets/body/
+    - assets/face/
     - assets/thumbs/
     - assets/loops/
     - assets/fonts/OFL.txt
