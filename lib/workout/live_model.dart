@@ -15,6 +15,10 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 /// The running workout, shared by the live page, the finish page and the bar above the tabs.
 var live = LiveModel();
 
+/// How long taps are ignored once a page changes on its own, or one over it goes, so that a finger
+/// on its way does nothing it did not aim at.
+const settleTime = Duration(milliseconds: 600);
+
 /// The only caller of the core functions that read or change the running workout.
 ///
 /// Changes run one at a time, in the order they were asked for, and [workout] is

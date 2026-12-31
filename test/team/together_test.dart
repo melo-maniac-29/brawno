@@ -163,6 +163,28 @@ void main() {
     await rig.close(tester);
   });
 
+  testWidgets('a second tap on Back does not press what is under it', (tester) async {
+    final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
+    await tapOn(tester, _done);
+    final goNow = tester.getCenter(find.text('Go now'));
+    for (final gap in const [40, 200, 450]) {
+      await tapOn(tester, find.text('Together'));
+      await tester.pump(Settle.time);
+      await tester.tap(find.widgetWithText(BigButton, 'Back'));
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: gap));
+      await tester.tapAt(goNow);
+      await tester.answer();
+      expect(live.restLeft, isNotNull, reason: '$gap ms');
+    }
+    // Later it is a tap like any other.
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tapAt(goNow);
+    await tester.answer();
+    expect(live.restLeft, isNull);
+    await rig.close(tester);
+  });
+
   testWidgets('Done on Together saves the set of my page, once, also when tapped twice', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
     await toTogether(tester);
