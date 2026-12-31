@@ -230,6 +230,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
   const withLift = (data) => ({ lift: { for: 'friends', data: { ...lift(), ...data } } })
   const withWeek = (data) => ({ week: { for: 'friends', data: { ...week(), ...data } } })
   const seven = (day) => [day, null, null, null, null, null, null]
+  // Two ahead for what is to come: near the end of a week or month the next one has begun somewhere.
   const cases = [
     bad(withYear({ weeks: '0'.repeat(51) }), 'short'),
     bad(withYear({ weeks: '0'.repeat(53) }), 'long'),
@@ -237,7 +238,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withYear({ weeks: `0-${'0'.repeat(50)}` }), 'a gap after the first'),
     bad(withYear({ weeks: '-'.repeat(52) }), 'nothing at all'),
     bad(withYear({ to: date(Date.parse(monday(1)) + DAY) }), 'not a Monday'),
-    bad(withYear({ to: monday() }), 'the running week'),
+    bad(withYear({ to: monday(-1) }), 'a week that is not over'),
     bad(withYear({ to: '2026-02-30' }), 'no date'),
     bad(withYear({ day: 'Monday' }), 'more than asked'),
     bad(withLift({ exercise: 'my-own-thing' }), 'not ours'),
@@ -250,10 +251,10 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withLift({ weights: [1000, null] }), 'ends with nothing'),
     bad(withLift({ weights: [0] }), 'no weight'),
     bad(withLift({ weights: [2_000_001] }), 'too heavy'),
-    bad(withLift({ from: month(-1), weights: [1000] }), 'a month to come'),
+    bad(withLift({ from: month(-2), weights: [1000] }), 'a month to come'),
     bad(withLift({ from: '2026-13' }), 'no month'),
     bad(withWeek({ of: date(Date.parse(monday()) + DAY) }), 'not a Monday'),
-    bad(withWeek({ of: monday(-1) }), 'a week to come'),
+    bad(withWeek({ of: monday(-2) }), 'a week to come'),
     bad(withWeek({ days: seven(null).slice(1) }), 'six days'),
     bad(withWeek({ days: seven({ name: '', done: 0 }) }), 'no name'),
     bad(withWeek({ days: seven({ name: 'x'.repeat(61), done: 0 }) }), 'a long name'),
