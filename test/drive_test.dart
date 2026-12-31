@@ -202,7 +202,7 @@ void main() {
         await train();
         await backup.runIfDue();
       }
-      final files = await backup.files();
+      final files = (await backup.files())!;
       expect(files.where((f) => f.phone == 'Pixel 8'), hasLength(3));
       expect(files.where((f) => f.phone == 'Galaxy A54'), hasLength(3));
       expect(files.first.phone, 'Galaxy A54', reason: 'newest first');
@@ -270,6 +270,62 @@ void main() {
     });
   });
 
+  group('the account chosen for it', () {
+    List<String> owners() => [for (final f in drive.files.values) f.owner];
+
+    test('stays, whoever signs in to Brawno', () async {
+      final backup = await backedUp(1);
+      phone.account = 'b';
+      await train();
+      await (await start()).runIfDue();
+      expect(owners(), ['a', 'a']);
+      expect((await backup.files())!, hasLength(2));
+    });
+
+    test('still works after signing out, where Google would have to ask which', () async {
+      final backup = await backedUp(1);
+      phone.signedOut = true;
+      await train();
+      await backup.runIfDue();
+      expect(owners(), ['a', 'a']);
+      expect(phone.asked, 1);
+    });
+
+    test('nothing is sent or deleted when Drive answers for another', () async {
+      drive.hideEmail = true;
+      final backup = await backedUp(3);
+      phone.account = 'b';
+      final before = drive.log.length;
+      await train();
+      await backup.runIfDue();
+      expect(drive.log.skip(before).toSet(), {'GET /drive/v3/about'});
+      expect(backup.problem, contains('another account'));
+      expect(backup.email, isNull);
+    });
+
+    test('another one can be chosen, and is kept on the phone', () async {
+      final backup = await backedUp(2);
+      expect(backup.email, 'a@example.com');
+      phone.picks = 'b';
+      await backup.turnOn();
+      expect(owners(), ['a', 'a', 'b']);
+      final again = await start();
+      expect(again.email, 'b@example.com');
+      expect((await again.files())!, hasLength(1));
+    });
+
+    test('bringing back with it off asks which, and leaves the backup alone', () async {
+      final backup = await backedUp(2);
+      await backup.turnOff(delete: false);
+      final last = backup.lastMs;
+      phone.picks = 'b';
+      expect((await backup.files())!, isEmpty);
+      expect(backup.lastMs, last);
+      phone.says = false;
+      expect(await backup.files(), isNull);
+    });
+  });
+
   test('turned off while a backup is on its way, it stays off and nothing breaks', () async {
     final backup = await backedUp(1);
     for (var i = 0; i < 20; i++) {
@@ -285,7 +341,7 @@ void main() {
   group('bringing back', () {
     test('what was downloaded is the file that was sent', () async {
       final backup = await backedUp(2);
-      final newest = (await backup.files()).first;
+      final newest = (await backup.files())!.first;
       expect(newest.workouts, 2);
       final json = await backup.download(newest);
       expect((await store.lookAtBackup(json: json)).workouts, 2);
@@ -293,7 +349,7 @@ void main() {
 
     test('a cut-off download is refused and changes nothing', () async {
       final backup = await backedUp(2);
-      final newest = (await backup.files()).first;
+      final newest = (await backup.files())!.first;
       final file = drive.files.values.last;
       final whole = file.bytes;
       // The size Drive said before no longer holds.
@@ -325,7 +381,7 @@ void main() {
 
   test('a new restore point is made after bringing one back', () async {
     final backup = await backedUp(2);
-    await restoreBackup(await backup.download((await backup.files()).last));
+    await restoreBackup(await backup.download((await backup.files())!.last));
     now = now.add(const Duration(days: 1));
     await backup.runIfDue();
     expect(await kept(), [1, 2], reason: 'the same as one that was there, which it replaces');

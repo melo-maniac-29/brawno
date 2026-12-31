@@ -28,12 +28,17 @@ typedef DriveSend = Future<DriveResponse> Function(DriveRequest request);
 class DriveError implements Exception {
   const DriveError(this.message, {this.permission = false});
   const DriveError.noPermission() : this('Brawno may no longer use your Google Drive.', permission: true);
+  const DriveError.otherAccount()
+    : this('Google Drive answered for another account than this backup’s. Nothing was sent or deleted.');
   final String message;
   final bool permission;
 
   @override
   String toString() => message;
 }
+
+/// The Google account a token is for: Drive's id of it, and its address if Google says.
+typedef DriveAccount = ({String id, String? email});
 
 /// What Drive keeps about a file, as far as it is asked for.
 class DriveEntry {
@@ -92,6 +97,12 @@ class DriveApi {
       jsonDecode(utf8.decode(answer.body)) as Map<String, dynamic>;
 
   Uri _file(String id, [Map<String, String>? query]) => Uri.https(_host, '/drive/v3/files/$id', query);
+
+  Future<DriveAccount> account() async {
+    final url = Uri.https(_host, '/drive/v3/about', {'fields': 'user(emailAddress,permissionId)'});
+    final user = _json(await _ask('GET', url))['user'] as Map<String, dynamic>;
+    return (id: user['permissionId'] as String, email: user['emailAddress'] as String?);
+  }
 
   /// Every file in the app's folder.
   Future<List<DriveEntry>> list() async {

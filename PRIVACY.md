@@ -63,6 +63,10 @@ Turning it on asks Google for one permission: the app's own hidden folder in you
 the app cannot see any of your other files. Google gives the app a short-lived key, which it holds in memory only. It
 is never written down and never sent to us.
 
+Google asks which of your accounts to use. The app keeps that account's address, and the id Drive has for it, on your
+phone only, so that backups keep going there whoever signs in to Brawno. The address is shown under **Backup**, where
+you can choose another account. The backups in the old one stay there.
+
 - **What lies there:** backup files, as **Make a backup** makes them, so everything you have: treat them as private.
   Each is marked with your phone's name, when it was made and how many workouts it holds. Each phone keeps its newest
   three and leaves the other phones' alone. We do not encrypt them: Google keeps them as it keeps the rest of your

@@ -11,8 +11,9 @@ abstract interface class DrivePhone {
 
   /// A short-lived token for the app's own folder in Drive, never to be kept. With [ask] Google may
   /// show its questions; without, null means it would have to. Null also when the person says no.
-  /// Throws a [PlatformException] when the phone cannot.
-  Future<String?> token({required bool ask});
+  /// [account] is the address of the Google account meant; with [choose] the person picks one.
+  /// Throws a [PlatformException] when the phone cannot, with the code "offline" without a connection.
+  Future<String?> token({required bool ask, String? account, bool choose = false});
 
   /// Forgets a token Drive no longer takes.
   Future<void> forgetToken(String token);
@@ -37,7 +38,8 @@ class AndroidDrivePhone implements DrivePhone {
   }
 
   @override
-  Future<String?> token({required bool ask}) => _channel.invokeMethod<String>('token', {'ask': ask});
+  Future<String?> token({required bool ask, String? account, bool choose = false}) =>
+      _channel.invokeMethod<String>('token', {'ask': ask, 'account': account, 'choose': choose});
 
   @override
   Future<void> forgetToken(String token) => _channel.invokeMethod<void>('forget', {'token': token});

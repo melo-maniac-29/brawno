@@ -1,5 +1,6 @@
 package app.brawno
 
+import android.accounts.Account
 import android.app.Activity
 import android.content.Intent
 import android.os.Build
@@ -41,7 +42,7 @@ class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
                         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) ==
                             ConnectionResult.SUCCESS,
                     )
-                    "token" -> token(call.argument("ask")!!, result)
+                    "token" -> token(call.argument("ask")!!, call.argument("account"), call.argument("choose")!!, result)
                     "forget" -> forget(call.argument("token")!!, result)
                     "name" -> result.success(
                         Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)
@@ -58,9 +59,15 @@ class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    private fun token(ask: Boolean, result: MethodChannel.Result) {
-        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(FOLDER))).build()
-        client.authorize(request)
+    /**
+     * A token for the account with the address [account], or with [choose] for the one the person picks.
+     * Without either, Google takes the account the phone last signed in with.
+     */
+    private fun token(ask: Boolean, account: String?, choose: Boolean, result: MethodChannel.Result) {
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(FOLDER)))
+        if (account != null) request.setAccount(Account(account, "com.google"))
+        if (choose) request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+        client.authorize(request.build())
             .addOnSuccessListener { answer ->
                 val question = answer.pendingIntent
                 if (!answer.hasResolution() || question == null) {

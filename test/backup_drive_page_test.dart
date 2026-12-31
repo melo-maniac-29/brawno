@@ -145,6 +145,22 @@ void main() {
     expect(File('${docs.path}/before-restore.json').existsSync(), isTrue);
   });
 
+  testWidgets('the account is shown, and another can be chosen', (tester) async {
+    await withDrive(tester, on: true);
+    await tester.show(const BackupPage());
+    expect(find.text('a@example.com'), findsOneWidget);
+    phone.picks = 'b';
+    await choose(tester, 'Google account');
+    expect(find.text('b@example.com'), findsOneWidget);
+  });
+
+  testWidgets('without an address the page says it cannot show the account', (tester) async {
+    drive.hideEmail = true;
+    await withDrive(tester, on: true);
+    await tester.show(const BackupPage());
+    expect(find.text('Which account cannot be shown'), findsOneWidget);
+  });
+
   testWidgets('an app with nothing in it says so when asked to back up', (tester) async {
     await tester.core(() async {
       final backup = DriveBackup(phone, send: drive.send);

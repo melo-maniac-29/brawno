@@ -51,10 +51,19 @@ class DriveBackup extends ChangeNotifier {
   String? _lastId, _hash, _problem;
   var _id = '';
   List<DriveFile> _found = const [];
+
+  /// The account chosen for the backup, and the one chosen only to bring one back while it is off.
+  DriveAccount? _account, _browsing;
   late File _state;
   Future<void> _tail = Future.value(), _saved = Future.value();
 
   bool get on => _on;
+
+  /// The address of the account the backups go to, where Google says it.
+  String? get email => _account?.email;
+
+  /// The address of the account [files] last listed.
+  String? get listedEmail => (_browsing ?? _account)?.email;
 
   /// The files are to be deleted, and are not all gone yet.
   bool get deleting => _deleting;
@@ -87,6 +96,7 @@ class DriveBackup extends ChangeNotifier {
       _failingSinceMs = kept['failingSinceMs'] as int?;
       _triedMs = kept['triedMs'] as int?;
       _problem = kept['problem'] as String?;
+      if (kept['account'] case final String account) _account = (id: account, email: kept['email'] as String?);
     } on Object {
       // Nothing kept yet, or unreadable: off, under a new id, so no file of another is touched.
       final random = Random.secure();
@@ -117,6 +127,8 @@ class DriveBackup extends ChangeNotifier {
         'failingSinceMs': _failingSinceMs,
         'triedMs': _triedMs,
         'problem': _problem,
+        'account': _account?.id,
+        'email': _account?.email,
       }),
       flush: true,
     );
@@ -133,9 +145,19 @@ class DriveBackup extends ChangeNotifier {
 
   int get _now => now().millisecondsSinceEpoch;
 
-  /// Turns it on and backs up at once. False if the person said no to Google's question.
+  /// Asks which Google account, then backs up to it at once: to turn it on, and to choose another.
+  /// False if the person closed Google's question.
   Future<bool> turnOn() => _queue(() async {
-    if (!await _asked()) return false;
+    final account = await _choose();
+    if (account == null) return false;
+    if (account.id != _account?.id) {
+      // What the phone knows was of the other account. Its files stay there.
+      _lastMs = _lastId = _hash = null;
+      _untidy = false;
+      _found = const [];
+    }
+    _account = account;
+    _browsing = null;
     _on = true;
     _deleting = false;
     _clearTrouble();
@@ -144,11 +166,12 @@ class DriveBackup extends ChangeNotifier {
     return true;
   });
 
-  /// Whether Google, asking the person if it must, lets the app in. Throws a [StateError].
-  Future<bool> _asked() async {
+  /// The account the person picks, or null if they close the question. Throws a [StateError].
+  Future<DriveAccount?> _choose() async {
     try {
-      return await phone.token(ask: true) != null;
-    } on PlatformException catch (error) {
+      final token = await phone.token(ask: true, choose: true);
+      return token == null ? null : await DriveApi(send, token).account();
+    } on Object catch (error) {
       throw StateError(_words(error));
     }
   }
@@ -161,9 +184,13 @@ class DriveBackup extends ChangeNotifier {
     await _queue(_delete);
   }
 
-  /// Asks Google again after the permission was taken away.
+  /// Asks Google again after the permission was taken away, for the same account.
   Future<bool> allow() => _queue(() async {
-    if (!await _asked()) return false;
+    try {
+      if (await phone.token(ask: true, account: _account?.email) == null) return false;
+    } on PlatformException catch (error) {
+      throw StateError(_words(error));
+    }
     _clearTrouble();
     await _save();
     if (_on) await _backUp(always: true);
@@ -198,13 +225,17 @@ class DriveBackup extends ChangeNotifier {
     _problem = null;
   }
 
-  /// Runs [work] with a token, once more with a new one if Drive no longer takes the first.
-  Future<T> _with<T>(Future<T> Function(DriveApi api) work, {bool ask = false}) async {
+  /// Runs [work] with a token of [account], once more with a new one if Drive no longer takes the
+  /// first. Nothing is run if Drive answers for another account.
+  Future<T> _with<T>(DriveAccount? account, Future<T> Function(DriveApi api) work, {bool ask = false}) async {
+    if (account == null) throw const DriveError.noPermission();
     for (var first = true; ; first = false) {
-      final token = await phone.token(ask: ask);
+      final token = await phone.token(ask: ask, account: account.email);
       if (token == null) throw const DriveError.noPermission();
+      final api = DriveApi(send, token);
       try {
-        return await work(DriveApi(send, token));
+        if ((await api.account()).id != account.id) throw const DriveError.otherAccount();
+        return await work(api);
       } on DriveError catch (error) {
         if (!error.permission) rethrow;
         await phone.forgetToken(token);
@@ -244,7 +275,7 @@ class DriveBackup extends ChangeNotifier {
       _triedMs = made;
       final bytes = utf8.encode(json);
       final sum = '${md5.convert(bytes)}';
-      final id = await _with((api) async {
+      final id = await _with(_account, (api) async {
         final file = await api.upload('brawno-$made.json', {
           'phone': _id,
           'name': _short(await phone.name()),
@@ -276,7 +307,7 @@ class DriveBackup extends ChangeNotifier {
     final newest = _lastId, hash = _hash;
     if (newest == null || hash == null) return;
     try {
-      await _with((api) => _tidy(api, newest, hash));
+      await _with(_account, (api) => _tidy(api, newest, hash));
       _untidy = false;
       await _save();
     } on Object {
@@ -315,7 +346,7 @@ class DriveBackup extends ChangeNotifier {
   Future<void> _delete() async {
     if (!_deleting) return;
     try {
-      await _with((api) async {
+      await _with(_account, (api) async {
         for (final file in await api.list()) {
           await api.delete(file.id);
         }
@@ -330,20 +361,25 @@ class DriveBackup extends ChangeNotifier {
     }
   }
 
-  Future<List<DriveFile>> _list({required bool ask}) async {
-    final entries = await _with((api) => api.list(), ask: ask);
+  Future<List<DriveFile>> _list(DriveAccount? account, {required bool ask}) async {
+    final entries = await _with(account, (api) => api.list(), ask: ask);
     _found = [for (final entry in entries) DriveFile._(entry, _id)]..sort((a, b) => b.madeMs - a.madeMs);
-    // Deleted somewhere else: then there is no last backup, and the next one is made again.
-    if (_lastId != null && !entries.any((e) => e.id == _lastId)) _lastMs = _lastId = _hash = null;
-    _needsPermission = false;
+    if (account?.id == _account?.id) {
+      // Deleted somewhere else: then there is no last backup, and the next one is made again.
+      if (_lastId != null && !entries.any((e) => e.id == _lastId)) _lastMs = _lastId = _hash = null;
+      _needsPermission = false;
+    }
     await _save();
     return _found;
   }
 
-  /// The backups of every phone, newest first. Asks Google if it must. Throws a [StateError].
-  Future<List<DriveFile>> files() => _queue(() async {
+  /// The backups of every phone, newest first. With the backup off it asks which account, and gives
+  /// null if the person closes that. Throws a [StateError].
+  Future<List<DriveFile>?> files() => _queue(() async {
+    _browsing = _on ? null : await _choose();
+    if (!_on && _browsing == null) return null;
     try {
-      return await _list(ask: true);
+      return await _list(_browsing ?? _account, ask: true);
     } on Object catch (error) {
       throw StateError(_words(error));
     }
@@ -354,9 +390,9 @@ class DriveBackup extends ChangeNotifier {
   Future<void> look() => _queue(() async {
     if (!_on) return;
     try {
-      await _list(ask: false);
+      await _list(_account, ask: false);
     } on DriveError catch (error) {
-      if (error.permission) await _fail(error);
+      await _fail(error);
     } on Object {
       // No connection: the page shows what the phone knows.
     }
@@ -365,7 +401,7 @@ class DriveBackup extends ChangeNotifier {
   /// The text of one backup, only if it is whole. Throws a [StateError].
   Future<String> download(DriveFile file) => _queue(() async {
     try {
-      final bytes = await _with((api) => api.download(file._entry.id), ask: true);
+      final bytes = await _with(_browsing ?? _account, (api) => api.download(file._entry.id), ask: true);
       if (bytes.length != file._entry.size || '${md5.convert(bytes)}' != file._entry.md5) {
         throw const DriveError('The file did not arrive whole. Try again.');
       }

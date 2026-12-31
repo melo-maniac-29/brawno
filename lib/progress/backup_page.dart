@@ -243,7 +243,7 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _fromDrive(DriveBackup drive) => _do(() async {
     _refuseWhileRunning();
     final files = await drive.files();
-    if (!mounted) return;
+    if (files == null || !mounted) return;
     if (files.isEmpty) {
       showNote(ScaffoldMessenger.of(context), 'There is no backup in your Google Drive.');
       return;
@@ -251,6 +251,7 @@ class _BackupPageState extends State<BackupPage> {
     final file = await chooseOption<DriveFile>(
       context,
       title: 'Which one?',
+      about: drive.listedEmail == null ? null : 'In ${drive.listedEmail}',
       options: [
         for (final file in files)
           (file, null, '${file.phone}, ${_when(file.madeMs)}', plural(file.workouts, 'workout')),
@@ -338,6 +339,13 @@ class _BackupPageState extends State<BackupPage> {
                   ),
                 if (other != null) _Words(other),
                 SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
+                if (on)
+                  ValueRow(
+                    'Google account',
+                    under: drive.email ?? 'Which account cannot be shown',
+                    forward: true,
+                    onTap: _busy ? null : () => _do(drive.turnOn),
+                  ),
               ],
               if (_drive != null)
                 ValueRow(
