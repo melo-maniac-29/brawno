@@ -7,6 +7,7 @@ import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/online/see_page.dart';
+import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -54,6 +55,12 @@ class AccountRows extends StatelessWidget {
                   ? ValueRow('A change could not be sent', forward: true, onTap: () => open(const AccountPage()))
                   : const SizedBox.shrink(),
             ),
+            if (cachedShown(online!) case final shown? when mustAgree(online!, shown))
+              ValueRow(
+                'Your training here is not on your profile',
+                forward: true,
+                onTap: () => open(SeePage(now: now)),
+              ),
             if (online!.kept['dropped'] == true)
               ValueRow(
                 'A choice of what people see was not saved',

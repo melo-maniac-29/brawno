@@ -74,7 +74,13 @@ class _SeePageState extends State<SeePage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final before = cachedShown(online!);
-      final sent = await chooseShown(online!, change, widget.now());
+      Sent sent;
+      try {
+        sent = await chooseShown(online!, change, widget.now());
+      } on Problem catch (p) {
+        if (p.code != 'ask_first' || !mounted || !await _agree()) rethrow;
+        sent = await chooseShown(online!, change, widget.now());
+      }
       final after = cachedShown(online!);
       if (sent == Sent.later) {
         final less = before != null && after != null && after.narrowerThan(before);
@@ -84,16 +90,42 @@ class _SeePageState extends State<SeePage> {
         );
       }
     } on Problem catch (p) {
-      showNote(messenger, switch (p.code) {
+      // Said no: nothing is sent, and nothing more is to be said.
+      final said = switch (p.code) {
+        'ask_first' => null,
         'not_found' => _notNow,
         'offline' => 'Connect to the internet first.',
         'name_needed' => 'Save your name in your profile first.',
         _ => p.sentence,
-      });
+      };
+      if (said != null) showNote(messenger, said);
     } finally {
       _busy = false;
       if (mounted) setState(() => _asked++);
     }
+  }
+
+  /// Asks once whether what is on this phone may take the place of what is there.
+  Future<bool> _agree() async {
+    final yes = await confirm(
+      context,
+      title: 'Show the training on this phone on your profile?',
+      body:
+          'Your profile already shows training that was chosen before you signed in here. After "Yes", what is on '
+          'this phone takes its place.',
+      action: 'Yes',
+      cancel: 'No',
+      takes: false,
+    );
+    await agreeToShow(online!, yes);
+    return yes;
+  }
+
+  Future<void> _showThisPhone() async {
+    if (!await _agree()) return;
+    await refreshShown(online!, widget.now());
+    online!.changed();
+    if (mounted) setState(() => _asked++);
   }
 
   Future<void> _ask(Graph g, Shown shown, String title, String about, Map<Audience, String?> answers) async {
@@ -195,6 +227,16 @@ class _SeePageState extends State<SeePage> {
                           ),
                         ),
                       ),
+                    if (shown != null && mustAgree(online!, shown)) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                        child: Text(
+                          'Nothing is sent from this phone. What is shown now stays as it is.',
+                          style: AppType.say,
+                        ),
+                      ),
+                      ValueRow('Show the training on this phone', forward: true, onTap: _showThisPhone),
+                    ],
                     if (shown == null)
                       Padding(
                         padding: const EdgeInsets.all(24),

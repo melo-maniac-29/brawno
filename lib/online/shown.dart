@@ -327,6 +327,20 @@ Future<List<Outgoing>> _queued(Online online) async => [
     if (c.path == shownPath && c.failed == null) c,
 ];
 
+/// Whether the person has yet to say that the training on this phone may be shown: something is
+/// shown already, chosen before this sign-in, and the phone may hold someone else's training, or a
+/// little of one's own.
+bool mustAgree(Online online, Shown shown) => shown.any && online.kept['agreed'] != true;
+
+/// The answer to "Show the training on this phone on your profile?", kept until signing out.
+Future<void> agreeToShow(Online online, bool yes) async {
+  if (online.current case final by?) {
+    await online.keep(by, 'agreed', yes);
+    await online.keep(by, 'asked', null);
+    await online.keep(by, 'held', null);
+  }
+}
+
 /// What is chosen as this phone knows it: from the service, or what was last kept where it cannot be
 /// asked or a change still waits. Null when neither is there.
 Future<Shown?> loadShown(Online online) async {
@@ -435,6 +449,14 @@ Future<Sent> _choose(Online online, Shown Function(Shown) change, DateTime now) 
   // choice made while another waits counts no further than that one did.
   final n = waiting.isEmpty ? base.n + 1 : (jsonDecode(waiting.first.body) as Data)['n'] as int;
   final taken = _taken(base, next);
+  final picked = next.data[Graph.lift]?['exercise'] != base.data[Graph.lift]?['exercise'];
+  // Whether more of one's training is asked to be shown, or other training.
+  final gives =
+      Graph.values.any((g) => next.of(g).index > base!.of(g).index) || picked && next.of(Graph.lift) != Audience.nobody;
+  if (gives) {
+    if (mustAgree(online, base)) throw Problem('ask_first');
+    await online.keep(mine.by, 'agreed', true);
+  }
   final before = cachedShown(online);
   await online.keep(mine.by, 'held', null);
 
@@ -452,8 +474,14 @@ Future<Sent> _choose(Online online, Shown Function(Shown) change, DateTime now) 
       if ((c.label == lessShownLabel) == less) c,
   ];
 
+  // My name on friends' pictures is nothing of my training: it goes alone too.
+  if (!gives && taken.isEmpty && next.mayName != base.mayName) {
+    await online.keep(mine.by, 'shown', next.copy(n: n).toJson());
+    return send(_label, {'n': n, 'may_name': next.mayName});
+  }
+
   // What only takes away goes alone and before all else: nothing else there is can have it refused.
-  if (taken.isNotEmpty && !next.widerThan(base)) {
+  if (taken.isNotEmpty && !gives) {
     final body = <String, dynamic>{for (final old in labelled(true)) ...jsonDecode(old.body) as Data, ...taken, 'n': n};
     final given = [for (final old in labelled(false)) Shown.fromJson(jsonDecode(old.body) as Data)];
     for (final old in waiting) {
@@ -477,6 +505,8 @@ Future<Sent> _choose(Online online, Shown Function(Shown) change, DateTime now) 
     }
     return sent;
   }
+
+  if (!gives) return Sent.now;
 
   final filled = await _filled(online, next, now);
   final shown = filled.shown.copy(n: n);
@@ -503,12 +533,18 @@ Future<void> _refresh(Online online, DateTime now) async {
     if (online.kept['held'] == monday) return;
     final cached = cachedShown(online);
     if (online.kept['asked'] == monday) {
-      if (cached == null || !cached.any) return;
+      if (cached == null || !cached.any || mustAgree(online, cached)) return;
       if ((await _filled(online, cached, now)).shown.sameAs(cached)) return;
     }
     // What waits goes first; the next time finds it sent.
     if ((await _queued(online)).isNotEmpty) return;
     final server = Shown.fromJson(await online.act(mine.by, 'GET', shownPath));
+    if (mustAgree(online, server)) {
+      // What is there stays as it is.
+      await online.keep(mine.by, 'shown', server.toJson());
+      await online.keep(mine.by, 'asked', monday);
+      return;
+    }
     final filled = await _filled(online, server, now);
     if (!mine.still()) return;
     final next = server.any && !filled.shown.sameAs(server) ? filled.shown.copy(n: server.n + 1) : null;

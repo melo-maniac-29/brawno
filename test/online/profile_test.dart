@@ -8,6 +8,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/online/see_page.dart';
+import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/team/session.dart';
@@ -293,6 +294,36 @@ void main() {
       expect(find.textContaining('was changed somewhere else'), findsOneWidget);
       await hit(tester, find.byTooltip('Back'));
       expect(find.text('A choice of what people see was not saved'), findsNothing);
+    });
+
+    testWidgets('training from this phone is shown only after a yes', (tester) async {
+      shown = {
+        ...shown,
+        'n': 5,
+        'year': {
+          'for': 'friends',
+          'data': {'weeks': '${'-' * 51}3', 'to': '2026-12-21'},
+        },
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      await open(tester, Scaffold(body: AccountRows(now: () => now)));
+      await tester.runAsync(() => loadShown(online!));
+      online!.changed();
+      await tester.answer();
+      await hit(tester, find.text('Your training here is not on your profile'));
+      expect(find.byType(SeePage), findsOneWidget);
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Anyone in Brawno'));
+      expect(find.text('Show the training on this phone on your profile?'), findsOneWidget);
+      await hit(tester, find.text('No'));
+      expect((shown['year']! as Map)['for'], 'friends');
+      expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty);
+      await hit(tester, find.text('My year'));
+      await hit(tester, find.text('Anyone in Brawno'));
+      await hit(tester, find.text('Yes'));
+      expect((shown['year']! as Map)['for'], 'anyone');
+      expect(((shown['year']! as Map)['data'] as Map)['weeks'], endsWith('00001'));
     });
 
     testWidgets('the exercise is chosen from those with weights in two months', (tester) async {

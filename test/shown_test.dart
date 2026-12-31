@@ -299,8 +299,9 @@ void main() {
       final one = await phone(tester), two = await phone(tester);
       await tester.core(() => lifted(DateTime(2026, 12, 22, 18)));
       await choose(tester, one, Graph.year, Audience.friends);
-      // The second knows of it, and goes offline.
+      // The second knows of it, was told its training may be shown, and goes offline.
       await tester.runAsync(() => loadShown(two));
+      await tester.runAsync(() => agreeToShow(two, true));
       await choose(tester, one, Graph.year, Audience.nobody);
       service.offline = true;
       await choose(tester, two, Graph.year, Audience.anyone);
@@ -465,6 +466,61 @@ void main() {
       expect((whoSees('year'), whoSees('week')), ('nobody', 'friends'));
       expect(one.kept['dropped'], isNot(true));
       one.dispose();
+    });
+
+    Future<String?> refusal(WidgetTester tester, Online on, Shown Function(Shown) change) =>
+        tester.runAsync<String?>(() async {
+          try {
+            await chooseShown(on, change, now);
+          } on Problem catch (p) {
+            return p.code;
+          }
+          return null;
+        });
+
+    testWidgets('after a sign-in, what another phone sent is not replaced until the person agrees', (tester) async {
+      // Anu's year and week, from her own phone. This one holds someone else's training.
+      final theirs = {'weeks': '${'-' * 40}333333333333', 'to': '2026-12-21'};
+      server = {
+        ...nothing(),
+        'n': 5,
+        'year': {'for': 'friends', 'data': theirs},
+        'lift': {'for': 'friends'},
+        'week': {'for': 'friends'},
+      };
+      final one = await phone(tester);
+      await trained(tester);
+      await tester.runAsync(() => refreshShown(one, now));
+      expect(puts(), isEmpty);
+      expect(await refusal(tester, one, (s) => s.withAudience(Graph.year, Audience.anyone)), 'ask_first');
+      expect(await refusal(tester, one, (s) => s.withAudience(Graph.lift, Audience.anyone)), 'ask_first');
+      expect(await refusal(tester, one, (s) => s.withExercise('barbell-squat')), 'ask_first');
+      expect(puts(), isEmpty);
+      await tester.runAsync(() => agreeToShow(one, false));
+      await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
+      expect(puts(), isEmpty);
+      expect((server['year'] as Map)['data'], theirs);
+      // Taking away needs no yes.
+      await choose(tester, one, Graph.week, Audience.nobody);
+      expect(bodies().single, {
+        'n': 6,
+        'week': {'for': 'nobody'},
+      });
+      await tester.runAsync(() => agreeToShow(one, true));
+      await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
+      expect((server['year'] as Map)['data'], isNot(theirs));
+    });
+
+    testWidgets('signing out forgets the yes', (tester) async {
+      final one = await phone(tester);
+      await trained(tester);
+      await choose(tester, one, Graph.year, Audience.friends);
+      expect(mustAgree(one, cachedShown(one)!), isFalse);
+      service.answers['DELETE /v1/sessions/current'] = null;
+      await tester.runAsync(one.signOut);
+      final again = await phone(tester);
+      await tester.runAsync(() => loadShown(again));
+      expect(mustAgree(again, cachedShown(again)!), isTrue);
     });
 
     testWidgets('a phone installed anew asks what is chosen before it sends anything', (tester) async {
