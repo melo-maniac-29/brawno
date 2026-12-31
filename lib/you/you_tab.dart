@@ -1,3 +1,4 @@
+import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
@@ -16,6 +17,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/calendar_day.dart';
@@ -144,45 +146,66 @@ class _YouTabState extends State<YouTab> {
   Widget build(BuildContext context) => Loader(
     of: _month,
     load: _load,
-    header: _title(),
+    header: SafeArea(bottom: false, child: _title()),
     builder: (context, data) {
       // Read as it stands: the title, the number, then Settings.
       Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
       final number = _number(context, data);
-      final top = Semantics(
-        container: true,
-        explicitChildNodes: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: Row(
-                spacing: 16,
-                children: [
-                  Expanded(child: read(0, Lean('You', AppType.question, header: true))),
-                  read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
-                ],
+      final top = Theme(
+        data: AppTheme.dark,
+        child: Builder(
+          // Material, so that plain words take the night's pale ink also on a light phone.
+          builder: (context) => Material(
+            type: MaterialType.transparency,
+            child: Scene(
+              Time.night,
+              stars: data.year?.count ?? 0,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 72),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                        child: Row(
+                          spacing: 16,
+                          children: [
+                            Expanded(child: read(0, Headline('You', AppType.question, header: true))),
+                            read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
+                          ],
+                        ),
+                      ),
+                      // Mine first, and what did not work.
+                      if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
+                      if (number != null) read(1, number),
+                      // A new person's night has no stars yet, and says so.
+                      if (data.last == null) read(1.5, _nothingYet()),
+                    ],
+                  ),
+                ),
               ),
             ),
-            // Mine first, and what did not work.
-            if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
-            if (number != null) read(1, number),
-          ],
+          ),
         ),
       );
       // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
-      return SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            top,
-            // What I have with others. Without an account, one row at the end.
-            const CoachRows(),
-            if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
-            if (online case final part? when !part.signedIn) const TrainWithOthers(),
-          ],
+      return UnderStatusBar(
+        Skies.night.sky,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              // What I have with others. Without an account, one row at the end.
+              const CoachRows(),
+              if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+              if (online case final part? when !part.signedIn) const TrainWithOthers(),
+            ],
+          ),
         ),
       );
     },
@@ -207,7 +230,7 @@ class _YouTabState extends State<YouTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
             children: [
-              Lean('$count', AppType.word),
+              Headline('$count', AppType.word),
               Text(words, style: AppType.say),
             ],
           ),
@@ -216,18 +239,34 @@ class _YouTabState extends State<YouTab> {
     );
   }
 
-  List<Widget> _nothing(BuildContext context, _Data data) => [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Lean('Nothing yet', AppType.day),
-          Text('Do your first workout and you see here how it goes.', style: AppType.say),
-        ],
-      ),
+  Widget _nothingYet() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Headline('Nothing yet', AppType.day),
+        Text('Your first star comes with your first workout.', style: AppType.say),
+        // The place waiting for it.
+        ExcludeSemantics(
+          child: Align(
+            alignment: Alignment(0.6, 0),
+            child: SizedBox.square(
+              dimension: 22,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: CircleBorder(side: BorderSide(color: AppColors.dark.hot, width: 2)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
+      ],
     ),
+  );
+
+  List<Widget> _nothing(BuildContext context, _Data data) => [
     // The weight can be written down before the first workout.
     _weightRow(data),
     if (online?.signedIn ?? false) const PeopleRow(),
@@ -257,7 +296,7 @@ class _YouTabState extends State<YouTab> {
         child: Row(
           children: [
             Expanded(
-              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(700, 16))),
+              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(600, 16))),
             ),
             IconButton(
               tooltip: 'Previous month',

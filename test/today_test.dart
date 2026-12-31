@@ -107,8 +107,11 @@ void main() {
     await tester.core(live.load);
     await tester.load(const Shell());
     expect(find.byType(LivePage), findsNothing);
-    expect(find.text('Continue'), findsOneWidget);
-    await tester.hit(find.text('Finish it'));
+    expect(find.text('Keep training'), findsOneWidget);
+    // Not "4 h so far": nobody trained all that time.
+    expect(find.textContaining('Nothing since'), findsOneWidget);
+    expect(find.textContaining('so far'), findsNothing);
+    await tester.hit(find.text('Finish'));
     expect(find.byType(FinishSheet), findsOneWidget);
   });
 
@@ -150,7 +153,7 @@ void main() {
     for (final gone in ['Start', 'Something else']) {
       expect(find.text(gone), findsNothing);
     }
-    await tester.hit(find.text('Continue'));
+    await tester.hit(find.text('Keep training'));
     expect(find.byType(LivePage), findsOneWidget);
   });
 
@@ -165,7 +168,7 @@ void main() {
     expect(find.text('Nothing to do today.'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
-    await tester.hit(find.text('Train anyway'));
+    await tester.hit(find.text('Train today'));
     expect(find.text('Start with nothing in it'), findsOneWidget);
   });
 
@@ -177,7 +180,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('Rest'), findsOneWidget);
     // Monday's is the oldest.
-    expect(find.text('Monday’s workout is still open.'), findsOneWidget);
+    expect(find.text('You can still do Monday’s workout.'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Push, \d+ min$')), findsOneWidget);
     expect(find.text('Something else'), findsOneWidget);
     await tester.hit(find.text('Do it today'));
@@ -286,13 +289,10 @@ void main() {
     final ids = await tester.usualWeek();
     await tester.done(ids.legs, -18);
     await tester.load(_page);
-    expect(
-      find.text('Good to have you back. After three weeks a little strength is gone. It returns quickly.'),
-      findsOneWidget,
-    );
+    expect(find.text('Good to have you back. After three weeks start easy. Strength comes back fast.'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
     await tester.hit(find.text('Make today lighter'));
-    expect(find.text('A lighter day: about 10% less, and one set fewer.'), findsOneWidget);
+    expect(find.text('Lighter today: less weight, one set less.'), findsOneWidget);
     expect(find.text('17.5 kg'), findsOneWidget);
     await tester.hit(find.text('Use my old weights'));
     expect(find.text('20 kg'), findsOneWidget);
@@ -390,7 +390,7 @@ void main() {
   testWidgets('with nothing at all it asks to choose a plan, or train without one', (tester) async {
     await tester.load(_page);
     expect(find.text('No plan yet'), findsOneWidget);
-    expect(find.text('Pick one and you know what to do each day.'), findsOneWidget);
+    expect(find.text('Choose one. Then you know what to do each day.'), findsOneWidget);
     await tester.hit(find.text('Choose a plan'));
     expect(homeTab.value, HomeTab.plans.index);
     await tester.hit(find.text('Train without a plan'));
@@ -415,7 +415,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('That did not load'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    await tester.hit(find.text('Continue'));
+    await tester.hit(find.text('Keep training'));
     expect(find.byType(LivePage), findsOneWidget);
   });
 
@@ -456,7 +456,7 @@ void main() {
       '1 exercise',
       'Start',
       'Something else',
-      'Barbell squat, 20 kg',
+      'Barbell squat, 2 sets of 8, 20 kg',
       'This week, Monday to do, Tuesday to do, Thursday today, Friday to do',
       'Week',
     ];
@@ -467,17 +467,13 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('rows are 36 high where there is room, and as close as before where there is not', (tester) async {
+  testWidgets('an exercise of today is a row of at least 48', (tester) async {
     final ids = await tester.usualWeek();
     await tester.trained(ids.legs);
     await tester.load(_page);
-    double row() =>
-        tester.getSize(find.ancestor(of: find.text('Barbell squat'), matching: find.byType(InkWell))).height;
-    expect(row(), 36);
-    // A phone too short for the list with room.
-    tester.view.physicalSize = const Size(360, 340);
-    await tester.answer();
-    expect(row(), lessThan(36));
+    final row = find.ancestor(of: find.text('Barbell squat'), matching: find.byType(InkWell));
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    expect(find.textContaining(' sets of '), findsWidgets);
   });
 
   testWidgets('a workout just finished fills its day, at once with reduced motion', (tester) async {
@@ -552,7 +548,7 @@ void main() {
     // Long enough ago that the app does not go straight into it.
     clock += 4 * 3600000;
     await tester.load(const Shell());
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Keep training'), findsOneWidget);
     expect(find.byType(RunningBar), findsNothing);
     await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('You')));
     expect(find.byType(RunningBar), findsOneWidget);
@@ -616,7 +612,7 @@ void main() {
         tester.view.physicalSize = size;
         await tester.answer();
         void seen(String name) {
-          expect(find.widgetWithText(Lean, name), findsOneWidget);
+          expect(find.widgetWithText(Headline, name), findsOneWidget);
           final start = tester.getRect(find.widgetWithText(BigButton, 'Start'));
           expect(start.bottom, lessThanOrEqualTo(tester.getRect(find.byType(TabNav)).top), reason: name);
           expect(tester.takeException(), isNull);

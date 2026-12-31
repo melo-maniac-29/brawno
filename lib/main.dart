@@ -95,7 +95,7 @@ class FitApp extends StatelessWidget {
 
 /// In the order of [HomeTab].
 const _tabs = [
-  ('Today', Icons.calendar_today_outlined),
+  ('Today', Icons.wb_sunny_outlined),
   ('Plans', Icons.list_alt_outlined),
   ('Exercises', Icons.fitness_center),
   ('You', Icons.person_outline),
@@ -245,7 +245,9 @@ class _ShellState extends State<Shell> {
   );
 
   Widget _tabbed(BuildContext context) => Scaffold(
+    // Today and You begin with a sky, which goes up behind the status bar by itself.
     body: SafeArea(
+      top: false,
       bottom: false,
       child: ValueListenableBuilder(
         valueListenable: homeTab,
@@ -257,7 +259,15 @@ class _ShellState extends State<Shell> {
             children: [
               // Nothing on a hidden tab should keep moving.
               for (final (i, page) in _pages.indexed)
-                if (_seen.contains(i)) TickerMode(enabled: i == tab, child: page) else const SizedBox(),
+                if (_seen.contains(i))
+                  TickerMode(
+                    enabled: i == tab,
+                    child: i == HomeTab.today.index || i == HomeTab.you.index
+                        ? page
+                        : SafeArea(bottom: false, child: page),
+                  )
+                else
+                  const SizedBox(),
             ],
           );
         },
@@ -294,7 +304,7 @@ class TabNav extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     // Large words shrink to fit, all four alike.
     double fit(double room) {
-      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w700));
+      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w600));
       var widest = 0.0;
       for (final (name, _) in _tabs) {
         final painter = TextPainter(
@@ -309,10 +319,7 @@ class TabNav extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
+      decoration: BoxDecoration(color: c.bg),
       child: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -337,14 +344,24 @@ class TabNav extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               spacing: 4,
                               children: [
-                                Icon(icon, color: i == current ? c.ink : c.dim),
+                                // The one in use stands on an orange pill.
+                                DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: i == current ? c.hot : null,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                                    child: Icon(icon, color: i == current ? c.onHot : c.dim),
+                                  ),
+                                ),
                                 Text(
                                   name,
                                   maxLines: 1,
                                   softWrap: false,
                                   textScaler: words,
                                   style: i == current
-                                      ? label.copyWith(fontWeight: FontWeight.w700)
+                                      ? label.copyWith(fontWeight: FontWeight.w600)
                                       : label.copyWith(color: c.dim),
                                 ),
                               ],

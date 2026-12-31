@@ -340,7 +340,7 @@ class NotHere extends StatelessWidget {
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-          child: Lean('This profile is not here', AppType.question, header: true),
+          child: Headline('This profile is not here', AppType.question, header: true),
         ),
       ),
     ],
@@ -362,7 +362,7 @@ class Initials extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: context.colors.up2, borderRadius: BorderRadius.circular(3)),
+        decoration: BoxDecoration(color: context.colors.up2, shape: BoxShape.circle),
         child: Text(
           letters.map((w) => w.characters.first.toUpperCase()).join(),
           textScaler: TextScaler.noScaling,
@@ -400,7 +400,7 @@ class ProfileHead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [for (final line in who) Text(line, style: dim)],
     );
-    final name = Lean(
+    final name = Headline(
       large ? profile.name.split(' ').join('\n') : profile.name,
       AppType.question.copyWith(fontSize: large ? 68 : 46),
       header: true,

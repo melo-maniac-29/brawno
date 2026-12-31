@@ -24,7 +24,7 @@ class _PickerState extends State<_Picker> {
   Widget build(BuildContext context) {
     final title = Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: Lean(
+      child: Headline(
         widget.single ? 'Choose an exercise' : 'Add exercises',
         AppType.question.copyWith(fontSize: 40),
         header: true,

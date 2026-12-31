@@ -24,7 +24,6 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -361,7 +360,7 @@ class _MakePageState extends State<MakePage> {
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 64),
                     decoration: ShapeDecoration(
                       color: day == DateTime(chosen.year, chosen.month, chosen.day) ? c.ink : null,
-                      shape: const SkewBorder(),
+                      shape: const StadiumBorder(),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -421,7 +420,7 @@ class _MakePageState extends State<MakePage> {
                                     Semantics(
                                       selected: _now == now,
                                       child: _now == now
-                                          ? SlantButton(words, () {})
+                                          ? PillButton(words, () {})
                                           : TextAction(words, () => setState(() => _now = now)),
                                     ),
                                 ],

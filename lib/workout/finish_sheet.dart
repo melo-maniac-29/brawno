@@ -60,7 +60,7 @@ class _FinishSheetState extends State<FinishSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Lean(_nothing ? 'Nothing done yet' : 'Finish now?', AppType.sheet, header: true),
+            child: Headline(_nothing ? 'Nothing done yet' : 'Finish now?', AppType.sheet, header: true),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),

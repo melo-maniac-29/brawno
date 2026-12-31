@@ -243,7 +243,7 @@ class _CompanionsState extends State<Companions> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            Semantics(header: true, child: Text('Together', style: AppType.weight(700, 17))),
+            Semantics(header: true, child: Text('Together', style: AppType.weight(600, 17))),
             for (final one in all)
               MergeSemantics(
                 child: Row(

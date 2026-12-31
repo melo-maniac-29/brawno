@@ -251,7 +251,7 @@ void main() {
 
       await signOut();
       expect(find.text(words), findsOneWidget);
-      expect(find.widgetWithText(SlantButton, 'Stay signed in'), findsOneWidget);
+      expect(find.widgetWithText(PillButton, 'Stay signed in'), findsOneWidget);
       await tester.hit(find.text('Stay signed in'));
       expect((phone.part.online.signedIn, phone.part.ending), (true, true));
 
@@ -317,7 +317,7 @@ void main() {
 
       await signOut();
       expect(find.text(words), findsOneWidget);
-      expect(find.widgetWithText(SlantButton, 'Stay signed in'), findsOneWidget);
+      expect(find.widgetWithText(PillButton, 'Stay signed in'), findsOneWidget);
       await tester.hit(find.text('Stay signed in'));
       expect((phone.part.online.signedIn, phone.part.ending), (true, true));
 

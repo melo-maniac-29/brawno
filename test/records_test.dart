@@ -98,7 +98,7 @@ void main() {
       final both = await lifted(DateTime(2026, 12, 5), grams: 30000);
       return (running, await store.workout(id: both));
     });
-    expect(newRecords(workout!.$1).single.record, startsWith('Best weight and reps together, '));
+    expect(newRecords(workout!.$1).single.record, startsWith('Best weight and times together, '));
     expect(newRecords(workout.$2).single.record, 'Heaviest yet, 30 kg');
   });
 }

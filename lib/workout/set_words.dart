@@ -18,7 +18,7 @@ String unitOf(Exercise e, Field field) => switch (field) {
     Kind.bodyweightAssisted => '${weightUnit(pounds: _pounds)} help',
     _ => weightUnit(pounds: _pounds),
   },
-  Field.reps => isOneSided(e.id) ? 'reps\neach side' : 'reps',
+  Field.reps => isOneSided(e.id) ? 'times\neach side' : 'times',
   Field.duration => isOneSided(e.id) ? 'each\nside' : '',
   Field.distance => Amount(e, field).unit,
 };
@@ -30,7 +30,7 @@ String spokenUnit(Exercise e, Field field) => switch (field) {
     Kind.bodyweightAssisted => '${_pounds ? 'pounds' : 'kilograms'} of help',
     _ => _pounds ? 'pounds' : 'kilograms',
   },
-  Field.reps => isOneSided(e.id) ? 'reps each side' : 'reps',
+  Field.reps => isOneSided(e.id) ? 'times each side' : 'times',
   Field.duration => isOneSided(e.id) ? 'time each side' : 'time',
   Field.distance => Amount(e, field).unit,
 };
@@ -38,7 +38,7 @@ String spokenUnit(Exercise e, Field field) => switch (field) {
 /// What a plus or minus changes.
 String changes(Exercise e, Field field) => switch (field) {
   Field.weight => e.kind == Kind.bodyweightAssisted ? 'help' : 'weight',
-  Field.reps => 'reps',
+  Field.reps => 'times',
   Field.duration => 'time',
   Field.distance => 'distance',
 };
@@ -50,7 +50,7 @@ String setLine(Exercise e, Values v, {bool spoken = false}) => [
     if (Amount(e, field).of(v) case final number?)
       switch (field) {
         Field.duration => formatSeconds(number),
-        Field.reps => '$number ${number == 1 ? 'rep' : 'reps'}',
+        Field.reps => '$number ${number == 1 ? 'time' : 'times'}',
         _ => '${Amount(e, field).text(number)} ${spoken ? spokenUnit(e, field) : unitOf(e, field)}',
       },
 ].join(', ');
@@ -119,7 +119,7 @@ String underNumbers(WorkoutExercise row, int at) {
 /// change of unit, it names the weight.
 String reasonFor(Exercise e, StepUp step) {
   final reps = step.lastReps.toSet();
-  final said = reps.length == 1 ? '${reps.single} every time.' : 'You reached the top.';
+  final said = reps.length == 1 ? '${reps.single} every time.' : 'You did all the times.';
   final grams = step.stepGrams.toInt(), less = grams < 0;
   // Half a kilo or 2.5 lb, give or take the whole grams it is kept in.
   final grains = grams.abs() / (_pounds ? gramsPerPound * 2.5 : 500);

@@ -274,7 +274,6 @@ class _SeePageState extends State<SeePage> {
                                 ? 'A choice made on this phone was not saved, because this was changed somewhere else '
                                       'in the meantime. Below is what is set now.'
                                 : 'A choice made on this phone was not saved. $why Below is what is set now.',
-                            style: TextStyle(color: context.colors.hotText),
                           ),
                         ),
                       ),

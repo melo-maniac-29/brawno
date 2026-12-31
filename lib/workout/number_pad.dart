@@ -5,7 +5,6 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -41,8 +40,8 @@ class PadKey extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         backgroundColor: ok ? c.ink : c.up2,
         foregroundColor: ok ? c.bg : c.ink,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
-        textStyle: AppType.weight(750, 20),
+        shape: const StadiumBorder(),
+        textStyle: AppType.weight(600, 20),
         elevation: 0,
       ),
       onPressed: onPressed,
@@ -125,8 +124,8 @@ class _NumberPadState extends State<NumberPad> {
             visualDensity: VisualDensity.standard,
             backgroundColor: on ? c.ink : c.up2,
             foregroundColor: on ? c.bg : c.ink,
-            shape: const SlantBorder(),
-            textStyle: AppType.weight(800, 17).copyWith(fontStyle: FontStyle.italic),
+            shape: const StadiumBorder(),
+            textStyle: AppType.weight(600, 17),
             elevation: 0,
           ),
           onPressed: () => _choose(grams),
@@ -155,7 +154,7 @@ class _NumberPadState extends State<NumberPad> {
     if (_typed.isNotEmpty && value == null && const ['OK', '+', '−'].contains(key)) {
       setState(
         () => _error = switch (amount.field) {
-          Field.reps => 'Enter 1 to 9999 reps.',
+          Field.reps => 'Type a number from 1 to 9999.',
           Field.duration => 'Enter a positive time in seconds or as minutes:seconds, like 1:30.',
           _ => 'Enter a valid number in ${amount.unit}.',
         },
@@ -232,7 +231,7 @@ class _NumberPadState extends State<NumberPad> {
                 spacing: 8,
                 children: [
                   Flexible(
-                    child: Lean(
+                    child: Headline(
                       number,
                       AppType.number(
                         number.length,
@@ -248,11 +247,7 @@ class _NumberPadState extends State<NumberPad> {
                 ],
               ),
             ),
-            if (_error != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(_error!, style: AppType.text.copyWith(color: c.hotText)),
-              ),
+            if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: AppType.text)),
             if (amount.field == Field.weight && widget.about == null) ...[
               const SizedBox(height: 8),
               _steps(context, (_typed.isEmpty ? shown : amount.parse(_typed)) ?? 0),

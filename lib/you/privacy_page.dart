@@ -61,7 +61,7 @@ List<Widget> _parts(String text) {
             ? PageTitle(words)
             : Padding(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-                child: Semantics(header: true, child: Text(words, style: AppType.weight(700, 17))),
+                child: Semantics(header: true, child: Text(words, style: AppType.weight(600, 17))),
               ),
       );
     } else if (line.trim().isEmpty) {
@@ -89,7 +89,7 @@ class _Words extends StatelessWidget {
       TextSpan(
         children: [
           for (final (i, words) in plain.split('**').indexed)
-            TextSpan(text: words, style: i.isOdd ? AppType.weight(700, 16) : null),
+            TextSpan(text: words, style: i.isOdd ? AppType.weight(600, 16) : null),
         ],
       ),
       style: AppType.text,

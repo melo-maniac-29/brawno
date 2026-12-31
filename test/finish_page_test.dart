@@ -281,7 +281,7 @@ void main() {
     expect(heard.first, 'Done, Upper, 52 minutes, 2 sets');
     expect(heard[1], 'Next');
     expect(heard[2], startsWith('Friday: Push, '));
-    expect(heard.sublist(3, 7), ['Add a note', 'Correct it', 'Share a picture', 'Close']);
+    expect(heard.sublist(3, 7), ['Add a note', 'Fix a mistake', 'Share a picture', 'Close']);
     expect(heard[7], startsWith('This week, '));
     expect(heard, isNot(contains('Share your week')), reason: 'the week is not whole yet');
     handle.dispose();
@@ -343,7 +343,7 @@ void main() {
   });
 
   for (final (grams, reps, said) in [
-    (27500, 10, 'Best weight and reps together, 27.5 kg × 10'),
+    (27500, 10, 'Best weight and times together, 27.5 kg × 10'),
     (20000, 16, 'Most lifted in one set, 20 kg × 16'),
   ]) {
     testWidgets('a best that is not the heaviest says what is best: $said', (tester) async {
@@ -397,7 +397,7 @@ void main() {
     await tester.show(const Scaffold(body: TodayPage()));
     await tester.pump(Settle.time);
     await tester.runAsync(store.discardWorkout);
-    await tester.tap(find.text('Finish it'));
+    await tester.tap(find.text('Finish'));
     await tester.answer();
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('No workout is running'), findsOneWidget);
@@ -476,7 +476,7 @@ void main() {
   testWidgets('Correct it opens the workout, and deleting it there closes this page too', (tester) async {
     await tester.finishAfter(1);
     await tester.save();
-    await tester.hit(find.text('Correct it'));
+    await tester.hit(find.text('Fix a mistake'));
     expect(find.byType(PastWorkoutPage), findsOneWidget);
     await tester.hit(find.text('Delete'));
     await tester.hit(find.widgetWithText(BigButton, 'Delete'));

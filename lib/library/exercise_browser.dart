@@ -260,7 +260,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
       itemBuilder: (_, i) => switch (items[i]) {
         final String heading => Padding(
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 4),
-          child: Semantics(header: true, child: Text(heading, style: AppType.weight(700, 17))),
+          child: Semantics(header: true, child: Text(heading, style: AppType.weight(600, 17))),
         ),
         final Exercise e => _row(context, e),
         final other => other as Widget,
@@ -329,7 +329,7 @@ class _Nothing extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Lean(
+          child: Headline(
             search.isEmpty ? 'Nothing like that' : 'Nothing called “$search”',
             AppType.question.copyWith(fontSize: 40),
             header: true,

@@ -260,7 +260,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Dumbbell bench press, slow');
     await tester.answer();
     await tester.hit(find.text('You write down'));
-    await tester.hit(find.text('Only reps'));
+    await tester.hit(find.text('Only times'));
     await tester.hit(find.bySemanticsLabel('Borrow Dumbbell bench press'));
     await tester.hit(find.text('It works'));
     expect(find.text('Shoulders'), findsOneWidget);

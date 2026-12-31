@@ -83,7 +83,7 @@ class _InviteSheetState extends State<InviteSheet> {
                     for (final person in friends)
                       PersonRow(
                         person,
-                        action: SlantButton(
+                        action: PillButton(
                           _invited.contains(person.id) ? 'Invited' : 'Invite',
                           _invited.contains(person.id) ? null : () => _invite(person),
                           semanticLabel: '${_invited.contains(person.id) ? 'Invited' : 'Invite'} ${person.name}',

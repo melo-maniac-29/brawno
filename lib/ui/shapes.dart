@@ -1,127 +1,33 @@
-import 'dart:math';
-
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The lean of the logo.
-const _lean = 14 * pi / 180;
-
-/// A rectangle that leans like the logo, with almost sharp corners. It stays inside its box.
-class SlantBorder extends OutlinedBorder {
-  const SlantBorder({super.side, this.radius = 3, this.lean = _lean});
-  final double radius, lean;
-
-  @override
-  SlantBorder copyWith({BorderSide? side}) => SlantBorder(side: side ?? this.side, radius: radius, lean: lean);
-
-  @override
-  SlantBorder scale(double t) => SlantBorder(side: side.scale(t), radius: radius * t, lean: lean);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final shift = min(rect.height * tan(lean), rect.width / 2);
-    final corners = [
-      Offset(rect.left + shift, rect.top),
-      rect.topRight,
-      Offset(rect.right - shift, rect.bottom),
-      rect.bottomLeft,
-    ];
-    final path = Path();
-    for (var i = 0; i < 4; i++) {
-      final corner = corners[i], before = corners[(i + 3) % 4], after = corners[(i + 1) % 4];
-      Offset towards(Offset other) {
-        final way = other - corner;
-        return way.distance == 0 ? corner : corner + way * min(radius / way.distance, 0.5);
-      }
-
-      final start = towards(before), end = towards(after);
-      i == 0 ? path.moveTo(start.dx, start.dy) : path.lineTo(start.dx, start.dy);
-      path.quadraticBezierTo(corner.dx, corner.dy, end.dx, end.dy);
-    }
-    return path..close();
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect.deflate(side.strokeInset));
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (side.style == BorderStyle.none || side.width == 0) return;
-    canvas.drawPath(getOuterPath(rect.deflate(side.width / 2)), side.toPaint());
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is SlantBorder && other.side == side && other.radius == radius && other.lean == lean;
-
-  @override
-  int get hashCode => Object.hash(side, radius, lean);
-}
-
-/// A small block leaning about its middle: its sides reach past the box by half the lean, so
-/// that it stands as far from its neighbours at the top as at the bottom.
-class SkewBorder extends SlantBorder {
-  const SkewBorder({super.radius = 2, this.inset = EdgeInsets.zero});
-
-  /// Kept free inside the box.
-  final EdgeInsets inset;
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final inner = inset.deflateRect(rect);
-    final half = inner.height * tan(_lean) / 2;
-    return super.getOuterPath(Rect.fromLTRB(inner.left - half, inner.top, inner.right + half, inner.bottom));
-  }
-
-  @override
-  bool operator ==(Object other) => other is SkewBorder && other.radius == radius && other.inset == inset;
-
-  @override
-  int get hashCode => Object.hash(radius, inset);
-}
-
-/// The logo. The shapes are those of docs/design/logo/mark.svg.
+/// The logo: a bar and a sun. The shapes are those of docs/design/logo/mark.svg.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 26});
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _MarkPainter(context.colors.hot));
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _MarkPainter(context.colors.ink, context.colors.mark));
 }
 
 class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.color);
-  final Color color;
+  _MarkPainter(this.bar, this.sun);
+  final Color bar, sun;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Drawn on 100, and cut to what is painted: 25 to 82 across, 16 to 84 down.
     canvas
-      ..scale(size.width / 392)
-      ..translate(202, 196)
-      ..scale(1.12)
-      ..skew(-tan(12 * pi / 180), 0)
-      ..translate(-256, -256);
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 24;
-    final fill = Paint()..color = color;
-    void bowl(double x, double end, double middle, double r, double back, Paint paint) => canvas.drawPath(
-      Path()
-        ..moveTo(x, middle - r)
-        ..lineTo(end, middle - r)
-        ..arcToPoint(Offset(end, middle + r), radius: Radius.circular(r))
-        ..lineTo(back, middle + r),
-      paint,
-    );
-    bowl(150, 292, 180, 76, 150, line);
-    bowl(184, 292, 180, 45, 184, line);
-    bowl(218, 292, 180, 26, 218, fill);
-    bowl(132, 312, 332, 76, 114, line);
-    bowl(166, 312, 332, 45, 148, line);
-    bowl(200, 312, 332, 26, 191, fill);
+      ..scale(size.height / 68)
+      ..translate(-19.5, -16)
+      ..drawRRect(
+        RRect.fromRectAndRadius(const Rect.fromLTWH(25, 16, 15, 68), const Radius.circular(7.5)),
+        Paint()..color = bar,
+      )
+      ..drawCircle(const Offset(59, 61), 23, Paint()..color = sun);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.color != color;
+  bool shouldRepaint(_MarkPainter old) => old.bar != bar || old.sun != sun;
 }

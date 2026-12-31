@@ -1,4 +1,7 @@
-/// The sizes of letters of the design, and large leaning words that begin on the margin.
+/// The sizes of letters of the design, and large words.
+///
+/// Upright Hanken Grotesk only: headings, big numbers, names and buttons 600, text from 15 (tabs 13).
+/// [Headline] is a large heading whose ink lines up with the text under it.
 library;
 
 import 'dart:math';
@@ -18,39 +21,36 @@ abstract final class AppType {
     fontStyle: FontStyle.normal,
   );
 
-  static TextStyle _lean(double size, {double spacing = -0.035, double height = 0.96}) => _base.copyWith(
+  /// Headings and big numbers: upright, between two of the font's weights, set close.
+  static TextStyle _head(double size, {double spacing = -0.05, double height = 0.95}) => _base.copyWith(
     fontSize: size,
-    fontWeight: FontWeight.w800,
-    fontStyle: FontStyle.italic,
+    fontWeight: FontWeight.w600,
+    fontVariations: const [FontVariation('wght', 600)],
     letterSpacing: size * spacing,
     height: height,
   );
 
   /// Rest and holding, and "Rest" and "Done" on Today.
-  static final time = _lean(128, spacing: -0.03, height: 0.95), word = _lean(104);
+  static final time = _head(128, spacing: -0.04), word = _head(104);
 
   /// The name of a workout, of an exercise, what comes next, and the title of a sheet.
-  static final day = _lean(68), exercise = _lean(36), next = _lean(32), sheet = _lean(30);
+  static final day = _head(68), exercise = _head(36), next = _head(32), sheet = _head(30);
 
   /// A page's title and a question; and the first screen's words, whose size the page sets.
-  static final question = _lean(46, height: 1), welcome = _lean(48, height: 0.94);
+  static final question = _head(44, spacing: -0.035, height: 1.02), welcome = _head(48);
 
   /// Weight, reps or time, smaller the more [characters] it has. [large] is for large text.
-  static TextStyle number(int characters, {bool large = false}) => _lean(
-    switch (characters) {
-      >= 6 => 52,
-      >= 4 => large ? 64 : 66,
-      _ => large ? 72 : 96,
-    },
-    spacing: -0.05,
-    height: 0.9,
-  );
+  static TextStyle number(int characters, {bool large = false}) => _head(switch (characters) {
+    >= 6 => 52,
+    >= 4 => large ? 64 : 66,
+    _ => large ? 72 : 96,
+  }, height: 0.9);
 
   /// A sentence that matters, rows, everything else, and the line under a row.
   static final say = _base.copyWith(fontSize: 20),
       list = _base.copyWith(fontSize: 17, height: 1.25),
       text = _base.copyWith(fontSize: 16),
-      small = _base.copyWith(fontSize: 14);
+      small = _base.copyWith(fontSize: 15, height: 1.35);
 
   /// A weight between two of the font's own, for buttons.
   static TextStyle weight(double weight, double size) => _base.copyWith(
@@ -60,16 +60,47 @@ abstract final class AppType {
   );
 }
 
-/// How far a glyph begins to the right of its box, as a part of the size. Measured at weight 800.
+/// How far a glyph begins to the right of its box, as a part of the size. Measured at weight 480.
 const _bearing = {
-  '0': 0.039, '1': 0.121, '2': 0.003, '3': 0.005, '4': -0.006, //
-  '5': 0.014, '6': 0.017, '7': 0.045, '8': 0.008, '9': 0.049,
+  '0': 0.045,
+  '1': 0.100,
+  '2': 0.040,
+  '3': 0.020,
+  '4': 0.010,
+  '5': 0.030,
+  '6': 0.015,
+  '7': 0.025,
+  '8': 0.030,
+  '9': 0.030,
+  'A': 0.010,
+  'B': 0.070,
+  'C': 0.045,
+  'D': 0.070,
+  'E': 0.070,
+  'F': 0.070,
+  'G': 0.045,
+  'H': 0.070,
+  'I': 0.070,
+  'J': 0.020,
+  'K': 0.070,
+  'L': 0.070,
+  'M': 0.070,
+  'N': 0.070,
+  'O': 0.045,
+  'P': 0.070,
+  'Q': 0.045,
+  'R': 0.070,
+  'S': 0.030,
+  'T': 0.010,
+  'U': 0.065,
+  'V': 0.010,
+  'W': 0.015,
+  'Y': 0.005,
 };
 
-/// Large leaning words, moved left so that their ink begins where all other words do. They grow
-/// with the phone's text size by a fifth at most, and get smaller rather than break inside a word.
-class Lean extends StatelessWidget {
-  const Lean(this.text, this.style, {super.key, this.header = false, this.semanticsLabel, this.fixed = false});
+/// Large words, moved left so that their ink begins where all other words do. They grow with the phone's text size by a fifth at most, and get smaller rather than break inside a word.
+class Headline extends StatelessWidget {
+  const Headline(this.text, this.style, {super.key, this.header = false, this.semanticsLabel, this.fixed = false});
   final String text;
   final TextStyle style;
   final bool header;
@@ -116,7 +147,7 @@ class Lean extends StatelessWidget {
         semanticsLabel: semanticsLabel ?? (shown == text ? null : text),
       );
       // Flutter puts half of the letter spacing before the first letter as well, which is taken back.
-      final bearing = _bearing[text.isEmpty ? '' : text[0]] ?? 0.028;
+      final bearing = _bearing[text.isEmpty ? '' : text[0]] ?? 0.04;
       return Transform.translate(
         offset: Offset(-(bearing + spacing / 2) * scaler.scale(size), 0),
         child: header ? Semantics(header: true, child: words) : words,

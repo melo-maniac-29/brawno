@@ -94,7 +94,7 @@ class _SwapState extends State<_Swap> {
           if (loaded.hasError) {
             return Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(errorText(loaded.error!), style: AppType.text.copyWith(color: c.hotText)),
+              child: Text(errorText(loaded.error!), style: AppType.text),
             );
           }
           return Column(

@@ -117,7 +117,7 @@ void main() {
   testWidgets('a choice marks the one in use', (tester) async {
     final answers = await page(
       tester,
-      (context) => choose(context, 'Colours', [('As the phone', 0), ('Dark', 1)], current: 1),
+      (context) => choose(context, 'Light or dark', [('As the phone', 0), ('Dark', 1)], current: 1),
     );
     final handle = tester.ensureSemantics();
     expect(tester.getSemantics(find.text('Dark')), isSemantics(isSelected: true));

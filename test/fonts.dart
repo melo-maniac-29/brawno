@@ -6,9 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The app's own letters and the icons, for tests where widths count. Without them every letter is a square.
 Future<void> loadAppFonts() async {
   Future<ByteData> read(String path) => File(path).readAsBytes().then(ByteData.sublistView);
-  final app = FontLoader('HankenGrotesk')
-    ..addFont(read('assets/fonts/HankenGrotesk.ttf'))
-    ..addFont(read('assets/fonts/HankenGrotesk-Italic.ttf'));
+  final app = FontLoader('HankenGrotesk')..addFont(read('assets/fonts/HankenGrotesk.ttf'));
   await app.load();
   // Set by `flutter test`.
   final root = Platform.environment['FLUTTER_ROOT'];

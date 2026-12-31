@@ -11,6 +11,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show PlannedSe
 import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -65,6 +66,28 @@ void main() {
       child: ShareCard(shared, look: look, shape: shape, on: on),
     ),
   );
+
+  testWidgets('a workout with a long name keeps all of it on the picture', (t) async {
+    final w = SharedWorkout(
+      name: 'Chest, shoulders and triceps',
+      day: _day,
+      length: '47 min',
+      sets: 17,
+      rows: workout.rows,
+      best: workout.best,
+      red: workout.red,
+      female: true,
+    );
+    for (final shape in Shape.values) {
+      for (final look in Look.values) {
+        await t.show(card(w, look: look, shape: shape));
+        for (final name in t.renderObjectList<RenderParagraph>(find.text('Chest, shoulders and triceps'))) {
+          expect(name.didExceedMaxLines, isFalse, reason: '$shape $look');
+        }
+        expect(t.takeException(), isNull);
+      }
+    }
+  });
 
   testWidgets('each picture in each shape and ground, with a long name and Malayalam, and nothing overflows', (
     t,

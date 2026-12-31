@@ -146,8 +146,8 @@ void main() {
     await tester.load(const _ByCode('K7MQ2XPA'));
     expect(find.text('Asha Menon invites you to train.'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
-    expect(find.text('3 sets of 8 reps'), findsOneWidget);
-    expect(find.text('1 set of 12 reps'), findsOneWidget);
+    expect(find.text('3 sets of 8 times'), findsOneWidget);
+    expect(find.text('1 set of 12 times'), findsOneWidget);
     // Settled here too, as a link comes straight to this page.
     expect(find.text('Hide my weights'), findsOneWidget);
     expect(live.workout, null);
@@ -283,8 +283,8 @@ void main() {
     await tester.tapOn(find.text('Ravi'));
     Finder onSheet(String words) => find.descendant(of: find.byType(BottomSheet), matching: find.text(words));
     expect(onSheet('Barbell squat'), findsOneWidget);
-    expect(onSheet('10 reps'), findsOneWidget);
-    Navigator.pop(tester.element(onSheet('10 reps')));
+    expect(onSheet('10 times'), findsOneWidget);
+    Navigator.pop(tester.element(onSheet('10 times')));
     await tester.answer();
     await tester.tapOn(find.text('Nice!'));
     expect(rig.socket.line.said.last, containsPair('to', asha));
@@ -421,10 +421,10 @@ void main() {
     await tester.finishNow();
     await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(await tester.core(store.routines), isEmpty);
-    await tester.tapOn(find.text('Keep this workout'));
+    await tester.tapOn(find.text('Save this workout'));
     expect((await tester.core(store.routines)).single.name, 'Push together');
-    expect(find.text('Kept. It is under Mine.'), findsOneWidget);
-    expect(find.text('Keep this workout'), findsNothing);
+    expect(find.text('Saved in Plans, Your workouts.'), findsOneWidget);
+    expect(find.text('Save this workout'), findsNothing);
     await rig.close(tester);
   });
 

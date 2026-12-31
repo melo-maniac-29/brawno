@@ -55,10 +55,7 @@ class _Marks extends CustomPainter {
     // Wide enough that the workouts of one week are told apart also where the picture is small.
     final gap = min(size.height * 6 / 88, size.height / max(most, 1) / 3);
     final high = min(cap, (size.height - gap * (most - 1)) / max(most, 1));
-    canvas
-      ..translate(0, size.height)
-      // Leaning about the foot: the higher, the further right.
-      ..skew(-_lean, 0);
+    canvas.translate(0, size.height);
     final paint = Paint();
     final current_ = current < 0 ? weeks.length : current;
     for (final (i, n) in weeks.indexed) {
@@ -68,11 +65,14 @@ class _Marks extends CustomPainter {
         canvas.drawRect(Rect.fromLTWH(left, -2, width, 2), paint);
         continue;
       }
-      paint.color = i == current ? colors.hot : colors.ink;
+      paint.color = i == current ? colors.mark : colors.ink;
       for (var k = 0; k < n; k++) {
         final bottom = -k * (high + gap);
         canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTRB(left, bottom - high, left + width, bottom), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(left, bottom - high, left + width, bottom),
+            Radius.circular(min(width, high) / 2),
+          ),
           paint,
         );
       }

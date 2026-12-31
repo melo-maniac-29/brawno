@@ -33,7 +33,7 @@ String aroundText(Exercise e, List<PlannedSet> sets) {
       if (s.target.durationS case final held?)
         shortTime(held)
       else if (s.target.reps case final reps?)
-        plural(reps, 'rep')
+        plural(reps, 'time')
       else if (s.target.distanceM case final metres?)
         _distance(e, metres)
       else

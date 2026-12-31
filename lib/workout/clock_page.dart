@@ -47,9 +47,9 @@ class ClockPage extends StatelessWidget {
               over
                   ? Semantics(
                       liveRegion: true,
-                      child: Lean(change ? 'Change sides' : 'Time is up', AppType.day, header: true),
+                      child: Headline(change ? 'Change sides' : 'Time is up', AppType.day, header: true),
                     )
-                  : Lean(formatClock(Duration(seconds: (left.inMilliseconds / 1000).ceil())), AppType.time),
+                  : Headline(formatClock(Duration(seconds: (left.inMilliseconds / 1000).ceil())), AppType.time),
             ),
           ],
         ),
@@ -65,6 +65,8 @@ class ClockPage extends StatelessWidget {
         ],
       ),
     );
-    return over ? page : Clocked(left: left, full: hold.fullS, child: page);
+    if (over) return page;
+    // Dusk without the sun: the words of this page are pale.
+    return Clocked(child: page);
   }
 }

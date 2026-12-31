@@ -154,10 +154,7 @@ class _ProfilePageState extends State<ProfilePage> {
               PageHead(action: me == null ? null : QuietAction('Change', () => _open(EditProfilePage(me.profile)))),
               Expanded(
                 child: me == null
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(problem!, style: dim),
-                      )
+                    ? Align(alignment: Alignment.topLeft, child: ErrorNote(problem!, _again))
                     : PagedPlans(
                         key: ValueKey(_asked),
                         source: _plans,
@@ -213,7 +210,7 @@ class _FromEighteen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
           children: [
-            Lean('Profiles from 18', AppType.question, header: true),
+            Headline('Profiles from 18', AppType.question, header: true),
             const SizedBox(height: 16),
             Text('Until then nobody can find you here, and nothing about you is shown.', style: AppType.say),
             const SizedBox(height: 12),
@@ -285,7 +282,7 @@ class _AccountPageState extends State<AccountPage> {
           actions: [
             TextAction('Sign out anyway', () => Navigator.pop(context, true)),
             const SizedBox(width: 16),
-            SlantButton('Stay signed in', () => Navigator.pop(context, false)),
+            PillButton('Stay signed in', () => Navigator.pop(context, false)),
           ],
         ),
       ) ??
@@ -368,7 +365,7 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         Text(change.label),
         if (change.failed case final reason?)
-          Text(reason, style: TextStyle(color: context.colors.hotText))
+          Text(reason)
         else
           Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
         TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),

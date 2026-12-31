@@ -5,7 +5,6 @@ import 'package:fit_app/library/how.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -72,7 +71,7 @@ class _WorkoutState extends State<_Workout> {
                         : now
                         ? c.ink
                         : c.planned,
-                    shape: const SkewBorder(),
+                    shape: const CircleBorder(),
                   ),
                 ),
               ),

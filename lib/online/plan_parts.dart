@@ -21,7 +21,7 @@ bool _mine(Published plan) => plan.author.id == online!.accountId;
 Widget publishedActions(BuildContext context, Published plan) => Row(
   mainAxisSize: MainAxisSize.min,
   children: [
-    SlantButton('Share', () => attempt(context, () => shareText(online!.shareLink(plan.id)))),
+    PillButton('Share', () => attempt(context, () => shareText(online!.shareLink(plan.id)))),
     if (_mine(plan))
       IconButton(tooltip: 'Take down', icon: const Icon(Icons.delete_outline), onPressed: () => takeDown(context, plan))
     else

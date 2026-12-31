@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/words.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,10 +102,10 @@ class _AvatarPageState extends State<AvatarPage> {
                 child: Center(
                   child: Container(
                     width: 34,
-                    height: 22,
+                    height: 34,
                     decoration: ShapeDecoration(
                       color: colour,
-                      shape: SlantBorder(
+                      shape: CircleBorder(
                         side: _face.of(part) == i
                             ? BorderSide(color: ink, width: 2)
                             // White on a light page would have no edge.
@@ -143,7 +142,7 @@ class _AvatarPageState extends State<AvatarPage> {
                   height: wide,
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
+                    shape: BoxShape.circle,
                     border: Border.all(color: _face.of(part) == i ? context.colors.ink : Colors.transparent, width: 2),
                   ),
                   child: FacePicture(_face.pick(part, i).code, size: wide - 8),

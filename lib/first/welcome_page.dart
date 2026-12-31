@@ -104,7 +104,7 @@ class _Words extends StatelessWidget {
       size = size.clamp(48, 84);
       painter.dispose();
     }
-    return Lean(
+    return Headline(
       'Walk in\nknowing\nwhat to do.',
       AppType.welcome.copyWith(fontSize: size, letterSpacing: size * AppType.welcome.letterSpacing! / 48),
       header: true,

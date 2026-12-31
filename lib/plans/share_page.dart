@@ -222,7 +222,7 @@ class _SharePageState extends State<SharePage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: Lean('Send ${data.name}', AppType.question, header: true),
+            child: Headline('Send ${data.name}', AppType.question, header: true),
           ),
           across(
             TextField(
@@ -248,13 +248,7 @@ class _SharePageState extends State<SharePage> {
             ),
           ),
           ValueRow('Where', value: _place == null ? 'Choose' : placeName(_place!), onTap: _choosePlace),
-          if (_failed != null)
-            across(
-              Semantics(
-                liveRegion: true,
-                child: Text(_failed!, style: TextStyle(color: c.hotText)),
-              ),
-            ),
+          if (_failed != null) across(Semantics(liveRegion: true, child: Text(_failed!))),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Text('Your weights and what you did are not sent.', style: dim),

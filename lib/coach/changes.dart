@@ -138,7 +138,7 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
                           Text.rich(
                             TextSpan(
                               children: [
-                                TextSpan(text: day.new_ ?? 'Rest', style: AppType.weight(700, 20)),
+                                TextSpan(text: day.new_ ?? 'Rest', style: AppType.weight(600, 20)),
                                 if (i < workouts.length && workouts[i] != null)
                                   TextSpan(text: ', ${workouts[i]!.$2} min'),
                               ],

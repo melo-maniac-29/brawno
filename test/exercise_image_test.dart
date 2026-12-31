@@ -103,13 +103,13 @@ void main() {
     expect(await changes(tester), 0);
   });
 
-  testWidgets('an exercise without a picture has a slanted mark, unsaid', (tester) async {
+  testWidgets('an exercise without a picture has a dot, unsaid', (tester) async {
     await tester.pumpWidget(
       app(const Center(child: SizedBox(width: 88, height: 80, child: ExerciseImage('own'))), stills: false),
     );
     await changes(tester);
     final mark = find.byKey(const ValueKey('no picture'));
-    expect(tester.getSize(mark), const Size(34, 12));
+    expect(tester.getSize(mark), const Size(16, 16));
     expect(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(Semantics)), findsNothing);
   });
 

@@ -360,17 +360,18 @@ void main() {
     await tester.load(const Scaffold(body: TodayPage()));
     final colors = tester.element(find.byType(DayBars)).colors;
     // Monday was missed, Friday is to come: the same block.
-    final blocks = [
+    final circles = [
       for (final box in tester.widgetList<Container>(
         find.descendant(of: find.byType(DayBars), matching: find.byType(Container)),
       ))
-        (box.decoration! as ShapeDecoration).color,
+        if (box.constraints?.maxWidth == 32) box.decoration! as ShapeDecoration,
     ];
-    expect(blocks, [colors.planned, colors.planned, colors.ink, colors.planned]);
+    expect([for (final circle in circles) circle.color], [null, null, colors.bg, null]);
+    expect(circles.first, circles.last);
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
-      expect(text.style?.color, isNot(anyOf(colors.hot, colors.hotText)), reason: text.data);
+      expect(text.style?.color, isNot(colors.hot), reason: text.data);
     }
   });
 

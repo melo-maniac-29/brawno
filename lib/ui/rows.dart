@@ -1,8 +1,12 @@
 /// The rows of the week, the plans and their exercises.
+///
+/// [PictureRow] is the row of the quiet pages, [DayRow] a day of a week or plan, [NameRow] a name. Space divides them, not lines.
 library;
 
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A day or a workout on a line: what comes before, its name and what it holds, and a mark.
@@ -55,10 +59,7 @@ class DayRow extends StatelessWidget {
     final row = Container(
       constraints: BoxConstraints(minHeight: compact ? 56 : 80),
       padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
-      decoration: BoxDecoration(
-        color: lifted ? c.up : null,
-        border: line ? Border(bottom: BorderSide(color: c.line)) : null,
-      ),
+      decoration: BoxDecoration(color: lifted ? c.up : null),
       child: Row(
         spacing: 12,
         children: [
@@ -128,6 +129,65 @@ class NameRow extends StatelessWidget {
             ),
             ?trailing,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The row of the quiet pages: a round picture, a name with one grey line, and at the right a value
+/// or the way on. At least 78 high; with large words the value goes below.
+class PictureRow extends StatelessWidget {
+  const PictureRow(this.name, {super.key, this.picture, this.under, this.value, this.onTap, this.forward = false});
+  final String name;
+  final Widget? picture;
+  final String? under, value;
+  final VoidCallback? onTap;
+  final bool forward;
+
+  /// Across the round picture.
+  static const round = 58.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final big = isBigText(context);
+    final end = value == null ? null : Text(value!, style: AppType.weight(600, 18));
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+        if (under != null) Text(under!, style: AppType.small.copyWith(color: c.dim)),
+        if (big && end != null) end,
+      ],
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 78, minWidth: double.infinity),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                spacing: 14,
+                children: [
+                  if (picture != null && !big)
+                    ClipOval(
+                      child: ColoredBox(
+                        color: c.up,
+                        child: SizedBox.square(dimension: round, child: picture),
+                      ),
+                    ),
+                  Expanded(child: words),
+                  if (!big) ?end,
+                  if (forward) Glyph(Glyphs.forward, size: 16, color: c.dim),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

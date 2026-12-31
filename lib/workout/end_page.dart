@@ -47,7 +47,7 @@ class _End extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    readAt(1, Lean(title, AppType.day, header: true)),
+                    readAt(1, Headline(title, AppType.day, header: true)),
                     const SizedBox(height: 20),
                     readAt(2, Text(line, style: AppType.say)),
                   ],

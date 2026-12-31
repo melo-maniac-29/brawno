@@ -236,7 +236,7 @@ class TogetherOnRest extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (session.heard != null) Text(lineWords(session), style: AppType.weight(700, 16)),
+            if (session.heard != null) Text(lineWords(session), style: AppType.weight(600, 16)),
             QuietAction('Together', open),
           ],
         );

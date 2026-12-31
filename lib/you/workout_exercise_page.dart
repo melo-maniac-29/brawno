@@ -149,7 +149,7 @@ class _SetSheetState extends State<_SetSheet> {
             spacing: 8,
             children: [
               Flexible(
-                child: Lean(text, AppType.number(text.length, large: large).copyWith(fontSize: large ? 52 : 66)),
+                child: Headline(text, AppType.number(text.length, large: large).copyWith(fontSize: large ? 52 : 66)),
               ),
               if (unit.isNotEmpty)
                 Padding(
@@ -163,7 +163,11 @@ class _SetSheetState extends State<_SetSheet> {
     );
     Widget button(int by) => StepButton(
       by < 0 ? Glyphs.minus : Glyphs.plus,
-      '${by < 0 ? 'Less' : 'More'} ${changes(e, field)}',
+      '${by > 0
+          ? 'More'
+          : field == Field.reps
+          ? 'Fewer'
+          : 'Less'} ${changes(e, field)}',
       () => setState(() => _values = amount.put(_values, amount.step(amount.of(_values), by))),
       wide: large,
     );
@@ -203,7 +207,7 @@ class _SetSheetState extends State<_SetSheet> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Lean(widget.name, AppType.sheet, header: true),
+          child: Headline(widget.name, AppType.sheet, header: true),
         ),
         for (final field in fieldsFor(widget.exercise)) _number(context, field),
         Padding(

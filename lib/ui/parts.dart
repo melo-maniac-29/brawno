@@ -1,11 +1,17 @@
 /// The few shapes the new pages are built from.
+///
+/// - Pills: [BigButton] (main: ink, second: quiet; one main to a page), [QuietAction] for the rest.
+/// - Rows: [ValueRow], name and one quiet line, value at the right; no cards, no lines between.
+/// - [StepButton] round minus and plus, [DayBars] the week, [PageTitle] and [PageHead] the top.
+///
+/// A target is at least 48, large words reflow (isBigText), and colours come from the theme.
 library;
 
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,10 +39,11 @@ class Rise extends StatelessWidget {
   );
 }
 
-/// The bright button, the grey one, and the grey one standing on the rest's level.
-enum BigKind { main, second, level }
+/// The orange button (one to a page), the soft one, the grey one on the rest's level, and the pale
+/// one that pairs with the soft one at a rest.
+enum BigKind { main, second, level, pale }
 
-/// The large slanted button. It stands 16 from the sides of the page.
+/// The large pill. It stands 16 from the sides of the page.
 class BigButton extends StatefulWidget {
   const BigButton(
     this.label,
@@ -48,7 +55,7 @@ class BigButton extends StatefulWidget {
     this.says,
   });
 
-  /// Instead of 72, or of 92 for the tall one.
+  /// Instead of 66, or of 76 for the tall one.
   final double? height;
   final String label;
   final VoidCallback? onPressed;
@@ -84,8 +91,9 @@ class _BigButtonState extends State<BigButton> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (background, words) = switch (widget.kind) {
-      BigKind.main => (c.ink, c.bg),
-      BigKind.second => (c.up2, c.ink),
+      BigKind.main => (c.hot, c.onHot),
+      BigKind.pale => (c.ink, c.bg),
+      BigKind.second => (c.up, c.ink),
       BigKind.level => (c.bg, c.ink),
     };
     return Transform.scale(
@@ -96,17 +104,17 @@ class _BigButtonState extends State<BigButton> {
           statesController: _states,
           onPressed: widget.onPressed,
           style: FilledButton.styleFrom(
-            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 92 : 72)),
+            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 76 : 66)),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,
-            shape: const SlantBorder(),
+            shape: const StadiumBorder(),
             backgroundColor: background,
             foregroundColor: words,
-            disabledBackgroundColor: c.up2,
+            disabledBackgroundColor: c.up,
             disabledForegroundColor: c.dim,
             overlayColor: Colors.transparent,
-            textStyle: AppType.weight(750, widget.tall ? 24 : 20).copyWith(height: 1.25),
+            textStyle: AppType.weight(600, widget.tall ? 22 : 20).copyWith(height: 1.25),
             elevation: 0,
           ),
           child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
@@ -212,10 +220,10 @@ class ChosenMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 28,
-    height: 10,
+    width: 14,
+    height: 14,
     child: DecoratedBox(
-      decoration: ShapeDecoration(color: context.colors.ink, shape: const SkewBorder()),
+      decoration: ShapeDecoration(color: context.colors.ink, shape: const CircleBorder()),
     ),
   );
 }
@@ -230,11 +238,11 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
     child: action == null
-        ? Lean(title, AppType.question, header: true)
+        ? Headline(title, AppType.question, header: true)
         : Row(
             spacing: 16,
             children: [
-              Expanded(child: Lean(title, AppType.question, header: true)),
+              Expanded(child: Headline(title, AppType.question, header: true)),
               action!,
             ],
           ),
@@ -273,7 +281,7 @@ class ValueRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(name, style: AppType.weight(650, 17).copyWith(color: pale ? dim : null)),
+        Text(name, style: AppType.weight(600, 19).copyWith(color: pale ? dim : null, height: 1.2)),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
@@ -287,7 +295,7 @@ class ValueRow extends StatelessWidget {
           );
     final end = forward ? Glyph(Glyphs.forward, size: 16, color: dim) : null;
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
+      constraints: const BoxConstraints(minHeight: 78),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
         child: now != null && isBigText(context)
@@ -380,13 +388,10 @@ class _StepButtonState extends State<StepButton> {
         onTapCancel: _stop,
         onTap: widget.onStep == null ? null : tap,
         child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: widget.onLevel ? c.bg : c.up2,
-            shape: SkewBorder(radius: 3, inset: EdgeInsets.symmetric(vertical: 3, horizontal: widget.wide ? 8 : 3)),
-          ),
+          decoration: ShapeDecoration(color: widget.onLevel ? c.bg : c.up, shape: const StadiumBorder()),
           child: SizedBox(
-            width: widget.wide ? double.infinity : 56,
-            height: 56,
+            width: widget.wide ? double.infinity : 62,
+            height: 62,
             child: Center(child: Glyph(widget.glyph, color: widget.onStep == null ? c.dim : c.ink)),
           ),
         ),
@@ -441,7 +446,7 @@ class SetMark extends StatelessWidget {
             : mark.current
             ? c.ink
             : c.planned,
-        shape: const SkewBorder(),
+        shape: const StadiumBorder(),
       ),
     );
   }
@@ -450,10 +455,16 @@ class SetMark extends StatelessWidget {
 /// A day with a workout.
 typedef DayBar = ({String day, bool done, bool today});
 
-/// The days of the week that have a workout, as one button.
+/// The week, as one button: a circle for each day with a workout and a dot for the others.
 class DayBars extends StatelessWidget {
-  const DayBars(this.days, {super.key, required this.onTap, this.filling});
+  const DayBars(this.days, {super.key, required this.onTap, this.filling, this.sun, this.big = false});
   final List<DayBar> days;
+
+  /// Given on a sky, where the marks are drawn in its ink.
+  final Color? sun;
+
+  /// The larger week of a page of its own.
+  final bool big;
 
   /// Null where the bars only show.
   final VoidCallback? onTap;
@@ -473,27 +484,38 @@ class DayBars extends StatelessWidget {
             ? 'today'
             : 'to do'}',
     ].join(', ');
-    Widget bar(int i, DayBar d) {
-      Widget block(Color color, {Widget? child}) => Container(
-        height: 20,
-        alignment: Alignment.center,
-        decoration: ShapeDecoration(color: color, shape: const SkewBorder()),
-        child: child,
-      );
-      const tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: Colors.white);
-      final rest = d.today ? c.ink : c.planned;
-      if (!d.done) return block(rest);
+    Widget circle(double size, Color? color, {BorderSide side = BorderSide.none, Widget? child}) => Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: color,
+        shape: CircleBorder(side: side),
+      ),
+      child: child,
+    );
+    final size = big ? 42.0 : 32.0;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (done_, onDone) = dark ? (c.hot, c.onHot) : (c.ink, c.bg);
+    // A day without training is a small dot; [i] is where the day is in [days].
+    Widget mark(int i) {
+      if (i < 0) return circle(6, sun == null ? c.up2 : c.ink);
+      final d = days[i];
+      final tick = Glyph(Glyphs.check, size: size / 2, stroke: 3.2, color: onDone);
+      // Today is filled and ringed, a day to come is only ringed.
+      Widget toCome() => d.today
+          ? circle(size, sun == null ? c.hot : c.bg, side: BorderSide(color: c.ink, width: 3))
+          : circle(size, null, side: BorderSide(color: sun == null ? c.planned : c.ink, width: 2.5));
+      if (!d.done) return toCome();
+      final done = circle(size, done_, child: tick);
       final part = filling?.bar == i ? filling!.part : null;
-      if (part == null) return block(c.hot, child: tick);
+      if (part == null) return done;
       return AnimatedBuilder(
         animation: part,
         builder: (context, _) => Stack(
           children: [
-            block(rest),
-            ClipRect(
-              clipper: _FromLeft(part.value),
-              child: block(c.hot, child: part.value == 1 ? tick : null),
-            ),
+            toCome(),
+            ClipRect(clipper: _FromLeft(part.value), child: done),
           ],
         ),
       );
@@ -516,19 +538,19 @@ class DayBars extends StatelessWidget {
               maxScaleFactor: 1.4,
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // Each name in full, or one letter for every day where the widest has no room.
-                  // The screen reader hears the whole names either way.
-                  final room = (box.maxWidth - 6 * (days.length - 1)) / days.length;
+                  // Three letters, or one for every day where the widest has no room. The screen reader
+                  // hears the whole names either way.
+                  final room = box.maxWidth / weekdayNames.length - 2;
                   final painter = TextPainter(
                     textDirection: TextDirection.ltr,
                     textScaler: MediaQuery.textScalerOf(context),
                   );
                   var letters = 3;
-                  for (final d in days) {
+                  for (final day in weekdayNames) {
                     painter
                       ..text = TextSpan(
-                        text: d.day.substring(0, 3),
-                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(700, 14)),
+                        text: day.substring(0, 3),
+                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(600, 13)),
                       )
                       ..layout();
                     if (painter.width > room) letters = 1;
@@ -536,22 +558,23 @@ class DayBars extends StatelessWidget {
                   painter.dispose();
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
                     children: [
-                      for (final (i, d) in days.indexed)
+                      for (final day in weekdayNames)
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
+                            spacing: 4,
                             children: [
-                              bar(i, d),
+                              SizedBox(
+                                height: size,
+                                child: Center(child: mark(days.indexWhere((d) => d.day == day))),
+                              ),
                               Text(
-                                d.day.substring(0, letters),
+                                day.substring(0, letters),
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.visible,
-                                style: d.today ? AppType.weight(700, 14) : AppType.small.copyWith(color: c.dim),
+                                style: AppType.weight(600, 13),
                               ),
                             ],
                           ),
@@ -572,9 +595,8 @@ class _FromLeft extends CustomClipper<Rect> {
   const _FromLeft(this.part);
   final double part;
 
-  // The lean reaches past the box on both sides.
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(-4, 0, (size.width + 8) * part, size.height);
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * part, size.height);
 
   @override
   bool shouldReclip(_FromLeft old) => old.part != part;
@@ -714,7 +736,7 @@ class BigCode extends StatelessWidget {
     child: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Lean(
+      child: Headline(
         codeGroups(code),
         AppType.sheet.copyWith(fontSize: 40, letterSpacing: 0, color: context.colors.ink),
         semanticsLabel: codeSays(code),

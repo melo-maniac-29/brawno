@@ -182,7 +182,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: [
-              Lean(first ? 'This is you' : 'Your profile', AppType.question, header: true),
+              Headline(first ? 'This is you' : 'Your profile', AppType.question, header: true),
               if (widget.why != null) Text(widget.why!, style: dim),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -205,10 +205,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
               if (_failed != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(_failed!, style: TextStyle(color: c.hotText)),
-                  ),
+                  child: Semantics(liveRegion: true, child: Text(_failed!)),
                 ),
               if (_free case final free?)
                 Align(

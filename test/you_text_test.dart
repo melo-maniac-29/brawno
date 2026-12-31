@@ -43,8 +43,8 @@ void main() {
     ));
     expect(say([(30000, 8, n), (20000, 12, SetType.drop)]).work, '30 kg: 8\n20 kg: 12, drop set');
     expect(say([(45359, 8, n), (45359, 7, n)], pounds: true).work, '100 lb: 8, 7');
-    expect(say([(null, 12, n), (null, 10, n)], kind: Kind.bodyweightReps).work, '12, 10 reps');
-    expect(say([(null, 1, n)], kind: Kind.bodyweightReps).work, '1 rep');
+    expect(say([(null, 12, n), (null, 10, n)], kind: Kind.bodyweightReps).work, '12, 10 times');
+    expect(say([(null, 1, n)], kind: Kind.bodyweightReps).work, '1 time');
     expect(say([(10000, 8, n)], kind: Kind.bodyweightAdded).work, '+10 kg: 8');
     expect(say([(20000, 8, n)], kind: Kind.bodyweightAssisted).work, '20 kg help: 8');
     expect(say([(10000, 5, SetType.warmUp)]), (work: '', warmUp: 'Warm-up 10 kg: 5'));
@@ -72,8 +72,8 @@ void main() {
     const heavy = Values(weightGrams: 22500, reps: 10);
     expect(say(Kind.weightReps, heavy), '22.5 kg × 10');
     expect(say(Kind.weightReps, heavy, pounds: true), '49.6 lb × 10');
-    expect(say(Kind.weightReps, const Values(reps: 10)), '10 reps');
-    expect(say(Kind.bodyweightReps, const Values(reps: 1)), '1 rep');
+    expect(say(Kind.weightReps, const Values(reps: 10)), '10 times');
+    expect(say(Kind.bodyweightReps, const Values(reps: 1)), '1 time');
     expect(say(Kind.bodyweightAdded, heavy), '+22.5 kg × 10');
     expect(say(Kind.bodyweightAssisted, heavy), '−22.5 kg × 10');
     expect(say(Kind.duration, const Values(durationS: 90)), '1:30');

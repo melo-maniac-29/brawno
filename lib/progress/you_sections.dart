@@ -113,8 +113,8 @@ class LiftRow extends StatelessWidget {
         final day = relativeDay(dayOf(points.last.ms), at, inText: true);
         final reps = measure != Measure.reps ? lift.once!.reps : null;
         right = valueText(measure, e, points.last.value);
-        under = '${help ? 'help, ' : ''}${reps == null ? '' : '${plural(reps, 'rep')}, '}$day';
-        says = '$value, ${reps == null ? '' : '${plural(reps, 'rep')}, '}$day';
+        under = '${help ? 'help, ' : ''}${reps == null ? '' : '${plural(reps, 'time')}, '}$day';
+        says = '$value, ${reps == null ? '' : '${plural(reps, 'time')}, '}$day';
       }
     }
 
@@ -123,8 +123,8 @@ class LiftRow extends StatelessWidget {
         : Text(
             right,
             style: stronger && help || right.length > 9
-                ? AppType.weight(700, 17)
-                : AppType.weight(800, 26).copyWith(fontStyle: FontStyle.italic, height: 1.1),
+                ? AppType.weight(600, 17)
+                : AppType.weight(600, 26).copyWith(height: 1.1),
           );
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

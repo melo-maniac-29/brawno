@@ -114,7 +114,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   Widget _name(Exercise e) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-    child: Lean(e.name, AppType.question.copyWith(fontSize: 40), header: true),
+    child: Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
   );
 
   Widget _body(BuildContext context, _Data data) {
@@ -250,7 +250,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       ),
       RecordKind.oneRepMax => ('You could lift once, about', 'Worked out from ${times()}', aboutWeight(record.value)),
       RecordKind.setVolume => ('Most in one set', times(), weightText(record.value)),
-      RecordKind.mostReps => ('Most reps', day, times()),
+      RecordKind.mostReps => ('Most times', day, times()),
       RecordKind.leastAssistance => ('Least help', day, times()),
       RecordKind.longestDuration => ('Longest', day, whole()),
       RecordKind.longestDistance => ('Furthest', day, whole()),

@@ -52,7 +52,7 @@ class RestLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bold = AppType.weight(700, 17);
+    final bold = AppType.weight(600, 17);
     final seconds = left == null ? 0 : (left!.inMilliseconds / 1000).ceil();
     final words = left == null ? 'Rest is over' : 'Rest ${formatClock(Duration(seconds: seconds))}';
     final line = Container(
@@ -66,7 +66,7 @@ class RestLine extends StatelessWidget {
         spacing: 16,
         children: [
           Text(words, style: bold, semanticsLabel: left == null ? null : 'Rest, $seconds seconds left'),
-          if (left == null) QuietAction('+30 s', onTap, says: '30 seconds more rest'),
+          if (left == null) QuietAction('+30 seconds', onTap, says: '30 seconds more rest'),
         ],
       ),
     );
@@ -167,7 +167,7 @@ class SetPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
         child: readAt(
           1,
-          Lean(
+          Headline(
             headingName(live.workout!, row.exercise),
             small ? AppType.exercise.copyWith(fontSize: 31) : AppType.exercise,
             header: true,
@@ -367,7 +367,7 @@ class SetPage extends StatelessWidget {
               4,
               Text(
                 reps == null ? '${plural(counts, 'set')}.' : '$reps times, ${plural(counts, 'set')}.',
-                style: AppType.weight(700, 17),
+                style: AppType.weight(600, 17),
               ),
             ),
           ),
@@ -386,7 +386,7 @@ class SetPage extends StatelessWidget {
         if (editing && set.doneAtMs != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Text('Done already. Change it, then save.', style: AppType.text.copyWith(color: c.dim)),
+            child: Text('You did this set. Change it, then Save.', style: AppType.text.copyWith(color: c.dim)),
           ),
       ],
     );
@@ -419,7 +419,7 @@ class SetPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: 8,
             children: [
-              Flexible(child: Lean(text, style)),
+              Flexible(child: Headline(text, style)),
               if (unit.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.only(bottom: style.fontSize! * 0.08),
@@ -432,7 +432,11 @@ class SetPage extends StatelessWidget {
     );
     Widget button(int by) => StepButton(
       by < 0 ? Glyphs.minus : Glyphs.plus,
-      '${by < 0 ? 'Less' : 'More'} ${changes(exercise, field)}',
+      '${by > 0
+          ? 'More'
+          : field == Field.reps
+          ? 'Fewer'
+          : 'Less'} ${changes(exercise, field)}',
       () => actions.step(row, at, field, by),
       wide: large,
     );
@@ -498,8 +502,8 @@ class SetPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (line.isNotEmpty) Text(line, style: AppType.text.copyWith(color: context.colors.dim)),
-            if (reason != null) Text(reason, style: AppType.weight(700, 16)),
-            if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
+            if (reason != null) Text(reason, style: AppType.weight(600, 16)),
+            if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
           ],
         ),
       ),
@@ -515,9 +519,9 @@ class SetPage extends StatelessWidget {
       child: Wrap(
         spacing: 32,
         children: [
-          readAt(1, QuietAction('How to', () => actions.howTo(row))),
+          readAt(1, QuietAction('How to do it', () => actions.howTo(row))),
           if (editing && set != null && set.doneAtMs != null) ...[
-            readAt(2, QuietAction('Not done', () => actions.notDone(set.id))),
+            readAt(2, QuietAction('Mark as not done', () => actions.notDone(set.id))),
           ] else ...[
             if (swappable)
               readAt(
@@ -535,7 +539,7 @@ class SetPage extends StatelessWidget {
                   () => actions.skipPart(row.section),
                 ),
               ),
-            if (_timed && open) readAt(3, QuietAction('Done already', () => actions.doneAlready(row, at))),
+            if (_timed && open) readAt(3, QuietAction('I did this one', () => actions.doneAlready(row, at))),
           ],
         ],
       ),

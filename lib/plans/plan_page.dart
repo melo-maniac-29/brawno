@@ -98,7 +98,7 @@ class PlanFailed extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              children: [Lean('That did not load', AppType.question, header: true)],
+              children: [Headline('That did not load', AppType.question, header: true)],
             ),
           ),
           Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: BigButton('Try again', again)),
@@ -409,7 +409,7 @@ class _PlanPageState extends State<PlanPage> {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        across(Lean(_plan.title, AppType.question, header: true)),
+        across(Headline(_plan.title, AppType.question, header: true)),
         if (published != null)
           across(Align(alignment: Alignment.centerLeft, child: publishedBy(context, published)))
         else if (_plan.author.isNotEmpty && _plan.author != 'Brawno')
@@ -437,7 +437,7 @@ class _PlanPageState extends State<PlanPage> {
         ],
         across(Text(safetyLine, style: AppType.small.copyWith(color: c.dim)), top: 12),
         if (rest.isNotEmpty) ...[
-          across(Semantics(header: true, child: Text('How to train', style: AppType.weight(700, 17))), top: 28),
+          across(Semantics(header: true, child: Text('How to train', style: AppType.weight(600, 17))), top: 28),
           across(Text(rest), top: 4),
         ],
         const SizedBox(height: 20),

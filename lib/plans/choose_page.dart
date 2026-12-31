@@ -106,7 +106,7 @@ class OtherPlansPage extends StatelessWidget {
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
-                        child: Lean('Other plans', AppType.question, header: true),
+                        child: Headline('Other plans', AppType.question, header: true),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),

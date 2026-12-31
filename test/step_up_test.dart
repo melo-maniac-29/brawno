@@ -34,7 +34,7 @@ void main() {
 
   for (final (reps, last, why) in [
     ([10, 10, 10], 'Last time 65 kg: 10, 10, 10', '10 every time. Try 2.5 kg more.'),
-    ([11, 10, 12], 'Last time 65 kg: 11, 10, 12', 'You reached the top. Try 2.5 kg more.'),
+    ([11, 10, 12], 'Last time 65 kg: 11, 10, 12', 'You did all the times. Try 2.5 kg more.'),
   ]) {
     testWidgets('says "$why"', (tester) async {
       await tester.runAsync(() => again(reps));

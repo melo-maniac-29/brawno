@@ -123,7 +123,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
             spacing: 32,
             children: [
               QuietAction(
-                'Correct it',
+                'Fix a mistake',
                 () =>
                     Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),

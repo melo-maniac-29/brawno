@@ -34,6 +34,24 @@ void main() {
     }
   });
 
+  test('a weight of the other unit is written short', () {
+    expect(formatWeight(77500, pounds: true), '170.9');
+    expect(formatWeight(2000, pounds: true), '4.4');
+    expect(formatWeight(80300, pounds: true), '177');
+    expect(formatWeight(parseWeight('25', pounds: true)!, pounds: false), '11.3');
+    expect(formatWeight(parseWeight('135', pounds: true)!, pounds: false), '61.2');
+    expect(formatWeight(100000, pounds: false), '100');
+  });
+
+  test('what was typed comes back as typed', () {
+    for (final text in ['1.25', '2.5', '22.33', '61.13', '1.125', '0.5', '100']) {
+      expect(formatWeight(parseWeight(text, pounds: false)!, pounds: false), text);
+    }
+    for (final text in ['1.25', '2.5', '7.5', '22.33', '0.25', '143.3', '1000']) {
+      expect(formatWeight(parseWeight(text, pounds: true)!, pounds: true), text);
+    }
+  });
+
   test('clock', () {
     expect(formatClock(const Duration(seconds: 90)), '1:30');
     expect(formatClock(const Duration(seconds: 52)), '0:52');

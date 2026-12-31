@@ -87,13 +87,13 @@ class _Asked extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Lean(title, AppType.sheet, header: true),
+        Headline(title, AppType.sheet, header: true),
         for (final paragraph in body?.split('\n\n') ?? const <String>[])
           Text.rich(
             TextSpan(
               children: [
                 for (final (i, words) in paragraph.split('**').indexed)
-                  TextSpan(text: words, style: i.isOdd ? AppType.weight(700, 16) : null),
+                  TextSpan(text: words, style: i.isOdd ? AppType.weight(600, 16) : null),
               ],
             ),
             style: AppType.text,
@@ -126,7 +126,7 @@ class SheetTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        Lean(title, AppType.sheet, header: true),
+        Headline(title, AppType.sheet, header: true),
         if (about != null) Text(about!, style: AppType.text.copyWith(color: context.colors.dim)),
       ],
     ),
@@ -313,7 +313,7 @@ class _NameState extends State<_Name> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-          child: Lean(widget.title, AppType.sheet, header: true),
+          child: Headline(widget.title, AppType.sheet, header: true),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),

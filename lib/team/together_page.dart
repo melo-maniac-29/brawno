@@ -225,7 +225,7 @@ class _TogetherPageState extends State<TogetherPage> {
       child: MergeSemantics(
         child: _block(
           context,
-          name: Text('You', style: AppType.weight(700, 17)),
+          name: Text('You', style: AppType.weight(600, 17)),
           marks: [
             for (final s in row?.sets ?? const <WorkoutSet>[])
               (warmup: s.setType == SetType.warmUp, done: s.doneAtMs != null, current: s.id == row!.sets[at].id),
@@ -301,7 +301,7 @@ class _TogetherPageState extends State<TogetherPage> {
                     spacing: 12,
                     children: [
                       if (!isBigText(context)) pictureOf(member.avatar, member.name, 44),
-                      Flexible(child: Text(name, style: AppType.weight(700, 17))),
+                      Flexible(child: Text(name, style: AppType.weight(600, 17))),
                     ],
                   ),
                   marks: [

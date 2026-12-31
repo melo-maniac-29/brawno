@@ -20,7 +20,7 @@ class Amount {
       Kind.bodyweightAssisted => '${weightUnit(pounds: _pounds)} help',
       _ => weightUnit(pounds: _pounds),
     },
-    Field.reps => 'reps',
+    Field.reps => 'times',
     Field.duration => 'time',
     Field.distance => distanceUnit(miles: _miles, short: _metres),
   };

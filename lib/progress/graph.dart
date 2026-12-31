@@ -107,7 +107,7 @@ class _LineGraphState extends State<LineGraph> {
             Text(
               picked == null ? ' ' : '${widget.format(picked.value)}, ${shortDay(picked.ms, widget.now)}',
               textAlign: TextAlign.end,
-              style: AppType.weight(700, 16),
+              style: AppType.weight(600, 16),
             ),
             LayoutBuilder(
               builder: (context, size) => GestureDetector(
@@ -205,19 +205,8 @@ class _Line extends CustomPainter {
         ..color = colors.ink,
     );
     canvas.restore();
-    // The red slant says where the latest is, and nothing about whether that is good.
-    if (part == 1) {
-      final end = spots.last;
-      canvas.drawPath(
-        Path()..addPolygon([
-          end + const Offset(-4, -5),
-          end + const Offset(8, -5),
-          end + const Offset(4, 5),
-          end + const Offset(-8, 5),
-        ], true),
-        Paint()..color = colors.hot,
-      );
-    }
+    // The dot says where the latest is, and nothing about whether that is good.
+    if (part == 1) canvas.drawCircle(spots.last, 6, Paint()..color = colors.mark);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);

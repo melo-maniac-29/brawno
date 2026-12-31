@@ -180,7 +180,7 @@ class _AddPageState extends State<AddPage> {
                           if (_handle case final handle?) ...[
                             QrBox(profileLink(handle)),
                             const SizedBox(height: 4),
-                            Text('@$handle', style: AppType.weight(700, 16)),
+                            Text('@$handle', style: AppType.weight(600, 16)),
                             Text('They point their phone’s camera at it.', style: dim),
                             TextAction('Send my link', () => attempt(context, () => shareText(profileLink(handle)))),
                           ] else ...[
@@ -212,7 +212,7 @@ class _AddPageState extends State<AddPage> {
                             child: Text.rich(
                               TextSpan(
                                 children: [
-                                  TextSpan(text: what, style: AppType.weight(700, 14)),
+                                  TextSpan(text: what, style: AppType.weight(600, 14)),
                                   TextSpan(text: then),
                                 ],
                               ),

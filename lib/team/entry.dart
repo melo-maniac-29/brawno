@@ -30,7 +30,7 @@ class HideWeightsRow extends StatelessWidget {
     listenable: team!,
     builder: (context, _) => SwitchRow(
       'Hide my weights',
-      under: 'Others see your reps, not your weights.',
+      under: 'Others see how many times you did each set, not your weights.',
       value: team!.hideWeights,
       onChanged: (on) => team!.hideWeights = on,
     ),
@@ -73,7 +73,7 @@ class TeamEntry extends StatelessWidget {
         if (quiet) return QuietAction(label, open);
         return Padding(
           padding: padding,
-          child: SlantButton(label, open, wide: true, icon: Icons.group_outlined),
+          child: PillButton(label, open, wide: true, icon: Icons.group_outlined),
         );
       },
     );

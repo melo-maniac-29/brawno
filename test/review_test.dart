@@ -152,9 +152,9 @@ void main() {
     });
     await tester.show(const Scaffold(body: YouTab()));
     await tester.answer();
-    expect(find.textContaining('10 reps'), findsOneWidget);
+    expect(find.textContaining('10 times'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
-    expect(find.textContaining('15 reps'), findsNothing);
+    expect(find.textContaining('15 times'), findsNothing);
   });
 
   testWidgets('a warm-up added to a routine is one set', (tester) async {
@@ -165,7 +165,7 @@ void main() {
     await tester.answer();
     await tester.touch(find.byKey(const ValueKey('lat-pulldown')));
     await tester.touch(find.text('Add 1 exercise'));
-    expect(find.text('10 reps'), findsOneWidget);
+    expect(find.text('10 times'), findsOneWidget);
   });
 
   test('publishing keeps the part of each exercise', () async {

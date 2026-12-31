@@ -29,7 +29,7 @@ const _safety =
     'Ask a doctor first if you have a health problem.';
 
 /// A large leaning title, which may hold its numbers to their words.
-Finder title(String words) => find.byWidgetPredicate((w) => w is Lean && w.text == words);
+Finder title(String words) => find.byWidgetPredicate((w) => w is Headline && w.text == words);
 
 extension on WidgetTester {
   Future<T> ask<T>(Future<T> Function() call) async => (await runAsync(call)) as T;
@@ -135,9 +135,9 @@ void main() {
   });
 
   for (final (size, font) in [
-    (const Size(320, 640), 56.0),
-    (const Size(360, 780), 66.0),
-    (const Size(412, 900), 76.0),
+    (const Size(320, 640), 60.0),
+    (const Size(360, 780), 68.0),
+    (const Size(412, 900), 80.0),
     (const Size(360, 568), 48.0),
   ]) {
     for (final textScale in [1.0, 2.0]) {
@@ -148,7 +148,7 @@ void main() {
         );
         expect(words.text.style!.fontSize, font);
         expect(words.textScaler, TextScaler.noScaling);
-        expect((words.size.height / (font * 0.94)).round(), 3);
+        expect((words.size.height / (font * 0.95)).round(), 3);
         expect(tester.takeException(), isNull);
       });
     }
@@ -511,7 +511,7 @@ void main() {
 
     await tester.systemBack();
     expect(find.byType(TabNav), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Keep training'), findsOneWidget);
   });
 
   testWidgets('deleting every routine does not bring the welcome back', (tester) async {

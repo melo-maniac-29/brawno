@@ -43,7 +43,7 @@ class _NoteState extends State<_Note> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Lean('Note', AppType.sheet, header: true)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Headline('Note', AppType.sheet, header: true)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: TextField(
