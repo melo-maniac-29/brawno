@@ -309,9 +309,9 @@ void main() {
     await tester.load(const SettingsPage());
     await tester.tapText('Account');
     await tester.tapText('Delete account');
-    expect(find.textContaining('Your training on this phone is not touched'), findsOneWidget);
+    expect(find.textContaining('Your workouts stay on this one.'), findsOneWidget);
     expect(service.requests, isNot(contains('DELETE /v1/me')));
-    await tester.tap(find.text('Delete account').last);
+    await tester.tap(find.text('Delete'));
     await tester.answer();
     expect(service.requests, contains('DELETE /v1/me'));
     expect(online!.signedIn, isFalse);
@@ -651,8 +651,8 @@ void main() {
         'next': null,
       };
     online = await signedIn(service);
-    await tester.load(const PeoplePage(blocked: false));
-    await tester.see('Of A, @of_a');
+    await tester.load(const PeopleList(PeopleKind.following));
+    await tester.see('@of_a');
     service.answers['GET /v1/me/following'] = {'items': <Object>[], 'next': null};
     service.answers['POST /v1/sessions'] = {'token': 'b', 'expires_at': 0, 'account_id': _author};
     await tester.core(() async {
@@ -660,7 +660,7 @@ void main() {
       await online!.signIn('google-b');
     });
     await tester.answer();
-    expect(find.text('Of A, @of_a'), findsNothing);
+    expect(find.text('@of_a'), findsNothing);
     await tester.see('You do not follow anyone yet.');
   });
 
@@ -677,10 +677,10 @@ void main() {
               'next': 'page2',
             };
     online = await signedIn(service);
-    await tester.load(const PeoplePage(blocked: false));
+    await tester.load(const PeopleList(PeopleKind.following));
     Color? color() => tester.renderObject<RenderParagraph>(find.text('Loading…')).text.style?.color;
     expect(color(), AppColors.dark.dim);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const PeoplePage(blocked: false)));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const PeopleList(PeopleKind.following)));
     await tester.pump(const Duration(seconds: 1));
     expect(color(), AppColors.light.dim);
     // Answered, so that nothing is left waiting.

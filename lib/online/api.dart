@@ -108,15 +108,21 @@ class Problem implements Plain {
 
 /// Someone, as lists show them.
 class Person {
-  const Person({required this.id, required this.handle, required this.name, this.avatar = ''});
+  const Person({required this.id, required this.handle, required this.name, this.avatar = '', this.week});
   Person.fromJson(Map<String, dynamic> json)
     : this(
         id: json['id'] as String,
         handle: json['handle'] as String?,
         name: json['name'] as String,
         avatar: json['avatar'] as String? ?? '',
+        week: json['week'] as Map<String, dynamic>?,
       );
   final String id, name;
+
+  /// In the list of friends alone: the week they show to friends.
+  final Map<String, dynamic>? week;
+
+  Map<String, dynamic> get json => {'id': id, 'handle': handle, 'name': name, 'avatar': avatar, 'week': ?week};
 
   /// The letters of the avatar, or empty.
   final String avatar;
@@ -399,6 +405,18 @@ class Api {
   Future<Paged<Published>> myPlans({String? cursor}) => _page('/v1/me/plans', Published.fromJson, cursor: cursor);
 
   Future<Paged<Person>> following({String? cursor}) => _page('/v1/me/following', Person.fromJson, cursor: cursor);
+
+  Future<Paged<Person>> followers({String? cursor}) => _page('/v1/me/followers', Person.fromJson, cursor: cursor);
+
+  Future<Paged<Person>> friends({String? cursor}) => _page('/v1/me/friends', Person.fromJson, cursor: cursor);
+
+  /// How many one follows, is followed by (counted to 1001) and has blocked.
+  Future<({int following, int followers, int blocked})> counts() async {
+    final json = await _call('GET', '/v1/me/counts');
+    return _read(
+      () => (following: json['following'] as int, followers: json['followers'] as int, blocked: json['blocked'] as int),
+    );
+  }
 
   Future<Paged<Person>> blocks({String? cursor}) => _page('/v1/me/blocks', Person.fromJson, cursor: cursor);
 

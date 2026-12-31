@@ -23,6 +23,7 @@ typedef _Data = ({
   Shown? shown,
   String? problem,
   YearMarksData? year,
+  Data? week,
   List<({Exercise exercise, Data data})> lifts,
   Exercise? without,
 });
@@ -73,6 +74,7 @@ class _SeePageState extends State<SeePage> {
       shown: shown,
       problem: problem,
       year: own[Graph.year] == null ? null : yearSeen(own[Graph.year]!, null, now),
+      week: own[Graph.week],
       lifts: lifts,
       without: id == null || lifts.any((l) => l.exercise.id == id) ? null : await _named(id),
     );
@@ -169,12 +171,13 @@ class _SeePageState extends State<SeePage> {
     {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Good for trainers'},
   );
 
-  Future<void> _askWeek(Shown shown) => _ask(
+  Future<void> _askWeek(Shown shown, Data? week) => _ask(
     Graph.week,
     shown,
     'Who sees my week?',
     'It says when you are out. That is why only friends can see it. Someone you follow becomes a friend by '
-        'following you back, and then sees it.',
+        'following you back, and then sees it.'
+        '${week == null ? '' : '\n\nAs it stands now: ${weekSays(week, widget.now())}'}',
     {Audience.nobody: null, Audience.friends: null},
   );
 
@@ -200,11 +203,13 @@ class _SeePageState extends State<SeePage> {
     );
     if (chosen == null || !mounted) return;
     if (chosen.isNotEmpty) return _change((s) => s.withExercise(chosen));
+    final seen = lifts.where((l) => l.exercise.id == now).firstOrNull;
     await _ask(
       Graph.lift,
       shown,
       'Who sees it?',
-      'They see the heaviest weight of each month, from weeks that are over.',
+      'They see the heaviest weight of each month, from weeks that are over.'
+          '${seen == null ? '' : '\n\nAs it stands now: ${liftSays(seen.exercise.name, seen.data, widget.now(), pounds: pounds, added: seen.exercise.kind == Kind.bodyweightAdded)}'}',
       {Audience.nobody: null, Audience.friends: null, Audience.anyone: null},
     );
   }
@@ -217,7 +222,7 @@ class _SeePageState extends State<SeePage> {
         of: _asked,
         load: _load,
         builder: (context, data) {
-          final (:shown, :problem, :year, :lifts, :without) = data;
+          final (:shown, :problem, :year, :week, :lifts, :without) = data;
           final dim = TextStyle(color: context.colors.dim);
           final picked = _picked(shown);
           final chosen = picked == null ? lifts.firstOrNull : lifts.where((l) => l.exercise.id == picked).firstOrNull;
@@ -299,7 +304,7 @@ class _SeePageState extends State<SeePage> {
                             'Which days, and what is on today. Someone you follow becomes a friend by following '
                             'you back, and then sees it.',
                         value: _who(shown.of(Graph.week)),
-                        onTap: () => _askWeek(shown),
+                        onTap: () => _askWeek(shown, week),
                       ),
                       SwitchRow(
                         'My name on friends’ pictures',

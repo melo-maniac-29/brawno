@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/online.dart';
@@ -43,9 +44,6 @@ Profile? keptProfile(Online online) => switch (online.kept['me']) {
   _ => null,
 };
 
-/// Whether this account is known to follow anyone.
-bool keptFollows(Online online) => online.kept['follows'] == true;
-
 Future<Me> _askMe(Online online) async {
   final by = online.current!;
   final answer = await online.act(by, 'GET', '/v1/me');
@@ -54,15 +52,12 @@ Future<Me> _askMe(Online online) async {
   return Me.fromJson(answer);
 }
 
-/// What the app asks of the account when it opens: who one is, whether one follows anyone, and what
+/// What the app asks of the account when it opens: who one is, and what
 /// is to be sent of the graphs. Never throws.
 Future<void> refreshAccount(Online online, DateTime now) async {
   if (!online.signedIn) return;
-  final by = online.current!;
   try {
     await _askMe(online);
-    final follows = await online.ask((api) => api.following());
-    await online.keep(by, 'follows', follows.items.isNotEmpty);
     online.changed();
   } on Problem {
     // What was last heard stays.
@@ -192,6 +187,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         row: (plan) => PlanRow(plan, byline: false),
                       ),
               ),
+              if (me?.profile.handle != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: BigButton('Show my code', () => _open(const AddPage())),
+                ),
             ],
           );
         },
@@ -235,6 +235,31 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   var _busy = false;
+
+  /// How many are blocked; null where the service does not say.
+  int? _blocked;
+
+  @override
+  void initState() {
+    super.initState();
+    _count();
+  }
+
+  Future<void> _count() async {
+    try {
+      // A number is not asked for ahead of what waits to be sent.
+      if ((await online!.waiting()).any((c) => c.failed == null)) return;
+      final counts = await online!.ask((api) => api.counts());
+      if (mounted) setState(() => _blocked = counts.blocked);
+    } on Problem {
+      // The row has no number.
+    }
+  }
+
+  Future<void> _openBlocked() async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeopleList(PeopleKind.blocked)));
+    await _count();
+  }
 
   Future<List<Outgoing>> _unsent() async => [...(await online!.waiting()).where((c) => c.failed == null)];
 
@@ -328,10 +353,10 @@ class _AccountPageState extends State<AccountPage> {
       context,
       title: 'Delete your account?',
       body:
-          'Your profile, your published plans, whom you follow and whom you block are removed for good. '
-          'Plans other people saved stay on their phones. Your training on this phone is not touched.',
-      action: 'Delete account',
-      cancel: 'Keep my account',
+          'Your profile, the plans you shared, whom you follow and block, and what your trainer has of yours are '
+          'deleted for good. Plans other people saved stay on their phones. Your workouts stay on this one.',
+      action: 'Delete',
+      cancel: 'Keep it',
     );
     if (sure && mounted) await _leave(online!.deleteAccount, ask: false);
   }
@@ -369,35 +394,38 @@ class _AccountPageState extends State<AccountPage> {
   @override
   Widget build(BuildContext context) {
     final dim = TextStyle(color: context.colors.dim);
-    Widget option(String label, String under, VoidCallback onTap) => Ruled(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label),
-          Text(under, style: dim),
-        ],
-      ),
-    );
     return SubPage(
-      top: const PageTop(back: true, title: 'Account'),
+      top: const PageHead(),
       child: ListenableBuilder(
         listenable: online!,
         builder: (context, _) => FutureBuilder(
           future: online!.waiting(),
           builder: (context, waiting) => ListView(
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
-              option('Sign out', 'On this phone.', () => _leave(online!.signOut)),
-              option(
+              const PageTitle('Account'),
+              ValueRow('Sign out', under: 'On this phone', forward: true, onTap: () => _leave(online!.signOut)),
+              ValueRow(
                 'Sign out everywhere',
-                'On every phone signed in to this account.',
-                () => _leave(online!.signOutEverywhere),
+                under: 'On every phone with this account',
+                forward: true,
+                onTap: () => _leave(online!.signOutEverywhere),
               ),
-              option('Delete account', 'Removes your profile and published plans for good.', _delete),
-              option(
+              ValueRow(
                 'Blocked people',
-                'They see nothing of you, and you nothing of them.',
-                () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage(blocked: true))),
+                value: _blocked == null ? null : '$_blocked',
+                forward: _blocked == null,
+                onTap: _openBlocked,
+              ),
+              ValueRow(
+                'Delete account',
+                under: 'Your profile, plans and followers, for good',
+                forward: true,
+                onTap: _delete,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                child: Text('Your workouts stay on this phone, whatever you do here.', style: dim),
               ),
               if ((waiting.data?.isNotEmpty ?? false) || _chosen(dim).isNotEmpty) ...[
                 const SectionTitle('Changes on their way'),

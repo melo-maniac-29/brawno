@@ -3,6 +3,7 @@ library;
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/rules.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -236,6 +237,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
           ),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: BigButton('Save', _busy ? null : _save)),
+        if (widget.first) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine()),
       ],
     );
   }

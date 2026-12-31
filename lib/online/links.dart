@@ -4,6 +4,7 @@ library;
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -28,6 +29,11 @@ Future<void> openSharedPlan(BuildContext context) async {
       if (team != null) {
         await navigator.push(MaterialPageRoute<void>(builder: (_) => TeamPage(code: id.substring(5))));
       }
+      return;
+    }
+    // "u/HANDLE" is a profile.
+    if (RegExp(r'^u/[a-z][a-z0-9_]{2,29}$').hasMatch(id)) {
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(id.substring(2))));
       return;
     }
     if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return;

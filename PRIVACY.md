@@ -123,6 +123,19 @@ your choice of who may see that part stays. Blocking someone or no longer follow
 as your phone is connected. Signing out keeps it, like the rest of your profile. Cloudflare can restore the database
 as it was for some days afterwards (7 on the free plan).
 
+### People
+
+Nobody can find you by your name, nothing is suggested and your contacts are never read. Somebody reaches your profile
+with your handle: typed, sent as a link, or read by their phone's camera from your code. The code is drawn on your
+phone and holds only the link, `https://brawno.pages.dev/u/` and your handle. The app uses no camera.
+
+When you open **People**, the app asks the service whom you follow each other with, your newest followers and how many
+there are of each. A friend who shows you their week is listed with whether they train today. Your phone keeps the
+last such list, so that you can read it without internet, and which followers are new; signing out erases both. You
+can remove a follower. They are not told, and may follow you again; blocking stops that.
+
+**Rules** and the line "Saving means you accept the rules." open the website in your phone's browser.
+
 ### Team workouts
 
 A team workout lets up to 8 adults see each other's workout while they train. Whoever starts it gets a code and a
@@ -170,7 +183,7 @@ once, with these exceptions:
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
 run out.
 After you sign in, the app of someone 18 or older asks the service once who their trainer and clients are. When you
-open the app signed in, it asks for your own profile and whether you follow anyone and, once a week, what you show.
+open the app signed in, it asks for your own profile and, once a week, what you show.
 
 ### If you have a personal trainer, or are one
 

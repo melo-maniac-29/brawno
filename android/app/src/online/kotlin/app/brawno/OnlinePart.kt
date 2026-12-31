@@ -79,16 +79,26 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    /** Keeps what a `brawno://` link to a plan, a team workout or a trainer's invitation names. Dart checks it. */
+    /**
+     * Keeps what a link to a plan, a team workout, a trainer's invitation or a profile names: `brawno://`
+     * links, and a profile's address on the website. Dart checks it.
+     */
     fun receive(intent: Intent) {
         val data = intent.data ?: return
-        if (intent.action != Intent.ACTION_VIEW || data.scheme != "brawno") return
+        val web = data.scheme == "https" && data.host == "brawno.pages.dev"
+        if (intent.action != Intent.ACTION_VIEW || (data.scheme != "brawno" && !web)) return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        link = when (data.host) {
-            "plan" -> data.lastPathSegment
-            "join" -> "join/${data.lastPathSegment}"
-            "coach" -> "coach/${data.lastPathSegment}"
-            else -> return
+        val path = data.pathSegments
+        link = if (web) {
+            if (path.size == 2 && path[0] == "u") "u/${path[1]}" else return
+        } else {
+            when (data.host) {
+                "plan" -> data.lastPathSegment
+                "join" -> "join/${data.lastPathSegment}"
+                "coach" -> "coach/${data.lastPathSegment}"
+                "u" -> "u/${data.lastPathSegment}"
+                else -> return
+            }
         }
         channel.invokeMethod("link", null)
     }

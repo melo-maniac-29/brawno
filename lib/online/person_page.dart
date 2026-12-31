@@ -14,6 +14,7 @@ import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/profile_page.dart' show refreshAccount;
 import 'package:fit_app/online/published.dart';
 import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/online/site.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/plan_row.dart';
@@ -166,18 +167,48 @@ class _PersonPageState extends State<PersonPage> {
     }
   }
 
+  /// Asked first whether the service can, since an older one would take it as done.
+  Future<void> _removeFollower(Profile profile) async {
+    final sure = await confirm(
+      context,
+      title: 'Remove ${profile.name} from your followers?',
+      body: 'They can follow you again. To stop that, block them.',
+      action: 'Remove',
+      cancel: 'Keep',
+    );
+    if (!sure || !mounted) return;
+    try {
+      await online!.ask((api) => api.counts());
+    } on Problem catch (p) {
+      if (p.code == 'not_found') {
+        if (mounted) showNote(ScaffoldMessenger.of(context), 'This is not possible right now. Please try again later.');
+        return;
+      }
+      // Without internet it waits, like any change.
+    }
+    if (!mounted) return;
+    await send(context, 'Remove ${profile.name} from your followers', 'DELETE', '/v1/followers/${profile.id}');
+    if (mounted) setState(() => _asked++);
+  }
+
   Future<void> _more(Profile profile, bool friend) async {
     final chosen = await chooseOption<String>(
       context,
       title: profile.name,
       options: [
+        if (profile.handle != null) ('send', null, 'Send this profile', null),
         if (friend) ('stop', null, 'Stop following', null),
+        if (profile.followsMe) ('remove', null, 'Remove from my followers', null),
         ('report', null, 'Report', null),
         ('block', null, 'Block ${profile.name}', null),
       ],
     );
     if (chosen == null || !mounted) return;
     switch (chosen) {
+      case 'send':
+        await attempt(context, () => shareText(profileLink(profile.handle!)));
+      case 'remove':
+        await _removeFollower(profile);
       case 'stop':
         await _follow(profile, true);
       case 'report':

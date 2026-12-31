@@ -6,6 +6,7 @@ import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/rules.dart';
 import 'package:fit_app/online/plan_parts.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/plans/wording.dart';
@@ -169,6 +170,7 @@ class _PublishPageState extends State<PublishPage> {
                 child: Column(
                   children: [
                     MainButton(data.id == null ? 'Publish' : 'Update what others see', _publish),
+                    const RulesLine(),
                     if (data.there case final there?)
                       TextAction('Take down', () async {
                         if (await takeDown(context, there) && mounted) setState(() => _asked++);

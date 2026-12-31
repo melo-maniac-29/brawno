@@ -74,21 +74,14 @@ class AccountRows extends StatelessWidget {
   }
 }
 
-/// Only for someone who follows anyone.
 class PeopleRow extends StatelessWidget {
   const PeopleRow({super.key});
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: online!,
-    builder: (context, _) => !keptFollows(online!)
-        ? const SizedBox.shrink()
-        : ValueRow(
-            'People',
-            forward: true,
-            onTap: () =>
-                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage(blocked: false))),
-          ),
+  Widget build(BuildContext context) => ValueRow(
+    'People',
+    forward: true,
+    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PeoplePage())),
   );
 }
 
