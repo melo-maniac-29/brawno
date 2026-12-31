@@ -18,6 +18,8 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/workout/routine_draft.dart';
+import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -318,6 +320,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               for (final (i, entry) in work.indexed)
                 if (exercises[entry.exerciseId] case final exercise?)
                   _ExerciseLine(
+                    exercise.id,
                     listName(exercise),
                     workSummary(exercise, entry),
                     _weight(exercise, data.weights.elementAtOrNull(i)),
@@ -658,7 +661,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     1,
     Rise(
       duration: _rises == true ? motion(context, 280) : Duration.zero,
-      child: Headline(name, style ?? AppType.day, header: true),
+      child: Headline(name, style ?? AppType.question.copyWith(fontSize: 48), header: true),
     ),
   );
 }
@@ -840,47 +843,20 @@ class _Sun extends InheritedWidget {
   bool updateShouldNotify(_Sun old) => old.colour != colour;
 }
 
-/// An exercise of today with the weight it will be offered.
+/// An exercise of today with its picture and the weight it will be offered.
 class _ExerciseLine extends StatelessWidget {
-  const _ExerciseLine(this.name, this.asked, this.weight, this.onTap);
+  const _ExerciseLine(this.id, this.name, this.asked, this.weight, this.onTap);
 
   /// [asked] is "3 sets of 10".
-  final String name, asked, weight;
+  final String id, name, asked, weight;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final dim = context.colors.dim;
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(name, style: AppType.weight(600, 17)),
-        Text(asked, style: AppType.small.copyWith(color: dim)),
-      ],
-    );
-    final number = Text(weight, style: AppType.weight(600, 17));
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            alignment: Alignment.centerLeft,
-            // Large words put the weight under the name.
-            child: isBigText(context)
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, if (weight != '') number])
-                : Row(
-                    spacing: 16,
-                    children: [
-                      Expanded(child: words),
-                      number,
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PictureRow(
+    name,
+    picture: IgnorePointer(child: ExerciseImage(id, height: PictureRow.round)),
+    under: asked,
+    value: weight.isEmpty ? null : weight,
+    onTap: onTap,
+  );
 }
