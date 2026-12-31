@@ -185,7 +185,7 @@ void main() {
       }
     });
     await tester.show(const WelcomePage());
-    await choose(tester, 'Bring a backup back');
+    await choose(tester, 'I used Brawno before');
     expect(find.text('Make a backup'), findsNothing);
     await choose(tester, 'Choose a file');
     expect(find.textContaining('On this phone now'), findsNothing);

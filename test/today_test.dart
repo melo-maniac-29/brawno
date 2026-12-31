@@ -48,8 +48,7 @@ void main() {
     await tester.trained(ids.legs);
     await tester.load(_page);
     expect(find.text('Legs'), findsOneWidget);
-    expect(find.text('1 exercise'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^About \d+ min$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^1 exercise, about \d+ min$')), findsOneWidget);
     expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
     expect(dayBars('This week, Monday to do, Tuesday to do, Thursday today, Friday to do'), findsOneWidget);
@@ -65,7 +64,7 @@ void main() {
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
     await tester.trained(id);
     await tester.load(_page);
-    expect(find.text('Warm-up, 2 exercises, stretch'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Warm-up, 2 exercises, stretch, about \d+ min$')), findsOneWidget);
     expect(find.text('Barbell squat'), findsNothing, reason: 'the warm-up is not listed');
   });
 
@@ -166,7 +165,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('Rest'), findsOneWidget);
     expect(find.text('Nothing to do today.'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
     await tester.hit(find.text('Train today'));
     expect(find.text('Start with nothing in it'), findsOneWidget);
@@ -453,7 +452,6 @@ void main() {
     ];
     final order = [
       'Legs',
-      '1 exercise',
       'Start',
       'Something else',
       'Barbell squat, 2 sets of 8, 20 kg',
@@ -646,13 +644,13 @@ void main() {
       const line = 'Monday 4 January: Full body';
       expect(find.text(line), findsOneWidget);
       if (withWeek) {
-        expect(find.textContaining(RegExp(r'^Monday: Full body, \d+ min$')), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'^Monday: Full body, \d+ min$')), findsOneWidget);
       }
       await tester.hit(find.text('Undo'));
       expect(find.text(line), findsNothing);
       expect((await tester.core(() => viewWeek(date(7))))[0].changed, isFalse);
       if (withWeek) {
-        expect(find.textContaining(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
       }
 
       // Monday itself offers it.
