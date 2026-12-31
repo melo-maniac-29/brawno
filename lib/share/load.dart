@@ -50,7 +50,7 @@ Future<SharedWorkout> sharedWorkout(int id) async {
     name: workout.name,
     day: dayOf(workout.startedMs),
     length: timeBetween(workout.startedMs, workout.endedMs ?? workout.startedMs),
-    sets: work.fold(0, (sum, row) => sum + row.sets.where((s) => s.doneAtMs != null).length),
+    sets: done.values.fold(0, (sum, sets) => sum + sets.length),
     rows: [
       for (final row in work)
         if (done[row.id]!.isNotEmpty) _row(row.exercise, done[row.id]!),

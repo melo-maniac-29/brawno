@@ -9,7 +9,7 @@ import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise, Kind;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -173,10 +173,11 @@ class _SeePageState extends State<SeePage> {
   /// Which exercise, and from there who sees it.
   Future<void> _askLift(Shown shown, List<({Exercise exercise, Data data})> lifts, String? now) async {
     final pounds = settings.value.pounds;
-    String span(Data data) {
+    String span(Exercise e, Data data) {
       final points = liftPoints(data);
-      return '${formatWeight(points.first.grams, pounds: pounds)} to '
-          '${formatWeight(points.last.grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
+      final plus = e.kind == Kind.bodyweightAdded ? '+' : '';
+      return '$plus${formatWeight(points.first.grams, pounds: pounds)} to '
+          '$plus${formatWeight(points.last.grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
     }
 
     final chosen = await chooseOption<String>(
@@ -185,7 +186,7 @@ class _SeePageState extends State<SeePage> {
       about: lifts.isEmpty ? 'An exercise can be shown once it has weights in two months.' : null,
       current: now,
       options: [
-        for (final l in lifts) (l.exercise.id, null, l.exercise.name, span(l.data)),
+        for (final l in lifts) (l.exercise.id, null, l.exercise.name, span(l.exercise, l.data)),
         ('', null, 'Who sees it', _who(shown.of(Graph.lift))),
       ],
     );

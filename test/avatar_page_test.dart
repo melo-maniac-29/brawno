@@ -72,6 +72,18 @@ void main() {
     );
   });
 
+  testWidgets('a pale colour has a line round it on a light page', (tester) async {
+    await tester.show(const AvatarPage(''), dark: false);
+    await hit(tester, find.text('Top'));
+    ShapeBorder swatch(String name) => tester
+        .widgetList<Container>(find.descendant(of: choice(name), matching: find.byType(Container)))
+        .map((c) => (c.decoration as ShapeDecoration?)?.shape)
+        .nonNulls
+        .single;
+    expect((swatch('white') as dynamic).side, isNot(BorderSide.none));
+    expect((swatch('navy') as dynamic).side, BorderSide.none);
+  });
+
   testWidgets('leaving keeps the old one', (tester) async {
     await open(tester, const Face().code);
     await hit(tester, choice('tan'));

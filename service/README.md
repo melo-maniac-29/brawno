@@ -101,8 +101,10 @@ when there is none.
 
 **What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
 `anyone`. And `may_name`. `PUT /v1/me/shown` is at most 1 KB. A part that is sent replaces the stored one; **one left
-out stays as it is** (so an app that does not know a later part never deletes it). The app sends all it knows, every
-time. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
+out stays as it is** (so an app that does not know a later part never deletes it). The app sends all the parts when
+more is to be shown. **What only takes away goes alone**, as `{"n":…, "week":{"for":"nobody"}}`, the narrower `for`
+or `"may_name":false`, with nothing else in it that could have it refused; a part shown more narrowly is so without
+its numbers until the app sends them anew. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
 without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again shows nothing else.
 
 ```json
@@ -126,6 +128,8 @@ come back with the spaces around them cut off.
   replace, and the stored `n` then goes above both, so that what another phone sends without having seen this is
   refused in turn. A request that says `nobody` or `may_name` false raises `n` also where that was so already. On
   a used-up day such a one, late and with nothing to take, is answered with what is stored.
+- **After a sign-in**, where something is shown already, the app sends no numbers from that phone until the person
+  has said once that its training may be shown. Taking away needs no yes.
 - **A choice still waiting to be sent keeps the `n` it was made with.** A `GET` never gives it a new one, and a
   second choice made while the first waits takes its place with the same `n`. Before sending what waited, the app
   does `GET`. If what is stored, `n` and all, is something this phone sent (the answer was lost), it goes on with

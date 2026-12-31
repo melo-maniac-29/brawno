@@ -117,9 +117,13 @@ class _EditProfileFormState extends State<EditProfileForm> {
       );
       // An older service takes the rest and drops the picture: say that it is not saved.
       if (sent == Sent.now && _avatar.isNotEmpty && _avatar != widget.profile.avatar) {
-        final kept = await online!.ask((api) => api.me());
-        if (kept.profile.avatar != _avatar) {
-          showNote(messenger, 'Saved, but not the picture. That is not possible right now.');
+        try {
+          final kept = await online!.ask((api) => api.me());
+          if (kept.profile.avatar != _avatar) {
+            showNote(messenger, 'Saved, but not the picture. That is not possible right now.');
+          }
+        } on Problem {
+          // Saved all the same, and nothing is known of the picture.
         }
       }
       if (!mounted) return;

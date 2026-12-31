@@ -107,7 +107,12 @@ class _AvatarPageState extends State<AvatarPage> {
                     decoration: ShapeDecoration(
                       color: colour,
                       shape: SlantBorder(
-                        side: _face.of(part) == i ? BorderSide(color: ink, width: 2) : BorderSide.none,
+                        side: _face.of(part) == i
+                            ? BorderSide(color: ink, width: 2)
+                            // White on a light page would have no edge.
+                            : Theme.of(context).brightness == Brightness.light && colour.computeLuminance() > 0.7
+                            ? BorderSide(color: context.colors.dim)
+                            : BorderSide.none,
                       ),
                     ),
                   ),

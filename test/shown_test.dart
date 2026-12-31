@@ -802,6 +802,21 @@ void main() {
       }, DateTime(2026, 3, 15)),
       'Barbell deadlift, from 90 kilograms in January to 140 kilograms now.',
     );
+    // Weight put on top of one's own has its plus.
+    expect(
+      liftSays(
+        'Pull-up',
+        {
+          'exercise': 'pull-up',
+          'reps': 5,
+          'from': '2026-01',
+          'weights': [5000, null, 10000],
+        },
+        DateTime(2026, 3, 15),
+        added: true,
+      ),
+      'Pull-up, from plus 5 kilograms in January to plus 10 kilograms now.',
+    );
     expect(
       weekSays({
         'of': '2026-12-28',

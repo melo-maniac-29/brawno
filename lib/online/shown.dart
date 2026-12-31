@@ -641,9 +641,10 @@ bool liftKept(Data lift, DateTime now) => liftPoints(lift).last.month > _month(n
 String _spoken(String text) => text.replaceAll(RegExp(r' kg$'), ' kilograms').replaceAll(RegExp(r' lb$'), ' pounds');
 
 /// "Barbell deadlift, from 90 kilograms in January to 140 kilograms now."
-String liftSays(String name, Data lift, DateTime now, {bool pounds = false}) {
+String liftSays(String name, Data lift, DateTime now, {bool pounds = false, bool added = false}) {
   final points = liftPoints(lift);
-  String weight(int grams) => _spoken('${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}');
+  final plus = added ? 'plus ' : '';
+  String weight(int grams) => _spoken('$plus${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}');
   String month(int m) => monthName(DateTime(m ~/ 12, m % 12 + 1), now);
   final last = points.last;
   final end = last.month == _month(now) ? 'now' : 'in ${month(last.month)}';

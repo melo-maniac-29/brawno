@@ -106,7 +106,9 @@ they share.
 
 **When your phone sends it.** While everything says Nobody, nothing of your training is sent. When you turn a part on,
 it is sent at once. After that the year and the exercise change once a week has ended, and the week when you open the
-app or finish or change something. The app does this only while it is open. Before sending, it asks the service what
+app or finish or change something. If you correct or delete an earlier workout, the year and the exercise are sent
+anew at once, not only after a week. After you sign in, where your profile already shows training, nothing is sent from
+that phone until you say that its training may be shown. The app does this only while it is open. Before sending, it asks the service what
 is chosen, so that one phone does not undo what you chose on another.
 
 **What others can still work out.** The year and the exercise only hold weeks that are over, so they do not say on

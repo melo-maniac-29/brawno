@@ -374,6 +374,28 @@ void main() {
       expect(find.textContaining('not the picture'), findsOneWidget);
     });
 
+    testWidgets('a profile that was saved is not said to have failed when the picture cannot be looked up', (
+      tester,
+    ) async {
+      mine.answers['PUT /v1/me/profile'] = null;
+      mine.answers['GET /v1/me'] = FakeService.error(500, 'internal');
+      online = await signedIn(mine);
+      var saved = false;
+      await open(
+        tester,
+        Scaffold(
+          body: EditProfileForm(
+            const Profile(id: FakeService.myId, name: 'Meera'),
+            onSaved: () => saved = true,
+          ),
+        ),
+      );
+      await hit(tester, find.text('Another picture'));
+      await hit(tester, find.text('Use this'));
+      await hit(tester, find.text('Save'));
+      expect(saved, isTrue);
+    });
+
     testWidgets('the first profile asks only for a picture, a name and a handle, and offers a free one', (
       tester,
     ) async {

@@ -67,7 +67,7 @@ class LiftGraph extends StatelessWidget {
     final since = monthName(DateTime(points.first.month ~/ 12, points.first.month % 12 + 1), now);
     return Semantics(
       container: true,
-      label: liftSays(exercise.name, lift, now, pounds: pounds),
+      label: liftSays(exercise.name, lift, now, pounds: pounds, added: plus.isNotEmpty),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 0),
