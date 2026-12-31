@@ -232,10 +232,11 @@ class SetPage extends StatelessWidget {
     final small = size.height < 600;
     final header = WorkoutHeader(actions, undo: undo, short: small, right: placeButton(actions, workout, row));
     final how = small || side || _large(context) ? null : howText(row.exercise);
-    final picture = !side && !_large(context) && hasClip(row.exercise.clipId);
+    // On a small phone the numbers come before the picture: "How to do it" has it.
+    final picture = !small && !side && !_large(context) && hasClip(row.exercise.clipId);
     final name = Headline(
       headingName(live.workout!, row.exercise),
-      AppType.next.copyWith(fontSize: 32, height: 1.05),
+      AppType.next.copyWith(fontSize: small ? 28 : 32, height: 1.05),
       header: true,
     );
     final top = [
@@ -258,7 +259,7 @@ class SetPage extends StatelessWidget {
                 ],
               ),
             ),
-            if (picture) readAt(1.2, _Picture(row.exercise, key: ValueKey(row.exercise.id), height: small ? 132 : 190)),
+            if (picture) readAt(1.2, _Picture(row.exercise, key: ValueKey(row.exercise.id), height: 190)),
           ],
         ),
       ),
@@ -353,7 +354,7 @@ class SetPage extends StatelessWidget {
         child: InkWell(
           onTap: () => actions.sets(row),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(24, small ? 8 : 18, 24, small ? 4 : 10),
+            padding: EdgeInsets.fromLTRB(24, small ? 0 : 18, 24, small ? 0 : 10),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Align(
@@ -410,7 +411,15 @@ class SetPage extends StatelessWidget {
       child: InkWell(
         onTap: () => actions.chooseWeight(row, at),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: _large(context) ? 56 : (small || side ? 72 : 104)),
+          constraints: BoxConstraints(
+            minHeight: _large(context)
+                ? 56
+                : (small
+                      ? 64
+                      : side
+                      ? 72
+                      : 104),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
@@ -467,7 +476,15 @@ class SetPage extends StatelessWidget {
       child: InkWell(
         onTap: () => actions.type(row, at, field),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: large ? 56 : (small || side ? 72 : 104)),
+          constraints: BoxConstraints(
+            minHeight: large
+                ? 56
+                : (small
+                      ? 64
+                      : side
+                      ? 72
+                      : 104),
+          ),
           // Large words put the unit and last time under the number where they do not fit beside it.
           child: large
               ? Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [Headline(text, style), ?about])
