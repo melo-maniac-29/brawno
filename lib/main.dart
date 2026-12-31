@@ -14,6 +14,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/plans_tab.dart';
+import 'package:fit_app/progress/drive_start.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
     beside = Beside(team!);
   }
   await startCoaching();
+  unawaited(startDriveBackup());
   runApp(const FitApp());
 }
 

@@ -53,6 +53,32 @@ backup file.
   picture, without the place, date or anything else its file said. The app keeps the last picture it handed over until the next file you share; your photo stays
   where it was.
 
+## Backup to your Google Drive
+
+Only in a build with online features, on a phone with Google's services. It is off until you turn on **Google Drive**
+under **Backup**. It needs no Brawno account, and our service never hears of it: the files go from your phone to
+Google and nowhere else.
+
+Turning it on asks Google for one permission: the app's own hidden folder in your Drive (`drive.appdata`). With it
+the app cannot see any of your other files. Google gives the app a short-lived key, which it holds in memory only. It
+is never written down and never sent to us.
+
+- **What lies there:** backup files, as **Make a backup** makes them, so everything you have: treat them as private.
+  Each is marked with your phone's name, when it was made and how many workouts it holds. Each phone keeps its newest
+  three and leaves the other phones' alone. We do not encrypt them: Google keeps them as it keeps the rest of your
+  Drive, under its [privacy policy](https://policies.google.com/privacy).
+- **Who can read them:** this app on a phone with your Google account, and Google. Other apps cannot, we cannot, and
+  you do not see them among your files in Drive.
+- **When they are made:** when you turn it on; after that at most once a day, only when something changed, after a
+  workout or when you leave the app, and on Wi‑Fi. **Back up now** does it at once, on any connection.
+- **How to delete them:** turn the switch off and choose **Turn off and delete them**, which deletes the backups of
+  every phone. Or in Google Drive on a computer: **Settings**, **Manage apps**, Brawno, **Delete hidden app data**.
+  Uninstalling the app or deleting a Brawno account does not delete them. To take the permission back, remove Brawno
+  in your [Google Account](https://myaccount.google.com/connections).
+
+Signing out of Brawno leaves this backup on: it is not part of your account with us. That it is on, an id that tells
+your phones apart and when the last backup was are kept in a file on your phone that Android does not copy.
+
 ## Online features
 
 Only in a build that has them. Without an account you can browse and search published plans, open shared links and
@@ -261,7 +287,7 @@ The alert at the end of a rest is made on your phone. You can turn it off.
 ## Deleting
 
 Uninstalling the app, or clearing its storage in Android's settings, deletes its data from the phone. Files you
-shared and Android's own backups are not deleted by this. Nor is an online account: delete it in the app first.
+shared, backups in your Google Drive and Android's own backups are not deleted by this. Nor is an online account: delete it in the app first.
 
 ## Questions
 
