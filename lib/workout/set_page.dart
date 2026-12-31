@@ -7,8 +7,10 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -66,7 +68,7 @@ class RestLine extends StatelessWidget {
         spacing: 16,
         children: [
           Text(words, style: bold, semanticsLabel: left == null ? null : 'Rest, $seconds seconds left'),
-          if (left == null) QuietAction('+30 seconds', onTap, says: '30 seconds more rest'),
+          if (left == null) QuietAction('30 seconds more', onTap, says: '30 seconds more rest'),
         ],
       ),
     );
@@ -80,7 +82,7 @@ class RestLine extends StatelessWidget {
   }
 }
 
-/// The picture of the first three times. It moves three times, then rests; a tap plays it again.
+/// The exercise in its tall pill. It moves three times, then rests; a tap plays it again.
 class _Picture extends StatefulWidget {
   const _Picture(this.exercise, {super.key, required this.height});
   final Exercise exercise;
@@ -100,11 +102,86 @@ class _PictureState extends State<_Picture> {
     label: 'Picture of ${widget.exercise.name}, play again',
     excludeSemantics: true,
     onTap: () => setState(() => _again++),
-    child: SizedBox(
+    child: Container(
+      width: widget.height * 2 / 3,
       height: widget.height,
-      child: ExerciseImage(key: ValueKey(_again), pictureId(widget.exercise), moving: true),
+      padding: const EdgeInsets.all(10),
+      decoration: ShapeDecoration(color: context.colors.up, shape: const StadiumBorder()),
+      child: ExerciseImage(key: ValueKey(_again), pictureId(widget.exercise), height: widget.height - 20, moving: true),
     ),
   );
+}
+
+/// The sets side by side: what was lifted in those done, the one in hand dark, those to come soft.
+class SetPills extends StatelessWidget {
+  const SetPills({super.key, required this.row, required this.current, this.only});
+  final WorkoutExercise row;
+  final int? current;
+
+  /// Instead of the pills, where an exercise of one set says where it is in its part.
+  final String? only;
+
+  /// "45 x 10", or what else the set has.
+  String _lifted(Values v) {
+    final e = row.exercise;
+    final weight = fieldsFor(e).contains(Field.weight) ? v.weightGrams : null;
+    final reps = v.reps;
+    if (weight != null && reps != null) return '${Amount(e, Field.weight).text(weight)} x $reps';
+    return setLine(e, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    var number = 0;
+    // Larger than this, the pills would push the numbers off the page.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+    Widget pill(String words, {bool done = false, bool now = false}) {
+      final (back, ink) = now
+          ? (c.ink, c.bg)
+          : done
+          ? (Skies.done.outer, AppColors.light.ink)
+          : (c.up, c.ink);
+      return Container(
+        constraints: const BoxConstraints(minHeight: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: ShapeDecoration(color: back, shape: const StadiumBorder()),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            if (done) Glyph(Glyphs.check, size: 17, stroke: 3, color: ink),
+            Flexible(
+              child: Text(
+                words,
+                textScaler: scaler,
+                style: AppType.weight(600, 16).copyWith(color: ink, height: 1.2),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (only != null)
+          pill(only!, now: true)
+        else
+          for (final set in row.sets)
+            () {
+              final warmUp = set.setType == SetType.warmUp;
+              if (!warmUp) number++;
+              final done = set.doneAtMs != null, now = set.id == current;
+              final name = warmUp ? 'Warm-up' : 'Set $number';
+              final lifted = done ? _lifted(set.values) : '';
+              return pill(lifted.isEmpty ? name : lifted, done: done, now: now);
+            }(),
+      ],
+    );
+  }
 }
 
 class SetPage extends StatelessWidget {
@@ -115,7 +192,6 @@ class SetPage extends StatelessWidget {
     required this.at,
     required this.editing,
     required this.undo,
-    required this.first,
     this.restLine,
   });
   final WorkoutActions actions;
@@ -127,9 +203,6 @@ class SetPage extends StatelessWidget {
   /// A done set gone back to.
   final bool editing;
   final bool undo;
-
-  /// One of the first three times of this exercise.
-  final bool first;
   final Widget? restLine;
 
   WorkoutSet? get _set => at < 0 ? null : row.sets[at];
@@ -160,30 +233,48 @@ class SetPage extends StatelessWidget {
     final side = size.width > size.height;
     final small = size.height < 600;
     final header = WorkoutHeader(actions, undo: undo, short: small, right: placeButton(actions, workout, row));
-    final middle = [_numbers(context, side: side, small: small), ?_under(context)];
+    final how = small || side || _large(context) ? null : howText(row.exercise);
+    // On a small phone the numbers come before the picture: "How to do it" has it.
+    final picture = !small && !side && !_large(context) && hasClip(row.exercise.clipId);
+    final name = Headline(
+      headingName(live.workout!, row.exercise),
+      AppType.next.copyWith(fontSize: small ? 28 : 32, height: 1.05),
+      header: true,
+    );
     final top = [
       ?restLine,
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-        child: readAt(
-          1,
-          Headline(
-            headingName(live.workout!, row.exercise),
-            small ? AppType.exercise.copyWith(fontSize: 31) : AppType.exercise,
-            header: true,
-          ),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  readAt(1, name),
+                  if (how != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: readAt(1.1, Text(how, style: AppType.text.copyWith(color: context.colors.dim))),
+                    ),
+                ],
+              ),
+            ),
+            if (picture) readAt(1.2, _Picture(row.exercise, key: ValueKey(row.exercise.id), height: 190)),
+          ],
         ),
       ),
-      ?_marks(context),
+      _pills(context, small: small),
       if (row.notes.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: readAt(3, Text(row.notes, style: AppType.text.copyWith(color: context.colors.dim))),
         ),
       // With large words there is no room to spare: the sets sheet has it.
       if (row.lastNote case final note? when at == 0 && !_large(context))
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: readAt(
             3,
             Text(
@@ -195,31 +286,12 @@ class SetPage extends StatelessWidget {
           ),
         ),
     ];
+    final middle = [_numbers(context, side: side, small: small), ?_under(context)];
     final large = _large(context);
-    Widget scroll(List<Widget> above, List<Widget> centred, {double pad = 12, Widget? below}) => LayoutBuilder(
-      builder: (context, room) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: room.maxHeight),
-          // The numbers stand in the middle of what is left.
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: above),
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: pad),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: centred),
-              ),
-              below ?? const SizedBox(),
-            ],
-          ),
-        ),
-      ),
+    Widget scroll(List<Widget> children) => SingleChildScrollView(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
-    final button = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: readAt(1, _button(context, height: small || side ? 80 : 92)),
-    );
+    final button = Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 8), child: readAt(1, _button(context)));
     if (side) {
       // Two halves: what it is on the left, what to do on the right.
       return SafeArea(
@@ -232,10 +304,7 @@ class SetPage extends StatelessWidget {
                 children: [
                   readAt(3, header),
                   TeamStrip(actions.together),
-                  Expanded(
-                    child: readAt(1, SingleChildScrollView(child: Column(children: _stretched(top)))),
-                  ),
-                  readAt(2, _textActions(context)),
+                  Expanded(child: readAt(1, scroll(_stretched(top)))),
                 ],
               ),
             ),
@@ -243,8 +312,9 @@ class SetPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: readAt(1, scroll(const [], middle, pad: 0))),
+                  Expanded(child: readAt(1, scroll(middle))),
                   readAt(2, button),
+                  readAt(2.5, _textActions(context)),
                 ],
               ),
             ),
@@ -255,10 +325,10 @@ class SetPage extends StatelessWidget {
     return WorkoutFrame(
       header: header,
       // With large words the text actions scroll too, or little else would be left to see.
-      body: scroll(top, middle, below: large ? _textActions(context) : null),
+      body: scroll([...top, ...middle, if (large) _textActions(context)]),
       foot: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [if (!large) readAt(2, _textActions(context)), button],
+        children: [button, if (!large) readAt(2.5, _textActions(context))],
       ),
     );
   }
@@ -267,26 +337,14 @@ class SetPage extends StatelessWidget {
     for (final item in list) SizedBox(width: double.infinity, child: item),
   ];
 
-  /// The sets as marks, and which this one is. It opens their sheet.
-  Widget? _marks(BuildContext context) {
+  /// The sets as pills. A tap on them opens their sheet.
+  Widget _pills(BuildContext context, {required bool small}) {
     final set = _set;
-    final dim = AppType.text.copyWith(color: context.colors.dim);
-    final single = row.sets.length == 1;
     // A warm-up or a stretch of one set says where it is in its part instead.
-    final around = row.section != Section.workout && single;
+    final around = row.section != Section.workout && row.sets.length == 1;
     final part = live.workout!.exercises.where((e) => e.section == row.section).toList();
-    final words = set == null
-        ? 'No sets'
-        : around
-        ? '${part.indexWhere((e) => e.id == row.id) + 1} of ${part.length}'
-        : setRow(row.sets, at);
-    final marks = [
-      for (final s in row.sets)
-        (warmup: s.setType == SetType.warmUp, done: s.doneAtMs != null, current: s.id == set?.id),
-    ];
-    final arrow = Glyph(Glyphs.forward, size: 16, color: context.colors.dim);
-    final text = words.isEmpty ? null : Text(words, style: dim);
-    final large = _large(context);
+    final place = around ? '${part.indexWhere((e) => e.id == row.id) + 1} of ${part.length}' : null;
+    final words = set == null ? 'No sets' : place ?? setRow(row.sets, at);
     return readAt(
       2,
       Semantics(
@@ -297,35 +355,15 @@ class SetPage extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: () => actions.sets(row),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: large
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (!around) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: SetMarks(marks)),
-                        Row(
-                          spacing: 10,
-                          children: [
-                            if (text != null) Flexible(child: text),
-                            arrow,
-                          ],
-                        ),
-                      ],
-                    )
-                  : Row(
-                      spacing: 10,
-                      children: [
-                        // Many sets make the marks narrower, long words take a second line.
-                        if (!around)
-                          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 148), child: SetMarks(marks)),
-                        if (text != null) Flexible(child: text),
-                        arrow,
-                      ],
-                    ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(24, small ? 0 : 18, 24, small ? 0 : 10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                heightFactor: 1,
+                child: SetPills(row: row, current: set?.id, only: set == null ? 'No sets' : place),
+              ),
             ),
           ),
         ),
@@ -336,59 +374,67 @@ class SetPage extends StatelessWidget {
   Widget _numbers(BuildContext context, {required bool side, required bool small}) {
     final c = context.colors;
     final set = _set;
-    final exercise = row.exercise;
     if (set == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: readAt(4, Text('No sets yet.', style: AppType.say)),
       );
     }
-    final picture = first && !side && !small && !_large(context) && hasClip(exercise.clipId) && !editing;
-    // On a small phone the numbers come before the sentences: "How to" has them.
-    final how = first && !small ? howText(exercise) : null;
-    final learn = [
-      if (picture) _Picture(exercise, key: ValueKey(exercise.id), height: _noWeight ? 300 : 150),
-      if (how != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: readAt(4, Text(how, style: AppType.text.copyWith(fontSize: 17, height: 1.35))),
-        ),
-    ];
-    if (_noWeight) {
-      final counts = row.sets.where((s) => s.setType != SetType.warmUp).length;
-      final reps = set.values.reps;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...learn,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: readAt(
-              4,
-              Text(
-                reps == null ? '${plural(counts, 'set')}.' : '$reps times, ${plural(counts, 'set')}.',
-                style: AppType.weight(600, 17),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    final gap = small || side ? 8.0 : 20.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...learn,
-        for (final (i, field) in _fields.indexed) ...[
-          if (i > 0) SizedBox(height: gap),
-          readAt(4.0 + i / 10, _number(context, field, small: small, side: side)),
-        ],
+        for (final (i, field) in _fields.indexed)
+          readAt(
+            4.0 + i / 10,
+            field == Field.weight && _noWeight
+                ? _noWeightYet(context, small: small, side: side)
+                : _number(context, field, small: small, side: side),
+          ),
         if (editing && set.doneAtMs != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Text('You did this set. Change it, then Save.', style: AppType.text.copyWith(color: c.dim)),
           ),
       ],
+    );
+  }
+
+  /// Where the weight will stand, the first time: what to choose.
+  Widget _noWeightYet(BuildContext context, {required bool small, required bool side}) {
+    final reps = _set!.values.reps;
+    const title = 'Choose a weight';
+    final help = reps == null ? 'a light one to start' : 'one you could lift $reps times';
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$title, $help',
+      onTap: () => actions.chooseWeight(row, at),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => actions.chooseWeight(row, at),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: _large(context)
+                ? 56
+                : (small
+                      ? 64
+                      : side
+                      ? 72
+                      : 104),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Headline(title, AppType.next.copyWith(height: 1.1)),
+                Text(help, style: AppType.say.copyWith(color: context.colors.dim)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -401,32 +447,56 @@ class SetPage extends StatelessWidget {
     final text = value == null ? '–' : amount.text(value);
     final unit = unitOf(exercise, field);
     final large = _large(context);
-    var style = AppType.number(text.length, large: large);
-    if (small) style = style.copyWith(fontSize: text.length >= 4 ? 52 : 72);
-    if (side) style = style.copyWith(fontSize: text.length >= 4 ? 66 : 80);
+    final size = large
+        ? AppType.number(text.length, large: true).fontSize!
+        : small
+        ? 64.0
+        : side
+        ? 80.0
+        : 88.0;
+    final style = AppType.number(1).copyWith(fontSize: size, letterSpacing: size * -0.05);
     final says = '${value == null ? 'No' : text} ${spokenUnit(exercise, field)}'.trim();
+    final before = set.previous == null ? null : amount.of(set.previous!);
+    final was = before == null ? null : 'was ${amount.text(before)}';
+    final about = unit.isEmpty && was == null
+        ? null
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (unit.isNotEmpty) Text(unit, style: AppType.weight(600, 16).copyWith(height: 1.2)),
+              if (was != null) Text(was, style: AppType.small.copyWith(color: context.colors.dim)),
+            ],
+          );
     final label = Semantics(
       container: true,
       button: true,
       label: '$says, type a number',
+      hint: was == null ? null : '$was last time',
       onTap: () => actions.type(row, at, field),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => actions.type(row, at, field),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 8,
-            children: [
-              Flexible(child: Headline(text, style)),
-              if (unit.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.only(bottom: style.fontSize! * 0.08),
-                  child: Text(unit, style: AppType.weight(600, 18).copyWith(color: context.colors.dim, height: 1.1)),
-                ),
-            ],
+          constraints: BoxConstraints(
+            minHeight: large
+                ? 56
+                : (small
+                      ? 64
+                      : side
+                      ? 72
+                      : 104),
           ),
+          // Large words put the unit and last time under the number where they do not fit beside it.
+          child: large
+              ? Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [Headline(text, style), ?about])
+              : Row(
+                  spacing: 8,
+                  children: [
+                    Flexible(child: Headline(text, style)),
+                    ?about,
+                  ],
+                ),
         ),
       ),
     );
@@ -458,10 +528,11 @@ class SetPage extends StatelessWidget {
               ],
             )
           : Row(
-              spacing: 4,
               children: [
                 Expanded(child: label),
+                const SizedBox(width: 8),
                 button(-1),
+                const SizedBox(width: 10),
                 button(1),
               ],
             ),
@@ -495,7 +566,7 @@ class SetPage extends StatelessWidget {
     final reason = step != null && set.setType == SetType.normal && !editing ? reasonFor(row.exercise, step) : null;
     if (line.isEmpty && record == null && reason == null) return null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
       child: readAt(
         5,
         Column(
@@ -515,13 +586,17 @@ class SetPage extends StatelessWidget {
     final open = set != null && set.doneAtMs == null;
     final swappable = row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
       child: Wrap(
+        alignment: WrapAlignment.spaceAround,
         spacing: 32,
         children: [
           readAt(1, QuietAction('How to do it', () => actions.howTo(row))),
           if (editing && set != null && set.doneAtMs != null) ...[
             readAt(2, QuietAction('Mark as not done', () => actions.notDone(set.id))),
+          ] else if (row.section != Section.workout) ...[
+            // A warm-up or a stretch stays quiet: one word opens what else can be done.
+            readAt(2, QuietAction('More', () => _more(context))),
           ] else ...[
             if (swappable)
               readAt(
@@ -531,14 +606,6 @@ class SetPage extends StatelessWidget {
                   () => actions.swap(row),
                 ),
               ),
-            if (row.section != Section.workout)
-              readAt(
-                2,
-                QuietAction(
-                  row.section == Section.warmUp ? 'Skip the warm-up' : 'Skip the stretch',
-                  () => actions.skipPart(row.section),
-                ),
-              ),
             if (_timed && open) readAt(3, QuietAction('I did this one', () => actions.doneAlready(row, at))),
           ],
         ],
@@ -546,18 +613,40 @@ class SetPage extends StatelessWidget {
     );
   }
 
-  Widget _button(BuildContext context, {required double height}) {
+  /// What else a warm-up or a stretch offers.
+  Future<void> _more(BuildContext context) async {
     final set = _set;
-    if (set == null) return BigButton('Add a set', () => actions.addSet(row), tall: true, height: height);
-    if (set.doneAtMs != null) return BigButton('Save', () => actions.done(row, at), tall: true, height: height);
-    if (_noWeight) return BigButton('Choose a weight', () => actions.chooseWeight(row, at), tall: true, height: height);
-    if (_timed) return BigButton('Start', () => actions.done(row, at), tall: true, height: height);
+    final swappable = row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
+    final chosen = await openSheet<VoidCallback>(context, (context) {
+      Widget choice(String words, VoidCallback action) => SheetRow(
+        onTap: () => Navigator.pop(context, action),
+        child: Text(words, style: AppType.weight(600, 17)),
+      );
+      return SheetPage(headingName(live.workout!, row.exercise), [
+        if (swappable)
+          choice(usesAMachine(row.exercise) ? 'Machine taken?' : 'Another exercise', () => actions.swap(row)),
+        choice(
+          row.section == Section.warmUp ? 'Skip the warm-up' : 'Skip the stretch',
+          () => actions.skipPart(row.section),
+        ),
+        if (_timed && set!.doneAtMs == null) choice('I did this one', () => actions.doneAlready(row, at)),
+      ]);
+    });
+    chosen?.call();
+  }
+
+  Widget _button(BuildContext context) {
+    final set = _set;
+    if (set == null) return BigButton('Add a set', () => actions.addSet(row));
+    if (set.doneAtMs != null) return BigButton('Save', () => actions.done(row, at));
+    if (_noWeight) return BigButton('Choose a weight', () => actions.chooseWeight(row, at));
+    if (_timed) return BigButton('Start', () => actions.done(row, at));
     final number = setName(row.sets, at);
     final spoken = [
       'Done',
       if (set.setType == SetType.warmUp) 'warm-up set' else if (number.isNotEmpty) 'set ${number.split(' ')[1]}',
       setLine(row.exercise, set.values, spoken: true),
     ].where((part) => part.isNotEmpty).join(', ');
-    return BigButton('Done', () => actions.done(row, at), tall: true, height: height, says: spoken);
+    return BigButton('Done', () => actions.done(row, at), says: spoken);
   }
 }

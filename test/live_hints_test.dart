@@ -28,16 +28,18 @@ void main() {
   useLiveModel();
   setUp(() async => settings.value = await store.settings());
 
-  testWidgets('a workout asks first, before Android does', (tester) async {
+  testWidgets('the first rest asks first, before Android does', (tester) async {
     alert.permitted = false;
     await tester.begin();
+    expect(find.text(question), findsNothing, reason: 'not before anything was done');
+    await tester.hit(done());
     expect(find.text(question), findsOneWidget);
     expect((alert.asked, alert.at), (0, null));
 
     await tester.hit(find.text('Yes, tell me'));
     expect(alert.asked, 1);
     expect(find.text(question), findsNothing);
-    await tester.hit(done());
+    // The rest that runs is told of at once.
     expect(alert.at, 1090000);
   });
 
@@ -46,10 +48,12 @@ void main() {
       alert.permitted = false;
       alert.grants = grants;
       await tester.begin();
+      await tester.hit(done());
       await tester.hit(find.text(answer));
       expect((alert.asked, alert.at), (asked, null));
       expect((await tester.runAsync(store.settings))!.noAlerts, isTrue);
 
+      await tester.hit(find.text('Skip rest'));
       await tester.hit(done());
       expect((alert.asked, alert.at), (asked, null));
       await tester.pumpWidget(const SizedBox());
@@ -63,6 +67,7 @@ void main() {
     alert.permitted = false;
     tester.view.physicalSize = const Size(320, 640);
     await tester.begin(textScale: 2);
+    await tester.hit(done());
     expect(tester.takeException(), isNull);
     expect(find.text(question), findsOneWidget);
     await tester.hit(find.text('No, thanks'));

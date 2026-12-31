@@ -38,8 +38,8 @@ class PadKey extends StatelessWidget {
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        backgroundColor: ok ? c.ink : c.up2,
-        foregroundColor: ok ? c.bg : c.ink,
+        backgroundColor: ok ? c.hot : c.up,
+        foregroundColor: ok ? c.onHot : c.ink,
         shape: const StadiumBorder(),
         textStyle: AppType.weight(600, 20),
         elevation: 0,
@@ -155,8 +155,8 @@ class _NumberPadState extends State<NumberPad> {
       setState(
         () => _error = switch (amount.field) {
           Field.reps => 'Type a number from 1 to 9999.',
-          Field.duration => 'Enter a positive time in seconds or as minutes:seconds, like 1:30.',
-          _ => 'Enter a valid number in ${amount.unit}.',
+          Field.duration => 'Type seconds, or minutes like 1:30.',
+          _ => 'Type a number in ${amount.unit}.',
         },
       );
       return;

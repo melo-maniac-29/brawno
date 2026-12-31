@@ -1,4 +1,6 @@
 // The scene: the sun sinks as a rest passes, and words on it can be read.
+import 'dart:ui' as ui;
+
 import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,14 +36,26 @@ void main() {
       for (final left in [1.0, 0.5, 0.0]) ScenePainter.sun(Time.rest, size, left).$1.dy,
     ];
     expect(heights, [...heights]..sort());
-    // At its lowest the sun's foot is behind the hills, which begin at 0.6 of the height. The digits stand in
-    // its middle: in the middle of the page the first hill is at about 0.77, below them.
-    final (centre, radius) = ScenePainter.sun(Time.rest, size, 0);
-    expect(centre.dy + radius, greaterThan(size.height * 0.6));
-    expect(centre.dy + radius / 2, lessThan(size.height * 0.76));
     const a = ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.5);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.5)), isFalse);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff0c0b0b), progress: 0.4)), isTrue);
+  });
+
+  testWidgets('a rest begins with the sun clear of the hills and ends with it behind them', (tester) async {
+    const size = Size(390, 560);
+    for (final (left, shows) in [(1.0, true), (0.0, false)]) {
+      final (centre, radius) = ScenePainter.sun(Time.rest, size, left);
+      final pixels = await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        ScenePainter(Time.rest, Skies.dusk, const Color(0xff0c0b0b), progress: left).paint(Canvas(recorder), size);
+        final image = await recorder.endRecording().toImage(size.width.toInt(), size.height.toInt());
+        return (await image.toByteData())!;
+      });
+      // Near the foot of the sun.
+      final at = ((centre.dy + radius * 0.9).floor() * size.width.toInt() + centre.dx.floor()) * 4;
+      final there = Color.fromARGB(255, pixels!.getUint8(at), pixels.getUint8(at + 1), pixels.getUint8(at + 2));
+      expect(there == Skies.dusk.sun, shows, reason: 'at $left: $there');
+    }
   });
 
   test('words on a sky can be read, also where a band of the sun runs under them', () {

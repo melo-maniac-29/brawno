@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 // The workout, one set at a time, and the rest between sets.
 import 'package:fit_app/app.dart';
@@ -7,12 +8,16 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/number_pad.dart';
 import 'package:fit_app/workout/open_workout.dart';
+import 'package:fit_app/workout/rest_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
+import 'package:fit_app/workout/set_page.dart';
 import 'package:fit_app/workout/workout_page.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -99,18 +104,86 @@ void main() {
 
   testWidgets('one tap on Done completes the prefilled set and starts the rest', (tester) async {
     await tester.open();
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
     expect(find.text('1 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(live.done, 1);
+    // The very first rest says what it is, once.
+    expect(find.text('Now rest. The sun shows how long.'), findsOneWidget);
+    expect(find.text('Rest'), findsNothing);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Next, set 2 of 3'), findsOneWidget);
     expect(find.text('22.5 kg, 10 times'), findsOneWidget);
     expect(find.text('10 times'), findsOneWidget, reason: 'what was just done');
     await tester.hit(find.text('Skip rest'));
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
     expect(number('22.5 kilograms'), findsOneWidget);
     expect(number('10 times'), findsOneWidget);
+  });
+
+  testWidgets('the sets are pills: what was lifted, the one in hand, those to come', (tester) async {
+    await tester.open();
+    Finder pill(String words) => find.descendant(of: find.byType(SetPills), matching: find.text(words));
+    expect([pill('Set 1'), pill('Set 2'), pill('Set 3')].map((f) => f.evaluate().length), [1, 1, 1]);
+    await tester.hit(done());
+    await tester.hit(find.text('Skip rest'));
+    expect(pill('22.5 x 10'), findsOneWidget);
+    expect(pill('Set 1'), findsNothing);
+    expect(pill('Set 2'), findsOneWidget);
+  });
+
+  for (final size in const [Size(390, 844), Size(360, 780)]) {
+    testWidgets('the time stays on the sun from the start of a rest to its end ($size)', (tester) async {
+      await tester.open(size: size);
+      await tester.hit(done());
+      for (final (passed, shown) in [(0, '1:30'), (45000, '0:45'), (44000, '0:01')]) {
+        clock += passed;
+        await tester.pump(const Duration(seconds: 1));
+        final scene = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is ScenePainter);
+        final box = tester.getRect(scene);
+        final digits = tester.getRect(find.text(shown)).shift(-box.topLeft);
+        final pixels = await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          (tester.widget<CustomPaint>(scene).painter! as ScenePainter).paint(Canvas(recorder), box.size);
+          final image = await recorder.endRecording().toImage(box.width.ceil(), box.height.ceil());
+          return (await image.toByteData())!;
+        });
+        // The line box has room above and below the digits themselves.
+        final ink = digits.deflate(digits.height * 0.15);
+        for (var y = ink.top; y < ink.bottom; y += 3) {
+          for (var x = ink.left; x < ink.right; x += 3) {
+            final at = (y.floor() * box.width.ceil() + x.floor()) * 4;
+            final behind = Color.fromARGB(255, pixels!.getUint8(at), pixels.getUint8(at + 1), pixels.getUint8(at + 2));
+            final light = behind.computeLuminance() + 0.05, dark = AppColors.dark.onHot.computeLuminance() + 0.05;
+            expect(light / dark, greaterThanOrEqualTo(4.5), reason: '$shown at $x,$y on $behind');
+          }
+        }
+        // And the heading stands clear above the sun.
+        final (centre, radius) = ScenePainter.sun(Time.rest, box.size, Sunset.part(live.restLeft!, 90));
+        expect(
+          tester.getRect(find.text('Now rest. The sun shows how long.')).bottom - box.top,
+          lessThan(centre.dy - radius),
+        );
+      }
+    });
+  }
+
+  testWidgets('the second rest, and every rest of a second workout, needs no explaining', (tester) async {
+    await tester.open();
+    await tester.hit(done());
+    await tester.hit(find.text('Skip rest'));
+    await tester.hit(done());
+    expect(find.text('Rest until the sun is down'), findsOneWidget);
+    expect(find.textContaining('Now rest'), findsNothing);
+    await tester.runAsync(() async {
+      await live.finish(name: 'Upper', notes: '', endedMs: clock + 1000, updateRoutine: false);
+      await live.start(await upper());
+    });
+    await tester.show(const SizedBox());
+    await tester.show(const LivePage());
+    await tester.ready();
+    await tester.hit(done());
+    expect(find.text('Rest until the sun is down'), findsOneWidget);
   });
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
@@ -130,7 +203,7 @@ void main() {
     await tester.tapAt(at);
     await tester.answer();
     expect(live.done, 1);
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
   });
 
   testWidgets('a tap just after Done does not skip the rest it started', (tester) async {
@@ -383,7 +456,7 @@ void main() {
     await tester.hit(find.text('Skip rest'));
     await tester.hit(find.text('Undo'));
     expect(live.done, 0);
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
 
     await tester.hit(done());
     await tester.hit(find.text('Skip rest'));
@@ -427,7 +500,7 @@ void main() {
     expect(find.text('Next'), findsOneWidget, reason: 'the other one again');
     expect(find.text('Dumbbell press'), findsOneWidget);
     await tester.hit(find.text('Skip rest'));
-    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(onSet('Set 2 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(find.text('Lat pulldown'), findsOneWidget);
   });
@@ -470,7 +543,7 @@ void main() {
     clock += 38000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.text('+30 seconds'));
+    await tester.hit(find.text('30 seconds more'));
     expect(find.text('1:22'), findsOneWidget);
     expect(live.workout!.rest!.fullS, 120);
     await tester.hit(find.text('Skip rest'));
@@ -498,8 +571,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Rest is over'), findsOneWidget);
-    expect(find.text('+30 seconds'), findsOneWidget);
-    expect(find.text('Set 2 of 3'), findsOneWidget);
+    expect(find.text('30 seconds more'), findsOneWidget);
+    expect(onSet('Set 2 of 3'), findsOneWidget);
     // A finger on its way to "+30 s" does not do the set.
     await tester.tap(done(), warnIfMissed: false);
     await tester.answer();
@@ -507,7 +580,7 @@ void main() {
     expect(buzzes, 2);
     expect(said, ['Rest is over. Dumbbell bench press, set 2 of 3, 22.5 kilograms, 10 times.']);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.hit(find.text('+30 seconds'));
+    await tester.hit(find.text('30 seconds more'));
     expect(find.text('0:30'), findsOneWidget);
     clock += 30000;
     await tester.pump(const Duration(milliseconds: 600));
@@ -660,7 +733,7 @@ void main() {
 
     await type(',');
     expect(find.byType(NumberPad), findsOneWidget);
-    expect(find.textContaining('Enter a valid number'), findsOneWidget);
+    expect(find.textContaining('Type a number in'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('Delete'));
     await tester.hit(find.text('OK'));
     expect(live.benchSets[0].values.weightGrams, 22500);
@@ -713,10 +786,14 @@ void main() {
         item(bench, [planned(reps: 10), planned(reps: 10)]),
       ]),
     );
-    expect(find.text('10 times, 2 sets.'), findsOneWidget);
+    // The same page: the weight's place asks, and times stands where it always does.
+    expect(find.text('one you could lift 10 times'), findsOneWidget);
+    expect(number('10 times'), findsOneWidget);
+    expect(find.bySemanticsLabel('More times'), findsOneWidget);
+    expect(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'), findsOneWidget);
     expect(done(), findsNothing);
-    await tester.hit(find.widgetWithText(BigButton, 'Choose a weight'));
-    expect(find.textContaining('Choose a light weight.', findRichText: true), findsOneWidget);
+    await tester.hit(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'));
+    expect(find.textContaining('Stop while you could still do 2 more.', findRichText: true), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More kg'));
     await tester.hit(find.text('OK'));
     expect([for (final set in live.benchSets) set.values.weightGrams], [1000, 1000]);
@@ -759,13 +836,13 @@ void main() {
         ]),
       ]),
     );
-    expect(find.text('Warm-up set'), findsOneWidget);
+    expect(onSet('Warm-up set'), findsOneWidget);
     expect(find.text('Easy and slow. It only wakes the muscles.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 1 of 2, lighter set'), findsOneWidget);
+    expect(onSet('Set 1 of 2, lighter set'), findsOneWidget);
     expect(find.text('Straight on, without rest.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 2 of 2, all you can'), findsOneWidget);
+    expect(onSet('Set 2 of 2, all you can'), findsOneWidget);
     expect(find.text('As many as you can with good form.'), findsOneWidget);
   });
 
@@ -784,7 +861,10 @@ void main() {
     });
     await tester.show(const LivePage());
     await tester.ready();
-    expect(find.text('Last time 45 kg: 10'), findsOneWidget);
+    // Last time stands beside each number, not in a line of its own.
+    expect(find.textContaining('Last time'), findsNothing);
+    expect(find.text('was 45'), findsOneWidget);
+    expect(find.text('was 10'), findsOneWidget);
     expect(find.text('10 every time. Try 2.5 kg more.'), findsOneWidget);
     expect(number('47.5 kilograms'), findsOneWidget);
   });
@@ -976,7 +1056,7 @@ void main() {
     await tester.hit(done());
     final next = tester.getRect(find.text('22.5 kg, 10 times'));
     expect(next.left, greaterThan(390));
-    expect(next.bottom, lessThan(tester.getRect(find.text('+30 seconds')).top));
+    expect(next.bottom, lessThan(tester.getRect(find.text('30 seconds more')).top));
     expect(tester.getRect(find.text('1:30')).right, lessThan(390));
     expect(tester.takeException(), isNull);
   });
@@ -1245,9 +1325,9 @@ void main() {
     await tester.hit(done());
     expect(tester.readOrder(), [
       'Dumbbell press',
-      'Set 2 of 3, see and change the sets',
-      'Picture of Dumbbell bench press, play again',
       startsWith('Sit with the dumbbells'),
+      'Picture of Dumbbell bench press, play again',
+      'Set 2 of 3, see and change the sets',
       '22.5 kilograms, type a number',
       'Less weight',
       'More weight',

@@ -182,7 +182,7 @@ void main() {
     expect(find.text('There is nothing to save. End this workout?'), findsOneWidget);
     expect(_finish, findsNothing);
     await tester.hit(find.widgetWithText(BigButton, 'Go on'));
-    expect(find.text('Set 1 of 3'), findsOneWidget);
+    expect(onSet('Set 1 of 3'), findsOneWidget);
     await tester.finishNow();
     await tester.hit(find.text('End it'));
     expect(live.workout, null);
@@ -254,14 +254,16 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.save();
 
-    expect(find.bySemanticsLabel('Done, Upper, 52 minutes, 2 sets'), findsOneWidget);
-    expect(find.text('Upper, 52\u00a0min'), findsOneWidget);
-    expect(find.text('2 sets'), findsOneWidget);
+    expect(find.bySemanticsLabel('Done, Upper'), findsOneWidget);
+    expect(find.bySemanticsLabel('52 minutes'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 sets'), findsOneWidget);
+    expect(find.textContaining('new best'), findsNothing, reason: 'none is not said');
+    // Without a new best, the exercise with the most work.
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^This week, .*Thursday done')), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Friday: Push, \d+\smin$')), findsOneWidget);
+    expect(find.text('Next is Push, on Friday.'), findsOneWidget);
     expect(find.textContaining('Trained'), findsNothing);
-    expect(find.text('Your best so far'), findsNothing);
+    expect(find.textContaining('Your best'), findsNothing);
 
     await tester.hit(find.widgetWithText(BigButton, 'Close'));
     expect(find.byType(DonePage), findsNothing);
@@ -278,11 +280,11 @@ void main() {
       for (final n in tester.semantics.simulatedAccessibilityTraversal())
         if (n.label != '') n.label.split('\n').first,
     ];
-    expect(heard.first, 'Done, Upper, 52 minutes, 2 sets');
-    expect(heard[1], 'Next');
-    expect(heard[2], startsWith('Friday: Push, '));
-    expect(heard.sublist(3, 7), ['Add a note', 'Fix a mistake', 'Share a picture', 'Close']);
-    expect(heard[7], startsWith('This week, '));
+    expect(heard.sublist(0, 4), ['Done, Upper', 'That was the first one.', '52 minutes', '2 sets']);
+    expect(heard[4], 'Dumbbell bench press');
+    expect(heard[5], 'Next is Push, on Friday.');
+    expect(heard.sublist(6, 10), ['Close', 'Add a note', 'Fix a mistake', 'Share a picture']);
+    expect(heard[10], startsWith('This week, '));
     expect(heard, isNot(contains('Share your week')), reason: 'the week is not whole yet');
     handle.dispose();
   });
@@ -295,9 +297,9 @@ void main() {
     }
     await tester.finishAfter(1);
     await tester.save();
-    expect(find.text('1 set. That is your whole week.'), findsOneWidget);
+    expect(find.text('That is your whole week.'), findsOneWidget);
     expect(find.text('Share your week'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Monday: Push, ')), findsOneWidget);
+    expect(find.text('Next is Push, on Monday.'), findsOneWidget);
   });
 
   testWidgets('a week with nothing planned is not said to be whole', (tester) async {
@@ -339,7 +341,7 @@ void main() {
     await tester.pump(Settle.time);
     await tester.finishNow();
     await tester.save();
-    expect(find.textContaining(RegExp(r'^Friday: Today, ')), findsOneWidget);
+    expect(find.text('Still to do today: Today.'), findsOneWidget);
   });
 
   for (final (grams, reps, said) in [
@@ -427,8 +429,13 @@ void main() {
     await tester.finishAfter(1);
     await tester.save();
     expect(find.byType(DayBars), findsNothing);
-    expect(find.text('Next'), findsNothing);
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.textContaining('Next is'), findsNothing);
+    expect(find.text('Done.'), findsOneWidget);
+    expect(find.text('That was the first one.'), findsOneWidget);
+    // One set is a page too: the time, the set and what was lifted.
+    expect(find.bySemanticsLabel('1 set'), findsOneWidget);
+    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('22.5 kg'), findsOneWidget);
   });
 
   testWidgets('a new best says what it was before', (tester) async {
@@ -448,8 +455,10 @@ void main() {
     );
     final handle = tester.ensureSemantics();
     await tester.save();
-    expect(find.text('Your best so far'), findsOneWidget);
-    expect(find.text('25 kg, before 22.5 kg'), findsOneWidget);
+    expect(find.textContaining('the first one'), findsNothing);
+    expect(find.bySemanticsLabel('1 new best'), findsOneWidget);
+    expect(find.text('Your best, before 22.5 kg'), findsOneWidget);
+    expect(find.text('25 kg'), findsOneWidget);
     expect(find.bySemanticsLabel('Dumbbell bench press, 25 kilograms, before 22.5 kilograms'), findsOneWidget);
     handle.dispose();
   });
@@ -547,6 +556,6 @@ void main() {
     await tester.allDone(later: 90000);
     expect(find.textContaining(RegExp(r' in 1 min$')), findsOneWidget);
     await tester.hit(_finish);
-    expect(find.text('Upper, 1\u00a0min'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 minute'), findsOneWidget);
   });
 }

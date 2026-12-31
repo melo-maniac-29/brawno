@@ -59,8 +59,12 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   /// The set whose numbers come up after a rest.
   var _rises = false;
 
-  /// Whether this is one of the first three times of an exercise.
-  final _first = <String, bool>{};
+  /// Whether no workout was ever finished, so that the first rest says what it is.
+  var _firstEver = false;
+
+  /// Whether the alert question has had its turn on this page.
+  var _asked = false;
+
   int? _shown;
 
   @override
@@ -73,7 +77,9 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     }
     _report();
     _app;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askOnce());
+    store.workouts(limit: 1).then((done) {
+      if (mounted && done.isEmpty) setState(() => _firstEver = true);
+    }).ignore();
   }
 
   @override
@@ -107,7 +113,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     try {
       await _model.keepScreenOn(on);
     } catch (e) {
-      _model.error = 'The screen could not be kept awake: ${errorText(e)}';
+      _model.error = 'The screen may turn off: ${errorText(e)}';
       _report();
     }
   }
@@ -129,6 +135,11 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     }
     final ran = _resting;
     _resting = running ? rest!.afterSet : null;
+    // Asked when there is first something to tell: a rest that runs.
+    if (running && !_asked) {
+      _asked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askOnce());
+    }
     if (!running && ran != null && ran == rest?.afterSet) {
       _small = false;
       _rises = true;
@@ -167,18 +178,13 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     _model.touched();
   }
 
-  /// Fetches the 3D of the exercise in hand ahead of "How to", and counts its earlier times.
+  /// Fetches the 3D of the exercise in hand ahead of "How to".
   void _look(WorkoutExercise row) {
     final exercise = row.exercise;
     if (row.id != _shown) {
       _shown = row.id;
       if (hasClip(exercise.clipId)) clips.ensure(exercise.clipId!, female: settings.value.femaleBody).ignore();
     }
-    if (_first.containsKey(exercise.id)) return;
-    _first[exercise.id] = false;
-    store.exerciseHistory(exerciseId: exercise.id, limit: 3).then((times) {
-      if (mounted && times.length < 3) setState(() => _first[exercise.id] = true);
-    }).ignore();
   }
 
   @override
@@ -217,7 +223,8 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     final rest = workout.rest;
     final left = _model.restLeft;
     if (rest != null && left != null && !_small) {
-      return (('rest', rest.afterSet), RestPage(this, rest: rest, left: left));
+      final sets = exercises.expand((e) => e.sets).where((s) => s.doneAtMs != null).length;
+      return (('rest', rest.afterSet), RestPage(this, rest: rest, left: left, first: _firstEver && sets == 1));
     }
     if (exercises.isEmpty) return ('empty', EmptyPage(this));
     final opened = exercises.where((e) => e.id == _model.openedExercise).firstOrNull;
@@ -252,7 +259,6 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       at: at,
       editing: editing,
       undo: undo,
-      first: _first[row.exercise.id] ?? false,
       restLine: rest == null ? null : RestLine(left: left, onTap: left == null ? moreRest : showRest),
     );
     if (_rises) page = Rise(key: ValueKey(set?.id), duration: motion(context, 200), child: page);
@@ -404,7 +410,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       TextSpan(
         children: [
           TextSpan(text: 'Choose a light weight.', style: AppType.weight(600, 16)),
-          const TextSpan(text: ' At the end you should have two more in you.'),
+          const TextSpan(text: ' Stop while you could still do 2 more.'),
           if (barbell) TextSpan(text: ' The empty bar usually weighs $bar.'),
         ],
       ),

@@ -57,7 +57,10 @@ class Sunset extends StatelessWidget {
 }
 
 class RestPage extends StatelessWidget {
-  const RestPage(this.actions, {super.key, required this.rest, required this.left});
+  const RestPage(this.actions, {super.key, required this.rest, required this.left, this.first = false});
+
+  /// The very first rest of all, which says what it is.
+  final bool first;
   final WorkoutActions actions;
   final Rest rest;
   final Duration left;
@@ -82,7 +85,6 @@ class RestPage extends StatelessWidget {
       final name = setName(row.sets, at);
       if (row.id == done?.id) {
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(name.isEmpty ? 'Next' : 'Next, ${name.toLowerCase()}', style: dim),
             if (line.isNotEmpty) Headline(line, AppType.next),
@@ -90,37 +92,61 @@ class RestPage extends StatelessWidget {
         );
       }
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Next', style: dim),
           Headline(listName(row.exercise), AppType.next),
           const SizedBox(height: 4),
-          Text([name, line].where((part) => part.isNotEmpty).join(', '), style: AppType.text.copyWith(fontSize: 18)),
+          Text(
+            [name, line].where((part) => part.isNotEmpty).join(', '),
+            textAlign: TextAlign.center,
+            style: AppType.text.copyWith(fontSize: 18),
+          ),
         ],
       );
     }
 
     final record = done == null || doneAt < 0 ? null : recordText(done.exercise, done.sets[doneAt]);
-    final size = MediaQuery.sizeOf(context);
-    final side = size.width > size.height;
     final header = WorkoutHeader(
       actions,
       // The set this rest follows, also after the app was closed.
       undo: true,
       right: done == null ? null : placeButton(actions, workout, next?.$1 ?? done),
     );
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width > size.height;
+    // The sun needs this much height to stand clear under the heading; a phone too low for it and
+    // what comes next shows the time without the sun.
+    final sky = MediaQuery.paddingOf(context).top + 480;
+    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130 && size.height >= 720;
+    final said = Text(
+      first && apart ? 'Now rest. The sun shows how long.' : 'Rest until the sun is down',
+      textAlign: TextAlign.center,
+      style: AppType.weight(600, 19).copyWith(color: c.ink),
+    );
+    final heading = readAt(
+      1,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        // Over the sun it keeps to one line, so that it never reaches down to it.
+        child: Semantics(
+          header: true,
+          // Large words grow it less, so that what comes next stays in sight.
+          child: apart
+              ? FittedBox(fit: BoxFit.scaleDown, child: said)
+              : MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: said),
+        ),
+      ),
+    );
     final time = readAt(
       1,
       Semantics(
         container: true,
-        header: true,
         label: 'Rest, ${spokenTime(shown)}',
         excludeSemantics: true,
-        child: Column(
-          children: [
-            Text('Rest', style: dim),
-            Headline(formatClock(shown), AppType.time),
-          ],
+        // Already huge: on a short phone large words leave it be, so that the next set is in sight.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: size.height < 600 ? 1 : 2,
+          child: Headline(formatClock(shown), AppType.time),
         ),
       ),
     );
@@ -129,32 +155,43 @@ class RestPage extends StatelessWidget {
       if (or != null) readAt(3, _instead(or)),
       readAt(3, TogetherOnRest(actions.together)),
     ];
+    // The correction comes before the record, which is said again on the set and the done page.
     final did = [
-      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
       if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
+      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
     ];
+    final stacked = isBigText(context) || size.width < 340;
     final buttons = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
-        // Large words stand one above the other, each across the page.
+        // Large words and the narrowest phones: one above the other, each across the page.
         child: Flex(
-          direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
-          crossAxisAlignment: isBigText(context) ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              flex: isBigText(context) ? 0 : 1,
+              // Wider, so that its words stay on one line.
+              // shortcut: on a narrow phone equal halves, where the longer words take two lines.
+              flex: stacked ? 0 : (size.width < 380 ? 2 : 3),
               fit: FlexFit.tight,
               child: readAt(
                 1,
-                BigButton('+30 seconds', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
+                BigButton(
+                  '30 seconds more',
+                  actions.moreRest,
+                  kind: BigKind.second,
+                  height: 58,
+                  says: '30 seconds more rest',
+                ),
               ),
             ),
+            if (!stacked) const SizedBox(width: 10),
             Flexible(
-              flex: isBigText(context) ? 0 : 1,
+              flex: stacked ? 0 : 2,
               fit: FlexFit.tight,
-              child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.pale)),
+              child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.pale, height: 58)),
             ),
           ],
         ),
@@ -168,7 +205,6 @@ class RestPage extends StatelessWidget {
       ),
     );
     // With little height or large words, what was done scrolls with what comes next.
-    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130;
     final page = side
         // Two halves: the time on the left, what comes and what was done on the right.
         ? SafeArea(
@@ -180,7 +216,7 @@ class RestPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       readAt(3, header),
-                      Expanded(child: readAt(1, scroll([const SizedBox(height: 8), time]))),
+                      Expanded(child: readAt(1, scroll([heading, const SizedBox(height: 8), time]))),
                     ],
                   ),
                 ),
@@ -213,7 +249,11 @@ class RestPage extends StatelessWidget {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: WorkoutFrame(header: header, line: false, body: const SizedBox()),
+                        child: WorkoutFrame(
+                          header: header,
+                          line: false,
+                          body: Align(alignment: Alignment.topCenter, child: heading),
+                        ),
                       ),
                       Positioned.fill(
                         child: _InSun(left: left, full: rest.fullS, shown: shown),
@@ -222,29 +262,42 @@ class RestPage extends StatelessWidget {
                   ),
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    readAt(
-                      1,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...then, ...did]),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: size.height - sky),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: readAt(
+                          1,
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...then, ...did]),
+                          ),
+                        ),
                       ),
-                    ),
-                    readAt(2, buttons),
-                  ],
+                      readAt(2, buttons),
+                    ],
+                  ),
                 ),
               ),
             ],
           )
-        // Large words need the room the scene would take.
+        // Large words and low phones need the room the scene would take.
         : WorkoutFrame(
             header: header,
             line: false,
-            body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, ...did]),
+            body: scroll([
+              heading,
+              const SizedBox(height: 8),
+              Center(child: time),
+              const SizedBox(height: 20),
+              ...then,
+              ...did,
+            ]),
             foot: buttons,
           );
     return Clocked(child: page);
@@ -297,7 +350,7 @@ class RestPage extends StatelessWidget {
       _ => '${value == null ? '–' : amount.text(value)} ${unitOf(exercise, field).replaceAll('\n', ' ')}'.trim(),
     };
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 2),
       child: Row(
         spacing: 4,
         children: [
@@ -317,8 +370,8 @@ class RestPage extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('You did', style: AppType.text),
-                        Text(words, style: AppType.weight(600, 20)),
+                        Text('You did', style: AppType.small.copyWith(color: AppColors.dark.dim)),
+                        Text(words, style: AppType.text.copyWith(color: AppColors.dark.dim)),
                       ],
                     ),
                   ),
@@ -335,6 +388,7 @@ class RestPage extends StatelessWidget {
                   ? 'Fewer'
                   : 'Less'} ${changes(exercise, field)}',
               () => actions.step(row, at, field, by),
+              onLevel: true,
             ),
         ],
       ),
@@ -351,28 +405,26 @@ class _InSun extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, Sunset.part(left, full));
+      final part = Sunset.part(left, full);
+      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, part);
       return Stack(
         children: [
           Positioned.fromRect(
-            rect: Rect.fromCenter(center: centre, width: radius * 1.7, height: radius * 1.1),
+            // The digits ride up in the sun as it goes down, so no hill comes behind them.
+            rect: Rect.fromCenter(
+              center: centre.translate(0, -radius * 0.25 * (1 - part)),
+              width: radius * 1.7,
+              height: radius * 0.8,
+            ),
             child: readAt(
               1,
               Semantics(
                 container: true,
-                header: true,
                 label: 'Rest, ${spokenTime(shown)}',
                 excludeSemantics: true,
                 // Night on the sun, the same in both themes.
-                child: Column(
-                  children: [
-                    Text('Rest', style: AppType.weight(600, 16).copyWith(color: AppColors.dark.onHot)),
-                    Expanded(
-                      child: FittedBox(
-                        child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
-                      ),
-                    ),
-                  ],
+                child: FittedBox(
+                  child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
                 ),
               ),
             ),

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fit_app/meet/again.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
@@ -14,6 +16,8 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/rows.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -24,7 +28,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({Workout workout, WeekOverview week, Routines routines});
+typedef _Data = ({Workout workout, WeekOverview week, Routines routines, bool first});
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
 String _spoken(String text) => text
@@ -34,9 +38,6 @@ String _spoken(String text) => text
     .replaceAll(RegExp(r'\bmin\b'), 'minutes')
     .replaceAll(RegExp(r'\b1 h\b'), '1 hour')
     .replaceAll(RegExp(r'\bh\b'), 'hours');
-
-/// A number stays on the line of its "h" or "min".
-String _unbroken(String text) => text.replaceAll(RegExp(r'(?<=\d) (?=(h|min)\b)'), '\u00a0');
 
 /// What the workout just saved added: the week filling up, what was done and what comes next.
 class DonePage extends StatefulWidget {
@@ -76,7 +77,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     final workout = await store.workout(id: widget.id);
     // A day is done by the workouts that started on it.
     final week = await viewOverview(dayOf(workout.startedMs));
-    return (workout: workout, week: week, routines: await routinesWith(week.routines));
+    final first = (await store.workouts(limit: 2)).length == 1;
+    return (workout: workout, week: week, routines: await routinesWith(week.routines), first: first);
   }
 
   /// Moves once, and is felt once when it is all there.
@@ -128,29 +130,26 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     if (await attempt(context, _team!.keepOffered)) showNote(messenger, 'Saved in Plans, Your workouts.');
   }
 
+  Widget get _closing => Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 4), child: BigButton('Close', _close));
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: UnderStatusBar(
       Skies.of(context, Time.done).sky,
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Loader(
-                load: _load,
-                builder: (context, data) => ListenableBuilder(
-                  listenable: _team ?? const AlwaysStoppedAnimation(0),
-                  builder: (context, _) => _body(context, data),
-                ),
-              ),
-            ),
-            Semantics(
-              container: true,
-              sortKey: const OrdinalSortKey(2),
-              child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: BigButton('Close', _close)),
-            ),
-          ],
+        child: Loader(
+          load: _load,
+          // The way out is there also where the workout cannot be read.
+          failed: (message, again) => Column(
+            children: [
+              Expanded(child: ErrorNote(message, again)),
+              _closing,
+            ],
+          ),
+          builder: (context, data) => ListenableBuilder(
+            listenable: _team ?? const AlwaysStoppedAnimation(0),
+            builder: (context, _) => _body(context, data),
+          ),
         ),
       ),
     ),
@@ -160,21 +159,18 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     _arrive();
     final c = context.colors;
     final dim = AppType.text.copyWith(color: c.dim);
-    final head = AppType.weight(600, 17);
-    final (:workout, :week, :routines) = data;
+    final (:workout, :week, :routines, :first) = data;
     final day = dayOf(workout.startedMs).weekday - 1;
-    final sets = [
+    final work = [
       for (final e in workout.exercises)
-        if (e.section == Section.workout) ...e.sets,
-    ].where((s) => s.doneAtMs != null).length;
-    final time = timeBetween(workout.startedMs, workout.endedMs ?? workout.startedMs);
+        if (e.section == Section.workout) (exercise: e.exercise, done: [...e.sets.where((s) => s.doneAtMs != null)]),
+    ];
+    final sets = work.fold(0, (sum, e) => sum + e.done.length);
+    final minutes = max(1, ((workout.endedMs ?? workout.startedMs) - workout.startedMs) ~/ 60000);
     final planned = week.week != null;
     bool trained(DayPlan d) => d.doneWorkout != null || d.madeUp;
     final due = week.days.where((d) => d.routineId != null);
     final whole = planned && due.isNotEmpty && due.every(trained);
-    const all = 'That is your whole week.';
-    final counted = [if (sets > 0) plural(sets, 'set'), if (whole) all];
-    final line = counted.length == 2 ? '${counted.first}. $all' : counted.firstOrNull;
     final records = newRecords(workout);
     // Today's own workout still to do comes first, as after a warm-up alone.
     final open = trained(week.days[day]) ? null : routines.byId[week.days[day].routineId];
@@ -188,32 +184,51 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
 
-    final heading = <Widget>[
-      // Read as one heading.
-      Semantics(
-        container: true,
-        header: true,
-        excludeSemantics: true,
-        label: _spoken(['Done', workout.name, time, if (sets > 0) plural(sets, 'set')].join(', ')),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            across(
-              AnimatedBuilder(
-                animation: _moved,
-                builder: (context, child) {
-                  final up = Curves.easeOut.transform((_moved.value * (_rise + _fillTime) / _rise).clamp(0, 1));
-                  return Transform.translate(offset: Offset(0, 12 * (1 - up)), child: child);
-                },
-                child: Headline('Done', AppType.word),
-              ),
-              top: 24,
-            ),
-            across(Text('${workout.name}, ${_unbroken(time)}', style: AppType.say), top: 20),
-          ],
-        ),
-      ),
+    // Nothing that is none is said.
+    final counts = [
+      (minutes, minutes == 1 ? 'minute' : 'minutes'),
+      if (sets > 0) (sets, sets == 1 ? 'set' : 'sets'),
+      if (records.isNotEmpty) (records.length, records.length == 1 ? 'new best' : 'new bests'),
     ];
+    // Without a new best, where the most was done.
+    final most = records.isNotEmpty
+        ? const <({Exercise exercise, List<WorkoutSet> done})>[]
+        : (work.where((e) => e.done.isNotEmpty).toList()..sort((a, b) => b.done.length - a.done.length)).take(2);
+
+    // Read as one heading.
+    final heading = Semantics(
+      container: true,
+      header: true,
+      excludeSemantics: true,
+      label: 'Done, ${workout.name}',
+      child: across(
+        AnimatedBuilder(
+          animation: _moved,
+          builder: (context, child) {
+            final up = Curves.easeOut.transform((_moved.value * (_rise + _fillTime) / _rise).clamp(0, 1));
+            return Transform.translate(offset: Offset(0, 12 * (1 - up)), child: child);
+          },
+          child: Headline('Done.', AppType.day),
+        ),
+        top: 24,
+      ),
+    );
+    final actions = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 32,
+      children: [
+        QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
+        QuietAction('Fix a mistake', _correct),
+        QuietAction(
+          'Share a picture',
+          () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
+        ),
+        if (whole) QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
+        if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
+      ],
+    );
+    // With large words or little height they scroll, or little else would be seen.
+    final small = isBigText(context) || MediaQuery.sizeOf(context).height < 700;
     final sun = Skies.of(context, Time.done).sun;
     final space = MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? null : 140.0;
     final content = <Widget>[
@@ -239,62 +254,35 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
                 ),
               ),
             SizedBox(height: space ?? 0),
-            ...heading,
+            heading,
             SizedBox(height: space == null ? 40 : 90),
           ],
         ),
       ),
-      if (line != null)
-        across(
-          Semantics(
-            container: true,
-            excludeSemantics: true,
-            // The count is in the heading already.
-            label: whole ? all : null,
-            child: Text(line, style: dim),
-          ),
-          top: 6,
-        ),
-      if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 6),
-      if (records.isNotEmpty) ...[
-        across(Semantics(header: true, child: Text('Your best so far', style: head)), top: 26),
-        for (final one in records)
-          across(
-            _best(one.exercise, bestText(one.exercise, one.set, widget.before[one.exercise.id] ?? const []), dim),
-            top: 8,
-          ),
-      ],
+      if (first) across(Text('That was the first one.', style: AppType.say), top: 8),
+      across(
+        Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
+        top: 8,
+      ),
+      if (whole) across(Text('That is your whole week.', style: dim), top: 14),
+      if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 14),
+      const SizedBox(height: 12),
+      for (final one in records) across(_best(one.exercise, one.set, widget.before[one.exercise.id] ?? const [])),
+      for (final one in most) across(_most(one.exercise, one.done)),
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
       AgainTogether(widget.id),
-      if (next != null) ...[
-        across(Semantics(header: true, child: Text('Next', style: head)), top: 22),
+      if (next != null)
         across(
           Text(
-            '${weekdayNames[next.day]}: ${next.routine.name}, '
-            '${_unbroken('${routineMinutes(next.routine, routines.exercises)} min')}',
-            style: AppType.text,
+            next.day == day && open != null
+                ? 'Still to do today: ${next.routine.name}.'
+                : 'Next is ${next.routine.name}, on ${weekdayNames[next.day]}.',
+            style: dim,
           ),
-          top: 4,
+          top: 14,
         ),
-      ],
-      if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.text), top: 22),
-      across(
-        Wrap(
-          spacing: 32,
-          children: [
-            QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
-            QuietAction('Fix a mistake', _correct),
-            QuietAction(
-              'Share a picture',
-              () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
-            ),
-            if (whole)
-              QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
-            if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
-          ],
-        ),
-        top: 14,
-      ),
+      if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.text), top: 18),
+      if (small) across(actions, top: 14),
       const SizedBox(height: 16),
     ];
 
@@ -307,6 +295,18 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             explicitChildNodes: true,
             sortKey: const OrdinalSortKey(1),
             child: ListView(padding: EdgeInsets.zero, children: content),
+          ),
+        ),
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          sortKey: const OrdinalSortKey(2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _closing,
+              if (!small) Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: actions),
+            ],
           ),
         ),
         // The week is read here, after all else.
@@ -322,16 +322,60 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     );
   }
 
-  Widget _best(Exercise exercise, String best, TextStyle dim) => Semantics(
+  /// A large number with what it counts.
+  Widget _count(int number, String what, TextStyle dim) => Semantics(
     container: true,
     excludeSemantics: true,
-    label: '${exercise.name}, ${_spoken(best)}',
+    label: '$number $what',
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(exercise.name, style: AppType.weight(650, 17)),
-        Text(best, style: dim),
+        // Large already: larger words would push the rest off the page.
+        Text(
+          '$number',
+          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+          style: AppType.number(1).copyWith(fontSize: 50, letterSpacing: -2.5, height: 1.05),
+        ),
+        Text(what, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5), style: dim),
       ],
     ),
   );
+
+  Widget _picture(Exercise e) => ExerciseImage(pictureId(e), height: 50);
+
+  /// A new best: the weight at the right where that says it, else the whole of it under the name.
+  Widget _best(Exercise exercise, WorkoutSet set, List<ExerciseRecord> before) {
+    final said = bestText(exercise, set, before);
+    final parts = said.split(', before ');
+    final weighed = const [RecordKind.heaviestWeight, RecordKind.leastAssistance].contains(set.records.first);
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '${exercise.name}, ${_spoken(said)}',
+      child: PictureRow(
+        exercise.name,
+        picture: _picture(exercise),
+        under: !weighed
+            ? said
+            : parts.length > 1
+            ? 'Your best, before ${parts[1]}'
+            : 'Your best yet',
+        value: weighed ? parts.first : null,
+      ),
+    );
+  }
+
+  Widget _most(Exercise exercise, List<WorkoutSet> done) {
+    final weight = fieldsFor(exercise).contains(Field.weight)
+        ? done.map((s) => s.values.weightGrams).nonNulls.fold(0, max)
+        : 0;
+    final pounds = settings.value.pounds;
+    return PictureRow(
+      exercise.name,
+      picture: _picture(exercise),
+      under: plural(done.length, 'set'),
+      value: weight == 0 ? null : '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+    );
+  }
 }

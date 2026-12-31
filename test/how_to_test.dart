@@ -69,19 +69,19 @@ void main() {
     );
   });
 
-  testWidgets('the first three times show the picture and how to do it', (tester) async {
+  testWidgets('the set page shows the picture and how to do it', (tester) async {
     await tester.page();
     expect(find.bySemanticsLabel('Picture of Dumbbell bench press, play again'), findsOneWidget);
     expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     expect(_view(), findsNothing);
   });
 
-  testWidgets('after three times they are one tap away, in "How to"', (tester) async {
+  testWidgets('they stay after three times, and "How to" has the 3D', (tester) async {
     await tester.page(routine: _known);
-    expect(find.bySemanticsLabel(RegExp('^Picture of')), findsNothing);
-    expect(find.textContaining('Sit with the dumbbells'), findsNothing);
-    await tester.howTo();
+    expect(find.bySemanticsLabel(RegExp('^Picture of')), findsOneWidget);
     expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
+    await tester.howTo();
+    expect(find.textContaining('Sit with the dumbbells'), findsNWidgets(2), reason: 'on the sheet too');
     expect(_player(tester).exercise, bench);
     // Its room is kept while there is nothing to turn, so only whether it shows is asked.
     bool shows() => tester
