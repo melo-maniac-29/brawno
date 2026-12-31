@@ -226,9 +226,10 @@ An avatar is put together from drawings that come inside the app; nothing is dow
 from a photo. With your profile the app sends a few letters that say which hair, colours and clothes you chose.
 
 The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
-same way: your own profile as the service last gave it, whether you follow anyone, who sees which part of your
+same way: your own profile as the service last gave it, who sees which part of your
 training and the summaries last sent for it, and the last 8 profiles you opened, so that they show without internet.
-Signing out erases all of this. In the app's data, and
+Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
+stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
 published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
 told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout

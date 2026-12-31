@@ -234,6 +234,145 @@ void main() {
     }
   });
 
+  for (final weekFirst in [false, true]) {
+    testWidgets('a later Nobody from another phone is not undone by tries that failed'
+        '${weekFirst ? ', for two parts' : ''}', (tester) async {
+      final a = await phone(tester), b = await phone(tester);
+      await trained(tester);
+      await choose(tester, a, Graph.year, Audience.friends);
+      await tester.runAsync(() => loadShown(b));
+      await tester.runAsync(() => agreeToShow(b, true));
+      service.offline = true;
+      await choose(tester, a, Graph.year, Audience.nobody);
+      await choose(tester, a, weekFirst ? Graph.week : Graph.year, Audience.friends);
+      service.offline = false;
+      if (weekFirst) {
+        await choose(tester, b, Graph.week, Audience.friends);
+        await choose(tester, b, Graph.week, Audience.nobody);
+      } else {
+        await choose(tester, b, Graph.year, Audience.nobody);
+      }
+      await tester.runAsync(a.flush);
+      expect(sees(weekFirst ? 'week' : 'year'), 'nobody');
+      expect(told(a), isTrue);
+    });
+  }
+
+  testWidgets('the exercise picked stays with the choice when only who sees it changes', (tester) async {
+    final a = await phone(tester);
+    await trained(tester);
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 6, 18), exercise: 'barbell-bench-press', grams: 40000);
+      await lifted(DateTime(2026, 12, 1, 18), exercise: 'barbell-bench-press', grams: 50000);
+    });
+    await attempt(tester, a, (s) => s.withExercise('barbell-squat').withAudience(Graph.lift, Audience.friends));
+    service.offline = true;
+    await attempt(tester, a, (s) => s.withExercise('barbell-bench-press'));
+    await choose(tester, a, Graph.lift, Audience.anyone);
+    service.offline = false;
+    await tester.runAsync(a.flush);
+    expect(sees('lift'), 'anyone');
+    expect(((server['lift'] as Map)['data'] as Map)['exercise'], 'barbell-bench-press');
+  });
+
+  testWidgets('a Nobody still waiting outlives a sign-in the service ends, for the same account alone', (tester) async {
+    service.signsIn();
+    final vault = vaultOf();
+    final a = await phone(tester, vault);
+    await trained(tester);
+    await choose(tester, a, Graph.year, Audience.anyone);
+    await choose(tester, a, Graph.week, Audience.friends);
+    service.offline = true;
+    await choose(tester, a, Graph.year, Audience.nobody);
+    await choose(tester, a, Graph.week, Audience.nobody);
+    service.offline = false;
+    // The service no longer knows the session.
+    service.answers['PUT /v1/me/shown'] = FakeService.error(401, 'signed_out');
+    await tester.runAsync(a.flush);
+    expect(a.signedIn, isFalse);
+    service.answers['PUT /v1/me/shown'] = put;
+
+    // Another account on the same phone neither sees nor sends it, also after a restart.
+    service.answers['POST /v1/sessions'] = {'token': 'o', 'expires_at': 0, 'account_id': 'c' * 32};
+    await tester.runAsync(() => a.signIn('other'));
+    expect(waits(a), isFalse);
+    expect(cachedShown(a), isNull);
+    final sent = service.requests.where((r) => r.startsWith('PUT')).length;
+    await tester.runAsync(a.flush);
+    expect(service.requests.where((r) => r.startsWith('PUT')), hasLength(sent));
+    service.answers['DELETE /v1/sessions/current'] = null;
+    await tester.runAsync(a.signOut);
+
+    final again = await phone(tester, vault);
+    service.answers['POST /v1/sessions'] = {'token': 'n', 'expires_at': 0, 'account_id': FakeService.myId};
+    await tester.runAsync(() => again.signIn('me'));
+    await tester.runAsync(again.flush);
+    expect((sees('year'), sees('week')), ('nobody', 'nobody'));
+    expect(waits(again), isFalse);
+  });
+
+  testWidgets('a Nobody that comes in while the sender asks goes first and alone', (tester) async {
+    final a = await phone(tester);
+    await trained(tester);
+    await choose(tester, a, Graph.year, Audience.friends);
+    service.offline = true;
+    await choose(tester, a, Graph.week, Audience.friends);
+    service.offline = false;
+    // Put into the record while the GET is under way. A choice on the page waits its turn behind the
+    // sender, so it cannot be made to come in here from outside.
+    var first = true;
+    service.answers['GET /v1/me/shown'] = (Asked _) {
+      if (first) ((a.kept['see'] as Map)['wants'] as Map)['year'] = {'for': 'nobody'};
+      first = false;
+      return server;
+    };
+    final bodies = <Map<dynamic, dynamic>>[];
+    service.answers['PUT /v1/me/shown'] = (Asked asked) {
+      bodies.add(asked.body! as Map);
+      return put(asked);
+    };
+    await tester.runAsync(() => sendShown(a));
+    expect(bodies.first.keys, unorderedEquals(['n', 'year']));
+    expect((sees('year'), sees('week')), ('nobody', 'friends'));
+  });
+
+  testWidgets('the exercise picked stays when the graph is hidden and shown again', (tester) async {
+    final a = await phone(tester);
+    await trained(tester);
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 6, 18), exercise: 'barbell-bench-press', grams: 40000);
+      await lifted(DateTime(2026, 12, 1, 18), exercise: 'barbell-bench-press', grams: 50000);
+    });
+    await attempt(tester, a, (s) => s.withExercise('barbell-squat').withAudience(Graph.lift, Audience.friends));
+    service.offline = true;
+    await attempt(tester, a, (s) => s.withExercise('barbell-bench-press'));
+    await choose(tester, a, Graph.lift, Audience.nobody);
+    await choose(tester, a, Graph.lift, Audience.anyone);
+    service.offline = false;
+    await tester.runAsync(a.flush);
+    await tester.runAsync(a.flush);
+    expect(sees('lift'), 'anyone');
+    expect(((server['lift'] as Map)['data'] as Map)['exercise'], 'barbell-bench-press');
+  });
+
+  testWidgets('the exercise picked arrives when fewer are to see it', (tester) async {
+    final a = await phone(tester);
+    await trained(tester);
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 6, 18), exercise: 'barbell-bench-press', grams: 40000);
+      await lifted(DateTime(2026, 12, 1, 18), exercise: 'barbell-bench-press', grams: 50000);
+    });
+    await attempt(tester, a, (s) => s.withExercise('barbell-squat').withAudience(Graph.lift, Audience.anyone));
+    service.offline = true;
+    await attempt(tester, a, (s) => s.withExercise('barbell-bench-press'));
+    await choose(tester, a, Graph.lift, Audience.friends);
+    service.offline = false;
+    await tester.runAsync(a.flush);
+    expect(sees('lift'), 'friends');
+    expect(((server['lift'] as Map)['data'] as Map)['exercise'], 'barbell-bench-press');
+    expect(waits(a), isFalse);
+  });
+
   testWidgets('choices, removals, lost answers, restarts and a second phone, in any order', (tester) async {
     await trained(tester);
     // What broke it, so that it can be played again.

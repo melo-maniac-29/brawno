@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
-import 'package:fit_app/online/shown.dart' show sendShown, shownPath;
+import 'package:fit_app/online/shown.dart' show sendShown, shownPath, takingAway;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
 import 'package:flutter/foundation.dart';
@@ -109,8 +109,17 @@ class Online extends ChangeNotifier {
     }
   }
 
-  String _record(SignIn by) =>
-      jsonEncode({'token': by.token, 'account': by.accountId, 'adult': by.adult, if (kept.isNotEmpty) 'kept': kept});
+  String _record(SignIn by) => jsonEncode({
+    'token': by.token,
+    'account': by.accountId,
+    'adult': by.adult,
+    if (kept.isNotEmpty) 'kept': kept,
+    if (_left.isNotEmpty) 'left': _left,
+  });
+
+  /// By account: what still has to be taken from what is shown, where the service ended the sign-in
+  /// before it was sent. Only the same account takes it up again.
+  final _left = <String, Object?>{};
 
   /// Whether the last session ended because the person left, and not because the service ended it.
   var leaving = false;
@@ -151,8 +160,9 @@ class Online extends ChangeNotifier {
       final stored = await vault.read();
       if (stored != null) {
         final json = jsonDecode(stored) as Map<String, dynamic>;
-        // Empty after a session ended: what it left waits for signing in again.
-        if (json.isEmpty) return;
+        _left.addAll((json['left'] as Map?)?.cast<String, Object?>() ?? const {});
+        // No token after a session ended: what it left waits for signing in again.
+        if (json['token'] == null) return;
         _session = SignIn._(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
         kept.addAll((json['kept'] as Map?)?.cast<String, Object?>() ?? const {});
         return;
@@ -167,11 +177,19 @@ class Online extends ChangeNotifier {
   /// Forgets the session, which the service or the person has ended.
   Future<void> _end({bool keepQueue = true}) async {
     leaving = !keepQueue;
+    final ended = _session;
+    if (ended != null) {
+      // Leaving by choice asked first, and drops it.
+      final rest = keepQueue ? takingAway(kept['see']) : null;
+      rest == null ? _left.remove(ended.accountId) : _left[ended.accountId] = rest;
+    }
     _session = null;
     _held = null;
     kept.clear();
     try {
-      await (keepQueue ? vault.write('{}') : vault.delete());
+      await (keepQueue || _left.isNotEmpty
+          ? vault.write(jsonEncode({if (_left.isNotEmpty) 'left': _left}))
+          : vault.delete());
     } on Object {
       // The phone cannot keep it just now. The token is dead, and is found to be at the next start.
     }
@@ -238,12 +256,14 @@ class Online extends ChangeNotifier {
     final adult = (await api.as(given.token).me()).adult;
     final by = SignIn._(given.token, given.accountId, adult: adult);
     kept.clear();
+    final rest = _left.remove(by.accountId);
+    if (rest != null) kept['see'] = rest;
     await vault.write(_record(by));
     _session = by;
     lists++;
     notifyListeners();
     // What an ended session left behind.
-    if ((await waiting()).isNotEmpty) unawaited(flush());
+    if (rest != null || (await waiting()).isNotEmpty) unawaited(flush());
   }
 
   /// Forgets the session and whatever was still waiting. Works offline too.

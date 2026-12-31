@@ -333,10 +333,8 @@ class _Record {
   /// on [answer]: an answer they no longer fit drops them.
   Data get wants => (json['wants'] ??= <String, dynamic>{}) as Data;
 
-  /// What was sent since [answer], to know the service's state by where the answer to it was lost,
-  /// and how many sendings that was: each raises `n` by one at most.
+  /// What was sent since [answer], to know the service's state by where the answer to it was lost.
   List<dynamic> get sent => (json['sent'] ??= <dynamic>[]) as List<dynamic>;
-  int get tries => json['tries'] as int? ?? 0;
 
   /// The answer to "Show the training on this phone on your profile?"
   bool get agreed => json['agreed'] == true;
@@ -384,7 +382,9 @@ class _Record {
   bool _ours(Shown state) {
     final last = answer;
     if (last == null || state.n == last.n) return true;
-    if (state.n < last.n || state.n - last.n > tries) return false;
+    // One step at most: a sending that failed may never have arrived, so a number further on can as
+    // well be another phone's, though everything looks as this one would have left it.
+    if (state.n != last.n + 1) return false;
     var states = <Shown>[last];
     for (final body in sent) {
       states = [...states, for (final one in states) _with(one, body as Data)];
@@ -392,10 +392,17 @@ class _Record {
     return states.skip(1).any(state.sameAs);
   }
 
+  bool _fewer(String part, Shown state) {
+    final last = answer!;
+    if (part == 'may_name') return last.mayName && !state.mayName;
+    final g = Graph.values.byName(part);
+    return state.of(g).index < last.of(g).index;
+  }
+
   /// Takes [state] as the service's. [answered] are the wants of the request it answers: they are
   /// done with, unless changed while it was under way. What gives and no longer fits is dropped, and
-  /// [dropped] says so.
-  void hear(Shown state, DateTime now, {Data answered = const {}}) {
+  /// [dropped] says so. [noNumbers] is that the request only took away, so carried no numbers.
+  void hear(Shown state, DateTime now, {Data answered = const {}, bool noNumbers = false}) {
     final ours = _ours(state);
     for (final part in wants.keys.toList()) {
       final was = answered[part];
@@ -403,7 +410,12 @@ class _Record {
       final met = _met(part, state);
       // What takes away is kept until its own answer: it counts, whatever was said elsewhere.
       if (!done && takes(part)) continue;
-      if (!met && !ours) {
+      // The exercise picked went without its numbers: it is still to go, as long as as many may see it
+      // as was chosen.
+      final want = wants[part] as Map;
+      if (done && noNumbers && !met && want['exercise'] != null && state.of(Graph.lift).name == want['for']) continue;
+      // Seen by fewer than in the last answer: someone has taken it back since.
+      if (!met && (!ours || !takes(part) && _fewer(part, state))) {
         dropped('', now);
         wants.remove(part);
       } else if (done || met) {
@@ -412,10 +424,9 @@ class _Record {
     }
     answer = state;
     json.remove('sent');
-    json.remove('tries');
     // The exercise of what is shown stays the chosen one, unless another is on its way.
     final shown = state.data[Graph.lift]?['exercise'];
-    if (shown != null && (wants['lift'] as Map?)?['exercise'] == null) json['exercise'] = shown;
+    if (shown != null && wants['lift'] == null) json['exercise'] = shown;
   }
 
   /// Something chosen here will not be: [why] is empty where it was changed elsewhere. Nothing new is
@@ -424,6 +435,17 @@ class _Record {
     json['dropped'] = why;
     json['held'] = dateText(weekStart(now));
   }
+}
+
+/// Of [see], the record as kept: the answer and the choices that only take away. They outlive a
+/// sign-in that the service ends. Null where nothing of that kind waits.
+Data? takingAway(Object? see) {
+  if (see is! Map) return null;
+  final record = _Record._(jsonDecode(jsonEncode(see)) as Data);
+  record.wants.removeWhere((part, _) => !record.takes(part));
+  // Which exercise is shown is not a taking away.
+  (record.wants['lift'] as Map?)?.remove('exercise');
+  return record.wants.isEmpty ? null : {'answer': record.json['answer'], 'wants': record.wants};
 }
 
 /// What the page shows of what is chosen: the service's last answer with what waits laid over it.
@@ -500,9 +522,8 @@ Future<Shown> _ask(Online online, SignIn by) async {
 }
 
 /// One sending: noted first, so that it is known again if the answer is lost.
-Future<void> _put(Online online, SignIn by, Data body, Data answered) async {
+Future<void> _put(Online online, SignIn by, Data body, Data answered, {bool noNumbers = false}) async {
   final before = _Record(online);
-  before.json['tries'] = before.tries + 1;
   Data bare(Object? one) => {...one as Data}..remove('n');
   if (!before.sent.any((one) => _plain(bare(one)) == _plain(bare(body)))) {
     before.sent.add(body);
@@ -511,7 +532,7 @@ Future<void> _put(Online online, SignIn by, Data body, Data answered) async {
   }
   await before.save(online, by);
   final state = Shown.fromJson(await online.act(by, 'PUT', shownPath, body: body));
-  final kept = _Record(online)..hear(state, online.now(), answered: answered);
+  final kept = _Record(online)..hear(state, online.now(), answered: answered, noNumbers: noNumbers);
   await kept.save(online, by);
 }
 
@@ -530,15 +551,22 @@ Future<Problem?> sendShown(Online online) => _inTurn(online, () async {
     try {
       if (answered.isNotEmpty) {
         // What takes away goes first and alone, without asking: nothing can stand in its way.
-        await _put(online, by, {
-          'n': kept.answer!.n + 1,
-          for (final MapEntry(:key, :value) in answered.entries)
-            key: key == 'may_name' ? false : {'for': (value as Map)['for']},
-        }, answered);
+        await _put(
+          online,
+          by,
+          {
+            'n': kept.answer!.n + 1,
+            for (final MapEntry(:key, :value) in answered.entries)
+              key: key == 'may_name' ? false : {'for': (value as Map)['for']},
+          },
+          answered,
+          noNumbers: true,
+        );
       } else {
         final state = await _ask(online, by);
         kept = _Record(online);
-        if (kept.wants.isEmpty) continue;
+        // What takes away may have come in while asking: it goes first, and alone.
+        if (kept.wants.isEmpty || kept.wants.keys.any(kept.takes)) continue;
         answered = {
           for (final part in kept.wants.keys) part: {...kept.wants[part] as Map},
         };
@@ -559,7 +587,6 @@ Future<Problem?> sendShown(Online online) => _inTurn(online, () async {
       final after = _Record(online);
       after.wants.removeWhere((part, want) => answered.isEmpty || _plain(answered[part]) == _plain(want));
       after.json.remove('sent');
-      after.json.remove('tries');
       after.dropped(p.sentence, online.now());
       await after.save(online, by);
       online.shownRefused = p;
@@ -612,7 +639,16 @@ Future<Sent> chooseShown(Online online, Shown Function(Shown) change, DateTime n
     kept.json['agreed'] = true;
   }
   for (final g in Graph.values) {
-    if (next.of(g) != page.of(g)) kept.wants[g.name] = {'for': next.of(g).name};
+    if (next.of(g) == page.of(g)) continue;
+    // A change of who sees it keeps the exercise that was picked and is not there yet.
+    String? other;
+    if (g == Graph.lift && next.of(g) != Audience.nobody) {
+      final there = kept.answer?.data[g]?['exercise'];
+      other =
+          (kept.wants[g.name] as Map?)?['exercise'] as String? ??
+          (there != null && kept.exercise != there ? kept.exercise : null);
+    }
+    kept.wants[g.name] = {'for': next.of(g).name, 'exercise': ?other};
   }
   if (picked) {
     final exercise = next.data[Graph.lift]?['exercise'] as String?;
