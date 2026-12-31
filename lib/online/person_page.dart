@@ -167,7 +167,6 @@ class _PersonPageState extends State<PersonPage> {
     }
   }
 
-  /// Asked first whether the service can, since an older one would take it as done.
   Future<void> _removeFollower(Profile profile) async {
     final sure = await confirm(
       context,
@@ -177,17 +176,7 @@ class _PersonPageState extends State<PersonPage> {
       cancel: 'Keep',
     );
     if (!sure || !mounted) return;
-    try {
-      await online!.ask((api) => api.counts());
-    } on Problem catch (p) {
-      if (p.code == 'not_found') {
-        if (mounted) showNote(ScaffoldMessenger.of(context), 'This is not possible right now. Please try again later.');
-        return;
-      }
-      // Without internet it waits, like any change.
-    }
-    if (!mounted) return;
-    await send(context, 'Remove ${profile.name} from your followers', 'DELETE', '/v1/followers/${profile.id}');
+    await removeFollower(context, id: profile.id, name: profile.name);
     if (mounted) setState(() => _asked++);
   }
 

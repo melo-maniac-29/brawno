@@ -1,6 +1,7 @@
 /// Following, reporting and blocking, and how a change that has to wait is said.
 library;
 
+import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -76,13 +77,33 @@ Future<void> report(BuildContext context, {required bool plan, required String i
   );
 }
 
+/// Removes a follower; true when done or waiting to be sent. An older service would answer "not found",
+/// which for a removal counts as done, so it is asked first whether it can.
+Future<bool> removeFollower(BuildContext context, {required String id, required String name}) async {
+  try {
+    await online!.ask((api) => api.counts());
+  } on Problem catch (p) {
+    if (p.code == 'not_found') {
+      if (context.mounted) {
+        showNote(ScaffoldMessenger.of(context), 'This is not possible right now. Please try again later.');
+      }
+      return false;
+    }
+    // Without internet it waits, like any change.
+  }
+  if (!context.mounted) return false;
+  return send(context, 'Remove $name from your followers', 'DELETE', '/v1/followers/$id');
+}
+
 /// Blocks an account. True when done or waiting to be sent.
 Future<bool> block(BuildContext context, {required String id, required String name}) async {
   if (!await ensureSignedIn(context, 'Sign in to block someone.') || !context.mounted) return false;
   final sure = await confirm(
     context,
     title: 'Block $name?',
-    body: 'You will not see each other’s plans or profile, and you stop following each other.',
+    body:
+        'In the app you will not see each other’s plans or profile, and you stop following each other. '
+        'Signed out or on the website, anyone can still see a public profile.',
     action: 'Block',
     cancel: 'Do not block',
   );

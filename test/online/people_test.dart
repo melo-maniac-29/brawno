@@ -1,4 +1,5 @@
 // People, adding someone, the account pages and the rules.
+import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
@@ -12,6 +13,7 @@ import 'package:fit_app/online/qr.dart';
 import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Plan, Place;
+import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/face.dart';
@@ -52,6 +54,26 @@ void main() {
     'week': ?week,
   };
   Map<String, Object?> page(List<Object> items) => {'items': items, 'next': null};
+  const workout = <String, Object?>{
+    'brawno_plan': 1,
+    'title': 'Upper',
+    'place': 'gym',
+    'days': 1,
+    'week': [],
+    'routines': [
+      {
+        'name': 'Upper',
+        'exercises': [
+          {
+            'id': 'dumbbell-bench-press',
+            'sets': [
+              {'reps': 8},
+            ],
+          },
+        ],
+      },
+    ],
+  };
 
   FakeService people() => FakeService()
     ..answers.addAll({
@@ -152,7 +174,7 @@ void main() {
     await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
     await open(tester, PeoplePage(now: () => now.add(const Duration(minutes: 9))));
     expect(find.text('You are not connected to the internet. This is from 14:20.'), findsOneWidget);
-    expect(find.text('“Follow Dev Shah” goes out when you are back.'), findsOneWidget);
+    expect(find.text('“Follow Dev Shah” is waiting. It will be sent when you are connected.'), findsOneWidget);
     expect(find.text('Vishnu Menon'), findsOneWidget);
     // Asked for already, so it no longer asks.
     expect(find.text('For you'), findsNothing);
@@ -242,14 +264,186 @@ void main() {
     expect(find.byType(PersonPage), findsOneWidget);
   });
 
-  testWidgets('a code of a workout opens the workout', (tester) async {
-    online = await signedIn(people());
+  testWidgets('a code of a workout is looked up first, and opens what one would join', (tester) async {
+    final service = people()..answers['POST /v1/teams/look'] = {'id': 't' * 32, 'host': 'Asha', 'plan': workout};
+    online = await signedIn(service);
     team = TeamSession(online!);
     await open(tester, const AddPage(), size: const Size(360, 800));
     await tester.enterText(find.byType(TextField), 'abcd2345');
     await tester.pump();
     await hit(tester, find.text('Find'));
-    expect(tester.widget<TeamPage>(find.byType(TeamPage)).code, 'ABCD2345');
+    expect(find.byType(JoinPage), findsOneWidget);
+    expect(find.byType(TeamPage, skipOffstage: false), findsNothing);
+    expect(service.requests.where((r) => r == 'POST /v1/teams/look'), hasLength(1));
+  });
+
+  testWidgets('a mistyped handle that could be a code finds nothing, and stays here', (tester) async {
+    online = await signedIn(people());
+    team = TeamSession(online!);
+    await open(tester, const AddPage(), size: const Size(360, 800));
+    await tester.enterText(find.byType(TextField), 'ankumars');
+    await tester.pump();
+    await hit(tester, find.text('Find'));
+    expect(find.byType(TeamPage), findsNothing);
+    expect(find.textContaining('Nothing found. Check the letters.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('after choosing a handle the code is there', (tester) async {
+    final service = people()..answers['GET /v1/me'] = FakeService.me(handle: null);
+    online = await signedIn(service);
+    await open(tester, const AddPage(), size: const Size(360, 800));
+    await hit(tester, find.text('Choose a handle'));
+    service.answers['GET /v1/me'] = FakeService.me();
+    Navigator.of(tester.element(find.byType(ProfilePage))).pop();
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(QrBox), findsOneWidget);
+  });
+
+  Future<void> follow(WidgetTester tester, String link) async {
+    const channel = MethodChannel('online');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'takeLink' ? link : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(const SizedBox());
+    await tester.show(
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(onPressed: () => openSharedPlan(context), child: const Text('go')),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('a link typed by hand still opens, and one that cannot says so', (tester) async {
+    online = await signedIn(people());
+    for (final (link, handle) in [('u/Anu_K', 'anu_k'), ('u/anuk?x=1', 'anuk')]) {
+      await follow(tester, link);
+      expect(tester.widget<PersonPage>(find.byType(PersonPage)).handle, handle, reason: link);
+    }
+    await follow(tester, 'u/');
+    expect(find.byType(PersonPage), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    await follow(tester, 'u/a!');
+    expect(find.text('This link cannot be opened.'), findsOneWidget);
+    expect(readTyped('https://brawno.pages.dev/u/Anu_K?x=1').handle, 'anu_k');
+  });
+
+  testWidgets('removing a follower does not wait behind a follow that fails', (tester) async {
+    final service = people()
+      ..answers['PUT /v1/follows/$_dev'] = FakeService.error(500, 'internal')
+      ..answers['DELETE /v1/followers/$_anu'] = null
+      ..offline = true;
+    online = await signedIn(service);
+    await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
+    await tester.runAsync(() => online!.change('Remove Anu from your followers', 'DELETE', '/v1/followers/$_anu'));
+    service.offline = false;
+    await tester.runAsync(online!.flush);
+    expect(service.requests, contains('DELETE /v1/followers/$_anu'));
+    online!.dispose();
+  });
+
+  testWidgets('what waits is not said to wait for the internet while there is internet', (tester) async {
+    final service = people()..answers['PUT /v1/follows/$_dev'] = FakeService.error(500, 'internal');
+    online = await signedIn(service);
+    await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
+    await open(tester, peoplePage());
+    expect(find.textContaining('when you are back'), findsNothing);
+    expect(
+      find.text('“Follow Dev Shah” is waiting. Something went wrong at our end. It will be tried again.'),
+      findsOneWidget,
+    );
+    online!.dispose();
+  });
+
+  testWidgets('who waits to be blocked, removed or unfollowed is no friend already', (tester) async {
+    final error = FakeService.error(500, 'internal');
+    final service = people()
+      ..answers['PUT /v1/blocks/b4'] = error
+      ..answers['DELETE /v1/followers/$_tom'] = error
+      ..answers['DELETE /v1/follows/$_anu'] = error;
+    online = await signedIn(service);
+    await tester.runAsync(() async {
+      await online!.change('Block Fatima', 'PUT', '/v1/blocks/b4');
+      await online!.change('Remove Tom', 'DELETE', '/v1/followers/$_tom');
+      await online!.change('Unfollow Anu', 'DELETE', '/v1/follows/$_anu');
+    });
+    await open(tester, peoplePage());
+    for (final gone in ['Fatima Sheikh', 'Tom Ortega', 'Anu Kurian']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    expect(find.text('Vishnu Menon'), findsOneWidget);
+    online!.dispose();
+  });
+
+  testWidgets('with more friends than are read nobody is called new, and the cut is said', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me/friends'] = {
+        'items': [person(_tom, 'Tom Ortega')],
+        'next': 'more',
+      };
+    online = await signedIn(service);
+    await open(tester, peoplePage());
+    expect(find.text('For you'), findsNothing);
+    expect(find.text('Not all your friends are listed. Everyone you follow is under Following.'), findsOneWidget);
+  });
+
+  testWidgets('going back to People asks once', (tester) async {
+    final service = people()..answers['GET /v1/me/following'] = page([]);
+    online = await signedIn(service);
+    await open(tester, peoplePage(), size: const Size(360, 800));
+    service.asked.clear();
+    await hit(tester, find.text('Following'));
+    Navigator.of(tester.element(find.byType(PeopleList))).pop();
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.answer();
+    expect(service.requests.where((r) => r == 'GET /v1/me/counts'), hasLength(1));
+  });
+
+  testWidgets('a follower is not shown as removed where the service cannot do it', (tester) async {
+    final service = people()
+      ..answers.remove('GET /v1/me/counts')
+      ..answers['GET /v1/me/followers'] = page([
+        {'id': _dev, 'handle': null, 'name': ''},
+      ]);
+    online = await signedIn(service);
+    await open(tester, const PeopleList(PeopleKind.followers));
+    await hit(tester, find.text('Remove'));
+    expect(find.text('This is not possible right now. Please try again later.'), findsOneWidget);
+    expect(find.text('Someone'), findsOneWidget);
+    expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
+  });
+
+  testWidgets('the sentences about deleting and blocking say what happens', (tester) async {
+    online = await signedIn(people());
+    await open(tester, const AccountPage());
+    await hit(tester, find.text('Delete account'));
+    expect(
+      find.textContaining('What your trainer has of yours is deleted from their phone when it is next connected.'),
+      findsOneWidget,
+    );
+    await hit(tester, find.text('Keep it'));
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => block(context, id: _dev, name: 'Dev'),
+          child: const Text('go'),
+        ),
+      ),
+    );
+    await hit(tester, find.text('go'));
+    expect(
+      find.text(
+        'In the app you will not see each other’s plans or profile, and you stop following each other. '
+        'Signed out or on the website, anyone can still see a public profile.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a link to a profile opens it', (tester) async {

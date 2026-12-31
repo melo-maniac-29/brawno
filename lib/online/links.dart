@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 /// Shows the plan whose link opened the app, if one did.
 Future<void> openSharedPlan(BuildContext context) async {
   final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  void cannot() => showNote(messenger, 'This link cannot be opened.');
   await attempt(context, () async {
     final id = await takeLink();
     if (id == null) return;
@@ -31,12 +33,15 @@ Future<void> openSharedPlan(BuildContext context) async {
       }
       return;
     }
-    // "u/HANDLE" is a profile.
-    if (RegExp(r'^u/[a-z][a-z0-9_]{2,29}$').hasMatch(id)) {
-      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(id.substring(2))));
+    // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".
+    if (id.startsWith('u/')) {
+      final handle = id.substring(2).split('?').first.toLowerCase();
+      if (handle.isEmpty) return;
+      if (!RegExp(r'^[a-z][a-z0-9_]{2,29}$').hasMatch(handle)) return cannot();
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(handle)));
       return;
     }
-    if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return;
+    if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return cannot();
     final found = await online!.ask((api) => api.plan(id));
     final plan = await store.readPlan(json: found.file);
     if (!navigator.mounted) return;

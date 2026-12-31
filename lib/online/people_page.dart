@@ -45,8 +45,16 @@ List<Person> inOrder(List<Person> friends, DateTime now) {
 }
 
 /// What the page has. [at] is when it was seen, if not just now. A count is null where the service does
-/// not give it.
-typedef _People = ({List<Person> friends, List<Person> fresh, int? following, int? followers, bool nobody, int? at});
+/// not give it. [cut]: there are more friends than were read.
+typedef _People = ({
+  List<Person> friends,
+  List<Person> fresh,
+  int? following,
+  int? followers,
+  bool nobody,
+  bool cut,
+  int? at,
+});
 
 class PeoplePage extends StatefulWidget {
   const PeoplePage({super.key, this.now = DateTime.now});
@@ -84,11 +92,13 @@ class _PeoplePageState extends State<PeoplePage> {
             : (await online!.ask((api) => api.following())).items.isEmpty);
 
     // A follower who is not a friend is one I do not follow back.
+    // Where not all friends were read, nobody can be told apart from them.
+    final cut = next != null;
     final mine = {for (final f in friends) f.id};
     final since = {...(online!.kept['newFollowers'] as Map?)?.cast<String, Object?>() ?? <String, Object?>{}};
     final now = widget.now();
     final fresh = <Person>[];
-    for (final one in followers.items) {
+    for (final one in cut ? const <Person>[] : followers.items) {
       if (mine.contains(one.id)) continue;
       final first = since[one.id] as int? ?? now.millisecondsSinceEpoch;
       since[one.id] = first;
@@ -102,6 +112,7 @@ class _PeoplePageState extends State<PeoplePage> {
       following: counts?.following,
       followers: counts?.followers,
       nobody: nobody,
+      cut: cut,
       at: null,
     );
     await online!.keep(by, 'people', {
@@ -111,6 +122,7 @@ class _PeoplePageState extends State<PeoplePage> {
       'following': counts?.following,
       'followers': counts?.followers,
       'nobody': nobody,
+      'cut': cut,
     });
     return people;
   }
@@ -126,6 +138,7 @@ class _PeoplePageState extends State<PeoplePage> {
       following: kept['following'] as int?,
       followers: kept['followers'] as int?,
       nobody: kept['nobody'] as bool,
+      cut: kept['cut'] == true,
       at: kept['at'] as int,
     );
   }
@@ -143,27 +156,38 @@ class _PeoplePageState extends State<PeoplePage> {
       people = kept;
     }
     final waiting = [...(await online!.waiting()).where((c) => c.failed == null)];
-    final following = {
-      for (final c in waiting)
-        if (c.method == 'PUT' && c.path.startsWith('/v1/follows/')) c.path.split('/').last,
-    };
+    // In the order chosen: whom I now follow asks for nothing, and whom I now block, remove or unfollow
+    // is no friend any more.
+    final following = <String>{}, gone = <String>{};
+    for (final c in waiting) {
+      final [..., kind, id] = c.path.split('/');
+      switch ((c.method, kind)) {
+        case ('PUT', 'follows'):
+          following.add(id);
+          gone.remove(id);
+        case ('DELETE', 'follows'):
+          following.remove(id);
+          gone.add(id);
+        case ('PUT', 'blocks') || ('DELETE', 'followers'):
+          gone.add(id);
+      }
+    }
     return (
       (
-        friends: people.friends,
-        fresh: [...people.fresh.where((p) => !following.contains(p.id))],
+        friends: [...people.friends.where((p) => !gone.contains(p.id))],
+        fresh: [...people.fresh.where((p) => !following.contains(p.id) && !gone.contains(p.id))],
         following: people.following,
         followers: people.followers,
         nobody: people.nobody,
+        cut: people.cut,
         at: people.at,
       ),
       [for (final c in waiting) c.label],
     );
   }
 
-  Future<void> _open(Widget page) async {
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) setState(() => _asked++);
-  }
+  // Coming back, the page asks again by itself.
+  void _open(Widget page) => unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)));
 
   Future<void> _follow(Person person) async {
     if (_busy) return;
@@ -197,7 +221,8 @@ class _PeoplePageState extends State<PeoplePage> {
             of: (online!.accountId, _asked),
             load: _load,
             builder: (context, data) {
-              final ((:friends, :fresh, :following, :followers, :nobody, :at), waiting) = data;
+              final ((:friends, :fresh, :following, :followers, :nobody, :cut, :at), waiting) = data;
+              final why = online!.whyWaiting(DateTime.now());
               final dim = TextStyle(color: context.colors.dim);
               final empty = nobody && fresh.isEmpty && friends.isEmpty;
               return Column(
@@ -219,8 +244,8 @@ class _PeoplePageState extends State<PeoplePage> {
                             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                             child: Text(
                               waiting.length == 1
-                                  ? '“${waiting.single}” goes out when you are back.'
-                                  : '${waiting.length} changes go out when you are back.',
+                                  ? '“${waiting.single}” is waiting. $why'
+                                  : '${waiting.length} changes are waiting. ${why.replaceAll('It will', 'They will')}',
                               style: dim,
                             ),
                           ),
@@ -253,6 +278,14 @@ class _PeoplePageState extends State<PeoplePage> {
                             for (final one in inOrder(friends, widget.now()))
                               PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
                           ],
+                          if (cut)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                              child: Text(
+                                'Not all your friends are listed. Everyone you follow is under Following.',
+                                style: AppType.small.merge(dim),
+                              ),
+                            ),
                           const SizedBox(height: 12),
                           ValueRow(
                             'Following',
@@ -427,6 +460,12 @@ class _PeopleListState extends State<PeopleList> {
     if (mounted) setState(_clear);
   }
 
+  Future<void> _remove(Person person) async {
+    if (await removeFollower(context, id: person.id, name: _name(person)) && mounted) {
+      setState(() => _people.remove(person));
+    }
+  }
+
   Future<void> _undo(Person person, String label, String path) async {
     if (await send(context, '$label ${_name(person)}', 'DELETE', path) && mounted) {
       setState(() => _people.remove(person));
@@ -490,7 +529,7 @@ class _PeopleListState extends State<PeopleList> {
         person,
         action: widget.kind == PeopleKind.following
             ? button('Unfollow', '/v1/follows/${person.id}')
-            : button('Remove', '/v1/followers/${person.id}'),
+            : TextAction('Remove', () => _remove(person), semanticLabel: 'Remove ${_name(person)}'),
       );
     }
     return PersonRow(person, under: '@${person.handle}', onTap: () => _open(person));

@@ -353,8 +353,9 @@ class _AccountPageState extends State<AccountPage> {
       context,
       title: 'Delete your account?',
       body:
-          'Your profile, the plans you shared, whom you follow and block, and what your trainer has of yours are '
-          'deleted for good. Plans other people saved stay on their phones. Your workouts stay on this one.',
+          'Your profile, the plans you shared, and whom you follow and block are deleted for good. What your '
+          'trainer has of yours is deleted from their phone when it is next connected. Plans other people saved '
+          'stay on their phones. Your workouts stay on this one.',
       action: 'Delete',
       cancel: 'Keep it',
     );

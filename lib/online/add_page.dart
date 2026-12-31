@@ -11,6 +11,7 @@ import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/online/qr.dart';
 import 'package:fit_app/online/site.dart';
+import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -26,7 +27,7 @@ import 'package:material_ui/material_ui.dart';
 ({String? handle, String? team, String? trainer}) readTyped(String typed) {
   var text = typed.trim();
   // A whole link names what it is.
-  final link = RegExp(r'(?:/u/|brawno://u/)([a-z0-9_]+)/?$').firstMatch(text);
+  final link = RegExp(r'(?:/u/|brawno://u/)([A-Za-z0-9_]+)/?(?:\?.*)?$').firstMatch(text);
   final join = RegExp(r'(?:/t/|brawno://join/)([0-9A-Za-z]+)/?$').firstMatch(text);
   final coach = RegExp(r'brawno://coach/([0-9A-Za-z]+)/?$').firstMatch(text);
   if (link != null) text = '@${link[1]}';
@@ -91,6 +92,11 @@ class _AddPageState extends State<AddPage> {
 
   void _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
+  Future<void> _choose() async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+    if (mounted) await _who();
+  }
+
   Future<void> _find() async {
     if (_busy) return;
     final (:handle, team: code, :trainer) = readTyped(_typed.text);
@@ -110,7 +116,18 @@ class _AddPageState extends State<AddPage> {
         }
       }
       if (!mounted) return;
-      if (code != null && team != null) return _open(TeamPage(code: code));
+      // Looked up here: eight letters may as well be a handle typed wrongly.
+      if (code != null && team != null && online!.adult) {
+        if (!await readyForTeam(context) || !mounted) return;
+        try {
+          final preview = await team!.look(code: code);
+          if (mounted) _open(JoinPage(preview, code: code));
+          return;
+        } on Problem catch (p) {
+          if (p.code != 'not_found') rethrow;
+        }
+        if (!mounted) return;
+      }
       if (trainer != null && coaching != null) return await openAccept(context, code: trainer);
       _failed = ('Nothing found.', ' Check the letters.');
     } on Object catch (e) {
@@ -150,7 +167,7 @@ class _AddPageState extends State<AddPage> {
                             TextAction('Send my link', () => attempt(context, () => shareText(profileLink(handle)))),
                           ] else ...[
                             Text('With a handle you get a code others can read.', style: dim),
-                            TextAction('Choose a handle', () => _open(const ProfilePage())),
+                            TextAction('Choose a handle', _choose),
                           ],
                         ],
                       ),

@@ -126,11 +126,12 @@ as it was for some days afterwards (7 on the free plan).
 ### People
 
 Nobody can find you by your name, nothing is suggested and your contacts are never read. Somebody reaches your profile
-with your handle: typed, sent as a link, or read by their phone's camera from your code. The code is drawn on your
+with your handle: typed, sent as a link, or read by their phone's camera from your code. A plan you published leads
+there too. The code is drawn on your
 phone and holds only the link, `https://brawno.pages.dev/u/` and your handle. The app uses no camera.
 
 When you open **People**, the app asks the service whom you follow each other with, your newest followers and how many
-there are of each. A friend who shows you their week is listed with whether they train today. Your phone keeps the
+there are of each. **Account** asks how many you have blocked. A friend who shows you their week is listed with whether they train today. Your phone keeps the
 last such list, so that you can read it without internet, and which followers are new; signing out erases both. You
 can remove a follower. They are not told, and may follow you again; blocking stops that.
 

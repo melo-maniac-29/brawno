@@ -96,7 +96,7 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
                 "plan" -> data.lastPathSegment
                 "join" -> "join/${data.lastPathSegment}"
                 "coach" -> "coach/${data.lastPathSegment}"
-                "u" -> "u/${data.lastPathSegment}"
+                "u" -> data.lastPathSegment?.let { "u/$it" } ?: return
                 else -> return
             }
         }

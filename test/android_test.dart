@@ -67,6 +67,8 @@ void main() {
     expect(part, contains('"join" ->'));
     expect(part, contains('"coach" ->'));
     expect(part, contains('"u" ->'));
+    // Without a name there is no link: not "u/null".
+    expect(part, contains(r'"u" -> data.lastPathSegment?.let { "u/$it" } ?: return'));
     for (final side in [part, receive]) {
       expect(side, contains('"brawno.pages.dev"'));
     }
