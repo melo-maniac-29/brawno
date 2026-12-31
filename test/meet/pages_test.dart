@@ -4,18 +4,23 @@ import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/add_page.dart';
+import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/plans/plan_row.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_support.dart' hide bench, planned;
 import '../live_support.dart';
 import '../online/fake.dart';
+import '../online/plans.dart';
 import '../progress_data.dart';
 import '../support.dart';
 
@@ -424,6 +429,19 @@ void main() {
     expect(sent['starts'], dates);
   });
 
+  testWidgets('a change in the hours after a date is saved, the time left as it is', (tester) async {
+    final earlier = DateTime(2026, 12, 30, 9);
+    await phone(tester, [meet(earlier, host: _me)]);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await tester.core(() => meets!.open(meets!.all.single));
+    await open(tester, MakePage(was: meets!.all.single));
+    service.asked.clear();
+    await hit(tester, find.text('Save the change'));
+    expect(find.textContaining('That time is over'), findsNothing);
+    final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
+    expect((sent['starts'] as List).single, [earlier.millisecondsSinceEpoch, earlier.timeZoneOffset.inMinutes]);
+  });
+
   testWidgets('before starting together the weights can be hidden, and a running workout is said to come along', (
     tester,
   ) async {
@@ -476,5 +494,155 @@ void main() {
     expect(find.byType(MeetPage), findsOneWidget);
     expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
     expect(service.requests, isNot(contains('PUT /v1/meets/$_id/answer')));
+  });
+
+  testWidgets('the link to send holds the code, which stays on the page', (tester) async {
+    await phone(tester, [meet(saturday, host: _me)]);
+    final shared = <Object?>[];
+    const channel = MethodChannel('online');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'shareText') shared.add((call.arguments as Map)['text']);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await open(tester, const MeetPage(_id));
+    expect(find.byType(BigCode), findsOneWidget);
+    await hit(tester, find.text('Send the link'));
+    expect(shared.single, contains('https://brawno.pages.dev/w/K7MQ2XPAB'));
+  });
+
+  testWidgets('a link to a planned workout opens the same page as typing its code', (tester) async {
+    await phone(tester, []);
+    service.answers['POST /v1/meets/look'] = {
+      'id': _id,
+      'host': {'id': _anu, 'name': 'Anu Kurian', 'handle': null},
+      'starts': [
+        [saturday.millisecondsSinceEpoch, saturday.timeZoneOffset.inMinutes],
+      ],
+      'every': false,
+      'version': 1,
+      'plan': plan,
+    };
+    const channel = MethodChannel('online');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'takeLink' ? 'w/k7mq2xpab' : null,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(onPressed: () => openSharedPlan(context), child: const Text('go')),
+      ),
+      size: const Size(360, 800),
+    );
+    await hit(tester, find.text('go'));
+    expect(find.byType(MeetPage), findsOneWidget);
+    expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
+    final look = service.asked.singleWhere((a) => a.path == '/v1/meets/look');
+    expect(look.body, {'code': 'K7MQ2XPAB'});
+  });
+
+  test('a pasted link to a planned workout is read as its code', () {
+    for (final pasted in ['https://brawno.pages.dev/w/K7MQ2XPAB', 'brawno://w/k7mq2xpab/']) {
+      expect(readTyped(pasted).meet, 'K7MQ2XPAB', reason: pasted);
+    }
+  });
+
+  testWidgets('with no workout of one’s own, a ready one can be planned, and is not kept', (tester) async {
+    await phone(tester, []);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, const MakePage());
+    await hit(tester, find.text('Choose a workout'));
+    expect(find.text('Single workouts'), findsOneWidget);
+    await hit(tester, find.byType(WorkoutRow).first);
+    await hit(tester, find.text('Get a code'));
+    final put = service.asked.singleWhere((a) => a.method == 'PUT' && a.path.startsWith('/v1/meets/'));
+    final sent = (put.body! as Map)['plan'] as Map;
+    expect((sent['routines'] as List).single['exercises'], isNotEmpty);
+    await tester.runAsync(() async => expect(await store.routines(), isEmpty));
+  });
+
+  testWidgets('a ticked friend’s shared workout can be planned', (tester) async {
+    await phone(tester, []);
+    service.answers.addAll({
+      'GET /v1/me/friends': {
+        'items': [
+          {'id': _anu, 'name': 'Anu Kurian', 'handle': 'asha'},
+        ],
+        'next': null,
+      },
+      'GET /v1/profiles/asha/plans': {
+        'items': [
+          summary(title: 'Ten minutes of legs', uses: 3),
+          summary(
+            id: 'p1111111111111111111111111111111',
+            title: 'A whole week',
+            days: 2,
+            week: [0, 0, null, null, null, null, null],
+          ),
+        ],
+        'next': null,
+      },
+      'GET /v1/plans/p0000000000000000000000000000000': detail(summary(title: 'Ten minutes of legs')),
+    });
+    await open(tester, const MakePage());
+    await hit(tester, find.text('Anu Kurian'));
+    await hit(tester, find.text('Choose a workout'));
+    await hit(tester, find.text('Shared by Anu'));
+    expect(find.text('A whole week'), findsNothing);
+    await hit(tester, find.text('Ten minutes of legs'));
+    expect(find.text('Legs'), findsOneWidget);
+    await hit(tester, find.text('Ask Anu'));
+    final put = service.asked.singleWhere((a) => a.method == 'PUT' && a.path.startsWith('/v1/meets/'));
+    expect((((put.body! as Map)['plan'] as Map)['routines'] as List).single['name'], 'Legs');
+  });
+
+  testWidgets('one date of a weekly one is moved from its page, and the heading says when it usually is', (
+    tester,
+  ) async {
+    final dates = [for (var i = 0; i < 3; i++) saturday.add(Duration(days: 7 * i))];
+    Map<String, Object?> weekly(List<DateTime> at) => meet(at.first, host: _me)
+      ..['every'] = true
+      ..['starts'] = [
+        for (final d in at) [d.millisecondsSinceEpoch, d.timeZoneOffset.inMinutes],
+      ]
+      ..['last_start'] = at.last.millisecondsSinceEpoch;
+    await phone(tester, [weekly(dates)]);
+    await open(tester, const MeetPage(_id));
+    await hit(tester, find.text('Move only this date'));
+    await hit(tester, find.text('3'));
+    await hit(tester, find.text('OK'));
+    await hit(tester, find.text('OK'));
+    expect(find.text('Move to Tomorrow 18:30?'), findsNothing);
+    expect(find.textContaining('Only this date moves.'), findsOneWidget);
+    final moved = [dates[0].add(const Duration(days: 1)), dates[1], dates[2]];
+    // The service has it at the new time only once it was asked.
+    service.answers['PUT /v1/meets/$_id'] = (dynamic _) {
+      service.answers['GET /v1/meets/$_id'] = {...weekly(moved), 'plan': plan};
+      service.answers['GET /v1/me/inbox'] = {
+        'now': now.millisecondsSinceEpoch,
+        'meets': [weekly(moved)],
+        'more': false,
+      };
+      return {...weekly(moved), 'plan': plan};
+    };
+    await hit(tester, find.text('Move it'));
+    final put = service.asked.firstWhere((a) => a.method == 'PUT' && (a.body! as Map)['moving'] != null);
+    expect((put.body! as Map)['moving'], dates[0].millisecondsSinceEpoch);
+    expect(find.text('Sunday\n18:30'), findsOneWidget);
+    expect(find.textContaining('Moved, this date only. Otherwise every Saturday at 18:30'), findsOneWidget);
+  });
+
+  testWidgets('Today says who has started, and the button stays', (tester) async {
+    final started = meet(tonight, answer: 'yes')
+      ..['started'] = [
+        [tonight.millisecondsSinceEpoch, _anu],
+        [saturday.millisecondsSinceEpoch, _me],
+      ];
+    await phone(tester, [started]);
+    await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
+    expect(find.text('Anu has started'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Start together'), findsOneWidget);
   });
 }

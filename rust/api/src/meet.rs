@@ -62,6 +62,9 @@ pub struct Meet {
     /// The workout's name.
     pub title: String,
     pub people: Vec<Asked>,
+    /// Who of them, the host included, is in the team workout of a date now: the date and their account.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<(i64, String)>,
 }
 
 /// `GET /v1/meets/{id}`, and what a change answers with.
@@ -103,6 +106,10 @@ pub struct Change {
     /// The `plan_version` changed; goes with `version`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_version: Option<i64>,
+    /// The one date of a weekly one that `starts` has at another time: that alone moves. Nobody is
+    /// asked again, and it cannot be the last date nor go past it, as later ones are counted from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<i64>,
 }
 
 /// `POST /v1/meets/look`.

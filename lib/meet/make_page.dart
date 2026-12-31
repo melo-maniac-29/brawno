@@ -29,7 +29,9 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/week.dart';
+import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:material_ui/material_ui.dart';
 
 const _timeKept = 'meetTime';
@@ -85,6 +87,12 @@ class _MakePageState extends State<MakePage> {
   TimeOfDay? _time;
   int? _routine;
 
+  /// A ready workout or a friend's, chosen for this one alone: not among the person's own.
+  Routine? _other;
+
+  /// Exercises noted while reading such a workout.
+  final _noted = <String>{};
+
   /// The workout of the one being changed, until another is chosen.
   late bool _same = widget.was != null;
   late bool _every = widget.was?.every ?? false;
@@ -95,6 +103,15 @@ class _MakePageState extends State<MakePage> {
   var _busy = false;
 
   DateTime get _today => today();
+
+  @override
+  void dispose() {
+    // Those that no workout of one's own has by now.
+    if (_noted.isNotEmpty) unawaited(store.forgetUnseen(ids: [..._noted]).catchError((Object _) {}));
+    super.dispose();
+  }
+
+  Routine? _chosen(_Data data) => _other ?? data.routines.byId[_routine ?? data.first];
 
   Future<_Data> _load() async {
     final routines = await loadRoutines();
@@ -164,14 +181,19 @@ class _MakePageState extends State<MakePage> {
 
   Future<void> _go(_Data data) async {
     if (_busy) return;
-    final routine = data.routines.byId[_routine ?? data.first];
+    final routine = _chosen(data);
     final was = widget.was;
     final start = _start(data);
-    if (!_now && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
+    // A date of hours ago left as it is: the rest of the change is for the service to take.
+    final left =
+        was != null &&
+        _every == was.every &&
+        start.millisecondsSinceEpoch == was.next(DateTime.fromMillisecondsSinceEpoch(live.now()));
+    if (!_now && !left && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
       return showError(context, StateError('That time is over. Pick a later one.'));
     }
     if (routine == null && !_same && (!_now || live.workout == null)) {
-      return showError(context, StateError('Make a workout first.'));
+      return showError(context, StateError('Choose a workout first.'));
     }
     setState(() => _busy = true);
     await attempt(context, () => _now ? _startNow(routine) : _plan(was, routine, start));
@@ -187,7 +209,11 @@ class _MakePageState extends State<MakePage> {
 
     beside?.stay();
     if (live.workout == null) {
-      if (!await live.start(routine!.id)) return;
+      // Training needs it among one's own, as "Something else" on Today keeps it.
+      final id = routine != _other
+          ? routine!.id
+          : await store.savedRoutine(routine: routine!) ?? await store.keepRoutine(routine: routine);
+      if (!await live.start(id)) return;
       dataChanged.value++;
     }
     if (!mounted) return;
@@ -278,30 +304,32 @@ class _MakePageState extends State<MakePage> {
   }
 
   Future<void> _pickWorkout(_Data data) async {
-    final found = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const SectionTitle('Your workouts'),
-            for (final r in data.routines.list)
-              ValueRow(
-                r.name,
-                under: plural(r.exercises.length, 'exercise'),
-                onTap: () => Navigator.pop(context, r.id),
-              ),
-          ],
-        ),
-      ),
+    final found = await pickWorkout(
+      context,
+      title: 'Workout',
+      about: 'What you will do together.',
+      // Theirs are asked for only when one of them is opened.
+      friends: [
+        for (final f in data.friends)
+          if (_picked.containsKey(f.id))
+            if (f.handle case final handle?) (name: firstName(f), plans: PersonPlans(handle)),
+      ],
     );
-    if (found != null && mounted) {
-      setState(() {
-        _routine = found;
+    if (found == null || !mounted) return;
+    if (found.routine case final own?) {
+      return setState(() {
+        _routine = own.id;
+        _other = null;
         _same = false;
       });
     }
+    Routine? read;
+    if (!await attempt(context, () async => read = (await found.plan!.open()).routines.single) || !mounted) return;
+    setState(() {
+      _noted.addAll([for (final e in read!.exercises) e.exerciseId]);
+      _other = read;
+      _same = false;
+    });
   }
 
   void _tick(Person person) {
@@ -370,7 +398,7 @@ class _MakePageState extends State<MakePage> {
               load: _load,
               builder: (context, data) {
                 final start = _start(data);
-                final routine = data.routines.byId[_routine ?? data.first];
+                final routine = _chosen(data);
                 final people = {..._picked, for (final f in data.friends) f.id: f}.values.toList();
                 final dim = TextStyle(color: context.colors.dim);
                 final running = _now ? live.workout : null;
@@ -416,7 +444,7 @@ class _MakePageState extends State<MakePage> {
                           if (_now) const HideWeightsRow(),
                           const SectionTitle('Workout'),
                           ValueRow(
-                            running?.name ?? (_same ? widget.was!.title : routine?.name ?? 'Make a workout first'),
+                            running?.name ?? (_same ? widget.was!.title : routine?.name ?? 'Choose a workout'),
                             under: running != null
                                 ? running.exercises.any((e) => e.sets.isNotEmpty)
                                       ? 'The workout you are doing'
@@ -425,7 +453,7 @@ class _MakePageState extends State<MakePage> {
                                 ? null
                                 : plural(routine.exercises.length, 'exercise'),
                             forward: running == null,
-                            onTap: running != null || data.routines.list.isEmpty ? null : () => _pickWorkout(data),
+                            onTap: running != null ? null : () => _pickWorkout(data),
                           ),
                           const SectionTitle('Who'),
                           if (people.isEmpty) const Nobody('Nobody here yet.'),
@@ -448,7 +476,8 @@ class _MakePageState extends State<MakePage> {
                           ),
                           if (!_now)
                             SwitchRow(
-                              'Every ${weekdayNames[start.weekday - 1]}',
+                              // Untouched, a moved date is not what the others are on.
+                              'Every ${weekdayNames[(_day == null && _time == null && (widget.was?.every ?? false) ? dayOf(widget.was!.usual ?? start.millisecondsSinceEpoch) : start).weekday - 1]}',
                               under: 'Until you end it',
                               value: _every,
                               onChanged: (on) => setState(() => _every = on),

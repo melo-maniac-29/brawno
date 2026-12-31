@@ -121,6 +121,23 @@ test('one date skipped tells the host, one date taken out tells who was coming',
   assert.deepEqual(await got(host, guest), [[1, 'cancelled']])
 })
 
+test('one date moved alone tells who comes, and not who said no', async () => {
+  const { phones, make, answer, got } = await pushServer()
+  const [host, guest] = await phones()
+  const [first, second, last] = [1, 8, 15].map((d) => [Date.now() + d * DAY, 0])
+  const [to, later] = [1, 2].map((h) => [second[0] + h * HOUR, 0])
+  const meet = await make(host, { people: [guest.id], every: true, starts: [first, second, last] })
+  await answer(guest, meet.id, { answer: 'yes', version: 1 })
+  await got(host, guest)
+  const change = { id: meet.id, every: true, version: 1 }
+  await make(host, { ...change, starts: [first, to, last], plan_version: 1, moving: second[0] })
+  assert.deepEqual(await got(host, guest), [[1, 'changed']])
+  await answer(guest, meet.id, { answer: 'no', version: 1 })
+  await got(host, guest)
+  await make(host, { ...change, starts: [first, later, last], plan_version: 2, moving: to[0] })
+  assert.deepEqual(await got(host, guest), [])
+})
+
 test('a request sent again, and an answer that says the same, tell nobody twice', async () => {
   const { phones, ask, answer, got, ok } = await pushServer()
   const [host, guest] = await phones()

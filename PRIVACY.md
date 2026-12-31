@@ -209,7 +209,9 @@ the picture once you switch it on.
 ### Planned workouts
 
 A team workout can have a day. You ask people you follow who follow you, both 18 or older, or send its code. It can
-be every week.
+be every week. "Send the link" shares an address of the website with the code in it, where you send it. Opened on a
+phone without the app, or before the phone knows the app takes such addresses, the browser asks Cloudflare for that
+page, code and all.
 
 **What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
 the workout (its name and description, exercises, names of exercises you made, and planned sets,
@@ -217,7 +219,8 @@ reps and rest, as for a team workout; the app sends no notes and no weights); wh
 weekly one they skip.
 
 **Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
-answer, and which dates someone skips. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
+answer, and which dates someone skips. They also see which of them have started the team workout of a date and are
+still in it. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
 planner's name, handle and avatar, the dates and the workout before answering. People you block, or who blocked you,
 are not shown to you. Blocking, or either of you no longer following the other, takes each of you out of what the
 other planned.

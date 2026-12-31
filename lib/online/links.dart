@@ -55,6 +55,11 @@ Future<void> openSharedPlan(BuildContext context) async {
       if (team != null && navigator.mounted) await openJoin(navigator.context, code: id.substring(5));
       return;
     }
+    // "w/CODE" asks into a planned workout.
+    if (RegExp(r'^w/[0-9A-Za-z]{9}$').hasMatch(id)) {
+      if (navigator.mounted) await openMeetCode(navigator.context, id.substring(2).toUpperCase());
+      return;
+    }
     // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".
     if (id.startsWith('u/')) {
       final handle = id.substring(2).split('?').first.toLowerCase();

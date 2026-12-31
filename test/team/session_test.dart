@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/online/api.dart' show Problem;
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -195,6 +196,36 @@ void main() {
       },
     ]);
     expect(jsonEncode(socket.line.updates), isNot(contains('Secret')));
+  });
+
+  test('an answer to starting that comes after it was given up on is answered by leaving', () async {
+    session.dispose();
+    session = TeamSession(phone, memo: memo, dial: socket.dial, giveUp: const Duration(milliseconds: 30));
+    await session.load();
+    final late = Completer<Object?>();
+    service.answers['POST /v1/teams'] = (Asked _) => late.future;
+    await live.start(await upper());
+    await expectLater(session.start(), throwsA(isA<Problem>().having((p) => p.code, 'code', 'timeout')));
+    expect(session.attached, isFalse);
+    late.complete(_info());
+    await _until(() => service.requests.contains('DELETE /v1/teams/$_id/members/${FakeService.myId}'), 'the leave');
+    expect(session.attached, isFalse);
+  });
+
+  test('a late answer of the team that was got into on the second try is not left', () async {
+    session.dispose();
+    session = TeamSession(phone, memo: memo, dial: socket.dial, giveUp: const Duration(milliseconds: 30));
+    await session.load();
+    final late = Completer<Object?>();
+    service.answers['POST /v1/teams'] = (Asked _) => late.future;
+    await live.start(await upper());
+    await expectLater(session.start(), throwsA(isA<Problem>()));
+    service.answers['POST /v1/teams'] = (Asked _) => _info();
+    await session.start();
+    late.complete(_info());
+    await _quiet();
+    expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
+    expect(session.attached, isTrue);
   });
 
   test('logging goes on while the service cannot be reached, and it is told later', () async {

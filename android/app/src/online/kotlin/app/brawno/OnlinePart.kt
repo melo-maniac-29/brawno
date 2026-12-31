@@ -68,8 +68,8 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     /**
-     * Keeps what a link to a plan, a team workout, a trainer's invitation or a profile names: `brawno://`
-     * links, and a profile's address on the website. Dart checks it.
+     * Keeps what a link to a plan, a team workout, a planned one, a trainer's invitation or a profile names:
+     * `brawno://` links, and the addresses of a profile and a planned workout on the website. Dart checks it.
      */
     fun receive(intent: Intent) {
         // A tapped message names one of the app's own pages (PushPart).
@@ -86,13 +86,14 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val path = data.pathSegments
         link = if (web) {
-            if (path.size == 2 && path[0] == "u") "u/${path[1]}" else return
+            if (path.size == 2 && (path[0] == "u" || path[0] == "w")) "${path[0]}/${path[1]}" else return
         } else {
             when (data.host) {
                 "plan" -> data.lastPathSegment
                 "join" -> "join/${data.lastPathSegment}"
                 "coach" -> "coach/${data.lastPathSegment}"
                 "u" -> data.lastPathSegment?.let { "u/$it" } ?: return
+                "w" -> data.lastPathSegment?.let { "w/$it" } ?: return
                 else -> return
             }
         }

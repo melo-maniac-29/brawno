@@ -272,6 +272,8 @@ class Api {
   final Send _send;
   final Duration timeout;
 
+  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time, heardMe: heardMe);
+
   /// The same service, asked with [fixed] whoever is signed in by then.
   Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout, heardMe: heardMe);
 
