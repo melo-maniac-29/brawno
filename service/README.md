@@ -236,7 +236,7 @@ until 00:00 UTC, and everyone's own logging goes on.
   at least 7 days old **hide** a plan, and the author's next plan waits again. Every report reaches the maintainer. Once
   a version is approved or its reports dismissed, only reports about a later version can hide it.
 - A changed plan replaces the file and its version number rises. The id of a plan that is gone is never used again.
-- A block list keeps the name and handle only as they could be seen when blocking. A handle used for 7 days is held
+- A block list keeps the name, handle and avatar only as they could be seen when blocking. A handle used for 7 days is held
   90 days for its former owner when given up; one used for less is free at once. One taken away by the maintainer is
   held however long it was used. Handles that pass for the app or its staff are refused.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
