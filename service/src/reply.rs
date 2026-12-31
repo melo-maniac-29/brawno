@@ -35,6 +35,7 @@ impl Fail {
             Code::TooMany => "You have reached the most there can be",
             Code::RateLimited => "Too fast. Try again in a minute",
             Code::DailyLimit => "That is all for today",
+            Code::Changed => "The day or time has changed. Look again",
             Code::Internal => "Something went wrong",
         };
         Fail {
@@ -79,7 +80,7 @@ impl Fail {
             Code::TooYoung | Code::Barred | Code::AdultsOnly | Code::Forbidden => 403,
             Code::NotFound => 404,
             Code::BirthDateNeeded | Code::HandleTaken | Code::NameNeeded => 409,
-            Code::WriteIdReused | Code::TooMany => 409,
+            Code::WriteIdReused | Code::TooMany | Code::Changed => 409,
             Code::TooLarge => 413,
             Code::RateLimited | Code::DailyLimit => 429,
             Code::Internal => 500,

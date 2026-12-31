@@ -5,6 +5,7 @@
 //! [`WRITE_ID`] header made by the phone: sending the same write again does nothing again.
 
 pub mod coach;
+pub mod meet;
 pub mod shown;
 pub mod team;
 
@@ -243,6 +244,8 @@ pub enum Code {
     /// Today's allowance of writes or sign-ins is used up. [`Problem::retry_at`] says when the next
     /// one starts.
     DailyLimit,
+    /// A planned workout's day or time is no longer what the request was about.
+    Changed,
     Internal,
 }
 
