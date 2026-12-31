@@ -534,8 +534,8 @@ pub struct CoachWaiting {
     pub waiting: Vec<String>,
     /// Keys the service did not take: the date passed or is too far off.
     pub refused: Vec<String>,
-    /// Keys the client asks to have back as before.
-    pub asked: Vec<String>,
+    /// What the client asks to have back as before: `old` what was there, `new` what is there now.
+    pub asked: Vec<CoachChange>,
 }
 
 /// A change waiting to be sent to the online service.

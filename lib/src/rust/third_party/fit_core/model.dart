@@ -285,8 +285,8 @@ class CoachWaiting {
   /// Keys the service did not take: the date passed or is too far off.
   final List<String> refused;
 
-  /// Keys the client asks to have back as before.
-  final List<String> asked;
+  /// What the client asks to have back as before: `old` what was there, `new` what is there now.
+  final List<CoachChange> asked;
 
   const CoachWaiting({required this.waiting, required this.refused, required this.asked});
 

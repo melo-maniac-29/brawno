@@ -3830,7 +3830,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return CoachWaiting(
       waiting: dco_decode_list_String(arr[0]),
       refused: dco_decode_list_String(arr[1]),
-      asked: dco_decode_list_String(arr[2]),
+      asked: dco_decode_list_coach_change(arr[2]),
     );
   }
 
@@ -4960,7 +4960,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_waiting = sse_decode_list_String(deserializer);
     var var_refused = sse_decode_list_String(deserializer);
-    var var_asked = sse_decode_list_String(deserializer);
+    var var_asked = sse_decode_list_coach_change(deserializer);
     return CoachWaiting(waiting: var_waiting, refused: var_refused, asked: var_asked);
   }
 
@@ -6379,7 +6379,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_String(self.waiting, serializer);
     sse_encode_list_String(self.refused, serializer);
-    sse_encode_list_String(self.asked, serializer);
+    sse_encode_list_coach_change(self.asked, serializer);
   }
 
   @protected

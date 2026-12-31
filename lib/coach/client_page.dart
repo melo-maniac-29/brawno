@@ -181,7 +181,7 @@ class _ClientPageState extends State<ClientPage> {
           words(
             'Body weight: ${formatWeight(grams, pounds: settings.value.pounds)} ${weightUnit(pounds: settings.value.pounds)}.',
           ),
-        for (final key in waiting.asked) _asked(context, key),
+        for (final change in waiting.asked) _asked(context, change.key),
         for (final key in waiting.refused)
           words('Your change to ${_what(key)} was not taken: the day has passed or they changed it first.'),
         if (waiting.waiting.isNotEmpty) words('Your changes are waiting to be sent.'),

@@ -6,11 +6,12 @@
 use anyhow::{ensure, Context};
 use brawno_api::coach as api;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::value::RawValue;
 
 use crate::{
     coach::canonical,
     db::{from_json, migrate, to_json},
-    weeks, CoachClient, CoachWaiting, Plan, Result, Routine, Store, Week,
+    weeks, CoachChange, CoachClient, CoachWaiting, Plan, Result, Routine, Store, Week,
 };
 
 const MIGRATIONS: &[&str] = &["
@@ -312,13 +313,39 @@ impl Book {
         for data in statement.query_map([relation], |r| r.get::<_, String>(0))? {
             let slot: api::Slot = from_json(&data?)?;
             if slot.asked && !waiting.contains(&slot.key) {
-                asked.push(slot.key);
+                asked.push(self.asked_back(relation, slot)?);
             }
         }
         Ok(CoachWaiting {
             waiting,
             refused: from_json(&refused)?,
             asked,
+        })
+    }
+
+    fn asked_back(&self, relation: &str, slot: api::Slot) -> Result<CoachChange> {
+        let plan =
+            |value: &Option<Box<RawValue>>| value.as_ref().map(|v| canonical(v.get())).transpose();
+        let (was, value) = (plan(&slot.was)?, plan(&slot.value)?);
+        let days = Store::changed_days(
+            &slot.key,
+            (was.as_deref(), slot.was_as_week),
+            (value.as_deref(), slot.as_week),
+            |day| {
+                let week = self.value(relation, api::WEEK)?.and_then(|p| p.value);
+                let Some(week) = week else { return Ok(None) };
+                let plan: fit_plan::Plan = from_json(&week)?;
+                let at = plan.week_days().get(usize::from(day)).copied().flatten();
+                Ok(at.and_then(|i| plan.routines.get(i as usize).map(|r| r.name.clone())))
+            },
+        )?;
+        Ok(CoachChange {
+            key: slot.key,
+            version: slot.version,
+            at_ms: slot.at,
+            asked: true,
+            seen: false,
+            days,
         })
     }
 

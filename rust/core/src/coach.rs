@@ -1007,6 +1007,51 @@ impl Store {
             .transpose()
     }
 
+    /// The days of the slot `key` that differ between `was` and `value`, each a plan and whether
+    /// it is only the week's own. `week` names what the week has on a day.
+    pub(crate) fn changed_days(
+        key: &str,
+        (was, was_as_week): (Option<&str>, bool),
+        (value, as_week): (Option<&str>, bool),
+        week: impl Fn(u8) -> Result<Option<String>>,
+    ) -> Result<Vec<CoachDay>> {
+        let mut days = Vec::new();
+        let Some(date) = key.strip_prefix("date:") else {
+            let old = Self::names(was)?;
+            let new = Self::names(value)?;
+            for (day, (old, new)) in (0u8..).zip(old.into_iter().zip(new)) {
+                if old != new {
+                    days.push(CoachDay {
+                        day,
+                        date: None,
+                        old: old.map(|r| r.0),
+                        new: new.map(|r| r.0),
+                    });
+                }
+            }
+            return Ok(days);
+        };
+        let day = weekday(date);
+        let side = |plan: Option<&str>, as_week: bool| -> Result<Option<String>> {
+            if as_week {
+                week(day)
+            } else {
+                Ok(Self::one_name(plan)?.map(|r| r.0))
+            }
+        };
+        let old = side(was, was_as_week)?;
+        let new = side(value, as_week)?;
+        if was_as_week != as_week || was.map(canonical).transpose()?.as_deref() != value {
+            days.push(CoachDay {
+                day,
+                date: Some(date.to_string()),
+                old,
+                new,
+            });
+        }
+        Ok(days)
+    }
+
     /// What the trainer changed and still differs from what was there, the newest first. A date
     /// that has passed is not listed.
     pub fn coach_changes(&self, account: &str, today: &str) -> Result<Vec<CoachChange>> {
@@ -1031,54 +1076,21 @@ impl Store {
         for row in rows {
             let (key, version, theirs, seen, asking) = row?;
             let theirs: Theirs = from_json(&theirs)?;
-            let mut days = Vec::new();
-            match key.strip_prefix("date:") {
-                Some(date) => {
-                    if date < today {
-                        continue;
-                    }
-                    let day = weekday(date);
-                    // What the week says, for a side that had no change of its own.
-                    let as_week = match week.as_ref().and_then(|w| w.days[usize::from(day)]) {
-                        Some(id) => routines::find(&self.db, id)?.map(|r| (r.name, String::new())),
-                        None => None,
-                    };
-                    let old = if theirs.was_as_week {
-                        as_week.clone()
-                    } else {
-                        Self::one_name(theirs.was.as_deref())?
-                    };
-                    let new = if theirs.as_week {
-                        as_week
-                    } else {
-                        Self::one_name(theirs.value.as_deref())?
-                    };
-                    let differs = theirs.was_as_week != theirs.as_week
-                        || theirs.was.as_deref().map(canonical).transpose()? != theirs.value;
-                    if differs {
-                        days.push(CoachDay {
-                            day,
-                            date: Some(date.to_string()),
-                            old: old.map(|r| r.0),
-                            new: new.map(|r| r.0),
-                        });
-                    }
-                }
-                None => {
-                    let old = Self::names(theirs.was.as_deref())?;
-                    let new = Self::names(theirs.value.as_deref())?;
-                    for (day, (old, new)) in (0u8..).zip(old.into_iter().zip(new)) {
-                        if old != new {
-                            days.push(CoachDay {
-                                day,
-                                date: None,
-                                old: old.map(|r| r.0),
-                                new: new.map(|r| r.0),
-                            });
-                        }
-                    }
-                }
+            if key.strip_prefix("date:").is_some_and(|date| date < today) {
+                continue;
             }
+            // What the week says, for a side of a date that had no change of its own.
+            let days = Self::changed_days(
+                &key,
+                (theirs.was.as_deref(), theirs.was_as_week),
+                (theirs.value.as_deref(), theirs.as_week),
+                |day| {
+                    Ok(match week.as_ref().and_then(|w| w.days[usize::from(day)]) {
+                        Some(id) => routines::find(&self.db, id)?.map(|r| r.name),
+                        None => None,
+                    })
+                },
+            )?;
             if !days.is_empty() {
                 found.push(CoachChange {
                     key,

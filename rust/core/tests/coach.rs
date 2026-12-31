@@ -672,7 +672,18 @@ fn a_week_is_given_and_an_ask_answered() {
     held["asked"] = json!(true);
     book.apply_training("t", "1", None, &training("1", 3, vec![held], vec![]))
         .unwrap();
-    assert_eq!(book.waiting("t", "1").unwrap().asked, ["week"]);
+    // What is asked for back, day by day: what was there and what is there now.
+    let asked = book.waiting("t", "1").unwrap().asked;
+    assert_eq!(
+        (asked.len(), asked[0].key.as_str(), asked[0].version),
+        (1, "week", 3)
+    );
+    let days: Vec<_> = asked[0]
+        .days
+        .iter()
+        .map(|d| (d.day, d.old.as_deref(), d.new.as_deref()))
+        .collect();
+    assert_eq!(days, [(0, None, Some("Legs")), (1, Some("Upper"), None)]);
     book.answer("t", "1", "week", true).unwrap();
     assert_eq!(view_names(&book, &own)[1].as_deref(), Some("Upper"));
     assert!(book.waiting("t", "1").unwrap().asked.is_empty());
