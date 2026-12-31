@@ -26,7 +26,10 @@ typedef DriveSend = Future<DriveResponse> Function(DriveRequest request);
 
 /// Why Drive said no. [permission] means Google no longer lets the app in.
 class DriveError implements Exception {
-  const DriveError(this.message, {this.permission = false, this.otherAccount = false});
+  const DriveError(this.message, {this.permission = false, this.otherAccount = false, this.status});
+
+  /// What Drive answered with, where that matters.
+  final int? status;
   const DriveError.noPermission() : this('Brawno may no longer use your Google Drive.', permission: true);
   const DriveError.otherAccount()
     : this(
@@ -59,27 +62,39 @@ const _host = 'www.googleapis.com';
 const _fields = 'id,size,md5Checksum,appProperties';
 
 class DriveApi {
-  DriveApi(this._send, this._token);
+  DriveApi(this._send, this._token, {this.retryAfter = const Duration(seconds: 1)});
+  final Duration retryAfter;
   final DriveSend _send;
   final String _token;
 
   Future<DriveResponse> _ask(String method, Uri url, {Object? json, List<int>? bytes, int? length}) async {
     // The token goes to Google and nowhere else, whatever an answer says.
     if (url.scheme != 'https' || url.host != _host) throw const DriveError('Google answered in a way we do not know.');
-    final answer = await _send(
-      DriveRequest(method, url, {
-        'authorization': 'Bearer $_token',
-        if (json != null) 'content-type': 'application/json; charset=UTF-8',
-        if (bytes != null) 'content-type': 'application/json',
-        if (length != null) 'x-upload-content-type': 'application/json',
-        if (length != null) 'x-upload-content-length': '$length',
-      }, json != null ? utf8.encode(jsonEncode(json)) : bytes),
-    );
-    if (answer.status >= 200 && answer.status < 300) return answer;
-    throw _error(answer);
+    final request = DriveRequest(method, url, {
+      'authorization': 'Bearer $_token',
+      if (json != null) 'content-type': 'application/json; charset=UTF-8',
+      if (bytes != null) 'content-type': 'application/json',
+      if (length != null) 'x-upload-content-type': 'application/json',
+      if (length != null) 'x-upload-content-length': '$length',
+    }, json != null ? utf8.encode(jsonEncode(json)) : bytes);
+    for (var tried = 0; ; tried++) {
+      final answer = await _send(request);
+      if (answer.status >= 200 && answer.status < 300) return answer;
+      if (!_busy(answer)) throw _error(answer);
+      // Twice more, a little later each time.
+      if (tried == 2) throw const DriveError('Google Drive is busy. Brawno tries again.');
+      await Future<void>.delayed(retryAfter * (tried + 1));
+    }
   }
 
-  static DriveError _error(DriveResponse answer) {
+  /// Too many requests, or trouble at Google's end: worth asking again.
+  static bool _busy(DriveResponse answer) =>
+      answer.status == 429 ||
+      answer.status >= 500 ||
+      answer.status == 403 && const {'rateLimitExceeded', 'userRateLimitExceeded'}.contains(_why(answer).$2);
+
+  /// Google's message and reason.
+  static (String, String) _why(DriveResponse answer) {
     var message = 'error ${answer.status}';
     var reason = '';
     try {
@@ -89,11 +104,16 @@ class DriveApi {
     } on Object {
       // Not Google's usual shape.
     }
+    return (message, reason);
+  }
+
+  static DriveError _error(DriveResponse answer) {
+    final (message, reason) = _why(answer);
     if (answer.status == 401 || reason == 'insufficientPermissions') return const DriveError.noPermission();
     if (reason == 'storageQuotaExceeded') {
       return const DriveError('Your Google Drive is full. Make room in it, or get more from Google.');
     }
-    return DriveError('Google says: $message');
+    return DriveError('Google says: $message', status: answer.status);
   }
 
   static Map<String, dynamic> _json(DriveResponse answer) =>
@@ -149,7 +169,14 @@ class DriveApi {
   Future<void> mark(String id, Map<String, String> properties) =>
       _ask('PATCH', _file(id), json: {'appProperties': properties});
 
-  Future<void> delete(String id) => _ask('DELETE', _file(id));
+  /// Gone already is as good as deleted.
+  Future<void> delete(String id) async {
+    try {
+      await _ask('DELETE', _file(id));
+    } on DriveError catch (error) {
+      if (error.status != 404) rethrow;
+    }
+  }
 
   Future<List<int>> download(String id) async => (await _ask('GET', _file(id, {'alt': 'media'}))).body;
 }

@@ -79,7 +79,7 @@ you can choose another account. The backups in the old one stay there.
 - **How to delete them:** turn the switch off and choose **Turn off and delete them**, which deletes the backups of
   every phone. Or in Google Drive on a computer: **Settings**, **Manage apps**, Brawno, **Delete hidden app data**.
   Uninstalling the app or deleting a Brawno account does not delete them. To take the permission back, remove Brawno
-  in your [Google Account](https://myaccount.google.com/connections).
+  in your [Google Account](https://myaccount.google.com/connections). Google may then remove the backups too.
 
 Signing out of Brawno leaves this backup on: it is not part of your account with us. That it is on, an id that tells
 your phones apart and when the last backup was are kept in a file on your phone that Android does not copy.

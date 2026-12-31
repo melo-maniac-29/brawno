@@ -177,6 +177,20 @@ void main() {
     expect(find.text('Which account cannot be shown'), findsOneWidget);
   });
 
+  testWidgets('turned off with the files kept, nothing says they are only on this phone', (tester) async {
+    final backup = await withDrive(tester, on: true);
+    await tester.runAsync(() => backup.turnOff(delete: false));
+    await tester.show(const BackupPage());
+    await settle(tester);
+    expect(find.textContaining('only on this phone'), findsNothing);
+    expect(find.textContaining('Your backups stay in your Google Drive'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.show(const Scaffold(body: BackupRow()));
+    await settle(tester);
+    expect(find.textContaining('only on this phone'), findsNothing);
+    expect(find.text('Google Drive is off'), findsOneWidget);
+  });
+
   testWidgets('an app with nothing in it says so when asked to back up', (tester) async {
     await tester.core(() async {
       final backup = DriveBackup(phone, send: drive.send);

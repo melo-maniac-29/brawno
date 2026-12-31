@@ -39,6 +39,13 @@ class StandInDrive {
 
   var full = false, offline = false;
 
+  /// So many requests from now are answered with [busyWith].
+  var busy = 0;
+  (int, String) busyWith = (503, 'backendError');
+
+  /// A file to be deleted turns out to be gone already.
+  var goneOnDelete = false;
+
   /// What arrives is not what was sent.
   var garble = false;
 
@@ -56,6 +63,10 @@ class StandInDrive {
       if (afterDoing) _answer(request);
       closed.complete();
       return Completer<DriveResponse>().future;
+    }
+    if (busy > 0) {
+      busy--;
+      return _error(busyWith.$1, busyWith.$2, 'Google’s own words');
     }
     return _answer(request);
   }
@@ -110,6 +121,7 @@ class StandInDrive {
         return _json(_about(id, file));
       case 'DELETE':
         files.remove(id);
+        if (goneOnDelete) return _error(404, 'notFound', 'File not found');
         return const DriveResponse(204, []);
       default:
         return DriveResponse(200, file.bytes);
@@ -162,12 +174,16 @@ class StandInPhone implements DrivePhone {
   /// What Google's part answers with instead of a token.
   Object? fails;
 
+  /// Google's part never answers.
+  var silent = false;
+
   @override
   Future<bool> available() async => true;
 
   @override
   Future<String?> token({required bool ask, String? account, bool choose = false}) async {
     if (fails case final error?) throw error;
+    if (silent) return Completer<String?>().future;
     if (choose || !allowed || (account == null && signedOut)) {
       if (!ask) return null;
       asked++;

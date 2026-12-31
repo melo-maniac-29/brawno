@@ -37,7 +37,16 @@ class DriveFile {
 }
 
 class DriveBackup extends ChangeNotifier {
-  DriveBackup(this.phone, {this.send = httpSend, DateTime Function()? now}) : now = now ?? DateTime.now;
+  DriveBackup(
+    this.phone, {
+    this.send = httpSend,
+    DateTime Function()? now,
+    this.retryAfter = const Duration(seconds: 1),
+    this.answerWithin = const Duration(seconds: 30),
+  }) : now = now ?? DateTime.now;
+
+  /// How long to wait before asking a busy Drive again, and how long for Google's services.
+  final Duration retryAfter, answerWithin;
 
   final DrivePhone phone;
   final DriveSend send;
@@ -176,8 +185,8 @@ class DriveBackup extends ChangeNotifier {
   /// The account the person picks, or null if they close the question. Throws a [StateError].
   Future<DriveAccount?> _choose() async {
     try {
-      final token = await phone.token(ask: true, choose: true);
-      return token == null ? null : await DriveApi(send, token).account();
+      final token = await _token(ask: true, choose: true);
+      return token == null ? null : await DriveApi(send, token, retryAfter: retryAfter).account();
     } on Object catch (error) {
       throw StateError(_words(error));
     }
@@ -204,7 +213,7 @@ class DriveBackup extends ChangeNotifier {
   /// Asks Google again after the permission was taken away, for the same account.
   Future<bool> allow() => _queue(() async {
     try {
-      if (await phone.token(ask: true, account: _account?.email) == null) return false;
+      if (await _token(ask: true, account: _account?.email) == null) return false;
     } on PlatformException catch (error) {
       throw StateError(_words(error));
     }
@@ -217,16 +226,22 @@ class DriveBackup extends ChangeNotifier {
   /// The button: now, whether it is due or not.
   Future<void> backUpNow() => _queue(() => _backUp(always: true));
 
+  /// Failed within the last hour: not again by itself yet.
+  bool get _pausing {
+    final tried = _triedMs, now = _now;
+    return _failingSinceMs != null && tried != null && tried <= now && now - tried < _again.inMilliseconds;
+  }
+
   /// Called when a workout ends and when the app is left: only when something changed and never
   /// during a workout, on any connection, as many people have no Wi‑Fi. Leaving the app backs up once
   /// a day at most; the end of a workout does not wait for that.
   Future<void> runIfDue({bool workoutEnded = false}) => _queue(() async {
-    await _delete();
+    if (!_pausing) await _delete();
     if (!_on) return;
     if (_untidy) await _finishTidying();
-    final last = _lastMs, tried = _triedMs, now = _now;
+    final last = _lastMs, now = _now;
     if (!workoutEnded && last != null && last <= now && _sameDay(last, now)) return;
-    if (_failingSinceMs != null && tried != null && tried <= now && now - tried < _again.inMilliseconds) return;
+    if (_pausing) return;
     if (await store.activeWorkout() != null) return;
     await _backUp(always: false);
   });
@@ -243,20 +258,24 @@ class DriveBackup extends ChangeNotifier {
     _problem = null;
   }
 
+  /// A token from Google's services. A question on the screen gets ten times as long as they do.
+  Future<String?> _token({required bool ask, String? account, bool choose = false}) =>
+      phone.token(ask: ask, account: account, choose: choose).timeout(ask ? answerWithin * 10 : answerWithin);
+
   /// Runs [work] with a token of [account], once more with a new one if Drive no longer takes the
   /// first. Nothing is run if Drive answers for another account.
   Future<T> _with<T>(DriveAccount? account, Future<T> Function(DriveApi api) work, {bool ask = false}) async {
     if (account == null) throw const DriveError.noPermission();
     for (var first = true; ; first = false) {
-      final token = await phone.token(ask: ask, account: account.email);
+      final token = await _token(ask: ask, account: account.email);
       if (token == null) throw const DriveError.noPermission();
-      final api = DriveApi(send, token);
+      final api = DriveApi(send, token, retryAfter: retryAfter);
       try {
         if ((await api.account()).id != account.id) throw const DriveError.otherAccount();
         return await work(api);
       } on DriveError catch (error) {
         if (!error.permission) rethrow;
-        await phone.forgetToken(token);
+        await phone.forgetToken(token).timeout(answerWithin);
         if (!first) rethrow;
       }
     }
@@ -268,12 +287,14 @@ class DriveBackup extends ChangeNotifier {
     DriveError() => error.message,
     PlatformException(code: 'offline') => _noConnection,
     PlatformException() => error.message ?? 'The phone could not do that.',
-    SocketException() || HandshakeException() || HttpException() || TimeoutException() => _noConnection,
+    SocketException() || HandshakeException() || HttpException() => _noConnection,
+    TimeoutException() => 'Google did not answer. Brawno tries again.',
     _ => 'The backup did not work.',
   };
 
   Future<void> _fail(Object error) async {
     _failingSinceMs ??= _now;
+    _triedMs = _now;
     _needsPermission = error is DriveError && error.permission;
     _problem = _needsPermission ? null : _words(error);
     await _save();

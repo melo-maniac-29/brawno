@@ -18,7 +18,7 @@ Future<VoidCallback?> startDriveBackup({DrivePhone? phone, DriveSend send = http
   final on = phone ?? AndroidDrivePhone();
   final DriveBackup backup;
   try {
-    if (!await on.available()) return null;
+    if (!await on.available().timeout(const Duration(seconds: 30))) return null;
     backup = DriveBackup(on, send: send, now: now);
     await backup.load();
   } on Object {

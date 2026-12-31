@@ -32,7 +32,13 @@ void main() {
 
   /// The app as it starts: everything it knows, it reads from the phone.
   Future<DriveBackup> start([StandInPhone? on]) async {
-    final backup = DriveBackup(on ?? phone, send: drive.send, now: () => now);
+    final backup = DriveBackup(
+      on ?? phone,
+      send: drive.send,
+      now: () => now,
+      retryAfter: Duration.zero,
+      answerWithin: const Duration(milliseconds: 200),
+    );
     await backup.load();
     return backup;
   }
@@ -275,6 +281,7 @@ void main() {
       drive.closeAt = null;
       final again = await start();
       expect(again.on, isFalse);
+      now = now.add(const Duration(hours: 2));
       await again.runIfDue();
       expect(drive.files, isEmpty);
       expect(again.lastMs, isNull);
@@ -286,6 +293,11 @@ void main() {
       await backup.turnOff(delete: true);
       expect(backup.deleting, isTrue);
       drive.offline = false;
+      final requests = drive.log.length;
+      now = now.add(const Duration(minutes: 10));
+      await backup.runIfDue();
+      expect(drive.log.length, requests, reason: 'an hour between tries');
+      now = now.add(const Duration(hours: 1));
       await backup.runIfDue();
       expect(drive.files, isEmpty);
       expect(backup.deleting, isFalse);
@@ -399,6 +411,43 @@ void main() {
   test('only closing Google’s question is silent', () {
     final part = File('android/app/src/online/kotlin/app/brawno/DrivePart.kt').readAsStringSync();
     expect(part, contains('CommonStatusCodes.CANCELED'));
+  });
+
+  group('when Google stumbles', () {
+    test('a file already gone counts as deleted', () async {
+      final backup = await backedUp(2);
+      drive.goneOnDelete = true;
+      await backup.turnOff(delete: true);
+      expect(backup.deleting, isFalse);
+      expect(drive.files, isEmpty);
+    });
+
+    for (final (status, reason) in [(503, 'backendError'), (429, 'x'), (403, 'userRateLimitExceeded')]) {
+      test('$status is tried twice more, then said in our words', () async {
+        final backup = await backedUp(1);
+        drive
+          ..busyWith = (status, reason)
+          ..busy = 2;
+        await train();
+        await backup.runIfDue();
+        expect(await kept(), [1, 2]);
+        drive.busy = 3;
+        await train();
+        await backup.runIfDue();
+        expect(backup.problem, 'Google Drive is busy. Brawno tries again.');
+      });
+    }
+
+    test('Google’s services that never answer hold nothing up', () async {
+      final backup = await backedUp(1);
+      phone.silent = true;
+      await train();
+      await backup.runIfDue();
+      expect(backup.problem, 'Google did not answer. Brawno tries again.');
+      phone.silent = false;
+      await backup.backUpNow();
+      expect(await kept(), [1, 2]);
+    });
   });
 
   test('turned off while a backup is on its way, it stays off and nothing breaks', () async {

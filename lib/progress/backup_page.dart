@@ -52,6 +52,9 @@ String _driveLine(DriveBackup drive) {
   return last == null ? 'Not backed up yet.' : 'Backed up ${_when(last)}.';
 }
 
+/// Turned off, with this phone's backups left in Drive.
+bool _keptInDrive(DriveBackup? drive) => drive != null && !drive.on && !drive.deleting && drive.lastMs != null;
+
 bool _empty(BackupSummary s) => s.workouts + s.routines + s.weeks + s.exercises + s.bodyWeights == 0;
 
 /// The row in Settings that leads here.
@@ -89,10 +92,15 @@ class _BackupRowState extends State<BackupRow> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([driveBackup]),
     builder: (context, _) {
-      final last = _later(_last, driveBackup?.lastMs);
+      final drive = driveBackup;
+      final last = _later(_last, drive?.lastMs);
       return ValueRow(
         'Backup',
-        under: driveBackup?.on ?? false ? 'Google Drive, every day' : 'Your workouts are only on this phone',
+        under: drive?.on ?? false
+            ? 'Google Drive, every day'
+            : _keptInDrive(drive)
+            ? 'Google Drive is off'
+            : 'Your workouts are only on this phone',
         value: last == null ? 'Never' : capitalised(relativeDay(dayOf(last), DateTime.now(), inText: true)),
         onTap: _open,
       );
@@ -325,6 +333,9 @@ class _BackupPageState extends State<BackupPage> {
                     ? 'Choose the backup file you made with Brawno. You see what is in it before anything happens.'
                     : on
                     ? 'In your own Google Drive, in a place only Brawno can open. We never see it.'
+                    : _keptInDrive(drive)
+                    ? 'Your backups stay in your Google Drive, and no new ones are made there. Turn it on again, or '
+                          'send a backup file somewhere else.'
                     : 'Your workouts are only on this phone. A backup is one file with all of them. '
                           'Send it somewhere else, for example to yourself.',
               ),
