@@ -23,7 +23,7 @@ import 'support.dart';
 const _start = ['Full body 1', 'Full body 2', 'Full body 3'];
 
 const _words = 'Walk in.\nKnow what\nto do.';
-const _promise = 'A plan made for you, every exercise shown, your weights remembered.';
+const _promise = 'A plan that fits you, every exercise shown, your weights remembered.';
 const _safety =
     'Stop if something hurts, or if you feel chest pain, feel faint or cannot catch your breath. '
     'Ask a doctor first if you have a health problem.';

@@ -46,8 +46,8 @@ backup file.
 
 - **Make a backup** and **A table of all sets**: a file with your data goes to the app or place you choose. It is not encrypted.
   A backup holds everything, so treat it as private.
-- **Send a plan**: a file with the exercises, sets, notes, title and author name goes where you send it. It has
-  no weights and no history.
+- **Send a plan**: a file with the exercises, sets, notes and title goes where you send it. It has no weights, no
+  history and not your name.
 - **Share a picture**: a picture of a workout, a week or your year goes where you send it, with what you see on it
   and the title "A picture from Brawno", and nothing else. A photo of yours that you put on it is part of the
   picture, without the place, date or anything else its file said. The app keeps the last picture it handed over until the next file you share; your photo stays
@@ -296,9 +296,7 @@ see before you accept. From that day on the service keeps a copy of these, for y
 - your week, the dates you change in it, and your finished workouts (exercises, sets and times),
 - and, only if you turn each on: workouts finished earlier, your body weight from that day on, and your notes.
 
-Body weight from before that day is not sent. Earlier versions of the app sent it with the latest 100: it is
-deleted from the service when your app next sends something or either phone next reads, and the trainer's phone
-drops its copy when that client is next opened there.
+Body weight from before that day is not sent.
 
 Your trainer can change your week and coming days. You see what they changed. They see your name and profile.
 
@@ -334,7 +332,9 @@ profile open in your browser and are then between you and that site.
 The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
 same way: your own profile as the service last gave it, who sees which part of your
 training and the summaries last sent for it, the last 8 profiles you opened, so that they show without internet, what
-[Friends](#friends) keeps, and your clients' avatars.
+[Friends](#friends) keeps, your clients' avatars, what changed about your planned workouts until you have read it, the
+time you last planned one for, whether you want the alert before one, and which messages you allowed with the number
+that tells this phone's messages apart.
 Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
 stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you

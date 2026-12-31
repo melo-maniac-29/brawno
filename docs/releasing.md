@@ -148,8 +148,8 @@ A build has the online part only when it is given these, each as `--dart-define=
   ([the app with it](../service/README.md#the-app-with-it)).
 - For messages, the four `BRAWNO_FIREBASE_…` settings [above](#set-up-messages-through-google-once).
 
-None is a secret, and none is in the repository. **The Release workflow passes none of them yet**, so the APK it
-builds has no online part.
+None is a secret, and none is in the repository. For the Release workflow, add all six as variables of the `release`
+environment, under the same names. It fails without any of them, so that no release loses the online part.
 
 ## Version numbers
 

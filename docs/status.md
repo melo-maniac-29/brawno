@@ -27,7 +27,7 @@ In this order. Each ends with how to see that it is done. None needs a key kept 
   `npx wrangler d1 migrations list DB --remote` has none left, and `/v1/me/inbox` answers `signed_out`, not
   `not_found`.
 - [ ] Give the release build its [online settings](releasing.md#the-online-part-in-a-release). The release workflow
-  passes none today, so it would build the app without the online part. See: the APK shows **Train with others** under
+  stops without them. See: the APK shows **Train with others** under
   **You**.
 - [ ] With a release build on two phones and two accounts: sign in, the Drive backup and bringing it back, messages with
   the app closed, follow each other, work out together, plan a workout and its alert an hour before, scan a code, one as

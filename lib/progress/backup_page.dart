@@ -97,7 +97,7 @@ class _BackupRowState extends State<BackupRow> {
       return ValueRow(
         'Backup',
         under: drive?.on ?? false
-            ? 'Google Drive, every day'
+            ? 'Google Drive, after each workout'
             : _keptInDrive(drive)
             ? 'Google Drive is off'
             : 'Your workouts are only on this phone',
@@ -373,7 +373,7 @@ class _BackupPageState extends State<BackupPage> {
                     ),
                   if (drive.notice != null) _Words(drive.notice!),
                   if (other != null) _Words(other),
-                  SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
+                  SwitchRow('Google Drive', under: 'After each workout', value: on, onChanged: (_) => _switch(drive)),
                   if (on)
                     ValueRow(
                       'Google account',

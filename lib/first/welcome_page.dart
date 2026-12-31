@@ -63,7 +63,7 @@ class _WelcomePageState extends State<WelcomePage> {
                             Padding(
                               padding: const EdgeInsets.only(top: 20),
                               child: Text(
-                                'A plan made for you, every exercise shown, your weights remembered.',
+                                'A plan that fits you, every exercise shown, your weights remembered.',
                                 style: AppType.text.copyWith(fontSize: 18),
                               ),
                             ),

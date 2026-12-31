@@ -1,6 +1,7 @@
 /// What only Android reads, held to what the app does.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -131,5 +132,25 @@ void main() {
     )).exitCode;
     expect(await run(''), isNot(0));
     expect(await run('ab:cd'), 0);
+  });
+
+  test('the release is refused without a setting of the online part', () async {
+    final step = File('.github/workflows/release.yml').readAsStringSync().split('- name: The online part').last;
+    final script = step.substring(step.indexOf('run: |\n') + 7, step.indexOf('      - name:'));
+    final names = RegExp(r'^ +(BRAWNO_\w+): ', multiLine: true).allMatches(step.split('run: |').first);
+    final all = {for (final name in names) name[1]!: 'x'};
+    expect(all, hasLength(6));
+    final folder = await Directory.systemTemp.createTemp('online');
+    addTearDown(() => folder.delete(recursive: true));
+    Future<int> run(Map<String, String> given) async => (await Process.run(
+      'bash',
+      ['-euo', 'pipefail', '-c', script],
+      environment: {...given, 'RUNNER_TEMP': folder.path},
+    )).exitCode;
+    for (final name in all.keys) {
+      expect(await run({...all, name: ''}), isNot(0), reason: name);
+    }
+    expect(await run(all), 0);
+    expect(jsonDecode(File('${folder.path}/online.json').readAsStringSync()), all);
   });
 }
