@@ -1,4 +1,4 @@
-/// One mark for each workout, a week to a column. Says how often, never on which days.
+/// One star for each workout, a week to a column. A week without one is left empty, never marked.
 library;
 
 import 'dart:math';
@@ -42,39 +42,15 @@ class _Marks extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final (:width, :step) = _columns(size.width, size.height, weeks.length);
-    final most = weeks.reduce(max);
-    // As high as fits, but no mark looks like a wall.
-    final cap =
-        size.height *
-        (most <= 1
-            ? 44
-            : most <= 2
-            ? 36
-            : 28) /
-        88;
-    // Wide enough that the workouts of one week are told apart also where the picture is small.
-    final gap = min(size.height * 6 / 88, size.height / max(most, 1) / 3);
-    final high = min(cap, (size.height - gap * (most - 1)) / max(most, 1));
-    canvas.translate(0, size.height);
+    // Stars stacked from the foot, as large as their column and the busiest week allow.
+    final most = max(weeks.reduce(max), 1);
+    final apart = min(min(step, 14.0), size.height / most);
+    final radius = min(width, apart * 0.8) / 2;
     final paint = Paint();
-    final current_ = current < 0 ? weeks.length : current;
     for (final (i, n) in weeks.indexed) {
-      final left = i * step;
-      if (n == 0) {
-        paint.color = i > current_ ? colors.up2 : colors.planned;
-        canvas.drawRect(Rect.fromLTWH(left, -2, width, 2), paint);
-        continue;
-      }
       paint.color = i == current ? colors.mark : colors.ink;
       for (var k = 0; k < n; k++) {
-        final bottom = -k * (high + gap);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(left, bottom - high, left + width, bottom),
-            Radius.circular(min(width, high) / 2),
-          ),
-          paint,
-        );
+        canvas.drawCircle(Offset(i * step + width / 2, size.height - radius - k * apart), radius, paint);
       }
     }
   }

@@ -13,6 +13,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,37 +105,51 @@ class YearPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Loader(
-        header: const PageHead(),
-        load: () => _load(now()),
-        builder: (context, data) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const PageHead(),
-            Expanded(
-              child: ListView(padding: const EdgeInsets.only(bottom: 16), children: _body(context, data)),
-            ),
-            if (data.year case final year? when year.count > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: BigButton(
-                  'Share a picture',
-                  () => openShare(
-                    context,
-                    () => sharedLastWeeks(now()),
-                    company: () {
-                      final end = now();
-                      return mostOftenWith(
-                        DateTime(end.year, end.month, end.day - 364),
-                        DateTime(end.year, end.month, end.day + 1),
-                      );
-                    },
-                  ),
-                  kind: BigKind.second,
+    body: UnderStatusBar(
+      Skies.night.sky,
+      child: SafeArea(
+        top: false,
+        child: Loader(
+          header: const _Head(),
+          load: () => _load(now()),
+          builder: (context, data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Head(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    // Nothing is written on the stars: the words begin under the sky.
+                    if (data.year case final year? when year.count > 0)
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height < 600 ? 120 : 220,
+                        child: Scene(Time.night, stars: year.count, child: const SizedBox.expand()),
+                      ),
+                    ..._body(context, data),
+                  ],
                 ),
               ),
-          ],
+              if (data.year case final year? when year.count > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: BigButton(
+                    'Share a picture',
+                    () => openShare(
+                      context,
+                      () => sharedLastWeeks(now()),
+                      company: () {
+                        final end = now();
+                        return mostOftenWith(
+                          DateTime(end.year, end.month, end.day - 364),
+                          DateTime(end.year, end.month, end.day + 1),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -163,7 +178,8 @@ class YearPage extends StatelessWidget {
               spacing: 8,
               children: [
                 Counted(year.count, number: 96, word: 34),
-                Text(year.since(now()), style: AppType.text.copyWith(color: dim)),
+                Text(year.since(now()), style: AppType.say),
+                Text('One star for each workout.', style: AppType.text.copyWith(color: dim)),
               ],
             ),
           ),
@@ -249,4 +265,15 @@ class YearPage extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The way back, on the night of the sky below it.
+class _Head extends StatelessWidget {
+  const _Head();
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: AppTheme.dark,
+    child: ColoredBox(color: Skies.night.sky, child: const PageHead()),
+  );
 }

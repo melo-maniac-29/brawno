@@ -44,12 +44,10 @@ void main() {
     expect(year.max, 3);
   });
 
-  test('older than 52 weeks is left out, and weeks without one are counted', () {
+  test('older than 52 weeks is left out, and weeks without one are never counted', () {
     final year = YearMarksData.from([ago(60), ago(3), ago(1), ago(1, 2)], now)!;
     expect(year.count, 3);
-    // The week still running is not yet one without a workout.
-    expect(year.without, 49);
-    expect(year.spoken, '3 workouts in 52 weeks. At most 2 in one week. 49 weeks without one.');
+    expect(year.spoken, '3 workouts in 52 weeks. At most 2 in one week.');
   });
 
   test('a day after this week, as after a clock put back, is not counted', () {
