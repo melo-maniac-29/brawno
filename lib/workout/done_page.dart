@@ -130,25 +130,28 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Loader(
-              load: _load,
-              builder: (context, data) => ListenableBuilder(
-                listenable: _team ?? const AlwaysStoppedAnimation(0),
-                builder: (context, _) => _body(context, data),
+    body: UnderStatusBar(
+      Skies.of(context, Time.done).sky,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Loader(
+                load: _load,
+                builder: (context, data) => ListenableBuilder(
+                  listenable: _team ?? const AlwaysStoppedAnimation(0),
+                  builder: (context, _) => _body(context, data),
+                ),
               ),
             ),
-          ),
-          Semantics(
-            container: true,
-            sortKey: const OrdinalSortKey(2),
-            child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: BigButton('Close', _close)),
-          ),
-        ],
+            Semantics(
+              container: true,
+              sortKey: const OrdinalSortKey(2),
+              child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: BigButton('Close', _close)),
+            ),
+          ],
+        ),
       ),
     ),
   );

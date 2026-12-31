@@ -1,3 +1,10 @@
+/// The colours and the look of the app, and the four times of day of the scene.
+///
+/// Every colour is said here once: [AppColors] the roles of a page in light and dark, [Skies] those
+/// of the scenes. test/contrast_test.dart holds the roles readable. Widgets ask context.colors.
+/// The one other copy is the window colour in android/.../values*/colors.xml.
+library;
+
 import 'package:material_ui/material_ui.dart';
 
 /// The four times of day of the scene.
@@ -6,7 +13,7 @@ enum Time { day, rest, done, night }
 /// Which theme the app shows. Settings changes this.
 final themeMode = ValueNotifier(ThemeMode.system);
 
-/// The colours: night and apricot. An error is said in words, in [ink], with no colour of its own.
+/// The colours: black night and hot orange. An error is said in words, in [ink], with no colour of its own.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.bg,
@@ -33,29 +40,29 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color hot, mark, onHot;
 
   static const dark = AppColors(
-    bg: Color(0xff0a1230),
-    up: Color(0xff18244f),
-    up2: Color(0xff2b3870),
-    planned: Color(0xff6b76ab),
+    bg: Color(0xff0c0b0b),
+    up: Color(0xff1c1b1a),
+    up2: Color(0xff33302e),
+    planned: Color(0xff8b8580),
     ink: Color(0xfff6f3f1),
-    dim: Color(0xffa6a7bb),
-    line: Color(0xff2b3870),
-    hot: Color(0xffffa869),
-    mark: Color(0xffffa869),
-    onHot: Color(0xff0a1230),
+    dim: Color(0xffaba6a2),
+    line: Color(0xff33302e),
+    hot: Color(0xffff8a2b),
+    mark: Color(0xffff8a2b),
+    onHot: Color(0xff0c0b0b),
   );
 
   static const light = AppColors(
     bg: Color(0xfffdf6ef),
     up: Color(0xffefe6df),
-    up2: Color(0xffd0ccd5),
-    planned: Color(0xff85839a),
-    ink: Color(0xff0a1230),
-    dim: Color(0xff5a5b6e),
-    line: Color(0xffd0ccd5),
-    hot: Color(0xffffa869),
+    up2: Color(0xffd3cbc3),
+    planned: Color(0xff8b8580),
+    ink: Color(0xff0c0b0b),
+    dim: Color(0xff5e5955),
+    line: Color(0xffd3cbc3),
+    hot: Color(0xffff8a2b),
     mark: Color(0xffd65f1c),
-    onHot: Color(0xff0a1230),
+    onHot: Color(0xff0c0b0b),
   );
 
   @override
@@ -108,33 +115,33 @@ typedef SkyColors = ({Color sky, Color sun, Color inner, Color outer, Color far,
 
 abstract final class Skies {
   static const day = (
-    sky: Color(0xfff58e6c),
+    sky: Color(0xffff7a45),
     sun: Color(0xfffff0d9),
-    inner: Color(0xffffc48f),
-    outer: Color(0xffffa869),
-    far: Color(0xffdc6a7e),
-    middle: Color(0xff8c5299),
+    inner: Color(0xffffb45c),
+    outer: Color(0xffff9a45),
+    far: Color(0xfff0522b),
+    middle: Color(0xff262423),
     near: Color(0xfffdf6ef),
   );
   static const done = (
-    sky: Color(0xffffa869),
+    sky: Color(0xffff8a2b),
     sun: Color(0xfffff0d9),
-    inner: Color(0xffffd3a3),
-    outer: Color(0xffffbd86),
-    far: Color(0xfff08a63),
-    middle: Color(0xffdc6a7e),
+    inner: Color(0xffffcb85),
+    outer: Color(0xffffb45c),
+    far: Color(0xffff6b35),
+    middle: Color(0xfff0522b),
     near: Color(0xfffdf6ef),
   );
 
   /// Dusk: the rest in both themes, and the day and the done day of the dark one.
   static const dusk = (
-    sky: Color(0xff1b3078),
-    sun: Color(0xffffa869),
-    inner: Color(0xff8c5299),
-    outer: Color(0xff6f4796),
-    far: Color(0xff3b3b92),
-    middle: Color(0xff13225a),
-    near: Color(0xff0a1230),
+    sky: Color(0xff1a1918),
+    sun: Color(0xffff8a2b),
+    inner: Color(0xff403c39),
+    outer: Color(0xff262423),
+    far: Color(0xff302d2b),
+    middle: Color(0xff131212),
+    near: Color(0xff0c0b0b),
   );
 
   static SkyColors of(BuildContext context, Time time) {
@@ -142,21 +149,21 @@ abstract final class Skies {
     return switch (time) {
       Time.night => night,
       Time.rest => dusk,
-      _ when dark => dusk,
-      Time.day => day,
+      // Done is orange in both themes; the day is the dusk of a dark room.
       Time.done => done,
+      Time.day => dark ? dusk : day,
     };
   }
 
   /// One's year: the stars are apricot, pale and faint.
   static const night = (
-    sky: Color(0xff0a1230),
-    sun: Color(0xffffa869),
+    sky: Color(0xff0c0b0b),
+    sun: Color(0xffff8a2b),
     inner: Color(0xfff6f3f1),
-    outer: Color(0xff8d88b5),
-    far: Color(0xff3b3b92),
-    middle: Color(0xff13225a),
-    near: Color(0xff0a1230),
+    outer: Color(0xffaba6a2),
+    far: Color(0xff302d2b),
+    middle: Color(0xff131212),
+    near: Color(0xff0c0b0b),
   );
 }
 

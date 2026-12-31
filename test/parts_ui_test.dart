@@ -133,8 +133,8 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    expect(tester.getSize(find.byType(BigButton).first).height, 64);
-    expect(tester.getSize(find.byType(StepButton).first), const Size(60, 60));
+    expect(tester.getSize(find.byType(BigButton).first).height, 66);
+    expect(tester.getSize(find.byType(StepButton).first), const Size(62, 62));
     expect(find.bySemanticsLabel('This week, Monday done, Friday to do'), findsOneWidget);
     semantics.dispose();
   });

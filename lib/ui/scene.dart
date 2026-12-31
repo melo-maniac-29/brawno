@@ -1,10 +1,47 @@
 /// The one scene of the app: a sky, a sun with its bands, three hills, or a night of stars.
+///
+/// - [Scene] paints behind its child, which says how large it is. [Time] picks the colours ([Skies]).
+/// - By day and when done the sun stands only where [Scene.space] keeps the words away, so words
+///   never cross it. At a rest the sun sinks with [Scene.progress] and the digits stand inside it.
+/// - [UnderStatusBar] carries the sky up behind the status bar of a page that begins with a scene.
 library;
 
 import 'dart:math';
 
 import 'package:fit_app/ui/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// [child] below a strip of the sky that the status bar stands on, with icons that can be seen on it.
+class UnderStatusBar extends StatelessWidget {
+  const UnderStatusBar(this.sky, {super.key, required this.child});
+  final Color sky;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = sky.computeLuminance() < 0.18;
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: sky,
+            child: SizedBox(height: MediaQuery.paddingOf(context).top),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
@@ -24,16 +61,17 @@ class Scene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sky = Skies.of(context, time);
+    // Words on a sky take the ink that can be read there: black on orange, also in the dark theme.
+    final onSky = sky.sky.computeLuminance() > 0.18 ? AppTheme.light : AppTheme.dark;
     return CustomPaint(
-      painter: ScenePainter(
-        time,
-        Skies.of(context, time),
-        context.colors.bg,
-        progress: progress,
-        stars: stars,
-        space: space,
-      ),
-      child: child ?? const SizedBox.expand(),
+      painter: ScenePainter(time, sky, context.colors.bg, progress: progress, stars: stars, space: space),
+      child: child == null
+          ? const SizedBox.expand()
+          : Theme(
+              data: onSky,
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
     );
   }
 }
@@ -57,7 +95,8 @@ class ScenePainter extends CustomPainter {
       return (Offset(size.width / 2, size.height * (0.54 - 0.18 * left)), min(size.width * 0.4, size.height * 0.26));
     }
     final high = space ?? 0;
-    final radius = min(size.width * 0.2, high * 0.46);
+    // The outer band reaches 1.5 of the radius: the whole of it stays in the room.
+    final radius = min(size.width * 0.2, high / 3);
     return (Offset(size.width * 0.72, top + high / 2), radius);
   }
 
@@ -72,20 +111,14 @@ class ScenePainter extends CustomPainter {
       _night(canvas, size, paint);
     } else {
       final (centre, radius) = sun(time, size, progress, space);
+      final rest = time == Time.rest;
       canvas
-        ..drawCircle(centre, radius * 1.9, paint..color = colors.outer)
-        ..drawCircle(centre, radius * 1.42, paint..color = colors.inner)
+        ..drawCircle(centre, radius * (rest ? 1.9 : 1.5), paint..color = colors.outer)
+        ..drawCircle(centre, radius * (rest ? 1.42 : 1.25), paint..color = colors.inner)
         ..drawCircle(centre, radius, paint..color = colors.sun);
       // Under the sky the hills stay low, however tall the sky is.
       final high = time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0);
-      canvas
-        ..translate(0, size.height - high)
-        ..scale(size.width / 1440, high / 420)
-        ..drawPath(_far, paint..color = colors.far)
-        ..drawPath(_middle, paint..color = colors.middle)
-        // The nearest hill is the page itself; a pixel more, so no seam shows.
-        ..drawPath(_near, paint..color = time == Time.rest ? colors.near : ground)
-        ..drawRect(const Rect.fromLTWH(0, 418, 1440, 6), paint);
+      _hills(canvas, size, paint, high);
     }
     canvas.restore();
   }
@@ -104,6 +137,18 @@ class ScenePainter extends CustomPainter {
           : colors.outer;
       canvas.drawCircle(at, 1.2 + k * k * 2.2, paint);
     }
+    _hills(canvas, size, paint, min(size.height * 0.3, 80));
+  }
+
+  void _hills(Canvas canvas, Size size, Paint paint, double high) {
+    canvas
+      ..translate(0, size.height - high)
+      ..scale(size.width / 1440, high / 420)
+      ..drawPath(_far, paint..color = colors.far)
+      ..drawPath(_middle, paint..color = colors.middle)
+      // The nearest hill is the page itself; a pixel more, so no seam shows.
+      ..drawPath(_near, paint..color = time == Time.rest ? colors.near : ground)
+      ..drawRect(const Rect.fromLTWH(0, 418, 1440, 6), paint);
   }
 
   @override

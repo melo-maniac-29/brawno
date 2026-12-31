@@ -1,3 +1,4 @@
+import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
@@ -145,7 +146,7 @@ class _YouTabState extends State<YouTab> {
   Widget build(BuildContext context) => Loader(
     of: _month,
     load: _load,
-    header: _title(),
+    header: SafeArea(bottom: false, child: _title()),
     builder: (context, data) {
       // Read as it stands: the title, the number, then Settings.
       Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
@@ -163,7 +164,7 @@ class _YouTabState extends State<YouTab> {
                 container: true,
                 explicitChildNodes: true,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 72),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -191,17 +192,20 @@ class _YouTabState extends State<YouTab> {
         ),
       );
       // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
-      return SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            top,
-            // What I have with others. Without an account, one row at the end.
-            const CoachRows(),
-            if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
-            if (online case final part? when !part.signedIn) const TrainWithOthers(),
-          ],
+      return UnderStatusBar(
+        Skies.night.sky,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              // What I have with others. Without an account, one row at the end.
+              const CoachRows(),
+              if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+              if (online case final part? when !part.signedIn) const TrainWithOthers(),
+            ],
+          ),
         ),
       );
     },
@@ -242,7 +246,22 @@ class _YouTabState extends State<YouTab> {
       spacing: 16,
       children: [
         Headline('Nothing yet', AppType.day),
-        Text('Do your first workout and you see here how it goes.', style: AppType.say),
+        Text('Your first star comes with your first workout.', style: AppType.say),
+        // The place waiting for it.
+        ExcludeSemantics(
+          child: Align(
+            alignment: Alignment(0.6, 0),
+            child: SizedBox.square(
+              dimension: 22,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: CircleBorder(side: BorderSide(color: AppColors.dark.hot, width: 2)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
       ],
     ),
   );

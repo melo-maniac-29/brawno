@@ -364,9 +364,9 @@ void main() {
       for (final box in tester.widgetList<Container>(
         find.descendant(of: find.byType(DayBars), matching: find.byType(Container)),
       ))
-        if (box.constraints?.maxWidth == 30) box.decoration! as ShapeDecoration,
+        if (box.constraints?.maxWidth == 32) box.decoration! as ShapeDecoration,
     ];
-    expect([for (final circle in circles) circle.color], [null, null, colors.ink, null]);
+    expect([for (final circle in circles) circle.color], [null, null, colors.bg, null]);
     expect(circles.first, circles.last);
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();

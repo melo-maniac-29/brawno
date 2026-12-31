@@ -87,7 +87,7 @@ void main() {
     expect(find.text('You'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Nothing yet'), findsOneWidget);
-    expect(find.text('Do your first workout and you see here how it goes.'), findsOneWidget);
+    expect(find.text('Your first star comes with your first workout.'), findsOneWidget);
     expect(find.text('December'), findsNothing);
     expect(find.textContaining('0'), findsNothing);
     expect(find.text('All workouts'), findsNothing);

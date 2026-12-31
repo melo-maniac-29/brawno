@@ -18,6 +18,7 @@ import 'package:fit_app/workout/set_name.dart';
 import 'package:fit_app/workout/set_page.dart';
 import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/workout/workout_page.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A page with a clock: dusk in both themes. Only the sun moves, once a second.
@@ -29,7 +30,11 @@ class Clocked extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
     data: AppTheme.dark,
     child: Builder(
-      builder: (context) => Material(color: context.colors.bg, child: child),
+      // Dark in both themes, so the status bar's icons are light.
+      builder: (context) => AnnotatedRegion(
+        value: SystemUiOverlayStyle.light,
+        child: Material(color: context.colors.bg, child: child),
+      ),
     ),
   );
 }
@@ -149,7 +154,7 @@ class RestPage extends StatelessWidget {
             Flexible(
               flex: isBigText(context) ? 0 : 1,
               fit: FlexFit.tight,
-              child: readAt(2, BigButton('Skip rest', actions.goNow)),
+              child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.pale)),
             ),
           ],
         ),

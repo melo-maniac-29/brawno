@@ -56,8 +56,17 @@ void main() {
     expect((await reopened(tester)).miles, isTrue);
     await set('The figure', 'Woman');
     expect((await reopened(tester)).femaleBody, isTrue);
+    await tester.scrollUntilVisible(
+      find.text('Screen stays on while I train'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Screen stays on while I train'));
+    await tester.pumpAndSettle();
     await tester.tapAndAnswer(find.text('Screen stays on while I train'));
     expect((await reopened(tester)).keepAwake, isFalse);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await set('Rest between sets', '2:00');
     final kept = await reopened(tester);
     // A map is equal only to itself, so it is looked at apart.

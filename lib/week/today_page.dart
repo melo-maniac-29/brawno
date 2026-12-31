@@ -377,7 +377,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             ),
           ),
         ),
-        kind: BigKind.second,
       ),
       action: QuietAction('See the exercises', () => _open(RoutinePage(routine.id))),
       entry: const TeamEntry(quiet: true),
@@ -712,10 +711,30 @@ class _Layout extends StatelessWidget {
     // The scene gives way first where there is little height or the words are large.
     // With nothing to list the sky is the page: a high sun and more of the hills.
     final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
-    final space = cramped ? null : (list.isEmpty ? 190.0 : 56.0);
+    final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
     // Under the words, so that none of them stands on a hill.
     final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 76.0);
     final sun = Skies.of(context, sky).sun;
+    return UnderStatusBar(
+      Skies.of(context, sky).sky,
+      child: _page(context, bars, body, list, listGap, button, action, entry, changes, space, hills, sun),
+    );
+  }
+
+  Widget _page(
+    BuildContext context,
+    Widget? bars,
+    List<Widget> body,
+    List<Widget> list,
+    double listGap,
+    Widget? button,
+    Widget? action,
+    Widget? entry,
+    bool changes,
+    double? space,
+    double hills,
+    Color sun,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

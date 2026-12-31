@@ -1,4 +1,7 @@
-/// The sheets of the design: a leaning title, and rows on the margin.
+/// The sheets of the design: one heading, and rows on the margin.
+///
+/// [SheetPage] is the body of a sheet and [SheetRow] a choice in it. The corners (32) and the ground
+/// come from the theme. A thing that deletes stands apart in space.
 library;
 
 import 'package:fit_app/ui/type.dart';

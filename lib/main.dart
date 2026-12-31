@@ -86,7 +86,7 @@ class FitApp extends StatelessWidget {
 
 /// In the order of [HomeTab].
 const _tabs = [
-  ('Today', Icons.calendar_today_outlined),
+  ('Today', Icons.wb_sunny_outlined),
   ('Plans', Icons.list_alt_outlined),
   ('Exercises', Icons.fitness_center),
   ('You', Icons.person_outline),
@@ -220,7 +220,9 @@ class _ShellState extends State<Shell> {
   );
 
   Widget _tabbed(BuildContext context) => Scaffold(
+    // Today and You begin with a sky, which goes up behind the status bar by itself.
     body: SafeArea(
+      top: false,
       bottom: false,
       child: ValueListenableBuilder(
         valueListenable: homeTab,
@@ -232,7 +234,15 @@ class _ShellState extends State<Shell> {
             children: [
               // Nothing on a hidden tab should keep moving.
               for (final (i, page) in _pages.indexed)
-                if (_seen.contains(i)) TickerMode(enabled: i == tab, child: page) else const SizedBox(),
+                if (_seen.contains(i))
+                  TickerMode(
+                    enabled: i == tab,
+                    child: i == HomeTab.today.index || i == HomeTab.you.index
+                        ? page
+                        : SafeArea(bottom: false, child: page),
+                  )
+                else
+                  const SizedBox(),
             ],
           );
         },
@@ -309,16 +319,17 @@ class TabNav extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               spacing: 4,
                               children: [
-                                SizedBox.square(
-                                  dimension: 6,
-                                  child: DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      color: i == current ? c.mark : null,
-                                      shape: const CircleBorder(),
-                                    ),
+                                // The one in use stands on an orange pill.
+                                DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: i == current ? c.hot : null,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                                    child: Icon(icon, color: i == current ? c.onHot : c.dim),
                                   ),
                                 ),
-                                Icon(icon, color: i == current ? c.ink : c.dim),
                                 Text(
                                   name,
                                   maxLines: 1,

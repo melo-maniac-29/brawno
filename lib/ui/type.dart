@@ -1,4 +1,7 @@
 /// The sizes of letters of the design, and large words.
+///
+/// Upright Hanken Grotesk only: headings, big numbers, names and buttons 600, text from 15 (tabs 13).
+/// [Headline] is a large heading whose ink lines up with the text under it.
 library;
 
 import 'dart:math';
@@ -21,8 +24,8 @@ abstract final class AppType {
   /// Headings and big numbers: upright, between two of the font's weights, set close.
   static TextStyle _head(double size, {double spacing = -0.05, double height = 0.95}) => _base.copyWith(
     fontSize: size,
-    fontWeight: FontWeight.w500,
-    fontVariations: const [FontVariation('wght', 480)],
+    fontWeight: FontWeight.w600,
+    fontVariations: const [FontVariation('wght', 600)],
     letterSpacing: size * spacing,
     height: height,
   );
@@ -34,7 +37,7 @@ abstract final class AppType {
   static final day = _head(68), exercise = _head(36), next = _head(32), sheet = _head(30);
 
   /// A page's title and a question; and the first screen's words, whose size the page sets.
-  static final question = _head(46, height: 1), welcome = _head(48);
+  static final question = _head(44, spacing: -0.035, height: 1.02), welcome = _head(48);
 
   /// Weight, reps or time, smaller the more [characters] it has. [large] is for large text.
   static TextStyle number(int characters, {bool large = false}) => _head(switch (characters) {
@@ -47,7 +50,7 @@ abstract final class AppType {
   static final say = _base.copyWith(fontSize: 20),
       list = _base.copyWith(fontSize: 17, height: 1.25),
       text = _base.copyWith(fontSize: 16),
-      small = _base.copyWith(fontSize: 14);
+      small = _base.copyWith(fontSize: 15, height: 1.35);
 
   /// A weight between two of the font's own, for buttons.
   static TextStyle weight(double weight, double size) => _base.copyWith(
