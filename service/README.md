@@ -150,6 +150,24 @@ GET /v1/profiles/meera
 A part out of date is left out: the week 8 days after its Monday, the year 52 weeks after `to`, the exercise 12
 months after its last month.
 
+**How long it is kept.** Until it is replaced, chosen `nobody`, or the account is deleted. A part out of date is
+read out to nobody else, and stays stored until then. Blocking and unfollowing change who sees it at once. Signing
+out, also everywhere, keeps it, like the profile.
+
+### What it costs on the free plan
+
+Rows as D1 counts them (`test/profile_cost.test.mjs`, among 1,000 other accounts), with the session's two:
+
+| | Rows read | Rows written |
+|---|---|---|
+| Open a profile (one query, also when nothing may be seen) | 6 | 0 |
+| Send what is shown | 11 | 2 |
+
+The free plan's 100,000 rows written a day are 50,000 sends, and its 5 million rows read are some 800,000 profile
+openings, so the 100,000 requests a day run out first. The app sends when a week has ended and when "My week"
+changes: a few times a week for each person who shows something. The list of friends reads one row more for each
+friend who shows something.
+
 ## Team workouts
 
 The messages are in [`rust/api/src/team.rs`](../rust/api/src/team.rs). The phone opens the socket with its
@@ -224,6 +242,8 @@ until 00:00 UTC, and everyone's own logging goes on.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
+  `PUT /v1/me/shown` keeps no `Write-Id`: what would change nothing writes and counts nothing, and what only takes
+  away is done also on a used-up day.
   Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
   is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The

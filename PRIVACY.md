@@ -70,6 +70,9 @@ email address and name; the service reads neither and keeps neither.
 - That you sign in with Google, and Google's number for you.
 - The month from which you are 18, worked out from the month and year of birth you give. Not the date itself.
 - What you put in your profile: name, handle, a line, town and links. Anyone can see it.
+- Your avatar, if you make one: a few letters that say which hair, colours and clothes you chose. Anyone can see it.
+  It is not made from a photo of you.
+- What you choose to [show on your profile](#what-your-profile-shows).
 - Whom you follow and whom you block. Someone you follow can see that you do.
 - The plans you publish, which anyone can see with your name and profile. Your notes, weights and history are
   never part of them.
@@ -84,6 +87,30 @@ cannot take part in team workouts.
 
 The service uses your network address to limit how much one address can ask, and does not store it. It keeps no
 log of requests; a fault in the service is logged without what you sent.
+
+### What your profile shows
+
+Three things about your training can be on your profile. All are off until you turn them on, each on its own. Your
+phone works each one out and sends only the small summary below, never your workouts, sets, notes, body weight or the
+time of day.
+
+| Part | What is sent | Who you can let see it |
+|---|---|---|
+| My year | How many workouts you did in each of the last 52 weeks, not on which days | Friends, or anyone |
+| One exercise over time | The exercise you pick, a number of reps, and the heaviest weight for them in each of up to 12 months | Friends, or anyone |
+| My week | This week's seven days: the name of the workout and how many you did. It says when you are out | Friends only |
+
+A friend is someone you follow who follows you, both 18 or older. "Anyone" means anyone 18 or older who is signed in;
+without an account, and under 18, nobody sees these parts. The year and the exercise only hold weeks that are over, so
+that nobody can tell from them on which day you trained. You also say whether friends may put your name on pictures
+they share.
+
+**How long it is kept:** each time your phone sends it, it replaces what was there. Choosing Nobody deletes that part
+at once, and deleting your account deletes all of it. A part that has become old (a week that is over, a year without
+anything newer, an exercise not done for 12 months) is shown to nobody, and stays stored until your phone replaces it
+or you delete it. Blocking someone or no longer following them stops them seeing it at once. Signing out keeps it,
+like the rest of your profile. Cloudflare can restore the database as it was for some days afterwards (7 on the free
+plan).
 
 ### Team workouts
 
