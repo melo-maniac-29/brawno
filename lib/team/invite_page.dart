@@ -50,7 +50,7 @@ class _InviteSheetState extends State<InviteSheet> {
             SheetTitle(
               'Invite someone',
               about: !team!.attached
-                  ? 'The team workout is over.'
+                  ? 'The workout together is over.'
                   : !team!.hosting
                   ? 'Only the person who started it can invite.'
                   : 'They type this code under $whereCodesGo.',
@@ -78,7 +78,10 @@ class _InviteSheetState extends State<InviteSheet> {
                     if (friends.isEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Text('People appear here when you follow each other.', style: TextStyle(color: c.dim)),
+                        child: Text(
+                          'People appear here once you both follow each other.',
+                          style: TextStyle(color: c.dim),
+                        ),
                       ),
                     for (final person in friends)
                       PersonRow(

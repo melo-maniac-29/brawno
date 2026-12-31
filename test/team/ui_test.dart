@@ -203,7 +203,7 @@ void main() {
     await rig.open(tester);
     await tester.load(const _ByCode('K7MQ2XPA'));
     await tester.tapOn(find.text('Join').last);
-    expect(find.text('Leave your other team workout?'), findsOneWidget);
+    expect(find.text('Leave your other workout together?'), findsOneWidget);
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}')));
     await tester.tapOn(find.text('Stay in it'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/${FakeService.myId}')));
@@ -242,15 +242,15 @@ void main() {
       await online!.signIn('google-b');
     });
     await tester.answer();
-    expect(find.text('For the second'), findsOneWidget);
-    expect(find.text('For the first'), findsNothing);
+    expect(find.text('For the second asks you to train'), findsOneWidget);
+    expect(find.textContaining('For the first'), findsNothing);
     await tester.runAsync(() async {
       late.complete(from('For the first'));
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.answer();
-    expect(find.text('For the second'), findsOneWidget);
-    expect(find.text('For the first'), findsNothing);
+    expect(find.text('For the second asks you to train'), findsOneWidget);
+    expect(find.textContaining('For the first'), findsNothing);
     await rig.close(tester);
   });
 
@@ -316,7 +316,8 @@ void main() {
     await tester.answer();
     void drawn() {
       expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
-      expect(find.byType(Initials), findsOneWidget);
+      // The other member's letters, and on Together mine as well.
+      expect(find.byType(Initials), findsWidgets);
     }
 
     await tester.load(const LivePage());
@@ -354,11 +355,11 @@ void main() {
     await tester.load(const LivePage());
     await tester.together();
     await tester.tapOn(find.text('Asha'));
-    await tester.tapOn(find.text('Remove from the team workout'));
+    await tester.tapOn(find.text('Remove from the workout together'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/$asha')));
     await tester.tapOn(find.text('Let them stay'));
     expect(rig.service.requests, isNot(contains('DELETE /v1/teams/$teamId/members/$asha')));
-    await tester.tapOn(find.text('Remove from the team workout'));
+    await tester.tapOn(find.text('Remove from the workout together'));
     await tester.tapOn(find.text('Remove'));
     expect(rig.service.requests, contains('DELETE /v1/teams/$teamId/members/$asha'));
     await tester.tapOn(find.text('End it for everyone'));
@@ -380,7 +381,7 @@ void main() {
     expect(find.text('Invite'), findsNothing);
     expect(find.text('End it for everyone'), findsNothing);
     await tester.tapOn(find.text('Ravi'));
-    expect(find.text('Remove from the team workout'), findsNothing);
+    expect(find.text('Remove from the workout together'), findsNothing);
     await rig.close(tester);
   });
 

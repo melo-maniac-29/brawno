@@ -265,6 +265,10 @@ void main() {
       ],
     );
     await toTogether(tester);
+    // All four at once, to compare where they stand.
+    tester.view.physicalSize = tester.view.physicalSize * 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pump();
     final tops = [
       for (final name in ['You', 'Anu', 'Vishnu', 'Grace']) tester.getTopLeft(find.text(name)).dy,
     ];

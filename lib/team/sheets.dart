@@ -27,7 +27,7 @@ class _Live extends StatelessWidget {
       if (session.attached) return builder(context, session);
       return Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: Text(session.notice ?? 'The team workout is over. Yours goes on.'),
+        child: Text(session.notice ?? 'The workout together is over. Yours goes on.'),
       );
     },
   );
@@ -44,7 +44,7 @@ class _PersonSheet extends StatelessWidget {
     if (member == null) {
       return const Padding(
         padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: Text('They have left the team workout.'),
+        child: Text('They have left the workout together.'),
       );
     }
     return SingleChildScrollView(
@@ -56,7 +56,7 @@ class _PersonSheet extends StatelessWidget {
             const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 16), child: Text('No sets yet.')),
           for (final done in member.state.exercises) _done(context, session, done),
           if (session.hosting)
-            SheetOption(Icons.person_remove_outlined, 'Remove from the team workout', () async {
+            SheetOption(Icons.person_remove_outlined, 'Remove from the workout together', () async {
               final sure = await confirm(
                 context,
                 title: 'Remove ${member.name}?',
@@ -87,6 +87,7 @@ class _PersonSheet extends StatelessWidget {
     ).work;
     return MergeSemantics(
       child: Ruled(
+        line: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
