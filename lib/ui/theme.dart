@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+/// The four times of day of the scene.
+enum Time { day, rest, done, night }
+
 /// Which theme the app shows. Settings changes this.
 final themeMode = ValueNotifier(ThemeMode.system);
 
@@ -133,6 +136,17 @@ abstract final class Skies {
     middle: Color(0xff2b2a50),
     near: Color(0xff141626),
   );
+
+  static SkyColors of(BuildContext context, Time time) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (time) {
+      Time.night => night,
+      Time.rest => dusk,
+      _ when dark => dusk,
+      Time.day => day,
+      Time.done => done,
+    };
+  }
 
   /// One's year: the stars are apricot, pale and faint.
   static const night = (

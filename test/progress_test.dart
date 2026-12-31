@@ -123,8 +123,8 @@ void main() {
     await tester.tap(find.text('Shows: heaviest set'));
     await tester.answer();
     expect(find.text('What to show'), findsOneWidget);
-    expect(find.text('Worked out from weight and reps'), findsOneWidget);
-    expect(find.text('Weight times reps of the whole day'), findsOneWidget);
+    expect(find.text('Worked out from weight and times'), findsOneWidget);
+    expect(find.text('All weight lifted that day'), findsOneWidget);
     await tester.tapAndAnswer(find.text('Everything together'));
     expect(find.text('Shows: everything together'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Everything together, 3 entries')), findsOneWidget);

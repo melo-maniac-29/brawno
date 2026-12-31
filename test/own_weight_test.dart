@@ -40,9 +40,9 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.core(() => done(DateTime(2026, 12, 28, 18)));
     await show(tester, you());
-    expect(find.text('5 reps'), findsOneWidget);
+    expect(find.text('5 times'), findsOneWidget);
     expect(find.text('yesterday'), findsOneWidget);
-    expect(find.bySemanticsLabel('Pull ups, 5 reps, yesterday'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pull ups, 5 times, yesterday'), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
     handle.dispose();
   });
@@ -52,13 +52,13 @@ void main() {
     await tester.core(() => done(DateTime(2026, 12, 28, 18), grams: 10000));
     await show(tester, you());
     expect(find.text('+10 kg'), findsOneWidget);
-    expect(find.bySemanticsLabel('Pull ups, +10 kilograms, 5 reps, yesterday'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pull ups, +10 kilograms, 5 times, yesterday'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.core(() => done(DateTime(2026, 12, 29, 7), reps: 8));
     await show(tester, you());
     // Stronger in reps since the first time.
-    expect(find.text('+3 reps'), findsOneWidget);
+    expect(find.text('+3 times'), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
     handle.dispose();
   });
@@ -84,7 +84,7 @@ void main() {
         await done(DateTime(2026, 12, 28), reps: 7);
       });
       await show(tester, page());
-      expect(written(tester), contains('reps'));
+      expect(written(tester), contains('times'));
       expect(written(tester), isNot(matches(noWeight)));
       expect(written(tester), isNot(contains('added')));
       handle.dispose();

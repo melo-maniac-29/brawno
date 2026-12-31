@@ -309,6 +309,15 @@ class TabNav extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               spacing: 4,
                               children: [
+                                SizedBox.square(
+                                  dimension: 6,
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: i == current ? c.mark : null,
+                                      shape: const CircleBorder(),
+                                    ),
+                                  ),
+                                ),
                                 Icon(icon, color: i == current ? c.ink : c.dim),
                                 Text(
                                   name,

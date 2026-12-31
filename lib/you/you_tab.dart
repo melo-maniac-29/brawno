@@ -16,6 +16,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/calendar_day.dart';
@@ -149,26 +150,38 @@ class _YouTabState extends State<YouTab> {
       // Read as it stands: the title, the number, then Settings.
       Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
       final number = _number(context, data);
-      final top = Semantics(
-        container: true,
-        explicitChildNodes: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: Row(
-                spacing: 16,
-                children: [
-                  Expanded(child: read(0, Headline('You', AppType.question, header: true))),
-                  read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
-                ],
+      final top = Theme(
+        data: AppTheme.dark,
+        child: Builder(
+          builder: (context) => Scene(
+            Time.night,
+            stars: data.year?.count ?? 0,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                      child: Row(
+                        spacing: 16,
+                        children: [
+                          Expanded(child: read(0, Headline('You', AppType.question, header: true))),
+                          read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
+                        ],
+                      ),
+                    ),
+                    // Mine first, and what did not work.
+                    if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
+                    if (number != null) read(1, number),
+                  ],
+                ),
               ),
             ),
-            // Mine first, and what did not work.
-            if (online case final part? when part.signedIn) read(0.5, AccountRows(now: widget.now)),
-            if (number != null) read(1, number),
-          ],
+          ),
         ),
       );
       // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.

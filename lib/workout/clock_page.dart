@@ -65,6 +65,8 @@ class ClockPage extends StatelessWidget {
         ],
       ),
     );
-    return over ? page : Clocked(left: left, full: hold.fullS, child: page);
+    if (over) return page;
+    // Dusk without the sun: the words of this page are pale.
+    return Clocked(child: page);
   }
 }

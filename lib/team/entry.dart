@@ -30,7 +30,7 @@ class HideWeightsRow extends StatelessWidget {
     listenable: team!,
     builder: (context, _) => SwitchRow(
       'Hide my weights',
-      under: 'Others see your reps, not your weights.',
+      under: 'Others see how many times you did each set, not your weights.',
       value: team!.hideWeights,
       onChanged: (on) => team!.hideWeights = on,
     ),

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -446,10 +447,13 @@ class SetMark extends StatelessWidget {
 /// A day with a workout.
 typedef DayBar = ({String day, bool done, bool today});
 
-/// The days of the week that have a workout, as one button.
+/// The week, as one button: a circle for each day with a workout and a dot for the others.
 class DayBars extends StatelessWidget {
-  const DayBars(this.days, {super.key, required this.onTap, this.filling});
+  const DayBars(this.days, {super.key, required this.onTap, this.filling, this.sun});
   final List<DayBar> days;
+
+  /// On a sky: the colour of a day done, as planned days and the other days are drawn in ink there.
+  final Color? sun;
 
   /// Null where the bars only show.
   final VoidCallback? onTap;
@@ -469,27 +473,34 @@ class DayBars extends StatelessWidget {
             ? 'today'
             : 'to do'}',
     ].join(', ');
-    Widget bar(int i, DayBar d) {
-      Widget block(Color color, {Widget? child}) => Container(
-        height: 20,
-        alignment: Alignment.center,
-        decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
-        child: child,
-      );
+    Widget circle(double size, Color? color, {BorderSide side = BorderSide.none, Widget? child}) => Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: color,
+        shape: CircleBorder(side: side),
+      ),
+      child: child,
+    );
+    // A day without training is a small dot; [i] is where the day is in [days].
+    Widget mark(int i) {
+      if (i < 0) return circle(6, sun == null ? c.up2 : c.ink);
+      final d = days[i];
       final tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: c.onHot);
-      final rest = d.today ? c.ink : c.planned;
-      if (!d.done) return block(rest);
+      Widget toCome() => d.today
+          ? circle(30, c.ink)
+          : circle(30, sun == null ? c.up : null, side: BorderSide(color: sun == null ? c.planned : c.ink, width: 1.5));
+      if (!d.done) return toCome();
+      final done = circle(30, sun ?? c.hot, child: tick);
       final part = filling?.bar == i ? filling!.part : null;
-      if (part == null) return block(c.hot, child: tick);
+      if (part == null) return done;
       return AnimatedBuilder(
         animation: part,
         builder: (context, _) => Stack(
           children: [
-            block(rest),
-            ClipRect(
-              clipper: _FromLeft(part.value),
-              child: block(c.hot, child: part.value == 1 ? tick : null),
-            ),
+            toCome(),
+            ClipRect(clipper: _FromLeft(part.value), child: done),
           ],
         ),
       );
@@ -512,19 +523,19 @@ class DayBars extends StatelessWidget {
               maxScaleFactor: 1.4,
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // Each name in full, or one letter for every day where the widest has no room.
-                  // The screen reader hears the whole names either way.
-                  final room = (box.maxWidth - 6 * (days.length - 1)) / days.length;
+                  // Three letters, or one for every day where the widest has no room. The screen reader
+                  // hears the whole names either way.
+                  final room = box.maxWidth / weekdayNames.length - 2;
                   final painter = TextPainter(
                     textDirection: TextDirection.ltr,
                     textScaler: MediaQuery.textScalerOf(context),
                   );
                   var letters = 3;
-                  for (final d in days) {
+                  for (final day in weekdayNames) {
                     painter
                       ..text = TextSpan(
-                        text: d.day.substring(0, 3),
-                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(600, 14)),
+                        text: day.substring(0, 3),
+                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(600, 13)),
                       )
                       ..layout();
                     if (painter.width > room) letters = 1;
@@ -532,22 +543,20 @@ class DayBars extends StatelessWidget {
                   painter.dispose();
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
                     children: [
-                      for (final (i, d) in days.indexed)
+                      for (final day in weekdayNames)
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
+                            spacing: 4,
                             children: [
-                              bar(i, d),
+                              SizedBox(height: 30, child: Center(child: mark(days.indexWhere((d) => d.day == day)))),
                               Text(
-                                d.day.substring(0, letters),
+                                day.substring(0, letters),
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.visible,
-                                style: d.today ? AppType.weight(600, 14) : AppType.small.copyWith(color: c.dim),
+                                style: AppType.weight(600, 13),
                               ),
                             ],
                           ),

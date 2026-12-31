@@ -163,7 +163,11 @@ class _SetSheetState extends State<_SetSheet> {
     );
     Widget button(int by) => StepButton(
       by < 0 ? Glyphs.minus : Glyphs.plus,
-      '${by < 0 ? 'Less' : 'More'} ${changes(e, field)}',
+      '${by > 0
+          ? 'More'
+          : field == Field.reps
+          ? 'Fewer'
+          : 'Less'} ${changes(e, field)}',
       () => setState(() => _values = amount.put(_values, amount.step(amount.of(_values), by))),
       wide: large,
     );

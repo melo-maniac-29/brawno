@@ -66,7 +66,7 @@ class RestLine extends StatelessWidget {
         spacing: 16,
         children: [
           Text(words, style: bold, semanticsLabel: left == null ? null : 'Rest, $seconds seconds left'),
-          if (left == null) QuietAction('+30 s', onTap, says: '30 seconds more rest'),
+          if (left == null) QuietAction('+30 seconds', onTap, says: '30 seconds more rest'),
         ],
       ),
     );
@@ -386,7 +386,7 @@ class SetPage extends StatelessWidget {
         if (editing && set.doneAtMs != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Text('Done already. Change it, then save.', style: AppType.text.copyWith(color: c.dim)),
+            child: Text('You did this set. Change it, then Save.', style: AppType.text.copyWith(color: c.dim)),
           ),
       ],
     );
@@ -432,7 +432,11 @@ class SetPage extends StatelessWidget {
     );
     Widget button(int by) => StepButton(
       by < 0 ? Glyphs.minus : Glyphs.plus,
-      '${by < 0 ? 'Less' : 'More'} ${changes(exercise, field)}',
+      '${by > 0
+          ? 'More'
+          : field == Field.reps
+          ? 'Fewer'
+          : 'Less'} ${changes(exercise, field)}',
       () => actions.step(row, at, field, by),
       wide: large,
     );
@@ -515,9 +519,9 @@ class SetPage extends StatelessWidget {
       child: Wrap(
         spacing: 32,
         children: [
-          readAt(1, QuietAction('How to', () => actions.howTo(row))),
+          readAt(1, QuietAction('How to do it', () => actions.howTo(row))),
           if (editing && set != null && set.doneAtMs != null) ...[
-            readAt(2, QuietAction('Not done', () => actions.notDone(set.id))),
+            readAt(2, QuietAction('Mark as not done', () => actions.notDone(set.id))),
           ] else ...[
             if (swappable)
               readAt(
@@ -535,7 +539,7 @@ class SetPage extends StatelessWidget {
                   () => actions.skipPart(row.section),
                 ),
               ),
-            if (_timed && open) readAt(3, QuietAction('Done already', () => actions.doneAlready(row, at))),
+            if (_timed && open) readAt(3, QuietAction('I did this one', () => actions.doneAlready(row, at))),
           ],
         ],
       ),

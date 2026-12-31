@@ -16,6 +16,8 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
+import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -163,7 +165,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         ],
         button: live.workout == null
             ? BigButton('Try again', again)
-            : BigButton('Continue', () => openWorkout(context)),
+            : BigButton('Keep training', () => openWorkout(context)),
         action: live.workout == null ? null : QuietAction('Try again', again),
       ),
     ),
@@ -253,8 +255,23 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
     return _Layout(
       bars: _bars(context, data),
+      head: back || first ? 1 : 2,
       body: [
         _title(routine.name),
+        if (!back && !first)
+          _read(
+            2,
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(parts, style: AppType.text),
+                  Text('About ${routineMinutes(routine, exercises)} min', style: AppType.text),
+                ],
+              ),
+            ),
+          ),
         _read(
           2,
           Column(
@@ -268,9 +285,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                 const SizedBox(height: 16),
                 Text(
                   data.lighter
-                      ? 'A lighter day: about 10% less, and one set fewer.'
-                      : 'Good to have you back. After ${awayWords(since)} a little strength is gone. '
-                            'It returns quickly.',
+                      ? 'Lighter today: less weight, one set less.'
+                      : 'Good to have you back. After ${awayWords(since)} start easy. '
+                            'Strength comes back fast.',
                   style: sentence,
                 ),
                 const SizedBox(height: 4),
@@ -278,9 +295,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                   data.lighter ? 'Use my old weights' : 'Make today lighter',
                   () => setState(() => _lighter = data.lighter ? null : (data.today, routine.id)),
                 ),
-              ] else
-                const SizedBox(height: 14),
-              if (!back) ...[
+              ],
+              if (first) ...[
                 Text(parts, style: dim),
                 Text('About ${routineMinutes(routine, exercises)} min', style: dim),
               ],
@@ -296,6 +312,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                 if (exercises[entry.exerciseId] case final exercise?)
                   _ExerciseLine(
                     listName(exercise),
+                    workSummary(exercise, entry),
                     _weight(exercise, data.weights.elementAtOrNull(i)),
                     () => openExercise(context, exercise.id),
                   ),
@@ -382,6 +399,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   Widget _finished(BuildContext context, _Data data, DayPlan day, DoneWorkout done) {
     final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
     return _Layout(
+      sky: Time.done,
       bars: _bars(context, data),
       body: [
         _title('Done', style: AppType.word),
@@ -406,7 +424,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                 context,
                 data,
                 day,
-                '${weekdayNames[missed!]}’s workout is still open.',
+                'You can still do ${weekdayNames[missed!]}’s workout.',
                 '${open.name}, ${routineMinutes(open, data.routines.exercises)} min',
               ),
       ],
@@ -414,7 +432,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           ? null
           : BigButton('Do it today', () => openWorkout(context, routineId: open.id), kind: BigKind.second),
       action: QuietAction(
-        open == null ? 'Train anyway' : 'Something else',
+        open == null ? 'Train today' : 'Something else',
         () => somethingElse(context, date, todays: true),
       ),
       entry: const TeamEntry(quiet: true),
@@ -446,9 +464,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               : 'Nothing since ${endedEarlier(live)}',
         ),
       ],
-      button: BigButton('Continue', () => openWorkout(context)),
+      button: BigButton('Keep training', () => openWorkout(context)),
       // Left a while ago: it may be over, and only needs saving.
-      action: live.recent ? null : QuietAction('Finish it', () => finishWorkout(context)),
+      action: live.recent ? null : QuietAction('Finish', () => finishWorkout(context)),
       entry: const TeamEntry(quiet: true),
       // A trainer's change waits until the workout is over.
       changes: false,
@@ -467,7 +485,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Pick one and you know what to do each day.', style: AppType.say),
+              Text('Choose one. Then you know what to do each day.', style: AppType.say),
               ..._coming(context, data),
             ],
           ),
@@ -593,10 +611,13 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
-            child: DayBars(
-              barMarks(days, todays),
-              onTap: week,
-              filling: still || filled < 0 ? null : (bar: filled, part: _fill),
+            child: Builder(
+              builder: (context) => DayBars(
+                barMarks(days, todays),
+                sun: context.dependOnInheritedWidgetOfExactType<_Sun>()?.colour,
+                onTap: week,
+                filling: still || filled < 0 ? null : (bar: filled, part: _fill),
+              ),
             ),
           ),
         ),
@@ -640,10 +661,13 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 Widget _read(double order, Widget child) =>
     Semantics(container: true, explicitChildNodes: true, sortKey: OrdinalSortKey(order), child: child);
 
-/// The bars at the top, what scrolls between, and at the foot the button and one quiet action.
-class _Layout extends StatefulWidget {
+/// The sky with the week and the day's name, what scrolls under it, and at the foot the button and
+/// one quiet action.
+class _Layout extends StatelessWidget {
   const _Layout({
     required this.body,
+    this.sky = Time.day,
+    this.head = 1,
     this.bars,
     this.list = const [],
     this.listGap = 24,
@@ -652,6 +676,11 @@ class _Layout extends StatefulWidget {
     this.entry,
     this.changes = true,
   });
+
+  final Time sky;
+
+  /// How many of [body], from the first, stand on the sky.
+  final int head;
 
   /// Whether what a trainer changed is said here.
   final bool changes;
@@ -662,44 +691,17 @@ class _Layout extends StatefulWidget {
   final List<Widget> body, list;
   final double listGap;
 
-  @override
-  State<_Layout> createState() => _LayoutState();
-
   /// Rows of exercises and routines go across; a quiet action is as wide as its words.
-  static List<Widget> _wide(List<Widget> list, double rowHeight) => [
+  static List<Widget> _wide(List<Widget> list) => [
     for (final item in list)
       switch (item) {
-        _ExerciseLine() => ConstrainedBox(
-          constraints: BoxConstraints(minWidth: double.infinity, minHeight: rowHeight),
-          child: item,
-        ),
-        MergeSemantics() => SizedBox(width: double.infinity, child: item),
+        _ExerciseLine() || MergeSemantics() => SizedBox(width: double.infinity, child: item),
         _ => item,
       },
   ];
-}
-
-class _LayoutState extends State<_Layout> {
-  /// What the rows were last tried at with room, and whether that fitted without scrolling.
-  Object? _tried;
-  var _roomy = true;
 
   @override
-  Widget build(BuildContext context) {
-    final _Layout(:bars, :body, :list, :listGap, :button, :action, :entry, :changes) = widget;
-    final shape = (MediaQuery.sizeOf(context), MediaQuery.textScalerOf(context), list.length, body.length);
-    if (shape != _tried) {
-      _tried = shape;
-      _roomy = true;
-    }
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (said) {
-        if (_roomy && said.metrics.maxScrollExtent > 0) setState(() => _roomy = false);
-        return false;
-      },
-      child: _column(context, bars, body, list, listGap, button, action, entry, changes),
-    );
-  }
+  Widget build(BuildContext context) => _column(context, bars, body, list, listGap, button, action, entry, changes);
 
   Widget _column(
     BuildContext context,
@@ -711,91 +713,134 @@ class _LayoutState extends State<_Layout> {
     Widget? action,
     Widget? entry,
     bool changes,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (bars case final bars?) _read(6, bars),
-      // Keyed, so the bars coming and going do not remake what the foot is read within.
-      Expanded(
-        key: const ValueKey('body'),
-        child: _read(
-          1,
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 32, 24, 12),
+  ) {
+    // The scene gives way first where there is little height or the words are large.
+    final hills = MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? 36.0 : 80.0;
+    final sun = Skies.of(context, sky).sun;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          key: const ValueKey('body'),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // What a trainer changed stands above the day, and scrolls with it.
-                if (changes) const ChangeNotes(side: 0, below: 16),
-                if (changes) MeetNotes(today()),
-                ...body,
-                // The buttons at the foot are read here.
-                Semantics(
-                  // Kept as it is when what is around it changes: no two may stand for one foot.
-                  key: const ValueKey('foot here'),
-                  container: true,
-                  explicitChildNodes: true,
-                  sortKey: const OrdinalSortKey(3),
-                  traversalParentIdentifier: context,
-                  child: SizedBox(height: list.isEmpty ? 1 : listGap),
+                Scene(
+                  sky,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (bars case final bars?) _read(6, _Sun(sun, bars)) else const SizedBox(height: 20),
+                      _read(
+                        1,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: body.take(head).toList(),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: hills),
+                    ],
+                  ),
                 ),
-                if (list.isNotEmpty)
-                  _read(
-                    5,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: _Layout._wide(list, _roomy ? 36 : 0),
+                _read(
+                  1,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // What a trainer changed stands above the day, and scrolls with it.
+                        if (changes) const ChangeNotes(side: 0, below: 16),
+                        if (changes) MeetNotes(today()),
+                        ...body.skip(head),
+                        // The buttons at the foot are read here.
+                        Semantics(
+                          // Kept as it is when what is around it changes: no two may stand for one foot.
+                          key: const ValueKey('foot here'),
+                          container: true,
+                          explicitChildNodes: true,
+                          sortKey: const OrdinalSortKey(3),
+                          traversalParentIdentifier: context,
+                          child: SizedBox(height: list.isEmpty ? 1 : listGap),
+                        ),
+                        if (list.isNotEmpty)
+                          _read(5, Column(crossAxisAlignment: CrossAxisAlignment.start, children: _wide(list))),
+                        if (entry != null) _read(5, Align(alignment: Alignment.centerLeft, child: entry)),
+                      ],
                     ),
                   ),
-                if (entry != null) _read(5, Align(alignment: Alignment.centerLeft, child: entry)),
+                ),
               ],
             ),
           ),
         ),
-      ),
-      Semantics(
-        key: const ValueKey('foot'),
-        container: true,
-        explicitChildNodes: true,
-        traversalChildIdentifier: context,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, button == null && action == null ? 0 : 12, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?button,
-              if (action != null) Center(child: action),
-            ],
+        Semantics(
+          key: const ValueKey('foot'),
+          container: true,
+          explicitChildNodes: true,
+          traversalChildIdentifier: context,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, button == null && action == null ? 0 : 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?button,
+                if (action != null) Center(child: action),
+              ],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
+}
+
+/// The colour of a day done, handed to the week on a sky.
+class _Sun extends InheritedWidget {
+  const _Sun(this.colour, Widget child) : super(child: child);
+  final Color colour;
+
+  @override
+  bool updateShouldNotify(_Sun old) => old.colour != colour;
 }
 
 /// An exercise of today with the weight it will be offered.
 class _ExerciseLine extends StatelessWidget {
-  const _ExerciseLine(this.name, this.weight, this.onTap);
-  final String name, weight;
+  const _ExerciseLine(this.name, this.asked, this.weight, this.onTap);
+
+  /// [asked] is "3 sets of 10".
+  final String name, asked, weight;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final words = Text(name, style: AppType.list);
-    final number = Text(weight, style: AppType.list.copyWith(color: context.colors.dim));
+    final dim = context.colors.dim;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: AppType.weight(600, 17)),
+        Text(asked, style: AppType.small.copyWith(color: dim)),
+      ],
+    );
+    final number = Text(weight, style: AppType.weight(600, 17));
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             alignment: Alignment.centerLeft,
             // Large words put the weight under the name.
             child: isBigText(context)
                 ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, if (weight != '') number])
                 : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 16,
                     children: [
                       Expanded(child: words),

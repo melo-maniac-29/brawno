@@ -6,9 +6,6 @@ import 'dart:math';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The time of day. A day to come, a rest between sets, a day done, and the night of one's year.
-enum Time { day, rest, done, night }
-
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
@@ -24,22 +21,12 @@ class Scene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return CustomPaint(
-      painter: ScenePainter(time, _colours(time, dark), c.bg, progress: progress, stars: stars),
+      painter: ScenePainter(time, Skies.of(context, time), context.colors.bg, progress: progress, stars: stars),
       child: child ?? const SizedBox.expand(),
     );
   }
 }
-
-SkyColors _colours(Time time, bool dark) => switch (time) {
-  Time.night => Skies.night,
-  Time.rest => Skies.dusk,
-  _ when dark => Skies.dusk,
-  Time.day => Skies.day,
-  Time.done => Skies.done,
-};
 
 class ScenePainter extends CustomPainter {
   const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0});
@@ -53,7 +40,7 @@ class ScenePainter extends CustomPainter {
   static (Offset, double) sun(Time time, Size size, double progress) {
     if (time == Time.rest) {
       final left = progress.clamp(0.0, 1.0);
-      return (Offset(size.width / 2, size.height * (0.86 - 0.28 * left)), min(size.width * 0.3, size.height * 0.16));
+      return (Offset(size.width / 2, size.height * (0.54 - 0.18 * left)), min(size.width * 0.4, size.height * 0.26));
     }
     final radius = min(size.width * 0.18, size.height * 0.22);
     return (Offset(size.width * (time == Time.done ? 0.76 : 0.64), size.height * 0.4), radius);
@@ -75,7 +62,7 @@ class ScenePainter extends CustomPainter {
         ..drawCircle(centre, radius + 104 * unit, paint..color = colors.outer)
         ..drawCircle(centre, radius + 46 * unit, paint..color = colors.inner)
         ..drawCircle(centre, radius, paint..color = colors.sun);
-      final high = size.height * (time == Time.rest ? 0.48 : 0.3);
+      final high = size.height * (time == Time.rest ? 0.4 : 0.3);
       canvas
         ..translate(0, size.height - high)
         ..scale(size.width / 1440, high / 420)

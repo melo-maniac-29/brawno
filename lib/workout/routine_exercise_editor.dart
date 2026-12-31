@@ -80,8 +80,8 @@ class _SetsPageState extends State<SetsPage> {
     return [
       if (fields.contains(Field.reps))
         (
-          name: 'Reps',
-          unit: 'reps',
+          name: 'Times',
+          unit: 'times',
           format: (v) => '$v',
           parse: parseReps,
           get: (s) => s.reps,
@@ -122,7 +122,7 @@ class _SetsPageState extends State<SetsPage> {
   String _value(_Amount amount, SetDraft set) {
     final from = amount.get(set);
     if (from == null) return '';
-    final to = amount.name == 'Reps' && set.repsMax != null && set.repsMax != from ? set.repsMax : null;
+    final to = amount.name == 'Times' && set.repsMax != null && set.repsMax != from ? set.repsMax : null;
     return to == null ? amount.format(from) : '${amount.format(from)} to ${amount.format(to)}';
   }
 
@@ -147,7 +147,7 @@ class _SetsPageState extends State<SetsPage> {
     final from = amount.get(set);
     final next = from == null ? amount.first : max(_least(amount), from + by);
     amount.set(set, next);
-    if (amount.name == 'Reps' && set.repsMax != null && from != null) set.repsMax = set.repsMax! + next - from;
+    if (amount.name == 'Times' && set.repsMax != null && from != null) set.repsMax = set.repsMax! + next - from;
   }
 
   /// Every worked set; a warm-up set keeps its own numbers.
@@ -171,8 +171,8 @@ class _SetsPageState extends State<SetsPage> {
         format: amount.format,
         parse: amount.parse,
         from: amount.get(first),
-        to: amount.name == 'Reps' ? first.repsMax : null,
-        range: amount.name == 'Reps',
+        to: amount.name == 'Times' ? first.repsMax : null,
+        range: amount.name == 'Times',
       ),
     );
     if (typed == null) return;
@@ -183,7 +183,7 @@ class _SetsPageState extends State<SetsPage> {
     _change(() {
       for (final set in sets) {
         amount.set(set, from);
-        if (amount.name == 'Reps') set.repsMax = to == from ? null : to;
+        if (amount.name == 'Times') set.repsMax = to == from ? null : to;
       }
     });
   }

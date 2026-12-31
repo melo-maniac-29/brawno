@@ -162,7 +162,7 @@ void main() {
   testWidgets('the line is not on the rest page, which has the way to Together and shows a cheer', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
     await tapOn(tester, _done);
-    expect(find.text('Go now'), findsOneWidget);
+    expect(find.text('Skip rest'), findsOneWidget);
     expect(_line, findsNothing);
     rig.socket.line.hear({'type': 'cheer', 'from': asha, 'cheer': 'strong'});
     await tester.answer();
@@ -179,7 +179,7 @@ void main() {
   testWidgets('a second tap on Back does not press what is under it', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
     await tapOn(tester, _done);
-    final goNow = tester.getCenter(find.text('Go now'));
+    final goNow = tester.getCenter(find.text('Skip rest'));
     for (final gap in const [40, 200, 450]) {
       await tapOn(tester, find.text('Together'));
       await tester.pump(Settle.time);
@@ -222,7 +222,7 @@ void main() {
   testWidgets('Done on Together saves the set of my page, once, also when tapped twice', (tester) async {
     final rig = await training(tester, (rig) => [rig.member(asha, 'Anu', state: resting())]);
     await toTogether(tester);
-    final button = find.widgetWithText(BigButton, 'Done, 22.5 kg, 8 reps');
+    final button = find.widgetWithText(BigButton, 'Done, 22.5 kg, 8 times');
     expect(button, findsOneWidget);
     await tester.pump(Settle.time);
     await tester.tap(button);
@@ -232,7 +232,7 @@ void main() {
     expect(find.byType(TogetherPage), findsNothing);
     expect(live.done, 1);
     // As from my page: the rest runs, its alert is set and Undo takes it back.
-    expect(find.text('Go now'), findsOneWidget);
+    expect(find.text('Skip rest'), findsOneWidget);
     expect(alert.at, isNotNull);
     await tapOn(tester, find.text('Undo'));
     expect(live.done, 0);
@@ -271,7 +271,7 @@ void main() {
     expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('Rests, 0:47 left'), findsNWidgets(2));
     expect(find.text('32.5 kg: 10'), findsOneWidget);
-    expect(find.text('10 reps. Vishnu hides the weights'), findsOneWidget);
+    expect(find.text('10 times. Vishnu hides the weights'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('Lat pulldown, set 1 of 3'), 100);
     await tester.scrollUntilVisible(find.text('Hide my weights'), 100);
     expect(find.text('Hide my weights'), findsOneWidget);
@@ -522,7 +522,7 @@ void main() {
     }
     expect(tester.getRect(_done).bottom, lessThanOrEqualTo(568));
     expect(find.textContaining('dumbbells on your thighs'), findsNothing);
-    expect(find.text('How to'), findsOneWidget);
+    expect(find.text('How to do it'), findsOneWidget);
     // Where there is room, the first times still say how.
     tester.view.physicalSize = const Size(360, 780);
     await tester.answer();

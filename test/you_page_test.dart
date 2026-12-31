@@ -205,7 +205,7 @@ void main() {
     await tester.core(() => lifted(DateTime(2026, 12, 29, 7), grams: 40823, reps: 10));
     await tester.core(() => changeSettings(settings.value.change(pounds: true)));
     await tester.show(you());
-    expect(find.text('10 reps, today'), findsOneWidget);
+    expect(find.text('10 times, today'), findsOneWidget);
     expect(find.text('90 lb'), findsOneWidget);
     expect(find.textContaining('once'), findsNothing);
   });

@@ -46,7 +46,7 @@ extension on WidgetTester {
   /// Every set of the warm-up, the bench press and the stretch, as tapped.
   Future<void> touch(Finder finder) => LivePages(this).hit(finder);
 
-  Future<void> timeDone() => touch(find.text('Done already'));
+  Future<void> timeDone() => touch(find.text('I did this one'));
 
   Future<void> skipWarmUp() => touch(find.text('Skip the warm-up'));
 }
@@ -185,7 +185,7 @@ void main() {
     await tester.answer();
     await tester.ready();
     await tester.touch(done());
-    await tester.touch(find.text('Go now'));
+    await tester.touch(find.text('Skip rest'));
     await tester.timeDone();
     expect(find.text('All done'), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Finish'), findsOneWidget);
@@ -313,14 +313,14 @@ void main() {
     await tester.answer();
     await tester.ready();
     await tester.touch(done());
-    await tester.touch(find.text('Go now'));
+    await tester.touch(find.text('Skip rest'));
     expect(current(), stretch);
     expect(find.widgetWithText(BigButton, 'Finish'), findsNothing);
     await tester.touch(find.text('Skip the stretch'));
     await tester.touch(find.widgetWithText(BigButton, 'Finish'));
     // Nothing left out is called missed.
     expect(find.byType(DonePage), findsOneWidget);
-    expect(find.text('Not done'), findsNothing);
+    expect(find.text('Mark as not done'), findsNothing);
     expect(find.textContaining('not done'), findsNothing);
     expect(find.text('Adductor groin stretch'), findsNothing);
     expect(find.text('Treadmill run'), findsNothing);
@@ -358,7 +358,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.timeDone();
     await tester.touch(done());
-    await tester.touch(find.text('Go now'));
+    await tester.touch(find.text('Skip rest'));
     await tester.touch(find.text('Skip the stretch'));
     expect(tester.takeException(), isNull);
     expect(find.text('All done'), findsOneWidget);

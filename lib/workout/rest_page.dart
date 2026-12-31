@@ -8,6 +8,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/amount.dart';
@@ -18,31 +19,34 @@ import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/workout/workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The level behind a page with a clock: from under the header down to 180, so the buttons always
-/// stand on it. It moves once a second and is still between.
+/// A page with a clock: dusk in both themes. Only the sun moves, once a second.
 class Clocked extends StatelessWidget {
-  const Clocked({super.key, required this.left, required this.full, required this.child});
+  const Clocked({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: AppTheme.dark,
+    child: Builder(
+      builder: (context) => Material(color: context.colors.bg, child: child),
+    ),
+  );
+}
+
+/// The sun of [left] of [full] seconds behind [child].
+class Sunset extends StatelessWidget {
+  const Sunset({super.key, required this.left, required this.full, required this.child});
   final Duration left;
   final int full;
   final Widget child;
 
-  static const _foot = 180.0;
+  /// Of [full] seconds, how much is left.
+  static double part(Duration left, int full) =>
+      full <= 0 ? 0 : ((left.inMilliseconds / 1000).ceil() / full).clamp(0, 1).toDouble();
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final seconds = (left.inMilliseconds / 1000).ceil();
-      final part = full <= 0 ? 0.0 : (seconds / full).clamp(0.0, 1.0);
-      final top = MediaQuery.paddingOf(context).top + 56;
-      final height = _foot + (room.maxHeight - top - _foot).clamp(0.0, double.infinity) * part;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(left: 0, right: 0, bottom: 0, child: Level(height)),
-          child,
-        ],
-      );
-    },
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: Scene(Time.rest, progress: part(left, full), child: child),
   );
 }
 
@@ -55,8 +59,9 @@ class RestPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final workout = live.workout!;
-    final c = context.colors;
-    final dim = AppType.text.copyWith(color: c.dim);
+    // Dusk is dark, so what stands on it is pale in both themes.
+    final c = AppColors.dark;
+    final dim = AppType.text.copyWith(color: c.ink);
     final done = workout.exercises.where((e) => e.sets.any((s) => s.id == rest.afterSet)).firstOrNull;
     final doneAt = done?.sets.indexWhere((s) => s.id == rest.afterSet) ?? -1;
     final next = live.current;
@@ -106,7 +111,6 @@ class RestPage extends StatelessWidget {
         label: 'Rest, ${spokenTime(shown)}',
         excludeSemantics: true,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Rest', style: dim),
             Headline(formatClock(shown), AppType.time),
@@ -130,9 +134,12 @@ class RestPage extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: readAt(1, BigButton('+30 s', actions.moreRest, kind: BigKind.level, says: '30 seconds more rest')),
+              child: readAt(
+                1,
+                BigButton('+30 seconds', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
+              ),
             ),
-            Expanded(child: readAt(2, BigButton('Go now', actions.goNow, kind: BigKind.level))),
+            Expanded(child: readAt(2, BigButton('Skip rest', actions.goNow))),
           ],
         ),
       ),
@@ -178,24 +185,53 @@ class RestPage extends StatelessWidget {
               ],
             ),
           )
+        : apart
+        // The sky with the time; what comes and what was done stand on the nearest hill.
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Sunset(
+                  left: left,
+                  full: rest.fullS,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: WorkoutFrame(header: header, line: false, body: const SizedBox()),
+                      ),
+                      Positioned.fill(
+                        child: _InSun(left: left, full: rest.fullS, shown: shown),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    readAt(
+                      1,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...then, ...did]),
+                      ),
+                    ),
+                    readAt(2, buttons),
+                  ],
+                ),
+              ),
+            ],
+          )
+        // Large words need the room the scene would take.
         : WorkoutFrame(
             header: header,
-            // The numbers of the rest have the room; the way to the others is below.
             line: false,
-            body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, if (!apart) ...did]),
-            foot: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (apart)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: did),
-                  ),
-                buttons,
-              ],
-            ),
+            body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, ...did]),
+            foot: buttons,
           );
-    return Clocked(left: left, full: rest.fullS, child: page);
+    return Clocked(child: page);
   }
 
   Widget _instead(WorkoutExercise or) => MergeSemantics(
@@ -241,7 +277,7 @@ class RestPage extends StatelessWidget {
     final amount = Amount(exercise, field);
     final value = amount.of(row.sets[at].values);
     final words = switch (field) {
-      Field.reps => '${value ?? 0} ${isOneSided(exercise.id) ? 'reps each side' : 'reps'}',
+      Field.reps => '${value ?? 0} ${isOneSided(exercise.id) ? 'times each side' : 'times'}',
       _ => '${value == null ? '–' : amount.text(value)} ${unitOf(exercise, field).replaceAll('\n', ' ')}'.trim(),
     };
     return Padding(
@@ -265,7 +301,7 @@ class RestPage extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('You did', style: AppType.text.copyWith(color: context.colors.dim)),
+                        Text('You did', style: AppType.text),
                         Text(words, style: AppType.weight(600, 20)),
                       ],
                     ),
@@ -277,12 +313,56 @@ class RestPage extends StatelessWidget {
           for (final by in const [-1, 1])
             StepButton(
               by < 0 ? Glyphs.minus : Glyphs.plus,
-              '${by < 0 ? 'Less' : 'More'} ${changes(exercise, field)}',
+              '${by > 0
+                  ? 'More'
+                  : field == Field.reps
+                  ? 'Fewer'
+                  : 'Less'} ${changes(exercise, field)}',
               () => actions.step(row, at, field, by),
-              onLevel: true,
             ),
         ],
       ),
     );
   }
+}
+
+/// The time left, in the middle of the sun and going down with it.
+class _InSun extends StatelessWidget {
+  const _InSun({required this.left, required this.full, required this.shown});
+  final Duration left, shown;
+  final int full;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, Sunset.part(left, full));
+      return Stack(
+        children: [
+          Positioned.fromRect(
+            rect: Rect.fromCenter(center: centre, width: radius * 1.7, height: radius * 1.1),
+            child: readAt(
+              1,
+              Semantics(
+                container: true,
+                header: true,
+                label: 'Rest, ${spokenTime(shown)}',
+                excludeSemantics: true,
+                // Night on the sun, the same in both themes.
+                child: Column(
+                  children: [
+                    Text('Rest', style: AppType.weight(600, 16).copyWith(color: AppColors.dark.onHot)),
+                    Expanded(
+                      child: FittedBox(
+                        child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

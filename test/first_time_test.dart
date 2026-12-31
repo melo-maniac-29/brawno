@@ -511,7 +511,7 @@ void main() {
 
     await tester.systemBack();
     expect(find.byType(TabNav), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Keep training'), findsOneWidget);
   });
 
   testWidgets('deleting every routine does not bring the welcome back', (tester) async {

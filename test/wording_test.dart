@@ -68,7 +68,7 @@ void main() {
       {for (final (e, _) in work) e.id: e},
     );
     final work = [
-      // 150 s to set up, 3 x (8 reps at 3 s + 120 s): 582 s.
+      // 150 s to set up, 3 x (8 times at 3 s + 120 s): 582 s.
       (of('barbell-bench-press', ['Barbell', 'Bench']), List.filled(3, set(reps: 6, max: 10, rest: 120))),
       // 30 s, 2 x (30 s + 60 s): 210 s.
       (of('push-up', ['No equipment']), List.filled(2, set(reps: 10, rest: 60))),

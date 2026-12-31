@@ -161,7 +161,7 @@ String setText(
   if (!timed) {
     final reps = v.reps;
     if (reps == null) return weight ?? '';
-    return weight == null ? plural(reps, 'rep') : '$weight × $reps';
+    return weight == null ? plural(reps, 'time') : '$weight × $reps';
   }
   final metres = v.distanceM;
   final logged = [
@@ -215,8 +215,8 @@ String setText(
         () {
           final reps = [for (final (v, type) in sets) marked('${v.reps}', type)].join(', ');
           if (at != null) return '$at: $reps';
-          if (sets.any((s) => s.$2 == SetType.drop || s.$2 == SetType.failure)) return 'Reps: $reps';
-          return sets.length == 1 ? plural(sets.single.$1.reps!, 'rep') : '$reps reps';
+          if (sets.any((s) => s.$2 == SetType.drop || s.$2 == SetType.failure)) return 'Times: $reps';
+          return sets.length == 1 ? plural(sets.single.$1.reps!, 'time') : '$reps times';
         }(),
       if (apart.isNotEmpty) apart.join(', '),
     ];

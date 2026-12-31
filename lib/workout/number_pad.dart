@@ -154,7 +154,7 @@ class _NumberPadState extends State<NumberPad> {
     if (_typed.isNotEmpty && value == null && const ['OK', '+', '−'].contains(key)) {
       setState(
         () => _error = switch (amount.field) {
-          Field.reps => 'Enter 1 to 9999 reps.',
+          Field.reps => 'Type a number from 1 to 9999.',
           Field.duration => 'Enter a positive time in seconds or as minutes:seconds, like 1:30.',
           _ => 'Enter a valid number in ${amount.unit}.',
         },

@@ -30,9 +30,9 @@ String? recordText(Exercise e, WorkoutSet set) {
   String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
   return switch (set.records.first) {
     RecordKind.heaviestWeight => 'Heaviest yet, ${weight()}',
-    RecordKind.oneRepMax => 'Best weight and reps together, ${whole()}',
+    RecordKind.oneRepMax => 'Best weight and times together, ${whole()}',
     RecordKind.setVolume => 'Most lifted in one set, ${whole()}',
-    RecordKind.mostReps => 'Most reps yet, ${v.reps}',
+    RecordKind.mostReps => 'Most times yet, ${v.reps}',
     RecordKind.leastAssistance => 'Least help yet, ${weight()}',
     RecordKind.longestDuration => 'Longest yet, ${formatSeconds(v.durationS ?? 0)}',
     RecordKind.longestDistance =>
@@ -52,7 +52,7 @@ String bestText(Exercise e, WorkoutSet set, List<ExerciseRecord> before) {
     RecordKind.oneRepMax || RecordKind.setVolume => said,
     RecordKind.longestDuration => 'Longest, $value',
     RecordKind.longestDistance => 'Furthest, $value',
-    RecordKind.mostReps => '$value reps',
+    RecordKind.mostReps => '$value times',
     RecordKind.leastAssistance => '$value help',
     _ => value,
   };

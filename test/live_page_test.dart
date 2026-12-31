@@ -105,12 +105,12 @@ void main() {
     expect(live.done, 1);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Next, set 2 of 3'), findsOneWidget);
-    expect(find.text('22.5 kg, 10 reps'), findsOneWidget);
-    expect(find.text('10 reps'), findsOneWidget, reason: 'what was just done');
-    await tester.hit(find.text('Go now'));
+    expect(find.text('22.5 kg, 10 times'), findsOneWidget);
+    expect(find.text('10 times'), findsOneWidget, reason: 'what was just done');
+    await tester.hit(find.text('Skip rest'));
     expect(find.text('Set 2 of 3'), findsOneWidget);
     expect(number('22.5 kilograms'), findsOneWidget);
-    expect(number('10 reps'), findsOneWidget);
+    expect(number('10 times'), findsOneWidget);
   });
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
@@ -137,7 +137,7 @@ void main() {
     await tester.open();
     await tester.tap(done());
     await tester.answerQuickly(1);
-    await tester.tap(find.text('Go now'), warnIfMissed: false);
+    await tester.tap(find.text('Skip rest'), warnIfMissed: false);
     await tester.answer();
     expect(live.restLeft, isNotNull);
   });
@@ -147,7 +147,7 @@ void main() {
     await tester.hit(done());
     final next = live.benchSets[1].id;
     final ends = live.workout!.rest!.endsAtMs;
-    await tester.hit(find.bySemanticsLabel('Less reps'));
+    await tester.hit(find.bySemanticsLabel('Fewer times'));
     expect(live.benchSets.first.values.reps, 9);
     expect(live.benchSets.first.doneAtMs, isNotNull);
     expect(live.workout!.currentSet, next);
@@ -155,12 +155,12 @@ void main() {
     expect(alert.at, ends);
 
     // And later, from the sheet of the sets.
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     await tester.hit(marks());
     await tester.hit(find.text('done'));
-    expect(find.text('Done already. Change it, then save.'), findsOneWidget);
+    expect(find.text('You did this set. Change it, then Save.'), findsOneWidget);
     expect(done(), findsNothing);
-    await tester.hit(find.bySemanticsLabel('More reps'));
+    await tester.hit(find.bySemanticsLabel('More times'));
     await tester.hit(find.text('Save'));
     expect(live.benchSets.first.values.reps, 10);
     expect(live.workout!.currentSet, next, reason: 'back where one was');
@@ -191,7 +191,7 @@ void main() {
     expect(live.workout!.currentSet, there);
     expect(live.workout!.rest!.endsAtMs, ends);
     expect(alert.at, ends);
-    expect(find.text('Go now'), findsOneWidget);
+    expect(find.text('Skip rest'), findsOneWidget);
   });
 
   testWidgets('the banner is kept back only while the workout page is in front', (tester) async {
@@ -224,7 +224,7 @@ void main() {
     await tester.open();
     await tester.hit(done());
     expect(alert.log.last, endsWith('Dumbbell press, set 2 of 3'));
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     await tester.hit(done());
     // Over to the set rows while that rest runs, by way of the whole workout.
     await tester.seeAll();
@@ -275,7 +275,7 @@ void main() {
     await tester.hit(done());
     expect(said, ['Done. Rest, 1 minute 30 seconds.']);
     said.clear();
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     // And where no rest follows.
     await tester.runAsync(() async {
       await live.discard();
@@ -371,7 +371,7 @@ void main() {
     await tester.hit(done());
     await tester.hit(marks());
     await tester.hit(find.text('done').first);
-    await tester.hit(find.text('Not done'));
+    await tester.hit(find.text('Mark as not done'));
     expect(live.benchSets.first.doneAtMs, isNull);
     expect(live.benchSets[1].doneAtMs, isNotNull);
   });
@@ -380,13 +380,13 @@ void main() {
     await tester.open();
     await tester.hit(done());
     expect(find.text('Undo'), findsOneWidget);
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     await tester.hit(find.text('Undo'));
     expect(live.done, 0);
     expect(find.text('Set 1 of 3'), findsOneWidget);
 
     await tester.hit(done());
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     await tester.hit(find.bySemanticsLabel('More weight'));
     expect(find.text('Undo'), findsNothing);
   });
@@ -426,7 +426,7 @@ void main() {
     await tester.hit(done());
     expect(find.text('Next'), findsOneWidget, reason: 'the other one again');
     expect(find.text('Dumbbell press'), findsOneWidget);
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     expect(find.text('Set 2 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(find.text('Lat pulldown'), findsOneWidget);
@@ -437,7 +437,7 @@ void main() {
     await tester.hit(done());
     await tester.hit(find.textContaining('or ', findRichText: true));
     await tester.hit(find.textContaining('Rest 1:'));
-    expect(find.text('Go now'), findsOneWidget);
+    expect(find.text('Skip rest'), findsOneWidget);
   });
 
   testWidgets('the whole workout counts working sets, as the set page does', (tester) async {
@@ -470,10 +470,10 @@ void main() {
     clock += 38000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.text('+30 s'));
+    await tester.hit(find.text('+30 seconds'));
     expect(find.text('1:22'), findsOneWidget);
     expect(live.workout!.rest!.fullS, 120);
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     expect(live.workout!.rest, isNull);
     expect(alert.at, isNull);
   });
@@ -498,16 +498,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Rest is over'), findsOneWidget);
-    expect(find.text('+30 s'), findsOneWidget);
+    expect(find.text('+30 seconds'), findsOneWidget);
     expect(find.text('Set 2 of 3'), findsOneWidget);
     // A finger on its way to "+30 s" does not do the set.
     await tester.tap(done(), warnIfMissed: false);
     await tester.answer();
     expect(live.done, 1);
     expect(buzzes, 2);
-    expect(said, ['Rest is over. Dumbbell bench press, set 2 of 3, 22.5 kilograms, 10 reps.']);
+    expect(said, ['Rest is over. Dumbbell bench press, set 2 of 3, 22.5 kilograms, 10 times.']);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.hit(find.text('+30 s'));
+    await tester.hit(find.text('+30 seconds'));
     expect(find.text('0:30'), findsOneWidget);
     clock += 30000;
     await tester.pump(const Duration(milliseconds: 600));
@@ -530,11 +530,11 @@ void main() {
     expect(live.done, 2);
   });
 
-  testWidgets('steps of 2.5 kg and 1 rep, and two fast taps move twice', (tester) async {
+  testWidgets('steps of 2.5 kg and 1 time, and two fast taps move twice', (tester) async {
     await tester.open();
     await tester.hit(find.bySemanticsLabel('More weight'));
     expect(live.benchSets[0].values.weightGrams, 25000);
-    await tester.hit(find.bySemanticsLabel('Less reps'));
+    await tester.hit(find.bySemanticsLabel('Fewer times'));
     expect(live.benchSets[0].values.reps, 9);
     await tester.tap(find.bySemanticsLabel('More weight'));
     await tester.tap(find.bySemanticsLabel('More weight'));
@@ -628,7 +628,7 @@ void main() {
       expect(inPad(find.textContaining('Steps of')), findsNothing);
       await tester.hit(inPad(find.bySemanticsLabel('More kg')));
       await tester.hit(inPad(find.text('OK')));
-      await tester.hit(typed('reps'));
+      await tester.hit(typed('times'));
       expect(inPad(find.textContaining('Steps of')), findsNothing);
     });
 
@@ -863,7 +863,7 @@ void main() {
     });
     await tester.answer();
     await tester.ready();
-    await tester.hit(find.text('Done already'));
+    await tester.hit(find.text('I did this one'));
     expect(live.done, 1);
   });
 
@@ -964,8 +964,8 @@ void main() {
         expect(button.bottom, lessThanOrEqualTo(size.height));
         await tester.hit(done());
         expect(tester.takeException(), isNull);
-        expect(tester.getRect(find.text('Go now')).bottom, lessThanOrEqualTo(size.height));
-        await tester.hit(find.text('Go now'));
+        expect(tester.getRect(find.text('Skip rest')).bottom, lessThanOrEqualTo(size.height));
+        await tester.hit(find.text('Skip rest'));
         expect(tester.takeException(), isNull);
       });
     }
@@ -974,9 +974,9 @@ void main() {
   testWidgets('on its side the rest shows what comes next beside the time', (tester) async {
     await tester.open(size: const Size(780, 360));
     await tester.hit(done());
-    final next = tester.getRect(find.text('22.5 kg, 10 reps'));
+    final next = tester.getRect(find.text('22.5 kg, 10 times'));
     expect(next.left, greaterThan(390));
-    expect(next.bottom, lessThan(tester.getRect(find.text('+30 s')).top));
+    expect(next.bottom, lessThan(tester.getRect(find.text('+30 seconds')).top));
     expect(tester.getRect(find.text('1:30')).right, lessThan(390));
     expect(tester.takeException(), isNull);
   });
@@ -984,11 +984,11 @@ void main() {
   testWidgets('with large words only the middle scrolls, and the button stays', (tester) async {
     await tester.open(textScale: 2, size: const Size(320, 568));
     Finder scrolled(String text) => find.descendant(of: find.byType(SingleChildScrollView), matching: find.text(text));
-    expect(scrolled('How to'), findsOneWidget);
+    expect(scrolled('How to do it'), findsOneWidget);
     expect(scrolled('Done'), findsNothing);
     await tester.hit(done());
     expect(scrolled('You did'), findsOneWidget);
-    expect(scrolled('Go now'), findsNothing);
+    expect(scrolled('Skip rest'), findsNothing);
   });
 
   testWidgets('a carry with three numbers fits at 200% text', (tester) async {
@@ -1014,7 +1014,7 @@ void main() {
     await check();
     await tester.hit(done());
     await check();
-    await tester.hit(find.text('Go now'));
+    await tester.hit(find.text('Skip rest'));
     await check();
     await tester.hit(marks());
     await check();
@@ -1068,7 +1068,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.open(routine: () => upper(rest: 90));
     await tester.hit(done());
-    expect(find.bySemanticsLabel('You did 10 reps, change the weight'), findsOneWidget);
+    expect(find.bySemanticsLabel('You did 10 times, change the weight'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -1082,7 +1082,7 @@ void main() {
     );
     expect(find.text('Rowing machine'), findsOneWidget);
     expect(find.text('Steady-state rowing machine'), findsNothing);
-    await tester.hit(find.text('How to'));
+    await tester.hit(find.text('How to do it'));
     expect(find.text('Steady-state rowing machine'), findsOneWidget);
   });
 
@@ -1251,11 +1251,11 @@ void main() {
       '22.5 kilograms, type a number',
       'Less weight',
       'More weight',
-      '10 reps, type a number',
-      'Less reps',
-      'More reps',
-      'Done, set 2, 22.5 kilograms, 10 reps',
-      'How to',
+      '10 times, type a number',
+      'Fewer times',
+      'More times',
+      'Done, set 2, 22.5 kilograms, 10 times',
+      'How to do it',
       'Machine taken?',
       'Undo',
       'Exercise 1 of 2, see all',

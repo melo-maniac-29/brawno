@@ -30,11 +30,13 @@ void main() {
 
   test('at a rest the sun goes down with the time, and nothing else repaints', () {
     const size = Size(360, 780);
-    final heights = [for (final left in [1.0, 0.5, 0.0]) ScenePainter.sun(Time.rest, size, left).$1.dy];
+    final heights = [
+      for (final left in [1.0, 0.5, 0.0]) ScenePainter.sun(Time.rest, size, left).$1.dy,
+    ];
     expect(heights, [...heights]..sort());
-    // Under the digits also at its highest.
-    final (centre, radius) = ScenePainter.sun(Time.rest, size, 1);
-    expect(centre.dy - radius, greaterThan(size.height * 0.33));
+    // The digits stand in the middle of the sun; also at its lowest the hills stay under them.
+    final (centre, radius) = ScenePainter.sun(Time.rest, size, 0);
+    expect(centre.dy + radius / 2, lessThan(size.height * 0.66));
     const a = ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.5);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.5)), isFalse);
     expect(a.shouldRepaint(const ScenePainter(Time.rest, Skies.dusk, Color(0xff141626), progress: 0.4)), isTrue);

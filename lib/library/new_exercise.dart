@@ -17,11 +17,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// What is written down, and an exercise it is so for.
 const _kinds = {
-  Kind.weightReps: ('Weight and reps', '40 kg, 10 times'),
-  Kind.bodyweightReps: ('Only reps', 'Push up'),
+  Kind.weightReps: ('Weight and times', '40 kg, 10 times'),
+  Kind.bodyweightReps: ('Only times', 'Push up'),
   Kind.duration: ('Time', 'Plank'),
-  Kind.bodyweightAdded: ('Extra weight and reps', 'Pull up with a plate'),
-  Kind.bodyweightAssisted: ('Help and reps', 'Pull up on the machine that helps'),
+  Kind.bodyweightAdded: ('Extra weight and times', 'Pull up with a plate'),
+  Kind.bodyweightAssisted: ('Help and times', 'Pull up on the machine that helps'),
   Kind.distanceDuration: ('Distance and time', 'Running'),
 };
 

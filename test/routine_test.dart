@@ -222,7 +222,7 @@ void main() {
     await open(tester, RoutineEditor(id: id));
     await exercise(tester, 'Dumbbell press');
     expect(find.text('10 to 12'), findsOneWidget);
-    await tester.hit(find.bySemanticsLabel('More, Reps'));
+    await tester.hit(find.bySemanticsLabel('More, Times'));
     expect(find.text('11 to 13'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More, Sets'));
     await done(tester);
@@ -257,7 +257,7 @@ void main() {
     ]);
     await open(tester, RoutineEditor(id: id));
     await exercise(tester, 'Dumbbell press');
-    await tester.hit(find.text('Reps'));
+    await tester.hit(find.text('Times'));
     await type(tester, 'To', '5');
     await done(tester);
     expect(find.text('5 to 8'), findsOneWidget);
@@ -441,7 +441,7 @@ void main() {
     ]);
     await open(tester, RoutineEditor(id: id));
     await exercise(tester, 'Treadmill run');
-    expect(find.text('Reps'), findsNothing);
+    expect(find.text('Times'), findsNothing);
     expect(find.text('Weight'), findsNothing);
     await tester.hit(find.text('Distance in km'));
     await type(tester, 'Distance in km', '2,5');

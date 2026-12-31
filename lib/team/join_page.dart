@@ -85,7 +85,7 @@ class _JoinPageState extends State<JoinPage> {
                                   [
                                     plural(routine.sets[i], 'set'),
                                     if (routine.reps[i] case final reps when reps.isNotEmpty)
-                                      'of $reps ${reps == '1' ? 'rep' : 'reps'}',
+                                      'of $reps ${reps == '1' ? 'time' : 'times'}',
                                   ].join(' '),
                                   style: TextStyle(color: c.dim),
                                 ),

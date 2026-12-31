@@ -47,7 +47,7 @@ void main() {
 
   /// From the page of the workout to its correction, or on to one exercise of it.
   Future<void> correct(WidgetTester tester, [String? exercise]) async {
-    await tester.tapAndAnswer(action('Correct it'));
+    await tester.tapAndAnswer(action('Fix a mistake'));
     if (exercise != null) await tester.tapAndAnswer(find.widgetWithText(ValueRow, exercise));
   }
 
@@ -131,15 +131,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 set'), findsOneWidget);
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
-    expect(find.text('22.5 kg, 10 reps'), findsOneWidget);
+    expect(find.text('22.5 kg, 10 times'), findsOneWidget);
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
     await type(tester, 'kilograms', '25.5');
-    await type(tester, 'reps', '8');
+    await type(tester, 'times', '8');
     await tester.tapAndAnswer(ok());
     await tester.tapAndAnswer(action('Add a set'));
-    expect(find.text('25.5 kg, 8 reps'), findsNWidgets(2), reason: 'a new set copies the one above');
+    expect(find.text('25.5 kg, 8 times'), findsNWidgets(2), reason: 'a new set copies the one above');
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 2'));
-    await tester.tapAndAnswer(find.bySemanticsLabel('Less reps'));
+    await tester.tapAndAnswer(find.bySemanticsLabel('Fewer times'));
     await tester.tapAndAnswer(find.bySemanticsLabel('More weight'));
     await tester.tapAndAnswer(ok());
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Done'));
@@ -165,10 +165,10 @@ void main() {
     final id = await open(tester);
     await correct(tester, 'Dumbbell bench press');
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
-    await tester.tapAndAnswer(find.bySemanticsLabel('More reps'));
+    await tester.tapAndAnswer(find.bySemanticsLabel('More times'));
     await tester.binding.handlePopRoute();
     await tester.answer();
-    expect(find.text('22.5 kg, 10 reps'), findsOneWidget);
+    expect(find.text('22.5 kg, 10 times'), findsOneWidget);
     await tester.tapAndAnswer(action('Add a set'));
     await tester.tapAndAnswer(action('Take a set out'));
     await tester.tapAndAnswer(find.text('Set 1').last);
@@ -226,7 +226,7 @@ void main() {
     expect(find.text('Lat pulldown'), findsOneWidget);
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
     await type(tester, 'kilograms', '40');
-    await type(tester, 'reps', '12');
+    await type(tester, 'times', '12');
     await tester.tapAndAnswer(ok());
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Done'));
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
@@ -241,7 +241,7 @@ void main() {
     final id = await open(tester);
     await correct(tester);
     await tester.tapAndAnswer(find.byTooltip('Back'));
-    expect(action('Correct it'), findsOneWidget, reason: 'nothing changed, so no question');
+    expect(action('Fix a mistake'), findsOneWidget, reason: 'nothing changed, so no question');
 
     await correct(tester);
     await tester.enterText(find.byKey(const ValueKey('name')), 'Back day');
@@ -254,7 +254,7 @@ void main() {
     await tester.binding.handlePopRoute(); // the phone's back button
     await tester.answer();
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Leave'));
-    expect(action('Correct it'), findsOneWidget);
+    expect(action('Fix a mistake'), findsOneWidget);
     expect((await tester.core(() => workout(id: id))).name, 'Pull');
   });
 
@@ -288,7 +288,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 568);
       await tester.answer();
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(action('Correct it'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(action('Fix a mistake'), 200, scrollable: find.byType(Scrollable).first);
       await correct(tester);
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(

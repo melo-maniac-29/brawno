@@ -33,7 +33,7 @@ extension on WidgetTester {
     await open(routine: routine, textScale: textScale, dark: dark, size: size);
   }
 
-  Future<void> howTo() => hit(find.text('How to'));
+  Future<void> howTo() => hit(find.text('How to do it'));
 
   Future<void> close() async {
     await tapAt(const Offset(20, 8));

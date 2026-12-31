@@ -122,7 +122,7 @@ void main() {
         children: [
           BigButton('Main button', () {}),
           BigButton('Second button', () {}, kind: BigKind.second),
-          Wrap(spacing: 32, children: [QuietAction('How to', () {}), QuietAction('No', () {})]),
+          Wrap(spacing: 32, children: [QuietAction('How to do it', () {}), QuietAction('No', () {})]),
           Row(children: [StepButton(Glyphs.minus, 'Less kg', () {}), StepButton(Glyphs.plus, 'More kg', () {})]),
           DayBars([
             (day: 'Monday', done: true, today: false),
@@ -148,8 +148,6 @@ void main() {
     expect(find.text('W'), findsOneWidget);
     expect(find.text('Mon'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^This week, Monday to do, .*Sunday to do\$')), findsOneWidget);
-    await tester.put(DayBars(week.sublist(0, 3), onTap: null), width: 320, textScale: 2);
-    expect(find.text('Wed'), findsOneWidget);
     await tester.put(DayBars(week, onTap: null));
     expect(find.text('Wed'), findsOneWidget);
     semantics.dispose();

@@ -14,6 +14,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -124,7 +125,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
 
   Future<void> _keep() async {
     final messenger = ScaffoldMessenger.of(context);
-    if (await attempt(context, _team!.keepOffered)) showNote(messenger, 'Kept. It is under Mine.');
+    if (await attempt(context, _team!.keepOffered)) showNote(messenger, 'Saved in Plans, Your workouts.');
   }
 
   @override
@@ -184,7 +185,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
 
-    final content = <Widget>[
+    final heading = <Widget>[
       // Read as one heading.
       Semantics(
         container: true,
@@ -203,9 +204,37 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
                 },
                 child: Headline('Done', AppType.word),
               ),
-              top: 32,
+              top: 24,
             ),
             across(Text('${workout.name}, ${_unbroken(time)}', style: AppType.say), top: 20),
+          ],
+        ),
+      ),
+    ];
+    final sun = Skies.of(context, Time.done).sun;
+    final content = <Widget>[
+      Scene(
+        Time.done,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The bars stand at the top and are read last.
+            if (planned && bars.isNotEmpty)
+              Semantics(
+                container: true,
+                traversalChildIdentifier: context,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: DayBars(
+                    barMarks(bars, -1),
+                    onTap: null,
+                    sun: sun,
+                    filling: filling < 0 ? null : (bar: filling, part: _fill),
+                  ),
+                ),
+              ),
+            ...heading,
+            SizedBox(height: MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? 40 : 90),
           ],
         ),
       ),
@@ -248,14 +277,14 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           spacing: 32,
           children: [
             QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
-            QuietAction('Correct it', _correct),
+            QuietAction('Fix a mistake', _correct),
             QuietAction(
               'Share a picture',
               () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
             ),
             if (whole)
               QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
-            if (_team?.keepOffer?.workout == widget.id) QuietAction('Keep this workout', _keep),
+            if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
           ],
         ),
         top: 14,
@@ -263,23 +292,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       const SizedBox(height: 16),
     ];
 
-    // The bars stand at the top and are read last.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (planned && bars.isNotEmpty)
-          Semantics(
-            container: true,
-            sortKey: const OrdinalSortKey(3),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: DayBars(
-                barMarks(bars, -1),
-                onTap: null,
-                filling: filling < 0 ? null : (bar: filling, part: _fill),
-              ),
-            ),
-          ),
         Expanded(
           child: Semantics(
             container: true,
@@ -288,6 +303,15 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             child: ListView(padding: EdgeInsets.zero, children: content),
           ),
         ),
+        // The week is read here, after all else.
+        if (planned && bars.isNotEmpty)
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            sortKey: const OrdinalSortKey(3),
+            traversalParentIdentifier: context,
+            child: const SizedBox(height: 1),
+          ),
       ],
     );
   }

@@ -47,15 +47,15 @@ String measureName(Measure measure, Kind kind) => switch (measure) {
   Measure.weight => 'Heaviest set',
   Measure.oneRepMax => 'What you could lift once',
   Measure.volume => 'Everything together',
-  Measure.reps => 'Most reps',
+  Measure.reps => 'Most times',
   Measure.time => 'Longest',
   Measure.distance => 'Furthest',
 };
 
 /// What a measure is, where its name does not say it.
 String? measureAbout(Measure measure) => switch (measure) {
-  Measure.oneRepMax => 'Worked out from weight and reps',
-  Measure.volume => 'Weight times reps of the whole day',
+  Measure.oneRepMax => 'Worked out from weight and times',
+  Measure.volume => 'All weight lifted that day',
   _ => null,
 };
 
@@ -76,7 +76,7 @@ String aboutWeight(int grams) {
 String measureText(Measure measure, Exercise e, int value) => switch (measure) {
   Measure.weight || Measure.volume => weightText(value),
   Measure.oneRepMax => aboutWeight(value),
-  Measure.reps => plural(value, 'rep'),
+  Measure.reps => plural(value, 'time'),
   Measure.time => formatSeconds(value),
   Measure.distance =>
     '${formatDistance(value, miles: settings.value.miles, short: isLoadedCarry(e))} '
