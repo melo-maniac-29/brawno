@@ -337,6 +337,7 @@ class _BackupPageState extends State<BackupPage> {
                               'Delete them in Google Drive: Settings, Manage apps.'
                         : 'The backups in Google Drive are not all deleted yet. Brawno tries again.',
                   ),
+                if (drive.notice != null) _Words(drive.notice!),
                 if (other != null) _Words(other),
                 SwitchRow('Google Drive', under: 'Every day', value: on, onChanged: (_) => _switch(drive)),
                 if (on)

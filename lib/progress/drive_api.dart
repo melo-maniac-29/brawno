@@ -26,12 +26,15 @@ typedef DriveSend = Future<DriveResponse> Function(DriveRequest request);
 
 /// Why Drive said no. [permission] means Google no longer lets the app in.
 class DriveError implements Exception {
-  const DriveError(this.message, {this.permission = false});
+  const DriveError(this.message, {this.permission = false, this.otherAccount = false});
   const DriveError.noPermission() : this('Brawno may no longer use your Google Drive.', permission: true);
   const DriveError.otherAccount()
-    : this('Google Drive answered for another account than this backup’s. Nothing was sent or deleted.');
+    : this(
+        'Google Drive answered for another account than this backup’s. Nothing was sent or deleted.',
+        otherAccount: true,
+      );
   final String message;
-  final bool permission;
+  final bool permission, otherAccount;
 
   @override
   String toString() => message;

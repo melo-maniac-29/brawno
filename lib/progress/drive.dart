@@ -48,7 +48,7 @@ class DriveBackup extends ChangeNotifier {
   /// Older files of this phone are still to be taken away.
   var _untidy = false;
   int? _lastMs, _failingSinceMs, _triedMs;
-  String? _lastId, _hash, _problem;
+  String? _lastId, _hash, _problem, _notice;
   var _id = '';
   List<DriveFile> _found = const [];
 
@@ -61,6 +61,9 @@ class DriveBackup extends ChangeNotifier {
 
   /// The address of the account the backups go to, where Google says it.
   String? get email => _account?.email;
+
+  /// What the page has to say about a delete that was given up.
+  String? get notice => _notice;
 
   /// The address of the account [files] last listed.
   String? get listedEmail => (_browsing ?? _account)?.email;
@@ -96,6 +99,7 @@ class DriveBackup extends ChangeNotifier {
       _failingSinceMs = kept['failingSinceMs'] as int?;
       _triedMs = kept['triedMs'] as int?;
       _problem = kept['problem'] as String?;
+      _notice = kept['notice'] as String?;
       if (kept['account'] case final String account) _account = (id: account, email: kept['email'] as String?);
     } on Object {
       // Nothing kept yet, or unreadable: off, under a new id, so no file of another is touched.
@@ -127,6 +131,7 @@ class DriveBackup extends ChangeNotifier {
         'failingSinceMs': _failingSinceMs,
         'triedMs': _triedMs,
         'problem': _problem,
+        'notice': _notice,
         'account': _account?.id,
         'email': _account?.email,
       }),
@@ -150,7 +155,9 @@ class DriveBackup extends ChangeNotifier {
   Future<bool> turnOn() => _queue(() async {
     final account = await _choose();
     if (account == null) return false;
+    _notice = null;
     if (account.id != _account?.id) {
+      if (_deleting) _giveUpDeleting();
       // What the phone knows was of the other account. Its files stay there.
       _lastMs = _lastId = _hash = null;
       _untidy = false;
@@ -176,8 +183,18 @@ class DriveBackup extends ChangeNotifier {
     }
   }
 
+  /// The waiting delete was for one account. It never becomes another's.
+  void _giveUpDeleting() {
+    final whose = _account?.email;
+    _deleting = false;
+    _notice =
+        'The backups in ${whose ?? 'the Google Drive used before'} were not deleted. Delete them in Google Drive: '
+        'Settings, Manage apps.';
+  }
+
   Future<void> turnOff({required bool delete}) async {
     _on = false;
+    _notice = null;
     _deleting = delete;
     _clearTrouble();
     await _save();
@@ -357,7 +374,13 @@ class DriveBackup extends ChangeNotifier {
       _clearTrouble();
       await _save();
     } on Object catch (error) {
-      await _fail(error);
+      if (error is DriveError && error.otherAccount) {
+        _giveUpDeleting();
+        _clearTrouble();
+        await _save();
+      } else {
+        await _fail(error);
+      }
     }
   }
 

@@ -326,6 +326,45 @@ void main() {
     });
   });
 
+  group('a delete still waiting', () {
+    /// Turned off with "delete them" while there was no connection.
+    Future<DriveBackup> waiting() async {
+      final backup = await backedUp(2);
+      drive.offline = true;
+      await backup.turnOff(delete: true);
+      drive.offline = false;
+      now = now.add(const Duration(hours: 2));
+      return backup;
+    }
+
+    test('deletes nothing when Drive answers for another account, and is dropped with a word', () async {
+      drive.hideEmail = true;
+      await waiting();
+      drive.files['theirs'] = StoredFile('theirs', {}, [1], owner: 'b');
+      phone.account = 'b';
+      await (await start()).runIfDue();
+      final again = await start();
+      expect(drive.files, hasLength(3));
+      expect(again.deleting, isFalse);
+      expect(again.notice, contains('were not deleted'));
+    });
+
+    test('is dropped with a word when another account is chosen', () async {
+      final backup = await waiting();
+      phone.picks = 'b';
+      await backup.turnOn();
+      expect([for (final f in drive.files.values) f.owner], ['a', 'a', 'b']);
+      expect((await start()).notice, contains('a@example.com were not deleted'));
+    });
+
+    test('is dropped without one when the same account is turned on again', () async {
+      final backup = await waiting();
+      await backup.turnOn();
+      expect(backup.deleting, isFalse);
+      expect(backup.notice, isNull);
+    });
+  });
+
   test('turned off while a backup is on its way, it stays off and nothing breaks', () async {
     final backup = await backedUp(1);
     for (var i = 0; i < 20; i++) {
