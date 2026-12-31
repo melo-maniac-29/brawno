@@ -6,8 +6,8 @@
 
 | | What is in it | State |
 |---|---|---|
-| **1.0.0** | Everything [without an account](features.md#without-an-account), in its first look | Ready, not published |
-| **The first update** | New pages for plans, progress and sharing; and everything [with the online part](features.md#with-the-online-part) | Built and joined. To be tried on phones |
+| **1.0.0** | Everything [without an account](features.md#without-an-account), in its first look | [Published](https://github.com/melo-maniac-29/brawno/releases/tag/v1.0.0) on 31 December 2026 |
+| **The first update** | New pages for plans, progress and sharing; and everything [with the online part](features.md#with-the-online-part) | Built, joined and reviewed. To be tried on phones |
 
 The service that is deployed is older: it has migrations `0001` to `0003`. `0004`, `0005` and this Worker have to go out before
 the update does.

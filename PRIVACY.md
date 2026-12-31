@@ -231,9 +231,9 @@ open People or a planned workout; and after your own changes. Without an account
 
 **On your phone:** the planned workouts you are in, as the service gave them, and what you still have to send about
 them. They are not in a Brawno backup file, but they are in the app's data, which Android's own backup copies. Signing
-out removes them. If the service ends your sign-in instead, their alerts are removed, and they stay until you sign in again and
-sign out, or clear the app's storage. The alert one hour before is made by your phone, with the names of who is coming; you can turn it
-off under Settings.
+out removes them. If the service ends your sign-in instead, their alerts are removed, and they stay until you sign in
+again and sign out, or clear the app's storage. The alert one hour before is made by your phone, with the names of who
+is coming; you can turn it off under Settings.
 
 ### What stays after deleting your account
 
