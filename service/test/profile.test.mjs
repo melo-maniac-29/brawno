@@ -1,5 +1,6 @@
 // The avatar, and the three parts a person may show: what is taken, what is kept, and who sees it.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
 import { hex, publish, start } from './harness.mjs'
 
@@ -153,7 +154,8 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withWeek({ of: monday(-1) }), 'a week to come'),
     bad(withWeek({ days: seven(null).slice(1) }), 'six days'),
     bad(withWeek({ days: seven({ name: '', done: 0 }) }), 'no name'),
-    bad(withWeek({ days: seven({ name: 'x'.repeat(25), done: 0 }) }), 'a long name'),
+    bad(withWeek({ days: seven({ name: 'x'.repeat(61), done: 0 }) }), 'a long name'),
+    bad(withWeek({ days: seven({ name: 'ക'.repeat(21), done: 0 }) }), 'a long name in bytes'),
     bad(withWeek({ days: seven({ name: 'two\nlines', done: 0 }) }), 'two lines'),
     bad(withWeek({ days: seven({ name: 'Legs', done: 10 }) }), 'ten a day'),
     bad(withWeek({ days: seven({ name: 'Legs', done: 1, at: '18:00' }) }), 'a time'),
@@ -164,8 +166,15 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad({ n: 2 ** 60 }, 'too large an n'),
   ]
   for (const [body, why] of cases) assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).code, 'bad_request', why)
-  const long = state('friends', withWeek({ days: Array(7).fill({ name: 'ക'.repeat(24), done: 9 }) }))
-  assert.ok(Buffer.byteLength(JSON.stringify(long)) <= 1024, 'the longest honest one fits')
+  // The longest of everything there is: it has to fit.
+  const exercise = JSON.parse(fs.readFileSync(new URL('../../assets/catalog.json', import.meta.url))).map((e) => e.id).sort((a, b) => b.length - a.length)[0]
+  const long = state('friends', {
+    year: { for: 'friends', data: { weeks: '9'.repeat(52), to: monday(1) } },
+    lift: { for: 'friends', data: { exercise, reps: 1000, from: month(11), weights: Array(12).fill(2_000_000) } },
+    ...withWeek({ days: Array(7).fill({ name: 'ക'.repeat(20), done: 9 }) }),
+    may_name: false,
+  })
+  assert.ok(Buffer.byteLength(JSON.stringify(long)) <= 1024, `${Buffer.byteLength(JSON.stringify(long))} bytes`)
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: long })).status, 200)
   const raw = `${JSON.stringify(state('friends'))}${' '.repeat(1100)}`
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, raw })).code, 'too_large')

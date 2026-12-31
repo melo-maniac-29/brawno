@@ -125,7 +125,8 @@ The answer is what is stored now, in the same shape, and so is `GET /v1/me/shown
 - **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
   month: the app puts in it only what was done in weeks that are over.
 - **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
-  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 24 letters.
+  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 60 bytes of UTF-8 (60
+  Latin letters, 20 Malayalam ones; cut between letters).
 - A change counts as one of the day's writes. What takes away is never stopped by the limit.
 - Under 18: `adults_only`. Without a saved name: `name_needed`.
 

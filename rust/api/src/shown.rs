@@ -10,8 +10,9 @@ pub const MAX_BYTES: usize = 1024;
 pub const WEEKS: usize = 52;
 /// The most months in [`Lift::weights`].
 pub const MONTHS: usize = 12;
-/// The most letters in [`Day::name`]. The app shortens a longer one.
-pub const DAY_NAME: usize = 24;
+/// The most bytes of UTF-8 in [`Day::name`]: 60 Latin letters, or 20 Malayalam ones. The app shortens a
+/// longer one. In bytes, so that any week fits in [`MAX_BYTES`].
+pub const DAY_NAME: usize = 60;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

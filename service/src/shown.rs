@@ -233,7 +233,8 @@ fn week_checked(week: &Week, latest: i64) -> Option<()> {
     let day = |day: &Day| {
         let mut name = day.name.clone();
         let fine = fit_plan::text(&mut name, "name", DAY_NAME).is_ok();
-        fine && !name.is_empty() && !name.contains('\n') && day.done <= 9
+        let short = day.name.len() <= DAY_NAME;
+        fine && short && !name.is_empty() && !name.contains('\n') && day.done <= 9
     };
     let ok =
         week.days.len() == 7 && week.days.iter().flatten().all(day) && monday(&week.of)? <= latest;
