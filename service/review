@@ -12,7 +12,7 @@ const USAGE = `usage: ./review [--remote] <command>
   reject <plan>                 take it out; the author's next plan waits again
   dismiss <plan-or-account> <version>
                                 close the reports about the version you looked at
-  clear-profile <account>       empty a profile's name, handle, text and links
+  clear-profile <account>       empty a profile: name, handle, text, links, avatar and what it shows
   remove-account <account>      delete an account and everything in it, and bar its sign-in`
 
 const here = import.meta.dirname
@@ -95,8 +95,9 @@ switch (command) {
     changed(
       run(`${holdHandle}
         UPDATE reports SET closed = 1 WHERE account_id = '${id}';
-        UPDATE blocks SET handle = NULL, name = '' WHERE other_id = '${id}';
-        UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', trusted = 0, version = version + 1, updated_at = ${now}
+        UPDATE blocks SET handle = NULL, name = '', avatar = '' WHERE other_id = '${id}';
+        DELETE FROM shown WHERE account_id = '${id}';
+        UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', avatar = '', trusted = 0, version = version + 1, updated_at = ${now}
         WHERE id = '${id}';
         UPDATE held_handles SET account_id = NULL WHERE account_id = '${id}';
         SELECT id FROM accounts WHERE id = '${id}'`),

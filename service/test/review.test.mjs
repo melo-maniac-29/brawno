@@ -58,7 +58,19 @@ test('reports are listed, dismissed or acted on', async () => {
   const blocker = await account()
   await ok('PUT', `/v1/blocks/${person.id}`, { token: blocker.token })
   const offensive = (await ok('GET', '/v1/me', { token: person.token })).handle
+  // What the profile shows goes too, and the report names the days of the week.
+  await ok('PUT', '/v1/me/profile', { token: person.token, body: { name: 'Author', handle: offensive, avatar: 'a1bfkaaacbdaa' } })
+  const days = [{ name: 'A rude name', done: 1 }, null, null, { name: 'Another', done: 0 }, null, null, null]
+  const of = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+  await ok('PUT', '/v1/me/shown', { token: person.token, body: { n: 1, week: { for: 'friends', data: { of, days } } } })
+  const viewer = await old()
+  await ok('POST', '/v1/reports', { token: viewer.token, body: { about: 'profile', id: person.id, reason: 'spam' } })
+  assert.match(review('list'), /A rude name.*Another/)
+  await db.prepare("INSERT INTO blocks (account_id, other_id, n, name, avatar) VALUES (?, ?, 1, 'x', 'a1bfkaaacbdaa')").bind(viewer.id, person.id).run()
   review('clear-profile', person.id)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM shown WHERE account_id = ?').bind(person.id).first('n'), 0)
+  assert.equal(await db.prepare('SELECT avatar FROM accounts WHERE id = ?').bind(person.id).first('avatar'), '')
+  assert.deepEqual((await ok('GET', '/v1/me/blocks', { token: viewer.token })).items, [{ id: person.id, handle: null, name: '' }])
   assert.equal((await ok('GET', '/v1/me', { token: person.token })).name, '')
   // The copy in another's block list goes too, and the handle cannot be taken back.
   assert.deepEqual((await ok('GET', '/v1/me/blocks', { token: blocker.token })).items, [{ id: person.id, handle: null, name: '' }])
