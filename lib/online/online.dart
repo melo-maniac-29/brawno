@@ -238,10 +238,12 @@ class Online extends ChangeNotifier {
     Object? body,
     String? writeId,
     Map<String, String?> query = const {},
+    Duration? timeout,
   }) async {
     if (!identical(by, _session)) throw Problem('signed_out');
     try {
-      final answer = await api.as(by.token).request(method, path, body: body, writeId: writeId, query: query);
+      final sender = timeout == null ? api : api.withTimeout(timeout);
+      final answer = await sender.as(by.token).request(method, path, body: body, writeId: writeId, query: query);
       if (!identical(by, _session)) throw Problem('signed_out');
       return answer;
     } on Problem catch (p) {

@@ -43,6 +43,9 @@ typedef Preview = ({SignIn by, String host, TeamRoutine routine});
 /// rest or just after.
 const _awayAfter = 5 * 60 * 1000, _afterRest = 60 * 1000;
 
+/// How long an answer that lets one into a session is still listened for, after it was given up on.
+const _lateFor = Duration(minutes: 2);
+
 /// 1, 2, 4 … seconds, then every minute.
 Duration _backoff(int tries) => Duration(seconds: min(60, 1 << min(tries, 6)));
 
@@ -57,6 +60,7 @@ class TeamSession extends ChangeNotifier {
     this.settle = const Duration(milliseconds: 400),
     this.pingEvery = const Duration(seconds: 30),
     this.newsFor = const Duration(seconds: 8),
+    this.giveUp = const Duration(seconds: 15),
   }) : _memo = memo ?? PhoneMemo(),
        _dial = dial ?? dialSocket,
        _wait = wait ?? _backoff,
@@ -79,6 +83,12 @@ class TeamSession extends ChangeNotifier {
   /// Changes this close together are told as one.
   final Duration settle;
   final Duration pingEvery;
+
+  /// How long starting or joining is waited for.
+  final Duration giveUp;
+
+  /// How many are being got into.
+  var _entering = 0;
 
   /// How long whoever just finished a set says more.
   final Duration newsFor;
@@ -860,16 +870,44 @@ class TeamSession extends ChangeNotifier {
     await _pay();
   }
 
+  /// A request that makes this account a member. Given up on after [giveUp], but still listened for: an
+  /// answer that comes late is answered by leaving, or the others would see somebody who trains alone.
+  Future<TeamInfo> _enterBy(SignIn by, String path, Object? body) {
+    final answer = online
+        .act(by, 'POST', path, body: body, writeId: _writeId(), timeout: _lateFor)
+        .then(TeamInfo.fromJson);
+    return answer.timeout(
+      giveUp,
+      onTimeout: () {
+        unawaited(answer.then((joined) => _leaveLate(by, joined), onError: (Object _) {}));
+        throw Problem('timeout');
+      },
+    );
+  }
+
+  /// Owes a leave of [joined], unless it is the session at hand or one is being got into again.
+  Future<void> _leaveLate(SignIn by, TeamInfo joined) async {
+    if (_disposed || _entering > 0 || joined.id == _team) return;
+    _owed = [..._owed, (team: joined.id, account: by.accountId, endsAt: joined.endsAt, writeId: _writeId())];
+    await _keep();
+    await _pay();
+  }
+
   /// Starts a team workout from the running workout.
   Future<void> start() async {
     final by = _me;
-    await _leaveFinished();
-    final workout = _live.workout!;
-    final plan = await teamPlan(workout, await _rows());
-    final joined = TeamInfo.fromJson(await _ask(by, 'POST', '/v1/teams', body: plan));
-    _still(by);
-    if (_live.workout?.id != workout.id) return _letGo(by, joined);
-    _attach(by, joined);
+    _entering++;
+    try {
+      await _leaveFinished();
+      final workout = _live.workout!;
+      final plan = await teamPlan(workout, await _rows());
+      final joined = await _enterBy(by, '/v1/teams', plan);
+      _still(by);
+      if (_live.workout?.id != workout.id) return await _letGo(by, joined);
+      _attach(by, joined);
+    } finally {
+      _entering--;
+    }
   }
 
   /// What one would join: by a [code], or by the [invited] session.
@@ -914,9 +952,10 @@ class TeamSession extends ChangeNotifier {
     final running = _live.workout?.id;
     // Read first: a plan this version cannot read must not leave the account in a session.
     final routine = running == null ? (await store.readPlan(json: jsonEncode(file))).routines.single : null;
+    _entering++;
     try {
       await _leaveFinished();
-      final joined = TeamInfo.fromJson(await _ask(by, 'POST', path, body: body));
+      final joined = await _enterBy(by, path, body);
       if (routine != null && _live.workout == null) {
         final mine = await store.savedRoutine(routine: routine);
         _still(by);
@@ -934,6 +973,7 @@ class TeamSession extends ChangeNotifier {
       }
       _attach(by, joined);
     } finally {
+      _entering--;
       // Without a workout that has them, nothing of the host's stays.
       if (routine != null) await _forget([for (final e in routine.exercises) e.exerciseId]);
     }
