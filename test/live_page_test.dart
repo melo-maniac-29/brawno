@@ -733,7 +733,7 @@ void main() {
 
     await type(',');
     expect(find.byType(NumberPad), findsOneWidget);
-    expect(find.textContaining('Enter a valid number'), findsOneWidget);
+    expect(find.textContaining('Type a number in'), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('Delete'));
     await tester.hit(find.text('OK'));
     expect(live.benchSets[0].values.weightGrams, 22500);
