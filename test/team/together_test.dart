@@ -373,7 +373,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 568);
     await tester.answer();
     expect(tester.takeException(), isNull);
-    expect(_said('7 others, 7 of them rest'), findsOneWidget);
+    expect(_said('7 others, all rest'), findsOneWidget);
     await toTogether(tester);
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(find.text('Leave the others'), 300, maxScrolls: 100);

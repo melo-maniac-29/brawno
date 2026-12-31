@@ -65,6 +65,7 @@ String lineWords(TeamSession session) {
   return switch (resting) {
     0 => '${others.length} others',
     1 => '${others.length} others, 1 of them rests',
+    _ when resting == others.length => '${others.length} others, all rest',
     _ => '${others.length} others, $resting of them rest',
   };
 }
