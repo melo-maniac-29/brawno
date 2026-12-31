@@ -531,4 +531,38 @@ void main() {
     await tester.load(const MyTrainerPage());
     expect(find.text('Your plan, the days you change in it, and the workouts you finish.'), findsOneWidget);
   });
+
+  testWidgets('a service without coaching is said once, and nothing is offered that cannot be done', (tester) async {
+    // It answers 404 to everything of coaching.
+    final phone = await coachingPhone(tester);
+    await tester.load(const ClientsPage());
+    expect(find.text(noCoaching), findsOneWidget);
+    expect(find.textContaining('not there any more'), findsNothing);
+    expect(find.textContaining('Invite'), findsNothing);
+    await tester.load(const MyTrainerPage());
+    expect(find.text(noCoaching), findsOneWidget);
+    expect(find.textContaining('not there any more'), findsNothing);
+    expect(phone.part.clients, isEmpty);
+  });
+
+  testWidgets('a client who has ended it is said to be gone, not missing', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    phone.service.answers.addAll({
+      'GET /v1/coach': {'invites': <Object>[]},
+      'GET /v1/clients': {'items': <Object>[], 'next': null, 'active': 0},
+      'GET /v1/coach/invites': {'items': <Object>[]},
+    });
+    await tester.load(const ClientPage('1', 'Anu'));
+    expect(find.text('Coaching with them has ended.'), findsOneWidget);
+    expect(find.textContaining('not there any more'), findsNothing);
+  });
+
+  testWidgets('ending a coaching that has ended already just ends it', (tester) async {
+    final phone = await coachingPhone(tester);
+    await haveClients(tester, phone.part);
+    // Nothing answers, so the end is answered 404: it is gone at the service.
+    await tester.core(() => phone.part.drop(phone.part.clients.firstWhere((c) => c.name == 'Anu')));
+    expect(phone.part.clients.map((c) => c.name), isNot(contains('Anu')));
+  });
 }

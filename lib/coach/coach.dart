@@ -66,6 +66,9 @@ const endLabel = 'End of coaching with ';
 /// Said once, after the service ended the session with changes of a client's plan not sent.
 const lostWords = 'Your sign-in ended before some changes to your clients’ plans were sent. They are lost.';
 
+/// Said where the service has nothing of coaching yet.
+const noCoaching = 'Coaching is not possible with the service yet. Nothing on your phone is lost.';
+
 /// What ending coaching does with what the trainer has, said before it is done.
 String endWords(String name) =>
     '$name sees nothing more of your training, and $name’s copy is deleted. '
@@ -549,7 +552,12 @@ class Coaching extends ChangeNotifier {
   /// The trainer ends it. The copy here goes too.
   Future<void> drop(CoachClient client) async {
     final hold = _need();
-    await _ask(hold, 'DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
+    try {
+      await _ask(hold, 'DELETE', '/v1/clients/${client.account}', writeId: newWriteId());
+    } on Problem catch (p) {
+      // Gone is what was wanted.
+      if (p.code != 'not_found') rethrow;
+    }
     if (!hold.still()) return;
     await store.bookForget(account: hold.account, relation: client.relation);
     await load();

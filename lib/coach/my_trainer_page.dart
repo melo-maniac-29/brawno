@@ -39,7 +39,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
     try {
       await coaching!.refresh();
     } on Problem catch (p) {
-      if (mounted) setState(() => _offline = p.sentence);
+      if (mounted) setState(() => _offline = p.code == 'not_found' ? noCoaching : p.sentence);
     }
   }
 

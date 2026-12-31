@@ -2,6 +2,7 @@
 library;
 
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -20,9 +21,20 @@ String codeGroups(String code) =>
 /// A code as the screen reader says it, letter by letter.
 String codeSays(String code) => 'Code ${code.split('').join(' ')}';
 
-Future<void> openInvite(BuildContext context) async {
+/// False where the service has nothing of coaching, which is left to the page to say.
+Future<bool> openInvite(BuildContext context) async {
   Invited? made;
-  if (!await attempt(context, () async => made = await coaching!.invite()) || !context.mounted) return;
+  var none = false;
+  final asked = await attempt(context, () async {
+    try {
+      made = await coaching!.invite();
+    } on Problem catch (p) {
+      if (p.code != 'not_found') rethrow;
+      none = true;
+    }
+  });
+  if (none) return false;
+  if (!asked || !context.mounted) return true;
   final (:code, :expires) = made!;
   await openSheet<void>(
     context,
@@ -61,4 +73,5 @@ Future<void> openInvite(BuildContext context) async {
       ),
     ),
   );
+  return true;
 }

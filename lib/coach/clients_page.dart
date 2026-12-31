@@ -87,6 +87,9 @@ class _ClientsPageState extends State<ClientsPage> {
   String _search = '';
   String? _offline;
 
+  /// The service has nothing of coaching, so nothing that needs it is offered.
+  var _none = false;
+
   /// Counts up each time what is held has changed.
   var _held = 0;
 
@@ -112,8 +115,21 @@ class _ClientsPageState extends State<ClientsPage> {
       await coaching!.refresh();
       if (mounted) setState(() => _offline = null);
     } on Problem catch (p) {
+      if (p.code == 'not_found') return _noCoaching();
       if (mounted) setState(() => _offline = p.sentence);
     }
+  }
+
+  void _noCoaching() {
+    if (!mounted) return;
+    setState(() {
+      _none = true;
+      _offline = noCoaching;
+    });
+  }
+
+  Future<void> _invite() async {
+    if (!await openInvite(context)) _noCoaching();
   }
 
   /// The clients with their sentence, the one to look at first.
@@ -145,7 +161,7 @@ class _ClientsPageState extends State<ClientsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHead(action: QuietAction('Invite', () => openInvite(context))),
+          PageHead(action: _none ? null : QuietAction('Invite', _invite)),
           Expanded(
             child: Loader(of: _held, load: _load, builder: _list),
           ),
@@ -154,12 +170,12 @@ class _ClientsPageState extends State<ClientsPage> {
     ),
     bottomNavigationBar: ListenableBuilder(
       listenable: coaching!,
-      builder: (context, _) => coaching!.clients.isNotEmpty
+      builder: (context, _) => _none || coaching!.clients.isNotEmpty
           ? const SizedBox.shrink()
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: BigButton('Invite someone', () => openInvite(context)),
+                child: BigButton('Invite someone', _invite),
               ),
             ),
     ),
@@ -197,7 +213,7 @@ class _ClientsPageState extends State<ClientsPage> {
                     onChanged: (text) => setState(() => _search = text),
                   ),
                 ),
-              if (all.isEmpty) ...[
+              if (all.isEmpty && !_none) ...[
                 words('Nobody has said yes yet.', style: AppType.say),
                 words('Invite someone with a code. They see what you will see before they say yes.'),
               ],

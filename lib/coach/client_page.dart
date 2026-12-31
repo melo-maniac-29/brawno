@@ -83,8 +83,23 @@ class _ClientPageState extends State<ClientPage> {
       await coaching!.open(client);
       if (mounted) setState(() => _offline = null);
     } on Problem catch (p) {
+      if (p.code == 'not_found') return _gone();
       if (mounted) setState(() => _offline = p.sentence);
     }
+  }
+
+  /// Either they have ended it, which the list of clients tells, or the service has nothing of
+  /// coaching.
+  Future<void> _gone() async {
+    String? says;
+    try {
+      await coaching!.refresh();
+      says = 'Nothing new could be read about $_first.';
+    } on Problem catch (p) {
+      says = p.code == 'not_found' ? noCoaching : p.sentence;
+    }
+    // Where they are gone, the page says that alone.
+    if (mounted && _client != null) setState(() => _offline = says);
   }
 
   Future<WeekOverview> _week() {
