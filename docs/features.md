@@ -104,6 +104,12 @@ hidden. One's own workout never waits for the others or for the connection. `lib
 coming" or "I can't". A new time asks everybody again. The own plan stays underneath, and cancelling gives the day
 back. The phone reminds an hour before. `lib/meet`, `service/src/meet.rs`
 
+### Alerts from other people
+
+In a build set up for it, and after a yes: the phone says when somebody asks, answers, changes or cancels a planned
+workout, when it starts, and when a trainer changes the plan. The message itself holds no names and no training.
+**Settings**, **Alerts** switches them. `lib/online/push.dart`, `android/app/src/push`, `service/src/push.rs`
+
 ### Personal trainers
 
 - **The client** says yes with a code, after reading what the trainer sees. Earlier workouts, body weight and notes are

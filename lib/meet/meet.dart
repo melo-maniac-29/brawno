@@ -170,6 +170,9 @@ class Meets extends ChangeNotifier {
   final MeetAlerts alerts;
   final DateTime Function() now;
 
+  /// Told what the service gave, as it gave it: messages are told apart by it (lib/online/push.dart).
+  Future<void> Function(String account, String inbox)? onInbox;
+
   List<Meet> _all = const [];
   List<Meet> get all => _all;
 
@@ -262,6 +265,11 @@ class Meets extends ChangeNotifier {
     }
     if (!identical(by, online.current)) return;
     await online.keep(by, _asked, at);
+    try {
+      await onInbox?.call(by.accountId, jsonEncode(found));
+    } on Object catch (e) {
+      debugPrint('planned workouts: $e');
+    }
     await _take(by, found);
     await load();
     await _tell(by);

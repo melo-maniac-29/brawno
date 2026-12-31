@@ -256,6 +256,10 @@ class LiveModel extends ChangeNotifier {
   /// Whether the alert at the end of a rest is on.
   Future<bool> alertsOn() async => !settings.value.noAlerts && await _alert.allowed();
 
+  /// Whether Android lets the app post notifications at all, and asking it to.
+  Future<bool> mayAlert() => _alert.allowed();
+  Future<bool> askToAlert() => _alert.ask();
+
   /// The person wants the alert, or not. Android is asked when they do; a no from
   /// either is kept until it is turned on in Settings. False if it stays off.
   Future<bool> setAlerts(bool on) async {

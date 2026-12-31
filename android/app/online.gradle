@@ -7,8 +7,34 @@ def defines = (project.findProperty('dart-defines') ?: '').toString().split(',')
 def given = { name -> defines.any { it.startsWith(name + '=') && it.length() > name.length() + 1 } }
 def online = given('BRAWNO_SERVICE') && given('BRAWNO_GOOGLE_CLIENT_ID')
 
+// Messages through Google need four more, from the Firebase project (docs/releasing.md). Without all of
+// them there is no Firebase library in the app, and nothing about messages in it.
+def value = { name -> defines.find { it.startsWith(name + '=') }?.substring(name.length() + 1) }
+def firebase = [
+    google_app_id: 'BRAWNO_FIREBASE_APP_ID',
+    google_api_key: 'BRAWNO_FIREBASE_API_KEY',
+    project_id: 'BRAWNO_FIREBASE_PROJECT_ID',
+    gcm_defaultSenderId: 'BRAWNO_FIREBASE_SENDER_ID',
+]
+def push = online && firebase.values().every { given(it) }
+
 android.sourceSets.main.kotlin.srcDir(online ? 'src/online/kotlin' : 'src/offline/kotlin')
+android.sourceSets.main.kotlin.srcDir(push ? 'src/push/kotlin' : 'src/nopush/kotlin')
 android.defaultConfig.manifestPlaceholders.brawnoLinks = online ? 'true' : 'false'
+
+if (push) {
+    // What the google-services plugin would make of google-services.json.
+    android.buildFeatures.resValues = true
+    firebase.each { name, define -> android.defaultConfig.resValue 'string', name, value(define) }
+    android.defaultConfig.resValue 'string', 'brawno_service', value('BRAWNO_SERVICE')
+    androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+        variant.sources.manifests.addStaticManifestFile('src/push/AndroidManifest.xml')
+    }
+    dependencies {
+        // Firebase Cloud Messaging: https://firebase.google.com/docs/cloud-messaging/android/get-started
+        implementation 'com.google.firebase:firebase-messaging:26.0.3'
+    }
+}
 
 if (online) {
     dependencies {
