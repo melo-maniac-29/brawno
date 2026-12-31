@@ -49,6 +49,10 @@ android {
         }
     }
 
+    // People download the APK itself, so its libraries are compressed: less to download, for some more room on
+    // the phone, where Android unpacks them.
+    packaging.jniLibs.useLegacyPackaging = true
+
     buildTypes {
         release {
             // Without the key, a build for your own phone is signed with the debug key.
