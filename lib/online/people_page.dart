@@ -10,6 +10,7 @@ import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/online/week_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -275,6 +276,17 @@ class _PeoplePageState extends State<PeoplePage> {
                             for (final one in inOrder(friends, widget.now()))
                               PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
                           ],
+                          if (showingWeek(friends, widget.now()).length >= 2)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: TextAction(
+                                  'Friends this week',
+                                  () => _open(FriendsWeekPage(friends, now: widget.now)),
+                                ),
+                              ),
+                            ),
                           if (cut)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),

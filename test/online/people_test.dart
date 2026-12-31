@@ -1,4 +1,5 @@
 // People, adding someone, the account pages and the rules.
+import 'package:fit_app/online/week_page.dart';
 import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
@@ -136,6 +137,50 @@ void main() {
     expect(find.text('128'), findsOneWidget);
     // Nobody is suggested and nobody is searched for.
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('friends this week: offered from two who show it, and asks nothing', (tester) async {
+    final service = people();
+    online = await signedIn(service);
+    await open(tester, peoplePage());
+    final asked = service.requests.length;
+    await hit(tester, find.text('Friends this week'));
+    expect(service.requests.length, asked);
+    // Who trains today first, then by name; one with a workout today, the day's name.
+    expect(top(tester, 'Anu Kurian'), lessThan(top(tester, 'Vishnu Menon')));
+    expect(find.text('Legs today'), findsOneWidget);
+    expect(find.text('Back today, done'), findsOneWidget);
+    expect(find.byType(DayBars), findsNWidgets(2));
+    // Who shows no week, an old one or one without a workout is not in it, and nothing says so.
+    for (final name in ['Fatima Sheikh', 'Zed Last', 'Tom Ortega']) {
+      expect(find.text(name), findsNothing);
+    }
+    expect(find.textContaining('Friends who show their week.'), findsOneWidget);
+    expect(find.text('What people see'), findsOneWidget);
+  });
+
+  testWidgets('friends this week is not offered where one friend alone shows it', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me/friends'] = page([
+        person(_anu, 'Anu Kurian', week: week({'name': 'Legs', 'done': 0})),
+        person('b4', 'Fatima Sheikh'),
+      ]);
+    online = await signedIn(service);
+    await open(tester, peoplePage());
+    expect(find.text('Anu Kurian'), findsOneWidget);
+    expect(find.text('Friends this week'), findsNothing);
+  });
+
+  testWidgets('friends this week: at most 20', (tester) async {
+    online = await signedIn(people());
+    final friends = [
+      for (var i = 0; i < 30; i++)
+        Person.fromJson(person('p$i', 'P${'$i'.padLeft(2, '0')}', week: week({'name': 'Legs', 'done': 0}))),
+    ];
+    await open(tester, FriendsWeekPage(friends, now: () => now), size: const Size(360, 9000));
+    expect(find.byType(DayBars), findsNWidgets(20));
+    expect(find.text('P19'), findsOneWidget);
+    expect(find.text('P20'), findsNothing);
   });
 
   testWidgets('a new follower is under For you with Follow, and a friend is not', (tester) async {
