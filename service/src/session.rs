@@ -222,7 +222,8 @@ pub async fn clean(db: &D1Database, now: i64) {
         "expired_bars",
         "expired_nonces",
         "expired_handles",
-        "expired_spent_writes"
+        "expired_spent_writes",
+        "expired_shown"
     ] {
         if let Err(fail) = run(db, query, now).await {
             fail.log(&format!("daily job: {name}"));
