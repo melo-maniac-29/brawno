@@ -131,6 +131,38 @@ impl Store {
         )?)
     }
 
+    /// The planned workouts kept for `account`, each as the service gave it.
+    pub fn meets(&self, account: &str) -> Result<Vec<String>> {
+        let mut query = self
+            .db
+            .prepare("SELECT meet FROM meets WHERE account = ?1 ORDER BY id")?;
+        let rows = query.query_map([account], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn meet_save(&mut self, account: &str, id: &str, meet: &str) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO meets (account, id, meet) VALUES (?1, ?2, ?3)
+             ON CONFLICT (account, id) DO UPDATE SET meet = excluded.meet",
+            [account, id, meet],
+        )?;
+        Ok(())
+    }
+
+    pub fn meet_remove(&mut self, account: &str, id: &str) -> Result<()> {
+        self.db.execute(
+            "DELETE FROM meets WHERE account = ?1 AND id = ?2",
+            [account, id],
+        )?;
+        Ok(())
+    }
+
+    /// Signing out: nothing of them stays on the phone.
+    pub fn meets_clear(&mut self) -> Result<()> {
+        self.db.execute("DELETE FROM meets", [])?;
+        Ok(())
+    }
+
     pub fn set_counted(&mut self, account: &str, plan_id: &str, counted: bool) -> Result<()> {
         let query = if counted {
             "INSERT OR IGNORE INTO counted (account, plan_id) VALUES (?1, ?2)"

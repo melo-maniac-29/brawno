@@ -162,6 +162,16 @@ Future<Workout> workout({required PlatformInt64 id}) => RustLib.instance.api.cra
 
 Future<void> editWorkout({required Workout workout}) => RustLib.instance.api.crateApiStoreEditWorkout(workout: workout);
 
+Future<List<String>> meets({required String account}) => RustLib.instance.api.crateApiStoreMeets(account: account);
+
+Future<void> meetSave({required String account, required String id, required String meet}) =>
+    RustLib.instance.api.crateApiStoreMeetSave(account: account, id: id, meet: meet);
+
+Future<void> meetRemove({required String account, required String id}) =>
+    RustLib.instance.api.crateApiStoreMeetRemove(account: account, id: id);
+
+Future<void> meetsClear() => RustLib.instance.api.crateApiStoreMeetsClear();
+
 Future<void> setWorkoutPeople({required PlatformInt64 id, required List<WorkoutPerson> people}) =>
     RustLib.instance.api.crateApiStoreSetWorkoutPeople(id: id, people: people);
 
