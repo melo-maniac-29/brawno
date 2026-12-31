@@ -9,11 +9,15 @@ import 'package:fit_app/meet/notes.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/people_page.dart';
+import 'package:fit_app/online/push.dart';
 import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +78,12 @@ class _MeetRowsState extends State<MeetRows> {
     await _load();
   });
 
+  Future<void> _answer(Meet meet, bool yes) => _once(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await meets!.answer(meet, yes: yes) == Sent.later) showNote(messenger, 'Sent when you are back.');
+    if (yes && mounted) await askForAlerts(context);
+  });
+
   Person _named(String name) => Person(id: '', handle: null, name: name);
 
   void _open(Meet meet) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MeetPage(meet.id)));
@@ -107,23 +117,29 @@ class _MeetRowsState extends State<MeetRows> {
             ],
             if ((part?.unavailable ?? false)) const Nobody('Planned workouts are not there yet. Update later.'),
             for (final invite in _invites)
-              PersonRow(
-                _named(invite.from),
-                under: 'Invites you to train now',
-                onTap: () => _look(invite),
-                action: TextAction('Not now', () => _decline(invite), semanticLabel: 'Not now, ${invite.from}'),
+              _Waits(
+                title: '${invite.from.isEmpty ? 'Someone' : invite.from} asks you to train',
+                under: 'Right now',
+                yes: ('See it', () => _look(invite), 'See what ${invite.from} asks'),
+                no: ('Not this time', () => _decline(invite), 'Not this time, ${invite.from}'),
               ),
             for (final meet in asked)
-              PersonRow(
-                meet.host,
-                under: 'Asks you to train, ${whenWords(meet.next(now)!, now)}',
+              _Waits(
+                title: '${meet.host.name} asks you to train',
+                under: '${meet.title}, ${whenWords(meet.next(now)!, now)}',
                 onTap: () => _open(meet),
+                yes: ('I am in', () => _answer(meet, true), 'I am in, ${meet.title} with ${meet.host.name}'),
+                no: (
+                  'Not this time',
+                  () => _answer(meet, false),
+                  'Not this time, ${meet.title} with ${meet.host.name}',
+                ),
               ),
             for (final meet in gone)
-              PersonRow(
-                meet.host,
+              _Waits(
+                title: meet.host.name,
                 under: cancelledWords(meet),
-                action: TextAction('OK', () => part!.forget(meet.id), semanticLabel: 'OK, ${meet.title}'),
+                yes: ('OK', () => part!.forget(meet.id), 'OK, ${meet.title}'),
               ),
             if (planned.isNotEmpty) ...[
               const SectionTitle('Planned'),
@@ -137,6 +153,75 @@ class _MeetRowsState extends State<MeetRows> {
           ],
         );
       },
+    );
+  }
+}
+
+/// What waits for an answer, on the one soft shape of the page: what it is, and the answer under it.
+/// A tap on the words opens the whole of it.
+class _Waits extends StatelessWidget {
+  const _Waits({required this.title, required this.under, required this.yes, this.no, this.onTap});
+  final String title, under;
+
+  /// The words, what they do, and what a screen reader says.
+  final (String, VoidCallback, String) yes;
+  final (String, VoidCallback, String)? no;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget button((String, VoidCallback, String) one, BigKind kind) =>
+        BigButton(one.$1, one.$2, kind: kind, height: 50, says: one.$3);
+    final first = button(yes, BigKind.main);
+    final second = no == null ? null : button(no!, BigKind.level);
+    // Two answers side by side have room for words a size smaller.
+    final side = MediaQuery.textScalerOf(context).scale(1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Material(
+        color: c.up,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: onTap != null,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: AppType.weight(600, 20).copyWith(height: 1.25)),
+                        Text(under, style: AppType.small.copyWith(color: c.dim)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: second == null || isBigText(context)
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [first, ?second])
+                  : MediaQuery(
+                      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(side * 0.85)),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(flex: 4, child: first),
+                          Expanded(flex: 5, child: second),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

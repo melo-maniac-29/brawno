@@ -10,7 +10,6 @@ import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter/services.dart';
@@ -129,7 +128,7 @@ void main() {
     await phone(tester, [meet(saturday)]);
     await open(tester, const MeetPage(_id));
     expect(find.text('Anu Kurian asks you to train'), findsOneWidget);
-    expect(find.text('Saturday\n18:30'), findsOneWidget);
+    expect(find.text('Saturday 18:30'), findsOneWidget);
     expect(find.text('What you will do'), findsOneWidget);
     service.answers['PUT /v1/meets/$_id/answer'] = meet(saturday, answer: 'yes');
     service.answers['GET /v1/me/inbox'] = {
@@ -137,10 +136,10 @@ void main() {
       'meets': [meet(saturday, answer: 'yes')],
       'more': false,
     };
-    await hit(tester, find.text('I’m coming'));
+    await hit(tester, find.text('I am in'));
     expect(service.requests, contains('PUT /v1/meets/$_id/answer'));
     expect(find.textContaining('You are coming.'), findsOneWidget);
-    expect(find.text('I’m coming'), findsNothing);
+    expect(find.text('I am in'), findsNothing);
     expect(find.text('Change my answer'), findsOneWidget);
   });
 
@@ -185,7 +184,7 @@ void main() {
     await open(tester, const MeetPage(_id));
     expect(find.text('Anu changed the time'), findsOneWidget);
     expect(find.textContaining('It was 18:30'), findsOneWidget);
-    expect(find.text('I’m coming'), findsOneWidget);
+    expect(find.text('I am in'), findsOneWidget);
   });
 
   testWidgets('whoever asked can change the time instead of starting early', (tester) async {
@@ -316,8 +315,8 @@ void main() {
       'Saturday 18:30',
       'Who',
       'What you will do',
-      'I can’t',
-      'I’m coming',
+      'I am in',
+      'Not this time',
     ]) {
       final at = read.indexOf(words, from);
       expect(at, greaterThanOrEqualTo(0), reason: '"$words" in: $read');
@@ -356,16 +355,40 @@ void main() {
   testWidgets('People says who asks, and opens it', (tester) async {
     await phone(tester, [meet(saturday)]);
     await open(tester, const Material(child: MeetRows()));
-    expect(find.text('Asks you to train, Saturday 18:30'), findsOneWidget);
-    await hit(tester, find.text('Anu Kurian'));
+    expect(find.text('Anu Kurian asks you to train'), findsOneWidget);
+    await hit(tester, find.text('Legs, Saturday 18:30'));
     expect(find.byType(MeetPage), findsOneWidget);
+  });
+
+  testWidgets('People takes the answer where it asks', (tester) async {
+    await phone(tester, [meet(saturday)]);
+    await open(tester, const Material(child: MeetRows()));
+    service.answers['PUT /v1/meets/$_id/answer'] = meet(saturday, answer: 'yes');
+    service.answers['GET /v1/me/inbox'] = {
+      'now': now.millisecondsSinceEpoch,
+      'meets': [meet(saturday, answer: 'yes')],
+      'more': false,
+    };
+    await hit(tester, find.text('I am in'));
+    expect(service.asked.singleWhere((a) => a.path.endsWith('/answer')).body, containsPair('answer', 'yes'));
+    expect(find.text('I am in'), findsNothing);
+    expect(find.text('Planned'), findsOneWidget);
+  });
+
+  testWidgets('the days of a later date are not cut off with large words', (tester) async {
+    await phone(tester, []);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, const MakePage(), textScale: 2, size: const Size(320, 568));
+    await tester.scrollUntilVisible(find.text('A later date'), 100, scrollable: find.byType(Scrollable).first);
+    await hit(tester, find.text('A later date'));
+    expect(MediaQuery.textScalerOf(tester.element(find.byType(DatePickerDialog))).scale(10), 13);
   });
 
   testWidgets('without internet an answer is shown at once and said to go later', (tester) async {
     await phone(tester, [meet(saturday)]);
     await open(tester, const MeetPage(_id));
     service.offline = true;
-    await hit(tester, find.text('I’m coming'));
+    await hit(tester, find.text('I am in'));
     expect(find.text('Sent when you are back.'), findsOneWidget);
     expect(find.textContaining('You are coming.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -492,7 +515,7 @@ void main() {
     await tester.pump();
     await hit(tester, find.text('Find'));
     expect(find.byType(MeetPage), findsOneWidget);
-    expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'I am in'), findsOneWidget);
     expect(service.requests, isNot(contains('PUT /v1/meets/$_id/answer')));
   });
 
@@ -538,7 +561,7 @@ void main() {
     );
     await hit(tester, find.text('go'));
     expect(find.byType(MeetPage), findsOneWidget);
-    expect(find.widgetWithText(MainButton, 'I’m coming'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'I am in'), findsOneWidget);
     final look = service.asked.singleWhere((a) => a.path == '/v1/meets/look');
     expect(look.body, {'code': 'K7MQ2XPAB'});
   });

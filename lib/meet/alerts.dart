@@ -56,7 +56,7 @@ class NotificationMeetAlerts implements MeetAlerts {
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'meet',
-            'Planned workouts',
+            'Workouts together',
             channelDescription: 'Tells you an hour before a workout with others',
             importance: Importance.high,
             priority: Priority.high,

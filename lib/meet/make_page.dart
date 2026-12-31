@@ -298,6 +298,8 @@ class _MakePageState extends State<MakePage> {
       initialDate: _start(data).isBefore(_today) ? _today : _start(data),
       firstDate: _today,
       lastDate: DateTime(_today.year + 1, _today.month, _today.day - 1),
+      // Larger than this the days of the month are cut off on a narrow phone.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
     );
     if (found != null && mounted) setState(() => _day = found);
   }
@@ -358,6 +360,8 @@ class _MakePageState extends State<MakePage> {
                   onTap: () => setState(() => _day = day),
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 64),
+                    // Large words would run into the next day.
+                    padding: EdgeInsets.symmetric(horizontal: isBigText(context) ? 6 : 0),
                     decoration: ShapeDecoration(
                       color: day == DateTime(chosen.year, chosen.month, chosen.day) ? c.ink : null,
                       shape: const StadiumBorder(),
@@ -413,15 +417,23 @@ class _MakePageState extends State<MakePage> {
                           if (widget.was == null)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                              child: Wrap(
+                              // Large words stand one under the other.
+                              child: Flex(
+                                direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
                                 spacing: 8,
                                 children: [
                                   for (final (now, words) in const [(false, 'On a day'), (true, 'Now')])
-                                    Semantics(
-                                      selected: _now == now,
-                                      child: _now == now
-                                          ? PillButton(words, () {})
-                                          : TextAction(words, () => setState(() => _now = now)),
+                                    Flexible(
+                                      flex: isBigText(context) ? 0 : 1,
+                                      child: Semantics(
+                                        selected: _now == now,
+                                        child: BigButton(
+                                          words,
+                                          () => setState(() => _now = now),
+                                          kind: _now == now ? BigKind.pale : BigKind.second,
+                                          height: 48,
+                                        ),
+                                      ),
                                     ),
                                 ],
                               ),
@@ -455,20 +467,13 @@ class _MakePageState extends State<MakePage> {
                             onTap: running != null ? null : () => _pickWorkout(data),
                           ),
                           const SectionTitle('Who'),
-                          if (people.isEmpty) const Nobody('Nobody here yet.'),
                           for (final person in people)
-                            CheckboxListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                              value: _picked.containsKey(person.id),
-                              onChanged: (_) => _tick(person),
-                              secondary: ExcludeSemantics(child: pictureOf(person.avatar, firstName(person), 44)),
-                              title: Text(person.name, style: AppType.weight(650, 17)),
-                            ),
+                            _Who(person, chosen: _picked.containsKey(person.id), onTap: () => _tick(person)),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                             child: Text(
                               people.isEmpty
-                                  ? 'You get a code to send next.'
+                                  ? 'No friends yet. You both have to follow each other. You get a code to send next.'
                                   : 'Someone else? You get a code to send next.',
                               style: dim,
                             ),
@@ -502,4 +507,48 @@ class _MakePageState extends State<MakePage> {
             ),
     ),
   );
+}
+
+/// One friend to ask: the whole row ticks.
+class _Who extends StatelessWidget {
+  const _Who(this.person, {required this.chosen, required this.onTap});
+  final Person person;
+  final bool chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MergeSemantics(
+      child: Semantics(
+        checked: chosen,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 78),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Row(
+                spacing: 14,
+                children: [
+                  if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, firstName(person), 56)),
+                  Expanded(child: Text(person.name, style: AppType.weight(600, 19))),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: chosen ? c.hot : null,
+                      border: chosen ? null : Border.all(color: c.dim, width: 2),
+                    ),
+                    child: chosen ? Icon(Icons.check, size: 20, color: c.onHot) : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
