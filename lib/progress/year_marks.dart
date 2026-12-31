@@ -45,7 +45,7 @@ class _Marks extends CustomPainter {
     // Stars stacked from the foot, as large as their column and the busiest week allow.
     final most = max(weeks.reduce(max), 1);
     final apart = min(min(step, 14.0), size.height / most);
-    final radius = min(width, apart * 0.8) / 2;
+    final radius = min(step, apart) * 0.45;
     final paint = Paint();
     for (final (i, n) in weeks.indexed) {
       paint.color = i == current ? colors.mark : colors.ink;

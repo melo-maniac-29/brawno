@@ -261,10 +261,10 @@ class ShareCard extends StatelessWidget {
           Expanded(child: _bodies(w)),
         ],
       ),
-      _ => _words(w),
+      _ => _words(w, colors),
     },
     final SharedWeek week => _fitted([
-      Text(plural(week.days.length, 'day'), style: AppType.question.copyWith(fontSize: 64)),
+      Text(plural(week.days.length, 'day'), style: AppType.question.copyWith(fontSize: 64, color: colors.mark)),
       const SizedBox(height: 8),
       Text('My whole week', style: AppType.say),
       const SizedBox(height: 24),
@@ -303,7 +303,7 @@ class ShareCard extends StatelessWidget {
     final SharedYear year => _fitted([
       Text(year.title, style: AppType.say),
       const SizedBox(height: 20),
-      Text('${year.count}', style: AppType.time),
+      Text('${year.count}', style: AppType.time.copyWith(color: colors.mark)),
       const SizedBox(height: 12),
       Text('${year.count == 1 ? 'workout' : 'workouts'}, in ${plural(year.weeksWith, 'week')}', style: AppType.say),
       const SizedBox(height: 32),
@@ -318,7 +318,7 @@ class ShareCard extends StatelessWidget {
       _Big(lift.exercise, 44),
       const SizedBox(height: 12),
       if (on.weights) ...[
-        Text(lift.now, style: AppType.time),
+        Text(lift.now, style: AppType.time.copyWith(color: colors.mark)),
         const SizedBox(height: 12),
         Text('${lift.unit}. ${lift.then}', style: AppType.say),
       ] else
@@ -326,7 +326,7 @@ class ShareCard extends StatelessWidget {
     ]),
   };
 
-  Widget _words(SharedWorkout w) {
+  Widget _words(SharedWorkout w, AppColors colors) {
     final rows = w.rows.take(_room(shape));
     return _fitted([
       _Big(w.name, 64, lines: shape == Shape.tall ? 3 : 2),
@@ -342,7 +342,7 @@ class ShareCard extends StatelessWidget {
             children: [
               Expanded(child: Text(row.exercise, style: _own(AppType.list.copyWith(fontSize: 19), row.exercise))),
               if (row.other ?? (on.weights ? row.weight : null) case final right?)
-                Text(right, style: AppType.weight(600, 19).copyWith(height: 1.25)),
+                Text(right, style: AppType.weight(600, 19).copyWith(height: 1.25, color: colors.mark)),
             ],
           ),
         ),
@@ -364,11 +364,11 @@ class ShareCard extends StatelessWidget {
     final before = best.weight != null && !on.weights ? null : best.before;
     return _fitted([
       const SizedBox(height: 40),
-      Text('A new best', style: dim),
+      Text('A new best', style: AppType.weight(600, 22).copyWith(color: colors.mark)),
       const SizedBox(height: 8),
       _Big(best.exercise, 44),
       const SizedBox(height: 12),
-      Text(number, style: AppType.time),
+      Text(number, style: AppType.time.copyWith(color: colors.mark)),
       const SizedBox(height: 12),
       if (under.isNotEmpty) Text(under, style: AppType.say.copyWith(fontSize: 22)),
       if (before != null) Text(before, style: dim),

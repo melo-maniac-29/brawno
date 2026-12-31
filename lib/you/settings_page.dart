@@ -131,102 +131,112 @@ class _SettingsPageState extends State<SettingsPage> {
       top: const PageHead(),
       child: ValueListenableBuilder(
         valueListenable: settings,
-        builder: (context, now, _) => ListView(
+        // Not a lazy list: it is short, and every setting is there for a screen reader.
+        builder: (context, now, _) => SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const PageTitle('Settings'),
-            // First, so that it is found without scrolling.
-            const SectionTitle('Look'),
-            ChosenWords(
-              const {core.Theme.system: 'As the phone', core.Theme.light: 'Light', core.Theme.dark: 'Dark'},
-              now.theme,
-              (v) => _change(now.change(theme: v)),
-            ),
-            const SectionTitle('Workouts'),
-            setting(
-              'Rest between sets',
-              'Rest between sets',
-              {for (final seconds in _rests) seconds: restText(seconds)},
-              now.restS,
-              (v) => now.change(restS: v),
-            ),
-            SwitchRow(
-              'Screen stays on while I train',
-              value: now.keepAwake,
-              onChanged: (v) => _change(now.change(keepAwake: v)),
-            ),
-            setting('Weight', 'Weight', const {false: 'kg', true: 'lb'}, now.pounds, (v) => now.change(pounds: v)),
-            setting('Distance', 'Distance', const {false: 'km', true: 'miles'}, now.miles, (v) => now.change(miles: v)),
-            setting(
-              '3D figure',
-              '3D figure',
-              const {false: 'Man', true: 'Woman'},
-              now.femaleBody,
-              (v) => now.change(femaleBody: v),
-            ),
-            ValueRow(
-              'Saved 3D pictures',
-              value: _downloaded == 0
-                  ? 'None'
-                  : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
-              onTap: _downloaded == 0 ? null : _delete,
-            ),
-            const SectionTitle('Alerts'),
-            // Signed in, this and the rest of the alerts have a page of their own.
-            if (online case final part?)
-              ListenableBuilder(
-                listenable: part,
-                builder: (context, _) => part.signedIn
-                    ? ValueRow('What your phone tells you', forward: true, onTap: () => _open(const AlertsPage()))
-                    : rest,
-              )
-            else
-              rest,
-            const SectionTitle('Keep your workouts safe'),
-            const BackupRow(),
-            if (online case final part?)
-              ListenableBuilder(
-                listenable: part,
-                builder: (context, _) => !part.signedIn
-                    ? const SizedBox.shrink()
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionTitle('Account'),
-                          ValueRow(
-                            'Your account',
-                            under: 'Signed in with Google',
-                            value: keptProfile(part)?.name,
-                            forward: keptProfile(part) == null,
-                            onTap: () => _open(const AccountPage()),
-                          ),
-                          if (part.adult)
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageTitle('Settings'),
+              // First, so that it is found without scrolling.
+              const SectionTitle('Look'),
+              ChosenWords(
+                const {core.Theme.system: 'As the phone', core.Theme.light: 'Light', core.Theme.dark: 'Dark'},
+                now.theme,
+                (v) => _change(now.change(theme: v)),
+              ),
+              const SectionTitle('Workouts'),
+              setting(
+                'Rest between sets',
+                'Rest between sets',
+                {for (final seconds in _rests) seconds: restText(seconds)},
+                now.restS,
+                (v) => now.change(restS: v),
+              ),
+              SwitchRow(
+                'Screen stays on while I train',
+                value: now.keepAwake,
+                onChanged: (v) => _change(now.change(keepAwake: v)),
+              ),
+              setting('Weight', 'Weight', const {false: 'kg', true: 'lb'}, now.pounds, (v) => now.change(pounds: v)),
+              setting(
+                'Distance',
+                'Distance',
+                const {false: 'km', true: 'miles'},
+                now.miles,
+                (v) => now.change(miles: v),
+              ),
+              setting(
+                '3D figure',
+                '3D figure',
+                const {false: 'Man', true: 'Woman'},
+                now.femaleBody,
+                (v) => now.change(femaleBody: v),
+              ),
+              ValueRow(
+                'Saved 3D pictures',
+                value: _downloaded == 0
+                    ? 'None'
+                    : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
+                onTap: _downloaded == 0 ? null : _delete,
+              ),
+              const SectionTitle('Alerts'),
+              // Signed in, this and the rest of the alerts have a page of their own.
+              if (online case final part?)
+                ListenableBuilder(
+                  listenable: part,
+                  builder: (context, _) => part.signedIn
+                      ? ValueRow('What your phone tells you', forward: true, onTap: () => _open(const AlertsPage()))
+                      : rest,
+                )
+              else
+                rest,
+              const SectionTitle('Keep your workouts safe'),
+              const BackupRow(),
+              if (online case final part?)
+                ListenableBuilder(
+                  listenable: part,
+                  builder: (context, _) => !part.signedIn
+                      ? const SizedBox.shrink()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionTitle('Account'),
                             ValueRow(
-                              'What people see',
-                              value: _seen(cachedShown(part)),
-                              forward: cachedShown(part) == null,
-                              onTap: () => _open(const SeePage()),
+                              'Your account',
+                              under: 'Signed in with Google',
+                              value: keptProfile(part)?.name,
+                              forward: keptProfile(part) == null,
+                              onTap: () => _open(const AccountPage()),
                             ),
-                          if (part.adult) const CoachStart(),
-                        ],
-                      ),
-              ),
-            const SectionTitle('About'),
-            ValueRow('Privacy', forward: true, onTap: () => _open(const PrivacyPage())),
-            if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
-            ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
-            const ValueRow('Version', value: appVersion),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Text.rich(
-                TextSpan(
-                  text: 'The plans and how-to texts are made with care. ',
-                  children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(600, 15))],
+                            if (part.adult)
+                              ValueRow(
+                                'What people see',
+                                value: _seen(cachedShown(part)),
+                                forward: cachedShown(part) == null,
+                                onTap: () => _open(const SeePage()),
+                              ),
+                            if (part.adult) const CoachStart(),
+                          ],
+                        ),
                 ),
-                style: AppType.small.copyWith(color: dim),
+              const SectionTitle('About'),
+              ValueRow('Privacy', forward: true, onTap: () => _open(const PrivacyPage())),
+              if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
+              ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
+              const ValueRow('Version', value: appVersion),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: Text.rich(
+                  TextSpan(
+                    text: 'The plans and how-to texts are made with care. ',
+                    children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(600, 15))],
+                  ),
+                  style: AppType.small.copyWith(color: dim),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/progress/source.dart';
@@ -20,7 +19,6 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
@@ -174,12 +172,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final said = [work, warmUp, row.notes].where((t) => t.isNotEmpty).join('\n');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: PictureRow(
-        e.name,
-        picture: Padding(padding: const EdgeInsets.all(5), child: ExerciseImage(pictureId(e))),
-        under: said.isEmpty ? null : said,
-        onTap: open,
-      ),
+      child: PictureRow(e.name, under: said.isEmpty ? null : said, onTap: open),
     );
   }
 }

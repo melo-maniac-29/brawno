@@ -14,7 +14,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/words.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +35,7 @@ Future<void> openShare(BuildContext context, Future<Shared> Function() load, {Fu
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharePage(load, company: company)));
 
 const _ground = {Ground.dark: 'Dark', Ground.light: 'Light', Ground.none: 'None', Ground.photo: 'Your photo'};
+const _lookNames = {Look.words: 'Words', Look.best: 'New best', Look.body: 'Body'};
 const _shape = {Shape.tall: 'Tall', Shape.post: 'Post', Shape.square: 'Square'};
 
 class SharePage extends StatefulWidget {
@@ -270,8 +271,17 @@ class _SharePageState extends State<SharePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const PageTitle('Your picture'),
           _preview(context, shared),
-          if (looks.length > 1) _lookTabs(context, shared, looks),
+          if (looks.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ChosenWords(
+                {for (final look in looks) look: _lookNames[look]!},
+                _look(shared),
+                (look) => _choose(look: look),
+              ),
+            ),
           ValueRow('Background', value: _ground[c.ground], onTap: () => _chooseGround(shared)),
           ValueRow('Shape', value: _shape[c.shape], onTap: _chooseShape),
           ValueRow('On it', value: plural(count, 'thing'), onTap: () => _chooseThings(shared)),
@@ -329,49 +339,6 @@ class _SharePageState extends State<SharePage> {
                 child: picture,
               )
             : picture,
-      ),
-    );
-  }
-
-  /// "Words, New best, Body", with a line under the chosen one.
-  Widget _lookTabs(BuildContext context, Shared shared, List<Look> looks) {
-    const names = {Look.words: 'Words', Look.best: 'New best', Look.body: 'Body'};
-    final chosen = _look(shared);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(
-        spacing: 24,
-        children: [
-          for (final look in looks)
-            Semantics(
-              button: true,
-              selected: look == chosen,
-              inMutuallyExclusiveGroup: true,
-              child: InkWell(
-                onTap: () => _choose(look: look),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(width: 3, color: look == chosen ? context.colors.ink : Colors.transparent),
-                    ),
-                  ),
-                  // As wide as its word, so that the three stand side by side.
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      names[look]!,
-                      style: AppType.weight(
-                        look == chosen ? 700 : 400,
-                        16,
-                      ).copyWith(color: look == chosen ? null : context.colors.dim),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

@@ -69,7 +69,7 @@ class _YourYearPageState extends State<YourYearPage> {
                   spacing: 6,
                   children: [
                     for (var i = 0; i < pages.length; i++)
-                      Expanded(child: Container(height: 3, color: i <= at ? context.colors.ink : context.colors.up2)),
+                      Expanded(child: Container(height: 3, color: i <= at ? context.colors.hot : context.colors.up2)),
                   ],
                 ),
               ),
