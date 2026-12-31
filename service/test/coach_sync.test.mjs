@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { change, coachServer, date, day, DAY, hex, monday, tomorrow, week, workout } from './coach_harness.mjs'
+import { planFile } from './harness.mjs'
 
 const server = await coachServer()
 const { ok, call, db, mf, person, pair, share, relation, sync, synced, plan, training, logged, clients, stored } = server
 
+/** Of the days in `mask`, those from today on, and those `done`. */
+const ahead = (mask, done = 0) => mask & (~((1 << ((new Date().getUTCDay() + 6) % 7)) - 1) | done)
 const title = (slot) => slot.value?.title
 const slot = (answer, key) => answer.slots.find((s) => s.key === key)
 
@@ -175,11 +178,11 @@ test('the summary follows the client’s week and both sides’ changes', async 
   const summary = async () => (await clients(trainer)).items[0].summary
   const first = await synced(client, { changes: [change('week', week())] })
   assert.equal(first.relation, (await clients(trainer)).items[0].relation)
-  assert.deepEqual(await summary(), { last_trained: null, week_of: mon, planned: 0b0001001, done: 0 })
+  assert.deepEqual(await summary(), { last_trained: null, week_of: mon, planned: ahead(0b0001001), done: 0, asks: 0 })
   // Monday's, and one of last week.
   const monday_ = workout(at(0), { ended_ms: at(0) + 1000 })
   await synced(client, { workouts: [workout(at(-7)), monday_] })
-  assert.deepEqual(await summary(), { last_trained: at(0) + 1000, week_of: mon, planned: 0b0001001, done: 0b0000001 })
+  assert.deepEqual(await summary(), { last_trained: at(0) + 1000, week_of: mon, planned: ahead(0b0001001, 1), done: 0b0000001, asks: 0 })
   await synced(client, { removed: [{ uid: monday_.uid, started_ms: monday_.started_ms }] })
   assert.equal((await summary()).done, 0)
   // Next week, the phone says so.
@@ -189,12 +192,66 @@ test('the summary follows the client’s week and both sides’ changes', async 
   assert.deepEqual([then.week_of, then.done], [next, 0])
 })
 
+const everyDay = () =>
+  planFile({
+    title: 'Every day',
+    days: 7,
+    week: [0, 0, 0, 0, 0, 0, 0],
+    routines: [{ name: 'All', exercises: [{ id: 'bodyweight-squat', sets: [{ count: 3, reps: [8, 12], rest: 90 }] }] }],
+  })
+
+test('a day is not planned if the plan was changed after it, unless it was done', async () => {
+  const { trainer, client } = await pair({ history: true })
+  const summary = async () => (await clients(trainer)).items[0].summary
+  const last = date(Date.parse(monday()) - 7 * DAY)
+  const done = workout(Date.parse(`${last}T12:00:00Z`))
+  await synced(client, { week_of: last, changes: [change('week', everyDay())], workouts: [done] })
+  assert.deepEqual([(await summary()).planned, (await summary()).done], [1, 1], 'all of last week was before')
+  await synced(client, { week_of: date(Date.parse(monday()) + 7 * DAY) })
+  assert.equal((await summary()).planned, 0x7f)
+})
+
+test('the list says which days a client asks to have back', async () => {
+  const { trainer, client } = await pair()
+  const asks = async () => (await clients(trainer)).items[0].summary.asks
+  const first = await synced(client, { changes: [change('week', week())] })
+  assert.equal(await asks(), 0)
+  // Monday and Thursday had the workout: the trainer takes it from Monday.
+  const without = week()
+  without.week = [null, null, null, 0, null, null, null]
+  without.days = 1
+  const changed = await plan(trainer, client, [change('week', without, { base: slot(first, 'week').version })])
+  await synced(client, { asks: [{ key: 'week', ask: true, version: slot(changed, 'week').version }] })
+  assert.equal(await asks(), 0x80 | 1)
+  assert.ok((await clients(trainer)).items[0].summary.planned < 0x80)
+  // The trainer keeps the change.
+  await plan(trainer, client, [change('week', without)])
+  assert.equal(await asks(), 0)
+  const key = `date:${tomorrow()}`
+  const dated = await plan(trainer, client, [change(key, day())])
+  await synced(client, { asks: [{ key, ask: true, version: slot(dated, key).version }] })
+  assert.equal(await asks(), 0x80 | (1 << ((new Date(Date.now() + DAY).getUTCDay() + 6) % 7)))
+})
+
+test('body weight from before the first day is neither kept nor given', async () => {
+  const { trainer, client } = await pair({ weight: true })
+  const now = { at_ms: Date.now(), grams: 70_000 }
+  await synced(client, { weights: [{ at_ms: Date.now() - 30 * DAY, grams: 90_000 }, now] })
+  assert.deepEqual((await training(trainer, client)).weights, [now])
+  assert.deepEqual((await stored(client)).weights.map((w) => ({ ...w })), [now])
+  // What an older service kept goes with the next sending, whatever it holds.
+  await server.behind(client, 'INSERT INTO weights (at_ms, grams) VALUES (5, 90000)')
+  assert.deepEqual((await training(trainer, client)).weights, [now])
+  await synced(client, {})
+  assert.deepEqual((await stored(client)).weights.map((w) => ({ ...w })), [now])
+})
+
 test('a trainer’s change shows in the list’s planned days', async () => {
   const { trainer, client } = await pair()
   await synced(client, { changes: [change('week', week())] })
   const last = date(Date.parse(monday()) + 6 * DAY)
   await plan(trainer, client, [change(`date:${last}`, day())])
-  assert.equal((await clients(trainer)).items[0].summary.planned, 0b1001001)
+  assert.equal((await clients(trainer)).items[0].summary.planned, ahead(0b1001001))
 })
 
 test('30 clients are listed in two pages, with what each has done', async () => {
@@ -335,10 +392,11 @@ test('a finished workout writes one row in D1 for the limit, one for the summary
 test('the history, the weights and the store are bounded', async () => {
   const { trainer, client } = await pair({ weight: true })
   for (let i = 0; i < 6; i++) await synced(client, { changes: Array.from({ length: 20 }, () => change('week', week(hex(4)))) })
-  for (let i = 0; i < 6; i++) await synced(client, { weights: Array.from({ length: 100 }, (_, j) => ({ at_ms: i * 100 + j + 1, grams: 70_000 })) })
+  const since = Date.now() - 1000_000
+  for (let i = 0; i < 6; i++) await synced(client, { weights: Array.from({ length: 100 }, (_, j) => ({ at_ms: since + i * 100 + j, grams: 70_000 })) })
   const held = await stored(client)
   assert.deepEqual([held.log.length, held.weights.length, held.slots.length], [100, 500, 1])
-  assert.equal(Math.min(...held.weights.map((w) => w.at_ms)), 101, 'the latest are kept')
+  assert.equal(Math.min(...held.weights.map((w) => w.at_ms)), since + 100, 'the latest are kept')
   const seen = await training(trainer, client)
   assert.deepEqual([seen.log.length, seen.weights.length], [100, 100])
 

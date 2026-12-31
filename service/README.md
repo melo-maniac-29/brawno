@@ -304,7 +304,11 @@ Types: [`rust/api/src/coach.rs`](../rust/api/src/coach.rs). All need a session. 
 - Cloudflare can restore a SQLite-backed object to any moment of the past 30 days, so what was deleted from one still
   exists in that recovery log for up to 30 days. The privacy notice says so.
 - The object keeps body weight and notes only while they are shared, and workouts from before the first day only when
-  asked for.
+  asked for. Body weight from before the first day is never kept or given, whatever an app sends.
+- The list's summary of a client has `planned` and `done`, bit 0 Monday, and `asks`: bit 7 when the client asks for
+  something back, the others the days it is about. A day is not planned if its plan was changed after it and it was not
+  done, so a day counts only when the client could have known of it. The asks are stored above the days in
+  `coaching.planned`; a service from before `asks` cannot read a row that has one.
 
 Each line of a note on a planned exercise is one more item, at most 300 a request. The store keeps a mark for at most
 2,000 lines of each side; a line it cannot mark is not kept.

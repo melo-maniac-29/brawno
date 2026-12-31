@@ -59,6 +59,8 @@ pub struct Listed {
     pub week_of: Option<String>,
     pub planned: i64,
     pub done: i64,
+    #[serde(default)]
+    pub asks: i64,
 }
 
 #[derive(Deserialize)]
@@ -574,7 +576,8 @@ async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Ans
         found.n,
         summary.last_ms,
         summary.week_of,
-        summary.planned,
+        // The asks share the column with the days, above them, so that no new column is needed.
+        summary.planned | summary.asks << 8,
         summary.done
     )?
     .run()
@@ -737,7 +740,7 @@ struct ClientRow {
     notes: i64,
     last_ms: Option<i64>,
     week_of: Option<String>,
-    planned: u8,
+    planned: i64,
     done: u8,
 }
 
@@ -768,8 +771,9 @@ pub async fn clients(call: &mut Call) -> Answer {
             summary: Summary {
                 last_trained: r.last_ms,
                 week_of: r.week_of,
-                planned: r.planned,
+                planned: (r.planned & 0x7f) as u8,
                 done: r.done,
+                asks: (r.planned >> 8) as u8,
             },
         },
     );
