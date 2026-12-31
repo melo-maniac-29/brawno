@@ -218,7 +218,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 2400);
     await tester.answer();
     expect(find.text('The last one: Upper, yesterday'), findsOneWidget);
-    expect(find.text('Legs are low so far. Thursday is Legs'), findsOneWidget);
+    expect(find.text('Not much for legs yet. Thursday is Legs'), findsOneWidget);
     expect(find.text('81.5 kg, on 1 December'), findsOneWidget);
     for (final (row, page) in [
       ('All workouts', WorkoutsPage),

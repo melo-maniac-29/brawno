@@ -58,6 +58,16 @@ void main() {
     expect(find.byType(LineGraph), findsNothing);
   });
 
+  testWidgets('after a lighter day the best is said first, not how much less it was', (tester) async {
+    await tester.core(() async {
+      await lifted(DateTime(2026, 10, 3), grams: 22500);
+      await lifted(DateTime(2026, 12, 18), grams: 17500);
+    });
+    await tester.show(history());
+    expect(find.text('Your best is 22.5 kg, on 3 October.'), findsOneWidget);
+    expect(find.textContaining('less than'), findsNothing);
+  });
+
   testWidgets('history says the change, draws it, and shows the best and every time', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() async {

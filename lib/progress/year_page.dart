@@ -1,4 +1,4 @@
-/// Your year: how often, as one mark for each workout, and the body of the last four weeks.
+/// Your year: how often, as one dot for each workout, and the body of the last four weeks.
 library;
 
 import 'package:fit_app/app.dart';
@@ -13,12 +13,17 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({YearMarksData? year, List<PastYear> past, Map<String, double> red, List<(String, int)> most});
+typedef _Data = ({
+  List<DateTime> days,
+  YearMarksData? year,
+  List<PastYear> past,
+  Map<String, double> red,
+  List<(String, int)> most,
+});
 
 Future<_Data> _load(DateTime now) async {
   final days = await trainedDays(now);
@@ -31,6 +36,7 @@ Future<_Data> _load(DateTime now) async {
   }
   final most = [for (final e in groups.entries) (e.key, e.value)]..sort((a, b) => b.$2 - a.$2);
   return (
+    days: days,
     year: YearMarksData.from(days, now),
     past: pastYears(days, now),
     red: await redBetween(from, to),
@@ -105,51 +111,36 @@ class YearPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: UnderStatusBar(
-      Skies.night.sky,
-      child: SafeArea(
-        top: false,
-        child: Loader(
-          header: const _Head(),
-          load: () => _load(now()),
-          builder: (context, data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Head(),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  children: [
-                    // Nothing is written on the stars: the words begin under the sky.
-                    if (data.year case final year? when year.count > 0)
-                      SizedBox(
-                        height: MediaQuery.sizeOf(context).height < 600 ? 120 : 220,
-                        child: Scene(Time.night, stars: year.count, child: const SizedBox.expand()),
-                      ),
-                    ..._body(context, data),
-                  ],
-                ),
-              ),
-              if (data.year case final year? when year.count > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: BigButton(
-                    'Share a picture',
-                    () => openShare(
-                      context,
-                      () => sharedLastWeeks(now()),
-                      company: () {
-                        final end = now();
-                        return mostOftenWith(
-                          DateTime(end.year, end.month, end.day - 364),
-                          DateTime(end.year, end.month, end.day + 1),
-                        );
-                      },
-                    ),
+    body: SafeArea(
+      child: Loader(
+        header: const PageHead(),
+        load: () => _load(now()),
+        builder: (context, data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHead(),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.only(bottom: 16), children: _body(context, data)),
+            ),
+            if (data.year case final year? when year.count > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BigButton(
+                  'Share a picture',
+                  () => openShare(
+                    context,
+                    () => sharedLastWeeks(now()),
+                    company: () {
+                      final end = now();
+                      return mostOftenWith(
+                        DateTime(end.year, end.month, end.day - 364),
+                        DateTime(end.year, end.month, end.day + 1),
+                      );
+                    },
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     ),
@@ -185,25 +176,11 @@ class YearPage extends StatelessWidget {
           ),
           8,
         ),
-        line(
-          Semantics(
-            container: true,
-            label: year.spoken,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 4,
-              children: [
-                YearMarks(year.weeks, current: year.current, height: 88),
-                MarkLabels(year, marksHeight: 88, few: isBigText(context)),
-              ],
-            ),
-          ),
-          24,
-        ),
+        line(MonthDots(data.days, from: year.start, to: now(), now: now()), 24),
       ],
       if (data.past.isNotEmpty) ...[
         const SectionTitle('Year by year'),
-        for (final past in data.past) line(_past(context, past), 8),
+        for (final past in data.past) line(_past(context, past, data.days), 16),
       ],
       if (data.red.isNotEmpty) ...[
         const SectionTitle('The last 4 weeks'),
@@ -228,52 +205,22 @@ class YearPage extends StatelessWidget {
     ];
   }
 
-  /// "2025", its marks and its number.
-  Widget _past(BuildContext context, PastYear past) {
-    final name = Text('${past.year}', style: AppType.weight(650, 16));
-    final count = Text('${past.count}', style: AppType.text.copyWith(color: context.colors.dim));
-    final marks = YearMarks(past.weeks, current: -1, height: 26);
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: '${past.year}, ${plural(past.count, 'workout')}',
-      child: isBigText(context)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 4,
-              children: [
-                Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, children: [name, count]),
-                marks,
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 12,
-              children: [
-                SizedBox(width: 44, child: name),
-                Expanded(child: marks),
-                SizedBox(
-                  width: 34,
-                  child: Text(
-                    '${past.count}',
-                    textAlign: TextAlign.right,
-                    softWrap: false,
-                    style: AppType.text.copyWith(color: context.colors.dim),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-/// The way back, on the night of the sky below it.
-class _Head extends StatelessWidget {
-  const _Head();
-
-  @override
-  Widget build(BuildContext context) => Theme(
-    data: AppTheme.dark,
-    child: ColoredBox(color: Skies.night.sky, child: const PageHead()),
+  /// "2025", its number and its months.
+  Widget _past(BuildContext context, PastYear past, List<DateTime> days) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      MergeSemantics(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text('${past.year}', style: AppType.weight(600, 19)),
+            Text(plural(past.count, 'workout'), style: AppType.text.copyWith(color: context.colors.dim)),
+          ],
+        ),
+      ),
+      MonthDots(days, from: DateTime(past.year), to: DateTime(past.year, 12, 31), now: now()),
+    ],
   );
 }

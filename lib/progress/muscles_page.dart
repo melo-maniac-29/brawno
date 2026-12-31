@@ -37,10 +37,9 @@ Future<ThisWeek> loadThisWeek(DateTime now) async {
   );
 }
 
-/// "Legs are low so far.", and "Friday is Legs and glutes." where a day will train it.
+/// "Not much for legs yet.", and "Friday is Legs and glutes." where a day will train it.
 (String, String?) lowText(LowGroup low, DateTime now) {
-  final are = const {'Legs', 'Shoulders', 'Arms'}.contains(low.group) ? 'are' : 'is';
-  final said = '${low.group} $are low so far.';
+  final said = 'Not much for ${low.group.toLowerCase()} yet.';
   final day = low.day;
   if (day == null) return (said, null);
   final week = weekStart(now);

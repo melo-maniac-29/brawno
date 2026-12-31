@@ -678,7 +678,7 @@ void main() {
     // Most backups are larger than any plan.
     phone.picked = backup + ' ' * planBytes;
     await tester.hit(find.text('Open a plan file'));
-    expect(find.text('This is a backup, not a plan. Restore it from Settings.'), findsOneWidget);
+    expect(find.text('This is a backup. Open it in You, Backup.'), findsOneWidget);
     expect(find.byType(PlanPage), findsNothing);
     expect(phone.limits, everyElement(backupBytes));
     expect(await tester.names(), ['Push day']);

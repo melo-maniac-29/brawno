@@ -303,13 +303,15 @@ class _SharePageState extends State<SharePage> {
         child: RepaintBoundary(key: _picture, child: card),
       ),
     );
-    // A line round it, outside it, so that it is not in the file.
+    // Round corners and a line round them, outside the boundary, so that neither is in the file.
+    const round = BorderRadius.all(Radius.circular(24));
     picture = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
+        borderRadius: round,
         border: Border.all(color: colors.up2, width: 2, strokeAlign: BorderSide.strokeAlignOutside),
       ),
-      child: picture,
+      child: ClipRRect(borderRadius: round, child: picture),
     );
     final photo = card.ground == Ground.photo;
     void move(double x, double y) =>
@@ -318,7 +320,10 @@ class _SharePageState extends State<SharePage> {
       height: area,
       alignment: Alignment.center,
       // Words with no ground of their own are white, so what is behind them here is dark in both themes.
-      color: card.ground == Ground.none ? AppColors.dark.up2 : colors.up,
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: card.ground == Ground.none
+          ? BoxDecoration(color: AppColors.dark.up2, borderRadius: const BorderRadius.all(Radius.circular(24)))
+          : null,
       child: Semantics(
         container: true,
         image: true,

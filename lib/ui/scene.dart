@@ -128,14 +128,16 @@ class ScenePainter extends CustomPainter {
     var seed = 7;
     double next() => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (var i = 0; i < min(stars, 400); i++) {
-      final at = Offset(next() * size.width, next() * size.height);
-      final k = next();
+      final x = next(), y = next(), k = next();
+      // Whole inside the sky, also at its edges.
+      final radius = 2 + k * k * 2;
+      final at = Offset(radius + x * (size.width - 2 * radius), radius + 4 + y * (size.height - 2 * radius - 4));
       paint.color = k > 0.55
           ? colors.sun
           : k > 0.25
           ? colors.inner
           : colors.outer;
-      canvas.drawCircle(at, 1.2 + k * k * 2.2, paint);
+      canvas.drawCircle(at, radius, paint);
     }
     _hills(canvas, size, paint, min(size.height * 0.3, 80));
   }

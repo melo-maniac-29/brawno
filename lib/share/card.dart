@@ -8,6 +8,7 @@ import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/painted_body.dart';
+import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -196,28 +197,53 @@ class ShareCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (withPhoto) _Photo(photo!, photoAt, height: shape.height - 200 + 19),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(28, withPhoto ? 0 : 36, 28, 26),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: _content(colors, withPhoto)),
-                          const SizedBox(height: 10),
-                          if (company case final company?) ...[
-                            Text(
-                              company,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: _own(AppType.list.copyWith(color: colors.ink), company),
-                            ),
-                            const SizedBox(height: 8),
+                  // On a ground of its own the picture ends in the sunset; over a photo or
+                  // film only the words are wanted.
+                  if (withPhoto || ground == Ground.none)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(28, withPhoto ? 0 : 36, 28, 26),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: _content(colors, withPhoto)),
+                            const SizedBox(height: 10),
+                            ..._end(colors),
                           ],
-                          _foot(colors),
-                        ],
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 36, 28, 0),
+                      // What is written takes what it needs, and the sky has the rest.
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: shape.height - 36 - (company == null ? 58 : 108) - _sky),
+                        child: _content(colors, false),
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: ClipRect(
+                        child: CustomPaint(
+                          painter: _Sun(light),
+                          // The hills of the app, with no sky of their own.
+                          foregroundPainter: ScenePainter(Time.day, (
+                            sky: Colors.transparent,
+                            sun: Colors.transparent,
+                            inner: Colors.transparent,
+                            outer: Colors.transparent,
+                            far: Skies.day.far,
+                            middle: Skies.day.middle,
+                            near: colors.bg,
+                          ), colors.bg),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 8, 28, 22),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _end(colors)),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -226,6 +252,30 @@ class ShareCard extends StatelessWidget {
       ),
     );
   }
+
+  /// The least height of the sunset. The body is a picture itself and takes more of the room.
+  double get _sky {
+    final body = shared is SharedWorkout && look == Look.body;
+    return switch (shape) {
+      Shape.tall => body ? 110 : 170,
+      Shape.post => body ? 70 : 100,
+      Shape.square => body ? 40 : 64,
+    };
+  }
+
+  /// Who it was with, the date and the name.
+  List<Widget> _end(AppColors colors) => [
+    if (company case final company?) ...[
+      Text(
+        company,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: _own(AppType.list.copyWith(color: colors.ink), company),
+      ),
+      const SizedBox(height: 8),
+    ],
+    _foot(colors),
+  ];
 
   /// At their own sizes, and all of it smaller only where it would not fit.
   Widget _fitted(List<Widget> children) => FittedBox(
@@ -406,6 +456,27 @@ class ShareCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The low sun, behind where the hills are painted.
+class _Sun extends CustomPainter {
+  const _Sun(this.light);
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final high = min(size.height * 0.3, 96.0);
+    final radius = max(0.0, min(84.0, (size.height - high * 0.7 - 4) / 1.5));
+    final at = Offset(size.width * 0.68, size.height - high * 0.7);
+    final paint = Paint();
+    canvas
+      ..drawCircle(at, radius * 1.5, paint..color = light ? Skies.done.inner : Skies.dusk.outer)
+      ..drawCircle(at, radius * 1.25, paint..color = light ? Skies.done.outer : Skies.dusk.inner)
+      ..drawCircle(at, radius, paint..color = Skies.done.sky);
+  }
+
+  @override
+  bool shouldRepaint(_Sun old) => old.light != light;
 }
 
 /// Large leaning words that get smaller in steps of 4, not below 32, before they break inside a word.

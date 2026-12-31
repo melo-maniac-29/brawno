@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -112,6 +113,81 @@ class MarkLabels extends StatelessWidget {
             return Stack(clipBehavior: Clip.none, children: placed);
           },
         ),
+      ),
+    );
+  }
+}
+
+/// One dot for each workout, a month to a column, two dots across, from the month of [from] to that of
+/// [to]. This month is orange. Months without one stay empty and are not said.
+class MonthDots extends StatelessWidget {
+  const MonthDots(this.days, {super.key, required this.from, required this.to, required this.now});
+
+  /// The days of the workouts; those outside [from] to [to] are left out.
+  final List<DateTime> days;
+  final DateTime from, to, now;
+
+  static const _dot = 9.0, _gap = 2.0;
+
+  List<(DateTime, int)> get months => [
+    for (var m = DateTime(from.year, from.month); !m.isAfter(to); m = DateTime(m.year, m.month + 1))
+      (m, days.where((d) => d.year == m.year && d.month == m.month && !d.isBefore(from) && !d.isAfter(to)).length),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shown = months;
+    final most = shown.fold(0, (most, m) => max(most, m.$2));
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: [
+        for (final (month, n) in shown)
+          if (n > 0) '${monthName(month, month)} $n',
+      ].join(', '),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (month, n) in shown)
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  SizedBox(
+                    width: 2 * _dot + _gap,
+                    height: max((most + 1) ~/ 2, 3) * (_dot + _gap),
+                    child: Wrap(
+                      spacing: _gap,
+                      runSpacing: _gap,
+                      verticalDirection: VerticalDirection.up,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          SizedBox.square(
+                            dimension: _dot,
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: const CircleBorder(),
+                                color: month.year == now.year && month.month == now.month ? c.mark : c.ink,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    // Its first letter where the whole short name has no room.
+                    child: Text(
+                      monthName(month, month).substring(0, shown.length > 7 ? 1 : 3),
+                      style: AppType.small.copyWith(color: c.dim),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
