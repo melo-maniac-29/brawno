@@ -37,55 +37,59 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget _build(BuildContext context) {
     final c = context.colors;
     // The sunrise gives way first where there is little room.
-    final sunrise = !isBigText(context) && MediaQuery.sizeOf(context).height >= 700;
+    final screen = MediaQuery.sizeOf(context);
+    final sunrise = !isBigText(context) && screen.height >= 700;
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The name is a sign, not something to read: it grows less.
-            MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: const Brand()),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, size) => SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: size.maxHeight - 4),
-                    child: Column(
-                      mainAxisAlignment: sunrise ? MainAxisAlignment.start : MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 16),
-                        _Words(size.maxWidth - 48),
-                        if (sunrise)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
-                            child: SizedBox(height: 220, child: Scene(Time.rest, progress: 0)),
-                          ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Brawno gives you a plan, shows you every exercise and remembers what you lifted.',
-                          style: AppType.text.copyWith(fontSize: 18),
+      body: Stack(
+        children: [
+          if (sunrise) FirstSky(height: screen.height * 0.7, x: 0.72, y: 0.765, radius: 0.19),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The name is a sign, not something to read: it grows less.
+                MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: const Brand()),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, size) => SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: size.maxHeight - 4),
+                        child: Column(
+                          mainAxisAlignment: sunrise ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(padding: const EdgeInsets.only(top: 16), child: _Words(size.maxWidth - 48)),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 20),
+                              child: Text(
+                                'A plan made for you, every exercise shown, your weights remembered.',
+                                style: AppType.text.copyWith(fontSize: 18),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        Text('At the gym or at home. Free, no account.', style: AppType.text.copyWith(color: c.dim)),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    children: [
+                      BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text('Free. No account.', style: AppType.small.copyWith(color: c.dim)),
+                      ),
+                      QuietAction('I used Brawno before', () => _open(const BackupPage(welcome: true)), centred: true),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                children: [
-                  BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
-                  QuietAction('Bring a backup back', () => _open(const BackupPage(welcome: true)), centred: true),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -105,7 +109,7 @@ class _Words extends StatelessWidget {
       final style = DefaultTextStyle.of(context).style.merge(AppType.welcome);
       final painter = TextPainter(
         text: TextSpan(
-          text: 'what to do.',
+          text: 'Know what',
           style: style.copyWith(fontSize: 100, letterSpacing: 100 * AppType.welcome.letterSpacing! / 48),
         ),
         textDirection: TextDirection.ltr,
@@ -116,11 +120,11 @@ class _Words extends StatelessWidget {
       painter.dispose();
     }
     return Headline(
-      'Walk in\nknowing\nwhat to do.',
+      'Walk in.\nKnow what\nto do.',
       AppType.welcome.copyWith(fontSize: size, letterSpacing: size * AppType.welcome.letterSpacing! / 48),
       header: true,
       fixed: true,
-      semanticsLabel: 'Walk in knowing what to do.',
+      semanticsLabel: 'Walk in. Know what to do.',
     );
   }
 }

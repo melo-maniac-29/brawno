@@ -58,6 +58,32 @@ class Night extends StatelessWidget {
   );
 }
 
+/// The night before the first workout, behind the top of a first page from the edge of the screen.
+/// [x], [y] and [radius] are parts of the width, the height and the width again.
+class FirstSky extends StatelessWidget {
+  const FirstSky({super.key, required this.height, required this.x, required this.y, required this.radius});
+  final double height, x, y, radius;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: height,
+    child: LayoutBuilder(
+      builder: (context, size) => CustomPaint(
+        painter: ScenePainter(
+          Time.day,
+          Skies.of(context, Time.day),
+          context.colors.bg,
+          at: (Offset(size.maxWidth * x, size.maxHeight * y), size.maxWidth * radius),
+          hills: min(size.maxHeight * 0.4, 120),
+        ),
+      ),
+    ),
+  );
+}
+
 /// The scene behind [child]. The child says how large it is; the hills keep [hills] of it free below
 /// the words only if the child leaves that room.
 class Scene extends StatelessWidget {
@@ -92,7 +118,20 @@ class Scene extends StatelessWidget {
 }
 
 class ScenePainter extends CustomPainter {
-  const ScenePainter(this.time, this.colors, this.ground, {this.progress = 1, this.stars = 0, this.space});
+  const ScenePainter(
+    this.time,
+    this.colors,
+    this.ground, {
+    this.progress = 1,
+    this.stars = 0,
+    this.space,
+    this.at,
+    this.hills,
+  });
+
+  /// Where a first page puts its sun, and how large; its bands are then the wide ones.
+  final (Offset, double)? at;
+  final double? hills;
   final Time time;
   final SkyColors colors;
   final Color ground;
@@ -104,7 +143,7 @@ class ScenePainter extends CustomPainter {
   static const top = 84.0;
 
   /// Where the sun stands, and how large it is.
-  static (Offset, double) sun(Time time, Size size, double progress, [double? space]) {
+  static (Offset, double) sun(Time time, Size size, double progress, [double? space, bool dark = false]) {
     if (time == Time.rest) {
       final left = progress.clamp(0.0, 1.0);
       return (Offset(size.width / 2, size.height * (0.54 - 0.12 * left)), min(size.width * 0.3, size.height * 0.21));
@@ -112,6 +151,11 @@ class ScenePainter extends CustomPainter {
     final high = space ?? 0;
     // By day a large one stands at the right, its foot behind the first line of the name.
     if (time == Time.day && space != null) {
+      // Light words cannot cross an orange sun, so on a dark sky it stays above the name.
+      if (dark) {
+        final radius = min(66.0, high / 2 - 2);
+        return (Offset(size.width - 30 - radius, top + radius), radius);
+      }
       final radius = (size.width * 0.17).clamp(52.0, 66.0);
       return (Offset(size.width - 30 - radius, top + high - 10), radius);
     }
@@ -130,14 +174,14 @@ class ScenePainter extends CustomPainter {
     if (time == Time.night) {
       _night(canvas, size, paint);
     } else {
-      final (centre, radius) = sun(time, size, progress, space);
-      final rest = time == Time.rest;
+      final (centre, radius) = at ?? sun(time, size, progress, space, colors.sky.computeLuminance() < 0.18);
+      final rest = time == Time.rest || at != null;
       canvas
         ..drawCircle(centre, radius * (rest ? 1.9 : 1.5), paint..color = colors.outer)
         ..drawCircle(centre, radius * (rest ? 1.42 : 1.25), paint..color = colors.inner)
         ..drawCircle(centre, radius, paint..color = colors.sun);
       // Under the sky the hills stay low, however tall the sky is.
-      final high = time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0);
+      final high = hills ?? (time == Time.rest ? size.height * 0.4 : min(size.height * 0.3, 96.0));
       _hills(canvas, size, paint, high);
     }
     canvas.restore();
@@ -178,7 +222,9 @@ class ScenePainter extends CustomPainter {
       old.ground != ground ||
       old.progress != progress ||
       old.stars != stars ||
-      old.space != space;
+      old.space != space ||
+      old.at != at ||
+      old.hills != hills;
 }
 
 Path _hill(double from, List<double> curves) {

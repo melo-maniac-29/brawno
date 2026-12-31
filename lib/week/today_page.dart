@@ -304,8 +304,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       list: first
           ? const []
           : [
+              // As many as fit with the button; large text scrolls instead.
               for (final (i, entry) in work.indexed)
-                if (exercises[entry.exerciseId] case final exercise?)
+                if (exercises[entry.exerciseId] case final exercise? when i < _rows(context))
                   _ExerciseLine(
                     exercise.id,
                     listName(exercise),
@@ -313,10 +314,19 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                     _weight(exercise, data.weights.elementAtOrNull(i)),
                     () => openExercise(context, exercise.id),
                   ),
-              if (!back)
-                Text(
-                  '$parts, about ${routineMinutes(routine, exercises)} min',
-                  style: AppType.small.copyWith(color: context.colors.dim),
+              if (!back || work.length > _rows(context))
+                InkWell(
+                  onTap: () => _open(RoutinePage(routine.id)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '$parts, about ${routineMinutes(routine, exercises)} min',
+                        style: AppType.small.copyWith(color: context.colors.dim),
+                      ),
+                    ),
+                  ),
                 ),
               TeamEntry(routine: sessionName, quiet: true),
             ],
@@ -327,6 +337,12 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           : QuietAction('Something else', () => somethingElse(context, date, todays: true)),
     );
   }
+
+  static int _rows(BuildContext context) => isBigText(context)
+      ? 1000
+      : MediaQuery.sizeOf(context).height >= 800
+      ? 3
+      : 2;
 
   /// "Warm-up, 6 exercises, stretch".
   String _parts(Routine routine) {
@@ -492,12 +508,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               ..._coming(context, data),
               if (routines.isEmpty) ...[
                 const SizedBox(height: 16),
-                for (final (place, name, under) in const [
-                  (Place.gym, 'Gym', 'Machines, barbells and dumbbells'),
-                  (Place.dumbbells, 'Home, with dumbbells', 'No bench needed'),
-                  (Place.none, 'No equipment', 'Just a bit of floor'),
-                ])
-                  Answer(name, under, side: 0, onTap: () => _open(DaysPage(SetupChoices()..place = place))),
+                for (final (place, name, under, icon) in places)
+                  Answer(name, under, icon: icon, side: 0, onTap: () => _open(DaysPage(SetupChoices()..place = place))),
               ],
             ],
           ),
@@ -787,7 +799,7 @@ class _Layout extends StatelessWidget {
     final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
     final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
     // Under the words, so that none of them stands on a hill.
-    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
+    final hills = cramped || bars == null ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
     final sun = Skies.of(context, sky).sun;
     return UnderStatusBar(
       Skies.of(context, sky).sky,
