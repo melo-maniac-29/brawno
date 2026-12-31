@@ -143,7 +143,11 @@ class RestPage extends StatelessWidget {
         container: true,
         label: 'Rest, ${spokenTime(shown)}',
         excludeSemantics: true,
-        child: Headline(formatClock(shown), AppType.time),
+        // Already huge: on a short phone large words leave it be, so that the next set is in sight.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: size.height < 600 ? 1 : 2,
+          child: Headline(formatClock(shown), AppType.time),
+        ),
       ),
     );
     final then = [
