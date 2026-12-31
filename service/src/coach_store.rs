@@ -225,7 +225,8 @@ fn stripped(value: &Option<String>, theirs: &Theirs) -> Answer<Option<String>> {
     Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
 }
 
-/// The routine on each of the seven days of a week that is kept.
+/// The routine on each of the seven days of a week that is kept, without its notes: showing or hiding
+/// those changes no day.
 fn days(value: &Option<String>) -> Answer<[Option<String>; 7]> {
     let mut found: [Option<String>; 7] = Default::default();
     let Some(json) = value.as_deref().filter(|v| *v != "null") else {
@@ -235,7 +236,13 @@ fn days(value: &Option<String>) -> Answer<[Option<String>; 7]> {
     for (day, at) in plan.week_days().into_iter().enumerate().take(7) {
         found[day] = at
             .and_then(|i| plan.routines.get(i as usize))
-            .map(serde_json::to_string)
+            .map(|routine| {
+                let mut routine = routine.clone();
+                for exercise in &mut routine.exercises {
+                    exercise.notes.clear();
+                }
+                serde_json::to_string(&routine)
+            })
             .transpose()
             .map_err(Fail::internal)?;
     }
