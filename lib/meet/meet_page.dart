@@ -257,6 +257,8 @@ class _MeetPageState extends State<MeetPage> {
       initialDate: dayOf(at),
       firstDate: DateTime(_now().year, _now().month, _now().day),
       lastDate: dayOf(following),
+      // Larger than this the days of the month are cut off on a narrow phone.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(was));
