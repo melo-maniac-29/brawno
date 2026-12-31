@@ -8,6 +8,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -18,7 +19,13 @@ import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the page shows: [shown] is null when it cannot be known now, and [problem] says why.
-typedef _Data = ({Shown? shown, String? problem, YearMarksData? year, List<({Exercise exercise, Data data})> lifts});
+typedef _Data = ({
+  Shown? shown,
+  String? problem,
+  YearMarksData? year,
+  List<({Exercise exercise, Data data})> lifts,
+  Exercise? without,
+});
 
 const _notNow = 'This is not possible right now. Please try again later.';
 
@@ -59,14 +66,21 @@ class _SeePageState extends State<SeePage> {
       if (part.current case final by?) await part.keep(by, 'dropped', null);
       part.changed();
     }
-    final own = await ownGraphs(now);
+    final lifts = await liftChoices(now);
+    final own = await ownGraphs(now, lifts: lifts);
+    final id = _picked(shown);
     return (
       shown: shown,
       problem: problem,
       year: own[Graph.year] == null ? null : yearSeen(own[Graph.year]!, null, now),
-      lifts: await liftChoices(now),
+      lifts: lifts,
+      without: id == null || lifts.any((l) => l.exercise.id == id) ? null : await store.exercise(id: id),
     );
   }
+
+  /// The exercise chosen, if any: as it is shown, or else as this phone remembers it.
+  String? _picked(Shown? shown) =>
+      shown?.data[Graph.lift]?['exercise'] as String? ?? online!.kept['exercise'] as String?;
 
   Future<void> _change(Shown Function(Shown) change) async {
     if (_busy) return;
@@ -194,11 +208,10 @@ class _SeePageState extends State<SeePage> {
         of: _asked,
         load: _load,
         builder: (context, data) {
-          final (:shown, :problem, :year, :lifts) = data;
+          final (:shown, :problem, :year, :lifts, :without) = data;
           final dim = TextStyle(color: context.colors.dim);
-          final chosen =
-              lifts.where((l) => l.exercise.id == shown?.data[Graph.lift]?['exercise']).firstOrNull ??
-              lifts.firstOrNull;
+          final picked = _picked(shown);
+          final chosen = picked == null ? lifts.firstOrNull : lifts.where((l) => l.exercise.id == picked).firstOrNull;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -261,9 +274,13 @@ class _SeePageState extends State<SeePage> {
                         ),
                       ValueRow(
                         'One exercise over time',
-                        under: chosen == null ? 'You choose which' : '${chosen.exercise.name}, month by month',
+                        under: without != null
+                            ? 'Not enough of ${without.name} yet to draw it'
+                            : chosen == null
+                            ? 'You choose which'
+                            : '${chosen.exercise.name}, month by month',
                         value: _who(shown.of(Graph.lift)),
-                        onTap: () => _askLift(shown, lifts, chosen?.exercise.id),
+                        onTap: () => _askLift(shown, lifts, picked ?? chosen?.exercise.id),
                       ),
                       ValueRow(
                         'My week',

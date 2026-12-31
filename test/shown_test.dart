@@ -523,6 +523,58 @@ void main() {
       expect(mustAgree(again, cachedShown(again)!), isTrue);
     });
 
+    Map<String, dynamic>? liftSent() => ((server['lift'] as Map)['data'] as Map?)?.cast<String, dynamic>();
+
+    Future<void> squatThenDeadlift(WidgetTester tester) => tester.core(() async {
+      await lifted(DateTime(2026, 11, 3, 18), exercise: 'barbell-squat', grams: 60000);
+      await lifted(DateTime(2026, 12, 8, 18), exercise: 'barbell-squat', grams: 75000);
+    });
+
+    testWidgets('the exercise shown is never switched by itself', (tester) async {
+      final one = await phone(tester);
+      await squatThenDeadlift(tester);
+      await choose(tester, one, Graph.lift, Audience.friends);
+      expect(liftSent()!['exercise'], 'barbell-squat');
+      // Another is done more often from now on.
+      await tester.core(() async {
+        for (final day in [7, 14, 21]) {
+          await lifted(DateTime(2026, 10, day, 18), exercise: 'barbell-deadlift', grams: 90000);
+          await lifted(DateTime(2026, 11, day, 18), exercise: 'barbell-deadlift', grams: 95000);
+        }
+      });
+      await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
+      expect(liftSent()!['exercise'], 'barbell-squat');
+      // Hidden and shown again, it is still the one.
+      await choose(tester, one, Graph.lift, Audience.nobody);
+      await choose(tester, one, Graph.lift, Audience.friends);
+      expect(liftSent()!['exercise'], 'barbell-squat');
+    });
+
+    testWidgets('an exercise chosen while nobody sees it is the one shown later', (tester) async {
+      final one = await phone(tester);
+      await squatThenDeadlift(tester);
+      await tester.core(() async {
+        await lifted(DateTime(2026, 11, 10, 18), exercise: 'barbell-deadlift', grams: 90000);
+        await lifted(DateTime(2026, 12, 15, 18), exercise: 'barbell-deadlift', grams: 95000);
+      });
+      await tester.runAsync(() => chooseShown(one, (s) => s.withExercise('barbell-deadlift'), now));
+      expect(puts(), isEmpty);
+      await choose(tester, one, Graph.lift, Audience.friends);
+      expect(liftSent()!['exercise'], 'barbell-deadlift');
+    });
+
+    testWidgets('an exercise that cannot be drawn sends no numbers, and no other takes its place', (tester) async {
+      final one = await phone(tester);
+      await squatThenDeadlift(tester);
+      await tester.runAsync(() => chooseShown(one, (s) => s.withExercise('barbell-deadlift'), now));
+      await choose(tester, one, Graph.lift, Audience.friends);
+      expect(whoSees('lift'), 'friends');
+      expect(liftSent(), isNull);
+      await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
+      expect(liftSent(), isNull);
+      expect(one.kept['exercise'], 'barbell-deadlift');
+    });
+
     testWidgets('a phone installed anew asks what is chosen before it sends anything', (tester) async {
       final one = await phone(tester);
       await tester.core(() => lifted(DateTime(2026, 12, 22, 18)));

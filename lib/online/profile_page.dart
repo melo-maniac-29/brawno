@@ -116,7 +116,10 @@ class _ProfilePageState extends State<ProfilePage> {
     Graphs? graphs;
     if (shown != null) {
       // Worked out here as it is sent; what only another phone knows is drawn as that one sent it.
-      final own = await ownGraphs(now, exercise: shown.data[Graph.lift]?['exercise'] as String?);
+      final own = await ownGraphs(
+        now,
+        exercise: shown.data[Graph.lift]?['exercise'] as String? ?? online!.kept['exercise'] as String?,
+      );
       // Until this phone's training may be shown, others see what was there.
       final theirs = mustAgree(online!, shown);
       Data? of(Graph g) => shown!.of(g) == Audience.nobody ? null : (theirs ? null : own[g]) ?? shown.data[g];

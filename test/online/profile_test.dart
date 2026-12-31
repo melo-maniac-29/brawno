@@ -326,6 +326,14 @@ void main() {
       expect(((shown['year']! as Map)['data'] as Map)['weeks'], endsWith('00001'));
     });
 
+    testWidgets('an exercise there is not enough of yet is said plainly', (tester) async {
+      online = await signedIn(mine);
+      await trained(tester);
+      await tester.runAsync(() => online!.keep(online!.current!, 'exercise', 'barbell-deadlift'));
+      await open(tester, SeePage(now: () => now));
+      expect(find.text('Not enough of Barbell deadlift yet to draw it'), findsOneWidget);
+    });
+
     testWidgets('the exercise is chosen from those with weights in two months', (tester) async {
       online = await signedIn(mine);
       await trained(tester);

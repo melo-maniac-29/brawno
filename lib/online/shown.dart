@@ -260,12 +260,17 @@ Future<List<({Exercise exercise, Data data})>> liftChoices(DateTime now) async {
   return [for (final one in found) (exercise: one.exercise, data: one.data)];
 }
 
-/// What this phone's own history gives for each graph; [exercise] is the one chosen, if any.
-Future<Map<Graph, Data?>> ownGraphs(DateTime now, {String? exercise}) async {
+/// What this phone's own history gives for each graph. [exercise] is the one chosen: where it cannot
+/// be drawn there is nothing for it, never another one. With none chosen, the first of [lifts].
+Future<Map<Graph, Data?>> ownGraphs(
+  DateTime now, {
+  String? exercise,
+  List<({Exercise exercise, Data data})>? lifts,
+}) async {
   final counted = await countedWorkouts(now);
-  final lifts = await liftChoices(now);
+  final choices = lifts ?? await liftChoices(now);
   final routines = {for (final r in await store.routines()) r.id: r.name};
-  final chosen = lifts.where((l) => l.exercise.id == exercise).firstOrNull ?? lifts.firstOrNull;
+  final chosen = exercise == null ? choices.firstOrNull : choices.where((l) => l.exercise.id == exercise).firstOrNull;
   final monday = weekStart(now);
   return {
     Graph.year: yearData([for (final w in counted) dayOf(w.startedMs)], now),
@@ -293,7 +298,10 @@ Set<Graph> _mine(Online online) => {
 /// [chosen] with what there is to show put in. Where this phone has nothing and never had, what
 /// another phone of the account sent stays.
 Future<({Shown shown, Set<Graph> mine})> _filled(Online online, Shown chosen, DateTime now) async {
-  final local = await ownGraphs(now, exercise: chosen.data[Graph.lift]?['exercise'] as String?);
+  final local = await ownGraphs(
+    now,
+    exercise: chosen.data[Graph.lift]?['exercise'] as String? ?? online.kept['exercise'] as String?,
+  );
   final before = _mine(online);
   final data = <Graph, Data>{};
   final mine = <Graph>{};
@@ -317,7 +325,13 @@ Future<({Shown shown, Set<Graph> mine})> _filled(Online online, Shown chosen, Da
   return (shown: chosen.copy(data: data), mine: mine);
 }
 
+/// The exercise of what is shown stays the chosen one, also once nobody sees it any more.
+Future<void> _keepExercise(Online online, SignIn by, Shown shown) async {
+  if (shown.data[Graph.lift]?['exercise'] case final String id) await online.keep(by, 'exercise', id);
+}
+
 Future<void> _keep(Online online, SignIn by, Shown shown, Set<Graph> mine) async {
+  await _keepExercise(online, by, shown);
   await online.keep(by, 'shown', shown.toJson());
   await online.keep(by, 'mine', [for (final g in mine) g.name]);
 }
@@ -396,6 +410,7 @@ Future<void> shownAnswered(Online online, SignIn by, String label, String sent, 
   }
   // Another part of the same choice may still wait: it counts on from here.
   await online.keep(by, 'sent', whole ? [left] : null);
+  await _keepExercise(online, by, kept);
   await online.keep(by, 'shown', kept.toJson());
 }
 
@@ -457,6 +472,7 @@ Future<Sent> _choose(Online online, Shown Function(Shown) change, DateTime now) 
     if (mustAgree(online, base)) throw Problem('ask_first');
     await online.keep(mine.by, 'agreed', true);
   }
+  if (picked) await _keepExercise(online, mine.by, next);
   final before = cachedShown(online);
   await online.keep(mine.by, 'held', null);
 
