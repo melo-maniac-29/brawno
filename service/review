@@ -96,7 +96,8 @@ switch (command) {
       run(`${holdHandle}
         UPDATE reports SET closed = 1 WHERE account_id = '${id}';
         UPDATE blocks SET handle = NULL, name = '', avatar = '' WHERE other_id = '${id}';
-        DELETE FROM shown WHERE account_id = '${id}';
+        -- n goes on, so that a phone that has not heard of this cannot bring anything back.
+        UPDATE shown SET year = NULL, year_to = NULL, lift = NULL, week = NULL, week_of = NULL, year_for = 0, lift_for = 0, week_for = 0, may_name = 0, n = n + 1 WHERE account_id = '${id}';
         UPDATE accounts SET handle = NULL, name = '', line = '', town = '', links = '[]', avatar = '', trusted = 0, version = version + 1, updated_at = ${now}
         WHERE id = '${id}';
         UPDATE held_handles SET account_id = NULL WHERE account_id = '${id}';

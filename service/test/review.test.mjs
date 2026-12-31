@@ -68,7 +68,6 @@ test('reports are listed, dismissed or acted on', async () => {
   assert.match(review('list'), /A rude name.*Another/)
   await db.prepare("INSERT INTO blocks (account_id, other_id, n, name, avatar) VALUES (?, ?, 1, 'x', 'a1bfkaaacbdaa')").bind(viewer.id, person.id).run()
   review('clear-profile', person.id)
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM shown WHERE account_id = ?').bind(person.id).first('n'), 0)
   assert.equal(await db.prepare('SELECT avatar FROM accounts WHERE id = ?').bind(person.id).first('avatar'), '')
   assert.deepEqual((await ok('GET', '/v1/me/blocks', { token: viewer.token })).items, [{ id: person.id, handle: null, name: '' }])
   assert.equal((await ok('GET', '/v1/me', { token: person.token })).name, '')
@@ -86,6 +85,24 @@ test('reports are listed, dismissed or acted on', async () => {
   await server.daily()
   const back = await server.signIn(person.sub, { born: { year: 1990, month: 1 } })
   assert.deepEqual([back.status, back.code], [403, 'barred'])
+})
+
+test('what a hidden profile showed is not brought back by a phone that has not heard of it', async () => {
+  const [person, friend] = [await author(), await author()]
+  await ok('PUT', `/v1/follows/${friend.id}`, { token: person.token })
+  await ok('PUT', `/v1/follows/${person.id}`, { token: friend.token })
+  const of = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+  const days = [{ name: 'Legs', done: 1 }, null, null, null, null, null, null]
+  const week = { for: 'friends', data: { of, days } }
+  await ok('PUT', '/v1/me/shown', { token: person.token, body: { n: 1, week, may_name: true } })
+  review('clear-profile', person.id)
+  const handle = `h${hex(6)}`
+  await ok('PUT', '/v1/me/profile', { token: person.token, body: { name: 'Again', handle } })
+  // The phone holds the answer with n 1, and sends its week without asking first.
+  const answer = await ok('PUT', '/v1/me/shown', { token: person.token, body: { n: 2, week, may_name: true } })
+  const nobody = { for: 'nobody' }
+  assert.deepEqual(answer, { n: 2, year: nobody, lift: nobody, week: nobody, may_name: false })
+  assert.ok(!('week' in (await ok('GET', `/v1/profiles/${handle}`, { token: friend.token }))))
 })
 
 test('an approved version stays up, also against reporters who delete and come back', async () => {
