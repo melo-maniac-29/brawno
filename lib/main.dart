@@ -125,9 +125,8 @@ class _ShellState extends State<Shell> {
       _lifecycle = AppLifecycleListener(
         onResume: () {
           part.flush();
-          coaching?.sync(pull: true);
           unawaited(meets?.sync());
-          unawaited(refreshAccount(part, _now()));
+          _askAfresh(part);
         },
         onHide: () {
           unawaited(beside?.leaveNow());
@@ -137,9 +136,8 @@ class _ShellState extends State<Shell> {
       );
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
-      unawaited(coaching?.sync(pull: true));
       unawaited(meets?.sync());
-      unawaited(refreshAccount(part, _now()));
+      _askAfresh(part);
       // A workout finished or a plan changed may change what is shown of this week.
       dataChanged.addListener(_show);
       // Signing in is heard of here, to ask who that is.
@@ -153,6 +151,22 @@ class _ShellState extends State<Shell> {
   }
 
   String? _asked;
+  int? _askedAt;
+
+  /// Coming back between two sets brings no news, and each question is one of the service's day:
+  /// who one is, and what a trainer or client has sent, is asked at most this often. What waits to
+  /// be sent goes every time.
+  static const _askEvery = Duration(minutes: 5);
+
+  void _askAfresh(Online part) {
+    final now = live.now(), last = _askedAt;
+    final due = last == null || now < last || now - last >= _askEvery.inMilliseconds;
+    if (due) {
+      _askedAt = now;
+      unawaited(refreshAccount(part, _now()));
+    }
+    unawaited(coaching?.sync(pull: due));
+  }
 
   DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
 

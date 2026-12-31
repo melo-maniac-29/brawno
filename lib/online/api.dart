@@ -272,8 +272,6 @@ class Api {
   final Send _send;
   final Duration timeout;
 
-  Api withTimeout(Duration time) => Api(base, token: token, send: _send, timeout: time, heardMe: heardMe);
-
   /// The same service, asked with [fixed] whoever is signed in by then.
   Api as(String? fixed) => Api(base, token: () => fixed, send: _send, timeout: timeout, heardMe: heardMe);
 
@@ -319,8 +317,18 @@ class Api {
     } on Problem {
       rethrow;
     } on Object {
+      if (answer.status == 429) throw _turnedAway(answer.body);
       throw Problem('bad_answer');
     }
+  }
+
+  /// A 429 that is not the service's own is Cloudflare's. Its error 1027 says the day's requests are
+  /// used up: they start again at midnight UTC, and asking before that is in vain.
+  static Problem _turnedAway(String page) {
+    if (!page.contains('1027')) return Problem('rate_limited');
+    const day = Duration.millisecondsPerDay;
+    final next = (DateTime.now().millisecondsSinceEpoch ~/ day + 1) * day;
+    return Problem('daily_limit', retryAt: DateTime.fromMillisecondsSinceEpoch(next));
   }
 
   /// Any request, for the parts that keep their own. The answer is read by whoever asked; lists and

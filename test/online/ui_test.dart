@@ -20,6 +20,7 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:flutter/rendering.dart';
@@ -708,6 +709,37 @@ void main() {
     }
     await tester.answer();
     expect(service.requests, contains('PUT /v1/follows/y'));
+    await tester.pumpWidget(const SizedBox());
+    online!.dispose();
+  });
+
+  testWidgets('coming back again and again does not ask who one is each time', (tester) async {
+    var clock = DateTime.now().millisecondsSinceEpoch;
+    final before = live;
+    live = LiveModel(now: () => clock);
+    addTearDown(() => live = before);
+    final service = _service()..signsIn();
+    online = await signedIn(service);
+    _phone(tester);
+    await tester.load(const Shell());
+    int asked() => service.requests.where((r) => r == 'GET /v1/me').length;
+    Future<void> comeBack() async {
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.answer();
+    }
+
+    expect(asked(), 1);
+    // Between sets, the phone goes in the pocket and comes out.
+    for (var i = 0; i < 5; i++) {
+      clock += const Duration(seconds: 50).inMilliseconds;
+      await comeBack();
+    }
+    expect(asked(), 1);
+    clock += const Duration(minutes: 1).inMilliseconds;
+    await comeBack();
+    expect(asked(), 2);
     await tester.pumpWidget(const SizedBox());
     online!.dispose();
   });
