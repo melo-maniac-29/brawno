@@ -76,7 +76,9 @@ class _AcceptPageState extends State<AcceptPage> {
   }
 
   Future<void> _look() async {
-    if (!await ensureSignedIn(context, 'So your trainer knows it is you.') || !mounted) return;
+    if (!await ensureSignedIn(context, 'So your trainer knows it is you. Trainers are for 18 and over.') || !mounted) {
+      return;
+    }
     if (!coaching!.online.adult) return setState(() => _failed = 'Trainers are for people of 18 and over.');
     await _run(() async => _from = await coaching!.preview(_code.text.trim().toUpperCase()));
   }
@@ -137,7 +139,7 @@ class _AcceptPageState extends State<AcceptPage> {
       const PageTitle('Your trainer’s code'),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text('Type the code your trainer gave you.', style: AppType.text),
+        child: Text('Type your trainer’s code. It has 10 letters or numbers.', style: AppType.text),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),

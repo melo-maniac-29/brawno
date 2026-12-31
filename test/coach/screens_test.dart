@@ -430,7 +430,7 @@ void main() {
     phone.service.offline = true;
     final (first, second) = await haveAsks(tester, phone.part);
     await tester.load(const ClientsPage());
-    expect(find.textContaining(RegExp('^Asks for .*back\$')), findsOneWidget);
+    expect(find.textContaining(RegExp('^Wants .*back\$')), findsOneWidget);
     await tester.load(const ClientPage('1', 'Anu'));
     expect(find.text('Anu asks'), findsOneWidget);
     expect(find.text('$first back as it was: a rest day.'), findsOneWidget);
@@ -657,8 +657,8 @@ void main() {
 
   test('an ask shows in the list before the client is opened', () {
     final now = today();
-    expect(standing(listed(asks: 0x80 | 1 << 3), now), (words: 'Asks for Thursday back', rank: 0));
-    expect(standing(listed(asks: 0x80), now).words, 'Asks for the old plan back');
+    expect(standing(listed(asks: 0x80 | 1 << 3), now), (words: 'Wants Thursday back', rank: 0));
+    expect(standing(listed(asks: 0x80), now).words, 'Wants the old plan back');
     // An answer that waits to be sent.
     expect(standing(listed(asks: 0x80, waiting: 1), now).rank, isNot(0));
   });

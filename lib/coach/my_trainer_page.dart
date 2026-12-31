@@ -46,7 +46,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
   Future<void> _share(List<bool> shared) => attempt(context, () async {
     final messenger = ScaffoldMessenger.of(context);
     final sent = await coaching!.share(history: shared[0], weight: shared[1], notes: shared[2]);
-    if (sent == Sent.later) showNote(messenger, 'This reaches the service when you are connected.');
+    if (sent == Sent.later) showNote(messenger, 'It is sent when you are online.');
   });
 
   Future<void> _end(String name) async {
@@ -149,7 +149,19 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               child: QuietAction('Say no', () => attempt(context, () => part.decline(invitation.code)), centred: true),
             ),
           ],
-          if (part.invitations.isEmpty && !part.ending) const PageTitle('You have no trainer'),
+          if (part.invitations.isEmpty && !part.ending) ...[
+            const PageTitle('You have no trainer'),
+            words(
+              'A trainer sees your workouts and can change your plan. Ask yours for a code. Trainers are for 18 '
+              'and over.',
+              style: AppType.say,
+              below: 20,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: BigButton('I have a code', () => openAccept(context)),
+            ),
+          ],
         ],
         if (_offline != null) words(_offline!),
       ],

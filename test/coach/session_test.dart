@@ -234,7 +234,7 @@ void main() {
     expect(service.requests.where((r) => r == 'POST /v1/coach/sync'), hasLength(1));
   });
 
-  for (final way in ['Sign out', 'Sign out everywhere']) {
+  for (final way in ['Sign out', 'Sign out on all phones']) {
     testWidgets('$way first sends an end that waits, and says who still reads if it cannot', (tester) async {
       final phone = await coachingPhone(tester);
       await haveTrainer(tester, phone.part);
@@ -300,7 +300,7 @@ void main() {
     expect(service.requests.where((r) => r == 'POST /v1/coach/sync'), hasLength(1));
   });
 
-  for (final way in ['Sign out', 'Sign out everywhere']) {
+  for (final way in ['Sign out', 'Sign out on all phones']) {
     testWidgets('$way first sends an end that waits, and says who still reads if it cannot', (tester) async {
       final phone = await coachingPhone(tester);
       await haveTrainer(tester, phone.part);
