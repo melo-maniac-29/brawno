@@ -183,7 +183,12 @@ class _MakePageState extends State<MakePage> {
     final routine = _chosen(data);
     final was = widget.was;
     final start = _start(data);
-    if (!_now && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
+    // A date of hours ago left as it is: the rest of the change is for the service to take.
+    final left =
+        was != null &&
+        _every == was.every &&
+        start.millisecondsSinceEpoch == was.next(DateTime.fromMillisecondsSinceEpoch(live.now()));
+    if (!_now && !left && !start.isAfter(DateTime.fromMillisecondsSinceEpoch(live.now()))) {
       return showError(context, StateError('That time is over. Pick a later one.'));
     }
     if (routine == null && !_same && (!_now || live.workout == null)) {

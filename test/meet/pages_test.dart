@@ -427,6 +427,19 @@ void main() {
     expect(sent['starts'], dates);
   });
 
+  testWidgets('a change in the hours after a date is saved, the time left as it is', (tester) async {
+    final earlier = DateTime(2026, 12, 30, 9);
+    await phone(tester, [meet(earlier, host: _me)]);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await tester.core(() => meets!.open(meets!.all.single));
+    await open(tester, MakePage(was: meets!.all.single));
+    service.asked.clear();
+    await hit(tester, find.text('Save the change'));
+    expect(find.textContaining('That time is over'), findsNothing);
+    final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
+    expect((sent['starts'] as List).single, [earlier.millisecondsSinceEpoch, earlier.timeZoneOffset.inMinutes]);
+  });
+
   testWidgets('before starting together the weights can be hidden, and a running workout is said to come along', (
     tester,
   ) async {
