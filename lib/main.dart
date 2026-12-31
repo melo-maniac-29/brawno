@@ -12,6 +12,8 @@ import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/profile_page.dart' show refreshAccount;
+import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/src/rust/frb_generated.dart';
@@ -113,6 +115,7 @@ class _ShellState extends State<Shell> {
         onResume: () {
           part.flush();
           coaching?.sync(pull: true);
+          unawaited(refreshAccount(part, _now()));
         },
         onHide: () => team?.inView = false,
         onShow: () => team?.inView = true,
@@ -120,11 +123,32 @@ class _ShellState extends State<Shell> {
       // What waited since last time. Nothing waits for it.
       unawaited(part.flush());
       unawaited(coaching?.sync(pull: true));
+      unawaited(refreshAccount(part, _now()));
+      // A workout finished or a plan changed may change what is shown of this week.
+      dataChanged.addListener(_show);
+      // Signing in is heard of here, to ask who that is.
+      part.addListener(_account);
+      _asked = part.accountId;
       coaching?.addListener(_tell);
       WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
       onLinkReceived(_link);
       WidgetsBinding.instance.addPostFrameCallback((_) => _link());
     }
+  }
+
+  String? _asked;
+
+  DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
+
+  void _account() {
+    final part = online;
+    if (part == null || part.accountId == _asked) return;
+    _asked = part.accountId;
+    unawaited(refreshAccount(part, _now()));
+  }
+
+  void _show() {
+    if (online case final part?) unawaited(refreshShown(part, _now()));
   }
 
   /// Says once that changes of clients' plans were lost with the session.
@@ -162,6 +186,8 @@ class _ShellState extends State<Shell> {
     onFileReceived(null);
     coaching?.removeListener(_tell);
     if (online != null) onLinkReceived(null);
+    dataChanged.removeListener(_show);
+    online?.removeListener(_account);
     _lifecycle?.dispose();
     super.dispose();
   }

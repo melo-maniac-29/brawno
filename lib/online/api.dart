@@ -132,7 +132,12 @@ class Profile {
     this.town = '',
     this.links = const [],
     this.follows = false,
+    this.followsMe = false,
     this.avatar = '',
+    this.year,
+    this.lift,
+    this.week,
+    this.json = const {},
   });
   Profile.fromJson(Map<String, dynamic> json)
     : this(
@@ -144,8 +149,22 @@ class Profile {
         links: [for (final link in json['links'] as List) (link as Map)['url'] as String],
         follows: json['follows'] as bool? ?? false,
         avatar: json['avatar'] as String? ?? '',
+        followsMe: json['follows_me'] as bool? ?? false,
+        year: json['year'] as Map<String, dynamic>?,
+        lift: json['lift'] as Map<String, dynamic>?,
+        week: json['week'] as Map<String, dynamic>?,
+        json: json,
       );
   final String id, name, line, town;
+
+  /// Whether this one follows the account asking. With [follows], they are friends.
+  final bool followsMe;
+
+  /// The graphs the account asking may see: each as the service holds it.
+  final Map<String, dynamic>? year, lift, week;
+
+  /// As the service sent it, to be kept for without internet.
+  final Map<String, dynamic> json;
 
   /// The letters of the avatar, or empty.
   final String avatar;
@@ -300,7 +319,7 @@ class Api {
   }) => _call(method, path, body: body, writeId: writeId, query: query);
 
   /// A change. [writeId] is left out only for signing out and deleting the account.
-  Future<void> write(String method, String path, {Object? body, String? writeId}) =>
+  Future<Map<String, dynamic>> write(String method, String path, {Object? body, String? writeId}) =>
       _call(method, path, body: body, writeId: writeId);
 
   /// An answer that is not as expected is the service's fault, like any other.

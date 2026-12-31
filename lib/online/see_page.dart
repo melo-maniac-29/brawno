@@ -1,0 +1,250 @@
+/// What people see of one's training: three graphs, each with its own answer, all "Nobody" at first,
+/// and whether friends may put one's name on their pictures.
+library;
+
+import 'package:fit_app/app.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise;
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// What the page shows: [shown] is null when it cannot be known now, and [problem] says why.
+typedef _Data = ({Shown? shown, String? problem, YearMarksData? year, List<({Exercise exercise, Data data})> lifts});
+
+const _notNow = 'This is not possible right now. Please try again later.';
+
+String _who(Audience a) => switch (a) {
+  Audience.nobody => 'Nobody',
+  Audience.friends => 'Friends',
+  Audience.anyone => 'Anyone in Brawno',
+};
+
+class SeePage extends StatefulWidget {
+  const SeePage({super.key, this.now = DateTime.now});
+  final DateTime Function() now;
+
+  @override
+  State<SeePage> createState() => _SeePageState();
+}
+
+class _SeePageState extends State<SeePage> {
+  var _asked = 0;
+  var _busy = false;
+
+  /// A choice made on this phone was left out, and has not been chosen over since.
+  var _dropped = false;
+
+  Future<_Data> _load() async {
+    final now = widget.now();
+    Shown? shown;
+    String? problem;
+    try {
+      shown = await loadShown(online!);
+      if (shown == null) problem = 'Connect to the internet first.';
+    } on Problem catch (p) {
+      problem = p.code == 'not_found' ? _notNow : p.sentence;
+    }
+    final part = online!;
+    if (part.kept['dropped'] == true) {
+      _dropped = true;
+      if (part.current case final by?) await part.keep(by, 'dropped', null);
+      part.changed();
+    }
+    final own = await ownGraphs(now);
+    return (
+      shown: shown,
+      problem: problem,
+      year: own[Graph.year] == null ? null : yearSeen(own[Graph.year]!, null, now),
+      lifts: await liftChoices(now),
+    );
+  }
+
+  Future<void> _change(Shown Function(Shown) change) async {
+    if (_busy) return;
+    _busy = true;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final before = cachedShown(online!);
+      final sent = await chooseShown(online!, change, widget.now());
+      final after = cachedShown(online!);
+      if (sent == Sent.later) {
+        final less = before != null && after != null && after.narrowerThan(before);
+        showNote(
+          messenger,
+          less ? 'It is deleted as soon as your phone is connected.' : 'It will be sent when you are connected.',
+        );
+      }
+    } on Problem catch (p) {
+      showNote(messenger, switch (p.code) {
+        'not_found' => _notNow,
+        'offline' => 'Connect to the internet first.',
+        'name_needed' => 'Save your name in your profile first.',
+        _ => p.sentence,
+      });
+    } finally {
+      _busy = false;
+      if (mounted) setState(() => _asked++);
+    }
+  }
+
+  Future<void> _ask(Graph g, Shown shown, String title, String about, Map<Audience, String?> answers) async {
+    final chosen = await chooseOption<Audience>(
+      context,
+      title: title,
+      about: about,
+      current: shown.of(g),
+      options: [for (final MapEntry(:key, :value) in answers.entries) (key, null, _who(key), value)],
+    );
+    if (chosen != null && chosen != shown.of(g) && mounted) await _change((s) => s.withAudience(g, chosen));
+  }
+
+  Future<void> _askYear(Shown shown) => _ask(
+    Graph.year,
+    shown,
+    'Who sees my year?',
+    'They see how many workouts you did in each week, once the week is over. Never the days or the times.',
+    {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Good for trainers'},
+  );
+
+  Future<void> _askWeek(Shown shown) => _ask(
+    Graph.week,
+    shown,
+    'Who sees my week?',
+    'It says when you are out. That is why only friends can see it. Someone you follow becomes a friend by '
+        'following you back, and then sees it.',
+    {Audience.nobody: null, Audience.friends: null},
+  );
+
+  /// Which exercise, and from there who sees it.
+  Future<void> _askLift(Shown shown, List<({Exercise exercise, Data data})> lifts, String? now) async {
+    final pounds = settings.value.pounds;
+    String span(Data data) {
+      final points = liftPoints(data);
+      return '${formatWeight(points.first.grams, pounds: pounds)} to '
+          '${formatWeight(points.last.grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
+    }
+
+    final chosen = await chooseOption<String>(
+      context,
+      title: 'Which exercise?',
+      about: lifts.isEmpty ? 'An exercise can be shown once it has weights in two months.' : null,
+      current: now,
+      options: [
+        for (final l in lifts) (l.exercise.id, null, l.exercise.name, span(l.data)),
+        ('', null, 'Who sees it', _who(shown.of(Graph.lift))),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    if (chosen.isNotEmpty) return _change((s) => s.withExercise(chosen));
+    await _ask(
+      Graph.lift,
+      shown,
+      'Who sees it?',
+      'They see the heaviest weight of each month, from weeks that are over.',
+      {Audience.nobody: null, Audience.friends: null, Audience.anyone: null},
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Loader(
+        header: const PageHead(),
+        of: _asked,
+        load: _load,
+        builder: (context, data) {
+          final (:shown, :problem, :year, :lifts) = data;
+          final dim = TextStyle(color: context.colors.dim);
+          final chosen =
+              lifts.where((l) => l.exercise.id == shown?.data[Graph.lift]?['exercise']).firstOrNull ??
+              lifts.firstOrNull;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHead(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: [
+                    const PageTitle('What people see'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Text(
+                        'Nobody sees your training until you say so. Friends are people you follow who follow you.',
+                        style: dim,
+                      ),
+                    ),
+                    if (_dropped)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            'A choice made on this phone was not saved, because this was changed somewhere else in '
+                            'the meantime. Below is what is set now.',
+                            style: TextStyle(color: context.colors.hotText),
+                          ),
+                        ),
+                      ),
+                    if (shown == null)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(problem!, style: AppType.say),
+                      )
+                    else ...[
+                      ValueRow(
+                        'My year',
+                        under: 'How many workouts in each week',
+                        value: _who(shown.of(Graph.year)),
+                        onTap: () => _askYear(shown),
+                      ),
+                      if (year != null)
+                        ExcludeSemantics(
+                          child: Opacity(
+                            opacity: shown.of(Graph.year) == Audience.nobody ? 0.45 : 1,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: YearMarks(year.weeks, current: year.thisWeek, height: 34),
+                            ),
+                          ),
+                        ),
+                      ValueRow(
+                        'One exercise over time',
+                        under: chosen == null ? 'You choose which' : '${chosen.exercise.name}, month by month',
+                        value: _who(shown.of(Graph.lift)),
+                        onTap: () => _askLift(shown, lifts, chosen?.exercise.id),
+                      ),
+                      ValueRow(
+                        'My week',
+                        under:
+                            'Which days, and what is on today. Someone you follow becomes a friend by following '
+                            'you back, and then sees it.',
+                        value: _who(shown.of(Graph.week)),
+                        onTap: () => _askWeek(shown),
+                      ),
+                      SwitchRow(
+                        'My name on friends’ pictures',
+                        under: 'When you trained together',
+                        value: shown.mayName,
+                        onChanged: (on) => _change((s) => s.copy(mayName: on)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}

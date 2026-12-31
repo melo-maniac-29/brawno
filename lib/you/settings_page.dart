@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/profile_page.dart';
+import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -119,6 +123,21 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const PageTitle('Settings'),
+            if (online case final part?)
+              ListenableBuilder(
+                listenable: part,
+                builder: (context, _) => !part.signedIn
+                    ? const SizedBox.shrink()
+                    : Column(
+                        children: [
+                          ValueRow('Account', forward: true, onTap: () => _open(const AccountPage())),
+                          if (part.adult)
+                            ValueRow('What people see', forward: true, onTap: () => _open(const SeePage())),
+                          if (part.adult) const CoachStart(),
+                          between,
+                        ],
+                      ),
+              ),
             setting(
               'Colours',
               'Colours',

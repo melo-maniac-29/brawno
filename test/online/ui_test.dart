@@ -20,6 +20,8 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/you/settings_page.dart';
+import 'package:fit_app/online/account_rows.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +108,7 @@ extension on WidgetTester {
 
 void main() {
   useRealStore();
+  useFakeClips();
   setUp(() => plans = ShippedPlans());
   tearDown(() => online = null);
 
@@ -118,7 +121,13 @@ void main() {
       SharePage(routineId: routine),
     ]) {
       await tester.load(page);
-      for (final words in ['Search by name', 'From other people', 'Profile and publishing', 'Let everyone find it']) {
+      for (final words in [
+        'Search by name',
+        'From other people',
+        'Your profile',
+        'Train with others',
+        'Let everyone find it',
+      ]) {
         expect(find.text(words), findsNothing);
       }
       await tester.pumpWidget(const SizedBox());
@@ -213,8 +222,8 @@ void main() {
     final service = _service()..signsIn();
     service.answers['POST /v1/sessions'] = FakeService.error(403, 'too_young');
     online = fakeOnline(service);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign in');
+    await tester.load(const Scaffold(body: TrainWithOthers()));
+    await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
     await tester.see('You have to be 13 or older to make an account. The rest of the app works without one.');
     expect(online!.signedIn, isFalse);
@@ -297,8 +306,8 @@ void main() {
       ..signsIn()
       ..answers['DELETE /v1/me'] = null;
     online = await signedIn(service);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign out or delete account');
+    await tester.load(const SettingsPage());
+    await tester.tapText('Account');
     await tester.tapText('Delete account');
     expect(find.textContaining('Your training on this phone is not touched'), findsOneWidget);
     expect(service.requests, isNot(contains('DELETE /v1/me')));
@@ -312,10 +321,11 @@ void main() {
     final service = _service()..answers['GET /v1/me'] = FakeService.me(adult: false, name: '');
     online = await signedIn(service, adult: false);
     await tester.load(const ProfilePage());
-    expect(find.textContaining('You are under 18'), findsOneWidget);
-    expect(find.text('Edit'), findsNothing);
-    expect(find.text('Publish a plan or workout'), findsNothing);
-    expect(find.text('Following'), findsOneWidget);
+    expect(find.textContaining('Profiles from'), findsOneWidget);
+    expect(find.text('Change'), findsNothing);
+    expect(find.text('Save'), findsNothing);
+    await tester.load(const SettingsPage());
+    expect(find.text('What people see'), findsNothing);
   });
 
   testWidgets('a spent sign-in brings the Google button back and keeps the birth date', (tester) async {
@@ -335,8 +345,8 @@ void main() {
     };
     final google = FakeGoogle();
     online = fakeOnline(service, google: google);
-    await tester.load(const ProfilePage());
-    await tester.tapText('Sign in');
+    await tester.load(const Scaffold(body: TrainWithOthers()));
+    await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
     await tester.tapText('Choose a month');
     await tester.tapText('March');
@@ -513,7 +523,7 @@ void main() {
     final service = _service()..offline = true;
     online = await signedIn(service);
     await tester.core(() => online!.change('Follow Asha', 'PUT', '/v1/follows/$_author'));
-    await tester.load(const ProfilePage());
+    await tester.load(const AccountPage());
     await tester.tapText('Remove');
     expect(await tester.core(() => store.outbox(account: FakeService.myId)), isEmpty);
     online!.dispose();
@@ -621,12 +631,12 @@ void main() {
     final asha = service.answers['GET /v1/profiles/asha']! as Map<String, Object?>;
     online = await signedIn(service);
     await tester.load(const PersonPage('asha'));
-    await tester.see('Asha Menon');
+    await tester.see('Asha\nMenon');
     expect(find.byType(FacePicture), findsNothing);
     service.answers['GET /v1/profiles/asha'] = {...asha, 'avatar': 'a1bfaaaaaaaaa'};
     await tester.pumpWidget(const SizedBox());
     await tester.load(const PersonPage('asha'));
-    await tester.see('Asha Menon');
+    await tester.see('Asha\nMenon');
     expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, 'a1bfaaaaaaaaa');
   });
 

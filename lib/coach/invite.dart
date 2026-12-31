@@ -51,8 +51,8 @@ Future<void> openInvite(BuildContext context) async {
                   () => attempt(
                     context,
                     () => shareText(
-                      'Train with me in Brawno. Open ${inviteLink(code)} or type the code $code under You, '
-                      'Profile and publishing.',
+                      'Train with me in Brawno. Open ${inviteLink(code)} or sign in and type the code $code under '
+                      'You, Settings.',
                     ),
                   ),
                 ),

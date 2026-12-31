@@ -16,14 +16,14 @@ const whatIsStored =
     'Brawno keeps Google’s number for you and the month you turn 18, not your email address or your name.';
 
 /// True when signed in, asking to if need be. [why] says what it is for.
-Future<bool> ensureSignedIn(BuildContext context, String why) async {
+Future<bool> ensureSignedIn(BuildContext context, String why, {String title = 'Sign in'}) async {
   if (online!.signedIn) return true;
-  return await openSheet<bool>(context, (_) => _SignIn(why)) ?? false;
+  return await openSheet<bool>(context, (_) => _SignIn(why, title)) ?? false;
 }
 
 class _SignIn extends StatefulWidget {
-  const _SignIn(this.why);
-  final String why;
+  const _SignIn(this.why, this.title);
+  final String why, title;
 
   @override
   State<_SignIn> createState() => _SignInState();
@@ -123,7 +123,7 @@ class _SignInState extends State<_SignIn> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SheetTitle(age ? 'When were you born?' : 'Sign in', about: age ? null : widget.why),
+          SheetTitle(age ? 'When were you born?' : widget.title, about: age ? null : widget.why),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(

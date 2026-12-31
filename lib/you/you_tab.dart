@@ -1,6 +1,6 @@
 import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
-import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
@@ -176,10 +176,11 @@ class _YouTabState extends State<YouTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             top,
-            if (online != null)
-              ValueRow('Profile and publishing', onTap: () => _open(const ProfilePage()), forward: true),
+            // Mine first, and what I have with others. Without an account, one row at the end.
+            if (online case final part? when part.signedIn) AccountRows(now: widget.now),
             const CoachRows(),
             if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
+            if (online case final part? when !part.signedIn) const TrainWithOthers(),
           ],
         ),
       );

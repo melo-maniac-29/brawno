@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/shown.dart' show lessShownLabel, shownAnswered, shownPath, shownToSend;
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
 import 'package:flutter/foundation.dart';
@@ -45,6 +46,7 @@ const _faultsHeld = 5;
 bool _takesAway(Outgoing change) =>
     change.path == coachEnd ||
     change.label == lessLabel ||
+    change.label == lessShownLabel ||
     (change.method == 'PUT' && change.path.startsWith('/v1/blocks/'));
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
@@ -75,8 +77,32 @@ class Online extends ChangeNotifier {
 
   SignIn? _session;
 
+  /// What is kept for the account signed in beside its session, on this phone alone: it goes where the
+  /// session goes.
+  final kept = <String, Object?>{};
+
+  /// Keeps [value] under [key] for the sign-in [by], if that is still the one.
+  Future<void> keep(SignIn by, String key, Object? value) async {
+    if (!identical(by, _session)) return;
+    kept[key] = value;
+    try {
+      await vault.write(_record(by));
+    } on Object {
+      // Asked for again another time.
+    }
+  }
+
+  String _record(SignIn by) =>
+      jsonEncode({'token': by.token, 'account': by.accountId, 'adult': by.adult, if (kept.isNotEmpty) 'kept': kept});
+
   /// Whether the last session ended because the person left, and not because the service ended it.
   var leaving = false;
+
+  /// The choosing or refreshing of what is shown that is under way.
+  Future<void>? showing;
+
+  /// Says that what is shown of the account should be read again.
+  void changed() => notifyListeners();
 
   /// Run before signing out here, while the sign-in still works. It must not fail.
   Future<void> Function(SignIn by)? beforeSignOut;
@@ -102,12 +128,13 @@ class Online extends ChangeNotifier {
   /// its vault did not queue what it finds there: it is weeks old perhaps, and is dropped.
   Future<void> load() async {
     try {
-      final kept = await vault.read();
-      if (kept != null) {
-        final json = jsonDecode(kept) as Map<String, dynamic>;
+      final stored = await vault.read();
+      if (stored != null) {
+        final json = jsonDecode(stored) as Map<String, dynamic>;
         // Empty after a session ended: what it left waits for signing in again.
         if (json.isEmpty) return;
         _session = SignIn._(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
+        kept.addAll((json['kept'] as Map?)?.cast<String, Object?>() ?? const {});
         return;
       }
     } on Object {
@@ -122,6 +149,7 @@ class Online extends ChangeNotifier {
     leaving = !keepQueue;
     _session = null;
     _held = null;
+    kept.clear();
     try {
       await (keepQueue ? vault.write('{}') : vault.delete());
     } on Object {
@@ -188,8 +216,10 @@ class Online extends ChangeNotifier {
   Future<void> signIn(String idToken, {({int year, int month})? born}) async {
     final given = await api.as(null).signIn(idToken, born: born);
     final adult = (await api.as(given.token).me()).adult;
-    await vault.write(jsonEncode({'token': given.token, 'account': given.accountId, 'adult': adult}));
-    _session = SignIn._(given.token, given.accountId, adult: adult);
+    final by = SignIn._(given.token, given.accountId, adult: adult);
+    kept.clear();
+    await vault.write(_record(by));
+    _session = by;
     lists++;
     notifyListeners();
     // What an ended session left behind.
@@ -434,13 +464,16 @@ class Online extends ChangeNotifier {
       final change = queued.where(_takesAway).firstOrNull ?? queued.firstOrNull;
       if (change == null || !identical(mine, _session)) break;
       try {
-        await sender.write(
+        final body = change.path == shownPath ? await shownToSend(this, mine, change.body) : change.body;
+        if (!identical(mine, _session)) break;
+        final answer = await sender.write(
           change.method == _first ? 'PUT' : change.method,
           change.path,
-          body: change.body.isEmpty ? null : change.body,
+          body: body.isEmpty ? null : body,
           writeId: change.writeId,
         );
         _held = null;
+        if (change.path == shownPath) await shownAnswered(this, mine, change.label, body, answer);
         await _sent(change);
         changed = true;
       } on Problem catch (p) {

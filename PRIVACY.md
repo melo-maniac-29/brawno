@@ -3,9 +3,9 @@
 This is about the Brawno app. There are two kinds of build:
 
 - **Without online features**, as the first release is: no account, no sign-in and no server of ours.
-- **With online features**, which can publish plans, follow people and train together. You can tell by **Profile
-  and publishing** under **You**. It works without an account too, and everything below holds for it as well as what is under
-  [Online features](#online-features).
+- **With online features**, which can publish plans, follow people and train together. You can tell by **Train with
+  others**, or **Your profile** once signed in, under **You**. It works without an account too, and everything below
+  holds for it as well as what is under [Online features](#online-features).
 
 ## What stays on your phone
 
@@ -104,6 +104,11 @@ A friend is someone you follow who follows you, both 18 or older. "Anyone" means
 without an account, and under 18, nobody sees these parts. You also say whether friends may put your name on pictures
 they share.
 
+**When your phone sends it.** While everything says Nobody, nothing of your training is sent. When you turn a part on,
+it is sent at once. After that the year and the exercise change once a week has ended, and the week when you open the
+app or finish or change something. The app does this only while it is open. Before sending, it asks the service what
+is chosen, so that one phone does not undo what you chose on another.
+
 **What others can still work out.** The year and the exercise only hold weeks that are over, so they do not say on
 which day you trained. But your phone sends them the first time you open the app after a week has ended, so somebody
 who looks every day can see on which day that was. And "My week" changes as you train, so a friend who looks often can
@@ -143,7 +148,7 @@ deleted data still exists in them.
 
 ### What stays after deleting your account
 
-**You**, **Profile and publishing**, **Sign out or delete account**, **Delete account** removes all of the above at
+**You**, **Settings**, **Account**, **Delete account** removes all of the above at
 once, with these exceptions:
 
 - A scrambled form of your Google number, which names nobody without the service's secret, with a reason and an
@@ -162,7 +167,8 @@ once, with these exceptions:
 
 Sessions, the notes that stop a change being made twice and used sign-in codes are removed by a daily job when they
 run out.
-After you sign in, the app of someone 18 or older asks the service once who their trainer and clients are.
+After you sign in, the app of someone 18 or older asks the service once who their trainer and clients are. When you
+open the app signed in, it asks for your own profile and whether you follow anyone and, once a week, what you show.
 
 ### If you have a personal trainer, or are one
 
@@ -204,7 +210,10 @@ profile open in your browser and are then between you and that site.
 An avatar is put together from drawings that come inside the app; nothing is downloaded for it and nothing is made
 from a photo. With your profile the app sends a few letters that say which hair, colours and clothes you chose.
 
-The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. In the app's data, and
+The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
+same way: your own profile as the service last gave it, whether you follow anyone, who sees which part of your
+training and the summaries last sent for it, and the last 8 profiles you opened, so that they show without internet.
+Signing out erases all of this. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
 published, the plans you are counted on, which team workout you are in, your two settings for it, what it has not been
 told yet (with the sets of your last message, if you finished without a connection) and the routine of a team workout
