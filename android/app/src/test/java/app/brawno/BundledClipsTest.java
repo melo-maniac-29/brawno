@@ -46,6 +46,6 @@ public class BundledClipsTest {
             }
             played++;
         }
-        assertEquals(9, played);
+        assertEquals(10, played);
     }
 }
