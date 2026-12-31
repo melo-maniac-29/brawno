@@ -42,6 +42,7 @@ enum _Early { start, change, wait }
 /// Whether to start so long before [at]. Whoever asked may move it instead.
 Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<_Early>(context, (context) {
   final mine = meet.hostedBy(meets!.me);
+  final names = meet.withMe(meets!.me, at);
   return SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
     child: Column(
@@ -58,7 +59,10 @@ Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<
                 header: true,
                 child: Text('It is only ${timeOfDayText(live.now())}', style: Theme.of(context).textTheme.titleLarge),
               ),
-              Text('${meet.title} is planned for ${whenWords(at, _now())}.'),
+              Text(
+                '${mine ? 'You' : firstName(meet.host)} planned ${timeOfDayText(at)}. If you start now, '
+                '${names.isEmpty ? 'others' : namesOf(names)} can join when they come.',
+              ),
             ],
           ),
         ),

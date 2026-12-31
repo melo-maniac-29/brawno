@@ -185,6 +185,7 @@ void main() {
     service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
     await open(tester, const MeetPage(_id));
     await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    expect(find.text('You planned 18:30. If you start now, others can join when they come.'), findsOneWidget);
     expect(find.text('Wait'), findsOneWidget);
     await hit(tester, find.text('Change the time'));
     expect(find.byType(MakePage), findsOneWidget);
