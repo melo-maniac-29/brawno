@@ -62,14 +62,13 @@ void main() {
     expect(find.text('You did these lately'), findsNothing);
     expect(find.text('Most common'), findsOneWidget);
     expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
-    expect(find.byType(ChosenMark), findsNothing);
+    expect(find.text('Chosen'), findsNothing);
     await tester.scrollUntilVisible(find.text('Push up'), 200, scrollable: find.byType(Scrollable).last);
     await tester.hit(find.text('Push up'));
-    expect(find.byType(ChosenMark), findsOneWidget);
+    expect(find.text('Chosen'), findsOneWidget);
     await tester.hit(find.text('Equipment'));
     await tester.hit(find.text('Cable'));
-    await tester.hit(find.text('Muscle'));
-    await tester.hit(find.text('Back').last);
+    await tester.hit(find.text('Back').first);
     expect(find.text('Push up'), findsNothing);
     await tester.hit(find.text('Machine seated cable row'));
     expect(find.text('Add 2 exercises'), findsOneWidget);
@@ -89,6 +88,9 @@ void main() {
       });
     }
     await tester.show(tab());
+    // Tall enough for four rows under the body parts.
+    tester.view.physicalSize = const Size(360, 1000);
+    await tester.answer();
     expect(find.text('You did these lately'), findsOneWidget);
     expect(pictures(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, row]);
     await tester.hit(find.text('Equipment'));
@@ -146,8 +148,7 @@ void main() {
     await tester.answer();
     expect(find.text('Dumbbell bench press'), findsOneWidget);
 
-    await tester.hit(find.text('Muscle'));
-    await tester.hit(find.text('Legs').last);
+    await tester.hit(find.text('Legs').first);
     expect(find.text('Dumbbell bench press'), findsNothing);
     expect(find.text('Nothing called “press bench dumbbell”'), findsOneWidget);
     await tester.hit(find.text('Show all again'));
@@ -259,10 +260,10 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Dumbbell bench press, slow');
     await tester.answer();
-    await tester.hit(find.text('You write down'));
+    await tester.hit(find.text('You count'));
     await tester.hit(find.text('Only times'));
-    await tester.hit(find.bySemanticsLabel('Borrow Dumbbell bench press'));
-    await tester.hit(find.text('It works'));
+    await tester.hit(find.bySemanticsLabel("Use Dumbbell bench press's 3D picture"));
+    await tester.hit(find.text('Which body part'));
     expect(find.text('Shoulders'), findsOneWidget);
     await tester.hit(find.text('Chest').last);
     await tester.hit(find.text('Save'));
@@ -291,7 +292,7 @@ void main() {
     await tester.show(const NewExercisePage());
     await tester.enterText(find.byType(TextField), 'Seated cable row');
     await tester.answer();
-    final like = find.bySemanticsLabel('Borrow Machine seated cable row');
+    final like = find.bySemanticsLabel("Use Machine seated cable row's 3D picture");
     final muscle = mainMuscle(await tester.core(() => store.exercise(id: row)));
     final said = muscle[0] + muscle.substring(1).toLowerCase();
     expect(find.text('Choose'), findsOneWidget);
@@ -299,7 +300,7 @@ void main() {
     expect(find.text(said), findsOneWidget);
     await tester.hit(like);
     expect(find.text('Choose'), findsOneWidget, reason: 'it goes with the look-alike');
-    await tester.hit(find.text('It works'));
+    await tester.hit(find.text('Which body part'));
     await tester.hit(find.text('Biceps'));
     await tester.hit(find.text('Look for another'));
     await tester.enterText(find.byType(TextField), 'machine seated cable row');
