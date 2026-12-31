@@ -285,7 +285,10 @@ class Api {
     String? writeId,
   }) async {
     final asked = {for (final MapEntry(:key, :value) in query.entries) key: ?value};
-    final url = base.replace(path: path, queryParameters: asked.isEmpty ? null : asked);
+    // A queued change carries its query in the path: a "?" left there would be sent as %3F.
+    final [route, ...rest] = path.split('?');
+    if (rest.isNotEmpty) asked.addAll(Uri.splitQueryString(rest.join('?')));
+    final url = base.replace(path: route, queryParameters: asked.isEmpty ? null : asked);
     final signed = token();
     final Answer answer;
     try {

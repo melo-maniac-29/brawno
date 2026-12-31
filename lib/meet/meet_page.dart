@@ -37,42 +37,57 @@ const _early = Duration(minutes: 30);
 
 DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
 
-enum _Early { start, change, wait }
+enum _Before { start, change, wait }
 
-/// Whether to start so long before [at]. Whoever asked may move it instead.
-Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<_Early>(context, (context) {
+/// Asked before every start: whether to hide one's weights, and so long before [at] whether to start
+/// at all. Whoever asked may move it instead.
+Future<_Before?> _beforeStart(BuildContext context, Meet meet, int at) => openSheet<_Before>(context, (context) {
+  final early = at - live.now() > _early.inMilliseconds;
   final mine = meet.hostedBy(meets!.me);
   final names = meet.withMe(meets!.me, at);
+  Widget words(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
   return SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Semantics(
-                header: true,
-                child: Text('It is only ${timeOfDayText(live.now())}', style: Theme.of(context).textTheme.titleLarge),
-              ),
-              Text(
-                '${mine ? 'You' : firstName(meet.host)} planned ${timeOfDayText(at)}. If you start now, '
-                '${names.isEmpty ? 'others' : namesOf(names)} can join when they come.',
-              ),
-            ],
+        words(
+          Semantics(
+            header: true,
+            child: Text(
+              early ? 'It is only ${timeOfDayText(live.now())}' : meet.title,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
         ),
-        BigButton('Start now', () => Navigator.pop(context, _Early.start)),
+        if (early)
+          words(
+            Text(
+              '${mine ? 'You' : firstName(meet.host)} planned ${timeOfDayText(at)}. If you start now, '
+              '${names.isEmpty ? 'others' : namesOf(names)} can join when they come.',
+            ),
+          ),
+        const HideWeightsRow(),
+        if (live.workout != null)
+          words(Text('Your workout comes with you. Nothing is lost.', style: TextStyle(color: context.colors.dim))),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: BigButton('Start now', () => Navigator.pop(context, _Before.start)),
+        ),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 24,
           children: [
-            if (mine) TextAction('Change the time', () => Navigator.pop(context, _Early.change)),
-            TextAction(mine ? 'Wait' : 'Not yet', () => Navigator.pop(context, _Early.wait)),
+            if (early && mine) TextAction('Change the time', () => Navigator.pop(context, _Before.change)),
+            TextAction(
+              !early
+                  ? 'Not now'
+                  : mine
+                  ? 'Wait'
+                  : 'Not yet',
+              () => Navigator.pop(context, _Before.wait),
+            ),
           ],
         ),
       ],
@@ -82,12 +97,10 @@ Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<
 
 /// Starts [meet]'s workout at [at] together, or joins it.
 Future<void> startMeet(BuildContext context, Meet meet, int at) async {
-  if (at - live.now() > _early.inMilliseconds) {
-    final chosen = await _tooEarly(context, meet, at);
-    if (!context.mounted) return;
-    if (chosen == _Early.change) return openMake(context, was: meet);
-    if (chosen != _Early.start) return;
-  }
+  final chosen = await _beforeStart(context, meet, at);
+  if (!context.mounted) return;
+  if (chosen == _Before.change) return openMake(context, was: meet);
+  if (chosen != _Before.start) return;
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   var file = meet.plan;

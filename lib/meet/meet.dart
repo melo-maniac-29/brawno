@@ -419,7 +419,9 @@ class Meets extends ChangeNotifier {
     required String myName,
   }) {
     id = was?.id ?? id ?? newId();
-    final dates = [for (final s in starts) dateOf(s)];
+    // A date it has already is sent as it was, also from a phone that is in another country by now.
+    final had = {for (final d in was?.json['starts'] as List? ?? const []) (d as List)[0]: d};
+    final dates = [for (final s in starts) had[s.millisecondsSinceEpoch] ?? dateOf(s)];
     final moved = was == null || jsonEncode(was.json['starts']) != jsonEncode(dates) || was.every != every;
     final added = [
       for (final p in people)

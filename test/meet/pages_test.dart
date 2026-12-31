@@ -9,6 +9,7 @@ import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -399,6 +400,45 @@ void main() {
     expect(find.text('Has not seen it yet'), findsNothing);
     expect(find.text('No answer yet'), findsOneWidget);
     expect(find.textContaining('moved Legs'), findsNothing);
+  });
+
+  testWidgets('saving a weekly one untouched keeps its dates, a cancelled one stays out', (tester) async {
+    final third = tonight.add(const Duration(days: 14));
+    final dates = [
+      for (final d in [tonight, third]) [d.millisecondsSinceEpoch, d.timeZoneOffset.inMinutes],
+    ];
+    await phone(tester, [
+      meet(tonight, host: _me)
+        ..['every'] = true
+        ..['starts'] = dates
+        ..['last_start'] = third.millisecondsSinceEpoch,
+    ]);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await tester.core(() => meets!.open(meets!.all.single));
+    await open(tester, MakePage(was: meets!.all.single));
+    service.asked.clear();
+    await hit(tester, find.text('Save the change'));
+    final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
+    expect(sent['starts'], dates);
+  });
+
+  testWidgets('before starting together the weights can be hidden, and a running workout is said to come along', (
+    tester,
+  ) async {
+    const comes = 'Your workout comes with you. Nothing is lost.';
+    final soon = DateTime(2026, 12, 30, 12, 10);
+    await tester.core(() => saveRoutine([item(bench, List.filled(3, planned(reps: 8)))], name: 'Push'));
+    await phone(tester, [meet(soon, answer: 'yes')]);
+    await open(tester, const MeetPage(_id));
+    await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    expect(find.text('Hide my weights'), findsOneWidget);
+    expect(find.text(comes), findsNothing);
+    expect(service.requests.where((r) => r.endsWith('/start')), isEmpty);
+    await hit(tester, find.text('Not now'));
+    await tester.core(() => live.start(null));
+    await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    expect(find.text(comes), findsOneWidget);
+    await hit(tester, find.text('Not now'));
   });
 
   testWidgets('a code of a planned workout typed in Add opens it, unanswered', (tester) async {

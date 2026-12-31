@@ -219,7 +219,13 @@ class _MakePageState extends State<MakePage> {
       for (final p in was?.people ?? <Asked>[])
         if (!_picked.containsKey(p.person.id)) p.person.id,
     ];
-    final starts = _every ? weeklyFrom(start) : [start];
+    // Day and time as they were: the dates stay, without any that was cancelled.
+    final next = was?.next(DateTime.fromMillisecondsSinceEpoch(live.now()));
+    final starts = _every && (was?.every ?? false) && start.millisecondsSinceEpoch == next
+        ? [for (final at in was!.starts) DateTime.fromMillisecondsSinceEpoch(at)]
+        : _every
+        ? weeklyFrom(start)
+        : [start];
     var sent = Sent.now;
     final id = was?.id ?? newId();
     sent = await meets!.plan(

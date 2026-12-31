@@ -176,6 +176,21 @@ void main() {
     expect(service.requests.first, 'DELETE /v1/meets/$_id');
   });
 
+  testWidgets('cancelling one date asks the service for that date', (tester) async {
+    final next = saturday.add(const Duration(days: 7));
+    final meets = await phone(
+      tester,
+      meets: [
+        meet(host: _me, every: true, starts: [saturday, next]),
+      ],
+    );
+    service.answers['DELETE /v1/meets/$_id'] = (204, null);
+    await tester.core(() => meets.cancel(meets.all.single, start: ms(saturday)));
+    final sent = service.asked.singleWhere((a) => a.method == 'DELETE');
+    expect(sent.path, '/v1/meets/$_id');
+    expect(sent.query, {'start': '${ms(saturday)}'});
+  });
+
   testWidgets('one hour before, with names; not for one asked less than an hour before; off by setting', (
     tester,
   ) async {

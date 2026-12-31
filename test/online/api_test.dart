@@ -57,6 +57,12 @@ void main() {
     expect(read.headers.containsKey('Write-Id'), isFalse);
   });
 
+  test('what stands after a ? in a path is sent as the query, not as part of the path', () async {
+    final server = _Server(204, null);
+    await _api(server.call, token: 'secret').request('DELETE', '/v1/meets/abc?start=5', writeId: 'w' * 32);
+    expect(server.asked.single.url.toString(), 'https://service.test/v1/meets/abc?start=5');
+  });
+
   test('every error code is said in a plain sentence', () async {
     const codes = [
       'bad_request',
