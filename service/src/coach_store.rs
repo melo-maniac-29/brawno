@@ -852,8 +852,8 @@ impl Db<'_> {
         Ok(asks)
     }
 
-    /// Bit 0 is Monday.
-    fn summary(&self) -> Answer<Listed> {
+    /// Bit 0 is Monday. `from_ms` is the midnight of the client's phone on the first day of coaching.
+    fn summary(&self, from_ms: i64) -> Answer<Listed> {
         let query = "SELECT ended_ms AS v FROM workouts WHERE body IS NOT NULL ORDER BY started_ms DESC LIMIT 1";
         let last: Vec<Number> = self.all(query, vec![])?;
         let mut summary = Listed {
@@ -911,9 +911,12 @@ impl Db<'_> {
             }
         }
         // What a day held before it was changed, the client was never asked to do. When their
-        // phone last heard of it is not known, so a day goes by the date of the change.
+        // phone last heard of it is not known, so a day goes by the date of the change on it,
+        // counted from a midnight of theirs.
+        let first_day = (from_ms + 14 * 3_600_000).div_euclid(DAY_MS);
         for (day, at) in (0..7).zip(changed) {
-            if at.div_euclid(DAY_MS) > monday + day && summary.done & (1 << day) == 0 {
+            let date = (at - from_ms).div_euclid(DAY_MS) + first_day;
+            if date > monday + day && summary.done & (1 << day) == 0 {
                 summary.planned &= !(1 << day);
             }
         }
@@ -1040,18 +1043,18 @@ impl Coaching {
         let response = match url.path() {
             "/sync" => {
                 let training = self.atomically(&db, |db| db.sync(&body, &head))?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/plan" => {
                 let training = self.atomically(&db, |db| db.plan(&body, &head))?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/read" => {
                 if !head.trainer {
                     db.client_has(number("since"))?;
                 }
                 let training = db.training(number("since"), Vec::new(), &head)?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/workouts" => Response::from_json(&db.log(number("after"), &head)?)?,
             _ => return Err(Fail::new(Code::NotFound)),

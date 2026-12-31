@@ -211,6 +211,42 @@ test('a day is not planned if the plan was changed after it, unless it was done'
   assert.equal((await summary()).planned, 0x7f)
 })
 
+/** A client of a phone whose midnight began `from`, who did nothing in the week of 5 January 2026. */
+async function then(from) {
+  const { trainer, client } = await pair()
+  const week_of = '2026-01-05'
+  await db.prepare('UPDATE coaching SET from_ms = ? WHERE client_id = ?').bind(Date.parse(from), client.id).run()
+  await synced(client, { week_of, changes: [change('week', everyDay())] })
+  return {
+    trainer,
+    client,
+    week_of,
+    /** The planned days, as if the plan had last been changed `at`. */
+    planned: async (at) => {
+      await server.behind(client, `UPDATE slots SET at = ${Date.parse(at)} WHERE key = 'week'`)
+      await synced(client, { week_of })
+      return (await clients(trainer)).items[0].summary.planned
+    },
+  }
+}
+
+test('the day of a change is the day on the client’s phone', async () => {
+  // Days before the one of the change were not planned: Monday is bit 0.
+  const auckland = await then('2026-01-01T00:00:00+13:00')
+  assert.equal(await auckland.planned('2026-01-07T08:00:00+13:00'), 0x7c, 'Wednesday morning')
+  const angeles = await then('2026-01-01T00:00:00-08:00')
+  assert.equal(await angeles.planned('2026-01-06T17:00:00-08:00'), 0x7e, 'Tuesday afternoon')
+  const india = await then('2026-01-01T00:00:00+05:30')
+  assert.equal(await india.planned('2026-01-07T02:00:00+05:30'), 0x7c, 'Wednesday night')
+  // Sharing began before the clocks were changed.
+  const winter = await then('2025-07-01T00:00:00+12:00')
+  assert.equal(await winter.planned('2026-01-06T22:30:00+13:00'), 0x7e)
+  assert.equal(await winter.planned('2026-01-07T01:30:00+13:00'), 0x7c)
+  const summer = await then('2026-01-01T00:00:00+13:00')
+  assert.equal(await summer.planned('2026-01-06T22:30:00+12:00'), 0x7e)
+  assert.equal(await summer.planned('2026-01-07T01:30:00+12:00'), 0x7c)
+})
+
 test('the list says which days a client asks to have back', async () => {
   const { trainer, client } = await pair()
   const asks = async () => (await clients(trainer)).items[0].summary.asks
