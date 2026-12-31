@@ -153,18 +153,23 @@ class _RoutineEditorState extends State<RoutineEditor> {
     });
   }
 
-  /// One place up or down among those of its part.
-  void _nudge(ExerciseDraft entry, int by) {
+  ExerciseDraft? _beside(ExerciseDraft entry, int by) {
     final part = [
       for (final e in _entries)
         if (e.section == entry.section) e,
     ];
     final to = part.indexOf(entry) + by;
-    if (to < 0 || to >= part.length) return;
-    final other = _entries.indexOf(part[to]);
+    return to < 0 ? null : part.elementAtOrNull(to);
+  }
+
+  /// One place up or down among those of its part.
+  void _nudge(ExerciseDraft entry, int by) {
+    final beside = _beside(entry, by);
+    if (beside == null) return;
+    final other = _entries.indexOf(beside);
     final at = _entries.indexOf(entry);
     _change(() {
-      _entries[at] = part[to];
+      _entries[at] = beside;
       _entries[other] = entry;
     });
   }
@@ -203,6 +208,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
         name: nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
         onChange: _change,
         onRemove: () => _change(() => _entries.remove(entry)),
+        onEarlier: _beside(entry, -1) == null ? null : () => _nudge(entry, -1),
+        onLater: _beside(entry, 1) == null ? null : () => _nudge(entry, 1),
         weights: widget.draft == null,
       ),
     ),

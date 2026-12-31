@@ -17,7 +17,8 @@ service/        the online part: a Cloudflare Worker in Rust
 - **The time is passed into the core.** So a test can stand at any time, and a wrong clock is a case like any other.
 - **Whole numbers only:** grams, metres, seconds, milliseconds. Kilograms and pounds exist on the screen.
 - **Android parts** are in `android/app/src/main/kotlin`; what only an online build has is in `src/online`, with an empty
-  stand-in in `src/offline`. A build without a service address contains no Google library, no online request and no word about it.
+  stand-in in `src/offline`, and messages through Google are in `src/push` and `src/nopush` the same way. A build
+  without a service address contains no Google library and no word about the online part, and asks the service nothing.
 
 ## What is saved on the phone
 
@@ -35,7 +36,8 @@ and its version are committed together. A file from a newer app is refused, not 
 | `meets` | Planned workouts, as the service last gave them | no |
 
 3D figures are downloaded the first time and kept. A few small files beside the database hold what is not training:
-how a picture was last shared, the team workout one is in, what people see, and the Drive backup's state.
+how a picture was last shared, the workout together one is in, the Drive backup's state and, for messages, the account
+and the planned workouts last seen. The sign-in, with what is kept about the account, is encrypted.
 
 Before changing any of this, read [the skill for it](../.agents/skills/change-saved-data/SKILL.md).
 
@@ -43,12 +45,12 @@ Before changing any of this, read [the skill for it](../.agents/skills/change-sa
 
 | Where | What |
 |---|---|
-| D1, one database | Accounts, sessions, follows, blocks, published plans, reports, what profiles show, planned workouts, who coaches whom |
-| A Durable Object for each team workout | The running session. It ends by itself |
+| D1, one database | Accounts, sessions, follows, blocks, published plans, reports, what profiles show, planned workouts, who coaches whom, where messages go |
+| A Durable Object for each workout together | The running session. It ends by itself |
 | A Durable Object for each client with a trainer | What the trainer may see. Emptied when coaching ends |
 
 The database's migrations are in `service/migrations`: `0001` accounts and plans, `0002` team workouts, `0003` trainers,
-`0004` what profiles show, `0005` planned workouts. A checksum guards those that have run. **Migrations are applied before the
+`0004` what profiles show, `0005` planned workouts, `0006` messages. A checksum guards those that have run. **Migrations are applied before the
 Worker is deployed, and the Worker before the app is released.** The older Worker must be able to run on the newer database.
 
 Two jobs run by themselves: one each day at 03:17 UTC deletes what has run out, one every five minutes empties the
@@ -70,7 +72,7 @@ They were learned from faults that reviews found. Each has a test.
 - **No difference tells a secret.** Blocked, over, full, never there: one and the same answer.
 - **Do not say what cannot be known.** A client who did not send anything may have trained without internet, so it says
   "No workout on Tuesday yet", not "missed".
-- **No polling.** The app asks when a page opens and when something is done. A team workout uses a web socket.
+- **No polling.** The app asks when a page opens and when something is done. A workout together uses a web socket; the code calls it a team.
 
 ## Tests
 
@@ -80,4 +82,4 @@ They were learned from faults that reviews found. Each has a test.
 | `service/check` | The Worker, its database and costs, and the app's own client against a real local service |
 
 Tests use no internet and no real accounts. Google, Drive and the service have stand-ins. What only a phone can show, alerts,
-the 3D player, links, signing in and Drive, is tried by hand: [releasing.md](releasing.md).
+the 3D player, links, signing in, Drive and messages, is tried by hand: [releasing.md](releasing.md).

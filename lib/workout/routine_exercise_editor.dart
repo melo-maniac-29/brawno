@@ -39,6 +39,8 @@ class SetsPage extends StatefulWidget {
     required this.name,
     required this.onChange,
     required this.onRemove,
+    this.onEarlier,
+    this.onLater,
     this.weights = true,
   });
 
@@ -52,6 +54,10 @@ class SetsPage extends StatefulWidget {
   /// Every change to the workout goes through this, so leaving can ask first.
   final void Function(VoidCallback change) onChange;
   final VoidCallback onRemove;
+
+  /// One place up or down in its part, for whom dragging is hard. Null at the ends.
+  final VoidCallback? onEarlier;
+  final VoidCallback? onLater;
 
   @override
   State<SetsPage> createState() => _SetsPageState();
@@ -438,6 +444,20 @@ class _SetsPageState extends State<SetsPage> {
             ),
           ValueRow('Note', value: notes.isEmpty ? 'None' : null, under: notes.isEmpty ? null : notes, onTap: _note),
           const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Wrap(
+              spacing: 28,
+              children: [
+                for (final (label, move) in [('Do it earlier', widget.onEarlier), ('Do it later', widget.onLater)])
+                  if (move != null)
+                    QuietAction(label, () {
+                      Navigator.pop(context);
+                      move();
+                    }),
+              ],
+            ),
+          ),
           _action('Take the exercise out', () {
             Navigator.pop(context);
             widget.onRemove();

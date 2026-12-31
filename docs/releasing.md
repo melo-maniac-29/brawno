@@ -98,7 +98,7 @@ a release build too (`flutter build apk --release` with both settings), as only 
 ## Set up messages through Google, once
 
 Only for a build with online features. Without these steps the build works and has no messages in it at all. Checked
-against Google's documents on 31 December 2026; not yet done for real.
+against Google's documents on 31 December 2026; no message has gone through Google yet.
 
 1. **[Firebase console](https://console.firebase.google.com)**, **Create a project**, and there choose to **add
    Firebase to the Google Cloud project** that has the sign-in clients. Turn **Google Analytics off**.
@@ -134,12 +134,22 @@ against Google's documents on 31 December 2026; not yet done for real.
    ```
    Apply `0006_push.sql` and deploy the Worker first ([deploying](../service/README.md#deploying)). Without the
    secret the service sends nothing and keeps no address.
-7. Before people get it: say in the Play Store's data safety form and in [PRIVACY.md](../PRIVACY.md) what is there
-   now, if you changed anything.
+7. Before people get it: if you changed what is sent or kept, say so in [PRIVACY.md](../PRIVACY.md).
 
 Then try it with two phones, which no test does: say Yes on the second, plan a workout from the first and see the
 alert with the second's app closed, open and after a restart; tap it; answer, change the time, cancel; sign out and
 see that nothing comes; sign in as someone else. Do it once with a release build, as only that one shrinks the code.
+
+## The online part in a release
+
+A build has the online part only when it is given these, each as `--dart-define=NAME=value`:
+
+- `BRAWNO_SERVICE`, the service's address, and `BRAWNO_GOOGLE_CLIENT_ID`, the web client's id
+  ([the app with it](../service/README.md#the-app-with-it)).
+- For messages, the four `BRAWNO_FIREBASE_…` settings [above](#set-up-messages-through-google-once).
+
+None is a secret, and none is in the repository. **The Release workflow passes none of them yet**, so the APK it
+builds has no online part.
 
 ## Version numbers
 

@@ -47,6 +47,8 @@ Write for someone who has just joined a gym or bought two dumbbells, is 16 or 65
 - **Say what the person gets, not what the product is.** "Remembers what you lifted", not "a workout log".
 - **Name body parts, not gym words.** "Chest, shoulders and triceps", not "Push"; "Legs and glutes", not "Lower". Exercises keep their real names, and a plan's description may say once what it is also called.
 - **A plan's title says who it is for and how often:** "New to the gym, 3 days", "No equipment, 3 days".
+- **One word for each thing:** "times", not reps; "workout together", not team workout; "username", not handle;
+  "lighter set" and "all you can".
 - **Android only where it helps:** where you get the app, and in technical documents.
 - **Short sentences you would say to a friend in the gym.** No hype, no emoji, no promise about results, nothing untrue, no other workout app's name.
 

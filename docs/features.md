@@ -1,6 +1,7 @@
 # What Brawno does
 
-Each part with what it promises and where it is. [status.md](status.md) says which of them are released.
+Each part with what it promises and where it is, as built in this source. [status.md](status.md) says which of them are
+released.
 
 ## Without an account
 
@@ -8,13 +9,15 @@ Everything here works without internet, except the first look at a 3D figure.
 
 ### First start
 
-A few questions: where you train, how often, and how much you have trained. Then one plan is offered, with others to
-choose from. A backup can be brought back instead. `lib/first`, `lib/plans/choose_page.dart`
+A welcome page, then where you train, on how many days, and whether you have lifted before. Then one plan is offered,
+with others to choose from. One can instead make their own, skip to a workout, or bring a backup back.
+`lib/first`, `lib/plans/choose_page.dart`
 
 ### Today
 
-What to do today, or rest. The first week begins with the plan's first workout, whatever day it is. "Something else"
-gives one workout for today without changing the plan. `lib/week/today_page.dart`
+What to do today, or rest, under a sky with a sun that moves with the day. The first week begins with the plan's first
+workout, whatever day it is. "Something else" gives one workout for today without changing the plan. After a long break
+the day is offered lighter. `lib/week/today_page.dart`, `lib/ui/scene.dart`
 
 ### Plans
 
@@ -24,8 +27,8 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 
 ### A workout
 
-- One set at a time: weight, reps, "Done". Last time's numbers are filled in.
-- The rest is counted, and the phone says when it is over, also with the screen off.
+- One set at a time: weight, times, "Done". Last time's numbers are filled in.
+- The rest is counted while the sun goes down, and the phone says when it is over, also with the screen off.
 - "Machine taken?" offers an exercise for the same muscles, or puts this one later.
 - Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.
 - It is saved after each set. A closed app or an empty battery loses nothing that was ticked.
@@ -34,18 +37,19 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 
 ### Exercises
 
-690 exercises, 3D figures for most of them, the muscles they work, and common mistakes shown on the figure. One can add
-one's own. `lib/library`, `assets/catalog.json`, `assets/how.json`
+690 exercises, each with a 3D figure, the muscles it works, and for most of them common mistakes shown on the figure.
+Those of our plans also have a few short steps. One can add one's own. `lib/library`, `assets/catalog.json`,
+`assets/how.json`
 
 ### You
 
-Weeks in a row, what got stronger, a calendar, every past workout (it can be corrected), each exercise over time, body
-weight, and the year as one mark for each workout. `lib/you`, `lib/progress`
+A night sky with a star for each workout, weeks in a row, what got stronger, a calendar, every past workout (it can be
+corrected), each exercise over time, body weight, the muscles trained this week, and the year. `lib/you`, `lib/progress`
 
 ### Sharing a picture
 
-A workout, a week, a month or a year as a picture. One's own photo can stand behind it, and the weights can be left
-out. The picture is made on the phone and goes only where the person sends it. `lib/share`
+A workout, a week, the year or one lift of the year as a picture. A workout's can have one's own photo behind it, and
+the weights can be left out. The picture is made on the phone and goes only where the person sends it. `lib/share`
 
 ### Backup
 
@@ -68,7 +72,7 @@ newest backup of its last three days with one. `lib/progress/drive.dart`, `drive
 
 ### Profile and avatar
 
-A name, a handle, one line, a town, up to five links, and an avatar put together from flat parts. Three graphs, each with its
+A name, a username, one line, a town, up to five links, and an avatar put together from flat parts. Three graphs, each with its
 own answer to "Who sees it?", all "Nobody" at first:
 
 | Graph | Can be seen by |
@@ -82,7 +86,7 @@ The first two hold only weeks that are over, so nobody can work out a day from t
 
 ### Friends
 
-Two people who follow each other are friends. One adds somebody by their handle, a link, or a code read with the
+Two people who follow each other are friends. One adds somebody by their username, a link, or a code read with the
 phone's own camera. Nobody is found by name or suggested. One can remove followers, block and report.
 "Friends this week" shows the days of those who show their week, in no order of merit. `lib/online/people_page.dart`,
 `add_page.dart`, `person_page.dart`, `lib/meet/friends_week_page.dart`
@@ -92,13 +96,13 @@ phone's own camera. Nobody is found by name or suggested. One can remove followe
 A plan can be published for others to find. A person looks at an author's first one before it is listed.
 `lib/online/publish_page.dart`, `published.dart`
 
-### Training together
+### Workouts together
 
 Up to eight people do a workout at the same time, each on their own phone. One line in the workout says where the
 others are; the page Together shows everybody's sets. Three words can be sent: "Go!", "Nice!", "Strong!". Weights can be
 hidden. One's own workout never waits for the others or for the connection. `lib/team`, `service/src/room.rs`
 
-### Planning a workout
+### Planning a workout together
 
 "Saturday 18:30 with Anu and Vishnu": a day, a time, a workout (one of one's own, a ready one, or one a ticked friend has published) and friends, once or every week. Those asked answer "I'm
 coming" or "I can't". A new time asks everybody again. The own plan stays underneath, and cancelling gives the day
