@@ -4,6 +4,7 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/routine_editor.dart';
+import 'package:fit_app/workout/routine_exercise_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,12 @@ void main() {
   Future<void> done(WidgetTester tester) => tester.hit(find.widgetWithText(BigButton, 'Done').last);
 
   Future<void> save(WidgetTester tester) => tester.hit(find.widgetWithText(BigButton, 'Save'));
+
+  /// The last rows of an exercise's page are under the fold.
+  Future<void> below(WidgetTester tester, String label) async {
+    await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.byType(Scrollable).last);
+    await tester.hit(find.text(label));
+  }
 
   /// From the list to the page of one exercise, and back.
   Future<void> exercise(WidgetTester tester, String name) => tester.hit(find.text(name));
@@ -310,6 +317,8 @@ void main() {
     await tester.hit(find.text('Rest'));
     await tester.hit(find.text('2:00'));
     await tester.hit(find.text('Make the sets different'));
+    // The tap brought that row to the top; the sets stand over it.
+    await tester.scrollUntilVisible(find.text('Set 1'), -100, scrollable: find.byType(Scrollable).last);
     await tester.hit(find.text('Set 1'));
     await tester.hit(find.text('Warm-up set').last);
     await tester.hit(find.text('Take the set out'));
@@ -323,8 +332,7 @@ void main() {
     await tester.hit(find.text('Machine chest press'));
     await done(tester);
     await exercise(tester, 'Seated row');
-    await tester.scrollUntilVisible(find.text('Take the exercise out'), 100, scrollable: find.byType(Scrollable).last);
-    await tester.hit(find.text('Take the exercise out'));
+    await below(tester, 'Take the exercise out');
     await save(tester);
 
     final saved = (await routines(tester)).single.exercises.single;
@@ -432,6 +440,20 @@ void main() {
     }
     await drag.up();
     await tester.pumpAndSettle();
+    await save(tester);
+    expect((await routines(tester)).single.exercises.map((e) => e.exerciseId), [row, bench]);
+  });
+
+  testWidgets('taps alone change the order too', (tester) async {
+    final id = await tester.routine('Upper', [entry(bench), entry(row)]);
+    await open(tester, RoutineEditor(id: id));
+    await exercise(tester, 'Dumbbell press');
+    await below(tester, 'Do it later');
+    expect(find.byType(SetsPage), findsNothing);
+    await exercise(tester, 'Dumbbell press');
+    await tester.scrollUntilVisible(find.text('Do it earlier'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Do it later'), findsNothing);
+    await done(tester);
     await save(tester);
     expect((await routines(tester)).single.exercises.map((e) => e.exerciseId), [row, bench]);
   });
