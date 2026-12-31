@@ -95,13 +95,17 @@ async fn stored(call: &Call, account: &str) -> Answer<Row> {
     row.ok_or_else(|| Fail::new(Code::SignedOut))
 }
 
+const MOST_N: i64 = 1_000_000_000;
+
 pub async fn get(call: &mut Call) -> Answer {
     let caller = adult(call).await?;
     reply::private(&stored(call, &caller.id).await?.shown())
 }
 
-/// Each part that is sent is the whole of it, so sending it again changes nothing and no `Write-Id`
-/// is kept. A request that is not newer than what is stored can only take away.
+/// Each part that is sent is the whole of it, so sending it again shows nothing else and no `Write-Id`
+/// is kept. A request that is not newer than what is stored can only take away. One that says
+/// "nobody" or `may_name` false raises `n` even where that was so already, so that a choice still
+/// waiting on another phone, made before it, is refused.
 pub async fn put(call: &mut Call) -> Answer {
     let caller = adult(call).await?;
     call.limit("LIMIT_ACCOUNT", &caller.id).await?;
@@ -119,13 +123,24 @@ pub async fn put(call: &mut Call) -> Answer {
         || narrower(&asked.lift, &now.lift)
         || narrower(&asked.week, &now.week)
         || (now.may_name && asked.may_name == Some(false));
+    fn nobody<T>(asked: &Option<Part<T>>) -> bool {
+        asked
+            .as_ref()
+            .is_some_and(|a| a.audience == Audience::Nobody)
+    }
+    let takes = nobody(&asked.year)
+        || nobody(&asked.lift)
+        || nobody(&asked.week)
+        || asked.may_name == Some(false);
     let mut whole = asked.n > now.n;
-    if !whole && !narrows {
+    if !whole && !narrows && !takes {
         return reply::private(&now);
     }
     // What takes away is never stopped by the day's limit: past it, only that is done.
     match call.count_write(&caller.id).await {
         Err(fail) if fail.code == Code::DailyLimit && narrows => whole = false,
+        // Late and with nothing to take: the answer is what is stored.
+        Err(fail) if fail.code == Code::DailyLimit && !whole => return reply::private(&now),
         counted => counted?,
     }
     let json = |value: serde_json::Result<String>| value.map_err(Fail::internal);
@@ -175,7 +190,8 @@ fn monday(text: &str) -> Option<i64> {
 
 fn checked(asked: &mut ShownEdit, now: i64) -> Answer<()> {
     let bad = |what: &str| Fail::saying(Code::BadRequest, format!("The {what} is not valid"));
-    if !(1..=crate::coach::MOST_EXACT).contains(&asked.n) {
+    // No phone counts this far, and one huge number must not use up those left to count.
+    if !(1..=MOST_N).contains(&asked.n) {
         return Err(bad("number"));
     }
     // The date where it is latest, 14 hours ahead: no phone's week or month is past it.

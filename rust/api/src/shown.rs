@@ -105,19 +105,45 @@ pub struct Shown {
 }
 
 /// The request of `PUT /v1/me/shown`. What is left out stays as stored, so that an app that does not
-/// know a later part never deletes it.
+/// know a later part never deletes it. `null` is refused: only `{"for":"nobody"}` deletes.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShownEdit {
     /// The last answer's `n` plus one, never a time. A request that is not above the stored `n` can
     /// only take away. If the answer differs from what was sent, the app takes the answer.
     pub n: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub year: Option<Part<Year>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub lift: Option<Part<Lift>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub week: Option<Part<Week>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub may_name: Option<bool>,
+}
+
+/// A field that is there holds a value: `null` would else count as left out, and what the sender
+/// meant to delete would stay.
+fn present<'de, D, T>(from: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(from).map(Some)
 }

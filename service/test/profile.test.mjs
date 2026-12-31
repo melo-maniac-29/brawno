@@ -22,7 +22,7 @@ const year = (to = monday(1)) => ({ weeks: `${'-'.repeat(40)}012301230123`, to }
 const lift = (from = month(2)) => ({ exercise: 'barbell-squat', reps: 5, from, weights: [60_000, null, 72_500] })
 const week = (of = monday()) => ({ of, days: [{ name: 'Legs and glutes', done: 1 }, null, null, { name: 'Back', done: 0 }, null, null, null] })
 
-let counter = Date.now()
+let counter = 0
 /** A whole state, with everything for one audience unless said otherwise. */
 const state = (audience = 'anyone', changes = {}) => ({
   n: ++counter,
@@ -118,8 +118,8 @@ test('a request that arrives late can only take away', async () => {
   assert.deepEqual(await show(me, { ...old, year: { for: 'anyone', data: year(monday(2)) } }), now, 'nothing wider, nothing older')
   const narrowed = await show(me, { ...old, week: { for: 'nobody' }, may_name: false })
   assert.deepEqual(narrowed, { ...now, n: 3, week: { for: 'nobody' }, may_name: false })
-  // The same again changes nothing.
-  assert.deepEqual(await show(me, now), narrowed)
+  // The same again changes nothing but the number: it says nobody, and that counts from now on.
+  assert.deepEqual(await show(me, now), { ...narrowed, n: 4 })
 })
 
 test('nobody stays nobody, whatever another phone sends without having seen it', async () => {
@@ -139,6 +139,21 @@ test('nobody sent late on a used-up day is not undone the next day', async () =>
   await writes(0)
   assert.deepEqual(await show(me, state('friends', { n: 5 })), none(7))
   assert.deepEqual(await show(me, state('friends', { n: 7 })), none(7))
+})
+
+test('a late nobody that changes nothing still moves n, so an older waiting choice cannot go through', async () => {
+  const me = await person()
+  await show(me, none(1))
+  // Phone B made this offline, after seeing 1. Phone A had seen nothing yet when it chose nobody.
+  const waiting = state('friends', { n: 2 })
+  assert.deepEqual(await show(me, { n: 1, week: { for: 'nobody' } }), none(2))
+  assert.deepEqual(await show(me, waiting), none(2))
+  assert.deepEqual(await show(me, { n: 1, may_name: false }), none(3))
+  // What only gives never moves it.
+  assert.deepEqual(await show(me, { n: 1, may_name: true }), none(3))
+  // On a used-up day the answer is what is stored.
+  await db.prepare('UPDATE accounts SET write_day = ?, writes_today = ? WHERE id = ?').bind(Math.floor(Date.now() / DAY), 200, me.id).run()
+  assert.deepEqual(await show(me, { n: 1, week: { for: 'nobody' } }), none(3))
 })
 
 test('of two phones that send for the first time, the second only takes away and is refused after', async () => {
@@ -239,6 +254,11 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad({ notes: 'hello' }, 'more than asked'),
     bad({ n: 0 }, 'no n'),
     bad({ n: 2 ** 60 }, 'too large an n'),
+    bad({ n: 1_000_000_001 }, 'an n over a thousand million'),
+    bad({ year: null }, 'null is not left out: only nobody deletes'),
+    bad({ lift: null }, 'null for the exercise'),
+    bad({ week: null }, 'null for the week'),
+    bad({ may_name: null }, 'null for the name'),
   ]
   for (const [body, why] of cases) assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).code, 'bad_request', why)
   // The longest of everything there is: it has to fit, also with names JSON has to escape.
@@ -252,7 +272,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
   assert.ok(Buffer.byteLength(JSON.stringify(long)) <= 1024, `${Buffer.byteLength(JSON.stringify(long))} bytes`)
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: long })).status, 200)
   for (const name of ['"'.repeat(30), '\\'.repeat(30), 'x'.repeat(60)]) {
-    const body = { ...long, n: Number.MAX_SAFE_INTEGER, week: { for: 'friends', data: { of: monday(), days: Array(7).fill({ name, done: 9 }) } } }
+    const body = { ...long, n: 1_000_000_000, week: { for: 'friends', data: { of: monday(), days: Array(7).fill({ name, done: 9 }) } } }
     assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 1024, `${Buffer.byteLength(JSON.stringify(body))} bytes`)
     assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).status, 200, name)
   }

@@ -103,7 +103,7 @@ when there is none.
 `anyone`. And `may_name`. `PUT /v1/me/shown` is at most 1 KB. A part that is sent replaces the stored one; **one left
 out stays as it is** (so an app that does not know a later part never deletes it). The app sends all it knows, every
 time. `"for": "nobody"` has no `data` and deletes what was stored of that part. A part may be `friends` or `anyone`
-without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again changes nothing.
+without `data`, while there is nothing to show yet. No `Write-Id` is needed: sending it again shows nothing else.
 
 ```json
 PUT /v1/me/shown
@@ -120,13 +120,24 @@ The answer is what is stored now, with every part, and so is `GET /v1/me/shown` 
 `{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`). Names of days
 come back with the spaces around them cut off.
 
-- **`n` is the last answer's `n` plus one, never a time.** A request whose `n` is above the stored one is done as
-  sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or replace, and the stored `n`
-  then goes above both, so that what another phone sends without having seen this is refused in turn.
+- **`n` is the last answer's `n` plus one, never a time**, and at most 1,000,000,000. A request whose `n` is above
+  the stored one is done as sent. Any other can only take away (a narrower `for`, `may_name` off), never widen or
+  replace, and the stored `n` then goes above both, so that what another phone sends without having seen this is
+  refused in turn. A request that says `nobody` or `may_name` false raises `n` also where that was so already. On
+  a used-up day such a one, late and with nothing to take, is answered with what is stored.
+- **A choice still waiting to be sent keeps the `n` it was made with.** A `GET` never gives it a new one, and a
+  second choice made while the first waits takes its place with the same `n`. Before sending what waited, the app
+  does `GET`. If what is stored, `n` and all, is something this phone sent (the answer was lost), it goes on with
+  that `n` plus one. Otherwise it sends the choice as made: if `n` has moved, the service only takes away, the app
+  takes the answer over, the rest of the choice is dropped, and the person is told.
 - **The app** takes the answer's state as its own. If it differs from what was sent, it sends again only when the
   person chooses again. After a sign-in, also on a new or reinstalled phone, it does `GET` before its first `PUT`
   and takes what is there; it never sends its own defaults. A send with no new choice (the weekly one) does `GET`
   first too, so that it does not take away what was turned on from another phone.
+- **`null` is refused** for a part and for `may_name`: it does not delete and it is not "left out". Only
+  `{"for":"nobody"}` deletes.
+- **Later:** a fourth part needs a "Nobody for everything" that an older app can send too. Today an older app
+  cannot take away a part it does not know, and it leaves it out, so it stays as it was.
 - **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
   month: the app puts in it only what was done in weeks that are over.
 - **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
@@ -256,8 +267,8 @@ until 00:00 UTC, and everyone's own logging goes on.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
   20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
-  `PUT /v1/me/shown` keeps no `Write-Id`: what would change nothing writes and counts nothing, and what only takes
-  away is done also on a used-up day.
+  `PUT /v1/me/shown` keeps no `Write-Id`: a late request with nothing to take away writes and counts nothing, and
+  what takes away is done also on a used-up day.
   Neither does a `DELETE` (leaving, ending, removing, declining, unfollowing, unblocking, taking a plan down), which
   is noted only when it removes something. Blocking counts, as any id can be blocked.
   Also 50 plans an account (3 waiting), 2,000 follows and blocks, 20 reports a day and 3 handle changes a month. The
