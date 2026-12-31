@@ -170,3 +170,36 @@ test('what someone wrote into a planned workout can be seen and taken away', asy
   assert.equal(await db.prepare('SELECT plan FROM meets WHERE id = ?').bind(id).first('plan'), '')
   assert.equal(await db.prepare('SELECT count(*) AS n FROM meet_people WHERE meet_id = ?').bind(id).first('n'), 0)
 })
+
+test('a host who cancels does not wipe what a report is about, for 30 days at most', async () => {
+  const [host, other] = [await author(), await author()]
+  const guest = await old()
+  const made = async (who) => {
+    const id = hex()
+    const plan = planFile({ title: 'Plain', days: 1, routines: [{ name: 'A rude name', exercises: [{ id: 'bodyweight-squat', sets: [{ count: 3, reps: [5, 8], rest: 90 }] }] }] })
+    await ok('PUT', `/v1/meets/${id}`, { token: who.token, body: { plan, starts: [[Date.now() + 3_600_000, 0]] } })
+    return id
+  }
+  const ids = [await made(host), await made(other)]
+  for (const who of [host, other]) {
+    await ok('POST', '/v1/reports', { token: guest.token, body: { about: 'profile', id: who.id, reason: 'abuse' } })
+  }
+  await ok('DELETE', `/v1/meets/${ids[0]}`, { token: host.token })
+  await ok('DELETE', `/v1/meets/${ids[1]}`, { token: other.token })
+  const kept = async (id) => (await db.prepare('SELECT plan FROM meets WHERE id = ?').bind(id).first('plan')) ?? 'gone'
+  const past = (id, days) => db.prepare('UPDATE meets SET cancelled_at = ?2, last_start = ?2 WHERE id = ?1').bind(id, Date.now() - days * 86_400_000).run()
+  await past(ids[0], 29)
+  await server.daily()
+  assert.match(await kept(ids[0]), /A rude name/)
+  assert.match(review('list'), /A rude name/)
+  assert.match(review('meets', host.id), /A rude name/)
+  await past(ids[0], 31)
+  await server.daily()
+  assert.equal(await kept(ids[0]), 'gone')
+  // Closed: nothing is left to keep it for.
+  assert.match(await kept(ids[1]), /A rude name/)
+  const version = await db.prepare('SELECT version FROM accounts WHERE id = ?').bind(other.id).first('version')
+  review('dismiss', other.id, String(version))
+  await server.daily()
+  assert.equal(await kept(ids[1]), '')
+})

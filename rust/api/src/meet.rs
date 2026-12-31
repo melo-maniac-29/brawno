@@ -5,7 +5,8 @@
 //!
 //! A change of a day or time raises [`Meet::version`] and asks everybody again. Changes and answers
 //! say which version they are about, so that one made without internet, after the other side moved
-//! on, is refused with [`crate::Code::Changed`] and the phone can show what is true now.
+//! on, is refused with [`crate::Code::Changed`], with nothing of it done, and the phone can show what
+//! is true now.
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -54,7 +55,8 @@ pub struct Meet {
     pub last_start: i64,
     pub every: bool,
     pub version: i64,
-    /// Grows when the workout changes: the phone asks for it again.
+    /// Grows when the workout changes or a date is taken out: the phone asks again, and a change
+    /// made without knowing is refused.
     pub plan_version: i64,
     /// The workout's name.
     pub title: String,
@@ -97,6 +99,9 @@ pub struct Change {
     /// The version changed, or none to make it. Making one that is there changes nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<i64>,
+    /// The `plan_version` changed; goes with `version`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_version: Option<i64>,
 }
 
 /// `POST /v1/meets/look`.

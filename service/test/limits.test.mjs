@@ -44,6 +44,15 @@ test('the writes of an account are limited, wherever they come from', async () =
   assert.deepEqual(statuses, [200, 200, 200, 429, 429])
 })
 
+test('asking for the inbox is limited for an account', async () => {
+  const { call, account } = await start({ limits: { account: 3 } })
+  await sameMinute()
+  const person = await account()
+  const statuses = []
+  for (let i = 0; i < 4; i++) statuses.push((await call('GET', '/v1/me/inbox', { token: person.token })).status)
+  assert.deepEqual(statuses, [200, 200, 200, 429])
+})
+
 test('an IPv6 network of 64 bits shares one limit', async () => {
   const { call } = await start({ limits: { nonce: 2 } })
   await sameMinute()

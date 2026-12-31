@@ -109,7 +109,7 @@ test('by its code whoever holds it is let in, up to seven', async () => {
   assert.equal((await inbox(comer)).meets.length, 1)
 
   for (let i = 0; i < 5; i++) {
-    assert.equal((await answer(await person(), made.id, { answer: 'no', version: 1, code })).status, 200)
+    assert.equal((await answer(await person(), made.id, { answer: 'yes', version: 1, code })).status, 200)
   }
   const late = await person()
   await notThere(look(late, code))
@@ -176,8 +176,8 @@ test('what comes twice or late does nothing twice', async () => {
 
 test('a weekly one gets later dates without asking again', async () => {
   const [host, guest] = await friends()
-  // The first is on now.
-  const first = Date.now() - HOUR
+  // The first is over.
+  const first = Date.now() - 7 * HOUR
   const dates = (from, n) => Array.from({ length: n }, (_, i) => [first + (from + i) * 7 * DAY, 60])
   const made = await make(host, { starts: dates(0, 4), every: true, people: [guest.id] })
   await answer(guest, made.id, { answer: 'yes', version: 1 })
@@ -273,11 +273,10 @@ test('a block takes each out of the other’s plans at once, and guests do not s
   assert.equal((await ok('GET', `/v1/meets/${both.id}`, { token: third.token })).people.length, 2)
 })
 
-test('unfollowing leaves it as it is, and others do not learn who has looked', async () => {
+test('others do not learn who has looked', async () => {
   const [host, guest] = await friends()
   const other = await friendOf(host)
   const made = await make(host, { people: [guest.id, other.id] })
-  await ok('DELETE', `/v1/follows/${guest.id}`, { token: host.token })
   await ok('GET', `/v1/meets/${made.id}`, { token: other.token })
   // Whether someone has looked is the host's alone.
   assert.equal(entry((await inbox(guest)).meets[0], other).answer, 'seen')
@@ -286,6 +285,136 @@ test('unfollowing leaves it as it is, and others do not learn who has looked', a
   assert.equal(entry((await inbox(guest)).meets[0], third).answer, 'seen')
   assert.equal(entry((await inbox(host)).meets[0], third).answer, 'new')
   assert.equal((await inbox(guest)).meets[0].people.length, 3)
+})
+
+test('whoever stops following takes each out of what the other planned, and the code is a new one', async () => {
+  for (const who of [0, 1]) {
+    const two = await friends()
+    const [host, guest] = two
+    const other = await friendOf(host)
+    const theirs = await make(host, { people: [guest.id, other.id] })
+    const mine = await make(guest, { people: [host.id] })
+    await ok('DELETE', `/v1/follows/${two[1 - who].id}`, { token: two[who].token })
+    const seen = await inbox(host)
+    assert.deepEqual(seen.meets.find((m) => m.id === theirs.id).people.map((p) => p.id), [other.id])
+    assert.notEqual(seen.meets.find((m) => m.id === theirs.id).code, theirs.code)
+    assert.equal(seen.meets.some((m) => m.id === mine.id), false)
+    assert.deepEqual((await inbox(guest)).meets.map((m) => [m.id, m.people]), [[mine.id, []]])
+    await notThere(look(guest, theirs.code))
+  }
+})
+
+test('blocking someone who came by code makes a new code', async () => {
+  const [host, comer] = [await person(), await person()]
+  const made = await make(host)
+  await answer(comer, made.id, { answer: 'yes', version: 1, code: made.code })
+  await ok('PUT', `/v1/blocks/${comer.id}`, { token: host.token })
+  const [left] = (await inbox(host)).meets
+  assert.deepEqual(left.people, [])
+  assert.notEqual(left.code, made.code)
+})
+
+test('a host’s other phone does not undo a date taken out or a new workout', async () => {
+  const [host, guest] = await friends()
+  const starts = [1, 8, 15].map((d) => [Date.now() + d * DAY, 0])
+  const made = await make(host, { starts, every: true, people: [guest.id] })
+  await ok('DELETE', `/v1/meets/${made.id}?start=${starts[1][0]}`, { token: host.token })
+  const old = { id: made.id, starts, every: true, version: 1, plan_version: 1 }
+  await refused(ask(host, old), 'changed')
+  const [left] = (await inbox(host)).meets
+  assert.deepEqual([left.starts, left.plan_version, left.version], [[starts[0], starts[2]], 2, 1])
+
+  const newer = routine({ title: 'Legs' })
+  await make(host, { id: made.id, plan: newer, every: true, version: 1 })
+  await refused(ask(host, { ...old, starts: left.starts, plan_version: 2 }), 'changed')
+  assert.equal((await inbox(host)).meets[0].title, 'Legs')
+  await refused(ask(host, { id: made.id, starts: left.starts, every: true, version: 1, plan_version: undefined }), 'bad_request')
+})
+
+test('a weekly one whose only date is taken out stays, without a date', async () => {
+  const [host, guest] = await friends()
+  const made = await make(host, { every: true, people: [guest.id] })
+  await ok('DELETE', `/v1/meets/${made.id}?start=${made.starts[0][0]}`, { token: host.token })
+  assert.deepEqual((await inbox(guest)).meets[0].starts, [])
+  const next = [[made.starts[0][0] + 7 * DAY, 0]]
+  const added = await make(host, { id: made.id, starts: next, every: true, version: 1 })
+  assert.deepEqual([added.starts, added.version], [next, 1])
+})
+
+test('a phone whose clock is fast does not take a date out just before it', async () => {
+  const [host, guest] = await friends()
+  const starts = [5 * 60_000, 7 * DAY].map((d) => [Date.now() + d, 0])
+  const made = await make(host, { starts, every: true, people: [guest.id] })
+  await answer(guest, made.id, { answer: 'yes', version: 1 })
+  const added = [starts[1], [starts[1][0] + 7 * DAY, 0]]
+  const changed = await make(host, { id: made.id, starts: added, every: true, version: 1 })
+  assert.deepEqual([changed.version, changed.starts, entry(changed, guest).answer], [1, [starts[0], ...added], 'yes'])
+  // Another time for it is still a change.
+  const moved = await make(host, { id: made.id, starts: [[starts[0][0] + HOUR, 0], added[0]], every: true, version: 1 })
+  assert.deepEqual([moved.version, moved.starts.length], [2, 2])
+})
+
+test('a first no by the code adds nobody and shows nobody', async () => {
+  const [host, guest] = await friends()
+  const made = await make(host, { people: [guest.id] })
+  const comer = await person()
+  const writeId = hex()
+  for (let i = 0; i < 2; i++) {
+    const said = await answer(comer, made.id, { answer: 'no', version: 1, code: made.code }, writeId)
+    assert.deepEqual([said.status, said.json], [204, null])
+  }
+  assert.equal((await inbox(comer)).meets.length, 0)
+  assert.equal((await inbox(host)).meets[0].people.length, 1)
+  await refused(answer(comer, made.id, { answer: 'no', version: 2, code: made.code }), 'changed')
+  await notThere(answer(comer, made.id, { answer: 'no', version: 1, code: 'ABCDEFGHJ' }))
+})
+
+test('a one-off that has started keeps its session when the time changes', async () => {
+  const [host, guest] = await friends()
+  const made = await make(host, { starts: [[Date.now(), 0]], people: [guest.id] })
+  const first = await start(guest, made.id, made.starts[0][0])
+  const later = [[made.starts[0][0] + HOUR, 0]]
+  await make(host, { id: made.id, starts: later, version: 1 })
+  const second = await start(host, made.id, later[0][0])
+  assert.deepEqual([second.status, second.json.id], [200, first.json.id])
+})
+
+test('a block reaches into a session of the planned workout that the blocker is not in', async () => {
+  const [host, guest] = await friends()
+  const made = await make(host, { starts: [[Date.now(), 0]], people: [guest.id] })
+  await start(guest, made.id, made.starts[0][0])
+  await ok('PUT', `/v1/blocks/${guest.id}`, { token: host.token })
+  assert.equal((await ok('GET', '/v1/me/team', { token: guest.token })).team, null)
+
+  const [other, third] = await friends()
+  const theirs = await make(other, { starts: [[Date.now(), 0]], people: [third.id] })
+  const running = (await start(other, theirs.id, theirs.starts[0][0])).json
+  await start(third, theirs.id, theirs.starts[0][0])
+  await ok('DELETE', `/v1/teams/${running.id}/members/${other.id}`, { token: other.token })
+  await ok('PUT', `/v1/blocks/${other.id}`, { token: third.token })
+  assert.equal((await ok('GET', '/v1/me/team', { token: third.token })).team, null)
+})
+
+test('the inbox leaves out who is blocked, gives 40 at most', async () => {
+  const [host, guest] = await friends()
+  const made = await make(host, { people: [guest.id] })
+  // As if the invitation had crossed the block.
+  await db.prepare("INSERT INTO blocks (account_id, other_id, n, name, avatar) VALUES (?, ?, 1, '', '')").bind(guest.id, host.id).run()
+  assert.deepEqual((await inbox(guest)).meets, [])
+  await db.prepare('DELETE FROM blocks WHERE account_id = ?').bind(guest.id).run()
+  const hosts = [host, await person(), await person()]
+  for (const [i, one] of hosts.entries()) {
+    for (let n = 0; n < 14; n++) {
+      const id = hex()
+      await db
+        .prepare('INSERT INTO meets (id, host_id, code, plan, starts, last_start, every) VALUES (?, ?, ?, ?, ?, ?, 0)')
+        .bind(id, one.id, `X${i}${n}${id.slice(0, 5)}`, JSON.stringify(routine()), JSON.stringify([[Date.now() + DAY, 0]]), Date.now() + DAY)
+        .run()
+      await db.prepare('INSERT INTO meet_people (meet_id, account_id) VALUES (?, ?)').bind(id, guest.id).run()
+    }
+  }
+  const full = await inbox(guest)
+  assert.deepEqual([full.meets.length, full.more], [40, true])
 })
 
 test('the first to start makes the session, and the others get into it', async () => {

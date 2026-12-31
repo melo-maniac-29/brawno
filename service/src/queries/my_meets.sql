@@ -13,4 +13,6 @@ FROM meet_people p
 CROSS JOIN meets m ON m.id = p.meet_id
 CROSS JOIN accounts a ON a.id = m.host_id
 WHERE p.account_id = ?1 AND m.cancelled_at IS NULL AND m.last_start > ?2
-LIMIT 101
+  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = ?1 AND b.other_id = m.host_id)
+  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = m.host_id AND b.other_id = ?1)
+LIMIT 41

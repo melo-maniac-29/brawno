@@ -157,16 +157,18 @@ A team workout can have a day. You ask people you follow who follow you, both 18
 be every week.
 
 **What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
-the workout (its name, exercises, names of exercises you made, and planned sets, reps and rest, as for a team
-workout); who was asked, their answer, whether they have opened it, and which dates of a weekly one they skip.
+the workout (its name and description, exercises, names of exercises you made, notes on exercises, and planned sets,
+reps and rest, as for a team workout); who was asked, their answer, whether they have opened it, and which dates of a
+weekly one they skip.
 
-**Who sees it:** the planner and everyone asked see the workout, the dates, and each other's name, handle, avatar and
-answer. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
+**Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
+answer, and which dates someone skips. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
 planner's name, handle and avatar, the dates and the workout before answering. People you block, or who blocked you,
-are not shown to you, and blocking takes each of you out of what the other planned.
+are not shown to you. Blocking, or either of you no longer following the other, takes each of you out of what the
+other planned.
 
 **How long it is kept:** until the day after its last date. A cancelled one loses its workout and who was asked at
-once. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
+once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
 ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
 The service sends no messages about it: the app asks when you open it.

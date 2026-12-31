@@ -68,7 +68,7 @@ switch (command) {
     print(run(`SELECT p.status, p.version, p.owner_id, a.name AS author, p.file FROM plans p JOIN accounts a ON a.id = p.owner_id WHERE p.id = '${id}'`)[0])
     break
   case 'meets':
-    print(run(`SELECT id, last_start, plan FROM meets WHERE host_id = '${id}' AND cancelled_at IS NULL LIMIT 50`)[0])
+    print(run(`SELECT id, last_start, cancelled_at, plan FROM meets WHERE host_id = '${id}' AND plan <> '' LIMIT 50`)[0])
     break
   case 'approve': {
     const seen = `EXISTS (SELECT 1 FROM plans WHERE id = '${id}' AND version = ${version})`
@@ -102,7 +102,7 @@ switch (command) {
         UPDATE reports SET closed = 1 WHERE account_id = '${id}';
         DELETE FROM meet_people WHERE meet_id IN (SELECT id FROM meets WHERE host_id = '${id}');
         DELETE FROM meet_starts WHERE meet_id IN (SELECT id FROM meets WHERE host_id = '${id}');
-        UPDATE meets SET cancelled_at = ${now}, plan = '' WHERE host_id = '${id}' AND cancelled_at IS NULL;
+        UPDATE meets SET cancelled_at = coalesce(cancelled_at, ${now}), plan = '' WHERE host_id = '${id}';
         UPDATE blocks SET handle = NULL, name = '', avatar = '' WHERE other_id = '${id}';
         -- n goes on, so that a phone that has not heard of this cannot bring anything back.
         UPDATE shown SET year = NULL, year_to = NULL, lift = NULL, week = NULL, week_of = NULL, year_for = 0, lift_for = 0, week_for = 0, may_name = 0, n = n + 1 WHERE account_id = '${id}';

@@ -552,3 +552,23 @@ test('the largest workout there can be fits one request', async () => {
   await synced(client, { workouts: [most] })
   assert.equal((await logged(trainer, client)).items[0].workout.exercises[39].notes, long(1000))
 })
+
+test('turning notes on during a week does not unplan its earlier days', async () => {
+  const { trainer, client } = await pair()
+  const week_of = '2026-01-05'
+  await db.prepare('UPDATE coaching SET from_ms = ? WHERE client_id = ?').bind(Date.parse('2026-01-01T00:00:00Z'), client.id).run()
+  const plan = (notes) =>
+    planFile({
+      title: 'Two days',
+      days: 2,
+      week: [0, null, null, null, 0, null, null],
+      routines: [{ name: 'All', exercises: [{ id: 'bodyweight-squat', ...notes, sets: [{ count: 3, reps: [8, 12], rest: 90 }] }] }],
+    })
+  await synced(client, { week_of, changes: [change('week', plan({}))] })
+  await movedTo(client, '2026-01-01T00:00:00Z')
+  await server.share(client, { notes: true })
+  await synced(client, { week_of, changes: [change('week', plan({ notes: 'slow' }))] })
+  await movedTo(client, '2026-01-07T08:00:00Z')
+  await synced(client, { week_of })
+  assert.equal((await clients(trainer)).items[0].summary.planned, 0b0010001, 'Monday and Friday')
+})

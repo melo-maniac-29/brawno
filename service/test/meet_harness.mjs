@@ -23,14 +23,23 @@ export async function meetServer(options) {
     call('PUT', `/v1/meets/${id}`, {
       token: host.token,
       writeId,
-      body: { plan: routine(), starts: [[Date.now() + DAY / 2, 0]], every: false, people: [], ...changes },
+      body: {
+        plan: routine(),
+        starts: [[Date.now() + DAY / 2, 0]],
+        every: false,
+        people: [],
+        ...(changes.version === undefined ? {} : { plan_version: 1 }),
+        ...changes,
+      },
     })
 
   /** The same, expected to work. A change sends the dates it has unless it says others. */
   async function make(host, changes = {}, how) {
     const sent = { ...changes }
-    if (sent.id && sent.version !== undefined && !sent.starts) {
-      sent.starts = (await ok('GET', `/v1/meets/${sent.id}`, { token: host.token })).starts
+    if (sent.id && sent.version !== undefined) {
+      const now = await ok('GET', `/v1/meets/${sent.id}`, { token: host.token })
+      sent.starts ??= now.starts
+      sent.plan_version ??= now.plan_version
     }
     const answer = await ask(host, sent, how)
     assert.equal(answer.status, 200, JSON.stringify(answer.json))

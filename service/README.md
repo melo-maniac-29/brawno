@@ -256,21 +256,25 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
 - **One answer for every refusal.** Blocked, full, over, cancelled, never there and not yours are all `not_found`.
   Under 18 is `adults_only`, without a name `name_needed`.
 - **A new day or time** raises `version` and asks everybody again; an answer or change for an older one is refused
-  with `changed`. A changed workout raises only `plan_version`, and answers stay. Later dates of a weekly one are not
-  a change.
+  with `changed`. A changed workout or a date taken out raises only `plan_version`, and answers stay; a change says
+  both. Of two changes at once the second does nothing. Later dates of a weekly one are not a change, and a date
+  about to be is kept though a phone with a fast clock leaves it out.
 - **Twice or late.** A `Write-Id` seen before does nothing. Making one that exists changes nothing. A cancelled one
   stays cancelled.
-- **Blocking** takes each out of what the other planned, at once. Two guests who block each other do not see each
-  other in the list, and only the first of them gets into the session. Unfollowing changes nothing. Taking someone out
-  makes a new code, so that they cannot answer by the old one.
+- **Blocking or unfollowing**, either way, takes each out of what the other planned, at once. A block also reaches
+  the session a planned workout started. Two guests who block each other do not see each other in the list, and only
+  the first of them gets into the session. Whoever is taken out, the code is a new one.
+- **A first "no" by code** is answered 204 and adds nobody.
 - **Starting** is `POST /v1/teams` again, with the planned workout's host as the session's, also when a guest starts
   it. Who comes second gets into the same session, also in the same moment (`meet_starts`). It counts against the
   starter's 10 a day.
 - **Limits.** 20 open ones a host, 8 dates each, none more than a year ahead, a plan of 16 KB with one workout,
   checked as a team's is. `look`, and an answer by code, count with the 40 tries a day at team codes.
-- **Kept** until the day after its last date (the daily job). A cancelled one keeps no plan and nobody's name.
+- **Kept** until the day after its last date (the daily job). A cancelled one keeps no plan and nobody's name, except
+  the plan while a report about its host is open, 30 days at most.
 - **No push.** The app asks `GET /v1/me/inbox` when it is opened, at most every 15 minutes, and after its own
-  changes. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true).
+  changes. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true). It gives
+  40 at most and counts against an account's requests a minute.
 - Names typed into one are the host's: they can be reported as a profile is. `./review meets <account>` shows them
   and `clear-profile` takes them away.
 - `0005_meets.sql` only adds tables. Apply it before deploying this Worker.
@@ -282,13 +286,15 @@ D1 rows, measured on the local database with the Worker as deployed, triggers an
 
 | | Read | Written |
 |---|---|---|
-| Ask two friends | 26 | 11 |
-| The inbox, with nothing / with one of three | 3 / 12 | 0 |
+| Ask two friends | 31 | 11 |
+| The inbox, with nothing / with one of three | 3 / 11 | 0 |
 | Open one | 15 | 1 |
-| Answer | 29 | 4 |
+| Answer | 31 | 4 |
 | Look by code | 9 | 1 |
 | Start / join | 13 / 25 | 11 / 5 |
-| Change the time / cancel | 25 / 8 | 13 / 6 |
+| Change the time / cancel | 43 / 13 | 9 / 6 |
+
+The daily job reads each planned workout once, to take the workout out of cancelled ones.
 
 A day of **1,000 people**, each in one planned workout of three and each opening the app 4 times (333 workouts, the
 inbox 4,000 times): about **6,000 Worker requests** (6% of the free 100,000), **100,000 rows read** (2% of 5 million)
