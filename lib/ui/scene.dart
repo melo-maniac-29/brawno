@@ -92,7 +92,7 @@ class ScenePainter extends CustomPainter {
   static (Offset, double) sun(Time time, Size size, double progress, [double? space]) {
     if (time == Time.rest) {
       final left = progress.clamp(0.0, 1.0);
-      return (Offset(size.width / 2, size.height * (0.54 - 0.18 * left)), min(size.width * 0.4, size.height * 0.26));
+      return (Offset(size.width / 2, size.height * (0.54 - 0.12 * left)), min(size.width * 0.3, size.height * 0.21));
     }
     final high = space ?? 0;
     // The outer band reaches 1.5 of the radius: the whole of it stays in the room.
