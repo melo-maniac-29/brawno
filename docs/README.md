@@ -13,5 +13,5 @@
 | How we write code, tests and words | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Notes for coding agents | [AGENTS.md](../AGENTS.md) |
 
-`superpowers/specs` holds the first designs. They say why things were decided. Where they and the code differ, the code
-is right.
+`superpowers/` holds the first designs and dated plans, and `design/` the first screen drawings and the logo. They say
+why things were decided. Where they and the code differ, the code is right: the app no longer looks like those drawings.
