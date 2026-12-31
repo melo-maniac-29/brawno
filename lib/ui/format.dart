@@ -119,6 +119,9 @@ List<Field> fieldsFor(Exercise e) => [
   },
 ];
 
+/// Pull ups with nothing hung on have no weight to say: never "+0 kg".
+bool noWeightAdded(Kind kind, int? grams) => kind == Kind.bodyweightAdded && (grams ?? 0) == 0;
+
 /// One set in words: "22.5 kg × 10", "12 reps", "5 km in 25:00".
 ///
 /// With [units] false it is the short form of a table, where the column already
@@ -138,7 +141,7 @@ String setText(
     _ => '',
   };
   final grams = v.weightGrams;
-  final weight = grams == null || kind == Kind.bodyweightReps
+  final weight = grams == null || kind == Kind.bodyweightReps || noWeightAdded(kind, grams)
       ? null
       : '$sign${formatWeight(grams, pounds: pounds)}${units ? ' ${weightUnit(pounds: pounds)}' : ''}';
   final timed = kind == Kind.duration || kind == Kind.distanceDuration;
@@ -169,7 +172,7 @@ String setText(
   final timed = kind == Kind.duration || kind == Kind.distanceDuration;
   String? weight(Values v) {
     final grams = v.weightGrams;
-    if (grams == null || kind == Kind.bodyweightReps) return null;
+    if (grams == null || kind == Kind.bodyweightReps || noWeightAdded(kind, grams)) return null;
     final sign = kind == Kind.bodyweightAdded ? '+' : '';
     final help = kind == Kind.bodyweightAssisted ? ' help' : '';
     return '$sign${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}$help';
