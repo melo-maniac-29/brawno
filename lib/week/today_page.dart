@@ -498,7 +498,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     return _Layout(
       body: [
         _title('No plan yet'),
-        const SizedBox(height: 20),
         _read(
           2,
           Column(
@@ -507,7 +506,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               Text('Choose one. Then you know what to do each day.', style: AppType.say),
               ..._coming(context, data),
               if (routines.isEmpty) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 for (final (place, name, under, icon) in places)
                   Answer(name, under, icon: icon, side: 0, onTap: () => _open(DaysPage(SetupChoices()..place = place))),
               ],
@@ -799,7 +798,7 @@ class _Layout extends StatelessWidget {
     final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
     final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
     // Under the words, so that none of them stands on a hill.
-    final hills = cramped || bars == null ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
+    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 64.0);
     final sun = Skies.of(context, sky).sun;
     return UnderStatusBar(
       Skies.of(context, sky).sky,

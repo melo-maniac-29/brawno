@@ -205,7 +205,8 @@ class _DaysPageState extends State<DaysPage> {
 
   @override
   Widget build(BuildContext context) {
-    final dim = AppType.small.copyWith(color: context.colors.dim);
+    // This page is night in both themes; this context is above that.
+    final dim = AppType.small.copyWith(color: AppColors.dark.dim);
     return _Question(
       'How many days a week?',
       gap: 28,
@@ -304,7 +305,12 @@ class _Week extends StatelessWidget {
               ],
             ),
           ),
-          Text(days == 6 ? 'Monday to Saturday. Sunday to recover.' : '${names.join(', ')}.', style: AppType.text),
+          Text(
+            days == 6
+                ? 'Monday to Saturday. Sunday to recover.'
+                : '${names.join(', ')}.${days < 4 ? ' A day between them to recover.' : ''}',
+            style: AppType.text,
+          ),
         ],
       ),
     );
@@ -379,12 +385,12 @@ class Answer extends StatelessWidget {
               onTap: onTap,
               child: Container(
                 constraints: BoxConstraints(minHeight: side == 0 ? 76 : 88),
-                padding: EdgeInsets.fromLTRB(icon == null ? 28 : 16, 12, 24, 12),
+                padding: EdgeInsets.fromLTRB(icon == null || isBigText(context) ? 28 : 16, 12, 24, 12),
                 alignment: Alignment.centerLeft,
                 child: Row(
                   spacing: 16,
                   children: [
-                    if (icon != null)
+                    if (icon != null && !isBigText(context))
                       ExcludeSemantics(
                         child: CircleAvatar(
                           radius: 30,

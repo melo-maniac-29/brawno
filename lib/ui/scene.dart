@@ -77,7 +77,7 @@ class FirstSky extends StatelessWidget {
           Skies.of(context, Time.day),
           context.colors.bg,
           at: (Offset(size.maxWidth * x, size.maxHeight * y), size.maxWidth * radius),
-          hills: min(size.maxHeight * 0.4, 120),
+          hills: size.maxHeight * 0.36,
         ),
       ),
     ),
