@@ -575,6 +575,35 @@ void main() {
       expect(one.kept['exercise'], 'barbell-deadlift');
     });
 
+    testWidgets('a phone that lost against another sends again in a new week, without what was dropped', (
+      tester,
+    ) async {
+      final one = await phone(tester);
+      await trained(tester);
+      await choose(tester, one, Graph.year, Audience.friends);
+      // Two send at once: the other's arrives between this one's question and its sending.
+      service.answers['PUT /v1/me/shown'] = (Asked a) {
+        server = {
+          ...server,
+          'n': (server['n'] as int) + 1,
+          'year': {'for': 'friends'},
+        };
+        return server = _merged(server, (a.body! as Map).cast<String, dynamic>());
+      };
+      await choose(tester, one, Graph.week, Audience.friends);
+      expect(whoSees('week'), 'nobody');
+      expect(one.kept['dropped'], isTrue);
+      service.answers['PUT /v1/me/shown'] = (Asked a) =>
+          server = _merged(server, (a.body! as Map).cast<String, dynamic>());
+      final sent = puts().length;
+      await tester.runAsync(() => refreshShown(one, now));
+      expect(puts().length, sent, reason: 'not in the same week');
+      await tester.runAsync(() => refreshShown(one, DateTime(2027, 1, 4)));
+      expect(puts().length, sent + 1);
+      expect((whoSees('year'), whoSees('week')), ('friends', 'nobody'));
+      expect((server['year'] as Map)['data'], isNotNull);
+    });
+
     testWidgets('a phone installed anew asks what is chosen before it sends anything', (tester) async {
       final one = await phone(tester);
       await tester.core(() => lifted(DateTime(2026, 12, 22, 18)));
