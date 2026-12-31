@@ -1088,10 +1088,7 @@ fn a_backup_is_told_apart_from_a_bad_plan() {
     // Most are larger than a plan may be: the reason is still that it is a backup.
     let large = format!("{}{}", backup, " ".repeat(300_000));
     for file in [&backup, &large] {
-        assert_eq!(
-            refused(file),
-            "This is a backup. Open it in You, Backup."
-        );
+        assert_eq!(refused(file), "This is a backup. Open it in You, Backup.");
     }
     assert!(refused(r#"{"workouts":[]}"#).contains("not valid"));
     assert!(refused("[1,2]").contains("not valid"));
