@@ -52,17 +52,37 @@ Future<void> startMeet(BuildContext context, Meet meet, int at) async {
   }
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  var file = meet.plan;
   try {
-    final full = await meets!.open(meet);
-    final file = full.plan;
+    file = (await meets!.open(meet)).plan;
     if (file == null) throw Problem('offline');
     if (!context.mounted) return;
     beside?.stay();
-    await leavingTheOther(context, () => team!.startPlanned(meet.id, at, file));
+    final workout = file;
+    await leavingTheOther(context, () => team!.startPlanned(meet.id, at, workout));
     navigator.popUntil((r) => r.isFirst);
     showTeamWorkout(navigator);
   } on Problem catch (p) {
-    showNote(messenger, p.code == 'not_found' ? 'This one is over.' : p.sentence);
+    if (p.code != 'not_found' || file == null || !context.mounted) {
+      return showNote(messenger, p.code == 'not_found' ? 'This one is over.' : p.sentence);
+    }
+    // Over, or full: the workout is still there to do.
+    final alone = await confirm(
+      context,
+      title: 'This one is over.',
+      body: 'You can still do ${meet.title}.',
+      action: 'Start on my own',
+      cancel: 'Not now',
+      takes: false,
+    );
+    if (!alone || !context.mounted) return;
+    try {
+      await team!.startAlone(file);
+      navigator.popUntil((r) => r.isFirst);
+      showTeamWorkout(navigator);
+    } on Object catch (e) {
+      if (context.mounted) showError(context, e);
+    }
   }
 }
 
@@ -240,6 +260,8 @@ class _MeetPageState extends State<MeetPage> {
                     ].join('. '),
                     style: dim,
                   ),
+                  if (meet.every && meet.starts.isNotEmpty)
+                    line('Planned up to ${fullDay(dayOf(meet.starts.last), _now())}.', style: dim),
                   ValueRow(meet.title, under: _names.isEmpty ? null : plural(_names.length, 'exercise')),
                   const SectionTitle('Who'),
                   if (meet.people.isEmpty && mine) line('Nobody yet. Send someone the code.', style: dim),

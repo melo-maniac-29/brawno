@@ -894,6 +894,22 @@ class TeamSession extends ChangeNotifier {
   Future<void> startPlanned(String meet, int start, Map<String, dynamic> plan) =>
       _enter(_me, plan, '/v1/meets/$meet/start', {'start': start});
 
+  /// The workout of the plan [file] on one's own, when the others' one is over or full.
+  Future<void> startAlone(Map<String, dynamic> file) async {
+    if (_live.workout != null) return;
+    final routine = (await store.readPlan(json: jsonEncode(file))).routines.single;
+    try {
+      final mine = await store.savedRoutine(routine: routine);
+      if (mine != null) {
+        await _live.start(mine);
+      } else if (await _live.startUnsaved(routine)) {
+        keepOffer = (workout: _live.workout!.id, plan: jsonEncode(file));
+      }
+    } finally {
+      await _forget([for (final e in routine.exercises) e.exerciseId]);
+    }
+  }
+
   Future<void> _enter(SignIn by, Map<String, dynamic> file, String path, Map<String, Object?> body) async {
     final running = _live.workout?.id;
     // Read first: a plan this version cannot read must not leave the account in a session.

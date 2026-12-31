@@ -35,11 +35,10 @@ void main() {
   final tonight = DateTime(2026, 12, 30, 18, 30);
 
   const plan = <String, Object?>{
-    'brawno_plan': 1,
+    'format': 1,
     'title': 'Legs',
     'place': 'gym',
     'days': 1,
-    'week': <Object>[],
     'routines': [
       {
         'name': 'Legs',
@@ -47,7 +46,11 @@ void main() {
           {
             'id': 'dumbbell-bench-press',
             'sets': [
-              {'reps': 8},
+              {
+                'count': 3,
+                'reps': [8, 8],
+                'rest': 90,
+              },
             ],
           },
         ],
@@ -213,6 +216,23 @@ void main() {
     expect(find.text('It is only 12:00'), findsOneWidget);
     expect(service.requests.where((r) => r.endsWith('/start')), isEmpty);
     await hit(tester, find.text('Not yet'));
+  });
+
+  testWidgets('a weekly one says up to when it goes, and a full one can be done alone', (tester) async {
+    final next = tonight.add(const Duration(days: 7));
+    final weekly = meet(tonight, answer: 'yes')
+      ..['every'] = true
+      ..['starts'] = [
+        for (final d in [tonight, next]) [d.millisecondsSinceEpoch, d.timeZoneOffset.inMinutes],
+      ];
+    await phone(tester, [weekly]);
+    await open(tester, const MeetPage(_id));
+    expect(find.textContaining('Planned up to Wednesday 6 January 2027'), findsOneWidget);
+    service.answers['POST /v1/meets/$_id/start'] = FakeService.error(404, 'not_found');
+    await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    await hit(tester, find.text('Start now'));
+    expect(find.text('This one is over.'), findsOneWidget);
+    expect(find.text('Start on my own'), findsOneWidget);
   });
 
   testWidgets('a code of a planned workout typed in Add opens it, unanswered', (tester) async {

@@ -28,7 +28,7 @@ const _weeks = 8;
 /// The alert comes this long before.
 const alertBefore = Duration(hours: 1);
 
-const _asked = 'meetsAsked', _quiet = 'meetsQuiet';
+const _asked = 'meetsAsked', _quiet = 'meetsQuiet', _unread = 'meetsNotice';
 
 /// Someone asked, their answer, and the dates of a weekly one they skip.
 typedef Asked = ({Person person, String answer, List<int> skipped});
@@ -166,8 +166,15 @@ class Meets extends ChangeNotifier {
   /// The service is an older one, or the account may not: said where planned workouts are offered.
   bool unavailable = false;
 
-  /// What was refused, in words, until it is read.
-  String? notice;
+  /// What was refused, or changed by who asked, in words, until it is read.
+  String? get notice => online.kept[_unread] as String?;
+
+  Future<void> _say(SignIn by, String words) async {
+    final before = notice;
+    if (before?.contains(words) ?? false) return;
+    await online.keep(by, _unread, before == null ? words : '$before\n$words');
+    notifyListeners();
+  }
 
   bool get alertsOn => online.kept[_quiet] != true;
 
@@ -260,6 +267,8 @@ class Meets extends ChangeNotifier {
   Future<void> _take(SignIn by, Map<String, dynamic> found) async {
     final served = found['now'] as int;
     final waiting = await _waiting(by);
+    // What was refused is said in other words, once.
+    final refused = await _waiting(by, failed: true);
     final here = {for (final m in _all) m.id: m};
     final given = <String>{};
     for (final json in (found['meets'] as List).cast<Map<String, dynamic>>()) {
@@ -268,6 +277,9 @@ class Meets extends ChangeNotifier {
       // What this phone has said and not yet sent stands until it arrives.
       if (waiting.contains(id)) continue;
       final before = here[id];
+      if (before != null && !refused.contains(id)) {
+        if (_news(before, Meet(json), served) case final words?) await _say(by, words);
+      }
       await _save(
         by,
         Meet({
@@ -302,16 +314,28 @@ class Meets extends ChangeNotifier {
     }
   }
 
+  /// What who asked has done to one that [me] was coming to, or was asked into.
+  String? _news(Meet before, Meet after, int served) {
+    if (after.hostedBy(me) || before.answerOf(me) == 'no') return null;
+    final who = firstName(after.host);
+    final at = after.next(now());
+    if (before.version != after.version) {
+      return at == null ? null : '$who moved ${after.title} to ${whenWords(at, now())}.';
+    }
+    if (before.planVersion == after.planVersion) return null;
+    final gone = before.starts.where((s) => s > served && !after.starts.contains(s)).firstOrNull;
+    return gone == null ? '$who changed the workout.' : '$who cancelled ${after.title} on ${whenWords(gone, now())}.';
+  }
+
   /// Says what was refused while nobody was looking, with what is true now.
   Future<void> _tell(SignIn by) async {
     final changed = Problem('changed').sentence;
     for (final c in await store.outbox(account: by.accountId)) {
       final id = RegExp(r'^/v1/meets/([0-9a-f]+)').firstMatch(c.path)?[1];
       if (id == null || c.failed == null) continue;
-      notice = _refused(byId(id), c.failed == changed ? null : c.failed);
+      await _say(by, _refused(byId(id), c.failed == changed ? null : c.failed));
       await online.dismiss(c);
     }
-    if (notice != null) notifyListeners();
   }
 
   String _refused(Meet? meet, String? why) {
@@ -338,8 +362,8 @@ class Meets extends ChangeNotifier {
     } on Problem catch (p) {
       await sync(force: true);
       if (p.code == 'changed') {
-        notice = _refused(byId(path.split(RegExp('[/?]'))[3]), null);
-        notifyListeners();
+        await read();
+        await _say(by, _refused(byId(path.split(RegExp('[/?]'))[3]), null));
       }
       rethrow;
     }
@@ -481,8 +505,10 @@ class Meets extends ChangeNotifier {
     await load();
   }
 
-  void read() {
-    notice = null;
+  Future<void> read() async {
+    final by = online.current;
+    if (by == null) return;
+    await online.keep(by, _unread, null);
     notifyListeners();
   }
 

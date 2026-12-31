@@ -209,6 +209,20 @@ void main() {
     expect(alerts.wanted.single.at, ms(next.subtract(const Duration(hours: 1))));
   });
 
+  testWidgets('a new workout or a new time by the host is said, with the old time', (tester) async {
+    final meets = await phone(tester);
+    service.answers['GET /v1/me/inbox'] = inbox([meet()..['plan_version'] = 2]);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.notice, 'Anu changed the workout.');
+    meets.read();
+    final later = saturday.add(const Duration(hours: 1));
+    service.answers['GET /v1/me/inbox'] = inbox([
+      meet(answer: 'new', version: 2, starts: [later])..['plan_version'] = 2,
+    ]);
+    await tester.core(() => meets.sync(force: true));
+    expect(meets.notice, 'Anu moved Legs to Saturday 19:30.');
+  });
+
   testWidgets('signing out leaves nothing of them', (tester) async {
     final meets = await phone(tester);
     await tester.core(meets.online.signOut);
