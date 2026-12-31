@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/dates.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,24 +24,31 @@ core.ExerciseSession session(DateTime at, List<(int, int)> sets, {core.SetType t
       setTypes: [for (final _ in sets) type],
     );
 
-/// What the service keeps after [asked]: the whole where it is newer, else only what takes away, and
-/// its `n` goes above both where the request says nobody or no.
+/// What the service keeps after [asked]: a part left out stays. A newer request is done as sent; any
+/// other only takes away, and its `n` goes above both where it says nobody or no.
 Map<String, dynamic> _merged(Map<String, dynamic> stored, Map<String, dynamic> asked) {
-  if ((asked['n'] as int) > (stored['n'] as int)) return asked;
+  if ((asked['n'] as int) > (stored['n'] as int)) return {...stored, ...asked};
   const order = ['nobody', 'friends', 'anyone'];
+  final parts = [
+    for (final part in ['year', 'lift', 'week'])
+      if (asked[part] != null) part,
+  ];
   Map<String, dynamic> less(String part) {
     final was = stored[part] as Map, now = (asked[part] as Map);
     final who = order.indexOf(now['for'] as String) < order.indexOf(was['for'] as String) ? now['for'] : was['for'];
     return {'for': who, if (who != 'nobody' && was['data'] != null) 'data': was['data']};
   }
 
-  final takes =
-      ['year', 'lift', 'week'].any((part) => (asked[part] as Map)['for'] == 'nobody') || asked['may_name'] == false;
+  final takes = parts.any((part) => (asked[part] as Map)['for'] == 'nobody') || asked['may_name'] == false;
+  final narrows =
+      parts.any((part) => less(part)['for'] != (stored[part] as Map)['for']) ||
+      (stored['may_name'] == true && asked['may_name'] == false);
   final n = stored['n'] as int, sent = asked['n'] as int;
   return {
-    'n': takes ? (n > sent ? n : sent) + 1 : n,
-    for (final part in ['year', 'lift', 'week']) part: less(part),
-    'may_name': (stored['may_name'] as bool) && (asked['may_name'] as bool),
+    ...stored,
+    'n': takes || narrows ? (n > sent ? n : sent) + 1 : n,
+    for (final part in parts) part: less(part),
+    'may_name': (stored['may_name'] as bool) && (asked['may_name'] as bool? ?? true),
   };
 }
 
@@ -183,6 +191,37 @@ void main() {
       expect(cut, 'കാ' * 10);
       expect(shortName('  Legs \n and   back '), 'Legs and back');
       expect(shortName('\n'), 'Workout');
+      // A quotation mark and a backslash are written with two bytes each.
+      expect(shortName('"' * 40), '"' * 30);
+      expect(shortName('Push\u200b day'), 'Push day');
+    });
+
+    testWidgets('every name it gives is one the service takes', (tester) async {
+      const tricky = [
+        'Push\u200b day',
+        '\u200dLegs',
+        'Legs\u200c',
+        'A \u200d B',
+        '\ufe0f',
+        '\u{e0101}x',
+        'x\u00ad\u202ey\u2800z',
+        '\u3164',
+        '👨\u200d👩\u200d👧 day',
+        'കാ\u200d\u200d',
+        '\ufeff',
+        'a\u0085b\u2028c',
+      ];
+      final shipped = File('assets/plans/dumbbells-1-01-full-body.json').readAsStringSync();
+      for (final name in [...tricky, '"\\' * 50, '${'a' * 59}👨\u200d👩', '${'a' * 56}\u200d\u200d\u200dbbbb']) {
+        final cut = shortName(name);
+        expect(utf8.encode(jsonEncode(cut)).length - 2, lessThanOrEqualTo(60), reason: jsonEncode(name));
+        // The rule for a name in a plan is the service's own.
+        // A ready plan with one workout, under that name.
+        final plan = jsonDecode(shipped) as Map<String, dynamic>;
+        ((plan['routines'] as List).first as Map)['name'] = cut;
+        final read = await tester.runAsync(() => store.readPlan(json: jsonEncode(plan)));
+        expect(read!.routines.first.name, cut, reason: jsonEncode(name));
+      }
     });
   });
 
@@ -354,6 +393,77 @@ void main() {
       expect((whoSees('year'), whoSees('week')), ('nobody', 'nobody'));
       expect(cachedShown(one)!.any, isFalse);
       expect(one.kept['dropped'], isTrue);
+      one.dispose();
+    });
+
+    List<Map<String, dynamic>> bodies() => [for (final a in puts()) (a.body! as Map).cast<String, dynamic>()];
+
+    Future<void> trained(WidgetTester tester) => tester.core(() async {
+      await lifted(DateTime(2026, 11, 3, 18), exercise: 'barbell-squat', grams: 60000);
+      await lifted(DateTime(2026, 12, 22, 18), exercise: 'barbell-squat', grams: 75000);
+    });
+
+    testWidgets('a choice that only takes away sends that and nothing else', (tester) async {
+      final one = await phone(tester);
+      await trained(tester);
+      await choose(tester, one, Graph.year, Audience.anyone);
+      await choose(tester, one, Graph.week, Audience.friends);
+      await tester.runAsync(() => chooseShown(one, (s) => s.copy(mayName: true), now));
+      // Neither what is stored of the rest nor what the clock says can stand in its way.
+      await tester.runAsync(
+        () => chooseShown(one, (s) => s.withAudience(Graph.week, Audience.nobody), DateTime(2027, 1, 20)),
+      );
+      expect(bodies().last, {
+        'n': 4,
+        'week': {'for': 'nobody'},
+      });
+      await tester.runAsync(() => chooseShown(one, (s) => s.copy(mayName: false), now));
+      expect(bodies().last, {'n': 5, 'may_name': false});
+      expect(whoSees('year'), 'anyone');
+      // Narrower: that alone first, and what there is to show comes after.
+      service.asked.clear();
+      await choose(tester, one, Graph.year, Audience.friends);
+      expect(bodies().first, {
+        'n': 6,
+        'year': {'for': 'friends'},
+      });
+      expect(((server['year'] as Map)['data'] as Map)['to'], '2026-12-21');
+      expect(whoSees('year'), 'friends');
+    });
+
+    testWidgets('a name the service refuses never stands between a person and Nobody', (tester) async {
+      final one = await phone(tester);
+      await trained(tester);
+      await choose(tester, one, Graph.year, Audience.anyone);
+      await choose(tester, one, Graph.week, Audience.friends);
+      service.answers['PUT /v1/me/shown'] = (Asked a) {
+        final body = (a.body! as Map).cast<String, dynamic>();
+        if ((body['week'] as Map?)?['data'] != null) return FakeService.error(400, 'bad_request');
+        return server = _merged(server, body);
+      };
+      await choose(tester, one, Graph.year, Audience.nobody);
+      expect(whoSees('year'), 'nobody');
+    });
+
+    testWidgets('what takes away and what gives, chosen while offline, both arrive', (tester) async {
+      final one = await phone(tester);
+      await trained(tester);
+      await choose(tester, one, Graph.year, Audience.friends);
+      service.offline = true;
+      await choose(tester, one, Graph.year, Audience.nobody);
+      await choose(tester, one, Graph.week, Audience.friends);
+      service.offline = false;
+      await tester.runAsync(one.flush);
+      expect((whoSees('year'), whoSees('week')), ('nobody', 'friends'));
+      expect(one.kept['dropped'], isNot(true));
+      // And the other way round: given and taken back before either went.
+      service.offline = true;
+      await choose(tester, one, Graph.year, Audience.anyone);
+      await choose(tester, one, Graph.year, Audience.nobody);
+      service.offline = false;
+      await tester.runAsync(one.flush);
+      expect((whoSees('year'), whoSees('week')), ('nobody', 'friends'));
+      expect(one.kept['dropped'], isNot(true));
       one.dispose();
     });
 
