@@ -114,13 +114,14 @@ Future<void> startMeet(BuildContext context, Meet meet, int at) async {
     navigator.popUntil((r) => r.isFirst);
     showTeamWorkout(navigator);
   } on Problem catch (p) {
-    if (p.code != 'not_found' || file == null || !context.mounted) {
-      return showNote(messenger, p.code == 'not_found' ? 'This one is over.' : p.sentence);
+    final why = p.code == 'not_found' ? 'This one is over.' : p.sentence;
+    if (!const ['not_found', 'offline', 'timeout'].contains(p.code) || file == null || !context.mounted) {
+      return showNote(messenger, why);
     }
-    // Over, or full: the workout is still there to do.
+    // Over, full, or no internet: the workout is still there to do.
     final alone = await confirm(
       context,
-      title: 'This one is over.',
+      title: why,
       body: 'You can still do ${meet.title}.',
       action: 'Start on my own',
       cancel: 'Not now',

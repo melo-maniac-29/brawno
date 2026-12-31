@@ -441,6 +441,20 @@ void main() {
     await hit(tester, find.text('Not now'));
   });
 
+  testWidgets('without internet the workout on the phone can be started on one’s own', (tester) async {
+    await phone(tester, [meet(tonight, answer: 'yes')]);
+    await tester.core(() => meets!.open(meets!.all.single));
+    await open(tester, const MeetPage(_id));
+    service.offline = true;
+    await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    await hit(tester, find.text('Start now'));
+    expect(find.text('You are not connected to the internet.'), findsOneWidget);
+    expect(find.text('Start on my own'), findsOneWidget);
+    await hit(tester, find.text('Not now'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    online!.dispose();
+  });
+
   testWidgets('a code of a planned workout typed in Add opens it, unanswered', (tester) async {
     await phone(tester, []);
     service.answers['POST /v1/meets/look'] = {

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../library_support.dart';
 import '../live_support.dart' show useLiveModel;
 import '../online/fake.dart';
+import '../support.dart' show RealStoreTester;
 
 const _me = FakeService.myId;
 const _anu = 'b1000000000000000000000000000000';
@@ -189,6 +190,82 @@ void main() {
     final sent = service.asked.singleWhere((a) => a.method == 'DELETE');
     expect(sent.path, '/v1/meets/$_id');
     expect(sent.query, {'start': '${ms(saturday)}'});
+  });
+
+  testWidgets('a date cancelled without internet is sent after the planning, not before it', (tester) async {
+    final next = saturday.add(const Duration(days: 7));
+    final meets = await phone(tester, meets: []);
+    service.offline = true;
+    await tester.core(
+      () => meets.plan(
+        id: _id,
+        file: {'title': 'Legs'},
+        title: 'Legs',
+        starts: [saturday, next],
+        every: true,
+        people: [],
+        myName: 'Me',
+      ),
+    );
+    await tester.core(() => meets.cancel(meets.all.single, start: ms(saturday)));
+    service.offline = false;
+    service.answers['PUT /v1/meets/$_id'] = meet(host: _me);
+    service.answers['DELETE /v1/meets/$_id'] = (204, null);
+    service.asked.clear();
+    await tester.core(meets.online.flush);
+    expect([for (final a in service.asked) a.method], ['PUT', 'DELETE']);
+    // Cancelling the whole of it leaves nothing to say about one date.
+    service.offline = true;
+    await tester.core(() => meets.cancel(meets.all.single, start: ms(next)));
+    await tester.core(() => meets.cancel(meets.all.single));
+    service.offline = false;
+    service.asked.clear();
+    await tester.core(meets.online.flush);
+    expect([for (final a in service.asked) '${a.method} ${a.query}'], ['DELETE {}']);
+  });
+
+  testWidgets('two changes of the workout without internet each say which one they change', (tester) async {
+    final meets = await phone(tester, meets: [meet(host: _me)]);
+    Map<String, dynamic> file(int reps) => {'title': 'Legs', 'reps': reps};
+    // As the service writes it: the same, in any order.
+    service.answers['GET /v1/meets/$_id'] = {
+      ...meet(host: _me),
+      'plan': {'reps': 8, 'title': 'Legs'},
+    };
+    await tester.core(() => meets.open(meets.all.single));
+    service.offline = true;
+    Future<void> change(int reps) => tester.core(
+      () => meets.plan(
+        was: meets.all.single,
+        file: file(reps),
+        title: 'Legs',
+        starts: [saturday],
+        every: false,
+        people: [],
+        myName: 'Me',
+      ),
+    );
+    await change(8);
+    await change(10);
+    await change(12);
+    service.offline = false;
+    service.answers['PUT /v1/meets/$_id'] = meet(host: _me);
+    service.asked.clear();
+    await tester.core(meets.online.flush);
+    expect([for (final a in service.asked) (a.body! as Map)['plan_version']], [1, 1, 2]);
+  });
+
+  testWidgets('a sign-in the service ends leaves no alert waiting', (tester) async {
+    final meets = await phone(tester);
+    expect(alerts.wanted, hasLength(1));
+    service.answers['GET /v1/me/friends'] = FakeService.error(401, 'signed_out');
+    await tester.core(() => meets.online.ask((api) => api.friends()).then((_) {}, onError: (_) {}));
+    await tester.answer();
+    expect(alerts.wanted, isEmpty);
+    // And so for an app opened after the sign-in ended.
+    alerts.wanted = [(id: 1, at: 1, title: '', body: '')];
+    await tester.core(meets.sync);
+    expect(alerts.wanted, isEmpty);
   });
 
   testWidgets('one hour before, with names; not for one asked less than an hour before; off by setting', (

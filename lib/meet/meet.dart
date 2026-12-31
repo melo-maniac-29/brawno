@@ -80,6 +80,13 @@ String newId() {
   return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 }
 
+/// Whether two decoded files say the same, in whatever order.
+bool _sameJson(Object? a, Object? b) => switch ((a, b)) {
+  (final Map x, final Map y) => x.length == y.length && x.keys.every((k) => y.containsKey(k) && _sameJson(x[k], y[k])),
+  (final List x, final List y) => x.length == y.length && x.indexed.every((e) => _sameJson(e.$2, y[e.$1])),
+  _ => a == b,
+};
+
 /// One as the service gave it, and with what this phone has said about it since.
 class Meet {
   Meet(this.json);
@@ -202,7 +209,8 @@ class Meets extends ChangeNotifier {
   /// Another account, or none, has other ones.
   void _heard() {
     if (online.accountId == _of) return;
-    unawaited(load());
+    // A sign-in the service ended takes the alerts with it.
+    unawaited(load().then((_) => _setAlerts()));
   }
 
   Future<void> load() async {
@@ -235,7 +243,7 @@ class Meets extends ChangeNotifier {
   Future<void> _sync(bool force) async {
     await load();
     final by = online.current;
-    if (by == null || !_ready) return;
+    if (by == null || !_ready) return _setAlerts();
     final last = online.kept[_asked] as int?;
     final at = now().millisecondsSinceEpoch;
     if (!force && last != null && at >= last && at - last < _askEvery.inMilliseconds) return _setAlerts();
@@ -427,6 +435,9 @@ class Meets extends ChangeNotifier {
       for (final p in people)
         if (was == null || !was.people.any((q) => q.person.id == p.id)) p,
     ];
+    // As the service counts it: another workout is another version of it, also before it has arrived.
+    final changed = was?.plan != null && !_sameJson(was!.plan, file);
+    final planVersion = (was?.planVersion ?? 1) + (changed ? 1 : 0);
     final shown = <String, Object?>{
       'id': id,
       'host': {'id': me, 'name': myName, 'handle': null},
@@ -435,7 +446,7 @@ class Meets extends ChangeNotifier {
       'last_start': dates.last[0],
       'every': every,
       'version': (was?.version ?? 0) + (was == null || moved ? 1 : 0),
-      'plan_version': was?.planVersion ?? 1,
+      'plan_version': planVersion,
       'title': title,
       'people': [
         for (final p in was?.json['people'] as List? ?? const [])
@@ -443,7 +454,7 @@ class Meets extends ChangeNotifier {
         for (final p in added) {...p.json, 'answer': 'new'},
       ],
       'plan': file,
-      'plan_of': was?.planVersion ?? 1,
+      'plan_of': planVersion,
     };
     return _send(was == null ? 'Planning $title' : 'Changing $title', 'PUT', '/v1/meets/$id', {
       'plan': file,

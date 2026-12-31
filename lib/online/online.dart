@@ -49,8 +49,8 @@ bool _takesAway(Outgoing change) =>
     change.label == lessLabel ||
     (change.method == 'PUT' && change.path.startsWith('/v1/blocks/')) ||
     (change.method == 'DELETE' && change.path.startsWith('/v1/followers/')) ||
-    // Cancelling a planned workout, or one date of it.
-    (change.method == 'DELETE' && change.path.startsWith('/v1/meets/'));
+    // Cancelling a planned workout. One date of it waits its turn: the planning may still be before it.
+    (change.method == 'DELETE' && change.path.startsWith('/v1/meets/') && !change.path.contains('?'));
 
 /// One sign-in on this phone. Whatever is begun for it is finished for it or not at all: it can end,
 /// and another begin, during any wait.
@@ -445,7 +445,9 @@ class Online extends ChangeNotifier {
     // What was still to be said about one that is cancelled would be refused, or make it anew.
     if (method == 'DELETE' && !path.contains('?') && path.startsWith('/v1/meets/')) {
       for (final change in await store.outbox(account: account)) {
-        if (change.path == path || change.path.startsWith('$path/')) await store.outboxRemove(id: change.id);
+        if (change.path == path || change.path.startsWith('$path/') || change.path.startsWith('$path?')) {
+          await store.outboxRemove(id: change.id);
+        }
       }
     }
     if (method != 'PUT' || !path.startsWith('/v1/blocks/')) return;
