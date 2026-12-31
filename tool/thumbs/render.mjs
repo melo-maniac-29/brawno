@@ -1,7 +1,7 @@
 // Renders assets/thumbs/<id>.webp. See README.md.
 import fs from 'node:fs'
 import path from 'node:path'
-import { PAGES, assets, launch, open, openPage } from './common.mjs'
+import { PAGES, assets, launch, open, openPage, plain } from './common.mjs'
 
 const [clone, ...only] = process.argv.slice(2)
 const { address, catalog, chosen, job, close } = await open(clone)
@@ -24,6 +24,7 @@ for (let at = 0; at < jobs.length; at += 120) {
         const picture = await page.evaluate((j) => window.render(j), input)
         fs.mkdirSync(path.dirname(path.join(assets, file)), { recursive: true })
         fs.writeFileSync(path.join(assets, file), Buffer.from(picture.url.split(',')[1], 'base64'))
+        plain(path.join(assets, file))
         console.log(`${++done}/${jobs.length} ${key} frame ${picture.frame} angle ${picture.angle} ${picture.width}x${picture.height}`)
       } catch (error) {
         failed.push(key)

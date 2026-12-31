@@ -48,7 +48,9 @@ for (const sex of ['male', 'female']) {
     for (const [name, url] of Object.entries(made)) {
       const file = Buffer.from(url.split(',')[1], 'base64')
       bytes += file.length
-      fs.writeFileSync(path.join(out, `${sex}-${view}-${name}.webp`), file)
+      const to = path.join(out, `${sex}-${view}-${name}.webp`)
+      fs.writeFileSync(to, file)
+      execFileSync('webpmux', ['-strip', 'icc', to, '-o', to], { stdio: 'ignore' })
     }
   }
 }
