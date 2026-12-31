@@ -224,6 +224,7 @@ pub async fn clean(db: &D1Database, now: i64) {
         "expired_handles",
         "expired_spent_writes",
         "expired_shown",
+        "expired_meet_plans",
         "expired_meets"
     ] {
         if let Err(fail) = run(db, query, now).await {

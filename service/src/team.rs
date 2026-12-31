@@ -593,17 +593,28 @@ pub async fn quit(call: &Call, account: &str, deleted: bool) -> Answer<()> {
 /// After `me` blocked `other`: the two must not stay in one session. The host's block removes the
 /// other; anyone else who blocks leaves, so that nothing is done to the other that would tell why.
 pub async fn part(call: &Call, me: &str, other: &str) -> Answer<()> {
-    let Some(row) = current_of(call, me).await? else {
-        return Ok(());
-    };
-    if !mine(call, &row.id, other).await?.0 {
-        return Ok(());
+    if let Some(row) = current_of(call, me).await? {
+        if mine(call, &row.id, other).await?.0 {
+            if row.host_id.as_deref() == Some(me) {
+                remove(call, &row.id, other).await?;
+            } else {
+                leave(call, &row.id, me, false).await?;
+            }
+        }
     }
-    if row.host_id.as_deref() == Some(me) {
-        remove(call, &row.id, other).await
-    } else {
-        leave(call, &row.id, me, false).await
+    // Either may run a session they are not in themselves, as that of a planned workout the other
+    // started.
+    if let Some(row) = current_of(call, other).await? {
+        if row.host_id.as_deref() == Some(me) {
+            remove(call, &row.id, other).await?;
+        }
     }
+    if let Some(row) = current_of(call, me).await? {
+        if row.host_id.as_deref() == Some(other) {
+            leave(call, &row.id, me, false).await?;
+        }
+    }
+    Ok(())
 }
 
 /// The web socket of a member, handed to the session's object.

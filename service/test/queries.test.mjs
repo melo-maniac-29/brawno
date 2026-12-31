@@ -51,6 +51,7 @@ const values = {
   expired_spent_writes: [0],
   expired_teams: [0],
   expired_shown: [0],
+  expired_meet_plans: [0],
   expired_meets: [0],
   my_meets: [viewer, 0],
   meet_people: ['[]', viewer],
@@ -76,7 +77,7 @@ for (const [name, bound] of Object.entries(values)) {
       // The search index is a virtual table: its "scan" is the lookup of the words.
       if (/^SCAN \w+ VIRTUAL TABLE INDEX/.test(step)) continue
       // Once a day, over every row: each has to be looked at, and there is no index to keep up for it.
-      if (name === 'expired_shown') continue
+      if (name === 'expired_shown' || name === 'expired_meet_plans') continue
       assert.ok(!/^SCAN/.test(step) || /USING (COVERING )?INDEX/.test(step), `reads a whole table: ${steps.join(' | ')}`)
       assert.ok(!step.includes('TEMP B-TREE FOR ORDER BY'), `sorts everything first: ${steps.join(' | ')}`)
       assert.ok(!step.includes('AUTOMATIC'), `builds an index each time: ${steps.join(' | ')}`)

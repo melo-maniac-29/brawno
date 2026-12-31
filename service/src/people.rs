@@ -331,8 +331,9 @@ pub async fn unfollow(call: &mut Call, id: &str) -> Answer {
         let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
         if store::number(sql!(&call.db, query, caller.id, id)?).await? != 0 {
             let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
-            let delete = sql!(&call.db, query, caller.id, id)?;
-            store::once(&call.db, &write, call.now, vec![delete]).await?;
+            let mut statements = vec![sql!(&call.db, query, caller.id, id)?];
+            statements.extend(meet::part(call, &caller.id, id).await?);
+            store::once(&call.db, &write, call.now, statements).await?;
         }
     }
     reply::done()
@@ -379,7 +380,7 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
             sql!(&call.db, unfollow, me, id)?,
         ];
         statements.extend(coach::part(&call.db, &me, id)?);
-        statements.push(meet::part(&call.db, &me, id)?);
+        statements.extend(meet::part(call, &me, id).await?);
         store::once(&call.db, &write, call.now, statements).await?;
     }
     // Also when sent again: emptying the store may have failed the first time.

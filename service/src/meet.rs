@@ -15,7 +15,7 @@ use brawno_api::{
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use worker::{D1Database, D1PreparedStatement};
+use worker::D1PreparedStatement;
 
 use crate::{
     check,
@@ -33,10 +33,12 @@ const OVER_MS: i64 = 6 * HOUR_MS;
 /// How long before.
 const EARLY_MS: i64 = 24 * HOUR_MS;
 const AHEAD_MS: i64 = 366 * 24 * HOUR_MS;
+/// How far ahead a date can be that a phone with a fast clock takes for passed.
+const FAST_MS: i64 = HOUR_MS;
 /// One more letter than a team workout's, so that a code says what it is.
 const CODE: usize = 9;
-/// The most given in one inbox. 20 one hosts, and as many as friends have asked one to.
-const INBOX: usize = 100;
+/// The most given in one inbox: 20 one hosts, and as many that others planned.
+const INBOX: usize = 40;
 
 #[derive(Deserialize)]
 struct Row {
@@ -224,6 +226,7 @@ async fn mine(call: &Call, caller: &Caller, id: &str) -> Answer<(Row, Standing)>
 
 pub async fn inbox(call: &mut Call) -> Answer {
     let caller = session::required(call).await?;
+    call.limit("LIMIT_ACCOUNT", &caller.id).await?;
     // Under 18 there are none.
     let rows: Vec<Row> = if caller.adult {
         let query = include_str!("queries/my_meets.sql");
@@ -298,6 +301,38 @@ fn moved(old: &Row, starts: &[Date], every: bool, now: i64) -> Answer<bool> {
     })
 }
 
+/// The dates sent of a weekly one, with those before them put back that the phone left out as passed
+/// although they are about to be or have only just been.
+fn kept(old: &Row, sent: &[Date], now: i64) -> Answer<Vec<Date>> {
+    let before = old.dates()?;
+    let has = |list: &[Date], t: i64| list.iter().any(|d| d.0 == t);
+    // Another time for one of them is a change, and then what was sent is meant.
+    if sent
+        .iter()
+        .any(|d| d.0 <= old.last_start && !has(&before, d.0))
+    {
+        return Ok(sent.to_vec());
+    }
+    let first = sent.first().map_or(0, |d| d.0);
+    let near = |t: i64| t > now - OVER_MS && t <= now + FAST_MS;
+    let mut all: Vec<Date> = before
+        .iter()
+        .filter(|d| d.0 < first && near(d.0))
+        .chain(sent)
+        .copied()
+        .collect();
+    // The last goes again with the next change.
+    all.truncate(DATES);
+    Ok(all)
+}
+
+/// Takes the write's note out again if the statement before it did nothing, so that the same write is
+/// refused again when sent again. Run right after that statement, in its transaction.
+fn unless_done(call: &Call, write: &Write) -> Answer<D1PreparedStatement> {
+    let query = "DELETE FROM writes WHERE account_id = ?1 AND id = ?2 AND changes() = 0";
+    Ok(sql!(&call.db, query, write.account, write.id)?)
+}
+
 fn ids(list: &[String], me: &str) -> Answer<()> {
     let distinct = list.iter().collect::<std::collections::HashSet<_>>().len() == list.len();
     if list.len() >= PEOPLE || !distinct || !list.iter().all(|id| check::id(id) && id != me) {
@@ -340,14 +375,21 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
                 return Err(Fail::new(Code::NotFound));
             }
             let_in(&caller, old, &standing, false, Action::Run)?;
-            match asked.version {
+            match (asked.version, asked.plan_version) {
                 // Made already.
-                None => {
+                (None, _) => {
                     let meet = live(call, "id", id).await?;
                     return reply::private(&detail(call, &caller, meet).await?);
                 }
-                Some(version) if version != old.version => return Err(Fail::new(Code::Changed)),
-                Some(_) => {}
+                (Some(_), None) => {
+                    let why = "A change says which workout it changes";
+                    return Err(Fail::saying(Code::BadRequest, why));
+                }
+                (Some(version), Some(plan)) => {
+                    if (version, plan) != (old.version, old.plan_version) {
+                        return Err(Fail::new(Code::Changed));
+                    }
+                }
             }
             #[derive(Deserialize)]
             struct Id {
@@ -384,30 +426,35 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
         };
         may(Some(&who(&caller)), Action::Invite, about)?;
     }
-    let new = json(&new)?;
+    let (asks, new) = (!new.is_empty(), json(&new)?);
 
-    let dates = json(&asked.starts)?;
     let every = i64::from(asked.every);
-    let add = "INSERT INTO meet_people (meet_id, account_id) SELECT ?1, value FROM json_each(?2)
-               WHERE true ON CONFLICT DO NOTHING";
+    // A friend still, when it is written: a block may have come meanwhile.
+    let friend = "EXISTS (SELECT 1 FROM follows WHERE account_id = ?4 AND other_id = j.value AND shown = 1)
+        AND EXISTS (SELECT 1 FROM follows WHERE account_id = j.value AND other_id = ?4 AND shown = 1)";
     let mut statements = Vec::new();
     match &old {
         None => {
             let query = "INSERT INTO meets (id, host_id, code, plan, starts, last_start, every)
                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
             let code = team::new_code(CODE)?;
+            let dates = json(&asked.starts)?;
             statements.push(sql!(
                 &call.db, query, id, caller.id, code, plan, dates, last, every
             )?);
+            let add = format!(
+                "INSERT INTO meet_people (meet_id, account_id) SELECT ?1, j.value FROM json_each(?2) j
+                 WHERE ?3 AND {friend} ON CONFLICT DO NOTHING"
+            );
+            statements.push(sql!(&call.db, &add, id, new, 1, caller.id)?);
         }
         Some(old) => {
-            let moved = moved(old, &asked.starts, asked.every, call.now)?;
-            // One skipped at the end stays skipped.
-            let last = if moved {
-                last
+            let starts = if asked.every && old.every != 0 {
+                kept(old, &asked.starts, call.now)?
             } else {
-                last.max(old.last_start)
+                asked.starts.clone()
             };
+            let moved = moved(old, &starts, asked.every, call.now)?;
             let removed: Vec<&String> = asked
                 .remove
                 .iter()
@@ -415,39 +462,93 @@ pub async fn change(call: &mut Call, id: &str) -> Answer {
                 .collect();
             // Whoever is taken out may hold the code.
             let code = if removed.is_empty() {
-                old.code.clone()
+                None
             } else {
-                team::new_code(CODE)?
+                Some(team::new_code(CODE)?)
             };
-            let query = "UPDATE meets SET plan = ?3, starts = ?4, last_start = ?5, every = ?6, version = ?7,
-                         plan_version = ?8, code = ?9 WHERE id = ?1 AND version = ?2 AND cancelled_at IS NULL";
+            // Everything is done only to what was changed: the same in each statement, and the last
+            // one changes it.
+            let same =
+                "EXISTS (SELECT 1 FROM meets WHERE id = ?1 AND version = ?2 AND plan_version = ?3
+                        AND cancelled_at IS NULL)";
+            let (version, plan_version) = (old.version, old.plan_version);
+            if moved {
+                let again = format!(
+                    "UPDATE meet_people SET answer = 'new', answered = 0 WHERE meet_id = ?1 AND {same}"
+                );
+                statements.push(sql!(&call.db, &again, id, version, plan_version)?);
+            }
+            if !removed.is_empty() {
+                let out = format!(
+                    "DELETE FROM meet_people WHERE meet_id = ?1 AND {same}
+                     AND account_id IN (SELECT value FROM json_each(?4))"
+                );
+                let removed = json(&removed)?;
+                statements.push(sql!(&call.db, &out, id, version, plan_version, removed)?);
+            }
+            // A session that has started goes with a time that is moved.
+            if let (0, false, [was], [is]) =
+                (old.every, asked.every, &old.dates()?[..], &starts[..])
+            {
+                if was.0 != is.0 {
+                    let along = format!(
+                        "UPDATE OR REPLACE meet_starts SET start = ?5 WHERE meet_id = ?1 AND start = ?4
+                         AND {same}"
+                    );
+                    statements.push(sql!(
+                        &call.db,
+                        &along,
+                        id,
+                        version,
+                        plan_version,
+                        was.0,
+                        is.0
+                    )?);
+                }
+            }
+            if asks {
+                let add = format!(
+                    "INSERT INTO meet_people (meet_id, account_id) SELECT ?1, j.value FROM json_each(?5) j
+                     WHERE {same} AND {friend} ON CONFLICT DO NOTHING"
+                );
+                statements.push(sql!(
+                    &call.db,
+                    &add,
+                    id,
+                    version,
+                    plan_version,
+                    caller.id,
+                    new
+                )?);
+            }
+            let last = starts.last().map_or(last, |d| d.0);
+            // One skipped at the end stays skipped.
+            let query = "UPDATE meets SET plan = ?4, starts = ?5,
+                last_start = CASE WHEN ?6 THEN ?7 ELSE max(last_start, ?7) END, every = ?8,
+                version = ?2 + ?6, plan_version = ?9, code = ifnull(?10, code)
+                WHERE id = ?1 AND version = ?2 AND plan_version = ?3 AND cancelled_at IS NULL";
             statements.push(sql!(
                 &call.db,
                 query,
                 id,
-                old.version,
+                version,
+                plan_version,
                 plan,
-                dates,
+                json(&starts)?,
+                i64::from(moved),
                 last,
                 every,
-                old.version + i64::from(moved),
-                old.plan_version + i64::from(plan != old.plan),
+                plan_version + i64::from(plan != old.plan),
                 code
             )?);
-            if moved {
-                let again =
-                    "UPDATE meet_people SET answer = 'new', answered = 0 WHERE meet_id = ?1";
-                statements.push(sql!(&call.db, again, id)?);
-            }
-            if !removed.is_empty() {
-                let out = "DELETE FROM meet_people WHERE meet_id = ?1
-                           AND account_id IN (SELECT value FROM json_each(?2))";
-                statements.push(sql!(&call.db, out, id, json(&removed)?)?);
-            }
+            statements.push(unless_done(call, &write)?);
         }
     }
-    statements.push(sql!(&call.db, add, id, new)?);
     store::once(&call.db, &write, call.now, statements).await?;
+    // Another change came first, and nothing of this one was done.
+    if !store::seen(&call.db, &write).await? {
+        return Err(Fail::new(Code::Changed));
+    }
     let meet = live(call, "id", id).await?;
     reply::private(&detail(call, &caller, meet).await?)
 }
@@ -494,7 +595,14 @@ pub async fn answer(call: &mut Call, id: &str) -> Answer {
     may(Some(&who(&caller)), Action::Plan, About::NewMeet)?;
     let reply: Reply = web::parse(&body)?;
     if !write.done {
-        say(call, &caller, id, &write, reply).await?;
+        say(call, &caller, id, &write, &reply).await?;
+    }
+    // Who says no by the code without being in stays out, and is shown nothing of who is.
+    if reply.answer == Said::No && reply.code.is_some() && reply.start.is_none() {
+        let query = "SELECT count(*) AS n FROM meet_people WHERE meet_id = ?1 AND account_id = ?2";
+        if store::number(sql!(&call.db, query, id, caller.id)?).await? == 0 {
+            return reply::done();
+        }
     }
     let (meet, _) = mine(call, &caller, id).await?;
     reply::private(&one(call, &caller.id, meet).await?)
@@ -505,7 +613,7 @@ async fn say(
     caller: &Caller,
     id: &str,
     write: &Write,
-    reply: Reply,
+    reply: &Reply,
 ) -> Answer<()> {
     let said = match reply.answer {
         Said::Yes => "yes",
@@ -526,6 +634,9 @@ async fn say(
     let_in(caller, &meet, &standing, by_code, Action::Answer)?;
     if reply.version != meet.version {
         return Err(Fail::new(Code::Changed));
+    }
+    if standing.asked == 0 && reply.answer == Said::No && reply.start.is_none() {
+        return store::once(&call.db, write, call.now, Vec::new()).await;
     }
     let statement = match reply.start {
         None => {
@@ -569,11 +680,24 @@ async fn say(
                 skipped.sort_unstable();
             }
             let query =
-                "UPDATE meet_people SET skipped = ?3 WHERE meet_id = ?1 AND account_id = ?2";
-            sql!(&call.db, query, id, caller.id, json(&skipped)?)?
+                "UPDATE meet_people SET skipped = ?3 WHERE meet_id = ?1 AND account_id = ?2
+                AND EXISTS (SELECT 1 FROM meets WHERE id = ?1 AND version = ?4 AND cancelled_at IS NULL)";
+            let skipped = json(&skipped)?;
+            sql!(&call.db, query, id, caller.id, skipped, reply.version)?
         }
     };
-    store::once(&call.db, write, call.now, vec![statement]).await
+    let statements = vec![statement, unless_done(call, write)?];
+    store::once(&call.db, write, call.now, statements).await?;
+    if store::seen(&call.db, write).await? {
+        return Ok(());
+    }
+    // Overtaken: by a new time, or by what keeps them out.
+    let now = live(call, "id", id).await?;
+    Err(Fail::new(if now.version != reply.version {
+        Code::Changed
+    } else {
+        Code::NotFound
+    }))
 }
 
 /// Takes one date of it out, or all of it back.
@@ -606,16 +730,23 @@ pub async fn cancel(call: &mut Call, id: &str) -> Answer {
         Some(_) => meet.every == 0,
     };
     let statements = if all {
-        let cancel = "UPDATE meets SET cancelled_at = ?2, plan = '' WHERE id = ?1";
+        // What a report is about stays until a person has looked: the daily job.
+        let cancel = "UPDATE meets SET cancelled_at = ?2, plan = CASE WHEN EXISTS
+            (SELECT 1 FROM reports r WHERE r.account_id = meets.host_id AND r.closed = 0)
+            THEN plan ELSE '' END WHERE id = ?1";
         vec![
             sql!(&call.db, cancel, id, call.now)?,
             sql!(&call.db, "DELETE FROM meet_people WHERE meet_id = ?1", id)?,
             sql!(&call.db, "DELETE FROM meet_starts WHERE meet_id = ?1", id)?,
         ]
     } else {
-        let left: Vec<&Date> = dates.iter().filter(|d| Some(d.0) != one).collect();
-        let query = "UPDATE meets SET starts = ?2 WHERE id = ?1";
-        vec![sql!(&call.db, query, id, json(&left)?)?]
+        // Taken out of what is there now, and the host's other phone hears of it.
+        let query = "UPDATE meets SET plan_version = plan_version + 1, starts =
+            (SELECT json_group_array(json(value)) FROM json_each(meets.starts)
+             WHERE json_extract(value, '$[0]') <> ?2)
+            WHERE id = ?1 AND cancelled_at IS NULL
+              AND EXISTS (SELECT 1 FROM json_each(meets.starts) WHERE json_extract(value, '$[0]') = ?2)";
+        vec![sql!(&call.db, query, id, one)?]
     };
     store::once(&call.db, &write, call.now, statements).await?;
     reply::done()
@@ -689,10 +820,28 @@ pub async fn start(call: &mut Call, id: &str) -> Answer {
     }
 }
 
-/// With a block: each goes out of what the other planned.
-pub fn part(db: &D1Database, me: &str, other: &str) -> Answer<D1PreparedStatement> {
-    let query = "DELETE FROM meet_people WHERE
+/// With a block, or when either stops following: each goes out of what the other planned. Run its
+/// statements with what takes the other away.
+pub async fn part(call: &Call, me: &str, other: &str) -> Answer<Vec<D1PreparedStatement>> {
+    #[derive(Deserialize)]
+    struct Id {
+        id: String,
+    }
+    let query =
+        "SELECT m.id FROM meets m JOIN meet_people p ON p.meet_id = m.id AND p.account_id = ?2
+        WHERE m.host_id = ?1 AND m.cancelled_at IS NULL
+        UNION ALL
+        SELECT m.id FROM meets m JOIN meet_people p ON p.meet_id = m.id AND p.account_id = ?1
+        WHERE m.host_id = ?2 AND m.cancelled_at IS NULL";
+    let mut statements = Vec::new();
+    // Whoever is taken out may hold the code.
+    for meet in store::all::<Id>(sql!(&call.db, query, me, other)?).await? {
+        let renew = "UPDATE meets SET code = ?2 WHERE id = ?1";
+        statements.push(sql!(&call.db, renew, meet.id, team::new_code(CODE)?)?);
+    }
+    let out = "DELETE FROM meet_people WHERE
         (account_id = ?2 AND meet_id IN (SELECT id FROM meets WHERE host_id = ?1))
         OR (account_id = ?1 AND meet_id IN (SELECT id FROM meets WHERE host_id = ?2))";
-    sql!(db, query, me, other)
+    statements.push(sql!(&call.db, out, me, other)?);
+    Ok(statements)
 }
