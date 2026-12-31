@@ -158,7 +158,7 @@ class _RoutinePageState extends State<RoutinePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Lean(routine.name, AppType.question, header: true),
+              Headline(routine.name, AppType.question, header: true),
               const SizedBox(height: 12),
               Text(_holds(routine), style: dim),
               if (routine.exercises.isNotEmpty)
@@ -219,7 +219,7 @@ class _RoutinePageState extends State<RoutinePage> {
           child: Row(
             children: [
               Expanded(
-                child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
               Transform.flip(
                 flipY: open,

@@ -403,7 +403,7 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     final about = Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: 'Choose a light weight.', style: AppType.weight(700, 16)),
+          TextSpan(text: 'Choose a light weight.', style: AppType.weight(600, 16)),
           const TextSpan(text: ' At the end you should have two more in you.'),
           if (barbell) TextSpan(text: ' The empty bar usually weighs $bar.'),
         ],

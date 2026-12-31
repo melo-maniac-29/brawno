@@ -385,7 +385,7 @@ class _SetsPageState extends State<SetsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: Lean(widget.name, AppType.question.copyWith(fontSize: 40), header: true),
+            child: Headline(widget.name, AppType.question.copyWith(fontSize: 40), header: true),
           ),
           if (!_each) ...[
             _Step(
@@ -474,7 +474,7 @@ class _Step extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(name, style: dim),
-              Text(shown, style: AppType.weight(700, 20)),
+              Text(shown, style: AppType.weight(600, 20)),
               if (under != null) Text(under!, style: dim),
             ],
           ),
@@ -562,7 +562,7 @@ class _NumbersState extends State<_Numbers> {
       controller: text,
       autofocus: first,
       keyboardType: widget.keyboard,
-      style: AppType.weight(700, 20),
+      style: AppType.weight(600, 20),
       inputFormatters: [LengthLimitingTextInputFormatter(8)],
       decoration: InputDecoration(labelText: label),
       onSubmitted: (_) => _done(),

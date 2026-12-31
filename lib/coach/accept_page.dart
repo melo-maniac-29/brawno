@@ -173,7 +173,7 @@ class _AcceptPageState extends State<AcceptPage> {
         words('Change your plan and coming days. You see each change and can ask for the old one back.'),
         words(
           'You can end it at any time. Then ${from.name}’s copy is deleted, on their phone when it is next connected.',
-          style: AppType.weight(700, 16),
+          style: AppType.weight(600, 16),
         ),
         const SectionTitle('Also show, if you like'),
         for (final (i, choice) in choices.indexed)

@@ -79,7 +79,7 @@ class LicenceTextPage extends StatelessWidget {
           if (i == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Semantics(header: true, child: Text(name, style: AppType.weight(700, 20))),
+              child: Semantics(header: true, child: Text(name, style: AppType.weight(600, 20))),
             );
           }
           final paragraph = paragraphs[i - 1];

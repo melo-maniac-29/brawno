@@ -28,9 +28,7 @@ class RunningBar extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: 56),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.line)),
-              ),
+              decoration: BoxDecoration(),
               // A bar, not a page: very large text would hide the tab above it.
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.4,

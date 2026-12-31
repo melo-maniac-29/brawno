@@ -631,7 +631,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     1,
     Rise(
       duration: _rises == true ? motion(context, 280) : Duration.zero,
-      child: Lean(name, style ?? AppType.day, header: true),
+      child: Headline(name, style ?? AppType.day, header: true),
     ),
   );
 }

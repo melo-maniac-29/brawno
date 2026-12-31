@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Which theme the app shows. Settings changes this.
 final themeMode = ValueNotifier(ThemeMode.system);
 
-/// The colours: Forest. An error is said in words, in [ink], with no colour of its own.
+/// The colours: night and apricot. An error is said in words, in [ink], with no colour of its own.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.bg,
@@ -14,41 +14,45 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.dim,
     required this.line,
     required this.hot,
+    required this.mark,
     required this.onHot,
   });
 
-  /// Two steps up from the background: [up] for docks and tiles, [up2] for controls.
+  /// [up] for quiet round buttons and a planned day, [up2] for the dots of days without training.
   final Color bg, up, up2;
 
-  /// The fill of a planned day: three to one against [bg], so it is not taken for rest.
+  /// What must reach three to one on [bg] without words.
   final Color planned;
   final Color ink, dim, line;
 
-  /// Only for what is done, never for decoration, and never the only sign of it. [onHot] is the tick on it.
-  final Color hot, onHot;
+  /// Done, and nothing else, never the only sign of it. [hot] for large areas and marks with a tick,
+  /// [mark] for small dots without one, [onHot] for what stands on [hot].
+  final Color hot, mark, onHot;
 
   static const dark = AppColors(
-    bg: Color(0xff0d1914),
-    up: Color(0xff14231c),
-    up2: Color(0xff1c2c25),
-    planned: Color(0xff5f7369),
-    ink: Color(0xffedf2ec),
-    dim: Color(0xff98a89f),
-    line: Color(0xff1c2c25),
-    hot: Color(0xff7ddc9c),
-    onHot: Color(0xff0d1914),
+    bg: Color(0xff141626),
+    up: Color(0xff242740),
+    up2: Color(0xff3b3f5c),
+    planned: Color(0xff6f7393),
+    ink: Color(0xfff6f3f1),
+    dim: Color(0xffa6a7bb),
+    line: Color(0xff3b3f5c),
+    hot: Color(0xffffa869),
+    mark: Color(0xffffa869),
+    onHot: Color(0xff141626),
   );
 
   static const light = AppColors(
-    bg: Color(0xffeef1eb),
-    up: Color(0xfff8faf6),
-    up2: Color(0xffdce2d9),
-    planned: Color(0xff7c8b82),
-    ink: Color(0xff10211a),
-    dim: Color(0xff506058),
-    line: Color(0xffdce2d9),
-    hot: Color(0xff14704a),
-    onHot: Color(0xffffffff),
+    bg: Color(0xfffdf6ef),
+    up: Color(0xffefe6df),
+    up2: Color(0xffd0ccd5),
+    planned: Color(0xff85839a),
+    ink: Color(0xff141626),
+    dim: Color(0xff5a5b6e),
+    line: Color(0xffd0ccd5),
+    hot: Color(0xffffa869),
+    mark: Color(0xffd65f1c),
+    onHot: Color(0xff141626),
   );
 
   @override
@@ -61,6 +65,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? dim,
     Color? line,
     Color? hot,
+    Color? mark,
     Color? onHot,
   }) => AppColors(
     bg: bg ?? this.bg,
@@ -71,6 +76,7 @@ class AppColors extends ThemeExtension<AppColors> {
     dim: dim ?? this.dim,
     line: line ?? this.line,
     hot: hot ?? this.hot,
+    mark: mark ?? this.mark,
     onHot: onHot ?? this.onHot,
   );
 
@@ -87,9 +93,57 @@ class AppColors extends ThemeExtension<AppColors> {
       dim: mix(dim, other.dim),
       line: mix(line, other.line),
       hot: mix(hot, other.hot),
+      mark: mix(mark, other.mark),
       onHot: mix(onHot, other.onHot),
     );
   }
+}
+
+/// The colours of the scene: the sky, the sun with its two bands, and two hills before the ground.
+/// [near] is the nearest hill at a rest; by day and when done the page itself is the nearest.
+typedef SkyColors = ({Color sky, Color sun, Color inner, Color outer, Color far, Color middle, Color near});
+
+abstract final class Skies {
+  static const day = (
+    sky: Color(0xfff3a08a),
+    sun: Color(0xfffff0d9),
+    inner: Color(0xffffc48f),
+    outer: Color(0xffffae7d),
+    far: Color(0xffc9707a),
+    middle: Color(0xff7d5180),
+    near: Color(0xfffdf6ef),
+  );
+  static const done = (
+    sky: Color(0xffffa869),
+    sun: Color(0xfffff0d9),
+    inner: Color(0xffffd3a3),
+    outer: Color(0xffffbd86),
+    far: Color(0xfff08a63),
+    middle: Color(0xffc9607a),
+    near: Color(0xfffdf6ef),
+  );
+
+  /// Dusk: the rest in both themes, and the day and the done day of the dark one.
+  static const dusk = (
+    sky: Color(0xff3a3565),
+    sun: Color(0xffffa869),
+    inner: Color(0xff8f5c85),
+    outer: Color(0xff5d4577),
+    far: Color(0xff54406f),
+    middle: Color(0xff2b2a50),
+    near: Color(0xff141626),
+  );
+
+  /// One's year: the stars are apricot, pale and faint.
+  static const night = (
+    sky: Color(0xff141626),
+    sun: Color(0xffffa869),
+    inner: Color(0xfff6f3f1),
+    outer: Color(0xff8d88b5),
+    far: Color(0xff54406f),
+    middle: Color(0xff2b2a50),
+    near: Color(0xff141626),
+  );
 }
 
 extension AppColorsOfContext on BuildContext {
@@ -101,23 +155,26 @@ abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
 
   static ThemeData _build(AppColors c, Brightness brightness) {
-    TextStyle style(double size, FontWeight weight, {double spacing = 0, double height = 1.4, bool lean = false}) =>
-        TextStyle(
-          fontFamily: 'HankenGrotesk',
-          fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: size,
-          fontWeight: weight,
-          fontStyle: lean ? FontStyle.italic : null,
-          letterSpacing: spacing,
-          height: height,
-          color: c.ink,
-        );
+    TextStyle style(double size, FontWeight weight, {double spacing = 0, double height = 1.4}) => TextStyle(
+      fontFamily: 'HankenGrotesk',
+      fontFeatures: const [FontFeature.tabularFigures()],
+      fontSize: size,
+      fontWeight: weight,
+      fontVariations: [FontVariation('wght', weight.value.toDouble())],
+      letterSpacing: spacing,
+      height: height,
+      color: c.ink,
+    );
     const regular = FontWeight.w400, semi = FontWeight.w600;
-    // Headings and big numbers lean like the logo.
-    TextStyle big(double size, double height) =>
-        style(size, FontWeight.w800, spacing: size * -0.045, height: height, lean: true);
-    const flat = RoundedRectangleBorder();
-    const sharp = BorderRadius.all(Radius.circular(3));
+    // Headings and big numbers: upright, between two of the font's weights, set close.
+    TextStyle big(double size, double height) => style(
+      size,
+      FontWeight.w500,
+      spacing: size * -0.05,
+      height: height,
+    ).copyWith(fontVariations: const [FontVariation('wght', 480)]);
+    const round = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(32)));
+    const field = BorderRadius.all(Radius.circular(28));
 
     return ThemeData(
       brightness: brightness,
@@ -168,47 +225,43 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(backgroundColor: c.bg, elevation: 0, scrolledUnderElevation: 0),
       dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: c.up,
-        modalBackgroundColor: c.up,
+        backgroundColor: c.bg,
+        modalBackgroundColor: c.bg,
         elevation: 0,
         modalElevation: 0,
         modalBarrierColor: const Color(0xaa000000),
-        shape: flat,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: c.up,
-        elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: sharp),
-      ),
+      dialogTheme: DialogThemeData(backgroundColor: c.up, elevation: 0, shape: round),
       // Underline borders without a line keep a floating label inside the fill.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.up2,
+        fillColor: c.up,
         hintStyle: TextStyle(color: c.dim),
         labelStyle: TextStyle(color: c.dim),
         floatingLabelStyle: TextStyle(color: c.dim),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        border: const UnderlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
-        enabledBorder: const UnderlineInputBorder(borderRadius: sharp, borderSide: BorderSide.none),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        border: const UnderlineInputBorder(borderRadius: field, borderSide: BorderSide.none),
+        enabledBorder: const UnderlineInputBorder(borderRadius: field, borderSide: BorderSide.none),
         focusedBorder: UnderlineInputBorder(
-          borderRadius: sharp,
+          borderRadius: field,
           borderSide: BorderSide(color: c.ink, width: 2),
         ),
       ),
       datePickerTheme: const DatePickerThemeData(
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: sharp),
-        dayShape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: sharp)),
+        shape: round,
+        dayShape: WidgetStatePropertyAll(CircleBorder()),
       ),
       timePickerTheme: const TimePickerThemeData(
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: sharp),
-        hourMinuteShape: RoundedRectangleBorder(borderRadius: sharp),
-        dayPeriodShape: RoundedRectangleBorder(borderRadius: sharp),
+        shape: round,
+        hourMinuteShape: StadiumBorder(),
+        dayPeriodShape: StadiumBorder(),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.ink, linearTrackColor: c.up2),
       textSelectionTheme: TextSelectionThemeData(cursorColor: c.ink, selectionHandleColor: c.ink),
-      cardTheme: const CardThemeData(elevation: 0, shape: flat),
+      cardTheme: const CardThemeData(elevation: 0, shape: round),
       // A note over the page: ink on the background's colour turned round.
       snackBarTheme: SnackBarThemeData(
         elevation: 0,
@@ -216,7 +269,7 @@ abstract final class AppTheme {
         backgroundColor: c.ink,
         contentTextStyle: style(16, semi).copyWith(color: c.bg),
         actionTextColor: c.bg,
-        shape: const RoundedRectangleBorder(borderRadius: sharp),
+        shape: const StadiumBorder(),
         insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       ),
     );

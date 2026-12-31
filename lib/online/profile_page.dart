@@ -210,7 +210,7 @@ class _FromEighteen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
           children: [
-            Lean('Profiles from 18', AppType.question, header: true),
+            Headline('Profiles from 18', AppType.question, header: true),
             const SizedBox(height: 16),
             Text('Until then nobody can find you here, and nothing about you is shown.', style: AppType.say),
             const SizedBox(height: 12),
@@ -282,7 +282,7 @@ class _AccountPageState extends State<AccountPage> {
           actions: [
             TextAction('Sign out anyway', () => Navigator.pop(context, true)),
             const SizedBox(width: 16),
-            SlantButton('Stay signed in', () => Navigator.pop(context, false)),
+            PillButton('Stay signed in', () => Navigator.pop(context, false)),
           ],
         ),
       ) ??

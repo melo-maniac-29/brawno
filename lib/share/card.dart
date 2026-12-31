@@ -141,7 +141,7 @@ final _theirs = RegExp(r'[\u0590-\u08ff\u0900-\u0fff\u3040-\u30ff\u3400-\u9fff\u
 TextStyle _own(TextStyle style, String text) => _theirs.hasMatch(text)
     ? TextStyle(
         fontSize: style.fontSize,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.3,
         color: style.color,
         inherit: false,
@@ -278,10 +278,10 @@ class ShareCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: SizedBox(
-                  width: 24,
+                  width: 10,
                   height: 10,
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(color: colors.hot, shape: const SkewBorder()),
+                    decoration: ShapeDecoration(color: colors.mark, shape: const CircleBorder()),
                   ),
                 ),
               ),
@@ -289,7 +289,7 @@ class ShareCard extends StatelessWidget {
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: '$day ', style: AppType.weight(700, 17)),
+                      TextSpan(text: '$day ', style: AppType.weight(600, 17)),
                       TextSpan(text: name),
                     ],
                   ),
@@ -342,7 +342,7 @@ class ShareCard extends StatelessWidget {
             children: [
               Expanded(child: Text(row.exercise, style: _own(AppType.list.copyWith(fontSize: 19), row.exercise))),
               if (row.other ?? (on.weights ? row.weight : null) case final right?)
-                Text(right, style: AppType.weight(700, 19).copyWith(height: 1.25)),
+                Text(right, style: AppType.weight(600, 19).copyWith(height: 1.25)),
             ],
           ),
         ),
@@ -405,7 +405,7 @@ class ShareCard extends StatelessWidget {
         if (on.name) ...[
           const BrandMark(size: 18),
           const SizedBox(width: 5),
-          Text('brawno', style: AppType.weight(700, 15)),
+          Text('brawno', style: AppType.weight(600, 15)),
         ],
       ],
     );
@@ -467,27 +467,12 @@ class _Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
-    child: ClipPath(
-      clipper: const _Rising(),
+    // The lower edge is round, as of a great circle.
+    child: ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.elliptical(ShareCard.width / 2, 36)),
       child: Image(image: image, fit: BoxFit.cover, alignment: at, gaplessPlayback: true),
     ),
   );
-}
-
-class _Rising extends CustomClipper<Path> {
-  const _Rising();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..addPolygon([
-      Offset.zero,
-      Offset(size.width, 0),
-      Offset(size.width, size.height - size.width * tan(6 * pi / 180)),
-      Offset(0, size.height),
-    ], true);
-
-  @override
-  bool shouldReclip(_Rising old) => false;
 }
 
 /// What the picture says, for someone who cannot see it: what is on it in this shape, and no more.

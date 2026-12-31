@@ -74,7 +74,7 @@ class _FormChoicesState extends State<FormChoices> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-          child: Semantics(header: true, child: Text('Often done wrong', style: AppType.weight(700, 17))),
+          child: Semantics(header: true, child: Text('Often done wrong', style: AppType.weight(600, 17))),
         ),
         _choice('The right way', null),
         for (final m in _mistakes) _choice(m.label, m.id),

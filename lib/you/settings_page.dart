@@ -221,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Text.rich(
                 TextSpan(
                   text: 'The plans and how-to texts are made with care. ',
-                  children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(700, 14))],
+                  children: [TextSpan(text: 'No coach has checked them.', style: AppType.weight(600, 14))],
                 ),
                 style: AppType.small.copyWith(color: dim),
               ),

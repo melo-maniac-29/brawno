@@ -269,7 +269,7 @@ class TabNav extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     // Large words shrink to fit, all four alike.
     double fit(double room) {
-      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w700));
+      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w600));
       var widest = 0.0;
       for (final (name, _) in _tabs) {
         final painter = TextPainter(
@@ -284,10 +284,7 @@ class TabNav extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
+      decoration: BoxDecoration(color: c.bg),
       child: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -319,7 +316,7 @@ class TabNav extends StatelessWidget {
                                   softWrap: false,
                                   textScaler: words,
                                   style: i == current
-                                      ? label.copyWith(fontWeight: FontWeight.w700)
+                                      ? label.copyWith(fontWeight: FontWeight.w600)
                                       : label.copyWith(color: c.dim),
                                 ),
                               ],

@@ -307,7 +307,7 @@ class _MeetPageState extends State<MeetPage> {
                         : was != null
                         ? '${firstName(meet.host)} changed the ${otherDay ? 'day' : 'time'}'
                         : '${meet.host.name} asks you to train',
-                    style: AppType.weight(700, 16),
+                    style: AppType.weight(600, 16),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -407,7 +407,7 @@ class _MeetPageState extends State<MeetPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: _two(
                   context,
-                  SlantButton('I can’t', _busy ? null : () => _answer(meet, false), wide: true),
+                  PillButton('I can’t', _busy ? null : () => _answer(meet, false), wide: true),
                   MainButton('I’m coming', _busy ? null : () => _answer(meet, true)),
                 ),
               )

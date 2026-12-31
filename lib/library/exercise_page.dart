@@ -154,7 +154,7 @@ class _ExercisePageState extends State<ExercisePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Lean(e.name, AppType.question.copyWith(fontSize: 40), header: true),
+                  Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
                   if (howText(e) case final how?) ...[
                     const SizedBox(height: 12),
                     Text(how, style: AppType.text.copyWith(fontSize: 18)),
@@ -240,7 +240,7 @@ class _ExercisePageState extends State<ExercisePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Your best', style: AppType.weight(700, 17)),
+              Text('Your best', style: AppType.weight(600, 17)),
               const SizedBox(height: 4),
               Semantics(
                 label: said,

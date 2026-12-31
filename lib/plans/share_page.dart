@@ -222,7 +222,7 @@ class _SharePageState extends State<SharePage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: Lean('Send ${data.name}', AppType.question, header: true),
+            child: Headline('Send ${data.name}', AppType.question, header: true),
           ),
           across(
             TextField(

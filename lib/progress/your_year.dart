@@ -138,7 +138,7 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Lean('${review.count}', AppType.time),
+            Headline('${review.count}', AppType.time),
             const SizedBox(height: 12),
             Text(said, style: AppType.say),
           ],
@@ -162,7 +162,7 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Lean(lift.now, AppType.time),
+            Headline(lift.now, AppType.time),
             const SizedBox(height: 12),
             Text('${lift.unit}. ${lift.then}', style: AppType.say),
           ],

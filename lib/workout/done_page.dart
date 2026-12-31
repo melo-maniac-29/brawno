@@ -156,7 +156,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     _arrive();
     final c = context.colors;
     final dim = AppType.text.copyWith(color: c.dim);
-    final head = AppType.weight(700, 17);
+    final head = AppType.weight(600, 17);
     final (:workout, :week, :routines) = data;
     final day = dayOf(workout.startedMs).weekday - 1;
     final sets = [
@@ -201,7 +201,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
                   final up = Curves.easeOut.transform((_moved.value * (_rise + _fillTime) / _rise).clamp(0, 1));
                   return Transform.translate(offset: Offset(0, 12 * (1 - up)), child: child);
                 },
-                child: Lean('Done', AppType.word),
+                child: Headline('Done', AppType.word),
               ),
               top: 32,
             ),

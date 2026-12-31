@@ -9,7 +9,6 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -142,7 +141,7 @@ class _Week extends StatelessWidget {
               child: mark == null
                   ? null
                   : DecoratedBox(
-                      decoration: ShapeDecoration(color: mark, shape: const SkewBorder()),
+                      decoration: ShapeDecoration(color: mark, shape: const CircleBorder()),
                     ),
             ),
             Expanded(

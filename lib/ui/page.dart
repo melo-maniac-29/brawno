@@ -194,7 +194,7 @@ class _NotLoaded extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 20,
       children: [
-        Lean('That did not load', AppType.day, header: true),
+        Headline('That did not load', AppType.day, header: true),
         Text('Your workouts are safe on this phone.', style: AppType.say),
       ],
     ),
@@ -331,7 +331,7 @@ class SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
     child: Semantics(
       header: true,
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
     ),
   );
 }
@@ -423,7 +423,7 @@ class SwitchRow extends StatelessWidget {
                   ],
                 ),
               ),
-              SlantSwitch(value),
+              PillSwitch(value),
             ],
           ),
         ),

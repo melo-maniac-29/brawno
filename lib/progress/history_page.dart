@@ -114,7 +114,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   Widget _name(Exercise e) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-    child: Lean(e.name, AppType.question.copyWith(fontSize: 40), header: true),
+    child: Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
   );
 
   Widget _body(BuildContext context, _Data data) {

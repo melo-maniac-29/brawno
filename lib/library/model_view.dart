@@ -185,7 +185,7 @@ class _ModelViewState extends State<ModelView> {
         children: [
           TextSpan(
             text: 'The movement needs internet the first time.',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
           TextSpan(text: ' After that it stays on your phone.'),
         ],

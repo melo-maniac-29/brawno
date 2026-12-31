@@ -92,7 +92,7 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
             spacing: 8,
             children: [
               // The largest number of the page, smaller only where it would not fit.
-              Flexible(child: Lean(number, AppType.number(2).copyWith(fontSize: isBigText(context) ? 72 : 96))),
+              Flexible(child: Headline(number, AppType.number(2).copyWith(fontSize: isBigText(context) ? 72 : 96))),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
@@ -244,7 +244,7 @@ class _EntryState extends State<_Entry> {
                 spacing: 8,
                 children: [
                   Flexible(
-                    child: Lean(
+                    child: Headline(
                       number,
                       AppType.number(
                         number.length,

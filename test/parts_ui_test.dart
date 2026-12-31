@@ -59,7 +59,7 @@ extension on WidgetTester {
 void main() {
   useAppFonts();
 
-  testWidgets('large leaning words begin on the margin, also a 1', (tester) async {
+  testWidgets('large words begin on the margin, also a 1', (tester) async {
     for (final (words, style) in [
       ('1:30', AppType.time),
       ('0:41', AppType.time),
@@ -70,7 +70,7 @@ void main() {
       ('Done', AppType.word),
       ('Lat pulldown', AppType.exercise),
     ]) {
-      await tester.put(Lean(words, style));
+      await tester.put(Headline(words, style));
       expect(await tester.inkLeft(find.text(words)), closeTo(24, 1), reason: words);
     }
   });
@@ -78,7 +78,7 @@ void main() {
   testWidgets('a long name gets smaller instead of breaking a word', (tester) async {
     const name = 'Chest, shoulders and triceps';
     for (final scale in [1.0, 2.0]) {
-      await tester.put(Lean(name, AppType.day, header: true), width: 320, textScale: scale);
+      await tester.put(Headline(name, AppType.day, header: true), width: 320, textScale: scale);
       expect(tester.takeException(), isNull);
       final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
       for (final word in name.split(' ')) {
@@ -91,8 +91,8 @@ void main() {
   });
 
   testWidgets('a number at the end of a name does not stand alone on a line', (tester) async {
-    await tester.put(Lean('Full body 1', AppType.day));
-    final words = find.descendant(of: find.byType(Lean), matching: find.byType(RichText));
+    await tester.put(Headline('Full body 1', AppType.day));
+    final words = find.descendant(of: find.byType(Headline), matching: find.byType(RichText));
     final paragraph = tester.renderObject<RenderParagraph>(words);
     double top(int at) =>
         paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
@@ -100,12 +100,12 @@ void main() {
     expect(find.bySemanticsLabel('Full body 1'), findsOneWidget);
   });
 
-  testWidgets('leaning letters grow by a fifth at most, the others with the phone', (tester) async {
+  testWidgets('large letters grow by a fifth at most, the others with the phone', (tester) async {
     await tester.put(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Lean('Rest', AppType.word),
+          Headline('Rest', AppType.word),
           Text('row', style: AppType.list),
         ],
       ),
@@ -133,8 +133,8 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    expect(tester.getSize(find.byType(BigButton).first).height, 72);
-    expect(tester.getSize(find.byType(StepButton).first), const Size(56, 56));
+    expect(tester.getSize(find.byType(BigButton).first).height, 64);
+    expect(tester.getSize(find.byType(StepButton).first), const Size(60, 60));
     expect(find.bySemanticsLabel('This week, Monday done, Friday to do'), findsOneWidget);
     semantics.dispose();
   });

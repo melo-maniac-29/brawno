@@ -211,7 +211,7 @@ class FacePicture extends StatelessWidget {
         width: size,
         height: size,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: AppColors.dark.planned, borderRadius: BorderRadius.circular(3)),
+        decoration: BoxDecoration(color: AppColors.dark.planned, shape: BoxShape.circle),
         child: Stack(
           fit: StackFit.expand,
           children: [

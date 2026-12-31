@@ -55,10 +55,7 @@ class DayRow extends StatelessWidget {
     final row = Container(
       constraints: BoxConstraints(minHeight: compact ? 56 : 80),
       padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
-      decoration: BoxDecoration(
-        color: lifted ? c.up : null,
-        border: line ? Border(bottom: BorderSide(color: c.line)) : null,
-      ),
+      decoration: BoxDecoration(color: lifted ? c.up : null),
       child: Row(
         spacing: 12,
         children: [

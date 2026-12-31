@@ -199,7 +199,7 @@ class _PlansTabState extends State<PlansTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Your plan', style: AppType.text.copyWith(color: context.colors.dim)),
-              Lean(plan.name, AppType.day.copyWith(fontSize: 36)),
+              Headline(plan.name, AppType.day.copyWith(fontSize: 36)),
               const SizedBox(height: 8),
               Text(days ?? 'No workout on any day', style: AppType.text),
             ],

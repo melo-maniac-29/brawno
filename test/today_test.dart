@@ -619,7 +619,7 @@ void main() {
         tester.view.physicalSize = size;
         await tester.answer();
         void seen(String name) {
-          expect(find.widgetWithText(Lean, name), findsOneWidget);
+          expect(find.widgetWithText(Headline, name), findsOneWidget);
           final start = tester.getRect(find.widgetWithText(BigButton, 'Start'));
           expect(start.bottom, lessThanOrEqualTo(tester.getRect(find.byType(TabNav)).top), reason: name);
           expect(tester.takeException(), isNull);

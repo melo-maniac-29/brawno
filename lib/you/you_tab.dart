@@ -160,7 +160,7 @@ class _YouTabState extends State<YouTab> {
               child: Row(
                 spacing: 16,
                 children: [
-                  Expanded(child: read(0, Lean('You', AppType.question, header: true))),
+                  Expanded(child: read(0, Headline('You', AppType.question, header: true))),
                   read(2, QuietAction('Settings', () => _open(const SettingsPage()))),
                 ],
               ),
@@ -207,7 +207,7 @@ class _YouTabState extends State<YouTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
             children: [
-              Lean('$count', AppType.word),
+              Headline('$count', AppType.word),
               Text(words, style: AppType.say),
             ],
           ),
@@ -223,7 +223,7 @@ class _YouTabState extends State<YouTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Lean('Nothing yet', AppType.day),
+          Headline('Nothing yet', AppType.day),
           Text('Do your first workout and you see here how it goes.', style: AppType.say),
         ],
       ),
@@ -257,7 +257,7 @@ class _YouTabState extends State<YouTab> {
         child: Row(
           children: [
             Expanded(
-              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(700, 16))),
+              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(600, 16))),
             ),
             IconButton(
               tooltip: 'Previous month',

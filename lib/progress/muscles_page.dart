@@ -10,7 +10,6 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -96,7 +95,7 @@ class _MusclesPageState extends State<MusclesPage> {
             Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: said.$1, style: AppType.weight(700, 18)),
+                  TextSpan(text: said.$1, style: AppType.weight(600, 18)),
                   if (said.$2 case final next?) TextSpan(text: ' $next'),
                 ],
               ),
@@ -156,7 +155,7 @@ class _MusclesPageState extends State<MusclesPage> {
     final bar = Container(
       height: fine ? 8 : 14,
       clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(color: c.up2, shape: const SlantBorder(radius: 2)),
+      decoration: ShapeDecoration(color: c.up2, shape: const StadiumBorder()),
       alignment: Alignment.centerLeft,
       child: FractionallySizedBox(
         widthFactor: sets / most,

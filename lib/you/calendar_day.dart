@@ -1,10 +1,9 @@
 import 'package:fit_app/ui/dates.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One day of the month. A day with a workout is bold over a slanted line; today is bold, over an
+/// One day of the month. A day with a workout is bold in a filled circle; today is bold, in a
 /// empty one while nothing is done.
 class CalendarDay extends StatelessWidget {
   const CalendarDay(this.day, {super.key, required this.now, required this.workouts, this.onTap});
@@ -24,33 +23,26 @@ class CalendarDay extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
+          // A day done is a filled circle and today a ring: told apart without the colours.
+          if (trained || today)
+            Container(
+              width: 40,
+              height: 40,
+              decoration: ShapeDecoration(
+                color: trained ? c.hot : null,
+                shape: CircleBorder(side: today ? BorderSide(color: c.ink, width: 2) : BorderSide.none),
+              ),
+            ),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               '${day.day}',
               style: AppType.text.copyWith(
-                color: trained || today ? c.ink : c.dim,
-                fontWeight: trained || today ? FontWeight.w700 : null,
+                color: trained ? c.onHot : (today ? c.ink : c.dim),
+                fontWeight: trained || today ? FontWeight.w600 : null,
               ),
             ),
           ),
-          if (trained || today)
-            Positioned(
-              bottom: 2,
-              child: Container(
-                width: 20,
-                height: 6,
-                // Told apart from a day done by its shape, not only by its colour.
-                decoration: ShapeDecoration(
-                  color: trained ? c.hot : null,
-                  shape: SlantBorder(
-                    radius: 0,
-                    lean: 0.56,
-                    side: trained ? BorderSide.none : BorderSide(color: c.ink, width: 1.5),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

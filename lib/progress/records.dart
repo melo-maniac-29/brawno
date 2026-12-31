@@ -103,7 +103,7 @@ class NewRecords extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text('Your best on that day', style: AppType.weight(700, 16))),
+          Semantics(header: true, child: Text('Your best on that day', style: AppType.weight(600, 16))),
           for (final one in found) Text(_line(one.exercise, one.set), style: AppType.text),
         ],
       ),

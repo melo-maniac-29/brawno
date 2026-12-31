@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +35,7 @@ class Rise extends StatelessWidget {
 /// The bright button, the grey one, and the grey one standing on the rest's level.
 enum BigKind { main, second, level }
 
-/// The large slanted button. It stands 16 from the sides of the page.
+/// The large pill. It stands 16 from the sides of the page.
 class BigButton extends StatefulWidget {
   const BigButton(
     this.label,
@@ -48,7 +47,7 @@ class BigButton extends StatefulWidget {
     this.says,
   });
 
-  /// Instead of 72, or of 92 for the tall one.
+  /// Instead of 64, or of 76 for the tall one.
   final double? height;
   final String label;
   final VoidCallback? onPressed;
@@ -85,7 +84,7 @@ class _BigButtonState extends State<BigButton> {
     final c = context.colors;
     final (background, words) = switch (widget.kind) {
       BigKind.main => (c.ink, c.bg),
-      BigKind.second => (c.up2, c.ink),
+      BigKind.second => (c.up, c.ink),
       BigKind.level => (c.bg, c.ink),
     };
     return Transform.scale(
@@ -96,17 +95,17 @@ class _BigButtonState extends State<BigButton> {
           statesController: _states,
           onPressed: widget.onPressed,
           style: FilledButton.styleFrom(
-            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 92 : 72)),
+            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 76 : 64)),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,
-            shape: const SlantBorder(),
+            shape: const StadiumBorder(),
             backgroundColor: background,
             foregroundColor: words,
-            disabledBackgroundColor: c.up2,
+            disabledBackgroundColor: c.up,
             disabledForegroundColor: c.dim,
             overlayColor: Colors.transparent,
-            textStyle: AppType.weight(750, widget.tall ? 24 : 20).copyWith(height: 1.25),
+            textStyle: AppType.weight(600, widget.tall ? 22 : 18).copyWith(height: 1.25),
             elevation: 0,
           ),
           child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
@@ -212,10 +211,10 @@ class ChosenMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 28,
-    height: 10,
+    width: 14,
+    height: 14,
     child: DecoratedBox(
-      decoration: ShapeDecoration(color: context.colors.ink, shape: const SkewBorder()),
+      decoration: ShapeDecoration(color: context.colors.ink, shape: const CircleBorder()),
     ),
   );
 }
@@ -230,11 +229,11 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
     child: action == null
-        ? Lean(title, AppType.question, header: true)
+        ? Headline(title, AppType.question, header: true)
         : Row(
             spacing: 16,
             children: [
-              Expanded(child: Lean(title, AppType.question, header: true)),
+              Expanded(child: Headline(title, AppType.question, header: true)),
               action!,
             ],
           ),
@@ -380,13 +379,10 @@ class _StepButtonState extends State<StepButton> {
         onTapCancel: _stop,
         onTap: widget.onStep == null ? null : tap,
         child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: widget.onLevel ? c.bg : c.up2,
-            shape: SkewBorder(radius: 3, inset: EdgeInsets.symmetric(vertical: 3, horizontal: widget.wide ? 8 : 3)),
-          ),
+          decoration: ShapeDecoration(color: widget.onLevel ? c.bg : c.up, shape: const StadiumBorder()),
           child: SizedBox(
-            width: widget.wide ? double.infinity : 56,
-            height: 56,
+            width: widget.wide ? double.infinity : 60,
+            height: 60,
             child: Center(child: Glyph(widget.glyph, color: widget.onStep == null ? c.dim : c.ink)),
           ),
         ),
@@ -441,7 +437,7 @@ class SetMark extends StatelessWidget {
             : mark.current
             ? c.ink
             : c.planned,
-        shape: const SkewBorder(),
+        shape: const StadiumBorder(),
       ),
     );
   }
@@ -477,7 +473,7 @@ class DayBars extends StatelessWidget {
       Widget block(Color color, {Widget? child}) => Container(
         height: 20,
         alignment: Alignment.center,
-        decoration: ShapeDecoration(color: color, shape: const SkewBorder()),
+        decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
         child: child,
       );
       final tick = Glyph(Glyphs.check, size: 16, stroke: 3.2, color: c.onHot);
@@ -528,7 +524,7 @@ class DayBars extends StatelessWidget {
                     painter
                       ..text = TextSpan(
                         text: d.day.substring(0, 3),
-                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(700, 14)),
+                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(600, 14)),
                       )
                       ..layout();
                     if (painter.width > room) letters = 1;
@@ -551,7 +547,7 @@ class DayBars extends StatelessWidget {
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.visible,
-                                style: d.today ? AppType.weight(700, 14) : AppType.small.copyWith(color: c.dim),
+                                style: d.today ? AppType.weight(600, 14) : AppType.small.copyWith(color: c.dim),
                               ),
                             ],
                           ),
@@ -572,9 +568,8 @@ class _FromLeft extends CustomClipper<Rect> {
   const _FromLeft(this.part);
   final double part;
 
-  // The lean reaches past the box on both sides.
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(-4, 0, (size.width + 8) * part, size.height);
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * part, size.height);
 
   @override
   bool shouldReclip(_FromLeft old) => old.part != part;
@@ -714,7 +709,7 @@ class BigCode extends StatelessWidget {
     child: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Lean(
+      child: Headline(
         codeGroups(code),
         AppType.sheet.copyWith(fontSize: 40, letterSpacing: 0, color: context.colors.ink),
         semanticsLabel: codeSays(code),

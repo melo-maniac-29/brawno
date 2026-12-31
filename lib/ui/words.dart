@@ -2,7 +2,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A few choices as words in a row that wraps. The one chosen has a line under it.
+/// A few choices as words in a row that wraps. The one chosen is a filled pill.
 class ChosenWords<T> extends StatelessWidget {
   const ChosenWords(this.options, this.chosen, this.onChoose, {super.key});
   final Map<T, String> options;
@@ -29,11 +29,14 @@ class ChosenWords<T> extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Container(
-                padding: const EdgeInsets.only(bottom: 2),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: on ? c.ink : Colors.transparent, width: 3)),
+                constraints: const BoxConstraints(minHeight: 40, minWidth: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: ShapeDecoration(color: on ? c.ink : c.up, shape: const StadiumBorder()),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: AppType.weight(on ? 600 : 500, 16).copyWith(color: on ? c.bg : c.ink),
                 ),
-                child: Text(label, style: AppType.weight(on ? 700 : 500, 16).copyWith(color: on ? c.ink : c.dim)),
               ),
             ),
           ),
@@ -43,7 +46,7 @@ class ChosenWords<T> extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(spacing: 24, children: [for (final MapEntry(:key, :value) in options.entries) word(key, value)]),
+      child: Wrap(spacing: 8, children: [for (final MapEntry(:key, :value) in options.entries) word(key, value)]),
     );
   }
 }

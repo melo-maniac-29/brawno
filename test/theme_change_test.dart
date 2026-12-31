@@ -26,10 +26,12 @@ import 'you_data.dart' show finished;
 /// The words and icons on the page drawn in the ink or the dim of [colors].
 List<String> drawnIn(WidgetTester tester, AppColors colors) {
   final found = <String>[];
+  // The ink of one theme is the ground of the other, so words on a button are not a left-over.
+  final now = identical(colors, AppColors.dark) ? AppColors.light : AppColors.dark;
   for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>()) {
     paragraph.text.visitChildren((span) {
       final color = span.style?.color;
-      if (span is TextSpan && span.text != null && (color == colors.ink || color == colors.dim)) {
+      if (span is TextSpan && span.text != null && (color == colors.ink || color == colors.dim) && color != now.bg && color != now.onHot) {
         found.add(span.text!);
       }
       return true;

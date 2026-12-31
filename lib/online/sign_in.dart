@@ -141,7 +141,7 @@ class _SignInState extends State<_SignIn> {
                     'Month',
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: SlantButton(
+                      child: PillButton(
                         _month == null ? 'Choose a month' : _months[_month! - 1],
                         _chooseMonth,
                         trailing: Icons.expand_more,

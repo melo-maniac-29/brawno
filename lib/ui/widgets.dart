@@ -23,13 +23,12 @@ class MainButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(double.infinity, 60),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        shape: const SlantBorder(),
+        shape: const StadiumBorder(),
         backgroundColor: c.ink,
         foregroundColor: c.bg,
-        disabledBackgroundColor: c.up2,
+        disabledBackgroundColor: c.up,
         disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleLarge!
-            .copyWith(fontStyle: FontStyle.normal, fontWeight: FontWeight.w700, letterSpacing: 0),
+        textStyle: Theme.of(context).textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
         elevation: 0,
       ),
       child: _withIcon(icon, Text(label, textAlign: TextAlign.center)),
@@ -50,9 +49,9 @@ Widget _withIcon(IconData? icon, Widget label, {IconData? after}) => icon == nul
         ],
       );
 
-/// A slanted button on the page: 40 px to the eye, 48 to the finger.
-class SlantButton extends StatelessWidget {
-  const SlantButton(
+/// A pill on the page: 40 px to the eye, 48 to the finger.
+class PillButton extends StatelessWidget {
+  const PillButton(
     this.label,
     this.onPressed, {
     super.key,
@@ -91,11 +90,11 @@ class SlantButton extends StatelessWidget {
         minimumSize: Size(wide ? double.infinity : 48, 40),
         tapTargetSize: MaterialTapTargetSize.padded,
         padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20, vertical: 8),
-        shape: const SlantBorder(),
-        backgroundColor: solid ? c.ink : c.up2,
+        shape: const StadiumBorder(),
+        backgroundColor: solid ? c.ink : c.up,
         foregroundColor: solid ? c.bg : c.ink,
         textStyle: Theme.of(context).textTheme.labelLarge!
-            .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w700),
+            .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w600),
         elevation: 0,
       ),
       child: _withIcon(
@@ -195,7 +194,7 @@ class Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22, fontStyle: FontStyle.normal);
+    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       child: Semantics(
@@ -245,10 +244,10 @@ class ExerciseImage extends StatelessWidget {
         child: Center(
           child: SizedBox(
             key: const ValueKey('no picture'),
-            width: 34,
-            height: 12,
+            width: 16,
+            height: 16,
             child: DecoratedBox(
-              decoration: ShapeDecoration(color: context.colors.up2, shape: const SlantBorder()),
+              decoration: ShapeDecoration(color: context.colors.up2, shape: const CircleBorder()),
             ),
           ),
         ),
@@ -462,9 +461,9 @@ class _OnScreenState extends State<OnScreen> {
   }
 }
 
-/// The switch of the design: a slanted block in a slanted slot.
-class SlantSwitch extends StatelessWidget {
-  const SlantSwitch(this.value, {super.key});
+/// The switch of the design: a pill with a round knob.
+class PillSwitch extends StatelessWidget {
+  const PillSwitch(this.value, {super.key});
   final bool value;
 
   @override
@@ -474,7 +473,7 @@ class SlantSwitch extends StatelessWidget {
       width: width,
       height: height,
       padding: const EdgeInsets.all(4),
-      decoration: ShapeDecoration(color: color, shape: const SlantBorder(radius: 2)),
+      decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
       child: child,
     );
     return block(

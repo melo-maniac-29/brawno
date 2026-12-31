@@ -123,8 +123,8 @@ class LiftRow extends StatelessWidget {
         : Text(
             right,
             style: stronger && help || right.length > 9
-                ? AppType.weight(700, 17)
-                : AppType.weight(800, 26).copyWith(fontStyle: FontStyle.italic, height: 1.1),
+                ? AppType.weight(600, 17)
+                : AppType.weight(600, 26).copyWith(height: 1.1),
           );
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

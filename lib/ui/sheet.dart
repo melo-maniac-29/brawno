@@ -15,7 +15,7 @@ class SheetPage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Lean(title, AppType.sheet, header: true)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Headline(title, AppType.sheet, header: true)),
         ...children,
       ],
     ),

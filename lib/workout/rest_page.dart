@@ -74,7 +74,7 @@ class RestPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(name.isEmpty ? 'Next' : 'Next, ${name.toLowerCase()}', style: dim),
-            if (line.isNotEmpty) Lean(line, AppType.next),
+            if (line.isNotEmpty) Headline(line, AppType.next),
           ],
         );
       }
@@ -82,7 +82,7 @@ class RestPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Next', style: dim),
-          Lean(listName(row.exercise), AppType.next),
+          Headline(listName(row.exercise), AppType.next),
           const SizedBox(height: 4),
           Text([name, line].where((part) => part.isNotEmpty).join(', '), style: AppType.text.copyWith(fontSize: 18)),
         ],
@@ -109,7 +109,7 @@ class RestPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Rest', style: dim),
-            Lean(formatClock(shown), AppType.time),
+            Headline(formatClock(shown), AppType.time),
           ],
         ),
       ),
@@ -120,7 +120,7 @@ class RestPage extends StatelessWidget {
       readAt(3, TogetherOnRest(actions.together)),
     ];
     final did = [
-      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
+      if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
       if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
     ];
     final buttons = Padding(
@@ -211,7 +211,7 @@ class RestPage extends StatelessWidget {
             child: Text.rich(
               TextSpan(
                 text: 'or ',
-                children: [TextSpan(text: listName(or.exercise), style: AppType.weight(700, 16))],
+                children: [TextSpan(text: listName(or.exercise), style: AppType.weight(600, 16))],
               ),
               style: AppType.text,
             ),
@@ -266,7 +266,7 @@ class RestPage extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('You did', style: AppType.text.copyWith(color: context.colors.dim)),
-                        Text(words, style: AppType.weight(700, 20)),
+                        Text(words, style: AppType.weight(600, 20)),
                       ],
                     ),
                   ),

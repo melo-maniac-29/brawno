@@ -73,7 +73,7 @@ class TeamEntry extends StatelessWidget {
         if (quiet) return QuietAction(label, open);
         return Padding(
           padding: padding,
-          child: SlantButton(label, open, wide: true, icon: Icons.group_outlined),
+          child: PillButton(label, open, wide: true, icon: Icons.group_outlined),
         );
       },
     );

@@ -150,7 +150,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: Semantics(
                 header: true,
-                child: Text(group, style: AppType.weight(700, 14).copyWith(color: context.colors.dim)),
+                child: Text(group, style: AppType.weight(600, 14).copyWith(color: context.colors.dim)),
               ),
             ),
           for (final muscle in muscles)
@@ -237,7 +237,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                         children: [
                           Semantics(
                             header: true,
-                            child: Text('Which one looks like it?', style: AppType.weight(700, 17)),
+                            child: Text('Which one looks like it?', style: AppType.weight(600, 17)),
                           ),
                           Text(
                             'Then you see that movement. You can leave it out.',

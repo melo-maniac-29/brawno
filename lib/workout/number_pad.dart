@@ -5,7 +5,6 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -41,8 +40,8 @@ class PadKey extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         backgroundColor: ok ? c.ink : c.up2,
         foregroundColor: ok ? c.bg : c.ink,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3))),
-        textStyle: AppType.weight(750, 20),
+        shape: const StadiumBorder(),
+        textStyle: AppType.weight(600, 20),
         elevation: 0,
       ),
       onPressed: onPressed,
@@ -125,8 +124,8 @@ class _NumberPadState extends State<NumberPad> {
             visualDensity: VisualDensity.standard,
             backgroundColor: on ? c.ink : c.up2,
             foregroundColor: on ? c.bg : c.ink,
-            shape: const SlantBorder(),
-            textStyle: AppType.weight(800, 17).copyWith(fontStyle: FontStyle.italic),
+            shape: const StadiumBorder(),
+            textStyle: AppType.weight(600, 17),
             elevation: 0,
           ),
           onPressed: () => _choose(grams),
@@ -232,7 +231,7 @@ class _NumberPadState extends State<NumberPad> {
                 spacing: 8,
                 children: [
                   Flexible(
-                    child: Lean(
+                    child: Headline(
                       number,
                       AppType.number(
                         number.length,

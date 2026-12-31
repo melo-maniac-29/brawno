@@ -8,7 +8,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -70,7 +69,7 @@ class _Question extends StatelessWidget {
                   children: [
                     Padding(
                       padding: EdgeInsets.fromLTRB(24, 12, 24, gap),
-                      child: Lean(words, AppType.question, header: true),
+                      child: Headline(words, AppType.question, header: true),
                     ),
                     ...answers,
                     ?within,
@@ -277,14 +276,14 @@ class _Answer extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: AppType.weight(700, 22).copyWith(height: 1.2)),
+                        Text(name, style: AppType.weight(600, 22).copyWith(height: 1.2)),
                         Text(under, style: AppType.text.copyWith(color: c.dim)),
                       ],
                     ),
                   ),
                   if (marked)
                     DecoratedBox(
-                      decoration: ShapeDecoration(color: c.ink, shape: const SkewBorder()),
+                      decoration: ShapeDecoration(color: c.ink, shape: const StadiumBorder()),
                       child: const SizedBox(width: 28, height: 10),
                     ),
                 ],
@@ -317,7 +316,7 @@ class _Day extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: DecoratedBox(
-          decoration: ShapeDecoration(color: on ? c.ink : c.up2, shape: const SkewBorder(radius: 3)),
+          decoration: ShapeDecoration(color: on ? c.ink : c.up2, shape: const StadiumBorder()),
           child: SizedBox(
             height: 88,
             child: Center(

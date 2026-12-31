@@ -231,7 +231,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
         child: TextField(
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          style: AppType.weight(700, 20),
+          style: AppType.weight(600, 20),
           onChanged: (_) => _change(() {}),
           decoration: const InputDecoration(labelText: 'Name'),
         ),

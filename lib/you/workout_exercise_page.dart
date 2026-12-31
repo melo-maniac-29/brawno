@@ -149,7 +149,7 @@ class _SetSheetState extends State<_SetSheet> {
             spacing: 8,
             children: [
               Flexible(
-                child: Lean(text, AppType.number(text.length, large: large).copyWith(fontSize: large ? 52 : 66)),
+                child: Headline(text, AppType.number(text.length, large: large).copyWith(fontSize: large ? 52 : 66)),
               ),
               if (unit.isNotEmpty)
                 Padding(
@@ -203,7 +203,7 @@ class _SetSheetState extends State<_SetSheet> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Lean(widget.name, AppType.sheet, header: true),
+          child: Headline(widget.name, AppType.sheet, header: true),
         ),
         for (final field in fieldsFor(widget.exercise)) _number(context, field),
         Padding(

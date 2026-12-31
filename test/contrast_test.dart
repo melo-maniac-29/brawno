@@ -16,9 +16,9 @@ double _ratio(Color a, Color b) {
 void main() {
   for (final (name, c) in [('dark', AppColors.dark), ('light', AppColors.light)]) {
     test('$name: words', () {
-      for (final (under, ground) in [('bg', c.bg), ('up', c.up), ('up2', c.up2)]) {
-        // dim on up2 is also every turned-off button.
-        for (final (words, color) in [('ink', c.ink), ('dim', c.dim), ('hot', c.hot)]) {
+      for (final (under, ground) in [('bg', c.bg), ('up', c.up)]) {
+        // dim on up is also every turned-off button.
+        for (final (words, color) in [('ink', c.ink), ('dim', c.dim)]) {
           expect(_ratio(color, ground), greaterThanOrEqualTo(4.5), reason: '$words on $under');
         }
       }
@@ -26,13 +26,13 @@ void main() {
     });
 
     test('$name: shapes', () {
-      // Day bars, set marks and the marks of a year, on pages and sheets. None of them stands on up2.
-      for (final (under, ground) in [('bg', c.bg), ('up', c.up)]) {
-        for (final (shape, color) in [('planned', c.planned), ('hot', c.hot), ('ink', c.ink)]) {
+      // Days, set marks and the dots of a year. Sheets have the ground of the page.
+      for (final (under, ground) in [('bg', c.bg)]) {
+        for (final (shape, color) in [('planned', c.planned), ('mark', c.mark), ('ink', c.ink)]) {
           expect(_ratio(color, ground), greaterThanOrEqualTo(3), reason: '$shape on $under');
         }
       }
-      expect(_ratio(c.onHot, c.hot), greaterThanOrEqualTo(3), reason: 'the tick on what is done');
+      expect(_ratio(c.onHot, c.hot), greaterThanOrEqualTo(4.5), reason: 'what stands on done');
     });
   }
 
