@@ -11,7 +11,7 @@ use serde_json::value::RawValue;
 use crate::{
     coach::canonical,
     db::{from_json, migrate, to_json},
-    weeks, CoachChange, CoachClient, CoachWaiting, Plan, Result, Routine, Store, Week,
+    weeks, CoachChange, CoachClient, CoachWaiting, CoachWeight, Plan, Result, Routine, Store, Week,
 };
 
 const MIGRATIONS: &[&str] = &["
@@ -46,6 +46,8 @@ CREATE TABLE changes (
     as_week INTEGER NOT NULL,
     PRIMARY KEY (relation, key)
 );
+", "
+ALTER TABLE clients ADD COLUMN weight_ms INTEGER;
 "];
 
 /// The name of a week made for someone who had none.
@@ -172,14 +174,15 @@ impl Book {
         )?)
     }
 
-    /// The latest body weight the client shares, in grams.
-    pub fn weight(&self, account: &str, relation: &str) -> Result<Option<i64>> {
+    /// The latest body weight the client shares.
+    pub fn weight(&self, account: &str, relation: &str) -> Result<Option<CoachWeight>> {
         self.there(account, relation)?;
-        Ok(self.db.query_row(
-            "SELECT weight FROM clients WHERE relation = ?1",
+        let (grams, at_ms): (Option<i64>, Option<i64>) = self.db.query_row(
+            "SELECT weight, weight_ms FROM clients WHERE relation = ?1",
             [relation],
-            |r| r.get(0),
-        )?)
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(grams.map(|grams| CoachWeight { grams, at_ms }))
     }
 
     /// Takes in the training, and if `request` was sent, what became of it. An answer for another
@@ -219,10 +222,15 @@ impl Book {
                 [relation, &slot.key, &to_json(slot)?],
             )?;
         }
-        let weight = training.weights.first().map(|w| w.grams);
+        let weight = training.weights.first();
         tx.execute(
-            "UPDATE clients SET seq = ?2, weight = ?3 WHERE relation = ?1",
-            params![relation, training.seq, weight],
+            "UPDATE clients SET seq = ?2, weight = ?3, weight_ms = ?4 WHERE relation = ?1",
+            params![
+                relation,
+                training.seq,
+                weight.map(|w| w.grams),
+                weight.map(|w| w.at_ms)
+            ],
         )?;
         // The list may still say that something is asked, from before this was read.
         tx.execute(
@@ -755,4 +763,32 @@ fn add_workout(db: &Connection, routines: &[Routine], workout: &api::Workout) ->
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_version_1_file_with_data_keeps_the_weight_and_gets_its_date_with_the_next_reading() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("clients.db");
+        let path = path.to_str().unwrap();
+        let mut db = Connection::open(path).unwrap();
+        migrate(&mut db, &MIGRATIONS[..1]).unwrap();
+        db.execute_batch(
+            "INSERT INTO clients (relation, account, data, seq, weight) VALUES ('1', 't', '{}', 3, 72500);",
+        )
+        .unwrap();
+        drop(db);
+
+        let mut book = Book::open(path).unwrap();
+        let old = book.weight("t", "1").unwrap().unwrap();
+        assert_eq!((old.grams, old.at_ms), (72500, None));
+        let read = r#"{"relation":"1","seq":4,"slots":[],"log":[],"lost":[],
+            "weights":[{"at_ms":86400000,"grams":73000},{"at_ms":1000,"grams":70000}]}"#;
+        book.apply_training("t", "1", None, read).unwrap();
+        let new = book.weight("t", "1").unwrap().unwrap();
+        assert_eq!((new.grams, new.at_ms), (73000, Some(86400000)));
+    }
 }

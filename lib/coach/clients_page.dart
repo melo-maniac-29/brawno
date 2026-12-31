@@ -94,6 +94,20 @@ Standing standing(CoachClient client, DateTime now, {List<CoachChange> asks = co
   return (words: done >= planned ? 'All done this week' : '$done of $planned done', rank: rank);
 }
 
+/// Days counted as not done come from what their phone last sent. Said where the last workout it sent
+/// is older than the latest of them: it may have nothing newer, or not have sent it.
+String? countedFrom(CoachClient client, DateTime now) {
+  final monday = weekStart(now);
+  if (client.weekOf != dateText(monday)) return null;
+  final open = plannedSince(client, now) & ~client.done & ((1 << (now.weekday - 1)) - 1);
+  if (open == 0) return null;
+  final last = client.lastTrained;
+  if (last == null) return 'No workout from their phone yet.';
+  final day = dayOf(last);
+  if (!day.isBefore(daysFrom(monday, 7)[open.bitLength - 1])) return null;
+  return 'Counted from their last workout here, ${relativeDay(day, now, inText: true)}.';
+}
+
 typedef _Row = ({CoachClient client, Standing standing});
 
 class ClientsPage extends StatefulWidget {
@@ -276,9 +290,12 @@ class _Client extends StatelessWidget {
         if (current && (mask | client.done) & (1 << i) != 0)
           (day: weekdayNames[i], done: client.done & (1 << i) != 0, today: i == now.weekday - 1),
     ];
+    // An ask stands first, and counts nothing.
+    final counted = standing.rank == 0 ? null : countedFrom(client, now);
     final says = [
       client.name,
       standing.words[0].toLowerCase() + standing.words.substring(1),
+      ?counted,
       if (planned.isNotEmpty) 'planned ${_listed(planned)}',
       if (planned.isNotEmpty || done.isNotEmpty) done.isEmpty ? 'none done' : '${_listed(done)} done',
       if (waiting) 'your changes are waiting to be sent',
@@ -313,6 +330,7 @@ class _Client extends StatelessWidget {
                       children: [
                         Text(client.name, style: AppType.weight(650, 17)),
                         Text(standing.words, style: dim),
+                        if (counted != null) Text(counted, style: dim),
                         if (waiting) Text('Your changes are waiting to be sent', style: dim),
                       ],
                     ),

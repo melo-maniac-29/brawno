@@ -529,6 +529,14 @@ pub struct CoachClient {
     pub waiting: i64,
 }
 
+/// A client's latest body weight, and when it was weighed. A file from before the date was kept has
+/// none until the client is read again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoachWeight {
+    pub grams: i64,
+    pub at_ms: Option<i64>,
+}
+
 /// What the trainer's page of a client needs besides the week.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoachWaiting {

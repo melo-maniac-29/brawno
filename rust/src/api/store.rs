@@ -650,7 +650,7 @@ pub fn book_cursors(account: String, relation: String) -> Result<(i64, i64)> {
     book(|b| b.cursors(&account, &relation))
 }
 
-pub fn book_weight(account: String, relation: String) -> Result<Option<i64>> {
+pub fn book_weight(account: String, relation: String) -> Result<Option<CoachWeight>> {
     book(|b| b.weight(&account, &relation))
 }
 
