@@ -47,6 +47,8 @@ impl Row {
                 id: self.owner_id,
                 handle: self.handle,
                 name: self.author,
+                avatar: String::new(),
+                may_name: false,
             },
             id: self.id,
             title: self.title,

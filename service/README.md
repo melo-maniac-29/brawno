@@ -62,7 +62,8 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/sessions/current` | Sign out | yes |
 | `DELETE /v1/sessions` | Sign out everywhere | yes |
 | `GET /v1/me` | Your account | yes |
-| `PUT /v1/me/profile` | Name, handle, line, town, links | yes |
+| `PUT /v1/me/profile` | Name, handle, line, town, links, [avatar](#the-profile) | yes |
+| `GET`, `PUT /v1/me/shown` | [What your profile shows](#the-profile) | yes |
 | `DELETE /v1/me` | Delete the account and everything in it | yes |
 | `GET /v1/me/following`, `/followers`, `/blocks`, `/plans` | Your lists | yes |
 | `GET /v1/profiles/{handle}` | A public profile | no |
@@ -88,6 +89,66 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/teams/{team}/members/{account}` | Leave (your own id), or remove someone (host) | yes |
 | `DELETE /v1/teams/{team}` | End it for everyone (host) | yes |
 | `GET /v1/teams/{team}/socket` | The web socket of the session | yes |
+
+## The profile
+
+The types are in [`rust/api/src/lib.rs`](../rust/api/src/lib.rs) and [`shown.rs`](../rust/api/src/shown.rs).
+
+**Avatar.** `a1` and eleven small letters, such as `a1bfkaaacbdaa`. In `PUT /v1/me/profile`, leaving `avatar` out
+keeps the one there is (older apps do not know it) and `""` takes it away. It comes back in `GET /v1/me`, a
+profile, and each person of the lists (following, followers, friends, blocked), invitations and coaching, left out
+when there is none.
+
+**What is shown** is three parts, each with `"for"`: `nobody` (at first), `friends` or `anyone`; the week never
+`anyone`. And `may_name`. `PUT /v1/me/shown` always carries the whole of it, at most 1 KB, and replaces what was
+there. A part left out is `nobody`. A part that is `nobody` has no `data`, and what was stored of it is deleted at
+once. A part may be `friends` or `anyone` without `data`, while there is nothing to show yet. No `Write-Id` is
+needed: sending it again changes nothing.
+
+```json
+PUT /v1/me/shown
+{
+  "n": 1798700000000,
+  "year": { "for": "anyone", "data": { "weeks": "------------------------------0123012301230123012301", "to": "2026-12-21" } },
+  "lift": { "for": "friends", "data": { "exercise": "barbell-squat", "reps": 5, "from": "2026-10", "weights": [60000, null, 72500] } },
+  "week": { "for": "friends", "data": { "of": "2026-12-28", "days": [{ "name": "Legs and glutes", "done": 1 }, null, null, { "name": "Back", "done": 0 }, null, null, null] } },
+  "may_name": true
+}
+```
+
+The answer is what is stored now, in the same shape, and so is `GET /v1/me/shown` (before the first `PUT`:
+`{"n":0,"year":{"for":"nobody"},"lift":{"for":"nobody"},"week":{"for":"nobody"},"may_name":false}`).
+
+- **`n`** grows with every change: the time, or the last answer's `n` plus one if that is higher. A request whose
+  `n` is not above the stored one can only take away (a narrower `for`, `may_name` off), never widen or replace, so
+  one that arrives late undoes nothing.
+- **Weeks that are over.** `year.to` is the Monday of a week that has ended, and `lift` reaches no later than this
+  month: the app puts in it only what was done in weeks that are over.
+- **Limits.** `weeks` is 52 characters, `-` only at the start; `weights` 1 to 12 grams with a first and a last;
+  `exercise` one of the catalogue that is done with reps; `days` exactly seven; a day's `name` at most 24 letters.
+- A change counts as one of the day's writes. What takes away is never stopped by the limit.
+- Under 18: `adults_only`. Without a saved name: `name_needed`.
+
+**Seeing it.** `GET /v1/profiles/{handle}` gives `year`, `lift` and `week` as the `data` above, each only if the one
+asking may see it. There is no `for` there and no sign of a part that is hidden.
+
+```json
+GET /v1/profiles/meera
+{ "id": "…", "handle": "meera", "name": "Meera", "line": "", "town": "", "links": [], "avatar": "a1bfkaaacbdaa",
+  "follows": true, "follows_me": true,
+  "year": { "weeks": "…", "to": "2026-12-21" }, "week": { "of": "2026-12-28", "days": ["…"] } }
+```
+
+| Who asks | Sees a part for `friends` | for `anyone` |
+|---|---|---|
+| The person | yes | yes |
+| A friend: each follows the other, both 18 or older | yes | yes |
+| Another signed-in adult, also a follower or one followed | no | yes |
+| Under 18, or signed out | no | no |
+| Either has blocked the other | `not_found`, the whole profile | `not_found` |
+
+A part out of date is left out: the week 8 days after its Monday, the year 52 weeks after `to`, the exercise 12
+months after its last month.
 
 ## Team workouts
 

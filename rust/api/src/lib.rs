@@ -5,6 +5,7 @@
 //! [`WRITE_ID`] header made by the phone: sending the same write again does nothing again.
 
 pub mod coach;
+pub mod shown;
 pub mod team;
 
 use fit_plan::Place;
@@ -66,6 +67,11 @@ pub struct ProfileEdit {
     pub town: String,
     #[serde(default)]
     pub links: Vec<Link>,
+    /// The one exception to "left out is emptied", as apps from before it do not know it: left out,
+    /// it stays; `""` takes it away. Else `a1` and eleven small letters, one for each choice. Which
+    /// letters mean what is the app's alone, and one it does not know shows the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -79,6 +85,19 @@ pub struct Profile {
     /// Whether the signed-in account asking follows this one. Left out when not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub follows: bool,
+    /// Whether this one follows the account asking. With `follows`, they are friends.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follows_me: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub avatar: String,
+    /// The three parts, on the profile alone. Each is there only if the account asking may see it
+    /// and it is not out of date. Nothing tells a hidden one from one that is not there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub year: Option<shown::Year>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift: Option<shown::Lift>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week: Option<shown::Week>,
 }
 
 /// Your own account.
@@ -100,6 +119,12 @@ pub struct Person {
     pub id: String,
     pub handle: Option<String>,
     pub name: String,
+    /// As [`Profile::avatar`]. Left out when there is none, and in the author of a plan.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub avatar: String,
+    /// In the list of friends alone: they allow their name on your pictures.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_name: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

@@ -40,6 +40,11 @@ impl Account {
             line: self.line,
             town: self.town,
             follows: false,
+            follows_me: false,
+            avatar: String::new(),
+            year: None,
+            lift: None,
+            week: None,
         })
     }
 }
@@ -357,6 +362,8 @@ async fn list(call: &Call, query: &str) -> Answer {
             id: r.id,
             handle: r.handle,
             name: r.name,
+            avatar: String::new(),
+            may_name: false,
         },
     ))
 }

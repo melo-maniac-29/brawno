@@ -282,6 +282,8 @@ pub async fn preview(call: &mut Call) -> Answer {
             id: found.trainer_id,
             handle: found.handle,
             name: found.name,
+            avatar: String::new(),
+            may_name: false,
         },
         expires_at: found.expires_at,
     })
@@ -355,6 +357,8 @@ impl Named {
             id: self.id,
             handle: self.handle,
             name: self.name,
+            avatar: String::new(),
+            may_name: false,
         }
     }
 }
@@ -749,6 +753,8 @@ pub async fn clients(call: &mut Call) -> Answer {
                 id: r.client_id,
                 handle: r.handle,
                 name: r.name,
+                avatar: String::new(),
+                may_name: false,
             },
             from_ms: r.from_ms,
             sharing: Sharing {
