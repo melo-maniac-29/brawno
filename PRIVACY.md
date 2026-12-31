@@ -101,16 +101,20 @@ time of day.
 | My week | This week's seven days: the name of the workout and how many you did. It says when you are out | Friends only |
 
 A friend is someone you follow who follows you, both 18 or older. "Anyone" means anyone 18 or older who is signed in;
-without an account, and under 18, nobody sees these parts. The year and the exercise only hold weeks that are over, so
-that nobody can tell from them on which day you trained. You also say whether friends may put your name on pictures
+without an account, and under 18, nobody sees these parts. You also say whether friends may put your name on pictures
 they share.
 
-**How long it is kept:** each time your phone sends it, it replaces what was there. Choosing Nobody deletes that part
-at once, and deleting your account deletes all of it. A part that has become old (a week that is over, a year without
-anything newer, an exercise not done for 12 months) is shown to nobody, and stays stored until your phone replaces it
-or you delete it. Blocking someone or no longer following them stops them seeing it at once. Signing out keeps it,
-like the rest of your profile. Cloudflare can restore the database as it was for some days afterwards (7 on the free
-plan).
+**What others can still work out.** The year and the exercise only hold weeks that are over, so they do not say on
+which day you trained. But your phone sends them the first time you open the app after a week has ended, so somebody
+who looks every day can see on which day that was. And "My week" changes as you train, so a friend who looks often can
+see when a workout of the week was done. No time of day is stored with any of it.
+
+**How long it is kept:** what your phone sends replaces what was there. Choosing Nobody deletes that part as soon as
+your phone is connected, and deleting your account deletes all of it. A part that has become old (a week that is over,
+a year without anything newer, an exercise not done for 12 months) is shown to nobody else and deleted within a day;
+your choice of who may see that part stays. Blocking someone or no longer following them stops them seeing it as soon
+as your phone is connected. Signing out keeps it, like the rest of your profile. Cloudflare can restore the database
+as it was for some days afterwards (7 on the free plan).
 
 ### Team workouts
 
