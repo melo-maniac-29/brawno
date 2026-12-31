@@ -33,6 +33,7 @@ const state = (audience = 'anyone', changes = {}) => ({
   ...changes,
 })
 const NOTHING = { year: { for: 'nobody' }, lift: { for: 'nobody' }, week: { for: 'nobody' }, may_name: false }
+const none = (n = ++counter) => ({ n, ...NOTHING })
 
 const person = async (born) => {
   const handle = `h${hex(6)}`
@@ -104,21 +105,94 @@ test('the whole is kept and replaced, and choosing nobody deletes at once', asyn
   assert.deepEqual(await show(me, second), second)
   const row = () => db.prepare('SELECT year, year_to, lift, week, week_of FROM shown WHERE account_id = ?').bind(me.id).first()
   assert.deepEqual([(await row()).year, (await row()).lift], [null, null])
-  const none = { n: ++counter, ...NOTHING }
-  assert.deepEqual(await show(me, { n: none.n }), none)
+  const gone = none()
+  assert.deepEqual(await show(me, gone), gone)
   assert.deepEqual(await row(), { year: null, year_to: null, lift: null, week: null, week_of: null })
 })
 
 test('a request that arrives late can only take away', async () => {
   const me = await person()
-  const old = state('friends')
-  const now = state('friends', { lift: { for: 'nobody' } })
+  const old = state('friends', { n: 1 })
+  const now = state('friends', { n: 2, lift: { for: 'nobody' } })
   await show(me, now)
   assert.deepEqual(await show(me, { ...old, year: { for: 'anyone', data: year(monday(2)) } }), now, 'nothing wider, nothing older')
   const narrowed = await show(me, { ...old, week: { for: 'nobody' }, may_name: false })
-  assert.deepEqual(narrowed, { ...now, week: { for: 'nobody' }, may_name: false })
+  assert.deepEqual(narrowed, { ...now, n: 3, week: { for: 'nobody' }, may_name: false })
   // The same again changes nothing.
   assert.deepEqual(await show(me, now), narrowed)
+})
+
+test('nobody stays nobody, whatever another phone sends without having seen it', async () => {
+  const me = await person()
+  await show(me, state('friends', { n: 4 }))
+  // Phone A chooses nobody; phone B still holds the answer with 4, and sends its weekly summary.
+  await show(me, none(5))
+  assert.deepEqual(await show(me, state('friends', { n: 5 })), none(5))
+})
+
+test('nobody sent late on a used-up day is not undone the next day', async () => {
+  const me = await person()
+  await show(me, state('friends', { n: 4 }))
+  const writes = (n) => db.prepare('UPDATE accounts SET write_day = ?, writes_today = ? WHERE id = ?').bind(Math.floor(Date.now() / DAY), n, me.id).run()
+  await writes(200)
+  assert.deepEqual(await show(me, none(6)), none(7))
+  await writes(0)
+  assert.deepEqual(await show(me, state('friends', { n: 5 })), none(7))
+  assert.deepEqual(await show(me, state('friends', { n: 7 })), none(7))
+})
+
+test('of two phones that send for the first time, the second only takes away and is refused after', async () => {
+  const me = await person()
+  const first = state('friends', { n: 1 })
+  await show(me, first)
+  const second = await show(me, state('friends', { n: 1, week: { for: 'nobody' } }))
+  assert.deepEqual(second, { ...first, n: 2, week: { for: 'nobody' } })
+  assert.deepEqual(await show(me, state('friends', { n: 2 })), second)
+  // A reinstalled phone asks first, and goes on from there.
+  const { n } = await mine(me)
+  assert.equal((await show(me, state('friends', { n: n + 1 }))).week.for, 'friends')
+})
+
+test('what is left out stays, so that an app that does not know a part never deletes it', async () => {
+  const me = await person()
+  const all = state('friends', { n: 1 })
+  await show(me, all)
+  assert.deepEqual(await show(me, { n: 2 }), { ...all, n: 2 })
+  assert.deepEqual(await show(me, { n: 3, lift: { for: 'nobody' } }), { ...all, n: 3, lift: { for: 'nobody' } })
+  // Also from one that is late.
+  assert.deepEqual(await show(me, { n: 1, may_name: false }), { ...all, n: 4, lift: { for: 'nobody' }, may_name: false })
+  assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: { n: 5, year: {} } })).code, 'bad_request', 'a part needs its for')
+  const other = await person()
+  assert.deepEqual(await show(other, { n: 1 }), none(1))
+})
+
+test('the names of days are kept without the spaces around them', async () => {
+  const me = await person()
+  const sent = week()
+  sent.days[0].name = `  ${'x'.repeat(60)}  `
+  const answer = await show(me, state('friends', { week: { for: 'friends', data: sent } }))
+  assert.equal(answer.week.data.days[0].name, 'x'.repeat(60))
+  assert.deepEqual((await mine(me)).week, answer.week)
+})
+
+test('a month past the year 9999 is to come, not long past', async () => {
+  const me = await person()
+  const data = { ...lift('9999-12'), weights: [1000, 1000] }
+  assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: state('friends', { lift: { for: 'friends', data } }) })).code, 'bad_request')
+})
+
+test('the daily job deletes what is out of date, and keeps who was to see it', async () => {
+  const [me, current] = [await person(), await person()]
+  await show(me, state('friends'))
+  const kept = state('friends', { year: { for: 'friends', data: year(monday(51)) }, lift: { for: 'friends', data: lift(month(13)) }, week: { for: 'friends', data: week(monday(1)) } })
+  // A week that began 7 days ago is still shown.
+  kept.week.data = week(monday(new Date().getUTCDay() === 1 ? 1 : 0))
+  await show(current, kept)
+  await db.prepare('UPDATE shown SET year_to = ?, week_of = ?, lift = ? WHERE account_id = ?').bind(monday(52), monday(2), JSON.stringify(lift(month(14))), me.id).run()
+  await server.daily()
+  const row = (who) => db.prepare('SELECT year, year_to, lift, week, week_of, year_for, lift_for, week_for, may_name FROM shown WHERE account_id = ?').bind(who.id).first()
+  assert.deepEqual(await row(me), { year: null, year_to: null, lift: null, week: null, week_of: null, year_for: 1, lift_for: 1, week_for: 1, may_name: 1 })
+  assert.deepEqual(await mine(current), kept)
 })
 
 test('what is sent is checked strictly, and no more than 1 KB', async () => {
@@ -156,6 +230,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad(withWeek({ days: seven({ name: '', done: 0 }) }), 'no name'),
     bad(withWeek({ days: seven({ name: 'x'.repeat(61), done: 0 }) }), 'a long name'),
     bad(withWeek({ days: seven({ name: 'ക'.repeat(21), done: 0 }) }), 'a long name in bytes'),
+    bad(withWeek({ days: seven({ name: '"'.repeat(31), done: 0 }) }), 'quotation marks count two'),
     bad(withWeek({ days: seven({ name: 'two\nlines', done: 0 }) }), 'two lines'),
     bad(withWeek({ days: seven({ name: 'Legs', done: 10 }) }), 'ten a day'),
     bad(withWeek({ days: seven({ name: 'Legs', done: 1, at: '18:00' }) }), 'a time'),
@@ -166,7 +241,7 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
     bad({ n: 2 ** 60 }, 'too large an n'),
   ]
   for (const [body, why] of cases) assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).code, 'bad_request', why)
-  // The longest of everything there is: it has to fit.
+  // The longest of everything there is: it has to fit, also with names JSON has to escape.
   const exercise = JSON.parse(fs.readFileSync(new URL('../../assets/catalog.json', import.meta.url))).map((e) => e.id).sort((a, b) => b.length - a.length)[0]
   const long = state('friends', {
     year: { for: 'friends', data: { weeks: '9'.repeat(52), to: monday(1) } },
@@ -176,6 +251,11 @@ test('what is sent is checked strictly, and no more than 1 KB', async () => {
   })
   assert.ok(Buffer.byteLength(JSON.stringify(long)) <= 1024, `${Buffer.byteLength(JSON.stringify(long))} bytes`)
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body: long })).status, 200)
+  for (const name of ['"'.repeat(30), '\\'.repeat(30), 'x'.repeat(60)]) {
+    const body = { ...long, n: Number.MAX_SAFE_INTEGER, week: { for: 'friends', data: { of: monday(), days: Array(7).fill({ name, done: 9 }) } } }
+    assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 1024, `${Buffer.byteLength(JSON.stringify(body))} bytes`)
+    assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, body })).status, 200, name)
+  }
   const raw = `${JSON.stringify(state('friends'))}${' '.repeat(1100)}`
   assert.equal((await call('PUT', '/v1/me/shown', { token: me.token, raw })).code, 'too_large')
   await assert.rejects(db.prepare('UPDATE shown SET week_for = 2').run(), /CHECK/, 'the database says so too')
@@ -211,7 +291,7 @@ test('each part is seen by whom it is for, and nothing tells that more is there'
   // With nothing for anyone, a stranger gets what a person who shows nothing gives.
   await show(me, state('friends'))
   const hidden = (await look(stranger, me)).json
-  await show(me, { n: ++counter })
+  await show(me, none())
   assert.deepEqual((await look(stranger, me)).json, hidden)
   assert.ok(!JSON.stringify(hidden).includes('"for"'))
 })
@@ -294,7 +374,7 @@ test('the day’s writes stop a change, and never what takes away', async () => 
   // Takes the week away and widens the rest: only the first is done.
   const answer = await show(me, state('anyone', { week: { for: 'nobody' } }))
   assert.deepEqual([answer.year.for, answer.lift.for, answer.week], ['friends', 'friends', { for: 'nobody' }])
-  assert.deepEqual((await show(me, { n: ++counter })).year, { for: 'nobody' })
+  assert.deepEqual((await show(me, none())).year, { for: 'nobody' })
 })
 
 test('deleting the account takes what was shown, and signing out everywhere ends the writing of it', async () => {

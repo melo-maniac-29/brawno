@@ -1,5 +1,5 @@
 //! What a person chose to show on their profile: three parts and one yes or no. The phone works each
-//! part out and always sends the whole of everything; the service keeps the latest and adds to nothing.
+//! part out and sends the whole of each; the service keeps the latest and adds to nothing.
 //! No sets, notes, body weight or times of day are in any of it.
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +10,8 @@ pub const MAX_BYTES: usize = 1024;
 pub const WEEKS: usize = 52;
 /// The most months in [`Lift::weights`].
 pub const MONTHS: usize = 12;
-/// The most bytes of UTF-8 in [`Day::name`]: 60 Latin letters, or 20 Malayalam ones. The app shortens a
-/// longer one. In bytes, so that any week fits in [`MAX_BYTES`].
+/// The most bytes of UTF-8 in [`Day::name`] as written in JSON, where `"` and `\` are two: 60 Latin
+/// letters, or 20 Malayalam ones. The app shortens a longer one. So every week fits in [`MAX_BYTES`].
 pub const DAY_NAME: usize = 60;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -29,7 +29,7 @@ pub enum Audience {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part<T> {
-    #[serde(rename = "for", default)]
+    #[serde(rename = "for")]
     pub audience: Audience,
     /// Left out with `nobody`, and while there is nothing to show yet.
     #[serde(default = "Option::default", skip_serializing_if = "Option::is_none")]
@@ -88,12 +88,10 @@ pub struct Day {
     pub done: u32,
 }
 
-/// The whole of what is shown: asked with `PUT /v1/me/shown`, and answered by it and by `GET`.
+/// What is stored: the answer of `GET` and `PUT /v1/me/shown`. A later part may be added to it.
 #[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Shown {
-    /// Grows with every change the person makes: the phone takes the time, or one more than the
-    /// answer's `n` if that is higher. A request that is not above the stored `n` can only take away.
+    /// 0 before the first.
     pub n: i64,
     #[serde(default)]
     pub year: Part<Year>,
@@ -104,4 +102,22 @@ pub struct Shown {
     /// May my name be on friends' pictures.
     #[serde(default)]
     pub may_name: bool,
+}
+
+/// The request of `PUT /v1/me/shown`. What is left out stays as stored, so that an app that does not
+/// know a later part never deletes it.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShownEdit {
+    /// The last answer's `n` plus one, never a time. A request that is not above the stored `n` can
+    /// only take away. If the answer differs from what was sent, the app takes the answer.
+    pub n: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub year: Option<Part<Year>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift: Option<Part<Lift>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week: Option<Part<Week>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_name: Option<bool>,
 }
