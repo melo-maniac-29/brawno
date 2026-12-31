@@ -225,7 +225,7 @@ void main() {
     await tester.openApp();
     await tester.toPlan();
     expect(title('New to the gym, 3 days'), findsOneWidget);
-    expect(find.text('For the gym, 3 days a week, new to lifting.'), findsOneWidget);
+    expect(find.text('For the gym, 3 days a week, new to weights.'), findsOneWidget);
     expect(find.text('Send it'), findsNothing);
     for (final name in _start) {
       await tester.reach(find.text(name));
@@ -273,7 +273,7 @@ void main() {
   testWidgets('other plans say which are for people who lift, to those who do not', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    await tester.hit(find.text('Other plans'));
+    await tester.hit(find.text('See other plans'));
     await tester.until(find.text('Make my own'));
     expect(find.textContaining(RegExp(r'^For people who already lift\. \d+ min a day$')), findsOneWidget);
     expect(find.textContaining(RegExp(r'^For people who know the basic lifts\. \d+ min a day$')), findsOneWidget);
@@ -321,7 +321,7 @@ void main() {
         findsOneWidget,
         reason: '$days',
       );
-      expect(find.text('Older or unsteady?'), findsNothing);
+      expect(find.text('Want it gentler?'), findsNothing);
       await tester.systemBack();
       await tester.systemBack();
     }
@@ -363,11 +363,11 @@ void main() {
   testWidgets('older or unsteady is one row away, at the gym or at home', (tester) async {
     await tester.openApp();
     await tester.toPlan(place: 'Home, with dumbbells', days: 3);
-    await tester.reach(find.text('Older or unsteady?'));
+    await tester.reach(find.text('Want it gentler?'));
     expect(find.text('Gentle start, 3 days, at home'), findsOneWidget);
-    await tester.hit(find.text('Older or unsteady?'));
+    await tester.hit(find.text('Want it gentler?'));
     await tester.until(title('Gentle start, 3 days'));
-    expect(find.text('Older or unsteady?'), findsNothing);
+    expect(find.text('Want it gentler?'), findsNothing);
     await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
     expect((await tester.ask(store.weeks)).single.name, 'Gentle start, 3 days');
@@ -376,7 +376,7 @@ void main() {
   testWidgets('other plans are a choice, with the way back to each question', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    await tester.hit(find.text('Other plans'));
+    await tester.hit(find.text('See other plans'));
     await tester.until(find.text('At the gym, 3 days a week'));
     for (final other in ['Already lifting, 3 days', 'Glutes and legs, 3 days', 'Gentle start, 3 days']) {
       expect(find.text(other.replaceFirst(' days', '\u00a0days')), findsOneWidget);
@@ -393,7 +393,7 @@ void main() {
     expect(find.text('You asked for 6 days. For the start, 4 is the most we have.'), findsOneWidget);
 
     // What is offered beside it has as many days as it, not as many as were asked for.
-    await tester.hit(find.text('Other plans'));
+    await tester.hit(find.text('See other plans'));
     await tester.until(find.text('At the gym, 4 days a week'));
     expect(find.textContaining('6\u00a0days'), findsNothing);
     await tester.hit(find.text('Another place'));
@@ -403,7 +403,7 @@ void main() {
   testWidgets('a plan from the other plans can be used', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    await tester.hit(find.text('Other plans'));
+    await tester.hit(find.text('See other plans'));
     await tester.until(find.text('Make my own'));
     await tester.hit(find.text('Glutes and legs, 3\u00a0days'));
     await tester.until(title('Glutes and legs, 3 days'));
@@ -490,7 +490,7 @@ void main() {
   testWidgets('my own plan is also at the foot of the other plans', (tester) async {
     await tester.openApp();
     await tester.toPlan();
-    await tester.hit(find.text('Other plans'));
+    await tester.hit(find.text('See other plans'));
     await tester.until(find.text('Make my own'));
     await tester.hit(find.text('Make my own'));
     await tester.until(find.text('Save'));
@@ -556,7 +556,7 @@ void main() {
       await tester.drag(_planList, const Offset(0, -900));
       await tester.pump(const Duration(seconds: 1));
       await check();
-      await tester.hit(find.text('Other plans'));
+      await tester.hit(find.text('See other plans'));
       await tester.until(find.text('Make my own'));
       await check();
       await tester.systemBack();
@@ -597,14 +597,14 @@ void main() {
     ];
     final order = [
       'New to the gym, 3 days',
-      'For the gym, 3 days a week, new to lifting.',
+      'For the gym, 3 days a week, new to weights.',
       'About 55 min a day',
-      'Monday, Full body 1, leg press, chest press, palms-in pulldown and 4 more',
-      'Older or unsteady?',
+      'Monday, Full body 1, leg press, chest press, palms-in pulldown and 4 more, 55 min',
+      'Want it gentler?',
       _safety,
       'How to train',
       'Use this plan',
-      'Other plans',
+      'See other plans',
     ];
     expect(
       [

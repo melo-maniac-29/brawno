@@ -58,7 +58,7 @@ class _SinglePageState extends State<SinglePage> {
         for (final m in [15, 20, 30, 45, 60]) m: 'Up to $m min',
       }, (minutes) => setState(() => _minutes = minutes)),
       PlanFilterButton<String>('Muscle', 'Any muscle', _muscle, {
-        for (final g in muscleGroups) g: g,
+        for (final g in muscleGroups) g: groupName(g),
       }, (muscle) => setState(() => _muscle = muscle)),
       PlanFilterButton<Place>('Place', 'Any place', _place, {
         for (final p in Place.values) p: placeName(p),
