@@ -651,8 +651,8 @@ pub fn book_apply_log(account: String, relation: String, answer: String) -> Resu
     write(|b| b.apply_log(&account, &relation, &answer))
 }
 
-pub fn book_waiting(account: String, relation: String) -> Result<CoachWaiting> {
-    book(|b| b.waiting(&account, &relation))
+pub fn book_waiting(account: String, relation: String, today: String) -> Result<CoachWaiting> {
+    book(|b| b.waiting(&account, &relation, &today))
 }
 
 pub fn book_compose(account: String, relation: String) -> Result<Option<String>> {

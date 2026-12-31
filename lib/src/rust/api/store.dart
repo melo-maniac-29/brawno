@@ -473,8 +473,8 @@ Future<void> bookApplyTraining({
 Future<bool> bookApplyLog({required String account, required String relation, required String answer}) =>
     RustLib.instance.api.crateApiStoreBookApplyLog(account: account, relation: relation, answer: answer);
 
-Future<CoachWaiting> bookWaiting({required String account, required String relation}) =>
-    RustLib.instance.api.crateApiStoreBookWaiting(account: account, relation: relation);
+Future<CoachWaiting> bookWaiting({required String account, required String relation, required String today}) =>
+    RustLib.instance.api.crateApiStoreBookWaiting(account: account, relation: relation, today: today);
 
 Future<String?> bookCompose({required String account, required String relation}) =>
     RustLib.instance.api.crateApiStoreBookCompose(account: account, relation: relation);

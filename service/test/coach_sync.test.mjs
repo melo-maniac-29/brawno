@@ -233,6 +233,23 @@ test('the list says which days a client asks to have back', async () => {
   assert.equal(await asks(), 0x80 | (1 << ((new Date(Date.now() + DAY).getUTCDay() + 6) % 7)))
 })
 
+test('an ask for a day before yesterday is over', async () => {
+  const { trainer, client } = await pair()
+  const asks = async () => (await clients(trainer)).items[0].summary.asks
+  const key = `date:${tomorrow()}`
+  const dated = await plan(trainer, client, [change(key, day())])
+  await synced(client, { asks: [{ key, ask: true, version: slot(dated, key).version }] })
+  // As it stands days later, once the trainer has opened the client: the list is from then.
+  const moved = async (days) => {
+    await server.behind(client, `UPDATE slots SET key = 'date:${date(Date.now() - days * DAY)}' WHERE key >= 'date:'`)
+    await training(trainer, client)
+  }
+  await moved(1)
+  assert.ok((await asks()) > 0, 'yesterday can still be changed back')
+  await moved(2)
+  assert.equal(await asks(), 0)
+})
+
 test('body weight from before the first day is neither kept nor given', async () => {
   const { trainer, client } = await pair({ weight: true })
   const now = { at_ms: Date.now(), grams: 70_000 }

@@ -588,7 +588,7 @@ fn a_trainers_changes_wait_and_show_at_once() {
         ]
     );
     assert_eq!(book.clients("t").unwrap()[0].waiting, 1);
-    assert_eq!(book.waiting("t", "1").unwrap().waiting, ["week"]);
+    assert_eq!(book.waiting("t", "1", TODAY).unwrap().waiting, ["week"]);
     let body = book.compose("t", "1").unwrap().unwrap();
     let sent: api::PlanChanges = serde_json::from_str(&body).unwrap();
     assert_eq!((sent.changes.len(), sent.changes[0].base), (1, 1));
@@ -683,7 +683,7 @@ fn a_week_is_given_and_an_ask_answered() {
     book.apply_training("t", "1", None, &training("1", 3, vec![held], vec![]))
         .unwrap();
     // What is asked for back, day by day: what was there and what is there now.
-    let waiting = book.waiting("t", "1").unwrap();
+    let waiting = book.waiting("t", "1", TODAY).unwrap();
     assert_eq!(waiting.asked, ["week"]);
     let asks = waiting.asks;
     assert_eq!(
@@ -698,7 +698,7 @@ fn a_week_is_given_and_an_ask_answered() {
     assert_eq!(days, [(0, None, Some("Legs")), (1, Some("Upper"), None)]);
     book.answer("t", "1", "week", true).unwrap();
     assert_eq!(view_names(&book, &own)[1].as_deref(), Some("Upper"));
-    assert!(book.waiting("t", "1").unwrap().asked.is_empty());
+    assert!(book.waiting("t", "1", TODAY).unwrap().asked.is_empty());
     book.answer("t", "1", "week", false).unwrap();
     assert_eq!(view_names(&book, &own)[0].as_deref(), Some("Legs"));
     // The card was from before: the ask is gone, so nothing is given back.
@@ -1399,4 +1399,23 @@ fn a_trainer_who_edits_exercises_leaves_the_first_weeks_order() {
     // Undone, Friday is how the week began, with the edited exercises.
     s.clear_date("2027-01-01".into()).unwrap();
     assert_eq!(wednesday_and_friday(&s), shown("A", "B"));
+}
+
+#[test]
+fn an_ask_for_a_day_before_yesterday_is_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let asked = |date: &str, version: i64| {
+        let value = week_value("Day", &[Some(("Legs", "squat"))]);
+        let mut held = slot(&format!("date:{date}"), version, value, Value::Null);
+        held["was_as_week"] = json!(true);
+        held["asked"] = json!(true);
+        held
+    };
+    let slots = vec![asked("2026-12-28", 2), asked("2026-12-29", 3)];
+    book.apply_training("t", "1", None, &training("1", 3, slots, vec![]))
+        .unwrap();
+    let waiting = book.waiting("t", "1", TODAY).unwrap();
+    assert_eq!(waiting.asked, ["date:2026-12-29"]);
+    assert_eq!(waiting.asks.len(), 1);
 }

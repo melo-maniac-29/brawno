@@ -162,7 +162,7 @@ class _ClientsPageState extends State<ClientsPage> {
       var asks = <CoachChange>[];
       if (account != null) {
         try {
-          asks = (await store.bookWaiting(account: account, relation: client.relation)).asks;
+          asks = (await store.bookWaiting(account: account, relation: client.relation, today: dateText(now))).asks;
         } on Object {
           // Gone meanwhile; the next load leaves it out.
         }

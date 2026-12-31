@@ -135,7 +135,7 @@ class _ClientPageState extends State<ClientPage> {
       week: week,
       routines: routines,
       exercises: exercises,
-      waiting: await store.bookWaiting(account: _account, relation: relation),
+      waiting: await store.bookWaiting(account: _account, relation: relation, today: dateText(today())),
       recent: await _source.workouts(limit: 2),
       grams: await store.bookWeight(account: _account, relation: relation),
     );

@@ -831,9 +831,15 @@ impl Db<'_> {
     fn asks(&self) -> Answer<i64> {
         let query = "SELECT key, n, trainer, at, value, was, asked FROM slots WHERE asked <> 0 AND trainer <> 0";
         let mut asks = 0;
+        // The oldest date that may still be changed: an ask for one before it is over.
+        let yesterday = now() / DAY_MS - 1;
         for slot in self.all::<SlotRow>(query, vec![])? {
+            let date = slot.key.strip_prefix("date:").and_then(check::date);
+            if date.is_some_and(|day| day < yesterday) {
+                continue;
+            }
             asks |= 0x80;
-            if let Some(day) = slot.key.strip_prefix("date:").and_then(check::date) {
+            if let Some(day) = date {
                 // Day 0 was a Thursday.
                 asks |= 1 << (day + 3).rem_euclid(7);
                 continue;

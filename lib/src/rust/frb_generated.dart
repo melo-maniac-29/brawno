@@ -140,7 +140,11 @@ abstract class RustLibApi extends BaseApi {
     required String today,
   });
 
-  Future<CoachWaiting> crateApiStoreBookWaiting({required String account, required String relation});
+  Future<CoachWaiting> crateApiStoreBookWaiting({
+    required String account,
+    required String relation,
+    required String today,
+  });
 
   Future<PlatformInt64?> crateApiStoreBookWeight({required String account, required String relation});
 
@@ -921,25 +925,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "book_swap", argNames: ["account", "relation", "a", "b", "today"]);
 
   @override
-  Future<CoachWaiting> crateApiStoreBookWaiting({required String account, required String relation}) {
+  Future<CoachWaiting> crateApiStoreBookWaiting({
+    required String account,
+    required String relation,
+    required String today,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(account, serializer);
           sse_encode_String(relation, serializer);
+          sse_encode_String(today, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_coach_waiting, decodeErrorData: sse_decode_AnyhowException),
         constMeta: kCrateApiStoreBookWaitingConstMeta,
-        argValues: [account, relation],
+        argValues: [account, relation, today],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiStoreBookWaitingConstMeta =>
-      const TaskConstMeta(debugName: "book_waiting", argNames: ["account", "relation"]);
+      const TaskConstMeta(debugName: "book_waiting", argNames: ["account", "relation", "today"]);
 
   @override
   Future<PlatformInt64?> crateApiStoreBookWeight({required String account, required String relation}) {

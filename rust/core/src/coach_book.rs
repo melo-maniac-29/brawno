@@ -301,7 +301,8 @@ impl Book {
             .transpose()
     }
 
-    pub fn waiting(&self, account: &str, relation: &str) -> Result<CoachWaiting> {
+    /// What waits to be sent, and what the client asks to have back, on `today` of this phone.
+    pub fn waiting(&self, account: &str, relation: &str, today: &str) -> Result<CoachWaiting> {
         self.there(account, relation)?;
         let waiting = self
             .db
@@ -313,13 +314,21 @@ impl Book {
             [relation],
             |r| r.get(0),
         )?;
+        // The service takes no change of a date before yesterday, so no ask for one is left.
+        let yesterday: String = self
+            .db
+            .query_row("SELECT date(?1, '-1 day')", [today], |r| r.get(0))?;
+        let over = |key: &str| {
+            key.strip_prefix("date:")
+                .is_some_and(|date| date < yesterday.as_str())
+        };
         let (mut asked, mut asks) = (Vec::new(), Vec::new());
         let mut statement = self
             .db
             .prepare("SELECT data FROM slots WHERE relation = ?1 ORDER BY key")?;
         for data in statement.query_map([relation], |r| r.get::<_, String>(0))? {
             let slot: api::Slot = from_json(&data?)?;
-            if slot.asked && !waiting.contains(&slot.key) {
+            if slot.asked && !waiting.contains(&slot.key) && !over(&slot.key) {
                 asked.push(slot.key.clone());
                 asks.push(self.asked_back(relation, slot)?);
             }

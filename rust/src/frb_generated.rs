@@ -761,11 +761,13 @@ fn wire__crate__api__store__book_waiting_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_account = <String>::sse_decode(&mut deserializer);
             let api_relation = <String>::sse_decode(&mut deserializer);
+            let api_today = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::store::book_waiting(api_account, api_relation)?;
+                        let output_ok =
+                            crate::api::store::book_waiting(api_account, api_relation, api_today)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
