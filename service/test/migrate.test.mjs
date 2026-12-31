@@ -36,6 +36,7 @@ test('later migrations apply to a database with 0001 and rows in it', () => {
   run(`INSERT INTO sign_ins (provider, subject, account_id, key) VALUES ('google', 's', '${id}', 'k')`)
   run(`INSERT INTO plans (n, id, owner_id, status, title, about, place, days, file, created_at, updated_at)
        VALUES (1, '${id}', '${id}', 'listed', 'Old plan', '', 'gym', 1, '{}', 1, 1)`)
+  run(`INSERT INTO blocks (account_id, other_id, n, name) VALUES ('${id}', 'gone', 1, 'Them')`)
 
   later.forEach(add)
   wrangler('migrations', 'apply', 'DB')
@@ -44,10 +45,15 @@ test('later migrations apply to a database with 0001 and rows in it', () => {
     { name: 'Old', teams_today: 0, joins_today: 0, team_day: 0, join_day: 0 },
   ])
   assert.deepEqual(run('SELECT title FROM plans'), [{ title: 'Old plan' }])
+  // No avatar yet, and nothing shown.
+  assert.deepEqual(run('SELECT avatar FROM accounts'), [{ avatar: '' }])
+  assert.deepEqual(run('SELECT name, avatar FROM blocks'), [{ name: 'Them', avatar: '' }])
+  run(`INSERT INTO shown (account_id, n, year_for, lift_for, week_for, may_name) VALUES ('${id}', 1, 0, 0, 0, 1)`)
   // The new tables work with the old rows, and go with them.
   run(`INSERT INTO teams (id, host_id, code, ends_at) VALUES ('t', '${id}', 'c', 2)`)
   run(`INSERT INTO team_members (account_id, team_id) VALUES ('${id}', 't')`)
   run(`DELETE FROM accounts WHERE id = '${id}'`)
   assert.deepEqual(run('SELECT host_id FROM teams'), [{ host_id: null }])
   assert.deepEqual(run('SELECT count(*) AS n FROM team_members'), [{ n: 0 }])
+  assert.deepEqual(run('SELECT count(*) AS n FROM shown'), [{ n: 0 }])
 })

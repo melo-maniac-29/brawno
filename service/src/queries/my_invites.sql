@@ -1,6 +1,6 @@
 -- Invitations still open: the session runs, its host still and the invited follow each other, both ways
 -- as the other can see, and the host did not remove them.
-SELECT t.id AS team, t.ends_at, a.id, a.handle, a.name
+SELECT t.id AS team, t.ends_at, a.id, a.handle, a.name, a.avatar
 FROM team_invites i
 JOIN teams t ON t.id = i.team_id
 JOIN accounts a ON a.id = t.host_id

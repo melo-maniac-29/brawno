@@ -407,6 +407,7 @@ struct Invited {
     id: String,
     handle: Option<String>,
     name: String,
+    avatar: String,
 }
 
 pub async fn invites(call: &mut Call) -> Answer {
@@ -421,7 +422,7 @@ pub async fn invites(call: &mut Call) -> Answer {
             id: r.id,
             handle: r.handle,
             name: r.name,
-            avatar: String::new(),
+            avatar: r.avatar,
             may_name: false,
         },
     });

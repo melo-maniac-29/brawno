@@ -1,6 +1,6 @@
 //! Who may see and do what: every permission is decided here and nowhere else. What a list leaves out
 //! (blocked people, followers under 18) is said by its query in `queries/`.
-use brawno_api::Status;
+use brawno_api::{shown::Audience, Status};
 
 /// A signed-in account.
 pub struct Who<'a> {
@@ -26,6 +26,8 @@ pub enum Action {
     AskClient,
     /// Take someone as your trainer.
     Accept,
+    /// One of the parts a profile shows, or keeps to fewer.
+    SeeFacts,
     /// What only the trainer of a relation does: see, plan and end as the trainer.
     AsTrainer,
     /// What only its client does: record, choose what is shared and end as the client.
@@ -53,6 +55,13 @@ pub enum About<'a> {
         blocked: bool,
     },
     NewPlan,
+    /// A part of a profile that can itself be seen.
+    Part {
+        owner: &'a str,
+        audience: Audience,
+        /// Each of the two follows the other, both as adults.
+        friend: bool,
+    },
     /// One asking for another client. `most` is what their plan allows.
     Trainer {
         clients: i64,
@@ -152,6 +161,21 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
             Publish if me()?.adult => Ok(()),
             // A published plan shows who made it: that is a public profile.
             Publish => Err(No::AdultsOnly),
+            _ => Err(No::Forbidden),
+        },
+        // Only for adults who are signed in, also what is for anyone.
+        About::Part {
+            owner,
+            audience,
+            friend,
+        } => match action {
+            SeeFacts => {
+                let me = me()?;
+                let allowed = me.id == owner
+                    || audience == Audience::Anyone
+                    || (audience == Audience::Friends && friend);
+                seen(me.adult && allowed)
+            }
             _ => Err(No::Forbidden),
         },
         // Under 18, coaching needs a parent's yes, which we cannot ask for yet.
@@ -328,6 +352,33 @@ mod tests {
             may(Some(&ME), See, plan("other", Status::Listed, true)),
             Err(No::NotFound)
         );
+    }
+
+    #[test]
+    fn a_part_of_a_profile_is_for_whom_it_was_chosen() {
+        use Audience::*;
+        let part = |audience, friend| About::Part {
+            owner: "other",
+            audience,
+            friend,
+        };
+        for (audience, friend, yes) in [
+            (Nobody, true, false),
+            (Friends, true, true),
+            (Friends, false, false),
+            (Anyone, false, true),
+        ] {
+            let seen = may(Some(&ME), SeeFacts, part(audience, friend));
+            assert_eq!(seen.is_ok(), yes, "{audience:?} {friend}");
+            assert!(may(Some(&CHILD), SeeFacts, part(audience, friend)).is_err());
+            assert!(may(None, SeeFacts, part(audience, friend)).is_err());
+        }
+        let own = About::Part {
+            owner: "me",
+            audience: Nobody,
+            friend: false,
+        };
+        assert_eq!(may(Some(&ME), SeeFacts, own), Ok(()));
     }
 
     #[test]
