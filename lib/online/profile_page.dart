@@ -238,17 +238,23 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<List<Outgoing>> _unsent() async => [...(await online!.waiting()).where((c) => c.failed == null)];
 
-  /// That someone can still read, when they can: the end of coaching has not reached the service.
-  Future<bool> _leaveUnended(Outgoing end, int others) async =>
+  /// That someone can still read, when they can: the end of coaching, or a choice to show less, has
+  /// not reached the service.
+  Future<bool> _leaveSeen(Outgoing? end, List<Outgoing> less, int others) async =>
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
           title: const Text('Sign out?'),
           content: Text(
-            '${end.label.substring(endLabel.length)} can still see your training, because ending has not been sent. '
-            '${online!.whyNotEnded()}'
-            '${others > 0 ? '\n\nOther changes that have not been sent are thrown away too.' : ''}',
+            [
+              if (end != null)
+                '${end.label.substring(endLabel.length)} can still see your training, because ending has not been sent.',
+              if (less.isNotEmpty)
+                'People can still see ${_stillSeen(less)} as before, because your choice to show less has not been sent.',
+              online!.whyNotEnded(),
+              if (others > 0) '\n\nOther changes that have not been sent are thrown away too.',
+            ].join(' '),
           ),
           actionsOverflowButtonSpacing: 8,
           actions: [
@@ -260,6 +266,22 @@ class _AccountPageState extends State<AccountPage> {
       ) ??
       false;
 
+  /// What the changes that wait take away, in words.
+  String _stillSeen(List<Outgoing> less) {
+    const named = {
+      'year': 'your year',
+      'lift': 'your exercise over time',
+      'week': 'your week',
+      'may_name': 'your name on friends’ pictures',
+    };
+    final keys = {for (final change in less) ...(jsonDecode(change.body) as Map).keys};
+    final words = [
+      for (final MapEntry(:key, :value) in named.entries)
+        if (keys.contains(key)) value,
+    ];
+    return words.length < 2 ? words.join() : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+  }
+
   /// Asks first, when something would be lost.
   Future<void> _leave(Future<void> Function() act, {bool ask = true}) async {
     if (_busy) return;
@@ -267,15 +289,20 @@ class _AccountPageState extends State<AccountPage> {
     try {
       var waiting = await _unsent();
       Outgoing? end() => waiting.where((c) => c.label.startsWith(endLabel)).firstOrNull;
-      // Deleting the account ends it too. Otherwise the end is tried once more before it is lost.
-      if (ask && end() != null) {
+      List<Outgoing> less() => [
+        for (final c in waiting)
+          if (c.label == lessShownLabel) c,
+      ];
+      // Deleting the account ends both too. Otherwise they are tried once more before they are lost.
+      if (ask && (end() != null || less().isNotEmpty)) {
         await online!.flush();
         waiting = await _unsent();
       }
       final unsent = waiting.length;
       if (!mounted || !online!.signedIn) return;
-      if (ask && end() != null) {
-        if (!await _leaveUnended(end()!, unsent - 1) || !mounted) return;
+      if (ask && (end() != null || less().isNotEmpty)) {
+        final others = unsent - less().length - (end() == null ? 0 : 1);
+        if (!await _leaveSeen(end(), less(), others) || !mounted) return;
       } else if (ask && unsent > 0) {
         final sure = await confirm(
           context,
@@ -320,7 +347,9 @@ class _AccountPageState extends State<AccountPage> {
           Text(reason, style: TextStyle(color: context.colors.hotText))
         else
           Text('Waiting to be sent. ${online!.whyWaiting(DateTime.now())}', style: dim),
-        TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),
+        // What takes away cannot be taken back: the pages say it is so already.
+        if (change.failed != null || change.label != lessShownLabel)
+          TextAction('Remove', () => online!.dismiss(change), semanticLabel: 'Remove ${change.label}'),
       ],
     ),
   );

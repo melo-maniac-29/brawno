@@ -413,6 +413,44 @@ void main() {
     }
   });
 
+  group('a Nobody still waiting', () {
+    Future<FakeService> waiting(WidgetTester tester) async {
+      final fake = FakeService()..offline = true;
+      online = await signedIn(fake);
+      await tester.runAsync(
+        () => online!.change(
+          lessShownLabel,
+          'PUT',
+          shownPath,
+          body: {
+            'n': 2,
+            'year': {'for': 'nobody'},
+            'week': {'for': 'nobody'},
+          },
+        ),
+      );
+      await open(tester, const AccountPage());
+      return fake;
+    }
+
+    testWidgets('cannot be removed', (tester) async {
+      await waiting(tester);
+      expect(find.text(lessShownLabel), findsOneWidget);
+      expect(find.text('Remove'), findsNothing);
+      // Or its next try stays waiting after the test.
+      online!.dispose();
+    });
+
+    testWidgets('is tried once more at signing out, and then said', (tester) async {
+      await waiting(tester);
+      await hit(tester, find.text('Sign out'));
+      expect(find.textContaining('can still see your year and your week'), findsOneWidget);
+      await hit(tester, find.text('Stay signed in'));
+      expect(online!.signedIn, isTrue);
+      online!.dispose();
+    });
+  });
+
   testWidgets('You has one row without an account, and me with one', (tester) async {
     online = fakeOnline(FakeService());
     await open(tester, const Scaffold(body: TrainWithOthers()));
