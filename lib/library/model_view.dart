@@ -133,10 +133,13 @@ class _ModelViewState extends State<ModelView> {
                   Positioned(left: 0, right: 0, bottom: 0, height: 56, child: _Fade(widget.background)),
                 if (widget.mistake != null)
                   Positioned(left: 0, right: 0, top: 0, height: 56, child: _Fade(widget.background, top: true)),
+                // Over the picture, so nothing moves when it goes.
+                if (!_offline && !_broken && !_downloaded)
+                  Positioned(left: 0, right: 0, bottom: 0, child: _status(context)),
               ],
             ),
           ),
-          if (_offline || _broken || !_downloaded)
+          if (_offline || _broken)
             ConstrainedBox(
               // With large words they scroll, and some of the picture stays.
               constraints: BoxConstraints(maxHeight: room.maxHeight * 0.6),
@@ -176,7 +179,7 @@ class _ModelViewState extends State<ModelView> {
   }
 
   Widget _failure(BuildContext context) {
-    if (_broken) return const Text('The 3D could not be shown on this phone.', textAlign: TextAlign.center);
+    if (_broken) return const Text('This phone cannot show the 3D picture.', textAlign: TextAlign.center);
     if (_moves && !MediaQuery.disableAnimationsOf(context)) {
       return const Text('To turn the figure by hand, connect to the internet once.', textAlign: TextAlign.center);
     }
@@ -184,7 +187,7 @@ class _ModelViewState extends State<ModelView> {
       TextSpan(
         children: [
           TextSpan(
-            text: 'The movement needs internet the first time.',
+            text: 'You need internet the first time.',
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
           TextSpan(text: ' After that it stays on your phone.'),
@@ -200,7 +203,7 @@ class _ModelViewState extends State<ModelView> {
     // The files are only counted once the download has looked at them.
     final counted = total > 0 && got > 0;
     return Text(
-      counted ? 'Loading the movement, ${megabytes(got)} of ${megabytes(total)} MB' : 'Loading the movement',
+      counted ? 'Loading, ${megabytes(got)} of ${megabytes(total)} MB' : 'Loading the movement',
       textAlign: TextAlign.center,
       style: TextStyle(color: context.colors.dim),
     );

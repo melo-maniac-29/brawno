@@ -156,7 +156,7 @@ Future<void> _delete(
     final sure = await confirm(
       navigator.context,
       title: 'Delete this workout?',
-      body: 'Nothing from it is kept.',
+      body: 'All of it is gone for good.',
       action: 'Delete',
       cancel: 'Keep it',
     );

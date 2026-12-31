@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:fit_app/app.dart';
 import 'package:fit_app/library/filter_line.dart';
+import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -17,7 +19,12 @@ import 'package:material_ui/material_ui.dart';
 /// What the exercise lists and the workouts can be narrowed to.
 const muscleGroups = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'];
 
-typedef _Catalogue = (List<Exercise>, List<String>, List<String>, Set<Object?>);
+/// A part of the body as a person says it.
+String groupName(String group) => group == 'Core' ? 'Belly' : group;
+
+/// Every exercise, those done lately with the last weight of each, what there is to filter by
+/// equipment, and the most common.
+typedef _Catalogue = (List<Exercise>, List<String>, List<String>, Set<Object?>, Map<String, int>);
 
 /// Search and filter the same list in the library and picker. While searching, the field moves to
 /// the top: what stands above it goes, and a way back comes before it.
@@ -87,7 +94,13 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final all = await store.exercises(search: '');
     final recent = await store.recentExerciseIds(limit: all.length);
     final common = jsonDecode(await rootBundle.loadString('assets/common.json', cache: false)) as List;
-    return (all, recent, _equipmentIn(all), common.toSet());
+    final weights = <String, int>{};
+    for (final id in recent.take(3)) {
+      if ((await store.lastWorkingSet(exerciseId: id))?.weightGrams case final grams? when grams > 0) {
+        weights[id] = grams;
+      }
+    }
+    return (all, recent, _equipmentIn(all), common.toSet(), weights);
   }
 
   /// No equipment, then what most exercises use, and Other last.
@@ -120,12 +133,33 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   Widget _body(BuildContext context, _Catalogue data) {
     final big = isBigText(context);
     final title = _searching ? null : widget.title;
-    final filters = FilterLine([
-      (name: 'Muscle', options: muscleGroups, chosen: _group, choose: (v) => setState(() => _group = v)),
-      (name: 'Equipment', options: data.$3, chosen: _equipment, choose: (v) => setState(() => _equipment = v)),
-    ]);
-    // With large words these scroll with the list, or nothing of it would be left to see.
-    final above = <Widget>[if (big) filters];
+    final filters = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final group in [null, ...muscleGroups])
+                PillButton(group == null ? 'All' : groupName(group), () {
+                  FocusScope.of(context).unfocus();
+                  setState(() => _group = group);
+                }, chosen: _group == group),
+            ],
+          ),
+        ),
+        FilterLine([
+          (name: 'Equipment', options: data.$3, chosen: _equipment, choose: (v) => setState(() => _equipment = v)),
+        ]),
+      ],
+    );
+    // With large words or the keyboard up these scroll with the list, or nothing of it would be left to see.
+    final inList = big || _searching;
+    // With large words a typed one brings the results first, unless there is a filter to take off.
+    final resultsFirst = big && _search.isNotEmpty && _group == null && _equipment == null;
+    final above = <Widget>[if (inList && !resultsFirst) filters];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -140,7 +174,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
             child: _above(title),
           ),
         _field(context, data.$1.length),
-        if (!big) filters,
+        if (!inList) filters,
         Expanded(
           child: _search.isEmpty && _group == null
               ? _list(context, data.$1, data, above)
@@ -160,7 +194,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
 
   Widget _field(BuildContext context, int count) {
     final c = context.colors;
-    const shape = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(3)), borderSide: BorderSide.none);
+    const shape = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none);
     return Padding(
       padding: EdgeInsets.fromLTRB(_searching ? 8 : 24, _searching ? 8 : 0, 24, 0),
       child: Row(
@@ -208,7 +242,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   }
 
   Widget _list(BuildContext context, List<Exercise> found, _Catalogue data, List<Widget> above) {
-    final (_, recent, _, common) = data;
+    final (_, recent, _, common, weights) = data;
     final matches = {
       for (final e in found)
         if (_equipment == null || e.equipment.contains(_equipment)) e.id: e,
@@ -258,59 +292,36 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
       // Rows read the theme through this page, not through the list: a change of theme while the
       // list is open would leave rows that asked the list itself in the old colours.
       itemBuilder: (_, i) => switch (items[i]) {
-        final String heading => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 4),
-          child: Semantics(header: true, child: Text(heading, style: AppType.weight(600, 17))),
-        ),
-        final Exercise e => _row(context, e),
+        final String heading => SectionTitle(heading),
+        final Exercise e => _row(context, e, weights[e.id]),
         final other => other as Widget,
       },
     );
   }
 
-  Widget _row(BuildContext context, Exercise e) {
+  Widget _row(BuildContext context, Exercise e, int? grams) {
     final chosen = widget.chosen?.contains(e.id);
-    final big = isBigText(context);
-    return MergeSemantics(
-      key: ValueKey(e.id),
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: () => widget.onTap(e),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 92),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-              child: Row(
-                spacing: 16,
-                children: [
-                  // Large words need the width.
-                  SizedBox(width: big ? 56 : 88, height: big ? 56 : 80, child: ExerciseImage(pictureId(e))),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.name, style: AppType.weight(650, 17).copyWith(height: 1.25)),
-                        Text(
-                          e.custom ? 'Yours' : capitalised(muscleGroup(mainMuscle(e))),
-                          style: AppType.small.copyWith(color: context.colors.dim),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (chosen != null)
-                    Semantics(
-                      label: chosen ? 'chosen' : 'not chosen',
-                      child: chosen ? const ChosenMark() : const SizedBox(width: 28, height: 10),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    final pounds = settings.value.pounds;
+    // With a part of the body chosen, saying it on every row tells nothing.
+    final under = [if (_group == null) groupName(muscleGroup(mainMuscle(e))), ...e.equipment].join(', ');
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: PictureRow(
+        e.name,
+        picture: ExerciseImage(pictureId(e)),
+        under: e.custom ? 'Your own' : capitalised(under.toLowerCase()),
+        value: chosen != null
+            ? (chosen ? 'Chosen' : null)
+            : grams == null
+            ? null
+            : '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+        forward: chosen == null && grams == null,
+        onTap: () => widget.onTap(e),
       ),
     );
+    return chosen == null
+        ? KeyedSubtree(key: ValueKey(e.id), child: row)
+        : Semantics(key: ValueKey(e.id), selected: chosen, child: row);
   }
 }
 

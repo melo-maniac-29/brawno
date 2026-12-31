@@ -39,13 +39,13 @@ String? offerReason(Place place, int asked, Start start, int offered) {
     return 'You asked for $asked days. $most, $offered is the most we have.';
   }
   if (place != Place.gym) return null;
-  return 'For the gym, ${daysAWeek(offered)}, ${start == Start.newToIt ? 'new to lifting' : 'already lifting'}.';
+  return 'For the gym, ${daysAWeek(offered)}, ${start == Start.newToIt ? 'new to weights' : 'you already lift'}.';
 }
 
 /// How many are counted as training with a published plan.
 String trainWithIt(int people) {
-  if (people == 1) return '1 person trains with it';
-  return '${thousands(people)} people train with it';
+  if (people == 1) return '1 person uses it';
+  return '${thousands(people)} people use it';
 }
 
 /// Thousands apart: "1,240".

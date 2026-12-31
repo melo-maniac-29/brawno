@@ -141,7 +141,7 @@ void main() {
     await tester.see('From other people');
     await tester.see('Nobody has checked these.');
     await tester.see('Ten minutes of legs');
-    expect(find.textContaining(RegExp(r'By Asha\. \d+ min a day\. 1,240 follow it$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'By Asha\. 1,240 people use it$')), findsOneWidget);
     expect(find.text('From people'), findsNothing);
   });
 
@@ -199,7 +199,7 @@ void main() {
     online = fakeOnline(service, google: google);
     await tester.load(const FindPage());
     await tester.tapText('Ten minutes of legs');
-    await tester.see('1,240 people train with it');
+    await tester.see('1,240 people use it');
     await tester.tapText('Count me as training with it');
     await tester.see('Continue with Google');
     expect(find.textContaining('Not your email or name'), findsOneWidget);

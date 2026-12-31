@@ -228,7 +228,7 @@ void main() {
     );
     await tester.openWeek(WeekPage(id: kept));
     await tester.hit(find.text('Mon'));
-    await tester.hit(find.text('Open this workout'));
+    await tester.hit(find.text('See the exercises'));
     expect(find.byType(RoutinePage), findsOneWidget);
   });
 
@@ -269,19 +269,19 @@ void main() {
       ),
     );
     await tester.openWeek(WeekPage(id: old));
-    expect(find.text('Kept for later. You follow another plan now.'), findsOneWidget);
+    expect(find.text('Saved for later. You use another plan now.'), findsOneWidget);
     expect(find.text('Find another plan'), findsNothing);
     await tester.hit(find.text('Use this plan'));
     expect(find.text('Change your plan?'), findsOneWidget);
     expect(find.text('“Old” starts today, on Tue.'), findsOneWidget);
-    expect(find.text('“Mine” is kept in Plans. What you did stays.'), findsOneWidget);
+    expect(find.text('“Mine” is saved in Plans. What you did stays.'), findsOneWidget);
     await tester.hit(find.text('Not now'));
     expect((await tester.activeWeek()).name, 'Mine');
     await tester.hit(find.text('Use this plan'));
     await tester.hit(find.text('Change it'));
     expect((await tester.activeWeek()).name, 'Old');
     expect(await tester.core(store.weeks), hasLength(2));
-    expect(find.text('Your new plan is on. The old one is kept.'), findsOneWidget);
+    expect(find.text('Your new plan is on. The old one is saved.'), findsOneWidget);
   });
 
   testWidgets('another plan is found from the plan', (tester) async {
@@ -298,7 +298,7 @@ void main() {
         draft: Week(id: 0, name: 'Next', days: [1, null, null, null, null, null, null], active: false),
       ),
     );
-    await tester.hit(find.text('Keep for later'));
+    await tester.hit(find.text('Save for later'));
     final weeks = await tester.core(store.weeks);
     expect([for (final w in weeks) (w.name, w.active)], [('Mine', true), ('Next', false)]);
   });
@@ -317,7 +317,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 1400);
     await tester.hit(find.text('open'));
     expect(find.text('My own plan'), findsOneWidget);
-    expect(find.text('Tap a day and put a workout on it.'), findsOneWidget);
+    expect(find.text('Tap a day you want to train, then choose a workout.'), findsOneWidget);
     expect(tester.widget<BigButton>(find.widgetWithText(BigButton, 'Use this plan')).onPressed, isNull);
     await tester.hit(find.byTooltip('Back'));
     expect(find.text('open'), findsOneWidget);

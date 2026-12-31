@@ -181,7 +181,7 @@ class _RoutinePageState extends State<RoutinePage> {
               if (team != null && routine.exercises.isNotEmpty)
                 TeamEntry(
                   quiet: true,
-                  label: 'With others',
+                  label: 'Train together',
                   routine: (name: routine.name, save: () async => widget.id),
                 ),
               QuietAction(

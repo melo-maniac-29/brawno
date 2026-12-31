@@ -5,7 +5,6 @@ import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -16,10 +15,11 @@ import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/week_page.dart';
 import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/routine_page.dart';
+import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({Week? plan, List<Week> kept, Routines routines});
+typedef _Data = ({Week? plan, WeekOverview? shown, List<Week> kept, Routines routines});
 
 /// Your plan first; the rest is one tap further: finding a plan, a single workout, your own
 /// workouts and the plans kept for later.
@@ -33,8 +33,10 @@ class PlansTab extends StatefulWidget {
 class _PlansTabState extends State<PlansTab> {
   Future<_Data> _load() async {
     final weeks = await store.weeks();
+    final plan = weeks.where((w) => w.active).firstOrNull;
     return (
-      plan: weeks.where((w) => w.active).firstOrNull,
+      plan: plan,
+      shown: plan == null ? null : await viewOverview(today()),
       // The newest first.
       kept: weeks.reversed.where((w) => !w.active).toList(),
       routines: await loadRoutines(),
@@ -62,8 +64,8 @@ class _PlansTabState extends State<PlansTab> {
       context,
       title: 'Make my own',
       options: const [
-        (true, null, 'A plan', 'Workouts for the days of a week'),
-        (false, null, 'A workout', 'Exercises for one day'),
+        (true, null, 'A plan', 'Put a workout on each day you train'),
+        (false, null, 'A workout', 'Choose the exercises for one day'),
       ],
     );
     if (plan == null || !mounted) return;
@@ -82,38 +84,34 @@ class _PlansTabState extends State<PlansTab> {
         for (final r in all)
           if (used.contains(r.id) || !kept.contains(r.id)) r,
       ];
-      final dim = context.colors.dim;
       return CustomScrollView(
         slivers: [
-          const SliverToBoxAdapter(child: PageTitle('Plans')),
-          SliverToBoxAdapter(
-            child: data.plan == null
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                    child: Text('You have no plan yet.', style: AppType.text.copyWith(fontSize: 20)),
-                  )
-                : _yours(data.plan!),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: Column(
-                children: [
-                  ValueRow(
-                    data.plan == null ? 'Find a plan' : 'Find another plan',
-                    under: 'For the gym or at home, 2 to 6 days',
-                    onTap: () => _open(const FindPage()),
-                    forward: true,
-                  ),
-                  ValueRow(
-                    'Do a single workout',
-                    under: 'From 20 to 60 min',
-                    onTap: () => _open(const SinglePage()),
-                    forward: true,
-                  ),
-                ],
+          SliverToBoxAdapter(child: PageTitle(data.plan == null ? 'Plans' : 'Your week')),
+          SliverToBoxAdapter(child: data.plan == null ? _none() : _week(data)),
+          const SliverToBoxAdapter(child: SectionTitle('Try something else')),
+          SliverList.list(
+            children: [
+              if (data.plan != null)
+                ValueRow(
+                  'Find another plan',
+                  under: 'For the gym or at home, 2 to 6 days',
+                  onTap: () => _open(const FindPage()),
+                  forward: true,
+                ),
+              ValueRow('Make my own', under: 'Choose days and exercises', onTap: _makeOwn, forward: true),
+              ValueRow(
+                'Do a single workout',
+                under: 'From 20 to 60 min',
+                onTap: () => _open(const SinglePage()),
+                forward: true,
               ),
-            ),
+              ValueRow(
+                'Open a plan file',
+                under: 'One that somebody sent you',
+                onTap: () => openPlanFile(context),
+                forward: true,
+              ),
+            ],
           ),
           if (routines.isNotEmpty) const SliverToBoxAdapter(child: SectionTitle('Your workouts')),
           // Holding one moves it; a screen reader gets "Move up" and "Move down".
@@ -142,7 +140,7 @@ class _PlansTabState extends State<PlansTab> {
               ),
             ),
           ),
-          if (data.kept.isNotEmpty) const SliverToBoxAdapter(child: SectionTitle('Kept for later')),
+          if (data.kept.isNotEmpty) const SliverToBoxAdapter(child: SectionTitle('Saved for later')),
           SliverList.builder(
             itemCount: data.kept.length,
             itemBuilder: (context, i) => ValueRow(
@@ -152,21 +150,7 @@ class _PlansTabState extends State<PlansTab> {
               forward: true,
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: dim),
-                child: Wrap(
-                  spacing: 32,
-                  children: [
-                    QuietAction('Make my own', _makeOwn),
-                    QuietAction('Open a plan file', () => openPlanFile(context)),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       );
     },
@@ -177,35 +161,58 @@ class _PlansTabState extends State<PlansTab> {
       ? 'No exercises'
       : '${plural(mainPart(routine).length, 'exercise')}, ${routineMinutes(routine, exercises)} min';
 
-  /// The plan in use: all of it is one button to its page.
-  Widget _yours(Week plan) {
-    final days = daysOf(plan.days);
-    return Semantics(
-      container: true,
-      button: true,
-      label: [
-        'Your plan',
-        plan.name,
+  /// Without a plan the page says what one is for and offers one.
+  Widget _none() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 20,
+      children: [
+        Text('You have no plan yet. A plan tells you what to do on each day.', style: AppType.say),
+        BigButton('Find a plan', () => _open(const FindPage())),
+      ],
+    ),
+  );
+
+  /// The week of the plan in use. A day done opens what was done; any other, its choices.
+  Widget _week(_Data data) {
+    final plan = data.plan!, shown = data.shown!;
+    void day(int i) => _open(switch (shown.days[i].doneWorkout) {
+      final done? => PastWorkoutPage(id: done),
+      null => WeekPage(id: plan.id, day: i),
+    });
+    final bars = barDays(shown);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(plan.name, style: AppType.text.copyWith(color: context.colors.dim)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: DayBars(barMarks(bars, today().weekday - 1), big: true, onTap: () => _open(WeekPage(id: plan.id))),
+        ),
+        const SizedBox(height: 8),
         for (var i = 0; i < 7; i++)
-          if (plan.days[i] != null) weekdayNames[i],
-      ].join(', '),
-      onTap: () => _open(WeekPage(id: plan.id)),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => _open(WeekPage(id: plan.id)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Your plan', style: AppType.text.copyWith(color: context.colors.dim)),
-              Headline(plan.name, AppType.day.copyWith(fontSize: 36)),
-              const SizedBox(height: 8),
-              Text(days ?? 'No workout on any day', style: AppType.text),
-            ],
+          if (plan.days[i] != null || shown.days[i].doneWorkout != null)
+            planDay(
+              context,
+              week: plan,
+              day: i,
+              routines: data.routines,
+              shown: shown,
+              meet: true,
+              onTap: () => day(i),
+            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: QuietAction('Change the days', () => _open(WeekPage(id: plan.id))),
           ),
         ),
-      ),
+      ],
     );
   }
 }
