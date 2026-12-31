@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:fit_app/progress/backup.dart';
+import 'package:fit_app/progress/drive.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
@@ -35,6 +39,19 @@ String _holds(BackupSummary s) {
   return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
 }
 
+/// The later of two moments, either of which may not have been.
+int? _later(int? a, int? b) => a == null || b == null ? a ?? b : max(a, b);
+
+/// What the top of the page says of the Drive backup. "Not backed up since" only after three days of
+/// trying: a day without Wi-Fi is nothing to worry about.
+String _driveLine(DriveBackup drive) {
+  final last = drive.lastMs, failing = drive.failingSinceMs;
+  if (failing != null && drive.now().millisecondsSinceEpoch - failing >= const Duration(days: 3).inMilliseconds) {
+    return 'Not backed up since ${relativeDay(dayOf(last ?? failing), drive.now(), inText: true)}.';
+  }
+  return last == null ? 'Not backed up yet.' : 'Backed up ${_when(last)}.';
+}
+
 bool _empty(BackupSummary s) => s.workouts + s.routines + s.weeks + s.exercises + s.bodyWeights == 0;
 
 /// The row in Settings that leads here.
@@ -69,11 +86,17 @@ class _BackupRowState extends State<BackupRow> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueRow(
-    'Backup',
-    under: 'Your workouts are only on this phone',
-    value: _last == null ? 'Never' : capitalised(relativeDay(dayOf(_last!), DateTime.now(), inText: true)),
-    onTap: _open,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([driveBackup]),
+    builder: (context, _) {
+      final last = _later(_last, driveBackup?.lastMs);
+      return ValueRow(
+        'Backup',
+        under: driveBackup?.on ?? false ? 'Google Drive, every day on Wi‑Fi' : 'Your workouts are only on this phone',
+        value: last == null ? 'Never' : capitalised(relativeDay(dayOf(last), DateTime.now(), inText: true)),
+        onTap: _open,
+      );
+    },
   );
 }
 
@@ -93,10 +116,15 @@ class _BackupPageState extends State<BackupPage> {
   BackupSummary? _before;
   var _busy = false;
 
+  /// Null where there is no Drive backup.
+  final _drive = driveBackup;
+
   @override
   void initState() {
     super.initState();
     _look();
+    // What is in Drive, and whether Google still lets the app in. Asks nothing.
+    unawaited(_drive?.look().catchError((Object _) {}));
   }
 
   Future<void> _look() async {
@@ -186,6 +214,51 @@ class _BackupPageState extends State<BackupPage> {
     if (widget.welcome) navigator.popUntil((route) => route.isFirst);
   }
 
+  Future<void> _switch(DriveBackup drive) => _do(() async {
+    if (!drive.on) {
+      await drive.turnOn();
+      return;
+    }
+    final phones = {for (final file in drive.found) file.phone};
+    final delete = await chooseOption<bool>(
+      context,
+      title: 'Turn off the Drive backup?',
+      about: phones.length > 1 ? 'Your Drive has backups of ${phones.join(' and ')}. Deleting takes all.' : null,
+      options: const [
+        (false, null, 'Turn off and keep them', 'The backups stay in your Google Drive'),
+        (true, null, 'Turn off and delete them', 'Nothing of Brawno stays in your Drive'),
+      ],
+    );
+    if (delete != null) await drive.turnOff(delete: delete);
+  });
+
+  Future<void> _fromDrive(DriveBackup drive) => _do(() async {
+    _refuseWhileRunning();
+    final files = await drive.files();
+    if (!mounted) return;
+    if (files.isEmpty) {
+      showNote(ScaffoldMessenger.of(context), 'There is no backup in your Google Drive.');
+      return;
+    }
+    final file = await chooseOption<DriveFile>(
+      context,
+      title: 'Which one?',
+      options: [
+        for (final file in files)
+          (file, null, '${file.phone}, ${_when(file.madeMs)}', plural(file.workouts, 'workout')),
+      ],
+    );
+    if (file != null && mounted) await _replaceWith(await drive.download(file));
+  });
+
+  /// The newest backup another phone left in Drive, if any.
+  String? _otherPhone(DriveBackup drive) {
+    for (final file in drive.found) {
+      if (!file.thisPhone) return 'Also in your Drive: ${file.phone}, ${_when(file.madeMs)}.';
+    }
+    return null;
+  }
+
   Future<void> _make() => _do(() async {
     await shareBackup();
     // The app cannot know whether it did.
@@ -194,51 +267,79 @@ class _BackupPageState extends State<BackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final last = _last;
+    final last = _later(_last, _drive?.lastMs);
     final before = _before;
-    return SubPage(
-      top: const PageHead(),
-      foot: BigButton(
-        widget.welcome ? 'Choose a file' : 'Make a backup',
-        _busy ? null : (widget.welcome ? _restore : _make),
-      ),
-      child: ListenableBuilder(
-        listenable: live,
-        builder: (context, _) {
-          final running = live.workout != null;
-          return ListView(
+    // On a phone with nothing on it there is nothing to switch on yet.
+    final drive = widget.welcome ? null : _drive;
+    return ListenableBuilder(
+      listenable: Listenable.merge([live, _drive]),
+      builder: (context, _) {
+        final running = live.workout != null;
+        final on = drive?.on ?? false;
+        final other = drive == null || !on ? null : _otherPhone(drive);
+        final bringFile = ValueRow(
+          'Bring a backup back',
+          under: running ? 'Finish the running workout first' : 'It replaces what is on this phone',
+          forward: true,
+          pale: running,
+          onTap: _busy || running ? null : _restore,
+        );
+        return SubPage(
+          top: const PageHead(),
+          foot: BigButton(
+            widget.welcome ? 'Choose a file' : (on ? 'Back up now' : 'Make a backup'),
+            _busy ? null : (widget.welcome ? _restore : (on ? () => _do(drive!.backUpNow) : _make)),
+          ),
+          child: ListView(
             padding: const EdgeInsets.only(bottom: 16),
             children: [
               const PageTitle('Backup'),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-                child: Text(
-                  widget.welcome
-                      ? 'Bring your training back.'
-                      : last == null
-                      ? 'None yet.'
-                      : 'The last one was on ${_day(last)}.',
-                  style: AppType.say,
-                ),
+              _Words(
+                widget.welcome
+                    ? 'Bring your training back.'
+                    : on
+                    ? _driveLine(drive!)
+                    : last == null
+                    ? 'None yet.'
+                    : 'The last one was on ${_day(last)}.',
+                style: AppType.say,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                child: Text(
-                  widget.welcome
-                      ? 'Choose the backup file you made with Brawno. You see what is in it before anything happens.'
-                      : 'Your workouts are only on this phone. A backup is one file with all of them. '
-                            'Send it somewhere else, for example to yourself.',
-                  style: AppType.text,
-                ),
+              _Words(
+                widget.welcome
+                    ? 'Choose the backup file you made with Brawno. You see what is in it before anything happens.'
+                    : on
+                    ? 'In your own Google Drive, in a place only Brawno can open. We never see it.'
+                    : 'Your workouts are only on this phone. A backup is one file with all of them. '
+                          'Send it somewhere else, for example to yourself.',
               ),
-              if (!widget.welcome) ...[
+              if (drive != null) ...[
+                if (on && drive.needsPermission) ...[
+                  const _Words('Brawno may no longer use your Google Drive.'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: BigButton('Allow again', _busy ? null : () => _do(drive.allow), kind: BigKind.second),
+                  ),
+                ] else if (on && drive.problem != null)
+                  _Words(drive.problem!),
+                if (drive.deleting)
+                  const _Words('The backups in Google Drive are not all deleted yet. Brawno tries again.'),
+                if (other != null) _Words(other),
+                SwitchRow('Google Drive', under: 'Every day, on Wi‑Fi', value: on, onChanged: (_) => _switch(drive)),
+              ],
+              if (_drive != null)
                 ValueRow(
-                  'Bring a backup back',
-                  under: running ? 'Finish the running workout first' : 'It replaces what is on this phone',
+                  'Bring back from Google Drive',
+                  under: running ? 'Finish the running workout first' : 'From this phone or another',
                   forward: true,
                   pale: running,
-                  onTap: _busy || running ? null : _restore,
+                  onTap: _busy || running ? null : () => _fromDrive(_drive),
                 ),
+              if (!widget.welcome) ...[
+                if (on) ...[
+                  const SectionTitle('Without Google'),
+                  ValueRow('Save a file', forward: true, onTap: _busy ? null : _make),
+                ],
+                bringFile,
                 ValueRow(
                   'A table of all sets',
                   under: 'For a spreadsheet. It cannot be brought back',
@@ -257,9 +358,22 @@ class _BackupPageState extends State<BackupPage> {
                   ),
               ],
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
+}
+
+/// A sentence of the page.
+class _Words extends StatelessWidget {
+  const _Words(this.text, {this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+    child: Text(text, style: style ?? AppType.text),
+  );
 }

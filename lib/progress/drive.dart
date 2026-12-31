@@ -127,7 +127,7 @@ class DriveBackup extends ChangeNotifier {
 
   /// Turns it on and backs up at once. False if the person said no to Google's question.
   Future<bool> turnOn() => _queue(() async {
-    if (await phone.token(ask: true) == null) return false;
+    if (!await _asked()) return false;
     _on = true;
     _deleting = false;
     _clearTrouble();
@@ -135,6 +135,15 @@ class DriveBackup extends ChangeNotifier {
     await _backUp(always: true);
     return true;
   });
+
+  /// Whether Google, asking the person if it must, lets the app in. Throws a [StateError].
+  Future<bool> _asked() async {
+    try {
+      return await phone.token(ask: true) != null;
+    } on PlatformException catch (error) {
+      throw StateError(_words(error));
+    }
+  }
 
   Future<void> turnOff({required bool delete}) async {
     _on = false;
@@ -146,7 +155,7 @@ class DriveBackup extends ChangeNotifier {
 
   /// Asks Google again after the permission was taken away.
   Future<bool> allow() => _queue(() async {
-    if (await phone.token(ask: true) == null) return false;
+    if (!await _asked()) return false;
     _clearTrouble();
     await _save();
     if (_on) await _backUp(always: true);
@@ -358,3 +367,7 @@ class DriveBackup extends ChangeNotifier {
     }
   });
 }
+
+/// Null where there is no Drive backup: a build without the online part, or a phone without Google's
+/// services. Then no page shows anything of it.
+DriveBackup? driveBackup;
