@@ -288,8 +288,8 @@ void main() {
     await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(DonePage(id, before: const {}));
-    expect(find.text('Full, 1\u00a0min'), findsOneWidget);
-    expect(find.text('1 set'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 minute'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 set'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
