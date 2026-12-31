@@ -97,8 +97,8 @@ class _Sets extends StatelessWidget {
       final now = s.id == current && !done;
       final kind = switch (s.setType) {
         SetType.warmUp => 'Warm-up set',
-        SetType.drop => 'Drop set',
-        SetType.failure => 'To the limit',
+        SetType.drop => 'Lighter set',
+        SetType.failure => 'All you can',
         SetType.normal => '',
       };
       final line = setLine(row.exercise, s.values);

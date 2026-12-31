@@ -762,10 +762,10 @@ void main() {
     expect(find.text('Warm-up set'), findsOneWidget);
     expect(find.text('Easy and slow. It only wakes the muscles.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 1 of 2, drop set'), findsOneWidget);
+    expect(find.text('Set 1 of 2, lighter set'), findsOneWidget);
     expect(find.text('Straight on, without rest.'), findsOneWidget);
     await tester.hit(done());
-    expect(find.text('Set 2 of 2, to the limit'), findsOneWidget);
+    expect(find.text('Set 2 of 2, all you can'), findsOneWidget);
     expect(find.text('As many as you can with good form.'), findsOneWidget);
   });
 

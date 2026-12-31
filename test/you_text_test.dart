@@ -38,10 +38,10 @@ void main() {
     const n = SetType.normal;
     expect(say([(47500, 10, n), (47500, 10, n), (47500, 9, n)]), (work: '47.5 kg: 10, 10, 9', warmUp: ''));
     expect(say([(25000, 10, SetType.warmUp), (30000, 14, n), (30000, 14, n), (27500, 13, SetType.failure)]), (
-      work: '30 kg: 14, 14\n27.5 kg: 13, to the limit',
+      work: '30 kg: 14, 14\n27.5 kg: 13, all you can',
       warmUp: 'Warm-up 25 kg: 10',
     ));
-    expect(say([(30000, 8, n), (20000, 12, SetType.drop)]).work, '30 kg: 8\n20 kg: 12, drop set');
+    expect(say([(30000, 8, n), (20000, 12, SetType.drop)]).work, '30 kg: 8\n20 kg: 12, lighter set');
     expect(say([(45359, 8, n), (45359, 7, n)], pounds: true).work, '100 lb: 8, 7');
     expect(say([(null, 12, n), (null, 10, n)], kind: Kind.bodyweightReps).work, '12, 10 times');
     expect(say([(null, 1, n)], kind: Kind.bodyweightReps).work, '1 time');
@@ -55,7 +55,7 @@ void main() {
         pounds: false,
         miles: false,
       ).work,
-      '0:45, 0:30, to the limit',
+      '0:45, 0:30, all you can',
     );
   });
 

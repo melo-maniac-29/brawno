@@ -55,14 +55,14 @@ String setLine(Exercise e, Values v, {bool spoken = false}) => [
       },
 ].join(', ');
 
-/// The row beside the marks: "Set 3 of 3, drop set". Empty for the only set of an exercise.
+/// The row beside the marks: "Set 3 of 3, lighter set". Empty for the only set of an exercise.
 String setRow(List<WorkoutSet> sets, int at) {
   final name = setName(sets, at);
   return switch (sets[at].setType) {
-    SetType.drop when name.isNotEmpty => '$name, drop set',
-    SetType.failure when name.isNotEmpty => '$name, to the limit',
-    SetType.drop => 'Drop set',
-    SetType.failure => 'To the limit',
+    SetType.drop when name.isNotEmpty => '$name, lighter set',
+    SetType.failure when name.isNotEmpty => '$name, all you can',
+    SetType.drop => 'Lighter set',
+    SetType.failure => 'All you can',
     _ => name,
   };
 }

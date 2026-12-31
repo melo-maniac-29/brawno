@@ -417,7 +417,7 @@ void main() {
     await tester.touch(find.text('Make the sets different'));
     await tester.touch(find.text('Set 1'));
     expect(find.text('Take the set out'), findsOneWidget);
-    expect(find.text('Drop set'), findsNothing);
+    expect(find.text('Lighter set'), findsNothing);
   });
 
   testWidgets('a team is given the parts of the workout', (tester) async {

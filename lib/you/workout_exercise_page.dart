@@ -43,8 +43,8 @@ class _WorkoutExercisePageState extends State<WorkoutExercisePage> {
   }
 
   String? _kind(SetType type) => switch (type) {
-    SetType.drop => 'Drop set',
-    SetType.failure => 'To the limit',
+    SetType.drop => 'Lighter set',
+    SetType.failure => 'All you can',
     SetType.normal || SetType.warmUp => null,
   };
 
