@@ -65,7 +65,8 @@ change it yourself: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 | [`rust/`](rust) | The rules and the database, in Rust |
 | [`service/`](service/README.md) | The online part, in Rust on Cloudflare. Version 1.0.0 does not use it |
 
-This source is ahead of the published version. To build it you need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK (API 36) with the NDK:
+This source is ahead of the published version. To build it you need Flutter 3.50, Rust, JDK 17 or newer and the
+Android SDK (API 36) with the NDK:
 
 ```sh
 git clone https://github.com/melo-maniac-29/brawno && cd brawno
