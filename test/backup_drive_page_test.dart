@@ -131,6 +131,20 @@ void main() {
     expect(drive.files, isEmpty);
   });
 
+  testWidgets('the warning before deleting speaks of all phones, and names the others known', (tester) async {
+    await withDrive(tester, on: true);
+    await tester.show(const BackupPage());
+    await choose(tester, 'Google Drive');
+    expect(find.text('This deletes the backups of all your phones'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
+    drive.files['other'] = StoredFile('other', {'phone': 'x', 'name': 'Galaxy A54', 'made': '1'}, [1]);
+    await tester.show(const BackupPage());
+    await settle(tester);
+    await choose(tester, 'Google Drive');
+    expect(find.text('This deletes the backups of all your phones, Galaxy A54 too'), findsOneWidget);
+  });
+
   testWidgets('bringing back from Drive says which phone, asks, and keeps a copy', (tester) async {
     await withDrive(tester, on: true);
     await tester.core(() => lifted(DateTime(2026, 12, 21)));

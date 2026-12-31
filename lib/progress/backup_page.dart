@@ -227,14 +227,21 @@ class _BackupPageState extends State<BackupPage> {
       await drive.turnOn();
       return;
     }
-    final phones = {for (final file in drive.found) file.phone};
+    final others = {
+      for (final file in drive.found)
+        if (!file.thisPhone) file.phone,
+    };
     final delete = await chooseOption<bool>(
       context,
       title: 'Turn off the Drive backup?',
-      about: phones.length > 1 ? 'Your Drive has backups of ${phones.join(' and ')}. Deleting takes all.' : null,
-      options: const [
+      options: [
         (false, null, 'Turn off and keep them', 'The backups stay in your Google Drive'),
-        (true, null, 'Turn off and delete them', 'Nothing of Brawno stays in your Drive'),
+        (
+          true,
+          null,
+          'Turn off and delete them',
+          'This deletes the backups of all your phones${others.isEmpty ? '' : ', ${others.join(' and ')} too'}',
+        ),
       ],
     );
     if (delete != null) await drive.turnOff(delete: delete);
