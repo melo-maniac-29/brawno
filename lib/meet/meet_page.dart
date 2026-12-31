@@ -1,0 +1,476 @@
+/// One planned workout, seen by who asked and by who is asked: when, who comes, what it does to one's
+/// own plan, and what will be done.
+library;
+
+import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/meet/make_page.dart';
+import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/platform.dart';
+
+import 'package:fit_app/online/person_page.dart';
+import 'package:fit_app/online/site.dart';
+import 'package:fit_app/team/beside.dart';
+import 'package:fit_app/team/session.dart';
+
+import 'package:fit_app/team/entry.dart';
+import 'package:fit_app/team/wire.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/workout/live_model.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The one page for over, full, cancelled and never there, so that it tells nobody anything.
+const meetGone = 'This one does not work any more';
+const _goneWhy = 'The workout is over, full or cancelled. Ask for a new code.';
+
+/// So long before it, starting asks first.
+const _early = Duration(minutes: 30);
+
+DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
+
+enum _Early { start, change, wait }
+
+/// Whether to start so long before [at]. Whoever asked may move it instead.
+Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<_Early>(context, (context) {
+  final mine = meet.hostedBy(meets!.me);
+  final names = meet.withMe(meets!.me, at);
+  return SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('It is only ${timeOfDayText(live.now())}', style: Theme.of(context).textTheme.titleLarge),
+              ),
+              Text(
+                '${mine ? 'You' : firstName(meet.host)} planned ${timeOfDayText(at)}. If you start now, '
+                '${names.isEmpty ? 'others' : namesOf(names)} can join when they come.',
+              ),
+            ],
+          ),
+        ),
+        BigButton('Start now', () => Navigator.pop(context, _Early.start)),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 24,
+          children: [
+            if (mine) TextAction('Change the time', () => Navigator.pop(context, _Early.change)),
+            TextAction(mine ? 'Wait' : 'Not yet', () => Navigator.pop(context, _Early.wait)),
+          ],
+        ),
+      ],
+    ),
+  );
+});
+
+/// Starts [meet]'s workout at [at] together, or joins it.
+Future<void> startMeet(BuildContext context, Meet meet, int at) async {
+  if (at - live.now() > _early.inMilliseconds) {
+    final chosen = await _tooEarly(context, meet, at);
+    if (!context.mounted) return;
+    if (chosen == _Early.change) return openMake(context, was: meet);
+    if (chosen != _Early.start) return;
+  }
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  var file = meet.plan;
+  try {
+    file = (await meets!.open(meet)).plan;
+    if (file == null) throw Problem('offline');
+    if (!context.mounted) return;
+    beside?.stay();
+    final workout = file;
+    await leavingTheOther(context, () => team!.startPlanned(meet.id, at, workout));
+    navigator.popUntil((r) => r.isFirst);
+    showTeamWorkout(navigator);
+  } on Problem catch (p) {
+    if (p.code != 'not_found' || file == null || !context.mounted) {
+      return showNote(messenger, p.code == 'not_found' ? 'This one is over.' : p.sentence);
+    }
+    // Over, or full: the workout is still there to do.
+    final alone = await confirm(
+      context,
+      title: 'This one is over.',
+      body: 'You can still do ${meet.title}.',
+      action: 'Start on my own',
+      cancel: 'Not now',
+      takes: false,
+    );
+    if (!alone || !context.mounted) return;
+    try {
+      await team!.startAlone(file);
+      navigator.popUntil((r) => r.isFirst);
+      showTeamWorkout(navigator);
+    } on Object catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+}
+
+class MeetPage extends StatefulWidget {
+  const MeetPage(this.id, {super.key}) : looked = null, code = null;
+
+  /// Asked into by a [code], not yet answered.
+  const MeetPage.looked(Meet this.looked, {required String this.code, super.key}) : id = '';
+
+  final String id;
+  final Meet? looked;
+  final String? code;
+
+  @override
+  State<MeetPage> createState() => _MeetPageState();
+}
+
+class _MeetPageState extends State<MeetPage> {
+  var _busy = false;
+  var _asking = false;
+  var _gone = false;
+  List<String> _names = const [];
+  List<String> _sets = const [];
+
+  String get _id => widget.looked?.id ?? widget.id;
+  Meet? get _meet => meets!.byId(_id) ?? widget.looked;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  /// The workout itself, once: that also tells whoever asked that it was opened.
+  Future<void> _read() async {
+    try {
+      var full = widget.looked;
+      final kept = meets!.byId(_id);
+      if (kept != null && !kept.cancelled) full = await meets!.open(kept);
+      final file = full?.plan ?? full?.json['plan'] as Map<String, dynamic>?;
+      if (file == null) return;
+      final routine = TeamRoutine(file);
+      final shipped = await exercisesById(routine.ids.where((id) => !routine.own.containsKey(id)));
+      if (!mounted) return;
+      setState(() {
+        _names = [for (final id in routine.ids) routine.own[id]?.name ?? shipped[id]?.name ?? 'An exercise'];
+        _sets = [
+          for (var i = 0; i < routine.ids.length; i++)
+            [
+              plural(routine.sets[i], 'set'),
+              if (routine.reps[i] case final reps when reps.isNotEmpty) 'of $reps ${reps == '1' ? 'rep' : 'reps'}',
+            ].join(' '),
+        ];
+      });
+    } on Problem catch (p) {
+      if (p.code == 'not_found' && mounted) setState(() => _gone = true);
+    } on Object catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _once(Future<Sent> Function() job) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (await job() == Sent.later) showNote(messenger, 'Sent when you are back.');
+      if (mounted) setState(() => _asking = false);
+    } on Problem catch (p) {
+      // What changed meanwhile is said on the page, with what is true now.
+      if (p.code != 'changed') showNote(messenger, p.code == 'not_found' ? meetGone : p.sentence);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _answer(Meet meet, bool yes, {int? start}) async {
+    final code = widget.code;
+    if (code != null && !await readyForTeam(context)) return;
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    await _once(() => meets!.answer(meet, yes: yes, start: start, code: meets!.byId(_id) == null ? code : null));
+    if (yes) await meets!.askToAlert();
+    // A first "no" by a code leaves nothing to show.
+    if (!yes && meets!.byId(_id) == null && code != null) navigator.pop();
+  }
+
+  Future<void> _cancelDate(Meet meet, int at) async {
+    final sure = await confirm(
+      context,
+      title: 'Cancel only ${whenWords(at, _now())}?',
+      body: 'The other dates stay.',
+      action: 'Cancel it',
+    );
+    if (sure) await _once(() => meets!.cancel(meet, start: at));
+  }
+
+  String _theirTime(Meet meet, int at) {
+    final offset = meet.hostOffset(at);
+    final here = DateTime.fromMillisecondsSinceEpoch(at);
+    if (offset == null || meet.hostedBy(meets!.me) || offset == here.timeZoneOffset.inMinutes) return '';
+    final there = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true).add(Duration(minutes: offset));
+    final time = '${'${there.hour}'.padLeft(2, '0')}:${'${there.minute}'.padLeft(2, '0')}';
+    final day = there.day == here.day ? '' : '${weekdayNames[there.weekday - 1]} ';
+    return '$day$time for ${firstName(meet.host)}';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: meets!,
+    builder: (context, _) {
+      final meet = _meet;
+      final at = meet?.next(_now());
+      if (_gone || meet == null || meet.cancelled || at == null) {
+        return const Scaffold(
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [PageHead(), Say(meetGone), Nobody(_goneWhy)],
+            ),
+          ),
+        );
+      }
+      return _page(context, meet, at);
+    },
+  );
+
+  Widget _page(BuildContext context, Meet meet, int at) {
+    final c = context.colors;
+    final dim = TextStyle(color: c.dim);
+    final me = meets!.me;
+    final mine = meet.hostedBy(me);
+    final answer = meet.answerOf(me);
+    final skipped = answer == 'yes' && !meet.coming(me, at);
+    final day = dayOf(at);
+    final when = whenWords(at, _now());
+    final time = timeOfDayText(at);
+    final their = _theirTime(meet, at);
+    final onDay = day == today() && meet.coming(me, at);
+    final asked = !mine && (answer == 'seen' || _asking);
+    // Asked again because it was moved: said, with where it was.
+    final was = !mine && answer == 'seen' ? meet.was : null;
+    final otherDay = was != null && dayOf(was) != day;
+    Widget line(String words, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Text(words, style: style),
+    );
+    Widget action(String words, VoidCallback onTap) => Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: TextAction(words, onTap)),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHead(action: mine ? TextAction('Change', () => openMake(context, was: meet)) : null),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  // What the page itself says is not said twice.
+                  if (meets!.notice case final notice? when was == null) ...[
+                    line(notice, style: AppType.say),
+                    action('OK', meets!.read),
+                  ],
+                  line(
+                    mine
+                        ? 'You asked'
+                        : was != null
+                        ? '${firstName(meet.host)} changed the ${otherDay ? 'day' : 'time'}'
+                        : '${meet.host.name} asks you to train',
+                    style: AppType.weight(700, 16),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                    child: Semantics(
+                      header: true,
+                      // As large as it is drawn; with large words no wider than the page.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${meet.every ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
+                          style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
+                        ),
+                      ),
+                    ),
+                  ),
+                  line(
+                    [
+                      meet.every ? 'Next on ${fullDay(day, _now())}' : fullDay(day, _now()),
+                      if (their.isNotEmpty) their,
+                      if (was != null) 'It was ${otherDay ? whenWords(was, _now()) : timeOfDayText(was)}',
+                    ].join('. '),
+                    style: dim,
+                  ),
+                  if (meet.every && meet.starts.isNotEmpty)
+                    line('Planned up to ${fullDay(dayOf(meet.starts.last), _now())}.', style: dim),
+                  ValueRow(meet.title, under: _names.isEmpty ? null : plural(_names.length, 'exercise')),
+                  const SectionTitle('Who'),
+                  if (meet.people.isEmpty && mine) line('Nobody yet. Send someone the code.', style: dim),
+                  for (final (person, said, out) in [
+                    if (!mine) (meet.host, 'yes', false),
+                    for (final p in meet.people) (p.person, p.answer, p.skipped.contains(at)),
+                  ])
+                    _who(person, said, out, me),
+                  if (mine) ...[
+                    if (meet.people.any((p) => p.answer == 'new'))
+                      line('They see it when they next open Brawno. Is it soon? Send the code too.', style: dim),
+                    if (meet.code case final code?) ...[
+                      BigCode(code),
+                      action(
+                        'Send the code',
+                        () => attempt(
+                          context,
+                          () => shareText(
+                            'Train ${meet.title} with me on Brawno, $when. Open Brawno and type $code under '
+                            '$whereCodesGo.',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (!mine) ...[
+                    for (final other in meets!.on(day))
+                      if (other.id != meet.id)
+                        line(
+                          'You also have ${other.title} with ${namesOf(other.withMe(me, meets!.startOn(other, day)!))} '
+                          'at ${timeOfDayText(meets!.startOn(other, day)!)}.',
+                        ),
+                    _own(day, meet.title),
+                  ],
+                  if (!mine && !asked) ...[
+                    line(
+                      skipped
+                          ? 'Not this ${weekdayNames[day.weekday - 1]}. The other dates stay.'
+                          : answer == 'yes'
+                          ? 'You are coming. Your phone reminds you one hour before.'
+                          : 'You said you can’t come.',
+                    ),
+                    action('Change my answer', () => setState(() => _asking = true)),
+                    if (meet.every && answer == 'yes')
+                      action(
+                        skipped ? 'Coming this one after all' : 'Not this ${weekdayNames[day.weekday - 1]}',
+                        () => _answer(meet, skipped, start: at),
+                      ),
+                  ],
+                  if (mine && meet.every) action('Cancel only this date', () => _cancelDate(meet, at)),
+                  if (_names.isNotEmpty) ...[
+                    const SectionTitle('What you will do'),
+                    for (final (i, name) in _names.indexed)
+                      MergeSemantics(
+                        child: Ruled(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name),
+                              Text(_sets[i], style: dim),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            if (asked)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: _two(
+                  context,
+                  SlantButton('I can’t', _busy ? null : () => _answer(meet, false), wide: true),
+                  MainButton('I’m coming', _busy ? null : () => _answer(meet, true)),
+                ),
+              )
+            else if (onDay && team != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BigButton('Start together', () => startMeet(context, meet, at)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Side by side; with large words one above the other.
+  Widget _two(BuildContext context, Widget no, Widget yes) => isBigText(context)
+      ? Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [no, yes],
+        )
+      : Row(
+          spacing: 8,
+          children: [
+            Expanded(child: no),
+            Expanded(child: yes),
+          ],
+        );
+
+  Widget _who(Person person, String answer, bool skipped, String me) {
+    final words = skipped
+        ? 'Not this time'
+        : switch (answer) {
+            'yes' => 'Coming',
+            'no' => 'Can’t come',
+            'new' => 'Has not seen it yet',
+            _ => 'No answer yet',
+          };
+    final name = person.id == me ? 'You' : person.name;
+    // Whoever reads this has seen it.
+    final said = person.id == me && answer == 'new' ? 'No answer yet' : words;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: Row(
+          spacing: 14,
+          children: [
+            ExcludeSemantics(child: pictureOf(person.avatar, name, 44)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: AppType.weight(650, 17)),
+                  Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
+                ],
+              ),
+            ),
+            if (answer == 'yes' && !skipped) const ExcludeSemantics(child: Glyph(Glyphs.check, size: 20)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What happens to my own plan that day.
+  Widget _own(DateTime day, String title) => FutureBuilder(
+    future: viewWeek(day).then((week) async => (await loadRoutines()).byId[week[day.weekday - 1].routineId]?.name),
+    builder: (context, found) => found.data == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+            child: Text(
+              'Your week has ${found.data} that day. It stays in your week; only this '
+              '${weekdayNames[day.weekday - 1]} shows $title.',
+              style: TextStyle(color: context.colors.dim),
+            ),
+          ),
+  );
+}

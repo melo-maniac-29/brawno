@@ -525,3 +525,18 @@ test('the day after its last date it is deleted', async () => {
   assert.deepEqual(await byId('meets', 'id', [gone.id, kept.id]), [kept.id])
   assert.deepEqual(await byId('meet_people', 'meet_id', [gone.id, kept.id]), [kept.id])
 })
+
+test('removing a follower takes each out of what the other planned, as unfollowing does', async () => {
+  for (const who of [0, 1]) {
+    const two = await friends()
+    const [host, guest] = two
+    const theirs = await make(host, { people: [guest.id] })
+    const mine = await make(guest, { people: [host.id] })
+    await ok('DELETE', `/v1/followers/${two[1 - who].id}`, { token: two[who].token })
+    const seen = await inbox(host)
+    assert.deepEqual(seen.meets.map((m) => [m.id, m.people]), [[theirs.id, []]])
+    assert.notEqual(seen.meets[0].code, theirs.code)
+    assert.deepEqual((await inbox(guest)).meets.map((m) => [m.id, m.people]), [[mine.id, []]])
+    await notThere(look(guest, theirs.code))
+  }
+})

@@ -886,25 +886,44 @@ class TeamSession extends ChangeNotifier {
 
   /// Joins. A workout already running comes along as it is. Without one, the routine is started, and
   /// only kept among the person's own if they say so afterwards.
-  Future<void> join(Preview preview, {String? code, String? invited}) async {
-    final by = preview.by;
+  Future<void> join(Preview preview, {String? code, String? invited}) =>
+      _enter(preview.by, preview.routine.file, '/v1/teams/join', {'code': ?code, 'team': ?invited});
+
+  /// Starts the team workout of the planned one [meet] at [start], or gets into it: whoever is first
+  /// starts it. [plan] is its plan file.
+  Future<void> startPlanned(String meet, int start, Map<String, dynamic> plan) =>
+      _enter(_me, plan, '/v1/meets/$meet/start', {'start': start});
+
+  /// The workout of the plan [file] on one's own, when the others' one is over or full.
+  Future<void> startAlone(Map<String, dynamic> file) async {
+    if (_live.workout != null) return;
+    final routine = (await store.readPlan(json: jsonEncode(file))).routines.single;
+    try {
+      final mine = await store.savedRoutine(routine: routine);
+      if (mine != null) {
+        await _live.start(mine);
+      } else if (await _live.startUnsaved(routine)) {
+        keepOffer = (workout: _live.workout!.id, plan: jsonEncode(file));
+      }
+    } finally {
+      await _forget([for (final e in routine.exercises) e.exerciseId]);
+    }
+  }
+
+  Future<void> _enter(SignIn by, Map<String, dynamic> file, String path, Map<String, Object?> body) async {
     final running = _live.workout?.id;
     // Read first: a plan this version cannot read must not leave the account in a session.
-    final routine = running == null
-        ? (await store.readPlan(json: jsonEncode(preview.routine.file))).routines.single
-        : null;
+    final routine = running == null ? (await store.readPlan(json: jsonEncode(file))).routines.single : null;
     try {
       await _leaveFinished();
-      final joined = TeamInfo.fromJson(
-        await _ask(by, 'POST', '/v1/teams/join', body: {'code': ?code, 'team': ?invited}),
-      );
+      final joined = TeamInfo.fromJson(await _ask(by, 'POST', path, body: body));
       if (routine != null && _live.workout == null) {
         final mine = await store.savedRoutine(routine: routine);
         _still(by);
         if (mine != null) {
           await _live.start(mine);
         } else if (await _live.startUnsaved(routine)) {
-          keepOffer = (workout: _live.workout!.id, plan: jsonEncode(preview.routine.file));
+          keepOffer = (workout: _live.workout!.id, plan: jsonEncode(file));
         }
       }
       _still(by);
@@ -1023,18 +1042,40 @@ Future<String> teamPlan(Workout workout, List<RunningRow> rows) async {
           ],
         ),
   ];
-  return store.writePlan(
-    plan: Plan(
-      title: workout.name,
-      about: '',
-      author: '',
-      place: Place.gym,
-      days: 1,
-      week: const [],
-      routines: [Routine(id: 0, name: workout.name, exercises: exercises)],
-    ),
-  );
+  return _planFile(workout.name, exercises);
 }
+
+/// The file of [routine] alone, as the others get it: without notes, weights or other exercises it names.
+Future<String> planFileOf(Routine routine) => _planFile(routine.name, [
+  for (final e in routine.exercises)
+    RoutineExercise(
+      exerciseId: e.exerciseId,
+      section: e.section,
+      notes: '',
+      alternatives: const [],
+      sets: [
+        for (final set in e.sets)
+          PlannedSet(
+            setType: set.setType,
+            target: Values(reps: set.target.reps, durationS: set.target.durationS, distanceM: set.target.distanceM),
+            repsMax: set.repsMax,
+            restS: set.restS,
+          ),
+      ],
+    ),
+]);
+
+Future<String> _planFile(String name, List<RoutineExercise> exercises) => store.writePlan(
+  plan: Plan(
+    title: name,
+    about: '',
+    author: '',
+    place: Place.gym,
+    days: 1,
+    week: const [],
+    routines: [Routine(id: 0, name: name, exercises: exercises)],
+  ),
+);
 
 /// What was planned for [set], never what was done: one added on the way counts as planned until it is
 /// done, and as nothing afterwards.

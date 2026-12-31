@@ -1,3 +1,4 @@
+import 'package:fit_app/meet/again.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
@@ -229,6 +230,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           ),
       ],
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
+      AgainTogether(widget.id),
       if (next != null) ...[
         across(Semantics(header: true, child: Text('Next', style: head)), top: 22),
         across(

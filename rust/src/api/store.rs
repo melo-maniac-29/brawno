@@ -231,6 +231,22 @@ pub fn edit_workout(workout: Workout) -> Result<()> {
     with(|s| s.edit_workout(workout))
 }
 
+pub fn meets(account: String) -> Result<Vec<String>> {
+    with(|s| s.meets(&account))
+}
+
+pub fn meet_save(account: String, id: String, meet: String) -> Result<()> {
+    with(|s| s.meet_save(&account, &id, &meet))
+}
+
+pub fn meet_remove(account: String, id: String) -> Result<()> {
+    with(|s| s.meet_remove(&account, &id))
+}
+
+pub fn meets_clear() -> Result<()> {
+    with(|s| s.meets_clear())
+}
+
 pub fn set_workout_people(id: i64, people: Vec<WorkoutPerson>) -> Result<()> {
     with(|s| s.set_workout_people(id, &people))
 }

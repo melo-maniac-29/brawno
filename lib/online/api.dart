@@ -85,6 +85,7 @@ class Problem implements Plain {
     'not_found' => 'It is not there any more.',
     'handle_taken' => 'That handle is taken. Choose another.',
     'name_needed' => 'Add your name to your profile first.',
+    'changed' => 'It was changed meanwhile.',
     'write_id_needed' || 'write_id_reused' => 'That change could not be sent. Make it again.',
     'too_many' => _sentence(message ?? 'You have reached the most one account may have'),
     'rate_limited' => 'Too many requests at once. Wait a minute and try again.',

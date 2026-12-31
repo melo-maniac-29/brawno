@@ -12,7 +12,7 @@ import 'package:fit_app/plans/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';

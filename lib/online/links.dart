@@ -1,15 +1,16 @@
 /// Opening what a link to the app names.
 library;
 
+import 'package:fit_app/team/session.dart';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/online.dart';
+
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
+import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,9 +29,7 @@ Future<void> openSharedPlan(BuildContext context) async {
     }
     // "join/CODE" asks into a team workout.
     if (RegExp(r'^join/[0-9A-Za-z]{8}$').firstMatch(id) != null) {
-      if (team != null) {
-        await navigator.push(MaterialPageRoute<void>(builder: (_) => TeamPage(code: id.substring(5))));
-      }
+      if (team != null && navigator.mounted) await openJoin(navigator.context, code: id.substring(5));
       return;
     }
     // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".

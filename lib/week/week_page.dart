@@ -1,3 +1,6 @@
+import 'package:fit_app/meet/make_page.dart';
+import 'package:fit_app/meet/meet_page.dart';
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/wording.dart';
@@ -237,6 +240,21 @@ class _WeekPageState extends State<WeekPage> {
   Widget _day(BuildContext context, _Data data, int day) {
     final routine = data.routines.byId[data.week.days[day]];
     final minutes = routine == null ? 0 : routineMinutes(routine, data.routines.exercises);
+    // A planned workout with others stands on its date of this week; the plan under it is as it was.
+    final date = daysFrom(weekStart(today()), 7)[day];
+    final meet = _draft == null && data.week.active && !date.isBefore(today()) ? meets?.on(date).firstOrNull : null;
+    if (meet != null) {
+      final at = meets!.startOn(meet, date)!;
+      final names = meet.withMe(meets!.me, at);
+      final with_ = '${timeOfDayText(at)}${names.isEmpty ? '' : ' with ${namesOf(names)}'}';
+      return PlanDayRow(
+        day: day,
+        name: meet.title,
+        under: with_,
+        says: '${weekdayNames[day]}, ${meet.title}, $with_, open',
+        onTap: () => _open(MeetPage(meet.id)),
+      );
+    }
     return PlanDayRow(
       day: day,
       name: routine?.name,
@@ -263,7 +281,11 @@ class _WeekPageState extends State<WeekPage> {
           if (i != day && week.days[i] == week.days[day]) weekdayNames[i],
       ],
       // Those of a plan kept for later are in no list, so their page is reached from here.
-      more: [if (_draft == null && !week.active) ('open', null, 'Open this workout', 'Start, send, copy or delete')],
+      more: [
+        if (_draft == null && !week.active) ('open', null, 'Open this workout', 'Start, send, copy or delete'),
+        if (meets != null && _draft == null && week.active)
+          ('together', null, 'Train together', 'Ask friends for a day'),
+      ],
     );
     if (!mounted || chosen == null) return;
     switch (chosen) {
@@ -275,6 +297,13 @@ class _WeekPageState extends State<WeekPage> {
         _open(RoutineEditor(id: routine.id));
       case 'open':
         _open(RoutinePage(routine.id));
+      case 'together':
+        final ahead = (day - (today().weekday - 1)) % 7;
+        await openMake(
+          context,
+          day: daysFrom(today(), 7)[ahead],
+          routine: (name: routine.name, save: () async => routine.id),
+        );
       case 'rest':
         await _set(week, day, null, '${weekdayNames[day]} is a rest day now');
     }

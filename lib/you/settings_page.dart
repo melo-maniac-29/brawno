@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -183,6 +184,19 @@ class _SettingsPageState extends State<SettingsPage> {
               (v) => now.change(restS: v),
             ),
             SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts),
+            if (meets case final part? when part.online.signedIn && part.online.adult)
+              ListenableBuilder(
+                listenable: part,
+                builder: (context, _) => SwitchRow(
+                  'Tell me before a planned workout',
+                  under: 'One hour before',
+                  value: part.alertsOn,
+                  onChanged: (on) async {
+                    await part.setAlerts(on);
+                    if (on) await part.askToAlert();
+                  },
+                ),
+              ),
             SwitchRow(
               'Screen stays on while I train',
               value: now.keepAwake,

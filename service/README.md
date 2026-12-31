@@ -283,7 +283,7 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   about to be is kept though a phone with a fast clock leaves it out.
 - **Twice or late.** A `Write-Id` seen before does nothing. Making one that exists changes nothing. A cancelled one
   stays cancelled.
-- **Blocking or unfollowing**, either way, takes each out of what the other planned, at once. A block also reaches
+- **Blocking, unfollowing or removing a follower**, either way, takes each out of what the other planned, at once. A block also reaches
   the session a planned workout started. Two guests who block each other do not see each other in the list, and only
   the first of them gets into the session. Whoever is taken out, the code is a new one.
 - **A first "no" by code** is answered 204 and adds nobody.

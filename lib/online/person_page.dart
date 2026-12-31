@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/online/actions.dart';
@@ -23,7 +24,6 @@ import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Exercise;
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/face.dart';
@@ -234,7 +234,10 @@ class _PersonPageState extends State<PersonPage> {
           } else if (friend && team != null) {
             button = BigButton(
               'Train together',
-              () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TeamPage())),
+              () => openMake(
+                context,
+                withWhom: [Person(id: profile.id, handle: profile.handle, name: profile.name, avatar: profile.avatar)],
+              ),
             );
           } else if (follows) {
             button = BigButton('Following', () => _follow(profile, true), kind: BigKind.second);

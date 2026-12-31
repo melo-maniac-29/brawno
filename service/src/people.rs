@@ -492,8 +492,9 @@ pub async fn remove_follower(call: &mut Call, id: &str) -> Answer {
         let query = "SELECT count(*) AS n FROM follows WHERE account_id = ?1 AND other_id = ?2";
         if store::number(sql!(&call.db, query, id, caller.id)?).await? != 0 {
             let query = "DELETE FROM follows WHERE account_id = ?1 AND other_id = ?2";
-            let delete = sql!(&call.db, query, id, caller.id)?;
-            store::once(&call.db, &write, call.now, vec![delete]).await?;
+            let mut statements = vec![sql!(&call.db, query, id, caller.id)?];
+            statements.extend(meet::part(call, &caller.id, id).await?);
+            store::once(&call.db, &write, call.now, statements).await?;
         }
     }
     reply::done()

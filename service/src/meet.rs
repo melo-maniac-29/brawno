@@ -87,6 +87,7 @@ fn person(id: &str, handle: &Option<String>, name: &str, avatar: &str) -> Person
         name: name.to_string(),
         avatar: avatar.to_string(),
         may_name: false,
+        week: None,
     }
 }
 
