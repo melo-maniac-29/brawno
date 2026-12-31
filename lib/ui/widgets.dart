@@ -188,32 +188,18 @@ class _SettleState extends State<Settle> {
   Widget build(BuildContext context) => AbsorbPointer(absorbing: _timer.isActive, child: widget.child);
 }
 
-/// The mark and the name, at the top of the first screens.
+/// The name, at the top of the first screens.
 class Brand extends StatelessWidget {
   const Brand({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: 22);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-      child: Semantics(
-        header: true,
-        child: Row(
-          spacing: 8,
-          children: [
-            const BrandMark(),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('brawno', style: style),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+    child: Semantics(
+      header: true,
+      child: const Align(alignment: Alignment.centerLeft, child: Wordmark(height: 36)),
+    ),
+  );
 }
 
 /// How often a movement plays before it stands still.

@@ -1,33 +1,123 @@
+/// The logo: the name in one thick round line, and its o a round window on the sunset.
+library;
+
+import 'dart:math';
+
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The logo: a bar and a sun. The shapes are those of docs/design/logo/mark.svg.
-class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.size = 26});
-  final double size;
+/// The name, as drawn in docs/design/logo/word-on-light.svg. Under 30 high its sunset is simpler.
+class Wordmark extends StatelessWidget {
+  const Wordmark({super.key, required this.height});
+  final double height;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _MarkPainter(context.colors.ink, context.colors.mark));
+  Widget build(BuildContext context) => Semantics(
+    label: 'brawno',
+    image: true,
+    child: CustomPaint(size: Size(height * 660 / 175, height), painter: _WordPainter(context.colors.ink, height < 30)),
+  );
 }
 
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.bar, this.sun);
-  final Color bar, sun;
+class _WordPainter extends CustomPainter {
+  const _WordPainter(this.ink, this.small);
+  final Color ink;
+  final bool small;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Drawn on 100, and cut to what is painted: 25 to 82 across, 16 to 84 down.
-    canvas
-      ..scale(size.height / 68)
-      ..translate(-19.5, -16)
-      ..drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(25, 16, 15, 68), const Radius.circular(7.5)),
-        Paint()..color = bar,
-      )
-      ..drawCircle(const Offset(59, 61), 23, Paint()..color = sun);
+  static Path _letters() {
+    final p = Path();
+    void line(double x, double from, double to) => p
+      ..moveTo(x, from)
+      ..lineTo(x, to);
+    void ring(double x) => p.addOval(Rect.fromCircle(center: Offset(x, 110), radius: 41));
+    line(15, 8, 110); // b
+    ring(56);
+    line(135, 69, 151); // r
+    p
+      ..moveTo(135, 108)
+      ..cubicTo(135, 82, 147, 69, 165, 69);
+    ring(228); // a
+    line(269, 69, 151);
+    // w, two cups.
+    p
+      ..moveTo(307, 69)
+      ..lineTo(307, 120)
+      ..arcTo(const Rect.fromLTRB(307, 89, 365, 151), pi, -pi, false)
+      ..lineTo(365, 69)
+      ..moveTo(365, 120)
+      ..arcTo(const Rect.fromLTRB(365, 89, 423, 151), pi, -pi, false)
+      ..lineTo(423, 69);
+    line(461, 69, 151); // n
+    p
+      ..moveTo(461, 101)
+      ..arcTo(const Rect.fromLTRB(461, 69, 521, 133), pi, pi, false)
+      ..lineTo(521, 151);
+    return p;
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.bar != bar || old.sun != sun;
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..scale(size.height / 175)
+      ..translate(1, 8)
+      ..drawPath(
+        _letters(),
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 30
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      )
+      // The o, on its own square of 120 about the middle.
+      ..translate(600, 110)
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 56)));
+    final paint = Paint();
+    const day = Skies.day;
+    void disc(Offset at, double r, Color color) => canvas.drawCircle(at, r, paint..color = color);
+    void hill(Path path, Color color) => canvas.drawPath(
+      path
+        ..lineTo(60, 60)
+        ..lineTo(-60, 60)
+        ..close(),
+      paint..color = color,
+    );
+    canvas.drawRect(const Rect.fromLTWH(-60, -60, 120, 120), paint..color = day.sky);
+    if (small) {
+      disc(const Offset(4, 2), 27, day.sun);
+      hill(
+        Path()
+          ..moveTo(-60, 22)
+          ..cubicTo(-30, 0, 10, 8, 60, 26),
+        day.far,
+      );
+      return;
+    }
+    disc(const Offset(6, 2), 46, Skies.done.sky);
+    disc(const Offset(6, 2), 34, day.inner);
+    disc(const Offset(6, 2), 22, day.sun);
+    hill(
+      Path()
+        ..moveTo(-60, 14)
+        ..cubicTo(-38, -6, -14, 4, 8, 14)
+        ..cubicTo(30, 24, 42, 10, 60, 4),
+      day.far,
+    );
+    hill(
+      Path()
+        ..moveTo(-60, 34)
+        ..cubicTo(-36, 16, -8, 34, 18, 28)
+        ..cubicTo(44, 22, 50, 20, 60, 24),
+      day.middle,
+    );
+    hill(
+      Path()
+        ..moveTo(-60, 46)
+        ..cubicTo(-24, 34, 16, 50, 60, 40),
+      Skies.dusk.sky,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WordPainter old) => old.ink != ink || old.small != small;
 }
