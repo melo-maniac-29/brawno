@@ -82,6 +82,7 @@ app of someone 18 or older also asks once who their trainer and clients are.
 - That you are counted on a plan, only if you say so. Others see the number of people, not who.
 - What you report, and what you wrote about it.
 - While you are in a team workout, what is under [Team workouts](#team-workouts).
+- The team workouts you plan or are asked to, what is under [Planned workouts](#planned-workouts).
 - That you are signed in (for 90 days), which changes have been made so that none is made twice (30 days), and how
   many you made today, including team workouts started and tries at joining one.
 
@@ -165,14 +166,36 @@ still has to tell (that you left or finished) until the session's end. Your own 
 your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that long
 deleted data still exists in them.
 
-**Who you trained with** stays on your phone with the workout: the name and account number of each of the others, so
+**Who you trained with** stays on your phone with the workout: the name and account number of each of the others who did a set, so
 that the workout can say "Trained with Ayla and Marco". Nothing of this goes to the service. It is in your backups.
 It is deleted when you delete the workout, or clear the app's storage. It stays when you block one of them, when they
 delete their account, and when you sign out: it is a note in your own training, as they saw yours for that hour.
 
-A picture you share can say "with 2 friends". A name is only offered for it where you follow each other and they
+A picture you share can say "with 2 others". A name is only offered for it where you follow each other and they
 allow their name on friends' pictures, which the app asks the service when you open such a picture, and it is only on
 the picture once you switch it on.
+
+### Planned workouts
+
+A team workout can have a day. You ask people you follow who follow you, both 18 or older, or send its code. It can
+be every week.
+
+**What the service keeps:** who planned it; its dates and times, with how far the planner's clock was from UTC then;
+the workout (its name and description, exercises, names of exercises you made, notes on exercises, and planned sets,
+reps and rest, as for a team workout); who was asked, their answer, whether they have opened it, and which dates of a
+weekly one they skip.
+
+**Who sees it:** the planner and everyone asked see the workout, the dates, each other's name, handle, avatar and
+answer, and which dates someone skips. Whether someone has opened it is shown only to the planner. Anyone with an account who has the code sees the
+planner's name, handle and avatar, the dates and the workout before answering. People you block, or who blocked you,
+are not shown to you. Blocking, or either of you no longer following the other, takes each of you out of what the
+other planned.
+
+**How long it is kept:** until the day after its last date. A cancelled one loses its workout and who was asked at
+once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
+ordinary team workout, kept as said above. Cloudflare's recovery copies of the database last 7 days.
+
+The service sends no messages about it: the app asks when you open it.
 
 ### What stays after deleting your account
 

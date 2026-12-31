@@ -38,6 +38,10 @@ pub enum Action {
     /// End it, remove someone, invite.
     Run,
     Invite,
+    /// Make a planned workout.
+    Plan,
+    /// Say whether one is coming.
+    Answer,
 }
 
 /// What it is done to, as the database has it.
@@ -89,6 +93,17 @@ pub enum About<'a> {
     Invitee {
         /// The two follow each other, each as the other can see.
         mutual: bool,
+    },
+    NewMeet,
+    /// A planned workout that is not over or cancelled.
+    Meet {
+        host: bool,
+        /// Asked by name, or has answered by the code.
+        asked: bool,
+        /// Came with its code, and there is room.
+        code: bool,
+        /// Either of the caller and the host has blocked the other.
+        blocked: bool,
     },
 }
 
@@ -222,6 +237,30 @@ pub fn may(who: Option<&Who>, action: Action, about: About) -> Result<(), No> {
                     seen(member)?;
                     Err(No::Forbidden)
                 }
+                _ => Err(No::Forbidden),
+            }
+        }
+        // As team workouts: for adults only. Asking someone by name is `Invite`.
+        About::NewMeet => match action {
+            Plan if me()?.adult => Ok(()),
+            Plan => Err(No::AdultsOnly),
+            _ => Err(No::Forbidden),
+        },
+        // Whatever is not allowed is not there, so that nobody learns why.
+        About::Meet {
+            host,
+            asked,
+            code,
+            blocked,
+        } => {
+            if !me()?.adult {
+                return Err(No::AdultsOnly);
+            }
+            seen((host || asked || code) && !blocked)?;
+            match action {
+                See | Start => Ok(()),
+                Answer => seen(!host),
+                Run => seen(host),
                 _ => Err(No::Forbidden),
             }
         }
@@ -475,6 +514,47 @@ mod tests {
         );
         assert_eq!(
             may(Some(&ME), Invite, About::Invitee { mutual: false }),
+            Err(No::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_planned_workout_is_for_who_is_in_it_and_the_host_alone_runs_it() {
+        let meet = |host, asked, code, blocked| About::Meet {
+            host,
+            asked,
+            code,
+            blocked,
+        };
+        assert_eq!(may(Some(&ME), Plan, About::NewMeet), Ok(()));
+        assert_eq!(may(Some(&CHILD), Plan, About::NewMeet), Err(No::AdultsOnly));
+        for action in [See, Start, Answer, Run] {
+            assert_eq!(
+                may(Some(&ME), action, meet(false, false, false, false)),
+                Err(No::NotFound)
+            );
+            assert_eq!(
+                may(Some(&ME), action, meet(false, true, true, true)),
+                Err(No::NotFound)
+            );
+            assert_eq!(
+                may(Some(&CHILD), action, meet(false, true, false, false)),
+                Err(No::AdultsOnly)
+            );
+        }
+        for guest in [
+            meet(false, true, false, false),
+            meet(false, false, true, false),
+        ] {
+            assert_eq!(may(Some(&ME), Answer, guest), Ok(()));
+        }
+        assert_eq!(
+            may(Some(&ME), Run, meet(false, true, false, false)),
+            Err(No::NotFound)
+        );
+        assert_eq!(may(Some(&ME), Run, meet(true, false, false, false)), Ok(()));
+        assert_eq!(
+            may(Some(&ME), Answer, meet(true, false, false, false)),
             Err(No::NotFound)
         );
     }

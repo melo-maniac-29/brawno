@@ -9,6 +9,7 @@ mod coach;
 mod coach_store;
 mod google;
 pub mod may;
+mod meet;
 mod notes;
 mod page;
 mod people;
@@ -132,6 +133,13 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         (Get, ["v1", "clients", id, "workouts"]) => {
             to!("GET client workouts", coach::client_workouts(&mut call, id))
         }
+        (Get, ["v1", "me", "inbox"]) => to!("GET inbox", meet::inbox(&mut call)),
+        (Post, ["v1", "meets", "look"]) => to!("POST meet look", meet::look(&mut call)),
+        (Put, ["v1", "meets", id]) => to!("PUT meet", meet::change(&mut call, id)),
+        (Get, ["v1", "meets", id]) => to!("GET meet", meet::get(&mut call, id)),
+        (Delete, ["v1", "meets", id]) => to!("DELETE meet", meet::cancel(&mut call, id)),
+        (Put, ["v1", "meets", id, "answer"]) => to!("PUT answer", meet::answer(&mut call, id)),
+        (Post, ["v1", "meets", id, "start"]) => to!("POST meet start", meet::start(&mut call, id)),
         (Post, ["v1", "teams"]) => to!("POST team", team::start(&mut call)),
         (Post, ["v1", "teams", "join"]) => to!("POST join", team::join(&mut call)),
         (Post, ["v1", "teams", "look"]) => to!("POST look", team::look(&mut call)),

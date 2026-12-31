@@ -8,7 +8,7 @@ use brawno_api::{
     Code, Page, Person,
 };
 use serde::Deserialize;
-use worker::{D1Database, Env, Method, Request, RequestInit, Response};
+use worker::{D1Database, D1PreparedStatement, Env, Method, Request, RequestInit, Response};
 
 use crate::{
     catalog, check,
@@ -23,13 +23,13 @@ const LASTS_S: i64 = 6 * 3600;
 const STARTS_A_DAY: i64 = 10;
 /// Tries at getting into one, to look or to join, by code or invitation: joining is rare, guessing
 /// is not.
-const TRIES_A_DAY: i64 = 40;
+pub(crate) const TRIES_A_DAY: i64 = 40;
 const INVITES: i64 = 20;
 /// No 0, 1, I, L or O, which are read as each other.
-const LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+pub(crate) const LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE: usize = 8;
 
-fn who(caller: &Caller) -> Who<'_> {
+pub(crate) fn who(caller: &Caller) -> Who<'_> {
     Who {
         id: &caller.id,
         adult: caller.adult,
@@ -37,8 +37,8 @@ fn who(caller: &Caller) -> Who<'_> {
 }
 
 #[derive(Deserialize)]
-struct Row {
-    id: String,
+pub(crate) struct Row {
+    pub(crate) id: String,
     host_id: Option<String>,
     code: String,
     ends_at: i64,
@@ -76,7 +76,7 @@ pub async fn shared(code: &str) -> Answer {
 }
 
 /// The running session the account is in.
-async fn current_of(call: &Call, account: &str) -> Answer<Option<Row>> {
+pub(crate) async fn current_of(call: &Call, account: &str) -> Answer<Option<Row>> {
     let query = "SELECT t.id, t.host_id, t.code, t.ends_at FROM team_members m JOIN teams t ON t.id = m.team_id
                  WHERE m.account_id = ?1 AND t.ends_at > ?2";
     store::one(sql!(&call.db, query, account, call.now)?).await
@@ -107,7 +107,7 @@ fn run_by(caller: &Caller, (member, host): (bool, bool), action: Action) -> Answ
     Ok(may(Some(&who(caller)), action, about)?)
 }
 
-async fn has_name(call: &Call, account: &str) -> Answer<()> {
+pub(crate) async fn has_name(call: &Call, account: &str) -> Answer<()> {
     let query = "SELECT name <> '' AS n FROM accounts WHERE id = ?1";
     if store::number(sql!(&call.db, query, account)?).await? == 0 {
         return Err(Fail::new(Code::NameNeeded));
@@ -115,20 +115,20 @@ async fn has_name(call: &Call, account: &str) -> Answer<()> {
     Ok(())
 }
 
-fn already_in_one() -> Fail {
+pub(crate) fn already_in_one() -> Fail {
     Fail::saying(
         Code::TooMany,
         "Leave the team workout you are in before this one",
     )
 }
 
-fn new_code() -> Answer<String> {
+pub(crate) fn new_code(length: usize) -> Answer<String> {
     let mut code = String::new();
-    while code.len() < CODE {
+    while code.len() < length {
         // Bytes at the top are left out, so that every letter is as likely.
         for byte in web::random::<16>()? {
             let even = 256 - 256 % LETTERS.len();
-            if (byte as usize) < even && code.len() < CODE {
+            if (byte as usize) < even && code.len() < length {
                 code.push(LETTERS[byte as usize % LETTERS.len()] as char);
             }
         }
@@ -166,7 +166,18 @@ pub async fn start(call: &mut Call) -> Answer {
     }
     may(Some(&who(&caller)), Action::Start, About::NewTeam)?;
     has_name(call, &caller.id).await?;
-    let text = std::str::from_utf8(&body).map_err(|_| Fail::new(Code::BadPlan))?;
+    let plan = one_workout(&body)?;
+    open(call, &caller, &write, &caller.id, plan, |_, _| {
+        Ok(Vec::new())
+    })
+    .await?;
+    current_team(call, &caller).await
+}
+
+/// A plan file that a team can train: checked as a published one is, with one workout, and without
+/// who wrote it.
+pub(crate) fn one_workout(text: &[u8]) -> Answer<fit_plan::Plan> {
+    let text = std::str::from_utf8(text).map_err(|_| Fail::new(Code::BadPlan))?;
     let mut plan = fit_plan::read_strictly(text, catalog::is_timed).map_err(|e| {
         let said: String = format!("{e:#}").chars().take(300).collect();
         Fail::saying(Code::BadPlan, said)
@@ -175,6 +186,19 @@ pub async fn start(call: &mut Call) -> Answer {
         return Err(Fail::saying(Code::BadPlan, "A team trains one workout"));
     }
     plan.author = Default::default();
+    Ok(plan)
+}
+
+/// Starts a session with the caller in it, hosted by `host`. `also` gives what is written with it,
+/// all or nothing.
+pub(crate) async fn open(
+    call: &mut Call,
+    caller: &Caller,
+    write: &Write,
+    host: &str,
+    plan: fit_plan::Plan,
+    also: impl FnOnce(&Call, &str) -> Answer<Vec<D1PreparedStatement>>,
+) -> Answer<()> {
     if current_of(call, &caller.id).await?.is_some() {
         return Err(already_in_one());
     }
@@ -185,12 +209,12 @@ pub async fn start(call: &mut Call) -> Answer {
     let lasts = call.env.var("TEAM_SECONDS").ok();
     let lasts = lasts.and_then(|v| v.to_string().parse().ok());
     let id = web::hex(&web::random::<16>()?);
-    let code = new_code()?;
+    let code = new_code(CODE)?;
     let ends_at = call.now + lasts.unwrap_or(LASTS_S) * 1000;
     // The object first: should the database fail, the object's alarm removes it.
     let start = crate::room::Start {
         id: id.clone(),
-        host: Some(caller.id.clone()),
+        host: Some(host.to_string()),
         ends_at,
         plan,
     };
@@ -202,16 +226,23 @@ pub async fn start(call: &mut Call) -> Answer {
                  AND team_id IN (SELECT id FROM teams WHERE ends_at <= ?2)";
     let team = "INSERT INTO teams (id, host_id, code, ends_at) VALUES (?1, ?2, ?3, ?4)";
     let member = "INSERT INTO team_members (account_id, team_id) VALUES (?1, ?2)";
-    let statements = vec![
+    let mut statements = vec![
         sql!(&call.db, stale, caller.id, call.now)?,
-        sql!(&call.db, team, id, caller.id, code, ends_at)?,
+        sql!(&call.db, team, id, host, code, ends_at)?,
         sql!(&call.db, member, caller.id, id)?,
     ];
-    store::once(&call.db, &write, call.now, statements).await?;
-    current_team(call, &caller).await
+    statements.extend(also(call, &id)?);
+    if let Err(fail) = store::once(&call.db, write, call.now, statements).await {
+        // Nothing of it was written: its object goes now, not only when its time is up.
+        if let Err(told) = tell(call, &id, "end", None).await {
+            told.log("ending an unused team");
+        }
+        return Err(fail);
+    }
+    Ok(())
 }
 
-async fn current_team(call: &Call, caller: &Caller) -> Answer {
+pub(crate) async fn current_team(call: &Call, caller: &Caller) -> Answer {
     let row = current_of(call, &caller.id).await?;
     let row = row.ok_or_else(|| Fail::new(Code::NotFound))?;
     reply::json(&row.team(&caller.id, &origin(call)?))
@@ -228,7 +259,12 @@ pub async fn current(call: &mut Call) -> Answer {
 
 /// Whether the session takes this account: not full, not removed by the host, and nobody in it has
 /// blocked them or been blocked by them. With `only`, a block by anyone else in it is passed over.
-async fn open_to(call: &Call, team: &str, account: &str, only: Option<String>) -> Answer<bool> {
+pub(crate) async fn open_to(
+    call: &Call,
+    team: &str,
+    account: &str,
+    only: Option<String>,
+) -> Answer<bool> {
     let query = "SELECT (SELECT count(*) FROM team_members WHERE team_id = ?1) < ?3
         AND NOT EXISTS (SELECT 1 FROM team_removed r JOIN sign_ins s ON s.key = r.key
           WHERE r.team_id = ?1 AND s.account_id = ?2)
@@ -240,7 +276,7 @@ async fn open_to(call: &Call, team: &str, account: &str, only: Option<String>) -
     Ok(store::number(sql!(&call.db, query, team, account, group, only)?).await? != 0)
 }
 
-async fn mutual(call: &Call, a: &str, b: &str) -> Answer<bool> {
+pub(crate) async fn mutual(call: &Call, a: &str, b: &str) -> Answer<bool> {
     let query = "SELECT count(*) AS n FROM follows WHERE shown = 1 AND
                  ((account_id = ?1 AND other_id = ?2) OR (account_id = ?2 AND other_id = ?1))";
     Ok(store::number(sql!(&call.db, query, a, b)?).await? == 2)
@@ -344,9 +380,14 @@ pub async fn join(call: &mut Call) -> Answer {
     if !member {
         add(call, &write, &team.id, &caller.id).await?;
     }
+    joined(call, &caller, &team.id).await
+}
+
+/// The answer to whoever has just been let into `team`, and word of it to the others.
+pub(crate) async fn joined(call: &Call, caller: &Caller, team: &str) -> Answer {
     let joined = current_of(call, &caller.id).await?;
     let joined = joined
-        .filter(|row| row.id == team.id)
+        .filter(|row| row.id == team)
         .ok_or_else(|| Fail::new(Code::NotFound))?;
     // So that the others see them before their phone connects. If this is lost, it does.
     let path = format!("joined?account={}", caller.id);
@@ -358,7 +399,7 @@ pub async fn join(call: &mut Call) -> Answer {
 
 /// Lets the account in. The conditions are asked again in the statement, as a block, a removal or one
 /// person too many may have arrived meanwhile.
-async fn add(call: &Call, write: &Write, team: &str, account: &str) -> Answer<()> {
+pub(crate) async fn add(call: &Call, write: &Write, team: &str, account: &str) -> Answer<()> {
     let stale = "DELETE FROM team_members WHERE account_id = ?1
                  AND team_id IN (SELECT id FROM teams WHERE ends_at <= ?2)";
     let member = "INSERT INTO team_members (account_id, team_id)
@@ -553,17 +594,28 @@ pub async fn quit(call: &Call, account: &str, deleted: bool) -> Answer<()> {
 /// After `me` blocked `other`: the two must not stay in one session. The host's block removes the
 /// other; anyone else who blocks leaves, so that nothing is done to the other that would tell why.
 pub async fn part(call: &Call, me: &str, other: &str) -> Answer<()> {
-    let Some(row) = current_of(call, me).await? else {
-        return Ok(());
-    };
-    if !mine(call, &row.id, other).await?.0 {
-        return Ok(());
+    if let Some(row) = current_of(call, me).await? {
+        if mine(call, &row.id, other).await?.0 {
+            if row.host_id.as_deref() == Some(me) {
+                remove(call, &row.id, other).await?;
+            } else {
+                leave(call, &row.id, me, false).await?;
+            }
+        }
     }
-    if row.host_id.as_deref() == Some(me) {
-        remove(call, &row.id, other).await
-    } else {
-        leave(call, &row.id, me, false).await
+    // Either may run a session they are not in themselves, as that of a planned workout the other
+    // started.
+    if let Some(row) = current_of(call, other).await? {
+        if row.host_id.as_deref() == Some(me) {
+            remove(call, &row.id, other).await?;
+        }
     }
+    if let Some(row) = current_of(call, me).await? {
+        if row.host_id.as_deref() == Some(other) {
+            leave(call, &row.id, me, false).await?;
+        }
+    }
+    Ok(())
 }
 
 /// The web socket of a member, handed to the session's object.
