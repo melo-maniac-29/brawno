@@ -130,9 +130,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               value: on,
               onChanged: (value) => _share([mine.history, mine.weight, mine.notes]..[i] = value),
             ),
-          words(
-            'Lines that repeat yours are removed. Your trainer’s own words about your notes stay until coaching ends.',
-          ),
+          words('Your notes are removed there. Your trainer’s own words about them stay until coaching ends.'),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Align(alignment: Alignment.centerLeft, child: QuietAction('End coaching', () => _end(mine.name))),
