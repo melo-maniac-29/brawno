@@ -141,6 +141,11 @@ still has to tell (that you left or finished) until the session's end. Your own 
 your phone. Cloudflare keeps recovery copies of the storage a team workout runs in for up to 30 days, so for that long
 deleted data still exists in them.
 
+**Who you trained with** stays on your phone with the workout: the name and account number of each of the others, so
+that the workout can say "Trained with Ayla and Marco". Nothing of this goes to the service. It is in your backups.
+It is deleted when you delete the workout, or clear the app's storage. It stays when you block one of them, when they
+delete their account, and when you sign out: it is a note in your own training, as they saw yours for that hour.
+
 ### What stays after deleting your account
 
 **You**, **Profile and publishing**, **Sign out or delete account**, **Delete account** removes all of the above at

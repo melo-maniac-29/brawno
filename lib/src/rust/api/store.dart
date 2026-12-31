@@ -162,6 +162,16 @@ Future<Workout> workout({required PlatformInt64 id}) => RustLib.instance.api.cra
 
 Future<void> editWorkout({required Workout workout}) => RustLib.instance.api.crateApiStoreEditWorkout(workout: workout);
 
+Future<void> setWorkoutPeople({required PlatformInt64 id, required List<WorkoutPerson> people}) =>
+    RustLib.instance.api.crateApiStoreSetWorkoutPeople(id: id, people: people);
+
+Future<List<WorkoutPerson>> workoutPeople({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreWorkoutPeople(id: id);
+
+/// Who was trained with from `from_ms` up to `to_ms`, whoever was there most often first.
+Future<List<WorkoutPerson>> peopleBetween({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStorePeopleBetween(fromMs: fromMs, toMs: toMs);
+
 Future<void> deleteWorkout({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
 /// The one set that "last time" means: the first working set of the latest workout with one.

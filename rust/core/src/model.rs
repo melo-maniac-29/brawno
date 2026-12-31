@@ -558,3 +558,10 @@ pub struct Outgoing {
     /// Why it was given up, in words for the person. None while it waits.
     pub failed: Option<String>,
 }
+
+/// Someone a workout was trained with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkoutPerson {
+    pub account: String,
+    pub name: String,
+}

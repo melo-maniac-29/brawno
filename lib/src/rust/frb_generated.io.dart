@@ -264,6 +264,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WorkoutExercise> dco_decode_list_workout_exercise(dynamic raw);
 
   @protected
+  List<WorkoutPerson> dco_decode_list_workout_person(dynamic raw);
+
+  @protected
   List<WorkoutSet> dco_decode_list_workout_set(dynamic raw);
 
   @protected
@@ -415,6 +418,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WorkoutExercise dco_decode_workout_exercise(dynamic raw);
+
+  @protected
+  WorkoutPerson dco_decode_workout_person(dynamic raw);
 
   @protected
   WorkoutSet dco_decode_workout_set(dynamic raw);
@@ -663,6 +669,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WorkoutExercise> sse_decode_list_workout_exercise(SseDeserializer deserializer);
 
   @protected
+  List<WorkoutPerson> sse_decode_list_workout_person(SseDeserializer deserializer);
+
+  @protected
   List<WorkoutSet> sse_decode_list_workout_set(SseDeserializer deserializer);
 
   @protected
@@ -814,6 +823,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WorkoutExercise sse_decode_workout_exercise(SseDeserializer deserializer);
+
+  @protected
+  WorkoutPerson sse_decode_workout_person(SseDeserializer deserializer);
 
   @protected
   WorkoutSet sse_decode_workout_set(SseDeserializer deserializer);
@@ -1062,6 +1074,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_workout_exercise(List<WorkoutExercise> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_workout_person(List<WorkoutPerson> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_workout_set(List<WorkoutSet> self, SseSerializer serializer);
 
   @protected
@@ -1213,6 +1228,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_workout_exercise(WorkoutExercise self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workout_person(WorkoutPerson self, SseSerializer serializer);
 
   @protected
   void sse_encode_workout_set(WorkoutSet self, SseSerializer serializer);

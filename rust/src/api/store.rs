@@ -231,6 +231,19 @@ pub fn edit_workout(workout: Workout) -> Result<()> {
     with(|s| s.edit_workout(workout))
 }
 
+pub fn set_workout_people(id: i64, people: Vec<WorkoutPerson>) -> Result<()> {
+    with(|s| s.set_workout_people(id, &people))
+}
+
+pub fn workout_people(id: i64) -> Result<Vec<WorkoutPerson>> {
+    with(|s| s.workout_people(id))
+}
+
+/// Who was trained with from `from_ms` up to `to_ms`, whoever was there most often first.
+pub fn people_between(from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutPerson>> {
+    with(|s| s.people_between(from_ms, to_ms))
+}
+
 pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }

@@ -68,7 +68,7 @@ milliseconds. Notes of earlier workouts are not offered again. It is left out wh
 
 | Field | Meaning |
 |---|---|
-| `format` | 2 for a file with `weeks` or `day_changes`, otherwise 1. An app that is too old for a file asks for an update. |
+| `format` | 3 for a file where a workout has `with`, else 2 for one with `weeks` or `day_changes`, else 1. An app that is too old for a file asks for an update. |
 | `made_ms` | When the backup was made. |
 | `uid` | The same thing's name on every phone, 32 hexadecimal digits. Row numbers are never written. |
 | `exercise`, `swaps` | A shipped exercise by its id from `assets/catalog.json`, or one from `exercises` as `own:` and its uid. |
@@ -78,6 +78,7 @@ milliseconds. Notes of earlier workouts are not offered again. It is left out wh
 | `kind`, `type` | The same words as in [plan files](plan-format.md). |
 | `routine` | The uid of the routine a workout was started from. |
 | `routine_deleted` | True where that routine no longer exists. |
+| `with` | Optional, on a workout: who it was trained with, as `account` (their account's id) and `name`. |
 | `reps_max` | The top of a planned rep range, where there is one. |
 | `weeks` | Optional. `days` are seven routine uids from Monday, null for rest. |
 | `active_since` | Only on the one week in use: the local date it started being used. |
