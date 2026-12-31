@@ -280,7 +280,7 @@ class _PeoplePageState extends State<PeoplePage> {
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
                                 child: TextAction(
                                   'Friends this week',
                                   () => _open(FriendsWeekPage(friends, now: widget.now)),

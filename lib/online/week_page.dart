@@ -81,7 +81,7 @@ class FriendsWeekPage extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: TextAction('What people see', () => open(SeePage(now: now))),
                     ),
                   ),
