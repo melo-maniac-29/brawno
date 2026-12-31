@@ -164,10 +164,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a new time says so, with the old one', (tester) async {
+    await phone(tester, [meet(saturday, answer: 'yes')]);
+    final later = meet(saturday.add(const Duration(hours: 1)), answer: 'new')..['version'] = 2;
+    service.answers['GET /v1/me/inbox'] = {
+      'now': now.millisecondsSinceEpoch,
+      'meets': [later],
+      'more': false,
+    };
+    service.answers['GET /v1/meets/$_id'] = {...later, 'plan': plan};
+    await tester.core(() => meets!.sync(force: true));
+    await open(tester, const MeetPage(_id));
+    expect(find.text('Anu changed the time'), findsOneWidget);
+    expect(find.textContaining('It was 18:30'), findsOneWidget);
+    expect(find.text('I’m coming'), findsOneWidget);
+  });
+
+  testWidgets('whoever asked can change the time instead of starting early', (tester) async {
+    await phone(tester, [meet(tonight, host: _me)]);
+    service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
+    await open(tester, const MeetPage(_id));
+    await hit(tester, find.widgetWithText(BigButton, 'Start together'));
+    expect(find.text('Wait'), findsOneWidget);
+    await hit(tester, find.text('Change the time'));
+    expect(find.byType(MakePage), findsOneWidget);
+  });
+
   testWidgets('one that is gone is one page that tells nothing', (tester) async {
     await phone(tester, []);
     await open(tester, const MeetPage(_id));
-    expect(find.text(meetGone), findsOneWidget);
+    expect(find.text('This one does not work any more'), findsOneWidget);
+    expect(find.text('The workout is over, full or cancelled. Ask for a new code.'), findsOneWidget);
   });
 
   testWidgets('on the day Today shows it, and cancelling gives the day back exactly', (tester) async {
@@ -246,6 +273,7 @@ void main() {
     await hit(tester, find.widgetWithText(BigButton, 'Start together'));
     expect(find.text('It is only 12:00'), findsOneWidget);
     expect(service.requests.where((r) => r.endsWith('/start')), isEmpty);
+    expect(find.text('Change the time'), findsNothing);
     await hit(tester, find.text('Not yet'));
   });
 

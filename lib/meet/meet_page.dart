@@ -29,26 +29,60 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The one page for over, full, cancelled and never there, so that it tells nobody anything.
-const meetGone = 'This one is not there.';
+const meetGone = 'This one does not work any more';
+const _goneWhy = 'The workout is over, full or cancelled. Ask for a new code.';
 
 /// So long before it, starting asks first.
 const _early = Duration(minutes: 30);
 
 DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
 
+enum _Early { start, change, wait }
+
+/// Whether to start so long before [at]. Whoever asked may move it instead.
+Future<_Early?> _tooEarly(BuildContext context, Meet meet, int at) => openSheet<_Early>(context, (context) {
+  final mine = meet.hostedBy(meets!.me);
+  return SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('It is only ${timeOfDayText(live.now())}', style: Theme.of(context).textTheme.titleLarge),
+              ),
+              Text('${meet.title} is planned for ${whenWords(at, _now())}.'),
+            ],
+          ),
+        ),
+        BigButton('Start now', () => Navigator.pop(context, _Early.start)),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 24,
+          children: [
+            if (mine) TextAction('Change the time', () => Navigator.pop(context, _Early.change)),
+            TextAction(mine ? 'Wait' : 'Not yet', () => Navigator.pop(context, _Early.wait)),
+          ],
+        ),
+      ],
+    ),
+  );
+});
+
 /// Starts [meet]'s workout at [at] together, or joins it.
 Future<void> startMeet(BuildContext context, Meet meet, int at) async {
-  final now = live.now();
-  if (at - now > _early.inMilliseconds) {
-    final sure = await confirm(
-      context,
-      title: 'It is only ${timeOfDayText(now)}',
-      body: '${meet.title} is planned for ${whenWords(at, _now())}.',
-      action: 'Start now',
-      cancel: 'Not yet',
-      takes: false,
-    );
-    if (!sure || !context.mounted) return;
+  if (at - live.now() > _early.inMilliseconds) {
+    final chosen = await _tooEarly(context, meet, at);
+    if (!context.mounted) return;
+    if (chosen == _Early.change) return openMake(context, was: meet);
+    if (chosen != _Early.start) return;
   }
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -199,7 +233,10 @@ class _MeetPageState extends State<MeetPage> {
       if (_gone || meet == null || meet.cancelled || at == null) {
         return const Scaffold(
           body: SafeArea(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [PageHead(), Say(meetGone)]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [PageHead(), Say(meetGone), Nobody(_goneWhy)],
+            ),
           ),
         );
       }
@@ -220,6 +257,9 @@ class _MeetPageState extends State<MeetPage> {
     final their = _theirTime(meet, at);
     final onDay = day == today() && meet.coming(me, at);
     final asked = !mine && (answer == 'seen' || _asking);
+    // Asked again because it was moved: said, with where it was.
+    final was = !mine && answer == 'seen' ? meet.was : null;
+    final otherDay = was != null && dayOf(was) != day;
     Widget line(String words, {TextStyle? style}) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Text(words, style: style),
@@ -242,7 +282,14 @@ class _MeetPageState extends State<MeetPage> {
                     line(notice, style: AppType.say),
                     action('OK', meets!.read),
                   ],
-                  line(mine ? 'You asked' : '${meet.host.name} asks you to train', style: AppType.weight(700, 16)),
+                  line(
+                    mine
+                        ? 'You asked'
+                        : was != null
+                        ? '${firstName(meet.host)} changed the ${otherDay ? 'day' : 'time'}'
+                        : '${meet.host.name} asks you to train',
+                    style: AppType.weight(700, 16),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                     child: Semantics(
@@ -257,6 +304,7 @@ class _MeetPageState extends State<MeetPage> {
                     [
                       meet.every ? 'Next on ${fullDay(day, _now())}' : fullDay(day, _now()),
                       if (their.isNotEmpty) their,
+                      if (was != null) 'It was ${otherDay ? whenWords(was, _now()) : timeOfDayText(was)}',
                     ].join('. '),
                     style: dim,
                   ),

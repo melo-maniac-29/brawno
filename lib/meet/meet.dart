@@ -102,6 +102,9 @@ class Meet {
       if ((d as List)[0] == at) d[1] as int,
   ].firstOrNull;
 
+  /// The moment it was at, after who asked moved it.
+  int? get was => json['was'] as int?;
+
   /// Cancelled, or one was taken out, and not yet said.
   bool get cancelled => json['cancelled'] == true;
 
@@ -280,10 +283,12 @@ class Meets extends ChangeNotifier {
       if (before != null && !refused.contains(id)) {
         if (_news(before, Meet(json), served) case final words?) await _say(by, words);
       }
+      final moved = before != null && !before.hostedBy(me) && before.version != json['version'];
       await _save(
         by,
         Meet({
           ...json,
+          'was': ?(moved ? before.starts.firstOrNull : before?.was),
           if (before?.json['plan'] != null) ...{'plan': before!.json['plan'], 'plan_of': before.json['plan_of']},
         }),
       );
@@ -473,7 +478,7 @@ class Meets extends ChangeNotifier {
     if (by == null) return meet;
     try {
       final json = await online.ask((api) => api.request('GET', '/v1/meets/${meet.id}'));
-      final full = Meet({...json, 'plan_of': json['plan_version']});
+      final full = Meet({...json, 'was': ?meet.was, 'plan_of': json['plan_version']});
       if (!identical(by, online.current) || (await _waiting(by)).contains(meet.id)) return byId(meet.id) ?? full;
       await _save(by, full);
       await load();
