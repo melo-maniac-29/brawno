@@ -280,11 +280,11 @@ void main() {
       for (final n in tester.semantics.simulatedAccessibilityTraversal())
         if (n.label != '') n.label.split('\n').first,
     ];
-    expect(heard.sublist(0, 3), ['Done, Upper', '52 minutes', '2 sets']);
-    expect(heard[3], 'Dumbbell bench press');
-    expect(heard[4], 'Next is Push, on Friday.');
-    expect(heard.sublist(5, 9), ['Close', 'Add a note', 'Fix a mistake', 'Share a picture']);
-    expect(heard[9], startsWith('This week, '));
+    expect(heard.sublist(0, 4), ['Done, Upper', 'That was the first one.', '52 minutes', '2 sets']);
+    expect(heard[4], 'Dumbbell bench press');
+    expect(heard[5], 'Next is Push, on Friday.');
+    expect(heard.sublist(6, 10), ['Close', 'Add a note', 'Fix a mistake', 'Share a picture']);
+    expect(heard[10], startsWith('This week, '));
     expect(heard, isNot(contains('Share your week')), reason: 'the week is not whole yet');
     handle.dispose();
   });
@@ -431,6 +431,7 @@ void main() {
     expect(find.byType(DayBars), findsNothing);
     expect(find.textContaining('Next is'), findsNothing);
     expect(find.text('Done.'), findsOneWidget);
+    expect(find.text('That was the first one.'), findsOneWidget);
     // One set is a page too: the time, the set and what was lifted.
     expect(find.bySemanticsLabel('1 set'), findsOneWidget);
     expect(find.text('Dumbbell bench press'), findsOneWidget);
@@ -454,6 +455,7 @@ void main() {
     );
     final handle = tester.ensureSemantics();
     await tester.save();
+    expect(find.textContaining('the first one'), findsNothing);
     expect(find.bySemanticsLabel('1 new best'), findsOneWidget);
     expect(find.text('Your best, before 22.5 kg'), findsOneWidget);
     expect(find.text('25 kg'), findsOneWidget);

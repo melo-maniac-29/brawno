@@ -28,7 +28,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({Workout workout, WeekOverview week, Routines routines});
+typedef _Data = ({Workout workout, WeekOverview week, Routines routines, bool first});
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
 String _spoken(String text) => text
@@ -77,7 +77,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     final workout = await store.workout(id: widget.id);
     // A day is done by the workouts that started on it.
     final week = await viewOverview(dayOf(workout.startedMs));
-    return (workout: workout, week: week, routines: await routinesWith(week.routines));
+    final first = (await store.workouts(limit: 2)).length == 1;
+    return (workout: workout, week: week, routines: await routinesWith(week.routines), first: first);
   }
 
   /// Moves once, and is felt once when it is all there.
@@ -158,7 +159,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     _arrive();
     final c = context.colors;
     final dim = AppType.text.copyWith(color: c.dim);
-    final (:workout, :week, :routines) = data;
+    final (:workout, :week, :routines, :first) = data;
     final day = dayOf(workout.startedMs).weekday - 1;
     final work = [
       for (final e in workout.exercises)
@@ -258,6 +259,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           ],
         ),
       ),
+      if (first) across(Text('That was the first one.', style: AppType.say), top: 8),
       across(
         Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
         top: 8,

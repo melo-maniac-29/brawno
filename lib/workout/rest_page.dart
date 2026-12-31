@@ -57,7 +57,10 @@ class Sunset extends StatelessWidget {
 }
 
 class RestPage extends StatelessWidget {
-  const RestPage(this.actions, {super.key, required this.rest, required this.left});
+  const RestPage(this.actions, {super.key, required this.rest, required this.left, this.first = false});
+
+  /// The very first rest of all, which says what it is.
+  final bool first;
   final WorkoutActions actions;
   final Rest rest;
   final Duration left;
@@ -103,25 +106,31 @@ class RestPage extends StatelessWidget {
     }
 
     final record = done == null || doneAt < 0 ? null : recordText(done.exercise, done.sets[doneAt]);
-    final size = MediaQuery.sizeOf(context);
-    final side = size.width > size.height;
     final header = WorkoutHeader(
       actions,
       // The set this rest follows, also after the app was closed.
       undo: true,
       right: done == null ? null : placeButton(actions, workout, next?.$1 ?? done),
     );
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width > size.height;
+    // The sun needs this much height to stand clear under the heading; a phone too low for it and
+    // what comes next shows the time without the sun.
+    final sky = MediaQuery.paddingOf(context).top + 480;
+    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130 && size.height >= 720;
+    final said = Text(
+      first && apart ? 'Now rest. The sun shows how long.' : 'Rest until the sun is down',
+      textAlign: TextAlign.center,
+      style: AppType.weight(600, 19).copyWith(color: c.ink),
+    );
     final heading = readAt(
       1,
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
+        // Over the sun it keeps to one line, so that it never reaches down to it.
         child: Semantics(
           header: true,
-          child: Text(
-            'Rest until the sun is down',
-            textAlign: TextAlign.center,
-            style: AppType.weight(600, 19).copyWith(color: c.ink),
-          ),
+          child: apart ? FittedBox(fit: BoxFit.scaleDown, child: said) : said,
         ),
       ),
     );
@@ -189,10 +198,6 @@ class RestPage extends StatelessWidget {
       ),
     );
     // With little height or large words, what was done scrolls with what comes next.
-    // The sun needs this much height to stand clear under the heading; a phone too low for it and
-    // what comes next shows the time without the sun.
-    final sky = MediaQuery.paddingOf(context).top + 480;
-    final apart = !side && MediaQuery.textScalerOf(context).scale(100) <= 130 && size.height >= 720;
     final page = side
         // Two halves: the time on the left, what comes and what was done on the right.
         ? SafeArea(

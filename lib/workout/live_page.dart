@@ -7,6 +7,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/team/together_page.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -58,6 +59,12 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   /// The set whose numbers come up after a rest.
   var _rises = false;
 
+  /// Whether no workout was ever finished, so that the first rest says what it is.
+  var _firstEver = false;
+
+  /// Whether the alert question has had its turn on this page.
+  var _asked = false;
+
   int? _shown;
 
   @override
@@ -70,7 +77,9 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     }
     _report();
     _app;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askOnce());
+    store.workouts(limit: 1).then((done) {
+      if (mounted && done.isEmpty) setState(() => _firstEver = true);
+    }).ignore();
   }
 
   @override
@@ -126,6 +135,11 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     }
     final ran = _resting;
     _resting = running ? rest!.afterSet : null;
+    // Asked when there is first something to tell: a rest that runs.
+    if (running && !_asked) {
+      _asked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askOnce());
+    }
     if (!running && ran != null && ran == rest?.afterSet) {
       _small = false;
       _rises = true;
@@ -209,7 +223,8 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     final rest = workout.rest;
     final left = _model.restLeft;
     if (rest != null && left != null && !_small) {
-      return (('rest', rest.afterSet), RestPage(this, rest: rest, left: left));
+      final sets = exercises.expand((e) => e.sets).where((s) => s.doneAtMs != null).length;
+      return (('rest', rest.afterSet), RestPage(this, rest: rest, left: left, first: _firstEver && sets == 1));
     }
     if (exercises.isEmpty) return ('empty', EmptyPage(this));
     final opened = exercises.where((e) => e.id == _model.openedExercise).firstOrNull;

@@ -46,9 +46,15 @@ extension on WidgetTester {
   /// Every set of the warm-up, the bench press and the stretch, as tapped.
   Future<void> touch(Finder finder) => LivePages(this).hit(finder);
 
-  Future<void> timeDone() => touch(find.text('I did this one'));
+  /// What a warm-up or stretch keeps behind "More".
+  Future<void> more(String action) async {
+    await touch(find.text('More'));
+    await touch(find.text(action));
+  }
 
-  Future<void> skipWarmUp() => touch(find.text('Skip the warm-up'));
+  Future<void> timeDone() => more('I did this one');
+
+  Future<void> skipWarmUp() => more('Skip the warm-up');
 }
 
 String current() => live.current?.$1.exercise.id ?? '';
@@ -61,6 +67,11 @@ void main() {
     for (final skip in ['Skip the warm-up', 'Skip the stretch']) {
       final part = live.current!.$1.section;
       final swap = find.textContaining(RegExp(r'^(Machine taken\?|Another exercise)$'));
+      // One quiet page: Start, how, and the rest behind "More".
+      expect(find.text('How to do it'), findsOneWidget);
+      expect(find.text(skip), findsNothing);
+      expect(swap, findsNothing);
+      await tester.touch(find.text('More'));
       expect(find.text(skip), findsOneWidget);
       await tester.touch(swap);
       expect(find.text('Just for today.'), findsOneWidget);
@@ -316,7 +327,7 @@ void main() {
     await tester.touch(find.text('Skip rest'));
     expect(current(), stretch);
     expect(find.widgetWithText(BigButton, 'Finish'), findsNothing);
-    await tester.touch(find.text('Skip the stretch'));
+    await tester.more('Skip the stretch');
     await tester.touch(find.widgetWithText(BigButton, 'Finish'));
     // Nothing left out is called missed.
     expect(find.byType(DonePage), findsOneWidget);
@@ -359,7 +370,7 @@ void main() {
     await tester.timeDone();
     await tester.touch(done());
     await tester.touch(find.text('Skip rest'));
-    await tester.touch(find.text('Skip the stretch'));
+    await tester.more('Skip the stretch');
     expect(tester.takeException(), isNull);
     expect(find.text('All done'), findsOneWidget);
   });

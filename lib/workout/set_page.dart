@@ -7,8 +7,10 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -592,6 +594,9 @@ class SetPage extends StatelessWidget {
           readAt(1, QuietAction('How to do it', () => actions.howTo(row))),
           if (editing && set != null && set.doneAtMs != null) ...[
             readAt(2, QuietAction('Mark as not done', () => actions.notDone(set.id))),
+          ] else if (row.section != Section.workout) ...[
+            // A warm-up or a stretch stays quiet: one word opens what else can be done.
+            readAt(2, QuietAction('More', () => _more(context))),
           ] else ...[
             if (swappable)
               readAt(
@@ -601,19 +606,33 @@ class SetPage extends StatelessWidget {
                   () => actions.swap(row),
                 ),
               ),
-            if (row.section != Section.workout)
-              readAt(
-                2,
-                QuietAction(
-                  row.section == Section.warmUp ? 'Skip the warm-up' : 'Skip the stretch',
-                  () => actions.skipPart(row.section),
-                ),
-              ),
             if (_timed && open) readAt(3, QuietAction('I did this one', () => actions.doneAlready(row, at))),
           ],
         ],
       ),
     );
+  }
+
+  /// What else a warm-up or a stretch offers.
+  Future<void> _more(BuildContext context) async {
+    final set = _set;
+    final swappable = row.sets.isEmpty || row.sets.any((s) => s.doneAtMs == null);
+    final chosen = await openSheet<VoidCallback>(context, (context) {
+      Widget choice(String words, VoidCallback action) => SheetRow(
+        onTap: () => Navigator.pop(context, action),
+        child: Text(words, style: AppType.weight(600, 17)),
+      );
+      return SheetPage(headingName(live.workout!, row.exercise), [
+        if (swappable)
+          choice(usesAMachine(row.exercise) ? 'Machine taken?' : 'Another exercise', () => actions.swap(row)),
+        choice(
+          row.section == Section.warmUp ? 'Skip the warm-up' : 'Skip the stretch',
+          () => actions.skipPart(row.section),
+        ),
+        if (_timed && set!.doneAtMs == null) choice('I did this one', () => actions.doneAlready(row, at)),
+      ]);
+    });
+    chosen?.call();
   }
 
   Widget _button(BuildContext context) {

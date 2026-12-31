@@ -108,7 +108,8 @@ void main() {
     expect(find.text('1 of 2'), findsOneWidget);
     await tester.hit(done());
     expect(live.done, 1);
-    expect(find.text('Rest until the sun is down'), findsOneWidget);
+    // The very first rest says what it is, once.
+    expect(find.text('Now rest. The sun shows how long.'), findsOneWidget);
     expect(find.text('Rest'), findsNothing);
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Next, set 2 of 3'), findsOneWidget);
@@ -159,10 +160,31 @@ void main() {
         }
         // And the heading stands clear above the sun.
         final (centre, radius) = ScenePainter.sun(Time.rest, box.size, Sunset.part(live.restLeft!, 90));
-        expect(tester.getRect(find.text('Rest until the sun is down')).bottom - box.top, lessThan(centre.dy - radius));
+        expect(
+          tester.getRect(find.text('Now rest. The sun shows how long.')).bottom - box.top,
+          lessThan(centre.dy - radius),
+        );
       }
     });
   }
+
+  testWidgets('the second rest, and every rest of a second workout, needs no explaining', (tester) async {
+    await tester.open();
+    await tester.hit(done());
+    await tester.hit(find.text('Skip rest'));
+    await tester.hit(done());
+    expect(find.text('Rest until the sun is down'), findsOneWidget);
+    expect(find.textContaining('Now rest'), findsNothing);
+    await tester.runAsync(() async {
+      await live.finish(name: 'Upper', notes: '', endedMs: clock + 1000, updateRoutine: false);
+      await live.start(await upper());
+    });
+    await tester.show(const SizedBox());
+    await tester.show(const LivePage());
+    await tester.ready();
+    await tester.hit(done());
+    expect(find.text('Rest until the sun is down'), findsOneWidget);
+  });
 
   testWidgets('two fast taps on Done complete one set and keep the rest', (tester) async {
     await tester.open();
