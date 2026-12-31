@@ -190,6 +190,7 @@ class Coaching extends ChangeNotifier {
     await store.coachReset();
     await store.bookWipe();
     if (_inviting.existsSync()) _inviting.deleteSync();
+    if (_week.existsSync()) _week.deleteSync();
     await load();
   }
 

@@ -88,6 +88,13 @@ void main() {
     expect(find.text(lostWords), findsNothing);
   });
 
+  testWidgets('signing out leaves no file of the coaching week', (tester) async {
+    final phone = await coachingPhone(tester);
+    final week = File('${phone.folder}/coach/week')..writeAsStringSync('1 2026-12-28');
+    await tester.core(phone.part.online.signOut);
+    expect(week.existsSync(), isFalse);
+  });
+
   testWidgets('a sync that fails does not stop the next one', (tester) async {
     final phone = await coachingPhone(tester);
     await haveTrainer(tester, phone.part);
