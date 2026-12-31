@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::{
     check, coach,
     may::{may, About, Action, Who},
+    meet,
     reply::{self, Answer, Fail},
     session::{self, Caller},
     shown,
@@ -378,6 +379,7 @@ pub async fn block(call: &mut Call, id: &str) -> Answer {
             sql!(&call.db, unfollow, me, id)?,
         ];
         statements.extend(coach::part(&call.db, &me, id)?);
+        statements.push(meet::part(&call.db, &me, id)?);
         store::once(&call.db, &write, call.now, statements).await?;
     }
     // Also when sent again: emptying the store may have failed the first time.

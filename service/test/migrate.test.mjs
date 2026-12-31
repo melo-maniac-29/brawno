@@ -52,8 +52,12 @@ test('later migrations apply to a database with 0001 and rows in it', () => {
   // The new tables work with the old rows, and go with them.
   run(`INSERT INTO teams (id, host_id, code, ends_at) VALUES ('t', '${id}', 'c', 2)`)
   run(`INSERT INTO team_members (account_id, team_id) VALUES ('${id}', 't')`)
+  run(`INSERT INTO meets (id, host_id, code, plan, starts, last_start, every) VALUES ('m', '${id}', 'code', '{}', '[]', 1, 0)`)
+  run(`INSERT INTO meet_people (meet_id, account_id) VALUES ('m', '${id}')`)
+  run(`INSERT INTO meet_starts (meet_id, start, team_id) VALUES ('m', 1, 't')`)
   run(`DELETE FROM accounts WHERE id = '${id}'`)
   assert.deepEqual(run('SELECT host_id FROM teams'), [{ host_id: null }])
   assert.deepEqual(run('SELECT count(*) AS n FROM team_members'), [{ n: 0 }])
   assert.deepEqual(run('SELECT count(*) AS n FROM shown'), [{ n: 0 }])
+  assert.deepEqual(run('SELECT (SELECT count(*) FROM meets) + (SELECT count(*) FROM meet_people) + (SELECT count(*) FROM meet_starts) AS n'), [{ n: 0 }])
 })

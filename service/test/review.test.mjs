@@ -153,3 +153,20 @@ test('only an id and a number ever reach the database', () => {
     assert.throws(() => review(...args), /usage/i)
   }
 })
+
+test('what someone wrote into a planned workout can be seen and taken away', async () => {
+  const host = await author()
+  const guest = await old()
+  const id = hex()
+  const plan = planFile({ title: 'A rude workout', days: 1 })
+  await ok('PUT', `/v1/meets/${id}`, { token: host.token, body: { plan, starts: [[Date.now() + 3_600_000, 0]] } })
+  const code = (await ok('GET', `/v1/meets/${id}`, { token: host.token })).code
+  await ok('PUT', `/v1/meets/${id}/answer`, { token: (await author()).token, body: { answer: 'yes', version: 1, code } })
+  await ok('POST', '/v1/reports', { token: guest.token, body: { about: 'profile', id: host.id, reason: 'abuse' } })
+  assert.match(review('list'), /A rude workout/)
+  assert.match(review('meets', host.id), /A rude workout[^]*bodyweight-squat|bodyweight-squat[^]*A rude workout/)
+  review('clear-profile', host.id)
+  assert.doesNotMatch(review('meets', host.id), /rude/)
+  assert.equal(await db.prepare('SELECT plan FROM meets WHERE id = ?').bind(id).first('plan'), '')
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM meet_people WHERE meet_id = ?').bind(id).first('n'), 0)
+})
