@@ -6,6 +6,7 @@
 
 pub mod coach;
 pub mod meet;
+pub mod push;
 pub mod shown;
 pub mod team;
 

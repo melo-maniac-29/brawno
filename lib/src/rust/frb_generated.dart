@@ -146,7 +146,7 @@ abstract class RustLibApi extends BaseApi {
     required String today,
   });
 
-  Future<PlatformInt64?> crateApiStoreBookWeight({required String account, required String relation});
+  Future<CoachWeight?> crateApiStoreBookWeight({required String account, required String relation});
 
   Future<bool> crateApiStoreBookWipe();
 
@@ -959,7 +959,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "book_waiting", argNames: ["account", "relation", "today"]);
 
   @override
-  Future<PlatformInt64?> crateApiStoreBookWeight({required String account, required String relation}) {
+  Future<CoachWeight?> crateApiStoreBookWeight({required String account, required String relation}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -969,7 +969,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20, port: port_);
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
+          decodeSuccessData: sse_decode_opt_box_autoadd_coach_weight,
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiStoreBookWeightConstMeta,
@@ -3819,6 +3819,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CoachWeight dco_decode_box_autoadd_coach_weight(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_coach_weight(raw);
+  }
+
+  @protected
   Hold dco_decode_box_autoadd_hold(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_hold(raw);
@@ -4002,6 +4008,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       asked: dco_decode_list_String(arr[2]),
       asks: dco_decode_list_coach_change(arr[3]),
     );
+  }
+
+  @protected
+  CoachWeight dco_decode_coach_weight(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return CoachWeight(grams: dco_decode_i_64(arr[0]), atMs: dco_decode_opt_box_autoadd_i_64(arr[1]));
   }
 
   @protected
@@ -4445,6 +4459,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoachMine? dco_decode_opt_box_autoadd_coach_mine(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_coach_mine(raw);
+  }
+
+  @protected
+  CoachWeight? dco_decode_opt_box_autoadd_coach_weight(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_coach_weight(raw);
   }
 
   @protected
@@ -4953,6 +4973,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CoachWeight sse_decode_box_autoadd_coach_weight(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_coach_weight(deserializer));
+  }
+
+  @protected
   Hold sse_decode_box_autoadd_hold(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_hold(deserializer));
@@ -5149,6 +5175,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_asked = sse_decode_list_String(deserializer);
     var var_asks = sse_decode_list_coach_change(deserializer);
     return CoachWaiting(waiting: var_waiting, refused: var_refused, asked: var_asked, asks: var_asks);
+  }
+
+  @protected
+  CoachWeight sse_decode_coach_weight(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_grams = sse_decode_i_64(deserializer);
+    var var_atMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return CoachWeight(grams: var_grams, atMs: var_atMs);
   }
 
   @protected
@@ -5826,6 +5860,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CoachWeight? sse_decode_opt_box_autoadd_coach_weight(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_coach_weight(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Hold? sse_decode_opt_box_autoadd_hold(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -6426,6 +6471,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_coach_weight(CoachWeight self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_coach_weight(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_hold(Hold self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_hold(self, serializer);
@@ -6589,6 +6640,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_String(self.refused, serializer);
     sse_encode_list_String(self.asked, serializer);
     sse_encode_list_coach_change(self.asks, serializer);
+  }
+
+  @protected
+  void sse_encode_coach_weight(CoachWeight self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.grams, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.atMs, serializer);
   }
 
   @protected
@@ -7106,6 +7164,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_coach_mine(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_coach_weight(CoachWeight? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_coach_weight(self, serializer);
     }
   }
 

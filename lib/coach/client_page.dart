@@ -34,7 +34,7 @@ typedef _Data = ({
   Map<String, Exercise> exercises,
   CoachWaiting waiting,
   List<WorkoutSummary> recent,
-  int? grams,
+  CoachWeight? weight,
 });
 
 class ClientPage extends StatefulWidget {
@@ -137,7 +137,7 @@ class _ClientPageState extends State<ClientPage> {
       exercises: exercises,
       waiting: await store.bookWaiting(account: _account, relation: relation, today: dateText(today())),
       recent: await _source.workouts(limit: 2),
-      grams: await store.bookWeight(account: _account, relation: relation),
+      weight: await store.bookWeight(account: _account, relation: relation),
     );
   }
 
@@ -202,7 +202,7 @@ class _ClientPageState extends State<ClientPage> {
   );
 
   Widget _page(_Data data) {
-    final (:client, :week, :routines, :exercises, :waiting, :recent, :grams) = data;
+    final (:client, :week, :routines, :exercises, :waiting, :recent, :weight) = data;
     final dim = AppType.text.copyWith(color: context.colors.dim);
     final now = today();
     Widget words(String text, {TextStyle? style, double below = 8}) => Padding(
@@ -223,9 +223,10 @@ class _ClientPageState extends State<ClientPage> {
             last == null
                 ? 'No workouts yet.'
                 : 'Last trained ${relativeDay(DateTime.fromMillisecondsSinceEpoch(last), now, inText: true)}.',
-            if (grams != null)
-              'Body weight: ${formatWeight(grams, pounds: settings.value.pounds)} '
-                  '${weightUnit(pounds: settings.value.pounds)}.',
+            if (weight != null)
+              'Body weight: ${formatWeight(weight.grams, pounds: settings.value.pounds)} '
+                  '${weightUnit(pounds: settings.value.pounds)}'
+                  '${weight.atMs == null ? '' : ', ${relativeDay(dayOf(weight.atMs!), now, inText: true)}'}.',
           ].join(' '),
         ),
         if (waiting.asked.isNotEmpty) ...[SectionTitle('$_first asks'), for (final ask in waiting.asks) ..._asked(ask)],

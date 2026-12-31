@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/profile_page.dart';
@@ -10,6 +9,7 @@ import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/backup_page.dart';
+import 'package:fit_app/you/alerts_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -125,6 +125,8 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget setting<T>(String name, String title, Map<T, String> options, T now, core.Settings Function(T) changed) =>
         ValueRow(name, value: options[now], onTap: () => _choose(title, options, now, changed));
 
+    final rest = SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts);
+
     return SubPage(
       top: const PageHead(),
       child: ValueListenableBuilder(
@@ -155,6 +157,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               onTap: () => _open(const SeePage()),
                             ),
                           if (part.adult) const CoachStart(),
+                          ValueRow('Alerts', forward: true, onTap: () => _open(const AlertsPage())),
                           between,
                         ],
                       ),
@@ -183,20 +186,14 @@ class _SettingsPageState extends State<SettingsPage> {
               now.restS,
               (v) => now.change(restS: v),
             ),
-            SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts),
-            if (meets case final part? when part.online.signedIn && part.online.adult)
+            // Signed in, this and the rest of the alerts are under Alerts, above.
+            if (online case final part?)
               ListenableBuilder(
                 listenable: part,
-                builder: (context, _) => SwitchRow(
-                  'Tell me before a planned workout',
-                  under: 'One hour before',
-                  value: part.alertsOn,
-                  onChanged: (on) async {
-                    await part.setAlerts(on);
-                    if (on) await part.askToAlert();
-                  },
-                ),
-              ),
+                builder: (context, _) => part.signedIn ? const SizedBox.shrink() : rest,
+              )
+            else
+              rest,
             SwitchRow(
               'Screen stays on while I train',
               value: now.keepAwake,

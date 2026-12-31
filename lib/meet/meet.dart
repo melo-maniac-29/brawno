@@ -40,6 +40,9 @@ abstract class MeetAlerts {
   /// Exactly these are to be waiting; any other of a planned workout goes.
   Future<void> set(List<MeetAlert> alerts);
 
+  /// Takes away those already shown: they name people, and whoever they were for has left.
+  Future<void> clear();
+
   /// Has Android ask whether the app may post them. It asks a couple of times only.
   Future<void> ask();
 }
@@ -109,6 +112,23 @@ class Meet {
       if ((d as List)[0] == at) d[1] as int,
   ].firstOrNull;
 
+  /// The last of the dates whose day and time most have: what "every week" means where one date was
+  /// moved. Null without dates.
+  int? get usual {
+    String time(int at) {
+      final d = DateTime.fromMillisecondsSinceEpoch(at);
+      return '${d.weekday} ${d.hour}:${d.minute}';
+    }
+
+    int? best;
+    var most = 0;
+    for (final at in starts) {
+      final count = starts.where((s) => time(s) == time(at)).length;
+      if (count >= most) (best, most) = (at, count);
+    }
+    return best;
+  }
+
   /// The moment it was at, after who asked moved it.
   int? get was => json['was'] as int?;
 
@@ -153,6 +173,18 @@ class Meet {
       if (p.person.id != me && p.answer == 'yes' && !p.skipped.contains(at)) firstName(p.person),
   ];
 
+  /// The first names of those in the team workout of the date [at], but for [me], as last asked.
+  List<String> started(String me, int at) {
+    final ids = {
+      for (final s in json['started'] as List? ?? const [])
+        if ((s as List)[0] == at && s[1] != me) s[1] as String,
+    };
+    return [
+      for (final person in [host, for (final p in people) p.person])
+        if (ids.contains(person.id)) firstName(person),
+    ];
+  }
+
   /// The next date that is not long over.
   int? next(DateTime now) =>
       starts.where((at) => at + _keptAfter.inMilliseconds > now.millisecondsSinceEpoch).firstOrNull;
@@ -169,6 +201,9 @@ class Meets extends ChangeNotifier {
   final Online online;
   final MeetAlerts alerts;
   final DateTime Function() now;
+
+  /// Told what the service gave, as it gave it: messages are told apart by it (lib/online/push.dart).
+  Future<void> Function(String account, String inbox)? onInbox;
 
   List<Meet> _all = const [];
   List<Meet> get all => _all;
@@ -209,8 +244,17 @@ class Meets extends ChangeNotifier {
   /// Another account, or none, has other ones.
   void _heard() {
     if (online.accountId == _of) return;
+    if (_of != null) unawaited(_clearAlerts());
     // A sign-in the service ended takes the alerts with it.
     unawaited(load().then((_) => _setAlerts()));
+  }
+
+  Future<void> _clearAlerts() async {
+    try {
+      await alerts.clear();
+    } on Object catch (e) {
+      debugPrint('planned workouts: alerts shown: $e');
+    }
   }
 
   Future<void> load() async {
@@ -262,6 +306,11 @@ class Meets extends ChangeNotifier {
     }
     if (!identical(by, online.current)) return;
     await online.keep(by, _asked, at);
+    try {
+      await onInbox?.call(by.accountId, jsonEncode(found));
+    } on Object catch (e) {
+      debugPrint('planned workouts: $e');
+    }
     await _take(by, found);
     await load();
     await _tell(by);
@@ -336,7 +385,15 @@ class Meets extends ChangeNotifier {
       return at == null ? null : '$who moved ${after.title} to ${whenWords(at, now())}.';
     }
     if (before.planVersion == after.planVersion) return null;
-    final gone = before.starts.where((s) => s > served && !after.starts.contains(s)).firstOrNull;
+    final left = before.starts.where((s) => !after.starts.contains(s) && s + _keptAfter.inMilliseconds > served);
+    // A new date among the old ones was moved there; one added after them is only further ahead.
+    final came = after.starts
+        .where((s) => s > served && !before.starts.contains(s) && s < (before.starts.lastOrNull ?? 0))
+        .firstOrNull;
+    if (came != null && left.isNotEmpty) {
+      return '$who moved ${after.title} from ${whenWords(left.first, now())} to ${whenWords(came, now())}.';
+    }
+    final gone = left.where((s) => s > served).firstOrNull;
     return gone == null ? '$who changed the workout.' : '$who cancelled ${after.title} on ${whenWords(gone, now())}.';
   }
 
@@ -425,32 +482,41 @@ class Meets extends ChangeNotifier {
     required List<Person> people,
     List<String> remove = const [],
     required String myName,
+    int? moving,
   }) {
     id = was?.id ?? id ?? newId();
     // A date it has already is sent as it was, also from a phone that is in another country by now.
     final had = {for (final d in was?.json['starts'] as List? ?? const []) (d as List)[0]: d};
     final dates = [for (final s in starts) had[s.millisecondsSinceEpoch] ?? dateOf(s)];
-    final moved = was == null || jsonEncode(was.json['starts']) != jsonEncode(dates) || was.every != every;
+    final moved =
+        moving == null && (was == null || jsonEncode(was.json['starts']) != jsonEncode(dates) || was.every != every);
+    // Where one date alone went, for who skips it.
+    final to = moving == null ? null : dates.map((d) => d[0]).firstWhere((s) => !had.containsKey(s));
     final added = [
       for (final p in people)
         if (was == null || !was.people.any((q) => q.person.id == p.id)) p,
     ];
     // As the service counts it: another workout is another version of it, also before it has arrived.
     final changed = was?.plan != null && !_sameJson(was!.plan, file);
-    final planVersion = (was?.planVersion ?? 1) + (changed ? 1 : 0);
+    final planVersion = (was?.planVersion ?? 1) + (changed || moving != null ? 1 : 0);
     final shown = <String, Object?>{
       'id': id,
       'host': {'id': me, 'name': myName, 'handle': null},
       'code': ?was?.code,
       'starts': dates,
-      'last_start': dates.last[0],
+      'last_start': moving == null ? dates.last[0] : was!.json['last_start'],
       'every': every,
       'version': (was?.version ?? 0) + (was == null || moved ? 1 : 0),
       'plan_version': planVersion,
       'title': title,
       'people': [
         for (final p in was?.json['people'] as List? ?? const [])
-          if (!remove.contains((p as Map)['id'])) {...p.cast<String, dynamic>(), if (moved) 'answer': 'new'},
+          if (!remove.contains((p as Map)['id']))
+            {
+              ...p.cast<String, dynamic>(),
+              if (moved) 'answer': 'new',
+              if (p['skipped'] case final List skipped) 'skipped': [for (final s in skipped) s == moving ? to : s],
+            },
         for (final p in added) {...p.json, 'answer': 'new'},
       ],
       'plan': file,
@@ -462,8 +528,30 @@ class Meets extends ChangeNotifier {
       'every': every,
       'people': [for (final p in added) p.id],
       'remove': remove,
+      'moving': ?moving,
       if (was != null) ...{'version': was.version, 'plan_version': was.planVersion},
     }, (by) => _save(by, Meet(shown)));
+  }
+
+  /// Moves the one date [from] of a weekly one of one's own to [to], before its last date; the others
+  /// and every answer stay. Throws `offline` where the workout is not on the phone.
+  Future<Sent> move(Meet meet, int from, DateTime to) async {
+    final full = await open(meet);
+    final file = full.plan;
+    if (file == null) throw Problem('offline');
+    // Another of one's phones may have moved or cancelled it meanwhile.
+    if (!full.starts.contains(from)) throw Problem('changed');
+    final starts = [for (final s in full.starts) s == from ? to : DateTime.fromMillisecondsSinceEpoch(s)]..sort();
+    return plan(
+      was: full,
+      file: file,
+      title: full.title,
+      starts: starts,
+      every: true,
+      people: [for (final p in full.people) p.person],
+      myName: full.host.name,
+      moving: from,
+    );
   }
 
   /// Cancels the whole of one's own, or one date of a weekly one.

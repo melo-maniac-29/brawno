@@ -4,6 +4,10 @@ library;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/coach/my_trainer_page.dart';
+import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/meet/meet_page.dart';
+import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/online/online.dart';
 
 import 'package:fit_app/online/person_page.dart';
@@ -22,6 +26,25 @@ Future<void> openSharedPlan(BuildContext context) async {
   await attempt(context, () async {
     final id = await takeLink();
     if (id == null) return;
+    // A tapped message names a page of one's own (PushPart); signed out it opens nothing.
+    if (id.startsWith('open/')) {
+      if (online?.signedIn != true) return;
+      if (id == 'open/trainer') {
+        await coaching?.sync(pull: true);
+        if (coaching != null && navigator.mounted) {
+          await navigator.push(MaterialPageRoute<void>(builder: (_) => const MyTrainerPage()));
+        }
+        return;
+      }
+      await meets?.sync(force: true);
+      if (meets == null || !navigator.mounted) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => id == 'open/people' ? const PeoplePage() : MeetPage(id.substring('open/meet/'.length)),
+        ),
+      );
+      return;
+    }
     // "coach/CODE" is a trainer's invitation.
     if (RegExp(r'^coach/[0-9A-Za-z]{10}$').hasMatch(id)) {
       if (coaching != null && navigator.mounted) await openAccept(navigator.context, code: id.substring(6));
@@ -30,6 +53,11 @@ Future<void> openSharedPlan(BuildContext context) async {
     // "join/CODE" asks into a team workout.
     if (RegExp(r'^join/[0-9A-Za-z]{8}$').firstMatch(id) != null) {
       if (team != null && navigator.mounted) await openJoin(navigator.context, code: id.substring(5));
+      return;
+    }
+    // "w/CODE" asks into a planned workout.
+    if (RegExp(r'^w/[0-9A-Za-z]{9}$').hasMatch(id)) {
+      if (navigator.mounted) await openMeetCode(navigator.context, id.substring(2).toUpperCase());
       return;
     }
     // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".

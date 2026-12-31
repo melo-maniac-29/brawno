@@ -5507,6 +5507,11 @@ const _: fn() = || {
         let _: Vec<fit_core::model::CoachChange> = CoachWaiting.asks;
     }
     {
+        let CoachWeight = None::<fit_core::model::CoachWeight>.unwrap();
+        let _: i64 = CoachWeight.grams;
+        let _: Option<i64> = CoachWeight.at_ms;
+    }
+    {
         let DateChange = None::<fit_core::model::DateChange>.unwrap();
         let _: String = DateChange.date;
         let _: Option<i64> = DateChange.routine_id;
@@ -5963,6 +5968,18 @@ impl SseDecode for fit_core::model::CoachWaiting {
             refused: var_refused,
             asked: var_asked,
             asks: var_asks,
+        };
+    }
+}
+
+impl SseDecode for fit_core::model::CoachWeight {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_grams = <i64>::sse_decode(deserializer);
+        let mut var_atMs = <Option<i64>>::sse_decode(deserializer);
+        return fit_core::model::CoachWeight {
+            grams: var_grams,
+            at_ms: var_atMs,
         };
     }
 }
@@ -6717,6 +6734,17 @@ impl SseDecode for Option<fit_core::model::CoachMine> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<fit_core::model::CoachMine>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<fit_core::model::CoachWeight> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<fit_core::model::CoachWeight>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -7725,6 +7753,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::CoachWaiting>
     for fit_core::model::CoachWaiting
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::CoachWaiting> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::CoachWeight> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.grams.into_into_dart().into_dart(),
+            self.0.at_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::CoachWeight>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::CoachWeight>>
+    for fit_core::model::CoachWeight
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::CoachWeight> {
         self.into()
     }
 }
@@ -8804,6 +8853,14 @@ impl SseEncode for fit_core::model::CoachWaiting {
     }
 }
 
+impl SseEncode for fit_core::model::CoachWeight {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.grams, serializer);
+        <Option<i64>>::sse_encode(self.at_ms, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::DateChange {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9391,6 +9448,16 @@ impl SseEncode for Option<fit_core::model::CoachMine> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <fit_core::model::CoachMine>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<fit_core::model::CoachWeight> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <fit_core::model::CoachWeight>::sse_encode(value, serializer);
         }
     }
 }

@@ -123,12 +123,14 @@ impl From<worker::Error> for Fail {
     }
 }
 
-/// When the database takes writes again, if `cause` says that the day's are used up.
+/// When the database takes reads and writes again, if `cause` says that the free plan's day is used
+/// up: D1's or the objects'. Otherwise a phone would take it for a fault, and give up in the end.
 fn full(cause: &str, now: i64) -> Option<i64> {
     let day = 86_400_000;
-    cause
-        .contains("daily row write limit")
-        .then(|| (now / day + 1) * day)
+    let cause = cause.to_lowercase();
+    let used_up = (cause.contains("d1") && cause.contains("daily") && cause.contains("limit"))
+        || (cause.contains("exceeded") && cause.contains("durable objects free tier"));
+    used_up.then(|| (now / day + 1) * day)
 }
 
 pub fn json<T: Serialize>(value: &T) -> Answer {
@@ -178,6 +180,22 @@ impl From<crate::may::No> for Fail {
 
 #[cfg(test)]
 mod full_tests {
+    #[test]
+    fn reads_and_the_objects_out_for_the_day_are_the_same() {
+        let day = 86_400_000;
+        for cause in [
+            "D1_ERROR: Your account has exceeded D1's free tier daily row read limit.",
+            "D1_ERROR: Your account has reached its daily D1 Free tier row read limit",
+            "Exceeded allowed rows written in Durable Objects free tier.",
+        ] {
+            assert_eq!(super::full(cause, 5 * day + 7), Some(6 * day), "{cause}");
+        }
+        assert_eq!(
+            super::full("D1_ERROR: exceeded CPU time limit", 5 * day),
+            None
+        );
+    }
+
     #[test]
     fn a_database_out_of_writes_is_a_daily_limit_until_midnight_utc() {
         let day = 86_400_000;

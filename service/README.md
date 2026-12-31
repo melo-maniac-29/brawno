@@ -249,7 +249,7 @@ hour of four people, allowing 70 messages each (a set is one; 280 in all):
 | 100,000 rows written | about 310 (one a message, a few to start, join and end, 6 for the alarm) | **about 320** |
 | 100,000 object requests | 43 (messages count 20 to 1, 20 connections, 3 joins, 6 alarms) | about 2,300; about 310 if each message counted whole |
 | 13,000 GB-s | under 1, hibernating (6 s awake at 128 MB) | over 10,000; 28 if it never slept |
-| 100,000 Worker requests, shared with the whole API | about 30 | about 3,300 |
+| 100,000 Worker requests, shared with the whole API | about 30, up to 150 where phones are often out of view (each return connects again) | about 700 to 3,300 |
 | 5 million rows read | about 1,000 | about 5,000 |
 
 So about **320 hours of four-person workouts a day**, or 1,280 hours of one person's training in a team. The check
@@ -281,6 +281,11 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   with `changed`. A changed workout or a date taken out raises only `plan_version`, and answers stay; a change says
   both. Of two changes at once the second does nothing. Later dates of a weekly one are not a change, and a date
   about to be is kept though a phone with a fast clock leaves it out.
+- **Who has started** comes with each one as `started`: a date and an account, for those still in its team workout. No
+  other request is made for it.
+- **One date of a weekly one** is moved with `moving`, the moment it had: `starts` has it at its new time. Nobody is
+  asked again, `plan_version` grows, and who skipped it skips the new time. Neither the old nor the new time may be
+  the last date or after it, so that later dates are still counted from the usual time.
 - **Twice or late.** A `Write-Id` seen before does nothing. Making one that exists changes nothing. A cancelled one
   stays cancelled.
 - **Blocking, unfollowing or removing a follower**, either way, takes each out of what the other planned, at once. A block also reaches
@@ -294,8 +299,8 @@ All need a session, an adult and a saved name; writes need a `Write-Id` (not `lo
   checked as a team's is. `look`, and an answer by code, count with the 40 tries a day at team codes.
 - **Kept** until the day after its last date (the daily job). A cancelled one keeps no plan and nobody's name, except
   the plan while a report about its host is open, 30 days at most.
-- **No push.** The app asks `GET /v1/me/inbox` when it is opened, at most every 15 minutes, and after its own
-  changes. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true). It gives
+- **Asking.** The app asks `GET /v1/me/inbox` when it is opened, at most every 15 minutes, after its own changes and
+  when a [message](#messages-through-google) arrives. One that was there and is gone, with dates still to come, was cancelled (unless `more` is true). It gives
   40 at most and counts against an account's requests a minute.
 - Names typed into one are the host's: they can be reported as a profile is. `./review meets <account>` shows them
   and `clear-profile` takes them away.
@@ -324,6 +329,67 @@ and **18,000 rows written** (18% of 100,000), the tidying up included. **The liv
 333 workouts of an hour for three write about 80,000 of the 100,000 object rows a day
 ([above](#what-the-free-plan-holds)), so about 1,200 such people a day fit on the free plan, if all of them train
 together every day.
+
+## What it costs, and how to see it
+
+Measured on a local database of 10,000 accounts and 100,000 plans (`node test/bench/cost.mjs`, after `service/check`,
+also lists every query that reads a whole table: only the daily job and two tiny ones do). Prices and limits checked
+2026-12-31: [Workers](https://developers.cloudflare.com/workers/platform/pricing/),
+[D1](https://developers.cloudflare.com/d1/platform/pricing/),
+[Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+| What the app asks in an hour of training, the phone out of view 30 times | Before | Now |
+|---|---|---|
+| Requests | 34 | 14 |
+| The same for someone with a trainer | 94 | 34 |
+
+The app asks who one is, and what a trainer sent, at most every 5 minutes on coming back. What waits to be sent goes
+at once, and nothing is cached anywhere, so blocking, "Nobody" and deleting take effect as before.
+
+**How many people a day.** An estimate, taking a signed-in person to train an hour and look at People twice: about 25
+requests, 400 rows read and 5 rows written.
+
+| | Free | $5 a month |
+|---|---|---|
+| Requests | **about 4,000 people a day** (100,000 a day) | 10 million a month included, about 13,000 people a day; then $0.30 a million |
+| D1 rows read / written | about 12,000 / 20,000 people | 25 billion / 50 million a month included |
+| Team workouts, an hour of four | **about 320 a day** (100,000 object rows written) | about 5,000 a day included |
+
+On the free plan requests run out first, and with everyone training in groups of four every day, the team workouts
+do, at about 1,300 people. On the paid plan nothing stops: what is over is billed.
+
+**When the free day is used up,** requests fail until 00:00 UTC. The app goes on without internet and keeps what
+waits to be sent: the database and the objects say `daily_limit`, and Cloudflare's own error 1027 is read the same
+way, so no phone keeps asking or gives a change up.
+
+**Seeing it,** in the Cloudflare dashboard, each with a graph by day: Workers & Pages > the Worker > Metrics
+(requests, errors, processor time), Storage & Databases > D1 > the database > Metrics (rows read and written),
+and Durable Objects > Metrics (requests, rows, duration). There is no early warning built in: look once a week, and
+when something nears half of a free limit, lower the limits in `wrangler.jsonc` or move to the paid plan.
+
+**Off switches.** An empty `GOOGLE_CLIENT_IDS` stops every new sign-in. Turning the Worker's route off in the
+dashboard (Settings > Domains & Routes) stops everything; the app carries on without it.
+
+## Messages through Google
+
+[`src/push.rs`](src/push.rs), types in [`rust/api/src/push.rs`](../rust/api/src/push.rs). Firebase Cloud Messaging
+(HTTP v1), only with the secret `FCM_SERVICE_ACCOUNT` (a service account's JSON key,
+[setup](../docs/releasing.md#set-up-messages-through-google-once)). Without it no address is kept and nothing is sent.
+
+| | | Signed in |
+|---|---|---|
+| `PUT /v1/me/push/{address}` | This phone's Firebase installation id, with `{"kinds":[…]}` (all if left out). Under 18 nothing is kept. 204 | yes |
+| `DELETE /v1/me/push/{address}` | No more to this phone | yes |
+
+- A message is `{"kind":"asked"}` and nothing else: `asked`, `answered`, `changed`, `cancelled`, `started`,
+  `trainer`. High priority, kept by Google for a day (`started` for 3 hours).
+- Sent after the answer has gone (`waitUntil`). A failure is logged and changes nothing about the request.
+- At most 5 phones an account and 20 messages a day to each account. One request sends at most 36 outside requests
+  (7 people with 5 phones, and Google's token), under the free plan's 50.
+- Nobody with a block either way is told. `trainer` at most once in 10 minutes for a client.
+- An address goes with its sign-in, after 60 days unused (the daily job), with the account, and when Google says it
+  is gone.
+- `0006_push.sql` adds a table and three columns. Apply it before deploying this Worker.
 
 ## Rules worth knowing
 
@@ -461,7 +527,7 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts'. `0001_first.sql` has
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages'. `0001_first.sql` has
 run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).

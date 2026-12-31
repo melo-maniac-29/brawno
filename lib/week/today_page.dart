@@ -229,6 +229,14 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             ),
           ),
         ),
+        if (meet.started(meets!.me, at) case final there when there.isNotEmpty)
+          _read(
+            2,
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('${namesOf(there)} ${there.length == 1 ? 'has' : 'have'} started', style: AppType.say),
+            ),
+          ),
       ],
       button: BigButton('Start together', () => startMeet(context, meet, at)),
       action: QuietAction('Who is coming', () => _open(MeetPage(meet.id))),

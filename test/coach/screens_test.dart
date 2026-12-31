@@ -207,7 +207,7 @@ void main() {
     await haveClients(tester, phone.part);
     phone.service.offline = true;
     await tester.load(const ClientPage('1', 'Anu'));
-    expect(find.textContaining('Body weight: 72.5 kg.'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'Body weight: 72\.5 kg, [^.]+\.')), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Push').first, 200);
     await tester.hit(find.text('Push').first);
     await tester.hit(find.textContaining(RegExp(r'^Rest on \w+s$')));
@@ -631,6 +631,28 @@ void main() {
     for (final weeks in [-1, -3, 1]) {
       expect(standing(listed(weeks: weeks), now).rank, 20, reason: '$weeks');
     }
+  });
+
+  test('days not done say what they are counted from, when nothing as new has come', () {
+    final monday = weekStart(today());
+    final friday = daysFrom(monday, 7)[4];
+    CoachClient with_(int? lastDay, {int done = 0}) => CoachClient(
+      relation: '1',
+      account: 'a',
+      name: 'Anu',
+      fromMs: 0,
+      lastTrained: lastDay == null ? null : daysFrom(monday, 7)[lastDay].millisecondsSinceEpoch,
+      weekOf: dateText(monday),
+      planned: 1 << 1 | 1 << 3,
+      done: done,
+      asks: 0,
+      waiting: 0,
+    );
+    expect(countedFrom(with_(1, done: 1 << 1), friday), 'Counted from their last workout here, Tuesday.');
+    expect(countedFrom(with_(null), friday), 'No workout from their phone yet.');
+    // Something newer than the open day has come: it was not done.
+    expect(countedFrom(with_(3, done: 1 << 3), friday), isNull);
+    expect(countedFrom(with_(3, done: 1 << 1 | 1 << 3), friday), isNull);
   });
 
   test('an ask shows in the list before the client is opened', () {

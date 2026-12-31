@@ -10,6 +10,7 @@ use worker::{wasm_bindgen_futures::JsFuture, D1Database, Env, Request};
 
 use crate::{
     check,
+    push::Note,
     reply::{Answer, Fail},
     session::Caller,
     store::{self, sql, Write},
@@ -25,13 +26,22 @@ pub struct Call {
     pub db: D1Database,
     /// Milliseconds since 1970.
     pub now: i64,
+    /// Messages to send once it is answered ([`crate::push`]).
+    pub notes: Vec<Note>,
 }
 
 impl Call {
     pub fn new(req: Request, env: Env) -> Answer<Self> {
         let db = env.d1("DB")?;
         let now = Date::now() as i64;
-        Ok(Call { req, env, db, now })
+        let notes = Vec::new();
+        Ok(Call {
+            req,
+            env,
+            db,
+            now,
+            notes,
+        })
     }
 
     /// Months since year 0, as the age rules count them.

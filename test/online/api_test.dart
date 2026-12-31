@@ -119,7 +119,8 @@ void main() {
         Uri.parse('https://service.test'),
         token: () => null,
         send: (_, _, _, _) => Completer<Answer>().future,
-      ).withTimeout(const Duration(milliseconds: 10)).me(),
+        timeout: const Duration(milliseconds: 10),
+      ).me(),
     );
     expect((slow.code, slow.waits), ('timeout', true));
     for (final body in ['<html>', '{"error":{}}', '']) {
@@ -128,6 +129,17 @@ void main() {
     }
     expect(Problem('not_found').waits, isFalse);
     expect(Problem('daily_limit').waits, isTrue);
+  });
+
+  test('a service that is turned away by Cloudflare is left alone until it can answer', () async {
+    Future<Problem> from(String page) => _problem(_api((_, _, _, _) async => (status: 429, body: page)).me());
+    // The free plan's requests for the day are used up: they start again at midnight UTC.
+    final full = await from('<html>error code: 1027</html>');
+    expect((full.code, full.waits), ('daily_limit', true));
+    final now = DateTime.now().toUtc();
+    expect(full.retryAt!.toUtc(), DateTime.utc(now.year, now.month, now.day + 1));
+    final busy = await from('<html>slow down</html>');
+    expect((busy.code, busy.waits), ('rate_limited', true));
   });
 
   test('an entry that cannot be read is left out, not the whole page', () async {

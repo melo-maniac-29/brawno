@@ -14,6 +14,7 @@ mod notes;
 mod page;
 mod people;
 mod plans;
+mod push;
 mod reply;
 mod room;
 mod session;
@@ -31,11 +32,18 @@ use crate::{
 };
 
 #[event(fetch)]
-async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response> {
+async fn fetch(req: Request, env: Env, ctx: Context) -> worker::Result<Response> {
     // What the log calls this request. Never the path: it can hold a handle, and the query a search.
     let mut name = "unknown";
-    match route(req, env, &mut name).await {
-        Ok(response) => Ok(response),
+    let mut tell = Vec::new();
+    match route(req, env.clone(), &mut name, &mut tell).await {
+        Ok(response) => {
+            // Messages go after the answer has.
+            if !tell.is_empty() {
+                ctx.wait_until(push::deliver(env, tell));
+            }
+            Ok(response)
+        }
         Err(fail) => fail.respond(name),
     }
 }
@@ -60,7 +68,12 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     }
 }
 
-async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
+async fn route(
+    req: Request,
+    env: Env,
+    name: &mut &'static str,
+    tell: &mut Vec<push::Note>,
+) -> Answer {
     use Method::{Delete, Get, Post, Put};
     let path = req.path();
     let method = req.method();
@@ -74,7 +87,7 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
             $handler.await
         }};
     }
-    match (method, parts.as_slice()) {
+    let answer = match (method, parts.as_slice()) {
         (Post, ["v1", "nonces"]) => to!("POST nonces", session::nonce(&mut call)),
         (Post, ["v1", "sessions"]) => to!("POST sessions", session::sign_in(&mut call)),
         (Delete, ["v1", "sessions", "current"]) => {
@@ -155,6 +168,10 @@ async fn route(req: Request, env: Env, name: &mut &'static str) -> Answer {
         }
         (Delete, ["v1", "teams", id]) => to!("DELETE team", team::end(&mut call, id)),
         (Get, ["v1", "teams", id, "socket"]) => to!("GET socket", team::socket(&mut call, id)),
+        (Put, ["v1", "me", "push", token]) => to!("PUT push", push::register(&mut call, token)),
+        (Delete, ["v1", "me", "push", token]) => to!("DELETE push", push::forget(&mut call, token)),
         _ => Err(Fail::new(Code::NotFound)),
-    }
+    };
+    tell.append(&mut call.notes);
+    answer
 }

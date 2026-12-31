@@ -319,8 +319,18 @@ class Api {
     } on Problem {
       rethrow;
     } on Object {
+      if (answer.status == 429) throw _turnedAway(answer.body);
       throw Problem('bad_answer');
     }
+  }
+
+  /// A 429 that is not the service's own is Cloudflare's. Its error 1027 says the day's requests are
+  /// used up: they start again at midnight UTC, and asking before that is in vain.
+  static Problem _turnedAway(String page) {
+    if (!page.contains('1027')) return Problem('rate_limited');
+    const day = Duration.millisecondsPerDay;
+    final next = (DateTime.now().millisecondsSinceEpoch ~/ day + 1) * day;
+    return Problem('daily_limit', retryAt: DateTime.fromMillisecondsSinceEpoch(next));
   }
 
   /// Any request, for the parts that keep their own. The answer is read by whoever asked; lists and

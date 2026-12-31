@@ -1,7 +1,8 @@
 //! Planned workouts: a team workout with a day, "meet" in code and never on a screen.
 //!
-//! The requests are under `/v1/meets`; `GET /v1/me/inbox` lists them. There is no push and no socket:
-//! the phone asks when the app is opened, at most every 15 minutes, and after its own changes.
+//! The requests are under `/v1/meets`; `GET /v1/me/inbox` lists them. There is no socket: the phone
+//! asks when the app is opened, at most every 15 minutes, after its own changes, and when a message
+//! ([`crate::push`]) says that something is new.
 //!
 //! A change of a day or time raises [`Meet::version`] and asks everybody again. Changes and answers
 //! say which version they are about, so that one made without internet, after the other side moved
@@ -61,6 +62,9 @@ pub struct Meet {
     /// The workout's name.
     pub title: String,
     pub people: Vec<Asked>,
+    /// Who of them, the host included, is in the team workout of a date now: the date and their account.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<(i64, String)>,
 }
 
 /// `GET /v1/meets/{id}`, and what a change answers with.
@@ -102,6 +106,10 @@ pub struct Change {
     /// The `plan_version` changed; goes with `version`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_version: Option<i64>,
+    /// The one date of a weekly one that `starts` has at another time: that alone moves. Nobody is
+    /// asked again, and it cannot be the last date nor go past it, as later ones are counted from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<i64>,
 }
 
 /// `POST /v1/meets/look`.

@@ -465,7 +465,7 @@ Future<void> bookForget({required String account, required String relation}) =>
 Future<(PlatformInt64, PlatformInt64)> bookCursors({required String account, required String relation}) =>
     RustLib.instance.api.crateApiStoreBookCursors(account: account, relation: relation);
 
-Future<PlatformInt64?> bookWeight({required String account, required String relation}) =>
+Future<CoachWeight?> bookWeight({required String account, required String relation}) =>
     RustLib.instance.api.crateApiStoreBookWeight(account: account, relation: relation);
 
 Future<void> bookApplyTraining({

@@ -419,7 +419,8 @@ pub(crate) async fn add(call: &Call, write: &Write, team: &str, account: &str) -
         sql!(&call.db, member, account, team, group)?,
         sql!(&call.db, used, account, team)?,
     ];
-    store::once(&call.db, write, call.now, statements).await
+    store::once(&call.db, write, call.now, statements).await?;
+    Ok(())
 }
 
 pub async fn invite(call: &mut Call, team: &str, account: &str) -> Answer {

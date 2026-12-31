@@ -8,6 +8,8 @@ import { hex, planFile, start } from './harness.mjs'
 export { hex }
 
 export const DAY = 86_400_000
+// The start of today, as a phone sends it. Any later and, after 11:00 UTC, the first day counted would be tomorrow.
+export const today = () => Date.now() - (Date.now() % DAY)
 export const date = (ms) => new Date(ms).toISOString().slice(0, 10)
 export const monday = (ms = Date.now()) => date(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY)
 export const tomorrow = () => date(Date.now() + DAY)
@@ -53,7 +55,7 @@ export async function coachServer(options) {
 
   const invite = (trainer, body = {}) => ok('POST', '/v1/coach/invites', { token: trainer.token, body })
   const accept = async (client, code, more = {}) => {
-    const answer = await call('POST', '/v1/coach/accept', { token: client.token, body: { code, from_ms: Date.now() - 3600_000, ...more } })
+    const answer = await call('POST', '/v1/coach/accept', { token: client.token, body: { code, from_ms: today(), ...more } })
     if (answer.status === 200) relations.set(client.id, answer.json.trainer.relation)
     return answer
   }
