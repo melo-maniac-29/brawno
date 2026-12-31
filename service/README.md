@@ -249,7 +249,7 @@ hour of four people, allowing 70 messages each (a set is one; 280 in all):
 | 100,000 rows written | about 310 (one a message, a few to start, join and end, 6 for the alarm) | **about 320** |
 | 100,000 object requests | 43 (messages count 20 to 1, 20 connections, 3 joins, 6 alarms) | about 2,300; about 310 if each message counted whole |
 | 13,000 GB-s | under 1, hibernating (6 s awake at 128 MB) | over 10,000; 28 if it never slept |
-| 100,000 Worker requests, shared with the whole API | about 30 | about 3,300 |
+| 100,000 Worker requests, shared with the whole API | about 30, up to 150 where phones are often out of view (each return connects again) | about 700 to 3,300 |
 | 5 million rows read | about 1,000 | about 5,000 |
 
 So about **320 hours of four-person workouts a day**, or 1,280 hours of one person's training in a team. The check
@@ -324,6 +324,46 @@ and **18,000 rows written** (18% of 100,000), the tidying up included. **The liv
 333 workouts of an hour for three write about 80,000 of the 100,000 object rows a day
 ([above](#what-the-free-plan-holds)), so about 1,200 such people a day fit on the free plan, if all of them train
 together every day.
+
+## What it costs, and how to see it
+
+Measured on a local database of 10,000 accounts and 100,000 plans (`node test/bench/cost.mjs`, after `service/check`,
+also lists every query that reads a whole table: only the daily job and two tiny ones do). Prices and limits checked
+2026-12-31: [Workers](https://developers.cloudflare.com/workers/platform/pricing/),
+[D1](https://developers.cloudflare.com/d1/platform/pricing/),
+[Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+| What the app asks in an hour of training, the phone out of view 30 times | Before | Now |
+|---|---|---|
+| Requests | 34 | 14 |
+| The same for someone with a trainer | 94 | 34 |
+
+The app asks who one is, and what a trainer sent, at most every 5 minutes on coming back. What waits to be sent goes
+at once, and nothing is cached anywhere, so blocking, "Nobody" and deleting take effect as before.
+
+**How many people a day.** An estimate, taking a signed-in person to train an hour and look at People twice: about 25
+requests, 400 rows read and 5 rows written.
+
+| | Free | $5 a month |
+|---|---|---|
+| Requests | **about 4,000 people a day** (100,000 a day) | 10 million a month included, about 13,000 people a day; then $0.30 a million |
+| D1 rows read / written | about 12,000 / 20,000 people | 25 billion / 50 million a month included |
+| Team workouts, an hour of four | **about 320 a day** (100,000 object rows written) | about 5,000 a day included |
+
+On the free plan requests run out first, and with everyone training in groups of four every day, the team workouts
+do, at about 1,300 people. On the paid plan nothing stops: what is over is billed.
+
+**When the free day is used up,** requests fail until 00:00 UTC. The app goes on without internet and keeps what
+waits to be sent: the database and the objects say `daily_limit`, and Cloudflare's own error 1027 is read the same
+way, so no phone keeps asking or gives a change up.
+
+**Seeing it,** in the Cloudflare dashboard, each with a graph by day: Workers & Pages > the Worker > Metrics
+(requests, errors, processor time), Storage & Databases > D1 > the database > Metrics (rows read and written),
+and Durable Objects > Metrics (requests, rows, duration). There is no early warning built in: look once a week, and
+when something nears half of a free limit, lower the limits in `wrangler.jsonc` or move to the paid plan.
+
+**Off switches.** An empty `GOOGLE_CLIENT_IDS` stops every new sign-in. Turning the Worker's route off in the
+dashboard (Settings > Domains & Routes) stops everything; the app carries on without it.
 
 ## Rules worth knowing
 
