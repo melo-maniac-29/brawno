@@ -38,6 +38,10 @@ typedef Best = ({String exercise, String? weight, String unit, int? reps, String
 /// An exercise of the workout and the heaviest weight of it, or "12 times" where it has none.
 typedef CardRow = ({String exercise, String? weight, String? other});
 
+/// Who a picture may say it was with: how many, or, with [most], the one trained with most often.
+/// [names] are those who allow theirs, and take a moment to be known.
+typedef Company = ({int count, bool most, Future<List<String>> names});
+
 /// What a picture is of.
 sealed class Shared {
   const Shared();
@@ -155,8 +159,12 @@ class ShareCard extends StatelessWidget {
     this.on = everything,
     this.photo,
     this.photoAt = Alignment.center,
+    this.company,
   });
   final Shared shared;
+
+  /// "with 2 others", over the date.
+  final String? company;
   final Look look;
   final Ground ground;
   final Shape shape;
@@ -196,6 +204,15 @@ class ShareCard extends StatelessWidget {
                         children: [
                           Expanded(child: _content(colors, withPhoto)),
                           const SizedBox(height: 10),
+                          if (company case final company?) ...[
+                            Text(
+                              company,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _own(AppType.list.copyWith(color: colors.ink), company),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           _foot(colors),
                         ],
                       ),

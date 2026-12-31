@@ -3,6 +3,7 @@
 library;
 
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter/widgets.dart';
@@ -97,11 +98,14 @@ class Rig {
       online = await signedIn(service, adult: adult);
       team = TeamSession(online!, memo: memo, dial: socket.dial, settle: const Duration(milliseconds: 1));
       await team!.load();
+      beside = Beside(team!);
     });
   }
 
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
+    beside?.dispose();
+    beside = null;
     team?.dispose();
     team = null;
     online = null;
@@ -159,16 +163,17 @@ class Rig {
     member(meera, 'Meera Krishnan', n: 0, here: false),
   ];
 
-  void welcome({List<Map<String, Object?>> others = const [], bool amHost = true}) => socket.line.hear({
-    'type': 'welcome',
-    'v': 1,
-    'you': FakeService.myId,
-    'host': amHost ? FakeService.myId : asha,
-    'now': clock,
-    'ends_at': clock + 6 * 3600 * 1000,
-    'plan': plan,
-    'members': [member(FakeService.myId, 'Me', n: 0), ...others],
-  });
+  void welcome({List<Map<String, Object?>> others = const [], bool amHost = true, Map<String, Object?>? routine}) =>
+      socket.line.hear({
+        'type': 'welcome',
+        'v': 1,
+        'you': FakeService.myId,
+        'host': amHost ? FakeService.myId : asha,
+        'now': clock,
+        'ends_at': clock + 6 * 3600 * 1000,
+        'plan': routine ?? plan,
+        'members': [member(FakeService.myId, 'Me', n: 0), ...others],
+      });
 
   /// A workout running in a team workout, heard from.
   Future<void> join(WidgetTester tester, {bool withOthers = true, bool host = true}) async {

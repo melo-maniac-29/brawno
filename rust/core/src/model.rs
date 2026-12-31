@@ -523,6 +523,8 @@ pub struct CoachClient {
     pub week_of: Option<String>,
     pub planned: u8,
     pub done: u8,
+    /// As the service's list says it: bit 7 for an ask, the others for its days.
+    pub asks: u8,
     /// Changes of the trainer's still to be sent.
     pub waiting: i64,
 }
@@ -536,6 +538,8 @@ pub struct CoachWaiting {
     pub refused: Vec<String>,
     /// Keys the client asks to have back as before.
     pub asked: Vec<String>,
+    /// The same asks day by day: `old` what was there, `new` what is there now.
+    pub asks: Vec<CoachChange>,
 }
 
 /// A change waiting to be sent to the online service.
@@ -553,4 +557,11 @@ pub struct Outgoing {
     pub attempts: i64,
     /// Why it was given up, in words for the person. None while it waits.
     pub failed: Option<String>,
+}
+
+/// Someone a workout was trained with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkoutPerson {
+    pub account: String,
+    pub name: String,
 }

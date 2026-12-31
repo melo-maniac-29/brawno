@@ -1,278 +1,252 @@
-/// The others, in a slim strip over the running workout.
+/// The others, in one line under the header of the running workout: the most useful sentence about
+/// them. It opens the page "Together". Its height is set when the page opens, so that it never moves
+/// the numbers or the button.
 library;
 
-import 'dart:math' show max;
+import 'dart:async';
+import 'dart:math';
 
+import 'package:fit_app/online/person_page.dart' show Initials;
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/sheets.dart';
 import 'package:fit_app/team/wire.dart';
-import 'package:fit_app/team/words.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Nothing without a team workout. It is told apart from the workout by a line under it.
+/// The words change at most this often, fading over [_fade].
+const _atMost = Duration(seconds: 3);
+const _fade = 160;
+
+/// The first name, or the whole one where another here has the same.
+String calledIn(TeamSession session, TeamMember member) {
+  String first(String name) => name.split(' ').first;
+  final shared = session.others.where((m) => first(m.name) == first(member.name)).length > 1;
+  return shared ? member.name : first(member.name);
+}
+
+/// The sets done at the exercise they are at, or at the last one they did.
+int _doneThere(TeamState state) {
+  final there = state.exercises.where((e) => e.slot == state.exercise).firstOrNull ?? state.exercises.lastOrNull;
+  return there?.sets.length ?? 0;
+}
+
+String _where(TeamSession session, TeamMember member) {
+  final state = member.state;
+  final name = calledIn(session, member);
+  if (session.away(member)) return '$name is away';
+  if (member.n == 0) return '$name has joined';
+  if (state.finished) return '$name is done';
+  if (session.restLeft(state) > 0) return '$name rests';
+  return state.of == 0 ? '$name is getting ready' : '$name is at set ${state.set + 1}';
+}
+
+/// What the line says while in a team workout.
+String lineWords(TeamSession session) {
+  if (session.elsewhere) return 'This is open on your other phone.';
+  if (session.heard case final heard?) {
+    final from = session.others.where((m) => m.id == heard.id).firstOrNull;
+    return '${from == null ? heard.from : calledIn(session, from)}: ${heard.cheer.words}';
+  }
+  if (!session.connected) {
+    // Before the first answer nothing was lost yet.
+    return session.routine == null ? 'Connecting…' : 'Not connected. Your sets are safe on this phone.';
+  }
+  final others = session.others;
+  if (others.where((m) => m.id == session.news).firstOrNull case final member?) {
+    return '${calledIn(session, member)} did set ${_doneThere(member.state)}';
+  }
+  if (others.isEmpty) return 'Nobody else yet. They can join at any time.';
+  if (others.length < 3) return [for (final m in others) _where(session, m)].join(', ');
+  final resting = others.where((m) => !session.away(m) && session.restLeft(m.state) > 0).length;
+  return switch (resting) {
+    0 => '${others.length} others',
+    1 => '${others.length} others, 1 of them rests',
+    _ when resting == others.length => '${others.length} others, all rest',
+    _ => '${others.length} others, $resting of them rest',
+  };
+}
+
+/// The cheer last read out, so that the next page does not read it again.
+Object? _announced;
+
+/// A cheer is announced, once.
+void _announce(BuildContext context, TeamSession session) {
+  final heard = session.heard;
+  if (heard == null) {
+    _announced = null;
+    return;
+  }
+  if (_announced == heard) return;
+  _announced = heard;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (context.mounted) {
+      SemanticsService.sendAnnouncement(View.of(context), '${heard.from}: ${heard.cheer.words}', TextDirection.ltr);
+    }
+  });
+}
+
+/// Nothing without a team workout.
 class TeamStrip extends StatelessWidget {
-  // Not const: it is drawn again with the workout around it, so that rests count down.
-  // ignore: prefer_const_constructors_in_immutables
-  TeamStrip({super.key});
+  const TeamStrip(this.open, {super.key});
+
+  /// Opens the page "Together".
+  final VoidCallback open;
 
   @override
   Widget build(BuildContext context) {
     final session = team;
     if (session == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: session,
+      listenable: Listenable.merge([session, ?beside]),
       builder: (context, _) {
-        if (!session.attached) {
-          final notice = session.notice;
-          return notice == null ? const SizedBox.shrink() : _Note(notice, close: session.read);
-        }
-        if (session.elsewhere) {
-          return _Note('This team workout is open on your other phone.', action: ('Use this one', session.comeBack));
-        }
-        return _strip(context, session);
+        if (beside?.leaving ?? false) return const SizedBox.shrink();
+        if (session.attached) return _Line(session, open);
+        final notice = session.notice;
+        if (notice == null || (notice == youLeft && (beside?.saidLeft ?? false))) return const SizedBox.shrink();
+        return _Note(notice, close: session.read);
       },
     );
   }
-
-  Widget _strip(BuildContext context, TeamSession session) {
-    final c = context.colors;
-    final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.dim);
-    final others = session.others;
-    final open = IconButton(
-      tooltip: 'Team workout',
-      color: c.ink,
-      onPressed: () => openTeamSheet(context),
-      icon: const Icon(Icons.group_outlined),
-    );
-    final Widget who;
-    if (others.isEmpty) {
-      who = Padding(
-        padding: const EdgeInsets.only(left: 16),
-        child: Wrap(
-          spacing: 16,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(session.connected ? 'Only you so far.' : 'Connecting…', style: small),
-            if (session.hosting) TextAction('Invite', () => openInvite(context)),
-          ],
-        ),
-      );
-    } else if (isBigText(context)) {
-      // Large words leave no room for a row of people: one button to all of them.
-      who = Padding(
-        padding: const EdgeInsets.only(left: 16),
-        child: TextAction(
-          others.length == 1 ? 'With ${others.single.name}' : 'With ${others.length} others',
-          () => openTeamSheet(context),
-        ),
-      );
-    } else {
-      who = _People(session, others);
-    }
-    final heard = session.heard;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: who),
-              open,
-            ],
-          ),
-          if (heard != null)
-            Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text('${heard.from}: ${heard.cheer.words}', style: small.copyWith(color: c.ink)),
-              ),
-            ),
-          if (others.isNotEmpty && !session.connected)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text('Connecting… your sets are saved on this phone.', style: small),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
-/// The two letters of someone, filled red once their work is done.
-class Letters extends StatelessWidget {
-  const Letters(this.name, {super.key, this.finished = false, this.away = false});
-  final String name;
-  final bool finished, away;
+class _Line extends StatefulWidget {
+  const _Line(this.session, this.open);
+  final TeamSession session;
+  final VoidCallback open;
+
+  @override
+  State<_Line> createState() => _LineState();
+}
+
+class _LineState extends State<_Line> {
+  String? _words;
+
+  /// While it runs, the words stay.
+  Timer? _hold;
+
+  /// For the end of someone's rest, which nothing else tells.
+  Timer? _rest;
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    _rest?.cancel();
+    super.dispose();
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
+    final session = widget.session;
+    _announce(context, session);
+    final next = lineWords(session);
+    if (_words == null) {
+      _words = next;
+    } else if (next != _words && !(_hold?.isActive ?? false)) {
+      _words = next;
+      _hold = Timer(_atMost, _again);
+    }
+    final rests = [
+      for (final m in session.others)
+        if (session.restLeft(m.state) case final left when left > 0) left,
+    ];
+    _rest?.cancel();
+    _rest = rests.isEmpty ? null : Timer(Duration(seconds: rests.reduce(min)), _again);
+    final words = _words!;
     final c = context.colors;
-    return ExcludeSemantics(
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: ShapeDecoration(color: finished ? c.hot : c.up2, shape: const SlantBorder(radius: 4)),
-        child: Text(
-          lettersOf(name),
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: finished ? Colors.white : (away ? c.dim : c.ink),
+    final others = session.others;
+    final names = [for (final m in others) calledIn(session, m)];
+    final style = AppType.text.copyWith(color: c.ink, height: 1.3);
+    // Two lines of the words, whatever they are.
+    final height = max(52.0, MediaQuery.textScalerOf(context).scale(style.fontSize!) * 1.3 * 2 + 12);
+    return Semantics(
+      container: true,
+      button: true,
+      label: [
+        if (names.isNotEmpty) 'Training with ${_listed(names)}',
+        words.replaceFirst(RegExp(r'\.$'), ''),
+        'Opens Together.',
+      ].join('. '),
+      onTap: widget.open,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: widget.open,
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              spacing: 10,
+              children: [
+                // Large words leave the pictures no room.
+                if (!isBigText(context))
+                  for (final m in others.take(3)) Initials(m.name, size: 32),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: motion(context, _fade),
+                    layoutBuilder: (current, earlier) =>
+                        Stack(alignment: Alignment.centerLeft, children: [...earlier, ?current]),
+                    child: Text(
+                      words,
+                      key: ValueKey(words),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
+                ),
+                Glyph(Glyphs.forward, size: 16, color: c.ink),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static String _listed(List<String> names) =>
+      names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 }
 
-/// The others side by side, each whole: in words while there are one or two, else as letters and one
-/// short state, where whoever just finished a set says a little more.
-class _People extends StatelessWidget {
-  const _People(this.session, this.others);
-  final TeamSession session;
-  final List<TeamMember> others;
-
-  /// The widths of someone in short, of someone in words among those, and of "+2".
-  static const _short = 56.0, _words = 150.0, _more = 44.0;
+/// On the rest page, where the line is not: the way to "Together", and a cheer as it comes in, which
+/// is mostly to someone who rests.
+class TogetherOnRest extends StatelessWidget {
+  const TogetherOnRest(this.open, {super.key});
+  final VoidCallback open;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        if (others.length < 3) {
-          return Row(children: [for (final m in others) Expanded(child: _Person(session, m))]);
-        }
-        final space = box.maxWidth;
-        int fit(double room) => max(0, room ~/ _short);
-        var shown = others.length * _short <= space ? others.length : fit(space - _more);
-        final news = others.where((m) => m.id == session.news).firstOrNull;
-        var inWords = false;
-        if (news != null) {
-          var beside = others.length - 1;
-          if (_words + beside * _short > space) beside = fit(space - _words - _more);
-          // Never so much for one that fewer than three are seen.
-          if (beside >= 2) (shown, inWords) = (beside + 1, true);
-        }
-        final seen = others.take(shown).toList();
-        // Whoever has news is in sight, in words or not.
-        if (news != null && !seen.contains(news)) seen.last = news;
-        final hidden = others.length - seen.length;
-        return Row(
+  Widget build(BuildContext context) {
+    final session = team;
+    if (session == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([session, ?beside]),
+      builder: (context, _) {
+        if (!session.attached || (beside?.leaving ?? false)) return const SizedBox.shrink();
+        _announce(context, session);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final m in seen)
-              if (inWords && m == news)
-                Expanded(child: _Person(session, m))
-              else
-                SizedBox(width: _short, child: _Person(session, m, short: true)),
-            if (hidden > 0)
-              SizedBox(
-                width: _more,
-                height: 56,
-                child: TextButton(
-                  onPressed: () => openTeamSheet(context),
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: context.colors.ink),
-                  child: Text('+$hidden', semanticsLabel: '$hidden more'),
-                ),
-              ),
+            if (session.heard != null) Text(lineWords(session), style: AppType.weight(700, 16)),
+            QuietAction('Together', open),
           ],
         );
       },
-    ),
-  );
-}
-
-class _Person extends StatelessWidget {
-  _Person(this.session, this.member, {this.short = false}) : super(key: ValueKey(member.id));
-  final TeamSession session;
-  final TeamMember member;
-  final bool short;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme.bodySmall!;
-    final exercise = member.n == 0
-        ? member.name
-        : shortName(nameOfExercise(session, member.state), session.exerciseNames);
-    final progress = progressOf(session, member);
-    final away = session.away(member);
-    final full = member.n == 0 ? '' : '${nameOfExercise(session, member.state)}, ';
-    final letters = Letters(member.name, finished: member.state.finished, away: away);
-    return Semantics(
-      button: true,
-      label: '${member.name}: $full$progress${away ? ', away' : ''}',
-      excludeSemantics: true,
-      onTap: () => openPerson(context, member.id),
-      child: InkWell(
-        onTap: () => openPerson(context, member.id),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: short
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      letters,
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(shortOf(session, member), style: text.copyWith(color: c.dim)),
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      letters,
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              exercise,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              away ? 'Away' : progress,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.copyWith(color: c.dim),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-      ),
     );
   }
 }
 
-/// One sentence about the team workout, over the person's own.
+/// One sentence about the team workout that is over, over the person's own.
 class _Note extends StatelessWidget {
-  const _Note(this.text, {this.close, this.action});
+  const _Note(this.text, {required this.close});
   final String text;
-  final VoidCallback? close;
-  final (String, VoidCallback)? action;
+  final VoidCallback close;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -282,19 +256,12 @@ class _Note extends StatelessWidget {
       spacing: 8,
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(text)),
-              ),
-              if (action case (final label, final act)?) TextAction(label, act),
-            ],
+          child: Semantics(
+            liveRegion: true,
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(text)),
           ),
         ),
-        if (close != null)
-          IconButton(tooltip: 'Close', color: context.colors.ink, onPressed: close, icon: const Icon(Icons.close)),
+        IconButton(tooltip: 'Close', color: context.colors.ink, onPressed: close, icon: const Icon(Icons.close)),
       ],
     ),
   );

@@ -2,6 +2,7 @@
 library;
 
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/team_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -35,6 +36,7 @@ class _JoinPageState extends State<JoinPage> {
     if (_busy) return;
     setState(() => _busy = true);
     final navigator = Navigator.of(context);
+    beside?.stay();
     final done = await attempt(
       context,
       () => leavingTheOther(context, () => team!.join(widget.preview, code: widget.code, invited: widget.invited)),

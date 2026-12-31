@@ -23,7 +23,8 @@ class _End extends StatelessWidget {
     this.action,
     this.choice,
   });
-  final Widget header, button;
+  final WorkoutHeader header;
+  final Widget button;
   final String title, line;
   final Widget? action;
 

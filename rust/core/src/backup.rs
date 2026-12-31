@@ -13,12 +13,13 @@ use crate::db::from_json;
 use crate::plans::{kind_from, kind_to, part_from, part_to, set_type_from, set_type_to};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, routines, settings, weeks, BackupSummary, NewExercise, PlannedSet, Result, Routine,
-    RoutineExercise, Section, SetType, Settings, Store, Theme, Values, Week,
+    catalog, history, routines, settings, weeks, BackupSummary, NewExercise, PlannedSet, Result,
+    Routine, RoutineExercise, Section, SetType, Settings, Store, Theme, Values, Week,
+    WorkoutPerson,
 };
 
 /// The newest format this code reads. A file is written as the oldest one that holds it whole.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 /// Far above what ten years of daily training make.
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
@@ -162,6 +163,9 @@ struct FileWorkout {
     #[serde(default, skip_serializing_if = "is_false")]
     routine_deleted: bool,
     exercises: Vec<FileEntry<FileSet>>,
+    /// Who it was trained with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    with: Vec<WorkoutPerson>,
 }
 
 /// One exercise of a routine or a workout.
@@ -454,6 +458,7 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
             routine_deleted: state.routine_id.is_some() && routine.is_none(),
             routine,
             exercises,
+            with: history::people_of(db, id)?,
         });
     }
 
@@ -504,11 +509,13 @@ fn collect(db: &Connection, made_ms: i64) -> Result<Backup> {
         })
         .collect::<rusqlite::Result<_>>()?;
 
-    // An app that only knows format 1 would drop weeks without a word.
-    let format = if found.is_empty() && day_changes.is_empty() {
+    // An app that only knows an older format would drop these without a word.
+    let format = if workouts.iter().any(|w| !w.with.is_empty()) {
+        FORMAT
+    } else if found.is_empty() && day_changes.is_empty() {
         1
     } else {
-        FORMAT
+        2
     };
     Ok(Backup {
         format,
@@ -610,6 +617,11 @@ fn read(db: &Connection, json: &str) -> Result<Backup> {
         sound(workout.ended_ms >= workout.started_ms)?;
         if let Some(uid) = &workout.routine {
             sound(routine_uids.contains(uid.as_str()))?;
+        }
+        let mut seen = HashSet::new();
+        for one in &workout.with {
+            let named = !one.account.is_empty() && !one.name.trim().is_empty();
+            sound(named && seen.insert(one.account.as_str()))?;
         }
         for e in &workout.exercises {
             check_entry(&e.exercise, &e.swaps)?;
@@ -762,6 +774,12 @@ fn replace(db: &Connection, backup: Backup) -> Result<()> {
         }
         state.save(db)?;
         set_uid(db, "workouts", state.id, &done.uid)?;
+        for one in done.with {
+            db.prepare_cached(
+                "INSERT INTO workout_people (workout_id, account_id, name) VALUES (?1, ?2, ?3)",
+            )?
+            .execute(params![state.id, one.account, one.name])?;
+        }
     }
 
     for week in backup.weeks {

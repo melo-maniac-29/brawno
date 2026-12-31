@@ -162,6 +162,16 @@ Future<Workout> workout({required PlatformInt64 id}) => RustLib.instance.api.cra
 
 Future<void> editWorkout({required Workout workout}) => RustLib.instance.api.crateApiStoreEditWorkout(workout: workout);
 
+Future<void> setWorkoutPeople({required PlatformInt64 id, required List<WorkoutPerson> people}) =>
+    RustLib.instance.api.crateApiStoreSetWorkoutPeople(id: id, people: people);
+
+Future<List<WorkoutPerson>> workoutPeople({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStoreWorkoutPeople(id: id);
+
+/// Who was trained with from `from_ms` up to `to_ms`, whoever was there most often first.
+Future<List<WorkoutPerson>> peopleBetween({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStorePeopleBetween(fromMs: fromMs, toMs: toMs);
+
 Future<void> deleteWorkout({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreDeleteWorkout(id: id);
 
 /// The one set that "last time" means: the first working set of the latest workout with one.
@@ -398,7 +408,14 @@ Future<String?> coachCompose({
   required String today,
   required String weekOf,
   required PlatformInt64 nowMs,
-}) => RustLib.instance.api.crateApiStoreCoachCompose(account: account, today: today, weekOf: weekOf, nowMs: nowMs);
+  required bool newWeek,
+}) => RustLib.instance.api.crateApiStoreCoachCompose(
+  account: account,
+  today: today,
+  weekOf: weekOf,
+  nowMs: nowMs,
+  newWeek: newWeek,
+);
 
 Future<bool> coachApply({
   required String account,
@@ -420,7 +437,7 @@ Future<List<CoachChange>> coachChanges({required String account, required String
 Future<void> coachSeen({required String key, required PlatformInt64 version}) =>
     RustLib.instance.api.crateApiStoreCoachSeen(key: key, version: version);
 
-Future<void> coachAsk({required String key, required bool ask, required PlatformInt64 version}) =>
+Future<bool> coachAsk({required String key, required bool ask, required PlatformInt64 version}) =>
     RustLib.instance.api.crateApiStoreCoachAsk(key: key, ask: ask, version: version);
 
 Future<bool> bookWipe() => RustLib.instance.api.crateApiStoreBookWipe();
@@ -456,8 +473,8 @@ Future<void> bookApplyTraining({
 Future<bool> bookApplyLog({required String account, required String relation, required String answer}) =>
     RustLib.instance.api.crateApiStoreBookApplyLog(account: account, relation: relation, answer: answer);
 
-Future<CoachWaiting> bookWaiting({required String account, required String relation}) =>
-    RustLib.instance.api.crateApiStoreBookWaiting(account: account, relation: relation);
+Future<CoachWaiting> bookWaiting({required String account, required String relation, required String today}) =>
+    RustLib.instance.api.crateApiStoreBookWaiting(account: account, relation: relation, today: today);
 
 Future<String?> bookCompose({required String account, required String relation}) =>
     RustLib.instance.api.crateApiStoreBookCompose(account: account, relation: relation);

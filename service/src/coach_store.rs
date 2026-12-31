@@ -42,7 +42,7 @@ const MOST_BYTES: usize = 40 * 1024 * 1024;
 /// store again.
 const FORGET_MS: u64 = 3_600_000;
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 8] = [
     // forgot: the newest entry of the log that is no longer kept. had: the client's phone says it has
     // everything up to here.
     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL,
@@ -62,6 +62,9 @@ const TABLES: [&str; 7] = [
     // theirs are the client's, with their number of words; ours the trainer's.
     "CREATE TABLE IF NOT EXISTS theirs (hash INTEGER PRIMARY KEY, words INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS ours (hash INTEGER PRIMARY KEY)",
+    // When the plan of each day of the week, Monday being 0, last changed. A slot's `was` cannot say
+    // it: a later change of the week replaces it.
+    "CREATE TABLE IF NOT EXISTS changed (day INTEGER PRIMARY KEY, at INTEGER NOT NULL)",
 ];
 const INDEX: &str = "CREATE INDEX IF NOT EXISTS workouts_n ON workouts (n)";
 
@@ -222,6 +225,23 @@ fn stripped(value: &Option<String>, theirs: &Theirs) -> Answer<Option<String>> {
     Ok(Some(serde_json::to_string(&plan).map_err(Fail::internal)?))
 }
 
+/// The routine on each of the seven days of a week that is kept.
+fn days(value: &Option<String>) -> Answer<[Option<String>; 7]> {
+    let mut found: [Option<String>; 7] = Default::default();
+    let Some(json) = value.as_deref().filter(|v| *v != "null") else {
+        return Ok(found);
+    };
+    let plan: fit_plan::Plan = serde_json::from_str(json).map_err(Fail::internal)?;
+    for (day, at) in plan.week_days().into_iter().enumerate().take(7) {
+        found[day] = at
+            .and_then(|i| plan.routines.get(i as usize))
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(Fail::internal)?;
+    }
+    Ok(found)
+}
+
 /// Whether it does the day, by the app's own rule: a set of its workout part was done, or it has no
 /// such part, as stretches alone. A warm-up alone does not.
 fn trained(workout: &Workout) -> bool {
@@ -332,7 +352,7 @@ impl Db<'_> {
 
     fn wipe(&self) -> Answer<()> {
         for table in [
-            "meta", "slots", "log", "workouts", "weights", "theirs", "ours",
+            "meta", "slots", "log", "workouts", "weights", "theirs", "ours", "changed",
         ] {
             self.run(&format!("DELETE FROM {table}"), vec![])?;
         }
@@ -539,12 +559,21 @@ impl Db<'_> {
                     slot.value.clone()
                 };
             }
+            if key == WEEK {
+                let before = found.and_then(|s| s.value);
+                for (day, (was, is)) in (0..).zip(days(&before)?.iter().zip(&days(&value)?)) {
+                    if was != is {
+                        let query = "INSERT OR REPLACE INTO changed (day, at) VALUES (?, ?)";
+                        self.run(query, vec![int(day), int(now())])?;
+                    }
+                }
+            }
             let slot = SlotRow {
                 n: self.note(&id, &key, head.trainer)?,
                 trainer: head.trainer.into(),
                 at: now(),
                 value,
-                was: was.filter(|_| head.trainer),
+                was,
                 asked: 0,
                 key,
             };
@@ -675,7 +704,10 @@ impl Db<'_> {
             return Ok(());
         }
         // One of a day to come is left out: the phone's clock is ahead, and it sends it again.
-        for weight in weights.into_iter().filter(|w| w.at_ms <= latest) {
+        for weight in weights
+            .into_iter()
+            .filter(|w| (head.from_ms..=latest).contains(&w.at_ms))
+        {
             let query = "INSERT INTO weights (at_ms, grams) VALUES (?, ?)
                          ON CONFLICT (at_ms) DO UPDATE SET grams = excluded.grams WHERE grams <> excluded.grams";
             self.run(query, vec![int(weight.at_ms), int(weight.grams)])?;
@@ -737,7 +769,8 @@ impl Db<'_> {
                 at: row.at,
                 value: raw(&row.value)?,
                 as_week: row.value.is_none(),
-                was: raw(&row.was)?,
+                // Of the client's own change it only tells the list which days it changed.
+                was: raw(&row.was.clone().filter(|_| row.trainer != 0))?,
                 was_as_week: row.trainer != 0 && row.was.is_none(),
                 asked: row.asked != 0,
                 key: row.key,
@@ -745,9 +778,15 @@ impl Db<'_> {
         }
         let query = "SELECT n, key, trainer, at FROM log WHERE n > ? ORDER BY n";
         let log = self.all::<LogRow>(query, vec![int(since)])?;
+        // What an older app or service left from before the first day goes, not only from sight.
+        self.run(
+            "DELETE FROM weights WHERE at_ms < ?",
+            vec![int(head.from_ms)],
+        )?;
         let weights = if head.weight {
-            let query = "SELECT at_ms, grams FROM weights ORDER BY at_ms DESC LIMIT 100";
-            self.all(query, vec![])?
+            let query =
+                "SELECT at_ms, grams FROM weights WHERE at_ms >= ? ORDER BY at_ms DESC LIMIT 100";
+            self.all(query, vec![int(head.from_ms)])?
         } else {
             Vec::new()
         };
@@ -806,20 +845,66 @@ impl Db<'_> {
         })
     }
 
-    /// Bit 0 is Monday.
-    fn summary(&self) -> Answer<Listed> {
+    /// Bit 0 is Monday, the day `monday` days since 1970 began.
+    fn asks(&self) -> Answer<i64> {
+        let query = "SELECT key, n, trainer, at, value, was, asked FROM slots WHERE asked <> 0 AND trainer <> 0";
+        let mut asks = 0;
+        // The oldest date that may still be changed: an ask for one before it is over.
+        let yesterday = now() / DAY_MS - 1;
+        for slot in self.all::<SlotRow>(query, vec![])? {
+            let date = slot.key.strip_prefix("date:").and_then(check::date);
+            if date.is_some_and(|day| day < yesterday) {
+                continue;
+            }
+            asks |= 0x80;
+            if let Some(day) = date {
+                // Day 0 was a Thursday.
+                asks |= 1 << (day + 3).rem_euclid(7);
+                continue;
+            }
+            let (now, was) = (days(&slot.value)?, days(&slot.was)?);
+            for (day, (now, was)) in now.iter().zip(&was).enumerate() {
+                asks |= i64::from(now != was) << day;
+            }
+        }
+        Ok(asks)
+    }
+
+    /// Bit 0 is Monday. `from_ms` is the midnight of the client's phone on the first day of coaching.
+    fn summary(&self, from_ms: i64) -> Answer<Listed> {
         let query = "SELECT ended_ms AS v FROM workouts WHERE body IS NOT NULL ORDER BY started_ms DESC LIMIT 1";
         let last: Vec<Number> = self.all(query, vec![])?;
         let mut summary = Listed {
             last_ms: last.first().and_then(|r| r.v),
             week_of: self.meta()?.and_then(|m| m.week_of),
+            asks: self.asks()?,
             ..Listed::default()
         };
         let Some(monday) = summary.week_of.as_deref().and_then(check::date) else {
             return Ok(summary);
         };
-        let week = self.slot(WEEK)?.and_then(|s| s.value);
-        if let Some(json) = week.filter(|v| v != "null") {
+        let week = self.slot(WEEK)?;
+        // When the plan of each day was last changed.
+        let mut changed = [0; 7];
+        if let Some(week) = &week {
+            let (now, was) = (days(&week.value)?, days(&week.was)?);
+            for (at, (now, was)) in changed.iter_mut().zip(now.iter().zip(&was)) {
+                if now != was {
+                    *at = week.at;
+                }
+            }
+        }
+        #[derive(Deserialize)]
+        struct Day {
+            day: usize,
+            at: i64,
+        }
+        for one in self.all::<Day>("SELECT day, at FROM changed", vec![])? {
+            if let Some(at) = changed.get_mut(one.day) {
+                *at = (*at).max(one.at);
+            }
+        }
+        if let Some(json) = week.and_then(|w| w.value).filter(|v| v != "null") {
             let plan: fit_plan::Plan = serde_json::from_str(&json).map_err(Fail::internal)?;
             for (day, routine) in plan.week_days().iter().enumerate().take(7) {
                 summary.planned |= i64::from(routine.is_some()) << day;
@@ -828,14 +913,17 @@ impl Db<'_> {
         #[derive(Deserialize)]
         struct Dated {
             key: String,
+            at: i64,
             value: Option<String>,
         }
-        let query = "SELECT key, value FROM slots WHERE key >= 'date:' AND key < 'date;'";
+        let query = "SELECT key, at, value FROM slots WHERE key >= 'date:' AND key < 'date;'";
         for dated in self.all::<Dated>(query, vec![])? {
             let day = dated.key.strip_prefix("date:").and_then(check::date);
             let Some(day) = day.map(|d| d - monday).filter(|d| (0..7).contains(d)) else {
                 continue;
             };
+            let at = &mut changed[day as usize];
+            *at = (*at).max(dated.at);
             match dated.value.as_deref() {
                 None => {}
                 Some("null") => summary.planned &= !(1 << day),
@@ -856,6 +944,16 @@ impl Db<'_> {
                 if (0..7).contains(&day) && trained(&workout) {
                     summary.done |= 1 << day;
                 }
+            }
+        }
+        // What a day held before it was changed, the client was never asked to do. When their
+        // phone last heard of it is not known, so a day goes by the date of the change on it,
+        // counted from a midnight of theirs.
+        let first_day = (from_ms + 14 * 3_600_000).div_euclid(DAY_MS);
+        for (day, at) in (0..7).zip(changed) {
+            let date = (at - from_ms).div_euclid(DAY_MS) + first_day;
+            if date > monday + day && summary.done & (1 << day) == 0 {
+                summary.planned &= !(1 << day);
             }
         }
         Ok(summary)
@@ -896,6 +994,11 @@ impl Db<'_> {
             self.run("DELETE FROM weights WHERE at_ms = ?", vec![int(at_ms)])?;
         }
         self.weights(sync.weights, head)?;
+        // What an older app or service left from before the first day goes now.
+        self.run(
+            "DELETE FROM weights WHERE at_ms < ?",
+            vec![int(head.from_ms)],
+        )?;
         if self.meta()?.and_then(|m| m.week_of).as_deref() != Some(&sync.week_of) {
             let query = "UPDATE meta SET week_of = ? WHERE id = 1";
             self.run(query, vec![text(sync.week_of)])?;
@@ -976,18 +1079,18 @@ impl Coaching {
         let response = match url.path() {
             "/sync" => {
                 let training = self.atomically(&db, |db| db.sync(&body, &head))?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/plan" => {
                 let training = self.atomically(&db, |db| db.plan(&body, &head))?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/read" => {
                 if !head.trainer {
                     db.client_has(number("since"))?;
                 }
                 let training = db.training(number("since"), Vec::new(), &head)?;
-                with_summary(Response::from_json(&training)?, &db.summary()?)?
+                with_summary(Response::from_json(&training)?, &db.summary(head.from_ms)?)?
             }
             "/workouts" => Response::from_json(&db.log(number("after"), &head)?)?,
             _ => return Err(Fail::new(Code::NotFound)),

@@ -231,7 +231,7 @@ class SetPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   readAt(3, header),
-                  TeamStrip(),
+                  TeamStrip(actions.together),
                   Expanded(
                     child: readAt(1, SingleChildScrollView(child: Column(children: _stretched(top)))),
                   ),
@@ -344,7 +344,8 @@ class SetPage extends StatelessWidget {
       );
     }
     final picture = first && !side && !small && !_large(context) && hasClip(exercise.clipId) && !editing;
-    final how = first ? howText(exercise) : null;
+    // On a small phone the numbers come before the sentences: "How to" has them.
+    final how = first && !small ? howText(exercise) : null;
     final learn = [
       if (picture) _Picture(exercise, key: ValueKey(exercise.id), height: _noWeight ? 300 : 150),
       if (how != null)

@@ -16,6 +16,22 @@ import 'package:fit_app/week/week.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The filters that fit what [plan] has: where it is done, and on how many days.
+Future<(Place?, int?)> filtersFor(Week plan) async {
+  final ours = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
+  // Where it is done is known only of a plan that still has the name of one of ours.
+  final place = ours.where((p) => p.title == plan.name).firstOrNull?.place;
+  final days = plan.days.nonNulls.length;
+  if (days == 0) return (place, null);
+  return (
+    place,
+    nearestDays([
+      for (final p in ours)
+        if (place == null || p.place == place) p.days,
+    ], days),
+  );
+}
+
 class FindPage extends StatefulWidget {
   const FindPage({super.key});
 
@@ -48,16 +64,9 @@ class _FindPageState extends State<FindPage> {
   Future<void> _filtersOfPlan() async {
     final plan = _following = await activeWeek();
     if (plan == null) return;
-    final ours = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
-    // Where it is done is known only of a plan that still has the name of one of ours.
-    final same = ours.where((p) => p.title == plan.name).firstOrNull;
-    _place = same?.place;
-    final days = plan.days.nonNulls.length;
-    if (days == 0) return;
-    _days = nearestDays([
-      for (final p in ours)
-        if (_place == null || p.place == _place) p.days,
-    ], days);
+    final (place, days) = await filtersFor(plan);
+    _place = place;
+    _days = days;
   }
 
   bool _follows(PlanCard card) {
@@ -117,7 +126,11 @@ class SearchablePlans extends StatefulWidget {
     required this.showAll,
     required this.filtered,
     this.last,
+    this.before = const [],
   });
+
+  /// Under the title, over the search and the filters.
+  final List<Widget> before;
 
   /// Whether any of [filters] is set.
   final bool filtered;
@@ -170,6 +183,7 @@ class _SearchablePlansState extends State<SearchablePlans> {
     nobody: widget.filtered || _search != null ? 'Nobody has shared one like this yet.' : 'Nobody has shared one yet.',
     leading: [
       PageTitle(widget.title),
+      ...widget.before,
       if (online != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),

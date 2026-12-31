@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
+import 'package:fit_app/team/together_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
@@ -33,10 +34,6 @@ import 'package:fit_app/workout/workout_sheet.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// How long taps are ignored once a rest is over, so a finger on its way to "+30 s" does not do
-/// the set.
-const _settleAfterRest = Duration(milliseconds: 600);
 
 class LivePage extends StatefulWidget {
   const LivePage({super.key});
@@ -135,13 +132,19 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     if (!running && ran != null && ran == rest?.afterSet) {
       _small = false;
       _rises = true;
-      _blocked = true;
-      _unblock?.cancel();
-      _unblock = Timer(_settleAfterRest, () {
-        if (mounted) setState(() => _blocked = false);
-      });
+      _block();
       WidgetsBinding.instance.addPostFrameCallback((_) => _sayRestOver());
     }
+  }
+
+  /// Ignores taps for a moment: once a rest is over, so a finger on its way to "+30 s" does not do
+  /// the set, and once "Together" closes, so its "Back" tapped twice presses nothing here.
+  void _block() {
+    _blocked = true;
+    _unblock?.cancel();
+    _unblock = Timer(settleTime, () {
+      if (mounted) setState(() => _blocked = false);
+    });
   }
 
   void _sayRestOver() {
@@ -280,6 +283,19 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
     if (row.skipped) await _model.skipExercise(row.id, skipped: false);
     final now = _model.workout?.exercises.where((e) => e.id == row.id).firstOrNull;
     if (now != null) await goTo(now);
+  }
+
+  @override
+  Future<void> together() async {
+    _acted();
+    final set = await Navigator.push(context, MaterialPageRoute<int>(builder: (_) => const TogetherPage()));
+    if (!mounted) return;
+    if (set == null) return setState(_block);
+    final current = _model.current;
+    if (current == null) return;
+    final (row, at) = current;
+    // Only the set the button named, and only while it is still to do.
+    if (row.sets[at].id == set && row.sets[at].doneAtMs == null) await done(row, at);
   }
 
   @override

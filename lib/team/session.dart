@@ -145,9 +145,6 @@ class TeamSession extends ChangeNotifier {
   /// A cheer just received.
   ({String id, String from, Cheer cheer})? heard;
 
-  /// Who the finished workout of this id was trained with. Only in memory.
-  ({int workout, List<String> names})? company;
-
   Line? _line;
   StreamSubscription<String>? _listening;
   Timer? _retry, _ping, _settling, _ends, _cheered, _told;
@@ -182,6 +179,9 @@ class TeamSession extends ChangeNotifier {
     final heard = max(member.at, _gone[member.id] ?? 0);
     return now >= heard + _awayAfter && now >= (state.restUntil ?? 0) + _afterRest;
   }
+
+  /// The place in the routine of the exercise this phone is at, as the others are told it.
+  int? get myPlace => _latest?['exercise'] as int?;
 
   bool get hideWeights => _hideWeights;
   set hideWeights(bool hide) {
@@ -300,7 +300,6 @@ class TeamSession extends ChangeNotifier {
       _by = online.current;
       if (other) {
         notice = null;
-        company = null;
         heard = null;
         notifyListeners();
       }
@@ -404,8 +403,6 @@ class TeamSession extends ChangeNotifier {
       unawaited(_keep().then((_) => _pay()));
       return notifyListeners();
     }
-    final names = [for (final m in others) m.name];
-    if (names.isNotEmpty) company = (workout: _workout!, names: names);
     _workout = null;
     _settling?.cancel();
     // The last word: that this one is finished. It is kept until the service has it.
@@ -838,7 +835,6 @@ class TeamSession extends ChangeNotifier {
     _still(by);
     _clear();
     notice = null;
-    company = null;
     info = joined;
     _team = joined.id;
     _account = by.accountId;

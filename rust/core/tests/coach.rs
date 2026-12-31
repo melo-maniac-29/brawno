@@ -64,7 +64,7 @@ fn changed(s: &Store) -> bool {
 }
 
 fn compose(s: &mut Store) -> Option<api::Sync> {
-    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap()?;
+    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW, false).unwrap()?;
     Some(serde_json::from_str(&body).unwrap())
 }
 
@@ -74,7 +74,10 @@ fn training(relation: &str, seq: i64, slots: Vec<Value>, lost: Vec<String>) -> S
 
 /// Sends what waits and has the service take all of it.
 fn send(s: &mut Store) -> api::Sync {
-    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW, false)
+        .unwrap()
+        .unwrap();
     s.coach_apply(
         "a",
         Some(&body),
@@ -127,7 +130,10 @@ fn names(s: &Store) -> Vec<Option<String>> {
 #[test]
 fn nothing_is_composed_without_a_trainer_or_for_another_account() {
     let (mut s, _) = client();
-    assert!(s.coach_compose("b", TODAY, WEEK_OF, NOW).unwrap().is_none());
+    assert!(s
+        .coach_compose("b", TODAY, WEEK_OF, NOW, false)
+        .unwrap()
+        .is_none());
     s.coach_reset().unwrap();
     assert!(compose(&mut s).is_none());
 }
@@ -363,7 +369,8 @@ fn a_changed_week_keeps_the_weights_and_shows_old_beside_new() {
     );
     assert!(!changes[0].seen && !changes[0].asked);
     s.coach_seen("week", 2).unwrap();
-    s.coach_ask("week", true, 2).unwrap();
+    assert!(!s.coach_ask("week", true, 1).unwrap(), "an older change");
+    assert!(s.coach_ask("week", true, 2).unwrap());
     let changes = s.coach_changes("a", TODAY).unwrap();
     assert!(changes[0].seen && changes[0].asked);
     let sent = send(&mut s);
@@ -432,7 +439,10 @@ fn a_change_overtaken_by_the_trainer_gives_way() {
     let mut week = active(&s);
     week.days[1] = Some(upper);
     s.save_week(week, TODAY.into()).unwrap();
-    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW, false)
+        .unwrap()
+        .unwrap();
     let sent: api::Sync = serde_json::from_str(&body).unwrap();
     let theirs = week_value(
         "Mine",
@@ -579,7 +589,7 @@ fn a_trainers_changes_wait_and_show_at_once() {
         ]
     );
     assert_eq!(book.clients("t").unwrap()[0].waiting, 1);
-    assert_eq!(book.waiting("t", "1").unwrap().waiting, ["week"]);
+    assert_eq!(book.waiting("t", "1", TODAY).unwrap().waiting, ["week"]);
     let body = book.compose("t", "1").unwrap().unwrap();
     let sent: api::PlanChanges = serde_json::from_str(&body).unwrap();
     assert_eq!((sent.changes.len(), sent.changes[0].base), (1, 1));
@@ -673,12 +683,86 @@ fn a_week_is_given_and_an_ask_answered() {
     held["asked"] = json!(true);
     book.apply_training("t", "1", None, &training("1", 3, vec![held], vec![]))
         .unwrap();
-    assert_eq!(book.waiting("t", "1").unwrap().asked, ["week"]);
+    // What is asked for back, day by day: what was there and what is there now.
+    let waiting = book.waiting("t", "1", TODAY).unwrap();
+    assert_eq!(waiting.asked, ["week"]);
+    let asks = waiting.asks;
+    assert_eq!(
+        (asks.len(), asks[0].key.as_str(), asks[0].version),
+        (1, "week", 3)
+    );
+    let days: Vec<_> = asks[0]
+        .days
+        .iter()
+        .map(|d| (d.day, d.old.as_deref(), d.new.as_deref()))
+        .collect();
+    assert_eq!(days, [(0, None, Some("Legs")), (1, Some("Upper"), None)]);
     book.answer("t", "1", "week", true).unwrap();
     assert_eq!(view_names(&book, &own)[1].as_deref(), Some("Upper"));
-    assert!(book.waiting("t", "1").unwrap().asked.is_empty());
+    assert!(book.waiting("t", "1", TODAY).unwrap().asked.is_empty());
     book.answer("t", "1", "week", false).unwrap();
     assert_eq!(view_names(&book, &own)[0].as_deref(), Some("Legs"));
+    // The card was from before: the ask is gone, so nothing is given back.
+    let listed = page(&[("1", "Anu")]).replace("\"asks\":0", "\"asks\":129");
+    book.save_clients("t", &[listed]).unwrap();
+    assert_eq!(book.clients("t").unwrap()[0].asks, 129, "as the list says");
+    let now = slot(
+        "week",
+        5,
+        week_value(
+            "Theirs",
+            &[None, None, Some(("Arms", "press")), None, None, None, None],
+        ),
+        Value::Null,
+    );
+    book.apply_training("t", "1", None, &training("1", 5, vec![now], vec![]))
+        .unwrap();
+    let refused = book.answer("t", "1", "week", true).unwrap_err();
+    assert!(refused
+        .to_string()
+        .starts_with("The plan has changed since"));
+    assert_eq!(
+        book.clients("t").unwrap()[0].asks,
+        0,
+        "what was read is newer than the list"
+    );
+}
+
+#[test]
+fn a_new_week_is_said_once_even_with_nothing_to_send() {
+    let (mut s, _) = client();
+    send(&mut s);
+    assert!(compose(&mut s).is_none());
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW, true)
+        .unwrap()
+        .unwrap();
+    let sent: api::Sync = serde_json::from_str(&body).unwrap();
+    assert_eq!(sent.week_of, WEEK_OF);
+    assert!(sent.changes.is_empty() && sent.workouts.is_empty());
+}
+
+#[test]
+fn body_weight_from_before_the_first_day_is_not_shared_and_is_taken_back() {
+    let (mut s, _) = client();
+    s.add_body_weight(70_000, MONDAY - 30 * DAY).unwrap();
+    s.add_body_weight(71_000, MONDAY + DAY).unwrap();
+    s.coach_mine_set("a", &mine("1", false, true, false))
+        .unwrap();
+    let sent = send(&mut s);
+    assert_eq!(
+        sent.weights.iter().map(|w| w.grams).collect::<Vec<_>>(),
+        [71_000]
+    );
+    // As an app from before this sent it.
+    let before = mine("1", false, true, false).replace(&MONDAY.to_string(), "0");
+    s.coach_mine_set("a", &before).unwrap();
+    assert_eq!(send(&mut s).weights.len(), 1);
+    s.coach_mine_set("a", &mine("1", false, true, false))
+        .unwrap();
+    let next = send(&mut s);
+    assert_eq!(next.unweighed, [MONDAY - 30 * DAY]);
+    assert!(next.weights.is_empty() && compose(&mut s).is_none());
 }
 
 #[test]
@@ -774,7 +858,10 @@ fn only_the_warm_up(s: &mut Store, routine: i64, at: i64) {
 fn warm_up_and_stretch_stay_what_they_are_for_the_trainer() {
     let (mut s, upper) = with_parts();
     only_the_warm_up(&mut s, upper, MONDAY + 2 * DAY);
-    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW, false)
+        .unwrap()
+        .unwrap();
     let wire: Value = serde_json::from_str(&body).unwrap();
     let week = &wire["changes"][0]["value"]["routines"][0]["exercises"];
     assert_eq!(week[0]["part"], "warm-up");
@@ -890,7 +977,7 @@ fn a_workout_the_service_would_not_take_stays_until_it_would() {
     );
     // The day has come.
     let body = s
-        .coach_compose("a", TODAY, WEEK_OF, NOW + 3 * DAY)
+        .coach_compose("a", TODAY, WEEK_OF, NOW + 3 * DAY, false)
         .unwrap()
         .unwrap();
     let later: api::Sync = serde_json::from_str(&body).unwrap();
@@ -1043,7 +1130,9 @@ fn told(now: i64) -> String {
 }
 
 fn request(s: &mut Store, phone: i64) -> Option<(String, api::Sync)> {
-    let body = s.coach_compose("a", TODAY, WEEK_OF, phone).unwrap()?;
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, phone, false)
+        .unwrap()?;
     let sync = serde_json::from_str(&body).unwrap();
     Some((body, sync))
 }
@@ -1200,7 +1289,10 @@ fn a_trainer_sees_how_a_first_week_began() {
 /// Sends what waits, and the service answers with those slots as it now holds them, which are the
 /// client's own.
 fn send_and_hear(s: &mut Store) {
-    let body = s.coach_compose("a", TODAY, WEEK_OF, NOW).unwrap().unwrap();
+    let body = s
+        .coach_compose("a", TODAY, WEEK_OF, NOW, false)
+        .unwrap()
+        .unwrap();
     let sent: api::Sync = serde_json::from_str(&body).unwrap();
     let slots = sent
         .changes
@@ -1308,4 +1400,23 @@ fn a_trainer_who_edits_exercises_leaves_the_first_weeks_order() {
     // Undone, Friday is how the week began, with the edited exercises.
     s.clear_date("2027-01-01".into()).unwrap();
     assert_eq!(wednesday_and_friday(&s), shown("A", "B"));
+}
+
+#[test]
+fn an_ask_for_a_day_before_yesterday_is_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut book = book(folder.path());
+    let asked = |date: &str, version: i64| {
+        let value = week_value("Day", &[Some(("Legs", "squat"))]);
+        let mut held = slot(&format!("date:{date}"), version, value, Value::Null);
+        held["was_as_week"] = json!(true);
+        held["asked"] = json!(true);
+        held
+    };
+    let slots = vec![asked("2026-12-28", 2), asked("2026-12-29", 3)];
+    book.apply_training("t", "1", None, &training("1", 3, slots, vec![]))
+        .unwrap();
+    let waiting = book.waiting("t", "1", TODAY).unwrap();
+    assert_eq!(waiting.asked, ["date:2026-12-29"]);
+    assert_eq!(waiting.asks.len(), 1);
 }

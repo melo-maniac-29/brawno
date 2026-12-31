@@ -510,15 +510,16 @@ impl Store {
         Ok((workouts, removed))
     }
 
-    fn weights_to_send(&self, now_ms: i64) -> Result<Vec<api::Weight>> {
+    /// Of the latest, those from the first day of coaching, `from_ms`, that are not sent yet.
+    fn weights_to_send(&self, from_ms: i64, now_ms: i64) -> Result<Vec<api::Weight>> {
         let mut statement = self
             .db
             .prepare(
             "SELECT at_ms, grams FROM (SELECT at_ms, grams FROM body_weights ORDER BY at_ms DESC LIMIT 100) w
              WHERE NOT EXISTS (SELECT 1 FROM coach_weights c WHERE c.at_ms = w.at_ms AND c.grams = w.grams)
-             AND at_ms <= ?1 + 86400000",
+             AND at_ms <= ?1 + 86400000 AND at_ms >= ?2",
         )?;
-        let found = statement.query_map([now_ms], |r| {
+        let found = statement.query_map([now_ms, from_ms], |r| {
             Ok(api::Weight {
                 at_ms: r.get(0)?,
                 grams: r.get(1)?,
@@ -528,13 +529,15 @@ impl Store {
     }
 
     /// The next request to `sync`, or nothing when the trainer has all there is. `today` is the
-    /// local date, `week_of` the Monday of its week and `now_ms` the time now.
+    /// local date, `week_of` the Monday of its week and `now_ms` the time now. With `new_week`, the
+    /// service has not heard of this week, and is told even when nothing else waits.
     pub fn coach_compose(
         &mut self,
         account: &str,
         today: &str,
         week_of: &str,
         now_ms: i64,
+        new_week: bool,
     ) -> Result<Option<String>> {
         ensure!(
             weeks::is_date(today) && weeks::is_date(week_of),
@@ -551,17 +554,18 @@ impl Store {
         let changes = self.pending_changes(today, sharing.notes)?;
         let (workouts, removed) = self.pending_workouts(sharing, state.trainer.from_ms, now_ms)?;
         let weights = if sharing.weight {
-            self.weights_to_send(now_ms)?
+            self.weights_to_send(state.trainer.from_ms, now_ms)?
         } else {
             Vec::new()
         };
         let unweighed: Vec<i64> = self
             .db
             .prepare(
-                "SELECT at_ms FROM coach_weights c WHERE NOT EXISTS
+                // Deleted since, or from before the first day, as apps once sent them.
+                "SELECT at_ms FROM coach_weights c WHERE at_ms < ?1 OR NOT EXISTS
                      (SELECT 1 FROM body_weights w WHERE w.at_ms = c.at_ms) LIMIT 100",
             )?
-            .query_map([], |r| r.get(0))?
+            .query_map([state.trainer.from_ms], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         let mut statement = self
             .db
@@ -575,7 +579,8 @@ impl Store {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        if changes.is_empty()
+        if !new_week
+            && changes.is_empty()
             && workouts.is_empty()
             && removed.is_empty()
             && weights.is_empty()
@@ -1007,6 +1012,51 @@ impl Store {
             .transpose()
     }
 
+    /// The days of the slot `key` that differ between `was` and `value`, each a plan and whether
+    /// it is only the week's own. `week` names what the week has on a day.
+    pub(crate) fn changed_days(
+        key: &str,
+        (was, was_as_week): (Option<&str>, bool),
+        (value, as_week): (Option<&str>, bool),
+        week: impl Fn(u8) -> Result<Option<String>>,
+    ) -> Result<Vec<CoachDay>> {
+        let mut days = Vec::new();
+        let Some(date) = key.strip_prefix("date:") else {
+            let old = Self::names(was)?;
+            let new = Self::names(value)?;
+            for (day, (old, new)) in (0u8..).zip(old.into_iter().zip(new)) {
+                if old != new {
+                    days.push(CoachDay {
+                        day,
+                        date: None,
+                        old: old.map(|r| r.0),
+                        new: new.map(|r| r.0),
+                    });
+                }
+            }
+            return Ok(days);
+        };
+        let day = weekday(date);
+        let side = |plan: Option<&str>, as_week: bool| -> Result<Option<String>> {
+            if as_week {
+                week(day)
+            } else {
+                Ok(Self::one_name(plan)?.map(|r| r.0))
+            }
+        };
+        let old = side(was, was_as_week)?;
+        let new = side(value, as_week)?;
+        if was_as_week != as_week || was.map(canonical).transpose()?.as_deref() != value {
+            days.push(CoachDay {
+                day,
+                date: Some(date.to_string()),
+                old,
+                new,
+            });
+        }
+        Ok(days)
+    }
+
     /// What the trainer changed and still differs from what was there, the newest first. A date
     /// that has passed is not listed.
     pub fn coach_changes(&self, account: &str, today: &str) -> Result<Vec<CoachChange>> {
@@ -1031,54 +1081,21 @@ impl Store {
         for row in rows {
             let (key, version, theirs, seen, asking) = row?;
             let theirs: Theirs = from_json(&theirs)?;
-            let mut days = Vec::new();
-            match key.strip_prefix("date:") {
-                Some(date) => {
-                    if date < today {
-                        continue;
-                    }
-                    let day = weekday(date);
-                    // What the week says, for a side that had no change of its own.
-                    let as_week = match week.as_ref().and_then(|w| w.days[usize::from(day)]) {
-                        Some(id) => routines::find(&self.db, id)?.map(|r| (r.name, String::new())),
-                        None => None,
-                    };
-                    let old = if theirs.was_as_week {
-                        as_week.clone()
-                    } else {
-                        Self::one_name(theirs.was.as_deref())?
-                    };
-                    let new = if theirs.as_week {
-                        as_week
-                    } else {
-                        Self::one_name(theirs.value.as_deref())?
-                    };
-                    let differs = theirs.was_as_week != theirs.as_week
-                        || theirs.was.as_deref().map(canonical).transpose()? != theirs.value;
-                    if differs {
-                        days.push(CoachDay {
-                            day,
-                            date: Some(date.to_string()),
-                            old: old.map(|r| r.0),
-                            new: new.map(|r| r.0),
-                        });
-                    }
-                }
-                None => {
-                    let old = Self::names(theirs.was.as_deref())?;
-                    let new = Self::names(theirs.value.as_deref())?;
-                    for (day, (old, new)) in (0u8..).zip(old.into_iter().zip(new)) {
-                        if old != new {
-                            days.push(CoachDay {
-                                day,
-                                date: None,
-                                old: old.map(|r| r.0),
-                                new: new.map(|r| r.0),
-                            });
-                        }
-                    }
-                }
+            if key.strip_prefix("date:").is_some_and(|date| date < today) {
+                continue;
             }
+            // What the week says, for a side of a date that had no change of its own.
+            let days = Self::changed_days(
+                &key,
+                (theirs.was.as_deref(), theirs.was_as_week),
+                (theirs.value.as_deref(), theirs.as_week),
+                |day| {
+                    Ok(match week.as_ref().and_then(|w| w.days[usize::from(day)]) {
+                        Some(id) => routines::find(&self.db, id)?.map(|r| r.name),
+                        None => None,
+                    })
+                },
+            )?;
             if !days.is_empty() {
                 found.push(CoachChange {
                     key,
@@ -1103,12 +1120,21 @@ impl Store {
     }
 
     /// Asks for what was there before, or takes the asking back. It goes with the next sync.
-    pub fn coach_ask(&mut self, key: &str, ask: bool, version: i64) -> Result<()> {
+    /// False, and nothing is asked, where the change asked about is no longer the latest.
+    pub fn coach_ask(&mut self, key: &str, ask: bool, version: i64) -> Result<bool> {
+        let latest: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM coach_slots WHERE key = ?1 AND version = ?2)",
+            params![key, version],
+            |r| r.get(0),
+        )?;
+        if !latest {
+            return Ok(false);
+        }
         self.db.execute(
             "INSERT OR REPLACE INTO coach_asks (key, ask, version) VALUES (?1, ?2, ?3)",
             params![key, ask, version],
         )?;
-        Ok(())
+        Ok(true)
     }
 }
 

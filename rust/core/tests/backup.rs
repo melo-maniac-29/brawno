@@ -218,7 +218,7 @@ fn a_damaged_or_foreign_file_is_refused_and_changes_nothing() {
         Box::new(move |file| *file.pointer_mut(at).unwrap() = to.clone())
     };
     let cases: Vec<(&str, Change)> = vec![
-        ("newer version", set("/format", json!(3))),
+        ("newer version", set("/format", json!(4))),
         ("not a backup", set("/format", json!("one"))),
         ("damaged", set("/format", json!(0))),
         ("damaged", set("/workouts", json!("gone"))),

@@ -1,10 +1,12 @@
 /// One page to share a picture: the picture above, what one can change below, "Share".
 library;
 
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/choices.dart';
+import 'package:fit_app/team/words.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/format.dart';
@@ -29,17 +31,20 @@ Future<Uint8List> pictureOf(RenderRepaintBoundary boundary) async {
   return bytes!.buffer.asUint8List();
 }
 
-Future<void> openShare(BuildContext context, Future<Shared> Function() load) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharePage(load)));
+Future<void> openShare(BuildContext context, Future<Shared> Function() load, {Future<Company?> Function()? company}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharePage(load, company: company)));
 
 const _ground = {Ground.dark: 'Dark', Ground.light: 'Light', Ground.none: 'None', Ground.photo: 'Your photo'};
 const _shape = {Shape.tall: 'Tall', Shape.post: 'Post', Shape.square: 'Square'};
 
 class SharePage extends StatefulWidget {
-  const SharePage(this.load, {super.key});
+  const SharePage(this.load, {super.key, this.company});
 
   /// What the picture is of.
   final Future<Shared> Function() load;
+
+  /// Who it was with, where the picture can say so.
+  final Future<Company?> Function()? company;
 
   @override
   State<SharePage> createState() => _SharePageState();
@@ -53,11 +58,46 @@ class _SharePageState extends State<SharePage> {
   final _picture = GlobalKey();
   var _busy = false;
 
+  /// Nothing of this is kept: names are off again on the next picture.
+  Company? _company;
+  var _names = <String>[];
+  final _named = <int>{};
+  var _withCompany = true;
+
   Future<Shared> _load() async {
     _chosen ??= await loadChoices();
     final shared = await widget.load();
     if (mounted) setState(() => _shared = shared);
+    if (widget.company != null) unawaited(_askWho());
     return shared;
+  }
+
+  Future<void> _askWho() async {
+    try {
+      final company = await widget.company!();
+      if (company == null || !mounted) return;
+      setState(() => _company = company);
+      final names = await company.names;
+      if (mounted) setState(() => _names = names);
+    } on Object catch (e) {
+      // The picture is as good without it.
+      debugPrint('share: who it was with not read: $e');
+    }
+  }
+
+  /// "with 2 others", "with Ayla and 1 other" or "Most often with Ayla".
+  String? get _companyWords {
+    final company = _company;
+    if (company == null) return null;
+    String first(String name) => name.split(' ').first;
+    final named = [
+      for (final (i, name) in _names.indexed)
+        if (_named.contains(i)) _names.where((n) => first(n) == first(name)).length > 1 ? name : first(name),
+    ];
+    if (company.most) return named.isEmpty ? null : 'Most often with ${named.single}';
+    if (!_withCompany) return null;
+    final others = company.count - named.length;
+    return 'with ${together([...named, if (others > 0) plural(others, 'other')])}';
   }
 
   void _choose({Look? look, Ground? ground, Shape? shape, OnIt? on}) {
@@ -83,15 +123,19 @@ class _SharePageState extends State<SharePage> {
     on: _chosen!.on,
     photo: _photo,
     photoAt: _photoAt,
+    company: _companyWords,
   );
 
-  String _says(Shared shared) => cardSays(
-    shared,
-    _look(shared),
-    _chosen!.on,
-    shape: _chosen!.shape,
-    photo: _chosen!.ground == Ground.photo && _photo != null,
-  );
+  String _says(Shared shared) => [
+    cardSays(
+      shared,
+      _look(shared),
+      _chosen!.on,
+      shape: _chosen!.shape,
+      photo: _chosen!.ground == Ground.photo && _photo != null,
+    ),
+    ?_companyWords,
+  ].join(', ');
 
   @override
   void dispose() {
@@ -161,8 +205,9 @@ class _SharePageState extends State<SharePage> {
   }
 
   /// What can be taken off this picture, and whether it is on it now.
-  List<(String, bool, OnIt Function(bool))> _things(Shared shared) {
+  List<(String, bool, void Function(bool))> _things(Shared shared) {
     final on = _chosen!.on;
+    final company = _company;
     final weights = switch (shared) {
       final SharedWorkout w => w.best?.weight != null || w.rows.any((r) => r.weight != null),
       final SharedYear y => y.lift != null,
@@ -170,12 +215,17 @@ class _SharePageState extends State<SharePage> {
       SharedWeek() => false,
     };
     return [
-      if (weights) ('Weights', on.weights, (v) => (weights: v, best: on.best, date: on.date, name: on.name)),
+      if (weights)
+        ('Weights', on.weights, (v) => _choose(on: (weights: v, best: on.best, date: on.date, name: on.name))),
       if (shared case SharedWorkout(best: _?))
-        ('A new best', on.best, (v) => (weights: on.weights, best: v, date: on.date, name: on.name)),
+        ('A new best', on.best, (v) => _choose(on: (weights: on.weights, best: v, date: on.date, name: on.name))),
       if (shared is SharedWorkout || shared is SharedWeek)
-        ('Date', on.date, (v) => (weights: on.weights, best: on.best, date: v, name: on.name)),
-      ('The name brawno', on.name, (v) => (weights: on.weights, best: on.best, date: on.date, name: v)),
+        ('Date', on.date, (v) => _choose(on: (weights: on.weights, best: on.best, date: v, name: on.name))),
+      ('The name brawno', on.name, (v) => _choose(on: (weights: on.weights, best: on.best, date: on.date, name: v))),
+      if (company != null && !company.most)
+        ('With ${plural(company.count, 'other')}', _withCompany, (v) => setState(() => _withCompany = v)),
+      for (final (i, name) in _names.indexed)
+        ('Name $name', _named.contains(i), (v) => setState(() => v ? _named.add(i) : _named.remove(i))),
     ];
   }
 
@@ -188,12 +238,12 @@ class _SharePageState extends State<SharePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SheetTitle('On the picture'),
-            for (final (name, on, with_) in _things(shared))
+            for (final (name, on, set) in _things(shared))
               SwitchRow(
                 name,
                 value: on,
                 onChanged: (v) {
-                  _choose(on: with_(v));
+                  set(v);
                   redraw(() {});
                 },
               ),

@@ -139,6 +139,22 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('day bars name their days in one letter where three have no room', (tester) async {
+    final semantics = tester.ensureSemantics();
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final week = [for (final day in names) (day: day, done: false, today: day == 'Thursday')];
+    await tester.put(DayBars2(week, onTap: null), width: 320, textScale: 2);
+    expect(find.text('M'), findsOneWidget);
+    expect(find.text('W'), findsOneWidget);
+    expect(find.text('Mon'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^This week, Monday to do, .*Sunday to do\$')), findsOneWidget);
+    await tester.put(DayBars2(week.sublist(0, 3), onTap: null), width: 320, textScale: 2);
+    expect(find.text('Wed'), findsOneWidget);
+    await tester.put(DayBars2(week, onTap: null));
+    expect(find.text('Wed'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('holding a step button repeats it', (tester) async {
     var steps = 0;
     await tester.put(StepButton(Glyphs.plus, 'More', () => steps++));

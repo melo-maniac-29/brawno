@@ -8,8 +8,9 @@ import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,10 +18,18 @@ Future<void> openAccept(BuildContext context, {String? code}) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AcceptPage(code: code)));
 
 /// What is shared from the start, without a choice.
-const alwaysShared = 'Your plan, the days you change in it, and the workouts you finish from today.';
+const alwaysShared =
+    'Your name and profile, your plan, the days you change in it, and the workouts you finish from today.';
 
 /// The three choices, in the words both pages use.
 const choices = ['Earlier workouts', 'Body weight', 'Notes'];
+
+/// The choice [i] as the screen reader says it: what [name] then sees.
+String choiceSays(int i, String name) => [
+  'Earlier workouts, so $name sees the workouts from before too',
+  'Body weight, so $name sees your body weight',
+  'Notes, so $name sees your notes',
+][i];
 
 class AcceptPage extends StatefulWidget {
   const AcceptPage({super.key, this.code});
@@ -69,7 +78,7 @@ class _AcceptPageState extends State<AcceptPage> {
 
   Future<void> _look() async {
     if (!await ensureSignedIn(context, 'So your trainer knows it is you.') || !mounted) return;
-    if (!coaching!.online.adult) return setState(() => _failed = 'A trainer needs you to be 18 or older.');
+    if (!coaching!.online.adult) return setState(() => _failed = 'Trainers are for people of 18 and over.');
     await _run(() async => _from = await coaching!.preview(_code.text.trim().toUpperCase()));
   }
 
@@ -85,9 +94,35 @@ class _AcceptPageState extends State<AcceptPage> {
   @override
   Widget build(BuildContext context) {
     final from = _from;
-    return SubPage(
-      top: const PageTop(back: true, title: 'Trainer'),
-      child: from == null ? _ask(context) : _terms(context, from),
+    // Where large words leave little room, the buttons come at the end of what they answer, so
+    // that nothing is agreed to unseen.
+    final after = from != null && isBigText(context) && MediaQuery.sizeOf(context).height < 640;
+    final buttons = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: from == null
+            ? [BigButton('Continue', _busy || _code.text.trim().length < 10 ? null : _look)]
+            : [
+                BigButton('Yes, be my trainer', _busy ? null : _accept),
+                Center(child: QuietAction('Not now', () => Navigator.pop(context), centred: true)),
+              ],
+      ),
+    );
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHead(),
+            Expanded(child: from == null ? _ask(context) : _terms(context, from, after ? buttons : null)),
+          ],
+        ),
+      ),
+      // The button stays at the bottom, and every sentence scrolls above it.
+      bottomNavigationBar: after ? null : SafeArea(child: buttons),
     );
   }
 
@@ -97,20 +132,25 @@ class _AcceptPageState extends State<AcceptPage> {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           child: Semantics(
             liveRegion: true,
-            child: Text(_failed!, style: TextStyle(color: context.colors.hotText)),
+            child: Text(_failed!, style: AppType.text.copyWith(color: context.colors.hotText)),
           ),
         );
 
   Widget _ask(BuildContext context) => ListView(
     children: [
-      const Say('Type the code your trainer gave you.'),
+      const PageTitle('Your trainer’s code'),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: Text('Type the code your trainer gave you.', style: AppType.text),
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
         child: TextField(
           controller: _code,
           autocorrect: false,
           textCapitalization: TextCapitalization.characters,
-          inputFormatters: [LengthLimitingTextInputFormatter(10)],
+          // A code is often written in groups.
+          inputFormatters: [FilteringTextInputFormatter.deny(' '), LengthLimitingTextInputFormatter(10)],
           style: Theme.of(context).textTheme.headlineMedium,
           decoration: const InputDecoration(hintText: 'Code'),
           onChanged: (_) => setState(() => _failed = null),
@@ -118,38 +158,37 @@ class _AcceptPageState extends State<AcceptPage> {
         ),
       ),
       _failure(context),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: MainButton('Continue', _busy || _code.text.trim().length < 10 ? null : _look),
-      ),
     ],
   );
 
-  Widget _terms(BuildContext context, Invitation from) {
-    final dim = TextStyle(color: context.colors.dim);
-    Widget words(String text) => Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text(text));
+  Widget _terms(BuildContext context, Invitation from, Widget? last) {
+    Widget words(String text, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Text(text, style: style ?? AppType.text),
+    );
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        Say('${from.name} wants to be your trainer.'),
-        const SectionTitle('They will see'),
+        PageTitle('${from.name} wants to be your trainer'),
+        SectionTitle('${from.name} sees'),
         words(alwaysShared),
-        words('Their app keeps a copy of it on their phone. When coaching ends, it is told to erase it.'),
-        const SectionTitle('They can'),
-        words('Change your plan and coming days. You see what changed, and you can ask for it back.'),
-        const SectionTitle('Also show them, if you like'),
+        words('Their app keeps a copy on their phone.'),
+        SectionTitle('${from.name} can'),
+        words('Change your plan and coming days. You see each change and can ask for the old one back.'),
+        words(
+          'You can end it at any time. Then ${from.name}’s copy is deleted, on their phone when it is next connected.',
+          style: AppType.weight(700, 16),
+        ),
+        const SectionTitle('Also show, if you like'),
         for (final (i, choice) in choices.indexed)
-          SwitchRow(choice, value: _shared[i], onChanged: (on) => setState(() => _shared = [..._shared]..[i] = on)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-          child: Text('You can change this or end it at any time, under You.', style: dim),
-        ),
+          SwitchRow(
+            choice,
+            says: choiceSays(i, from.name),
+            value: _shared[i],
+            onChanged: (on) => setState(() => _shared = [..._shared]..[i] = on),
+          ),
         _failure(context),
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: MainButton('Accept', _busy ? null : _accept)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: SlantButton('Not now', () => Navigator.pop(context)),
-        ),
+        ?last,
       ],
     );
   }

@@ -88,6 +88,13 @@ void main() {
     expect(find.text(lostWords), findsNothing);
   });
 
+  testWidgets('signing out leaves no file of the coaching week', (tester) async {
+    final phone = await coachingPhone(tester);
+    final week = File('${phone.folder}/coach/week')..writeAsStringSync('1 2026-12-28');
+    await tester.core(phone.part.online.signOut);
+    expect(week.existsSync(), isFalse);
+  });
+
   testWidgets('a sync that fails does not stop the next one', (tester) async {
     final phone = await coachingPhone(tester);
     await haveTrainer(tester, phone.part);
@@ -116,7 +123,16 @@ void main() {
         'invites': <Object>[],
       }
       ..answers['GET /v1/clients'] = {'items': <Object>[], 'next': null, 'active': 0}
-      ..answers['GET /v1/coach/invites'] = <Object>[];
+      ..answers['GET /v1/coach/invites'] = <Object>[]
+      // Where the new week is told.
+      ..answers['POST /v1/coach/sync'] = {
+        'relation': '1',
+        'seq': 0,
+        'slots': <Object>[],
+        'log': <Object>[],
+        'lost': <Object>[],
+        'weights': <Object>[],
+      };
     int times(String request) => phone.service.requests.where((r) => r == request).length;
     await tester.core(() async {
       await phone.part.online.signOut();

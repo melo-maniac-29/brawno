@@ -88,13 +88,14 @@ const shown = async (trainer, client) => (await logged(trainer, client)).items.f
 test('C: the answer says the service’s time, and what is of a day to come is left out, not refused', async () => {
   const { trainer, client } = await pair({ weight: true })
   const ahead = Date.now() + 3 * DAY
+  const today = Date.now() - 1000
   const answer = await synced(client, {
     sent_ms: ahead,
     workouts: [workout(ahead)],
-    weights: [{ at_ms: ahead, grams: 70_000 }, { at_ms: 1000, grams: 71_000 }],
+    weights: [{ at_ms: ahead, grams: 70_000 }, { at_ms: today, grams: 71_000 }],
   })
   assert.ok(Math.abs(answer.now - Date.now()) < 60_000, `${answer.now}`)
-  assert.deepEqual([(await shown(trainer, client)).length, answer.weights], [0, [{ at_ms: 1000, grams: 71_000 }]])
+  assert.deepEqual([(await shown(trainer, client)).length, answer.weights], [0, [{ at_ms: today, grams: 71_000 }]])
 })
 
 test('C: a workout deleted by a phone that was ahead comes back when restored later', async () => {

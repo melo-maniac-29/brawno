@@ -6,11 +6,12 @@
 use anyhow::{ensure, Context};
 use brawno_api::coach as api;
 use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::value::RawValue;
 
 use crate::{
     coach::canonical,
     db::{from_json, migrate, to_json},
-    weeks, CoachClient, CoachWaiting, Plan, Result, Routine, Store, Week,
+    weeks, CoachChange, CoachClient, CoachWaiting, Plan, Result, Routine, Store, Week,
 };
 
 const MIGRATIONS: &[&str] = &["
@@ -154,6 +155,7 @@ impl Book {
                 week_of: client.summary.week_of,
                 planned: client.summary.planned,
                 done: client.summary.done,
+                asks: client.summary.asks,
                 waiting,
             })
         })
@@ -221,6 +223,12 @@ impl Book {
         tx.execute(
             "UPDATE clients SET seq = ?2, weight = ?3 WHERE relation = ?1",
             params![relation, training.seq, weight],
+        )?;
+        // The list may still say that something is asked, from before this was read.
+        tx.execute(
+            "UPDATE clients SET data = json_set(data, '$.summary.asks', 0) WHERE relation = ?1
+             AND NOT EXISTS (SELECT 1 FROM slots WHERE relation = ?1 AND json_extract(data, '$.asked'))",
+            [relation],
         )?;
         tx.commit()?;
         Ok(())
@@ -293,7 +301,8 @@ impl Book {
             .transpose()
     }
 
-    pub fn waiting(&self, account: &str, relation: &str) -> Result<CoachWaiting> {
+    /// What waits to be sent, and what the client asks to have back, on `today` of this phone.
+    pub fn waiting(&self, account: &str, relation: &str, today: &str) -> Result<CoachWaiting> {
         self.there(account, relation)?;
         let waiting = self
             .db
@@ -305,20 +314,56 @@ impl Book {
             [relation],
             |r| r.get(0),
         )?;
-        let mut asked = Vec::new();
+        // The service takes no change of a date before yesterday, so no ask for one is left.
+        let yesterday: String = self
+            .db
+            .query_row("SELECT date(?1, '-1 day')", [today], |r| r.get(0))?;
+        let over = |key: &str| {
+            key.strip_prefix("date:")
+                .is_some_and(|date| date < yesterday.as_str())
+        };
+        let (mut asked, mut asks) = (Vec::new(), Vec::new());
         let mut statement = self
             .db
             .prepare("SELECT data FROM slots WHERE relation = ?1 ORDER BY key")?;
         for data in statement.query_map([relation], |r| r.get::<_, String>(0))? {
             let slot: api::Slot = from_json(&data?)?;
-            if slot.asked && !waiting.contains(&slot.key) {
-                asked.push(slot.key);
+            if slot.asked && !waiting.contains(&slot.key) && !over(&slot.key) {
+                asked.push(slot.key.clone());
+                asks.push(self.asked_back(relation, slot)?);
             }
         }
         Ok(CoachWaiting {
             waiting,
             refused: from_json(&refused)?,
             asked,
+            asks,
+        })
+    }
+
+    fn asked_back(&self, relation: &str, slot: api::Slot) -> Result<CoachChange> {
+        let plan =
+            |value: &Option<Box<RawValue>>| value.as_ref().map(|v| canonical(v.get())).transpose();
+        let (was, value) = (plan(&slot.was)?, plan(&slot.value)?);
+        let days = Store::changed_days(
+            &slot.key,
+            (was.as_deref(), slot.was_as_week),
+            (value.as_deref(), slot.as_week),
+            |day| {
+                let week = self.value(relation, api::WEEK)?.and_then(|p| p.value);
+                let Some(week) = week else { return Ok(None) };
+                let plan: fit_plan::Plan = from_json(&week)?;
+                let at = plan.week_days().get(usize::from(day)).copied().flatten();
+                Ok(at.and_then(|i| plan.routines.get(i as usize).map(|r| r.name.clone())))
+            },
+        )?;
+        Ok(CoachChange {
+            key: slot.key,
+            version: slot.version,
+            at_ms: slot.at,
+            asked: true,
+            seen: false,
+            days,
         })
     }
 
@@ -575,6 +620,10 @@ impl Book {
     ) -> Result<()> {
         self.there(account, relation)?;
         let slot = self.slot(relation, key)?.context("That change is gone")?;
+        ensure!(
+            !give_back || slot.asked,
+            "The plan has changed since, so nothing was given back"
+        );
         let (value, as_week) = if give_back {
             (slot.was, slot.was_as_week)
         } else {

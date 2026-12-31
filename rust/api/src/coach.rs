@@ -125,6 +125,10 @@ pub struct Summary {
     pub week_of: Option<String>,
     pub planned: u8,
     pub done: u8,
+    /// What the client asks to have back: bit 7 for anything, the others for the days it is about.
+    /// An older service leaves it out.
+    #[serde(default)]
+    pub asks: u8,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

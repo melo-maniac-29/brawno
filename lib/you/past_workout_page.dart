@@ -9,6 +9,8 @@ import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/beside.dart';
+import 'package:fit_app/team/company.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -97,6 +99,8 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
 
     return [
       PageTitle(workout.name),
+      // Who I trained with is kept for my own workouts only.
+      if (widget.source.own) TrainedWith(widget.id, padding: const EdgeInsets.fromLTRB(24, 0, 24, 8)),
       line(
         Text(
           '${fullDay(dayOf(workout.startedMs), now)}, '
@@ -125,7 +129,10 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
                         .push(MaterialPageRoute<void>(builder: (_) => WorkoutEditPage(workout, now: widget.now))),
               ),
               QuietAction('Do it again', () => openWorkout(context, again: widget.id)),
-              QuietAction('Share a picture', () => openShare(context, () => sharedWorkout(widget.id))),
+              QuietAction(
+                'Share a picture',
+                () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
+              ),
               QuietAction('Delete', _delete),
             ],
           ),

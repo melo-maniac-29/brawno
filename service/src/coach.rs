@@ -59,6 +59,8 @@ pub struct Listed {
     pub week_of: Option<String>,
     pub planned: i64,
     pub done: i64,
+    #[serde(default)]
+    pub asks: i64,
 }
 
 #[derive(Deserialize)]
@@ -564,11 +566,14 @@ async fn write_object(
 /// The summary the object worked out, into the trainer's list. Written only when it changed. Should
 /// this fail, the phone sends again and it is put right.
 async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Answer<()> {
-    let summary = response.headers().get("x-summary")?.unwrap_or_default();
+    // The workouts' pages come without one.
+    let Some(summary) = response.headers().get("x-summary")? else {
+        return Ok(());
+    };
     let summary: Listed = serde_json::from_str(&summary).map_err(Fail::internal)?;
-    let query = "UPDATE coaching SET last_ms = ?3, week_of = ?4, planned = ?5, done = ?6
+    let query = "UPDATE coaching SET last_ms = ?3, week_of = ?4, planned = ?5, done = ?6, asks = ?7
                  WHERE client_id = ?1 AND n = ?2
-                 AND (last_ms IS NOT ?3 OR week_of IS NOT ?4 OR planned <> ?5 OR done <> ?6)";
+                 AND (last_ms IS NOT ?3 OR week_of IS NOT ?4 OR planned <> ?5 OR done <> ?6 OR asks <> ?7)";
     sql!(
         &call.db,
         query,
@@ -577,7 +582,8 @@ async fn keep_summary(call: &Call, found: &Relation, response: &Response) -> Ans
         summary.last_ms,
         summary.week_of,
         summary.planned,
-        summary.done
+        summary.done,
+        summary.asks
     )?
     .run()
     .await?;
@@ -692,6 +698,8 @@ pub async fn plan(call: &mut Call, client: &str) -> Answer {
 
 async fn read(call: &Call, found: &Relation, op: &str, trainer: bool) -> Answer {
     let response = ask_object(call, &found.client_id, op, &found.head(trainer), None).await?;
+    // An ask for a day that has passed goes from the list once either side has looked.
+    keep_summary(call, found, &response).await?;
     from_object(response)
 }
 
@@ -741,6 +749,7 @@ struct ClientRow {
     week_of: Option<String>,
     planned: u8,
     done: u8,
+    asks: u8,
 }
 
 pub async fn clients(call: &mut Call) -> Answer {
@@ -773,6 +782,7 @@ pub async fn clients(call: &mut Call) -> Answer {
                 week_of: r.week_of,
                 planned: r.planned,
                 done: r.done,
+                asks: r.asks,
             },
         },
     );

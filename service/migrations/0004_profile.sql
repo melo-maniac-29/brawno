@@ -1,4 +1,5 @@
--- The profile: an avatar, and what a person chose to show. Never edit a released migration.
+-- The profile: an avatar, and what a person chose to show. And what coaching's list was missing.
+-- Never edit a released migration.
 
 -- A few letters that say which parts an avatar is drawn from. Empty: none.
 ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT '' CHECK (length(avatar) <= 16);
@@ -27,3 +28,7 @@ CREATE TABLE shown (
   CHECK (lift_for > 0 OR lift IS NULL),
   CHECK (week_for > 0 OR (week IS NULL AND week_of IS NULL))
 ) STRICT, WITHOUT ROWID;
+
+-- What a client asks their trainer to have back, for the trainer's list: bit 7 for an ask, bits 0 to 6
+-- for its days, Monday first. The default lets a Worker from before this column go on writing rows.
+ALTER TABLE coaching ADD COLUMN asks INTEGER NOT NULL DEFAULT 0 CHECK (asks BETWEEN 0 AND 255);

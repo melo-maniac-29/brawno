@@ -229,7 +229,7 @@ void main() {
         final anu = part.clients.single;
         await part.open(anu);
         final mine = trainer.online.accountId!;
-        final waiting = await store.bookWaiting(account: mine, relation: anu.relation);
+        final waiting = await store.bookWaiting(account: mine, relation: anu.relation, today: dateText(today()));
         expect(waiting.asked, ['week']);
         await store.bookAnswer(account: mine, relation: anu.relation, key: 'week', giveBack: true);
         await part.changed();

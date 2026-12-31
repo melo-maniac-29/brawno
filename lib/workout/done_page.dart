@@ -5,8 +5,9 @@ import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/team/beside.dart';
+import 'package:fit_app/team/company.dart';
 import 'package:fit_app/team/session.dart';
-import 'package:fit_app/team/words.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -182,7 +183,6 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
 
-    final company = _team?.company;
     final content = <Widget>[
       // Read as one heading.
       Semantics(
@@ -219,8 +219,6 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           ),
           top: 6,
         ),
-      if (company != null && company.workout == widget.id)
-        across(Text('Trained with ${together(company.names)}.', style: dim), top: 6),
       if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 6),
       if (records.isNotEmpty) ...[
         across(Semantics(header: true, child: Text('Your best so far', style: head)), top: 26),
@@ -230,6 +228,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             top: 8,
           ),
       ],
+      Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
       if (next != null) ...[
         across(Semantics(header: true, child: Text('Next', style: head)), top: 22),
         across(
@@ -248,7 +247,10 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           children: [
             QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
             QuietAction('Correct it', _correct),
-            QuietAction('Share a picture', () => openShare(context, () => sharedWorkout(widget.id))),
+            QuietAction(
+              'Share a picture',
+              () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
+            ),
             if (whole)
               QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
             if (_team?.keepOffer?.workout == widget.id) QuietAction('Keep this workout', _keep),

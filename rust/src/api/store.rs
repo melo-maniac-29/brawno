@@ -231,6 +231,19 @@ pub fn edit_workout(workout: Workout) -> Result<()> {
     with(|s| s.edit_workout(workout))
 }
 
+pub fn set_workout_people(id: i64, people: Vec<WorkoutPerson>) -> Result<()> {
+    with(|s| s.set_workout_people(id, &people))
+}
+
+pub fn workout_people(id: i64) -> Result<Vec<WorkoutPerson>> {
+    with(|s| s.workout_people(id))
+}
+
+/// Who was trained with from `from_ms` up to `to_ms`, whoever was there most often first.
+pub fn people_between(from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutPerson>> {
+    with(|s| s.people_between(from_ms, to_ms))
+}
+
 pub fn delete_workout(id: i64) -> Result<()> {
     with(|s| s.delete_workout(id))
 }
@@ -573,8 +586,9 @@ pub fn coach_compose(
     today: String,
     week_of: String,
     now_ms: i64,
+    new_week: bool,
 ) -> Result<Option<String>> {
-    with(|s| s.coach_compose(&account, &today, &week_of, now_ms))
+    with(|s| s.coach_compose(&account, &today, &week_of, now_ms, new_week))
 }
 
 pub fn coach_apply(
@@ -595,7 +609,7 @@ pub fn coach_seen(key: String, version: i64) -> Result<()> {
     with(|s| s.coach_seen(&key, version))
 }
 
-pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<()> {
+pub fn coach_ask(key: String, ask: bool, version: i64) -> Result<bool> {
     with(|s| s.coach_ask(&key, ask, version))
 }
 
@@ -637,8 +651,8 @@ pub fn book_apply_log(account: String, relation: String, answer: String) -> Resu
     write(|b| b.apply_log(&account, &relation, &answer))
 }
 
-pub fn book_waiting(account: String, relation: String) -> Result<CoachWaiting> {
-    book(|b| b.waiting(&account, &relation))
+pub fn book_waiting(account: String, relation: String, today: String) -> Result<CoachWaiting> {
+    book(|b| b.waiting(&account, &relation, &today))
 }
 
 pub fn book_compose(account: String, relation: String) -> Result<Option<String>> {

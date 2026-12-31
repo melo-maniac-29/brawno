@@ -114,7 +114,11 @@ class RestPage extends StatelessWidget {
         ),
       ),
     );
-    final then = [readAt(2, what()), if (or != null) readAt(3, _instead(or))];
+    final then = [
+      readAt(2, what()),
+      if (or != null) readAt(3, _instead(or)),
+      readAt(3, TogetherOnRest(actions.together)),
+    ];
     final did = [
       if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(700, 16))),
       if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
@@ -153,7 +157,6 @@ class RestPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       readAt(3, header),
-                      TeamStrip(),
                       Expanded(child: readAt(1, scroll([const SizedBox(height: 8), time]))),
                     ],
                   ),
@@ -177,6 +180,8 @@ class RestPage extends StatelessWidget {
           )
         : WorkoutFrame(
             header: header,
+            // The numbers of the rest have the room; the way to the others is below.
+            line: false,
             body: scroll([const SizedBox(height: 8), time, const SizedBox(height: 20), ...then, if (!apart) ...did]),
             foot: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

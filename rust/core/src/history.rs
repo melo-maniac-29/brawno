@@ -11,7 +11,7 @@ use crate::state::{ExerciseRow, SetRow, State};
 use crate::weeks::TRAINED;
 use crate::{
     catalog, routines, workout, ExerciseSession, FinishCheck, PlannedSet, Result, Routine,
-    RoutineExercise, Section, Store, Values, Workout, WorkoutSummary,
+    RoutineExercise, Section, Store, Values, Workout, WorkoutPerson, WorkoutSummary,
 };
 
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
@@ -472,6 +472,43 @@ impl Store {
         Ok(())
     }
 
+    /// Who the workout was trained with, in place of whoever was noted before.
+    pub fn set_workout_people(&mut self, id: i64, people: &[WorkoutPerson]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM workout_people WHERE workout_id = ?1", [id])?;
+        for one in people {
+            tx.prepare_cached(
+                "INSERT INTO workout_people (workout_id, account_id, name) VALUES (?1, ?2, ?3)",
+            )?
+            .execute(params![id, one.account, one.name])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn workout_people(&self, id: i64) -> Result<Vec<WorkoutPerson>> {
+        people_of(&self.db, id)
+    }
+
+    /// Who was trained with in the finished workouts that began from `from_ms` up to `to_ms`, whoever
+    /// was there most often first, each under the latest name.
+    pub fn people_between(&self, from_ms: i64, to_ms: i64) -> Result<Vec<WorkoutPerson>> {
+        let mut statement = self.db.prepare(
+            // With max(), the other columns are of its row.
+            "SELECT p.account_id, p.name, max(w.started_ms) AS last
+             FROM workout_people p JOIN workouts w ON w.id = p.workout_id
+             WHERE w.ended_ms IS NOT NULL AND w.started_ms >= ?1 AND w.started_ms < ?2
+             GROUP BY p.account_id ORDER BY count(*) DESC, last DESC, p.account_id",
+        )?;
+        let found = statement.query_map([from_ms, to_ms], |r| {
+            Ok(WorkoutPerson {
+                account: r.get(0)?,
+                name: r.get(1)?,
+            })
+        })?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Newest first; pass the last one's `(started_ms, workout_id)` to get the next page.
     pub fn exercise_history(
         &self,
@@ -507,4 +544,17 @@ impl Store {
         }
         Ok(None)
     }
+}
+
+pub(crate) fn people_of(db: &Connection, workout: i64) -> Result<Vec<WorkoutPerson>> {
+    let mut statement = db.prepare_cached(
+        "SELECT account_id, name FROM workout_people WHERE workout_id = ?1 ORDER BY rowid",
+    )?;
+    let found = statement.query_map([workout], |r| {
+        Ok(WorkoutPerson {
+            account: r.get(0)?,
+            name: r.get(1)?,
+        })
+    })?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
 }

@@ -107,15 +107,22 @@ Future<String?> chooseDayOption(
   required List<String> also,
   String copy = 'Only in your plan',
   List<(String, IconData?, String, String?)> more = const [],
+  String? about,
+  String? editSays,
 }) => chooseOption<String>(
   context,
   title: '${weekdayNames[day]}s',
-  about: routine == null ? 'Rest' : '${routine.name}, ${routineMinutes(routine, exercises)} min',
+  about: about ?? (routine == null ? 'Rest' : '${routine.name}, ${routineMinutes(routine, exercises)} min'),
   options: [
     ('put', null, routine == null ? 'Put a workout on it' : 'Another workout', null),
     if (routine != null) ...[
       ('move', null, 'Move it to another day', 'The two days change places'),
-      ('edit', null, 'Change the exercises', also.isEmpty ? copy : 'Also on ${also.map((d) => '${d}s').join(' and ')}'),
+      (
+        'edit',
+        null,
+        'Change the exercises',
+        editSays ?? (also.isEmpty ? copy : 'Also on ${also.map((d) => '${d}s').join(' and ')}'),
+      ),
       ('rest', null, 'Rest on ${weekdayNames[day]}s', null),
     ],
     ...more,

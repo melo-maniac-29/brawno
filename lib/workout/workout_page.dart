@@ -19,6 +19,9 @@ abstract interface class WorkoutActions {
 
   /// The whole workout.
   void list();
+
+  /// The others one trains with.
+  void together();
   void sets(WorkoutExercise row);
   void howTo(WorkoutExercise row);
   void swap(WorkoutExercise row);
@@ -106,9 +109,13 @@ class WorkoutHeader extends StatelessWidget {
 /// The header, the team's line, what scrolls between, and what stays at the foot. A screen reader
 /// reads the middle, then the foot, then the header.
 class WorkoutFrame extends StatelessWidget {
-  const WorkoutFrame({super.key, required this.header, required this.body, this.foot});
-  final Widget header, body;
+  const WorkoutFrame({super.key, required this.header, required this.body, this.foot, this.line = true});
+  final WorkoutHeader header;
+  final Widget body;
   final Widget? foot;
+
+  /// Whether the line about those one trains with stands under the header.
+  final bool line;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -116,7 +123,7 @@ class WorkoutFrame extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         readAt(3, header),
-        TeamStrip(),
+        if (line) TeamStrip(header.actions.together),
         Expanded(child: readAt(1, body)),
         if (foot case final foot?) readAt(2, foot),
       ],

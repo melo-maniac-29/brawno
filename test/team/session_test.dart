@@ -396,18 +396,15 @@ void main() {
     expect(socket.tries, tries);
   });
 
-  test('finishing says so, closes the socket and keeps the names for the done page', () async {
+  test('finishing says so, closes the socket and keeps nothing of the others', () async {
     await _start(others: [_member(_other, 'Asha')]);
     await _next(() => live.complete(live.benchSets.first.id));
-    final workout = live.workout!.id;
     final line = socket.line;
     await live.finish(name: 'x', notes: '', endedMs: clock, updateRoutine: false);
     await _until(() => line.closed);
     final last = line.updates.last['state'] as Map;
     expect([last['finished'], last['rest_until']], [true, null]);
     expect((last['exercises'] as List), hasLength(1));
-    expect(session.company?.workout, workout);
-    expect(session.company?.names, ['Asha']);
     await _quiet();
     expect(socket.tries, 1);
     expect(service.requests, isNot(contains('DELETE /v1/teams/$_id/members/${FakeService.myId}')));

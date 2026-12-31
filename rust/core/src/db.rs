@@ -180,6 +180,16 @@ CREATE TABLE coach_asks (key TEXT PRIMARY KEY, ask INTEGER NOT NULL, version INT
 ALTER TABLE day_changes ADD COLUMN
     app_routine_id INTEGER REFERENCES routines (id) ON DELETE SET NULL;
 ",
+    // Who a workout was trained with, in the order they were seen: the names stay on this phone
+    // and go with the workout.
+    "
+CREATE TABLE workout_people (
+    workout_id INTEGER NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,
+    account_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    UNIQUE (workout_id, account_id)
+);
+",
 ];
 
 pub struct Store {
@@ -458,9 +468,16 @@ mod tests {
             // Nothing of coaching came of it, and the workout goes on to its end.
             assert!(store.coach_mine("a").unwrap().is_none());
             store.complete_set(press.sets[1].id, 12).unwrap();
+            // Who it was trained with can be noted, and goes with the workout.
+            let with = [crate::WorkoutPerson {
+                account: "a".repeat(32),
+                name: "Anu".into(),
+            }];
+            store.set_workout_people(w.id, &with).unwrap();
             store
                 .finish_workout("Now".into(), String::new(), 13, false)
                 .unwrap();
+            assert_eq!(store.workout_people(w.id).unwrap(), with, "{version}");
             assert_eq!(store.workouts(None, 10).unwrap().len(), 2, "{version}");
             assert_eq!(store.routines().unwrap()[0].name, "Upper");
         }
