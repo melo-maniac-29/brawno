@@ -178,7 +178,8 @@ see before you accept. From that day on the service keeps a copy of these, for y
 - and, only if you turn each on: workouts finished earlier, your body weight from that day on, and your notes.
 
 Body weight from before that day is not sent. Earlier versions of the app sent it with the latest 100: it is
-deleted from the service when your app next sends something, and from the trainer's phone when that next reads.
+deleted from the service when your app next sends something or either phone next reads, and the trainer's phone
+drops its copy when that client is next opened there.
 
 Your trainer can change your week and coming days. You see what they changed. They see your name and profile.
 

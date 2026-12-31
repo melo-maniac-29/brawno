@@ -766,6 +766,11 @@ impl Db<'_> {
         }
         let query = "SELECT n, key, trainer, at FROM log WHERE n > ? ORDER BY n";
         let log = self.all::<LogRow>(query, vec![int(since)])?;
+        // What an older app or service left from before the first day goes, not only from sight.
+        self.run(
+            "DELETE FROM weights WHERE at_ms < ?",
+            vec![int(head.from_ms)],
+        )?;
         let weights = if head.weight {
             let query =
                 "SELECT at_ms, grams FROM weights WHERE at_ms >= ? ORDER BY at_ms DESC LIMIT 100";

@@ -315,6 +315,7 @@ test('body weight from before the first day is neither kept nor given', async ()
   // What an older service kept goes with the next sending, whatever it holds.
   await server.behind(client, 'INSERT INTO weights (at_ms, grams) VALUES (5, 90000)')
   assert.deepEqual((await training(trainer, client)).weights, [now])
+  assert.deepEqual((await stored(client)).weights.map((w) => ({ ...w })), [now], 'gone with the reading')
   await synced(client, {})
   assert.deepEqual((await stored(client)).weights.map((w) => ({ ...w })), [now])
 })
