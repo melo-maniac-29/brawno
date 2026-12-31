@@ -1,6 +1,7 @@
 # Brawno's online service
 
-Accounts, profiles, following, published plans, team workouts (also planned for a day) and personal trainers, as a
+Accounts, profiles, following, published plans, workouts together ("team" in code; also planned for a day), personal
+trainers and messages, as a
 [Cloudflare Worker](https://developers.cloudflare.com/workers/) in Rust with a
 [D1](https://developers.cloudflare.com/d1/) database and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) for each team workout and for each client who
@@ -18,8 +19,8 @@ You need Rust with `rustup target add wasm32-unknown-unknown`, and Node 22.19 or
 service/check
 ```
 
-With Flutter installed it also runs the app's own client against the service, through one whole story
-(`test/online/story_test.dart`). The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
+With Flutter installed it also runs the app's own client against the service, through three whole stories
+(`test/online/story_test.dart`, `coach_story_test.dart` and `test/team/story_test.dart`). The first run installs what is missing inside `service/`: the pinned packages (`npm ci`) and `worker-build` in
 `.tools/`, which on its first build also downloads `wasm-bindgen` and `wasm-opt` to your user cache. `./check` does
 not call it, so that working on the app needs none of this.
 
@@ -45,7 +46,8 @@ flutter build apk --dart-define=BRAWNO_SERVICE=https://... --dart-define=BRAWNO_
 The client id is the **web** client's, the same as in `GOOGLE_CLIENT_IDS`. Google also needs an Android client with the
 app's package name and the signing key's SHA-1 in the same project. Without both settings the app has no online part
 at all: no words about it, no requests and no Google library (`android/app/online.gradle`). Debug builds also accept
-`http://` to this computer (`localhost`, or `10.0.2.2` from an emulator).
+`http://` to this computer (`localhost`, or `10.0.2.2` from an emulator). Messages need
+[four settings more](../docs/releasing.md#set-up-messages-through-google-once).
 
 ## The API
 
@@ -338,12 +340,9 @@ also lists every query that reads a whole table: only the daily job and two tiny
 [D1](https://developers.cloudflare.com/d1/platform/pricing/),
 [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-| What the app asks in an hour of training, the phone out of view 30 times | Before | Now |
-|---|---|---|
-| Requests | 34 | 14 |
-| The same for someone with a trainer | 94 | 34 |
+In an hour of training with the phone out of view 30 times, the app makes about 14 requests, or 34 with a trainer.
 
-The app asks who one is, and what a trainer sent, at most every 5 minutes on coming back. What waits to be sent goes
+It asks who one is, and what a trainer sent, at most every 5 minutes on coming back. What waits to be sent goes
 at once, and nothing is cached anywhere, so blocking, "Nobody" and deleting take effect as before.
 
 **How many people a day.** An estimate, taking a signed-in person to train an hour and look at People twice: about 25
@@ -396,8 +395,7 @@ dashboard (Settings > Domains & Routes) stops everything; the app carries on wit
 - Every permission is decided in [`may`](src/may.rs).
 - **Under 13** no account. **Under 18** no profile is stored, nobody follows them, and they publish no plan (a
   published plan shows its author). Turning 18 makes nothing public until they save a profile.
-- What is stored about a person, and what outlives deleting the account, is listed for the privacy notice in
-  [the design](../docs/superpowers/specs/2026-12-29-people-design.md). `barred` holds an HMAC of the sign-in under
+- What is stored about a person, and what outlives deleting the account, is in [PRIVACY.md](../PRIVACY.md). `barred` holds an HMAC of the sign-in under
   `SERVICE_KEY`. **Changing that secret loses the bars already written**: they are no longer found. Each account takes
   up the new secret at its next sign-in, so later bars work from then on; a removal or deletion before that is written
   under the old one and is lost too.
@@ -527,7 +525,7 @@ objects, and 4% of a day's object writes.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages'. `0001_first.sql` has
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages'. `0001` to `0003` have
 run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
@@ -549,12 +547,12 @@ index (all but the daily job's look through what profiles show); browsing is als
   2,000 of the largest.
 - D1 cannot export a database that has a full-text table; drop `plan_search` in a copy first.
 - Deleted data stays in D1's point-in-time recovery for 7 days on the free plan, and in a Durable Object's for 30
-  days. Say so in the privacy notice.
+  days, as [PRIVACY.md](../PRIVACY.md#what-stays-after-deleting-your-account) says.
 
 ## Deploying
 
 Needs the owner's accounts. A first deployment takes all the steps; a later one, the fourth: apply the migrations,
-then a plain `npx wrangler deploy`. Once the team object's class is deployed there is no rolling back to a version
+then a plain `npx wrangler deploy`. Messages need [one secret more](../docs/releasing.md#set-up-messages-through-google-once). Once the team object's class is deployed there is no rolling back to a version
 from before it, only deploying forward.
 
 1. `npx wrangler login`, then `npx wrangler d1 create brawno`, and put the id it prints in `wrangler.jsonc` as

@@ -6,25 +6,39 @@
 
 | | What is in it | State |
 |---|---|---|
-| **1.0.0** | Everything [without an account](features.md#without-an-account), in its first look | [Published](https://github.com/melo-maniac-29/brawno/releases/tag/v1.0.0) on 31 December 2026 |
-| **The first update** | New pages for plans, progress and sharing; and everything [with the online part](features.md#with-the-online-part) | Built, joined and reviewed. To be tried on phones |
+| **1.0.0** | Plans, workouts, exercises, progress and the backup file, in the first look. No online part | [Published](https://github.com/melo-maniac-29/brawno/releases/tag/v1.0.0) on 31 December 2026 |
+| **The next update** | A new look and first start, pictures to share, the muscles of the week and the year; and, in a build given the service, everything [with the online part](features.md#with-the-online-part) | Built. Not published |
 
-The service that is deployed is older: it has migrations `0001` to `0003`. `0004`, `0005`, `0006` and this Worker have to go out before
-the update does.
+The deployed service is older than this source: it has migrations `0001` to `0003`.
 
 ## Before the update can go out
 
-- [ ] Apply `0004`, `0005` and `0006`, then deploy the Worker.
-- [ ] Set up [messages through Google](releasing.md#set-up-messages-through-google-once), and try them with two phones.
-- [ ] Turn on Google's Drive API and publish the sign-in page ([steps](releasing.md#set-up-google-for-the-drive-backup-once)).
-- [ ] On a phone: sign in, back up to Drive and bring it back, scan a code, the reminder an hour before.
-- [ ] With two people and two phones: follow each other, train together, plan a workout, one as the other's trainer.
-- [ ] The website: rules, how to delete an account, and that the app opens its links.
-- [ ] The service on an address of our own, and somebody who looks at reports.
+In this order. Each ends with how to see that it is done. None needs a key kept in this repository.
+
+- [x] Google: the Drive API, the consent page and the Firebase Android app ([Drive](releasing.md#set-up-google-for-the-drive-backup-once), [messages](releasing.md#set-up-messages-through-google-once)). The owner reports these done; not checked here.
+- [ ] `./check` and `service/check` pass on the commit to be released. See: **Check** is green on `main`.
+- [ ] The website: add the rules page the app opens (`/rules`), a page for planned workout links (`/w/…`), today's
+  [PRIVACY.md](../PRIVACY.md) and today's steps to delete an account. See: each address shows its page on a computer.
+- [ ] The service on an address of our own, and somebody who looks at reports. See: that address answers
+  `/v1/plans`, and `./review --remote list` runs.
+- [ ] The service account key for messages, given to the service ([step 6](releasing.md#set-up-messages-through-google-once)).
+  See: `npx wrangler secret list` names `FCM_SERVICE_ACCOUNT`.
+- [ ] Migrations `0004`, `0005` and `0006`, then the Worker ([deploying](../service/README.md#deploying)). See:
+  `npx wrangler d1 migrations list DB --remote` has none left, and `/v1/me/inbox` answers `signed_out`, not
+  `not_found`.
+- [ ] Give the release build its [online settings](releasing.md#the-online-part-in-a-release). The release workflow
+  passes none today, so it would build the app without the online part. See: the APK shows **Train with others** under
+  **You**.
+- [ ] With a release build on two phones and two accounts: sign in, the Drive backup and bringing it back, messages with
+  the app closed, follow each other, work out together, plan a workout and its alert an hour before, scan a code, one as
+  the other's trainer.
+- [ ] A new version number, then [release](releasing.md#release). See: the draft APK installs over 1.0.0 and the
+  training is still there.
 
 ## Known gaps
 
 **Planning a workout**
+- A link to a planned workout opens only in the app. The website has no page for it yet.
 - A friend's workout can be chosen only if they have published it as a single workout; their own list is not shared.
 - In a weekly one, the last planned date cannot be moved alone, and no date past it. Who was asked is not asked again
   about a moved date: they are told, and can leave it out.

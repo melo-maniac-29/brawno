@@ -40,7 +40,7 @@ The app shares a plan as a `.json` file through Android's share sheet, and opens
 | `place` | `gym`, `dumbbells` or `none`. |
 | `days` | Days a week, 1 to 7. |
 | `week` | Optional. Seven entries, Monday first: each the index of a routine (0 is the first) or `null` for rest. Every routine has a day, not all are rest, and there are as many training days as `days` says. Without it, `days` spreads the routines in turn: 1 Mon; 2 Mon Thu; 3 Mon Wed Fri; 4 Mon Tue Thu Fri; 5 Mon to Fri; 6 Mon to Sat; 7 all. With more routines than days, those left over are shown as "Also in this plan" and saved with the rest. |
-| `part` | Optional. `warm-up` or `stretch`; left out for the workout itself. A routine is warm-up, then workout, then stretch, whatever the order in the file. This is not the set `type` `warm-up`, a lighter set of a lifting exercise. |
+| `part` | Optional. `warm-up` or `stretch`; left out for the workout itself. A routine is warm-up, then workout, then stretch, whatever the order in the file. This is not the set `type` `warm-up`, a practice set before the real ones of a lift. |
 | `id`, `swaps` | Exercise ids from `assets/catalog.json`, or of an exercise described under `exercises`. |
 | `exercises` | Optional. Exercises the author made, at most 50: see below. |
 | `count` | How many sets like this one. 1 if left out. |

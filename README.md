@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  Brawno gives you a plan, shows you every exercise and remembers what you lifted.<br>
-  At the gym or at home. Free, no account.
+  A free workout app for Android, for your first day in a gym or your tenth year.<br>
+  At the gym or at home. No account needed.
 </p>
 
 <p align="center">
@@ -21,6 +21,8 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
+<!-- Pictures of the app go here. -->
+
 ## What you get
 
 - **A plan for today.** Say where you train and on how many days, and pick a plan. From then on, open Brawno and it
@@ -29,14 +31,19 @@
   mistakes people often make.
 - **Last time's numbers.** Tick off each set, and it times your rest. Is the machine taken? Swap the exercise.
 - **All you have done.** Your best lifts, your body weight, and every workout so far.
-- **No strings.** No account, no ads, nothing to pay. Your training stays on your phone, and you can save it all to one
-  file. It works without internet too: only the 3D figures are downloaded, the first time you look at one.
+- **Yours.** No ads, nothing to pay. Your training stays on your phone, and you can save it all to one file. It works
+  without internet too: only the 3D figures are downloaded, the first time you look at one.
 
-Brawno is not medical advice, and no coach has checked the plans. If something hurts, stop.
+**What it does not do:** there is no iPhone version. No coach or doctor has checked the plans, and Brawno is not
+medical advice: if something hurts, stop.
+
+**The next update is built but not published.** It has a new look, and pictures of your training to share. With an
+account it is planned to add friends, working out together, trainers and backup to your Google Drive.
+[Where it stands](docs/status.md)
 
 ## Get it
 
-For phones with Android 12 or newer. There is no iPhone version.
+For phones with Android 12 or newer.
 
 1. On your phone, open the [newest release](../../releases/latest) and tap the file that ends in `.apk`.
 2. Open it. The first time, Android asks whether your browser may install apps: allow it.
@@ -56,15 +63,18 @@ change it yourself: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 |---|---|
 | [`lib/`](lib) | The screens, in Flutter |
 | [`rust/`](rust) | The rules and the database, in Rust |
-| [`service/`](service/README.md) | The online part, in Rust on Cloudflare. The first release does not use it |
+| [`service/`](service/README.md) | The online part, in Rust on Cloudflare. Version 1.0.0 does not use it |
 
-To build it you need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK (API 36) with the NDK:
+This source is ahead of the published version. To build it you need Flutter 3.50, Rust, JDK 17 or newer and the
+Android SDK (API 36) with the NDK:
 
 ```sh
 git clone https://github.com/melo-maniac-29/brawno && cd brawno
 flutter build apk --release --target-platform android-arm64
 flutter install
 ```
+
+That build has no online part; [this adds it](service/README.md#the-app-with-it).
 
 Your own build is signed with your computer's key, so a later release cannot update it. Before you change over, make a
 backup under **You → Settings → Backup**.
