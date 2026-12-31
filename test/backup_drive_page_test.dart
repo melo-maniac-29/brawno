@@ -145,6 +145,28 @@ void main() {
     expect(File('${docs.path}/before-restore.json').existsSync(), isTrue);
   });
 
+  testWidgets('an app with nothing in it says so when asked to back up', (tester) async {
+    await tester.core(() async {
+      final backup = DriveBackup(phone, send: drive.send);
+      await backup.load();
+      await backup.turnOn();
+      driveBackup = backup;
+    });
+    await tester.show(const BackupPage());
+    await choose(tester, 'Back up now');
+    expect(find.text('There is nothing to back up yet.'), findsOneWidget);
+    expect(drive.files, isEmpty);
+  });
+
+  testWidgets('files that cannot be deleted without the permission are said', (tester) async {
+    final backup = await withDrive(tester, on: true);
+    phone.revoke();
+    await tester.runAsync(() => backup.turnOff(delete: true));
+    await tester.show(const BackupPage());
+    await settle(tester);
+    expect(find.textContaining('Delete them in Google Drive: Settings, Manage apps.'), findsOneWidget);
+  });
+
   testWidgets('a new phone brings back from Drive on the first page', (tester) async {
     await withDrive(tester, on: true);
     await tester.show(const BackupPage(welcome: true));

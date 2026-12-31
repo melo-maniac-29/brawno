@@ -214,6 +214,14 @@ class _BackupPageState extends State<BackupPage> {
     if (widget.welcome) navigator.popUntil((route) => route.isFirst);
   }
 
+  Future<void> _backUp(DriveBackup drive) => _do(() async {
+    await drive.backUpNow();
+    // An empty app is not backed up, and a button that does nothing says why.
+    if (mounted && drive.lastMs == null && drive.problem == null && !drive.needsPermission) {
+      showNote(ScaffoldMessenger.of(context), 'There is nothing to back up yet.');
+    }
+  });
+
   Future<void> _switch(DriveBackup drive) => _do(() async {
     if (!drive.on) {
       await drive.turnOn();
@@ -288,7 +296,7 @@ class _BackupPageState extends State<BackupPage> {
           top: const PageHead(),
           foot: BigButton(
             widget.welcome ? 'Choose a file' : (on ? 'Back up now' : 'Make a backup'),
-            _busy ? null : (widget.welcome ? _restore : (on ? () => _do(drive!.backUpNow) : _make)),
+            _busy ? null : (widget.welcome ? _restore : (on ? () => _backUp(drive!) : _make)),
           ),
           child: ListView(
             padding: const EdgeInsets.only(bottom: 16),
@@ -322,7 +330,12 @@ class _BackupPageState extends State<BackupPage> {
                 ] else if (on && drive.problem != null)
                   _Words(drive.problem!),
                 if (drive.deleting)
-                  const _Words('The backups in Google Drive are not all deleted yet. Brawno tries again.'),
+                  _Words(
+                    drive.needsPermission
+                        ? 'Brawno may no longer use your Google Drive, so it cannot delete the backups there. '
+                              'Delete them in Google Drive: Settings, Manage apps.'
+                        : 'The backups in Google Drive are not all deleted yet. Brawno tries again.',
+                  ),
                 if (other != null) _Words(other),
                 SwitchRow('Google Drive', under: 'Every day, on Wi‑Fi', value: on, onChanged: (_) => _switch(drive)),
               ],

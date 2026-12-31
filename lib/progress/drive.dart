@@ -52,7 +52,7 @@ class DriveBackup extends ChangeNotifier {
   var _id = '';
   List<DriveFile> _found = const [];
   late File _state;
-  Future<void> _tail = Future.value();
+  Future<void> _tail = Future.value(), _saved = Future.value();
 
   bool get on => _on;
 
@@ -94,7 +94,15 @@ class DriveBackup extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
+  /// One after another: turning it off saves at once, beside what the queue is doing, and both go
+  /// through the same spare file.
+  Future<void> _save() {
+    final result = _saved.then((_) => _write());
+    _saved = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<void> _write() async {
     final temp = File('${_state.path}.tmp');
     await temp.writeAsString(
       jsonEncode({

@@ -270,6 +270,18 @@ void main() {
     });
   });
 
+  test('turned off while a backup is on its way, it stays off and nothing breaks', () async {
+    final backup = await backedUp(1);
+    for (var i = 0; i < 20; i++) {
+      await train();
+      await backup.turnOn();
+      // Turning off saves at once, beside whatever else is saving.
+      await Future.wait([backup.backUpNow(), backup.turnOff(delete: false), backup.turnOff(delete: false)]);
+      expect(backup.on, isFalse);
+      expect((await start()).on, isFalse);
+    }
+  });
+
   group('bringing back', () {
     test('what was downloaded is the file that was sent', () async {
       final backup = await backedUp(2);
