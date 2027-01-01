@@ -247,7 +247,6 @@ void main() {
     await tester.open();
     await tester.tapOn(_google);
     expect(find.text('When were you born?'), findsOneWidget);
-    expect(find.text('Type the year, like 1990.'), findsOneWidget);
     expect(find.text('Choose'), findsNothing, reason: 'the year comes first, and the month only where it decides');
     int sessions() => service.asked.where((a) => a.path == '/v1/sessions').length;
     expect(sessions(), 1);
@@ -271,7 +270,9 @@ void main() {
     await tester.enterText(find.byType(TextField), '1990');
     await tester.pump();
     expect(find.text('March'), findsNothing);
-    await tester.tapOn(find.text('Continue'));
+    // It goes on by itself: the year alone decides.
+    await tester.answer();
+    await tester.pump(const Duration(seconds: 1));
     expect((service.asked.lastWhere((a) => a.path == '/v1/sessions').body! as Map)['born'], {
       'year': 1990,
       'month': 12,

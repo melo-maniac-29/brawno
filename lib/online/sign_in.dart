@@ -66,7 +66,16 @@ const monthsOfYear = [
 
 /// The year, typed, and the month, chosen from the twelve names, only where it is needed.
 class BirthFields extends StatelessWidget {
-  const BirthFields({super.key, required this.month, required this.year, required this.onMonth});
+  const BirthFields({
+    super.key,
+    required this.month,
+    required this.year,
+    required this.onMonth,
+    this.autofocus = false,
+  });
+
+  /// On a page that asks nothing else, the keyboard is open.
+  final bool autofocus;
   final int? month;
   final TextEditingController year;
   final ValueChanged<int> onMonth;
@@ -118,6 +127,7 @@ class BirthFields extends StatelessWidget {
         label: 'Year',
         child: TextField(
           controller: year,
+          autofocus: autofocus,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
           style: AppType.text,

@@ -54,10 +54,22 @@ class _GatePageState extends State<GatePage> {
 
   Birth? get _birth => birthOf(_month, _year.text);
 
+  /// The year the page last went on with by itself, so that it does so once.
+  int? _went;
+
   @override
   void initState() {
     super.initState();
-    _year.addListener(() => setState(() {}));
+    _year.addListener(() {
+      setState(() {});
+      // Four digits of someone of age say all there is to ask: the page goes on by itself. A year that
+      // would close the app is never sent without a tap.
+      final born = _birth;
+      if (_token == null || _busy || born == null || born.year == _went) return;
+      if (DateTime.now().year - born.year <= 18) return;
+      _went = born.year;
+      unawaited(_born());
+    });
     _looking;
     _look();
   }
@@ -298,7 +310,7 @@ class _GatePageState extends State<GatePage> {
     );
   }
 
-  Widget _top(String heading, String text) => Padding(
+  Widget _top(String heading, [String? text]) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
     child: Semantics(
       liveRegion: true,
@@ -308,7 +320,7 @@ class _GatePageState extends State<GatePage> {
         children: [
           // The one thing this page says, as large as the welcome before it.
           Headline(heading, footScrolls(context) ? AppType.question : AppType.welcome, header: true),
-          Text(text, style: AppType.text),
+          if (text != null) Text(text, style: AppType.text),
         ],
       ),
     ),
@@ -371,21 +383,25 @@ class _GatePageState extends State<GatePage> {
     [
       // The way back to the sign-in page, for a wrong account.
       const PageHead(),
-      _top('When were you born?', 'Brawno is for 16 and over, so we have to ask. Only the month you turn 18 is kept.'),
+      _top('When were you born?'),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: BirthFields(month: _month, year: _year, onMonth: (m) => setState(() => _month = m)),
+        child: BirthFields(month: _month, year: _year, onMonth: (m) => setState(() => _month = m), autofocus: true),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: Text(
+          'Brawno is for 16 and over. Only the month you turn 18 is kept.',
+          style: AppType.small.copyWith(color: context.colors.dim),
+        ),
       ),
     ],
     [
       BigButton('Continue', _busy || _birth == null ? null : _born),
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: switch (birthHint(_month, _year.text)) {
-          final hint? => Text(hint, textAlign: TextAlign.center, style: AppType.small),
-          null => null,
-        },
-      ),
+      // The year is asked for by its field; only a month still missing is said.
+      if (_year.text.length == 4)
+        if (birthHint(_month, _year.text) case final hint?)
+          Text(hint, textAlign: TextAlign.center, style: AppType.small),
     ],
   );
 }

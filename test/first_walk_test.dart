@@ -62,9 +62,12 @@ extension on WidgetTester {
 
   /// The year on the page of a new account: an adult is asked no month.
   Future<void> born(String year) async {
+    expect(widget<TextField>(find.byType(TextField)).autofocus, isTrue, reason: 'the keyboard is open');
+    expect(find.textContaining('so we have to ask'), findsNothing);
     await enterText(find.byType(TextField), year);
     await pump();
-    await tapOn(find.text('Continue'));
+    // Someone of age is asked no more: the page goes on by itself.
+    if (DateTime.now().year - int.parse(year) <= 18) await tapOn(find.text('Continue'));
   }
 }
 
@@ -202,12 +205,11 @@ void main() {
     // A slip of the finger in the year is asked about, and put right.
     await tester.born('2015');
     await tester.tapOn(find.text('Change it'));
-    await tester.enterText(find.byType(TextField), '1990');
-    await tester.pump();
 
     // The token has run out meanwhile: once more from Google, without typing the date again.
     service.answers['POST /v1/sessions'] = FakeService.error(401, 'bad_token');
-    await tester.tapOn(find.text('Continue'));
+    // Four digits of someone of age go on by themselves.
+    await tester.enterText(find.byType(TextField), '1990');
     await tester.see(find.text('That did not work'));
     service.answers['POST /v1/sessions'] = sessions;
     await tester.tapOn(find.text('Try again'));
