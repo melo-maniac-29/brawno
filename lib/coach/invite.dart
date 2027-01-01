@@ -41,7 +41,7 @@ Future<bool> openInvite(BuildContext context) async {
           ),
           BigCode(code),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
             child: BigButton(
               'Send it',
               () => attempt(

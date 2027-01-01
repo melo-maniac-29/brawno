@@ -209,7 +209,7 @@ class _ClientsPageState extends State<ClientsPage> {
           ? const SizedBox.shrink()
           : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                 child: BigButton('Invite someone', _invite),
               ),
             ),

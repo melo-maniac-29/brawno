@@ -161,7 +161,7 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
             child: BigButton('OK', () => Navigator.pop(context)),
           ),
           Padding(
