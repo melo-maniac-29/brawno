@@ -17,7 +17,7 @@ use crate::{
 /// Finished workouts containing an exercise, newest first, each with its done sets in order.
 /// Only those before `before` in the order of `(started_ms, id)`. With `work`, only what was done
 /// as the workout part, or only what was done around it.
-fn sessions(
+pub(crate) fn sessions(
     db: &Connection,
     exercise_id: &str,
     before: (i64, i64),
