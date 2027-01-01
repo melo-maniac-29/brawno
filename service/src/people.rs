@@ -1,5 +1,5 @@
 //! Your account, profiles, following and blocking.
-use brawno_api::{Code, Counts, Me, Person, Profile, ProfileEdit};
+use brawno_api::{Code, Counts, Follow, FriendCode, Me, Person, Profile, ProfileEdit};
 use serde::Deserialize;
 
 use crate::{
@@ -308,20 +308,90 @@ async fn about_another(call: &mut Call) -> Answer<(Option<Caller>, Option<Write>
     Ok((Some(caller), new.then_some(write)))
 }
 
+const FRIEND_CODE_LASTS_S: i64 = 600;
+
+/// What a friend code of this account until then must end in. Half the hash is plenty for ten minutes,
+/// and keeps the picture of it coarse enough to read across a room.
+async fn friend_mac(call: &Call, id: &str, expires: i64) -> Answer<String> {
+    let mut mac = web::keyed_hash(&call.env, "friend", &format!("{expires}.{id}")).await?;
+    mac.truncate(32);
+    Ok(mac)
+}
+
+/// A code to show someone: whoever reads it within ten minutes is a friend at once. Costs no database
+/// write: the service knows its own codes by their mac. Only for those others can follow at all.
+pub async fn friend_code(call: &mut Call) -> Answer {
+    let caller = session::required(call).await?;
+    call.limit("LIMIT_ACCOUNT", &caller.id).await?;
+    if !caller.adult {
+        return Err(Fail::new(Code::AdultsOnly));
+    }
+    let me = account(call, "id", &caller.id).await?;
+    if !me.is_some_and(|me| me.public(call.month())) {
+        return Err(Fail::new(Code::Forbidden));
+    }
+    let expires = call.now / 1000 + FRIEND_CODE_LASTS_S;
+    reply::private(&FriendCode {
+        code: format!("{expires}.{}", friend_mac(call, &caller.id, expires).await?),
+        until: expires * 1000,
+    })
+}
+
+/// Whether this is a code the account with this id showed, still good.
+async fn shown_code(call: &Call, id: &str, code: Option<&str>) -> Answer<bool> {
+    let Some((expires, mac)) = code.and_then(|code| check::friend_code(code, call.now / 1000))
+    else {
+        return Ok(false);
+    };
+    Ok(check::same(&friend_mac(call, id, expires).await?, mac))
+}
+
+const FOLLOW: &str = "INSERT INTO follows (account_id, other_id, n, shown) SELECT ?1, ?2, ?3, ?4
+     WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
+     AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?2 AND other_id = ?1)";
+const FOLLOW_AGAIN: &str =
+    " ON CONFLICT (account_id, other_id) DO UPDATE SET shown = max(shown, excluded.shown)";
+
 pub async fn follow(call: &mut Call, id: &str) -> Answer {
-    if let (Some(caller), Some(write)) = about_another(call).await? {
+    let body = call.body(256).await?;
+    let asked: Follow = if body.is_empty() {
+        Follow::default()
+    } else {
+        web::parse(&body)?
+    };
+    let caller = session::required(call).await?;
+    let write = call.write(&caller, &body).await?;
+    if !write.done {
         let me = caller.id.clone();
         // A follow made under 18 stays out of the other's followers, also after turning 18, until
         // it is made again.
         let shown = i64::from(caller.adult);
-        allowed(call, &Some(caller), Action::Follow, id).await?;
+        let caller = Some(caller);
+        allowed(call, &caller, Action::Follow, id).await?;
+        let n = call.order_number()?;
         // Asked again in the statement: a block may have arrived meanwhile.
-        let query = "INSERT INTO follows (account_id, other_id, n, shown) SELECT ?1, ?2, ?3, ?4
-                     WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?1 AND other_id = ?2)
-                     AND NOT EXISTS (SELECT 1 FROM blocks WHERE account_id = ?2 AND other_id = ?1)
-                     ON CONFLICT (account_id, other_id) DO UPDATE SET shown = max(shown, excluded.shown)";
-        let insert = sql!(&call.db, query, me, id, call.order_number()?, shown)?;
-        store::once(&call.db, &write, call.now, vec![insert]).await?;
+        let query = format!("{FOLLOW}{FOLLOW_AGAIN}");
+        let mut statements = vec![sql!(&call.db, &query, me, id, n, shown)?];
+        // With the code the other one showed, they follow back in the same step: friends at once. Only
+        // where they could have followed by themselves, and never past their own limit.
+        if shown == 1 && shown_code(call, id, asked.code.as_deref()).await? {
+            let them = Who { id, adult: true };
+            let mine = account(call, "id", &me).await?;
+            let about = About::Person {
+                id: &me,
+                public: mine.is_some_and(|mine| mine.public(call.month())),
+                blocked: false,
+            };
+            if may(Some(&them), Action::Follow, about).is_ok() {
+                let query = format!(
+                    "{FOLLOW} AND ((SELECT following FROM accounts WHERE id = ?1) < 2000
+                         OR EXISTS (SELECT 1 FROM follows WHERE account_id = ?1 AND other_id = ?2))
+                     {FOLLOW_AGAIN}"
+                );
+                statements.push(sql!(&call.db, &query, id, me, n + 1, 1_i64)?);
+            }
+        }
+        store::once(&call.db, &write, call.now, statements).await?;
     }
     reply::done()
 }

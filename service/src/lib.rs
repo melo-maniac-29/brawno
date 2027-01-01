@@ -106,6 +106,9 @@ async fn route(
         (Get, ["v1", "me", "followers"]) => to!("GET followers", people::followers(&mut call)),
         (Get, ["v1", "me", "blocks"]) => to!("GET blocks", people::blocked(&mut call)),
         (Get, ["v1", "me", "counts"]) => to!("GET counts", people::counts(&mut call)),
+        (Post, ["v1", "me", "friend-code"]) => {
+            to!("POST friend code", people::friend_code(&mut call))
+        }
         (Delete, ["v1", "followers", id]) => {
             to!("DELETE follower", people::remove_follower(&mut call, id))
         }
