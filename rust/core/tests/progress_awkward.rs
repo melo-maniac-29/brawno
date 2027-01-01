@@ -248,6 +248,13 @@ fn stuck_for_holds_help_and_body_weight() {
     let helped = eight(&mut gym(), JAN_4, "row", kg(30, 8)).unwrap();
     assert_eq!((helped.weeks, helped.smaller_step_grams), (7, None));
 
+    // Of the sets of a day, the one with the least help is its best.
+    let mut s = gym();
+    for i in 0..8 {
+        session(&mut s, JAN_4 - i * 7 * DAY, "row", &[kg(30, 8), kg(25, 8)]);
+    }
+    assert_eq!(s.stuck("row", JAN_4).unwrap().unwrap().set, kg(25, 8));
+
     // Less help is moving on.
     let mut s = gym();
     eight(&mut s, JAN_4, "row", kg(30, 8));
@@ -348,10 +355,10 @@ fn the_rest_taken_leaves_out_every_warm_up() {
     // with the same exercise.
     let mut warm = item("press", vec![plan(kg(5, 10)); 6]);
     warm.section = Section::WarmUp;
-    // And seven warm-up sets ticked 20 s apart, in the workout part itself.
+    // And nine warm-up sets ticked 20 s apart, in the workout part itself.
     let mut light = plan(kg(10, 10));
     light.set_type = SetType::WarmUp;
-    let mut sets = vec![light; 7];
+    let mut sets = vec![light; 9];
     sets.extend(vec![plan(kg(20, 10)); 6]);
     let r = s
         .save_routine(routine("A", vec![warm, item("press", sets)]))
@@ -361,8 +368,9 @@ fn the_rest_taken_leaves_out_every_warm_up() {
         let at = DEC_28 + day * DAY;
         s.start_workout(Some(r), at).unwrap();
         let w = s.active_workout().unwrap().unwrap();
+        // One clock through the workout: a tick is never earlier than the one before.
+        let mut second = 0;
         for e in &w.exercises {
-            let mut second = 0;
             for set in &e.sets {
                 second += match (e.section, set.set_type) {
                     (Section::WarmUp, _) => 30,
@@ -376,6 +384,19 @@ fn the_rest_taken_leaves_out_every_warm_up() {
         last = s
             .finish_workout("A".into(), String::new(), at + HOUR, false)
             .unwrap();
+    }
+    for e in s.workout(last).unwrap().exercises {
+        println!(
+            "{:?} {:?}",
+            e.section,
+            e.sets
+                .iter()
+                .map(|x| (
+                    x.set_type,
+                    x.done_at_ms.map(|t| (t - DEC_28 - 4 * DAY) / 1000)
+                ))
+                .collect::<Vec<_>>()
+        );
     }
     assert_eq!(s.rest_taken("press").unwrap(), Some(120));
     let rests: Vec<_> = s
