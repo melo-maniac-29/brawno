@@ -48,7 +48,11 @@ class _PickerState extends State<_Picker> {
             if (_chosen.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: BigButton('Add ${plural(_chosen.length, 'exercise')}', () => Navigator.pop(context, _chosen)),
+                // With the keyboard up there is no room for the button's words at their largest.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: MediaQuery.viewInsetsOf(context).bottom > 0 ? 1.5 : 2,
+                  child: BigButton('Add ${plural(_chosen.length, 'exercise')}', () => Navigator.pop(context, _chosen)),
+                ),
               ),
           ],
         ),
