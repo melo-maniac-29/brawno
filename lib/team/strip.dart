@@ -253,7 +253,9 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: context.colors.up,
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.colors.line)),
+    ),
     padding: const EdgeInsets.fromLTRB(24, 4, 8, 4),
     child: Row(
       spacing: 8,

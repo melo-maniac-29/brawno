@@ -417,7 +417,7 @@ class _MakePageState extends State<MakePage> {
                           const PageTitle('Train together'),
                           if (widget.was == null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                               // Large words stand one under the other.
                               child: Flex(
                                 direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
@@ -499,7 +499,7 @@ class _MakePageState extends State<MakePage> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                       child: BigButton(_button(), _busy ? null : () => _go(data)),
                     ),
                   ],
@@ -526,14 +526,14 @@ class _Who extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 78),
+            constraints: const BoxConstraints(minHeight: 64),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Row(
                 spacing: 14,
                 children: [
-                  if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, 56)),
-                  Expanded(child: Text(person.name, style: AppType.weight(600, 19))),
+                  if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, 44)),
+                  Expanded(child: Text(person.name, style: AppType.list)),
                   Container(
                     width: 32,
                     height: 32,

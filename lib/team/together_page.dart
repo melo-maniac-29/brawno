@@ -149,7 +149,7 @@ class _TogetherPageState extends State<TogetherPage> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                   child: BigButton(mine.label, () {
                     if (!(_settling?.isActive ?? false)) _close(mine.set);
                   }, says: mine.says),

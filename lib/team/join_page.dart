@@ -68,7 +68,7 @@ class _JoinPageState extends State<JoinPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: Headline(routine.name, AppType.question.copyWith(fontSize: 46), header: true),
+                  child: Headline(routine.name, AppType.question, header: true),
                 ),
                 Loader(
                   part: true,

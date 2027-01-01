@@ -58,7 +58,7 @@ class _InviteSheetState extends State<InviteSheet> {
             if (ours && code != null) ...[
               BigCode(code),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                 child: BigButton(
                   'Send the link',
                   link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
