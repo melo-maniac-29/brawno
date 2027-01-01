@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/wording.dart';
@@ -175,7 +176,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: PictureRow(
-        e.name,
+        listName(e),
         picture: IgnorePointer(child: ExerciseImage(pictureId(e), height: PictureRow.round)),
         under: said.isEmpty ? null : said,
         onTap: open,

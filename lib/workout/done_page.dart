@@ -11,6 +11,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/company.dart';
 import 'package:fit_app/team/session.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -28,7 +29,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef _Data = ({Workout workout, WeekOverview week, Routines routines, bool first});
+/// [counts] is false where only the warm-up or a stretch was done, as in You.
+typedef _Data = ({Workout workout, WeekOverview week, Routines routines, bool counts, bool first});
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
 String _spoken(String text) => text
@@ -77,8 +79,18 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     final workout = await store.workout(id: widget.id);
     // A day is done by the workouts that started on it.
     final week = await viewOverview(dayOf(workout.startedMs));
-    final first = (await store.workouts(limit: 2)).length == 1;
-    return (workout: workout, week: week, routines: await routinesWith(week.routines), first: first);
+    final counted = [
+      for (final w in await store.workouts(limit: 1000000))
+        if (w.counts) w.id,
+    ];
+    final counts = counted.contains(widget.id);
+    return (
+      workout: workout,
+      week: week,
+      routines: await routinesWith(week.routines),
+      counts: counts,
+      first: counts && counted.length == 1,
+    );
   }
 
   /// Moves once, and is felt once when it is all there.
@@ -159,7 +171,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     _arrive();
     final c = context.colors;
     final dim = AppType.text.copyWith(color: c.dim);
-    final (:workout, :week, :routines, :first) = data;
+    final (:workout, :week, :routines, counts: counted, :first) = data;
     final day = dayOf(workout.startedMs).weekday - 1;
     final work = [
       for (final e in workout.exercises)
@@ -260,6 +272,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         ),
       ),
       if (first) across(Text('That was the first one.', style: AppType.say), top: 8),
+      if (!counted) across(Text('Only the warm-up this time. It is saved.', style: AppType.say), top: 8),
       across(
         Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
         top: 8,
@@ -352,9 +365,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: '${exercise.name}, ${_spoken(said)}',
+      label: '${listName(exercise)}, ${_spoken(said)}',
       child: PictureRow(
-        exercise.name,
+        listName(exercise),
         picture: _picture(exercise),
         under: !weighed
             ? said
@@ -372,7 +385,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         : 0;
     final pounds = settings.value.pounds;
     return PictureRow(
-      exercise.name,
+      listName(exercise),
       picture: _picture(exercise),
       under: plural(done.length, 'set'),
       value: weight == 0 ? null : '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',

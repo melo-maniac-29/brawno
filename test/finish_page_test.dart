@@ -259,7 +259,7 @@ void main() {
     expect(find.bySemanticsLabel('2 sets'), findsOneWidget);
     expect(find.textContaining('new best'), findsNothing, reason: 'none is not said');
     // Without a new best, the exercise with the most work.
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^This week, .*Thursday done')), findsOneWidget);
     expect(find.text('Next is Push, on Friday.'), findsOneWidget);
     expect(find.textContaining('Trained'), findsNothing);
@@ -281,7 +281,7 @@ void main() {
         if (n.label != '') n.label.split('\n').first,
     ];
     expect(heard.sublist(0, 4), ['Done, Upper', 'That was the first one.', '52 minutes', '2 sets']);
-    expect(heard[4], 'Dumbbell bench press');
+    expect(heard[4], 'Dumbbell press');
     expect(heard[5], 'Next is Push, on Friday.');
     expect(heard.sublist(6, 10), ['Close', 'Add a note', 'Fix a mistake', 'Share a picture']);
     expect(heard[10], startsWith('This week, '));
@@ -342,6 +342,9 @@ void main() {
     await tester.finishNow();
     await tester.save();
     expect(find.text('Still to do today: Today.'), findsOneWidget);
+    // The warm-up alone is not a workout: You has no star for it either.
+    expect(find.text('That was the first one.'), findsNothing);
+    expect(find.text('Only the warm-up this time. It is saved.'), findsOneWidget);
   });
 
   for (final (grams, reps, said) in [
@@ -434,7 +437,7 @@ void main() {
     expect(find.text('That was the first one.'), findsOneWidget);
     // One set is a page too: the time, the set and what was lifted.
     expect(find.bySemanticsLabel('1 set'), findsOneWidget);
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.text('22.5 kg'), findsOneWidget);
   });
 
@@ -459,7 +462,7 @@ void main() {
     expect(find.bySemanticsLabel('1 new best'), findsOneWidget);
     expect(find.text('Your best, before 22.5 kg'), findsOneWidget);
     expect(find.text('25 kg'), findsOneWidget);
-    expect(find.bySemanticsLabel('Dumbbell bench press, 25 kilograms, before 22.5 kilograms'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dumbbell press, 25 kilograms, before 22.5 kilograms'), findsOneWidget);
     handle.dispose();
   });
 

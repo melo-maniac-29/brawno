@@ -40,7 +40,7 @@ class _FinishSheetState extends State<FinishSheet> {
     final count = done == 0
         ? 'No sets are done yet.'
         : widget.sets > done
-        ? '$done of ${widget.sets} sets are done.'
+        ? '$done of ${widget.sets} sets ${done == 1 ? 'is' : 'are'} done.'
         : '${plural(done, 'set')} ${done == 1 ? 'is' : 'are'} done.';
     final rest = switch (widget.lastSet) {
       final last? => 'Your last set was $last, so the workout ends there.',
