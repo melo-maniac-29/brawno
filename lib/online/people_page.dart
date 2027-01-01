@@ -5,6 +5,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/meet/make_page.dart';
@@ -64,6 +66,64 @@ typedef _People = ({
   bool cut,
   int? at,
 });
+
+/// The Friends tab: the people, or the way to them for someone not signed in.
+class FriendsTab extends StatelessWidget {
+  const FriendsTab({super.key});
+
+  /// Whether something there waits for an answer.
+  static bool waits() {
+    final people = online?.kept['people'];
+    if (people is Map && (people['fresh'] as List).isNotEmpty) return true;
+    final part = meets;
+    if (part == null) return false;
+    final now = DateTime.fromMillisecondsSinceEpoch(live.now());
+    return part.all.any((m) => !m.cancelled && m.next(now) != null && m.answerOf(part.me) == 'seen');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: online!,
+    builder: (context, _) => online!.signedIn
+        ? const PeoplePage()
+        : Scaffold(
+            body: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        const PageTitle('Friends'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            'Find friends and plan a workout together. You need an account, and to be 18 or over. '
+                            'What you train stays on this phone.',
+                            style: AppType.say.copyWith(color: context.colors.dim),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                    child: BigButton(
+                      'Sign in',
+                      () => ensureSignedIn(
+                        context,
+                        'Sign in to find friends, plan a workout together and show your plans. '
+                        'What you train stays on this phone. Training together is for 18 and over.',
+                        title: 'Train with others',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+  );
+}
 
 class PeoplePage extends StatefulWidget {
   const PeoplePage({super.key, this.now = DateTime.now});

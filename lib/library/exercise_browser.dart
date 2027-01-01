@@ -29,7 +29,7 @@ typedef _Catalogue = (List<Exercise>, List<String>, List<String>, Set<Object?>, 
 /// Search and filter the same list in the library and picker. While searching, the field moves to
 /// the top: what stands above it goes, and a way back comes before it.
 class ExerciseBrowser extends StatefulWidget {
-  const ExerciseBrowser({super.key, required this.onTap, this.top, this.title, this.onSearching}) : chosen = null;
+  const ExerciseBrowser({super.key, required this.onTap, this.top, this.title}) : chosen = null;
 
   /// Several can be chosen, and each is marked.
   const ExerciseBrowser.multi({
@@ -38,7 +38,6 @@ class ExerciseBrowser extends StatefulWidget {
     required List<String> this.chosen,
     this.top,
     this.title,
-    this.onSearching,
   });
 
   final ValueChanged<Exercise> onTap;
@@ -48,7 +47,6 @@ class ExerciseBrowser extends StatefulWidget {
 
   /// The way back of a page over another, and its title. Both go while searching.
   final Widget? top, title;
-  final ValueChanged<bool>? onSearching;
 
   @override
   State<ExerciseBrowser> createState() => _ExerciseBrowserState();
@@ -80,7 +78,6 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
   void _setSearching(bool searching) {
     if (searching == _searching) return;
     setState(() => _searching = searching);
-    widget.onSearching?.call(searching);
   }
 
   void _leaveSearch() {

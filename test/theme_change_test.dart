@@ -1,6 +1,6 @@
 // The phone goes from dark to light, or back, while a page is open: nothing keeps the old colours.
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/exercises_tab.dart';
+import 'package:fit_app/library/exercises_page.dart';
 import 'package:fit_app/plans/find_page.dart';
 import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/plans/single_page.dart';
@@ -59,7 +59,7 @@ void main() {
     'Plans': () => const Scaffold(body: PlansTab()),
     'finding a plan': () => const FindPage(),
     'a single workout': () => const SinglePage(),
-    'Exercises': () => const Scaffold(body: ExercisesTab()),
+    'Exercises': () => const ExercisesPage(),
     'You': () => const Scaffold(body: YouTab()),
     'history of an exercise': () => const ExerciseHistoryPage(bench),
     'all workouts': () => const WorkoutsPage(),

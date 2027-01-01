@@ -1,3 +1,4 @@
+import 'package:fit_app/library/exercises_page.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/find_page.dart';
@@ -73,10 +74,13 @@ class _PlansTabState extends State<PlansTab> {
     await _open(plan ? const WeekPage(draft: ownPlan) : const RoutineEditor());
   }
 
+  /// Looking an exercise up is the second thing people do here.
+  Widget _exercises() => QuietAction('Exercises', () => _open(const ExercisesPage()), glyph: Glyphs.search);
+
   @override
   Widget build(BuildContext context) => Loader(
     load: _load,
-    header: const PageTitle('Plans'),
+    header: PageTitle('Plans', action: _exercises()),
     builder: (context, data) {
       // A workout that only a plan kept for later has is reached by opening that plan.
       final used = {...?data.plan?.days}, kept = {for (final week in data.kept) ...week.days};
@@ -87,7 +91,7 @@ class _PlansTabState extends State<PlansTab> {
       ];
       return CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(child: PageTitle(data.plan == null ? 'Plans' : 'Your week')),
+          SliverToBoxAdapter(child: PageTitle(data.plan == null ? 'Plans' : 'Your week', action: _exercises())),
           SliverToBoxAdapter(child: data.plan == null ? _none() : _week(data)),
           const SliverToBoxAdapter(child: SectionTitle('Try something else')),
           SliverList.list(

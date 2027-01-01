@@ -1,7 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/exercises_tab.dart';
+import 'package:fit_app/library/exercises_page.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/main.dart';
 import 'package:fit_app/workout/routine_editor.dart';
@@ -31,6 +31,7 @@ void main() {
     await tester.load(const Shell(), textScale: 2);
     tester.view.physicalSize = const Size(320, 700);
     await tester.pump();
+    await tester.hit(find.descendant(of: find.byType(TabNav), matching: find.text('Plans')));
     await tester.hit(find.text('Exercises'));
     expect(find.text('New'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
@@ -45,12 +46,13 @@ void main() {
     expect(find.byType(ExercisePage), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.hit(find.byTooltip('Back'));
-    // Still searching: the tabs and the title stay away until the search is left.
+    // Still searching: the title stays away until the search is left.
     expect(find.text('dumbbell bench press'), findsOneWidget);
-    expect(find.text('Plans'), findsNothing);
+    expect(find.text('New'), findsNothing);
     await tester.hit(find.byTooltip('Back'));
     expect(find.text('New'), findsOneWidget);
-    expect(find.text('Plans'), findsOneWidget);
+    await tester.hit(find.byTooltip('Back'));
+    expect(find.byType(TabNav), findsOneWidget);
   });
 
   for (final (dark, scale) in [(true, 1.0), (false, 2.0)]) {
@@ -68,7 +70,7 @@ void main() {
 
       await show(const TodayPage());
       await check(tester, 'today');
-      await show(const ExercisesTab());
+      await show(const ExercisesPage());
       tester.view.physicalSize = const Size(320, 700);
       await tester.pump();
       await check(tester, 'exercises');

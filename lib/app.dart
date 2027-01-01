@@ -27,14 +27,11 @@ final settings = ValueNotifier(
   ),
 );
 
-/// While the exercises are searched the tabs make room.
-final searchingExercises = ValueNotifier(false);
-
 /// Which tab is shown.
 final homeTab = ValueNotifier(0);
 
 /// The tabs, in order.
-enum HomeTab { today, plans, exercises, you }
+enum HomeTab { today, plans, friends, you }
 
 /// Goes up whenever routines, workouts or exercises were changed, so open lists load again.
 final dataChanged = ValueNotifier(0);

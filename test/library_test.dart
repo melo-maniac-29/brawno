@@ -1,5 +1,5 @@
 import 'package:fit_app/library/exercise_picker.dart';
-import 'package:fit_app/library/exercises_tab.dart';
+import 'package:fit_app/library/exercises_page.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/plans.dart';
@@ -23,7 +23,7 @@ void main() {
   useRealStore();
   useFakeClips();
 
-  Widget tab() => const Scaffold(body: ExercisesTab());
+  Widget tab() => const ExercisesPage();
 
   List<String> pictures(WidgetTester tester) =>
       tester.widgetList<ExerciseImage>(find.byType(ExerciseImage)).map((image) => image.id).toList();
@@ -89,7 +89,7 @@ void main() {
     }
     await tester.show(tab());
     // Tall enough for four rows under the body parts.
-    tester.view.physicalSize = const Size(360, 1000);
+    tester.view.physicalSize = const Size(360, 1080);
     await tester.answer();
     expect(find.text('You did these lately'), findsOneWidget);
     expect(pictures(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, row]);

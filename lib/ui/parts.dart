@@ -217,12 +217,15 @@ class PageTitle extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
     child: action == null
         ? Headline(title, AppType.question, header: true)
-        : Row(
-            spacing: 16,
-            children: [
-              Expanded(child: Headline(title, AppType.question, header: true)),
-              action!,
-            ],
+        // With large words what is to do goes below.
+        : SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              children: [Headline(title, AppType.question, header: true), action!],
+            ),
           ),
   );
 }

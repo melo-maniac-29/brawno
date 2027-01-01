@@ -37,7 +37,7 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 
 ### Exercises
 
-690 exercises, each with a 3D figure, the muscles it works, and for most of them common mistakes shown on the figure.
+Opened from Plans ("Exercises", top right). 690 exercises, each with a 3D figure, the muscles it works, and for most of them common mistakes shown on the figure.
 Those of our plans also have a few short steps. One can add one's own. `lib/library`, `assets/catalog.json`,
 `assets/how.json`
 
@@ -86,6 +86,7 @@ The first two hold only weeks that are over, so nobody can work out a day from t
 
 ### Friends
 
+Friends has its own tab, with a dot when something waits for an answer; under 18 there is none.
 Two people who follow each other are friends. One adds somebody by their username, a link, or a code read with the
 phone's own camera. Nobody is found by name or suggested. One can remove followers, block and report.
 "Friends this week" shows the days of those who show their week, in no order of merit. `lib/online/people_page.dart`,

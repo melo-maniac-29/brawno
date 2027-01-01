@@ -10,9 +10,9 @@ import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/first/welcome_page.dart';
-import 'package:fit_app/library/exercises_tab.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/push.dart';
 import 'package:fit_app/online/profile_page.dart' show refreshAccount;
@@ -94,8 +94,18 @@ class FitApp extends StatelessWidget {
 }
 
 /// In the order of [HomeTab].
-const _tabs = [('Today', Glyphs.today), ('Plans', Glyphs.plans), ('Exercises', Glyphs.gym), ('You', Glyphs.you)];
-const _pages = [TodayPage(), PlansTab(), ExercisesTab(), YouTab()];
+const _tabs = {
+  HomeTab.today: ('Today', Glyphs.today, TodayPage()),
+  HomeTab.plans: ('Plans', Glyphs.plans, PlansTab()),
+  HomeTab.friends: ('Friends', Glyphs.friends, FriendsTab()),
+  HomeTab.you: ('You', Glyphs.you, YouTab()),
+};
+
+/// Without online features, and under 18, there is no Friends tab at all.
+List<HomeTab> _shown() => [
+  for (final tab in HomeTab.values)
+    if (tab != HomeTab.friends || (online?.adult ?? false)) tab,
+];
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -115,7 +125,6 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     homeTab.value = HomeTab.today.index;
-    searchingExercises.value = false;
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
@@ -239,48 +248,56 @@ class _ShellState extends State<Shell> {
     builder: (context, saved, _) => saved.welcomed ? _tabbed(context) : const WelcomePage(),
   );
 
-  Widget _tabbed(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: ValueListenableBuilder(
-        valueListenable: homeTab,
-        builder: (context, tab, _) {
-          _seen.add(tab);
-          return IndexedStack(
-            index: tab,
+  Widget _tabbed(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([homeTab, ?online, ?meets]),
+    builder: (context, _) {
+      final shown = _shown();
+      var tab = HomeTab.values[homeTab.value];
+      if (!shown.contains(tab)) tab = HomeTab.today;
+      _seen.add(tab.index);
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: tab.index,
             sizing: StackFit.expand,
             children: [
               // Nothing on a hidden tab should keep moving.
-              for (final (i, page) in _pages.indexed)
-                if (_seen.contains(i)) TickerMode(enabled: i == tab, child: page) else const SizedBox(),
+              for (final i in HomeTab.values)
+                if (_seen.contains(i.index) && shown.contains(i))
+                  TickerMode(enabled: i == tab, child: _tabs[i]!.$3)
+                else
+                  const SizedBox(),
             ],
-          );
-        },
-      ),
-    ),
-    bottomNavigationBar: ListenableBuilder(
-      listenable: Listenable.merge([homeTab, searchingExercises]),
-      builder: (context, _) {
-        final tab = homeTab.value;
-        if (tab == HomeTab.exercises.index && searchingExercises.value) return const SizedBox.shrink();
-        return Column(
+          ),
+        ),
+        bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Today has its own, larger way back into a running workout.
-            if (tab != HomeTab.today.index) const RunningBar(),
-            TabNav(current: tab, onSelect: (tab) => homeTab.value = tab),
+            if (tab != HomeTab.today) const RunningBar(),
+            TabNav(
+              tabs: shown,
+              current: tab,
+              onSelect: (tab) => homeTab.value = tab.index,
+              waiting: shown.contains(HomeTab.friends) && FriendsTab.waits(),
+            ),
           ],
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 }
 
 /// An icon over its name for each tab, the current one in ink with a heavier line.
 class TabNav extends StatelessWidget {
-  const TabNav({super.key, required this.current, required this.onSelect});
-  final int current;
-  final ValueChanged<int> onSelect;
+  const TabNav({super.key, required this.tabs, required this.current, required this.onSelect, this.waiting = false});
+  final List<HomeTab> tabs;
+  final HomeTab current;
+  final ValueChanged<HomeTab> onSelect;
+
+  /// A dot on Friends: something there waits for an answer.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +311,8 @@ class TabNav extends StatelessWidget {
     double fit(double room) {
       final style = DefaultTextStyle.of(context).style.merge(on(true));
       var widest = 0.0;
-      for (final (name, _) in _tabs) {
+      for (final tab in tabs) {
+        final (name, _, _) = _tabs[tab]!;
         final painter = TextPainter(
           text: TextSpan(text: name, style: style),
           textDirection: TextDirection.ltr,
@@ -317,11 +335,11 @@ class TabNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: LayoutBuilder(
             builder: (context, size) {
-              final shrunk = fit(size.maxWidth / _tabs.length - 4);
+              final shrunk = fit(size.maxWidth / tabs.length - 4);
               final words = TextScaler.linear(scaler.scale(label.fontSize!) / label.fontSize! * shrunk);
               return Row(
                 children: [
-                  for (final (i, (name, icon)) in _tabs.indexed)
+                  for (final (i, (name, icon, _)) in [for (final tab in tabs) (tab, _tabs[tab]!)])
                     Expanded(
                       child: Semantics(
                         button: true,
@@ -336,8 +354,31 @@ class TabNav extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 3,
                                 children: [
-                                  Glyph(icon, stroke: i == current ? 2 : 1.6, color: i == current ? c.ink : c.dim),
-                                  Text(name, maxLines: 1, softWrap: false, textScaler: words, style: on(i == current)),
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Glyph(icon, stroke: i == current ? 2 : 1.6, color: i == current ? c.ink : c.dim),
+                                      if (waiting && i == HomeTab.friends)
+                                        Positioned(
+                                          top: -2,
+                                          right: -4,
+                                          child: SizedBox.square(
+                                            dimension: 8,
+                                            child: DecoratedBox(
+                                              decoration: ShapeDecoration(color: c.hot, shape: const CircleBorder()),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  Text(
+                                    name,
+                                    semanticsLabel: waiting && i == HomeTab.friends ? '$name, something waits' : null,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    textScaler: words,
+                                    style: on(i == current),
+                                  ),
                                 ],
                               ),
                             ),
