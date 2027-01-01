@@ -234,7 +234,7 @@ MISTAKES = {
 assert MISTAKES.keys() <= clips.keys()
 
 # Said more plainly than the source says it.
-PLAINER = {"Elbows flare out": "Elbows point out to the sides"}
+PLAINER = {"Elbows flare out": "Elbows point out to the sides", "Rushing the reps": "Going too fast"}
 
 def mistakes(e):
     ours = MISTAKES.get(e["id"], {})
