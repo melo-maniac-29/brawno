@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -168,7 +169,7 @@ Future<List<_Beside>> _liftsBeside(List<BodyWeight> all, DateTime now) async {
       found.add((
         range: range,
         said:
-            'In the same weeks: ${e.name.toLowerCase()} from ${formatWeight(then, pounds: pounds)} to '
+            'In the same weeks: ${midway(e.name)} from ${formatWeight(then, pounds: pounds)} to '
             '${weightText(latest)}.',
       ));
       break;

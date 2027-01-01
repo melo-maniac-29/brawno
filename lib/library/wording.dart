@@ -36,6 +36,14 @@ const _plain = {
   'Tibialis': 'shins',
 };
 
+/// Names that keep their capital in the middle of a line.
+final _named = RegExp(r'^(Arnold|Bulgarian|Cossack|Cuban|Pallof|Romanian|T-bar|Zottman)\b');
+
+/// The line as it stands in the middle of a sentence: with a small first letter, unless it begins with a name or with
+/// letters like "EZ".
+String midway(String line) =>
+    _named.hasMatch(line) || !RegExp(r'^[A-Z][a-z]').hasMatch(line) ? line : line[0].toLowerCase() + line.substring(1);
+
 /// A muscle as a person says it, in small letters: "front of the thighs".
 String plainMuscle(String stored) => _plain[stored] ?? stored.toLowerCase();
 

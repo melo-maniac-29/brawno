@@ -206,7 +206,7 @@ void main() {
     await tester.core(() => store.startWorkout(routineId: ids.pull, nowMs: clock - 18 * 60000));
     await tester.load(_page);
     expect(find.text('Pull'), findsOneWidget);
-    expect(find.textContaining('You are at set 1 of 2, machine seated cable row. Started at '), findsOneWidget);
+    expect(find.textContaining('You are at set 1 of 2, seated row. Started at '), findsOneWidget);
     for (final gone in ['Start', 'Something else']) {
       expect(find.text(gone), findsNothing);
     }

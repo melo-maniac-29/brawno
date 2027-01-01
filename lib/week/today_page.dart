@@ -562,8 +562,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       final at = row.sets.indexWhere((s) => s.id == running.currentSet && s.doneAtMs == null);
       if (at < 0) continue;
       final set = setName(row.sets, at);
-      final name = row.exercise.name;
-      says = set.isEmpty ? 'You are at $name.' : 'You are at ${set.toLowerCase()}, ${name.toLowerCase()}.';
+      final name = nameAmong(row.exercise, running.exercises.map((r) => r.exercise));
+      says = set.isEmpty ? 'You are at $name.' : 'You are at ${set.toLowerCase()}, ${midway(name)}.';
     }
     if (running.exercises.isEmpty) says = 'No exercises yet.';
     // Left for hours, it says the day too.

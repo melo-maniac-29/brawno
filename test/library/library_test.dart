@@ -163,6 +163,9 @@ void main() {
     final matches = await tester.core(() => store.exercises(search: 'bench'));
     expect(listed(tester).take(3), matches.take(3).map((e) => e.id));
     expect(find.text('Most common'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'ez bar curl');
+    await tester.answer();
+    expect(find.text('Arms, EZ bar'), findsOneWidget);
   });
 
   testWidgets('searching takes the title away, and back clears it and keeps the place', (tester) async {

@@ -56,25 +56,12 @@ List<String> sentences(String about) => about.trim().isEmpty ? const [] : about.
 /// A title whose "3 days" and "30 min" do not come apart.
 String held(String title) => title.replaceAll(RegExp(r'(?<=\d) (?=(days|min)\b)'), '\u00a0');
 
-/// Names that keep their capital in the middle of a line.
-final _named = RegExp(r'^(Arnold|Bulgarian|Cossack|Cuban|Pallof|Romanian|T-bar|Zottman)\b');
-
 /// "Leg press, chest press, lat pulldown and 4 more".
 String firstExercises(Iterable<String> names) {
   final all = names.toList();
-  final shown = [
-    for (final (i, name) in all.take(3).indexed)
-      // Only a word written as a word gets a small letter: not "DB press".
-      i > 0 && !_named.hasMatch(name) && RegExp(r'^[A-Z][a-z]').hasMatch(name)
-          ? name[0].toLowerCase() + name.substring(1)
-          : name,
-  ].join(', ');
+  final shown = [for (final (i, name) in all.take(3).indexed) i > 0 ? midway(name) : name].join(', ');
   return all.length > 3 ? '$shown and ${all.length - 3} more' : shown;
 }
-
-/// The line with a small first letter, unless it begins with a name.
-String _midway(String line) =>
-    _named.hasMatch(line) || !RegExp(r'^[A-Z][a-z]').hasMatch(line) ? line : line[0].toLowerCase() + line.substring(1);
 
 /// What an open day says of an exercise: "2 × 10 to 12".
 String planAmount(Exercise e, RoutineExercise entry) =>
@@ -538,7 +525,7 @@ class _PlanPageState extends State<PlanPage> {
       button: true,
       selected: chosen,
       // In the middle of the sentence the first exercise has a small letter too.
-      label: [?weekday, routine.name, if (line.isNotEmpty) _midway(line), length].join(', '),
+      label: [?weekday, routine.name, if (line.isNotEmpty) midway(line), length].join(', '),
       onTap: choose,
       excludeSemantics: true,
       child: InkWell(

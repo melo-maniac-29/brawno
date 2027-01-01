@@ -14,6 +14,12 @@ void main() {
     }
   });
 
+  test('in a sentence a name starts small, unless it is a name or letters', () {
+    expect(midway('Leg press'), 'leg press');
+    expect(midway('EZ bar curl'), 'EZ bar curl');
+    expect(midway('Romanian deadlift'), 'Romanian deadlift');
+  });
+
   test('distance is stored in metres', () {
     expect(parseDistance('2,5', miles: false), 2500);
     expect(parseDistance('1', miles: true), 1609);

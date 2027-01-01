@@ -340,10 +340,10 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final chosen = widget.chosen?.contains(e.id);
     final pounds = settings.value.pounds;
     // With a part of the body chosen, saying it on every row tells nothing.
-    final under = [if (_group == null) groupName(muscleGroup(mainMuscle(e))), ...e.equipment].join(', ');
+    final under = [if (_group == null) groupName(muscleGroup(mainMuscle(e))), ...e.equipment].map(midway).join(', ');
     final row = ValueRow(
       e.name,
-      under: e.custom ? 'Your own' : capitalised(under.toLowerCase()),
+      under: e.custom ? 'Your own' : capitalised(under),
       value: chosen != null
           ? (chosen ? 'Chosen' : null)
           : grams == null
