@@ -10,12 +10,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// Knows when the core still has to answer.
 class _CountingHandler extends BaseHandler {
-  var waiting = 0;
+  final waiting = <Object>{};
 
   @override
   Future<S> executeNormal<S, E extends Object>(NormalTask<S, E> task) {
-    waiting++;
-    return super.executeNormal(task).whenComplete(() => waiting--);
+    final asked = Object();
+    waiting.add(asked);
+    return super.executeNormal(task).whenComplete(() => waiting.remove(asked));
   }
 }
 
@@ -38,6 +39,8 @@ void useRealStore() {
     common = await File('assets/common.json').readAsString();
   });
   setUp(() async {
+    // The end of a question is never heard once its test is over, and every later test would wait for it.
+    _core.waiting.clear();
     _folder = await Directory.systemTemp.createTemp('store_test');
     await openStore(path: storePath);
     await syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
@@ -63,7 +66,7 @@ extension RealStoreTester on WidgetTester {
     // A busy computer needs longer. An answer may lead to the next question or close a page, which takes six
     // turns to leave, so some quiet turns must follow.
     for (var quiet = 0, turns = 0; quiet < 7 && turns < 250; turns++) {
-      quiet = _core.waiting == 0 ? quiet + 1 : 0;
+      quiet = _core.waiting.isEmpty ? quiet + 1 : 0;
       await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await pump(const Duration(milliseconds: 100));
     }
