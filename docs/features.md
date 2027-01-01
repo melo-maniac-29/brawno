@@ -35,6 +35,8 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 - The rest is counted while a line fills, and the phone says when it is over, also with the screen off.
 - While a rest runs the lock screen shows the time left and the next set, with "+30 seconds" and "Skip". Android
   counts it: nothing of the app runs meanwhile. `lib/workout/rest_alert.dart`
+- With a barbell, a set says which plates go on each side. Settings has what the empty bar weighs.
+  `lib/workout/plates.dart`, `rust/core/src/offer.rs`
 - "Machine taken?" offers an exercise for the same muscles, or puts this one later.
 - Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.
 - It is saved after each set. A closed app or an empty battery loses nothing that was ticked.

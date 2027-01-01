@@ -473,6 +473,19 @@ PlatformInt64 steppedWeight({
   up: up,
 );
 
+/// The plates for each side of the bar, heaviest first. None where they do not make the weight.
+Int64List? plates({
+  required PlatformInt64 totalGrams,
+  required Settings settings,
+}) => RustLib.instance.api.crateApiStorePlates(
+  totalGrams: totalGrams,
+  settings: settings,
+);
+
+/// What the empty bar weighs: the one chosen, or the usual one.
+PlatformInt64 barWeight({required Settings settings}) =>
+    RustLib.instance.api.crateApiStoreBarWeight(settings: settings);
+
 /// The settings, starting with these units if none were ever saved.
 Future<Settings> firstSettings({required bool pounds, required bool miles}) =>
     RustLib.instance.api.crateApiStoreFirstSettings(

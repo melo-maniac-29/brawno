@@ -396,6 +396,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
 
   @protected
+  Int64List? dco_decode_opt_list_prim_i_64_strict(dynamic raw);
+
+  @protected
   Outgoing dco_decode_outgoing(dynamic raw);
 
   @protected
@@ -896,6 +899,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  Int64List? sse_decode_opt_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
   Outgoing sse_decode_outgoing(SseDeserializer deserializer);
@@ -1525,6 +1531,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_workout(
     Workout? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_prim_i_64_strict(
+    Int64List? self,
     SseSerializer serializer,
   );
 

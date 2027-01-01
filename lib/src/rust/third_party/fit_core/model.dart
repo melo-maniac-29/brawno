@@ -1408,6 +1408,10 @@ class Settings {
   /// unit of weight changes.
   final Map<String, PlatformInt64> weightSteps;
 
+  /// What the empty bar weighs, in grams. None is the usual one: 20 kg, or 45 lb. Forgotten when
+  /// the unit of weight changes.
+  final PlatformInt64? barGrams;
+
   const Settings({
     required this.theme,
     required this.pounds,
@@ -1419,6 +1423,7 @@ class Settings {
     required this.noAlerts,
     this.trainingAlert,
     required this.weightSteps,
+    this.barGrams,
   });
 
   static Future<Settings> default_() =>
@@ -1435,7 +1440,8 @@ class Settings {
       welcomed.hashCode ^
       noAlerts.hashCode ^
       trainingAlert.hashCode ^
-      weightSteps.hashCode;
+      weightSteps.hashCode ^
+      barGrams.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1451,7 +1457,8 @@ class Settings {
           welcomed == other.welcomed &&
           noAlerts == other.noAlerts &&
           trainingAlert == other.trainingAlert &&
-          weightSteps == other.weightSteps;
+          weightSteps == other.weightSteps &&
+          barGrams == other.barGrams;
 }
 
 /// Every working set last time reached the top of its range, so the next weight is due.

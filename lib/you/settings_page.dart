@@ -19,6 +19,8 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/progress/underlined.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/src/rust/api/store.dart' as api;
+import 'package:fit_app/workout/plates.dart';
 import 'package:fit_app/you/licences_page.dart';
 import 'package:fit_app/you/privacy_page.dart';
 import 'package:fit_app/you/training_alert.dart';
@@ -177,6 +179,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 const {false: 'kg', true: 'lb'},
                 now.pounds,
                 (v) => now.change(pounds: v),
+              ),
+              setting(
+                'The empty bar',
+                'The empty bar weighs',
+                barChoices(now.pounds),
+                api.barWeight(settings: now),
+                (v) => now.change(barGrams: v),
               ),
               setting(
                 'Distances in',

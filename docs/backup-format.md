@@ -68,6 +68,8 @@ milliseconds. Notes of earlier workouts are not offered again. It is left out wh
 
 `training_alert` is whether the person wants the alert on training days. It is left out until they were asked or used the switch, as in older files.
 
+`bar_grams` is what the empty bar weighs, for the plates of each side. It is left out for the usual bar (20 kg, or 45 lb), as in older files; an older app skips it.
+
 | Field | Meaning |
 |---|---|
 | `format` | 3 for a file where a workout has `with`, else 2 for one with `weeks` or `day_changes`, else 1. An app that is too old for a file asks for an update. |

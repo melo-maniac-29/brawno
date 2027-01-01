@@ -684,3 +684,21 @@ fn the_training_day_alert_comes_back_and_a_file_without_it_leaves_it_unasked() {
     other.restore_backup(&old).unwrap();
     assert_eq!(other.settings().unwrap().training_alert, None);
 }
+
+#[test]
+fn the_chosen_bar_comes_back_and_a_file_without_it_leaves_the_usual_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut s = file_store(&folder, "a.db");
+    let old = s.write_backup(1000).unwrap();
+    assert!(!old.contains("bar_grams"), "the usual bar is not written");
+    let mut settings = s.settings().unwrap();
+    settings.bar_grams = Some(15_000);
+    s.save_settings(settings).unwrap();
+    let new = s.write_backup(2000).unwrap();
+
+    let mut other = file_store(&folder, "b.db");
+    other.restore_backup(&new).unwrap();
+    assert_eq!(other.settings().unwrap().bar_grams, Some(15_000));
+    other.restore_backup(&old).unwrap();
+    assert_eq!(other.settings().unwrap().bar_grams, None);
+}

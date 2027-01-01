@@ -21,6 +21,6 @@ pub mod workout;
 
 pub use db::Store;
 pub use model::*;
-pub use offer::stepped_weight;
+pub use offer::{bar_weight, plates, stepped_weight};
 
 pub type Result<T> = anyhow::Result<T>;

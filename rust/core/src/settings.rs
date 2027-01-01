@@ -77,8 +77,13 @@ impl Store {
     /// Saves them and says what was saved: steps of 5 kg mean nothing once weights are in pounds.
     pub fn save_settings(&mut self, mut settings: Settings) -> Result<Settings> {
         ensure!(settings.rest_s >= 0, "Rest cannot be negative");
+        ensure!(
+            settings.bar_grams.is_none_or(|bar| bar > 0),
+            "A bar weighs something"
+        );
         if get(&self.db)?.pounds != settings.pounds {
             settings.weight_steps.clear();
+            settings.bar_grams = None;
         }
         put(&self.db, &settings)?;
         Ok(settings)

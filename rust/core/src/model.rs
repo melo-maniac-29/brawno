@@ -468,6 +468,9 @@ pub struct Settings {
     /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
     /// unit of weight changes.
     pub weight_steps: HashMap<String, i64>,
+    /// What the empty bar weighs, in grams. None is the usual one: 20 kg, or 45 lb. Forgotten when
+    /// the unit of weight changes.
+    pub bar_grams: Option<i64>,
 }
 
 impl Default for Settings {
@@ -483,6 +486,7 @@ impl Default for Settings {
             no_alerts: false,
             training_alert: None,
             weight_steps: HashMap::new(),
+            bar_grams: None,
         }
     }
 }

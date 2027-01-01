@@ -424,6 +424,22 @@ pub fn stepped_weight(grams: i64, pounds: bool, chosen: Option<i64>, up: bool) -
     fit_core::stepped_weight(grams, pounds, chosen, up)
 }
 
+/// The plates for each side of the bar, heaviest first. None where they do not make the weight.
+#[flutter_rust_bridge::frb(sync)]
+pub fn plates(total_grams: i64, settings: Settings) -> Option<Vec<i64>> {
+    fit_core::plates(
+        total_grams,
+        fit_core::bar_weight(&settings),
+        settings.pounds,
+    )
+}
+
+/// What the empty bar weighs: the one chosen, or the usual one.
+#[flutter_rust_bridge::frb(sync)]
+pub fn bar_weight(settings: Settings) -> i64 {
+    fit_core::bar_weight(&settings)
+}
+
 /// The settings, starting with these units if none were ever saved.
 pub fn first_settings(pounds: bool, miles: bool) -> Result<Settings> {
     with(|s| s.first_settings(pounds, miles))

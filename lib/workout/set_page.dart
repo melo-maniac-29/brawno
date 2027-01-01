@@ -17,6 +17,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/plates.dart';
 import 'package:fit_app/workout/set_name.dart';
 import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/workout/workout_page.dart';
@@ -250,6 +251,7 @@ class SetPage extends StatelessWidget {
               ),
             ),
           if (kind.isNotEmpty) readAt(4, Text(kind, style: dim)),
+          if (set != null && !_noWeight) readAt(4, PlatesLine(row.exercise, set.values.weightGrams)),
           if (reason != null) readAt(4, Text(reason, style: strong)),
           if (record != null) readAt(4, Semantics(liveRegion: true, child: Text(record, style: strong))),
         ],
