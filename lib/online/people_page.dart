@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/online/foot_scroll.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
@@ -344,19 +345,21 @@ class _PeoplePageState extends State<PeoplePage> {
                       if (canPlan)
                         BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level)
                       else
-                        BigButton('Add a friend', () => _open(const AddPage())),
+                        BigButton(
+                          'Add a friend',
+                          () => _open(const AddPage()),
+                          kind: fresh.isEmpty && !FriendsTab.waits() ? BigKind.main : BigKind.level,
+                        ),
                     ],
                   ),
                 );
-                // Where large words leave little room, the buttons come at the end of the list.
-                final after = isBigText(context) && MediaQuery.sizeOf(context).height < 700;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     head,
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.only(bottom: 24),
+                      child: FootScroll(
+                        foot: buttons,
                         children: [
                           PageTitle(
                             'Friends',
@@ -385,7 +388,8 @@ class _PeoplePageState extends State<PeoplePage> {
                           MeetRows(
                             waiting: [
                               for (final one in fresh)
-                                Waits(
+                                (first) => Waits(
+                                  first: first,
                                   face: pictureOf(one.avatar, one.id, 48),
                                   title: '${_name(one)} follows you now',
                                   under: 'Follow them back to be friends.',
@@ -466,11 +470,9 @@ class _PeoplePageState extends State<PeoplePage> {
                             ),
                           ],
                           if (coaching != null && online!.adult) const CoachStart(),
-                          if (after) buttons,
                         ],
                       ),
                     ),
-                    if (!after) buttons,
                   ],
                 );
               },
@@ -513,8 +515,6 @@ class _NoProfile extends StatelessWidget {
         ],
       ),
     );
-    // With large words the button comes after what it is for, in the list.
-    final after = isBigText(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -522,7 +522,8 @@ class _NoProfile extends StatelessWidget {
           children: [
             head,
             Expanded(
-              child: ListView(
+              child: FootScroll(
+                foot: make,
                 children: [
                   const PageTitle('Friends'),
                   Padding(
@@ -539,11 +540,9 @@ class _NoProfile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (after) make,
                 ],
               ),
             ),
-            if (!after) make,
           ],
         ),
       ),

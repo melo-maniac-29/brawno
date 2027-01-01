@@ -160,7 +160,7 @@ void main() {
       meet(answer: 'new', version: 2, starts: [saturday.add(const Duration(hours: 1))]),
     ]);
     await tester.core(() => meets.sync(force: true));
-    expect(meets.notice, 'Anu Kurian changed Legs. It is now Saturday 19:30.');
+    expect(meets.notice, 'Anu Kurian changed Legs. It is now Saturday at 19:30.');
     expect(meets.on(saturday), isEmpty);
   });
 
@@ -331,7 +331,7 @@ void main() {
       meet(answer: 'new', version: 2, starts: [later])..['plan_version'] = 2,
     ]);
     await tester.core(() => meets.sync(force: true));
-    expect(meets.notice, 'Anu moved Legs to Saturday 19:30.');
+    expect(meets.notice, 'Anu moved Legs to Saturday at 19:30.');
   });
 
   testWidgets('one date of a weekly one is moved alone, and a skip goes with it', (tester) async {
@@ -374,7 +374,7 @@ void main() {
       meet(starts: [to, later[1], later[2]], every: true)..['plan_version'] = 2,
     ]);
     await tester.core(() => part.sync(force: true));
-    expect(part.notice, 'Anu moved Legs from Saturday 18:30 to Sunday 18:30.');
+    expect(part.notice, 'Anu moved Legs from Saturday at 18:30 to Sunday at 18:30.');
   });
 
   test('every week is at the time most dates have, not at that of one moved', () {
@@ -393,10 +393,10 @@ void main() {
 
   test('a time is said for the day, and every week keeps the wall clock', () {
     final at = DateTime(2026, 12, 30, 12);
-    expect(whenWords(ms(DateTime(2026, 12, 30, 18, 30)), at), 'Today 18:30');
-    expect(whenWords(ms(DateTime(2026, 12, 31, 8)), at), 'Tomorrow 08:00');
-    expect(whenWords(ms(saturday), at), 'Saturday 18:30');
-    expect(whenWords(ms(DateTime(2027, 1, 16, 18, 30)), at), 'Saturday 16 January 2027 18:30');
+    expect(whenWords(ms(DateTime(2026, 12, 30, 18, 30)), at), 'today at 18:30');
+    expect(whenWords(ms(DateTime(2026, 12, 31, 8)), at), 'tomorrow at 08:00');
+    expect(whenWords(ms(saturday), at), 'Saturday at 18:30');
+    expect(whenWords(ms(DateTime(2027, 1, 16, 18, 30)), at), 'Saturday 16 January 2027 at 18:30');
     final weeks = weeklyFrom(DateTime(2027, 3, 20, 18, 30));
     expect(weeks, hasLength(8));
     expect({for (final d in weeks) (d.weekday, d.hour, d.minute)}, {(DateTime.saturday, 18, 30)});

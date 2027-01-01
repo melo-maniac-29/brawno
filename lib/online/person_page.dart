@@ -358,7 +358,21 @@ class NotHere extends StatelessWidget {
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-          child: Headline('This profile is not here', AppType.question, header: true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Headline('This profile is not here', AppType.question, header: true),
+              Text(
+                'The link may be wrong, or it is not open to you.',
+                style: AppType.say.copyWith(color: context.colors.dim),
+              ),
+              if (ModalRoute.canPopOf(context) ?? false) ...[
+                const SizedBox(height: 12),
+                BigButton('Go back', () => Navigator.pop(context)),
+              ],
+            ],
+          ),
         ),
       ),
     ],

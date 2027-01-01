@@ -227,9 +227,12 @@ DayBars weekBars(Data week, DateTime now) => DayBars([
 
 /// This week: its days, and today's workout in words.
 class WeekGraph extends StatelessWidget {
-  const WeekGraph(this.week, this.now, {super.key});
+  const WeekGraph(this.week, this.now, {super.key, this.next});
   final Data week;
   final DateTime now;
+
+  /// The first workout of the week after, as "Monday: Push", where this one has none left.
+  final String? next;
 
   /// Whether a day of it has anything.
   static bool has(Data week) => (week['days'] as List).any((d) => d != null);
@@ -241,8 +244,9 @@ class WeekGraph extends StatelessWidget {
     if (days[today] case final Map<dynamic, dynamic> day) {
       return 'Today: ${day['name']}${(day['done'] as int) > 0 ? ', done' : ''}.';
     }
-    final next = days.indexWhere((d) => d != null, today + 1);
-    return next < 0 ? 'Rest today.' : 'Rest today. ${weekdayNames[next]}: ${(days[next] as Map)['name']}.';
+    final later = days.indexWhere((d) => d != null, today + 1);
+    final coming = later < 0 ? next : '${weekdayNames[later]}: ${(days[later] as Map)['name']}';
+    return coming == null ? 'Rest today.' : 'Rest today. $coming.';
   }
 
   @override

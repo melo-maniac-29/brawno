@@ -445,6 +445,17 @@ void main() {
     expect(find.text('Anu Kurian'), findsWidgets);
   });
 
+  testWidgets('of all that waits on Friends, only the first has the main button', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me/friends'] = page([])
+      ..answers['GET /v1/me/followers'] = page([person(_dev, 'Dev Shah'), person(_tom, 'Tom Jose')]);
+    online = await signedIn(service);
+    await open(tester, peoplePage());
+    final buttons = tester.widgetList<BigButton>(find.byType(BigButton));
+    expect(find.text('Follow'), findsNWidgets(2));
+    expect(buttons.where((b) => b.kind == BigKind.main), hasLength(1));
+  });
+
   testWidgets('under 18 Friends offers no profile and no trainer', (tester) async {
     online = await signedIn(people()..answers['GET /v1/me'] = FakeService.me(name: '', adult: false), adult: false);
     coaching = Coaching(online!);

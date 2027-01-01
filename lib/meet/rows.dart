@@ -27,8 +27,8 @@ import 'package:material_ui/material_ui.dart';
 class MeetRows extends StatefulWidget {
   const MeetRows({super.key, this.waiting = const [], this.between = const []});
 
-  /// More that waits for an answer, under what is asked.
-  final List<Widget> waiting;
+  /// More that waits for an answer, under what is asked; told whether nothing stands over it.
+  final List<Widget Function(bool first)> waiting;
 
   /// What stands between what waits for an answer and what is planned.
   final List<Widget> between;
@@ -117,6 +117,8 @@ class _MeetRowsState extends State<MeetRows> {
         final planned = ahead.where((m) => m.answerOf(me) == 'host' || m.answerOf(me) == 'yes').toList();
         final gone = all.where((m) => m.cancelled).toList();
         final waits = _invites.isNotEmpty || asked.isNotEmpty || gone.isNotEmpty || widget.waiting.isNotEmpty;
+        var above = 0;
+        bool first() => above++ == 0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -133,6 +135,7 @@ class _MeetRowsState extends State<MeetRows> {
             if ((part?.unavailable ?? false)) const Nobody('Planned workouts are not there yet. Update later.'),
             for (final invite in _invites)
               Waits(
+                first: first(),
                 title: '${invite.from.isEmpty ? 'Someone' : invite.from} asks you to train',
                 under: 'Right now',
                 yes: ('See it', () => _look(invite), 'See what ${invite.from} asks'),
@@ -140,6 +143,7 @@ class _MeetRowsState extends State<MeetRows> {
               ),
             for (final meet in asked)
               Waits(
+                first: first(),
                 face: pictureOf(meet.host.avatar, meet.host.id, 48),
                 title: '${meet.host.name} asks you to train',
                 under: '${meet.title}, ${whenWords(meet.next(now)!, now)}',
@@ -153,11 +157,12 @@ class _MeetRowsState extends State<MeetRows> {
               ),
             for (final meet in gone)
               Waits(
+                first: first(),
                 title: meet.host.name,
                 under: cancelledWords(meet),
                 yes: ('OK', () => part!.forget(meet.id), 'OK, ${meet.title}'),
               ),
-            ...widget.waiting,
+            for (final one in widget.waiting) one(first()),
             if (waits) const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Divider()),
             ...widget.between,
             if (planned.isNotEmpty) ...[
@@ -182,8 +187,20 @@ class _MeetRowsState extends State<MeetRows> {
 /// What waits for an answer, over a hairline: what it is, and the answer under it. A tap on the words
 /// opens the whole of it.
 class Waits extends StatelessWidget {
-  const Waits({super.key, required this.title, required this.under, required this.yes, this.no, this.onTap, this.face});
+  const Waits({
+    super.key,
+    required this.title,
+    required this.under,
+    required this.yes,
+    this.no,
+    this.onTap,
+    this.face,
+    this.first = true,
+  });
   final String title, under;
+
+  /// Only the first of what waits has the main button.
+  final bool first;
 
   /// Who it is about.
   final Widget? face;
@@ -197,7 +214,7 @@ class Waits extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget button((String, VoidCallback, String) one, BigKind kind) =>
         BigButton(one.$1, one.$2, kind: kind, height: 48, says: one.$3);
-    final first = button(yes, BigKind.main);
+    final agree = button(yes, first ? BigKind.main : BigKind.level);
     final second = no == null ? null : button(no!, BigKind.level);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -234,14 +251,14 @@ class Waits extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 20),
             child: second == null || isBigText(context)
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [first, ?second])
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [agree, ?second])
                 // Words a size smaller where the two stand side by side on a narrow phone.
                 : MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1,
                     child: Row(
                       spacing: 12,
                       children: [
-                        Expanded(child: first),
+                        Expanded(child: agree),
                         Expanded(child: second),
                       ],
                     ),

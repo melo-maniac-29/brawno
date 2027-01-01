@@ -53,7 +53,7 @@ String firstName(Person person) => person.name.isEmpty ? 'Someone' : person.name
 String namesOf(List<String> names) =>
     names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
-/// "Today 18:30", "Saturday 18:30", further off with the date; from the phone's own clock and calendar.
+/// "today at 18:30", "Saturday at 18:30", further off with the date; from the phone's own clock and calendar.
 String whenWords(int ms, DateTime now) {
   final day = dayOf(ms);
   final ahead = DateTime.utc(
@@ -62,12 +62,12 @@ String whenWords(int ms, DateTime now) {
     day.day,
   ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
   final said = switch (ahead) {
-    0 => 'Today',
-    1 => 'Tomorrow',
+    0 => 'today',
+    1 => 'tomorrow',
     > 1 && < 7 => weekdayNames[day.weekday - 1],
     _ => fullDay(day, now),
   };
-  return '$said ${timeOfDayText(ms)}';
+  return '$said at ${timeOfDayText(ms)}';
 }
 
 /// [first] and the same time of day in the weeks after it, whatever the clocks do in between.

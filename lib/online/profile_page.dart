@@ -23,6 +23,8 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Kind, Outgoing, SetType;
 import 'package:fit_app/team/session.dart';
+import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -95,6 +97,16 @@ Future<_First?> _firstLift() async {
   return null;
 }
 
+/// The first workout of the week after this one, from one's own plan: "Monday: Push".
+Future<String?> _nextWeek(DateTime now) async {
+  final routines = {for (final r in await store.routines()) r.id: r.name};
+  final monday = weekStart(now);
+  for (final day in await viewWeek(DateTime(monday.year, monday.month, monday.day + 7))) {
+    if (routines[day.routineId] case final name?) return '${weekdayNames[day.day]}: $name';
+  }
+  return null;
+}
+
 /// What the page has: [me] is null when the service could not be asked and nothing was kept.
 typedef _Data = ({
   Me? me,
@@ -102,6 +114,7 @@ typedef _Data = ({
   Map<Viewer, Graphs>? graphs,
   Shown? shown,
   _First? first,
+  String? next,
   int? at,
   int waiting,
 });
@@ -144,7 +157,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
     if (me == null || !me.adult) {
-      return (me: me, problem: problem, graphs: null, shown: null, first: null, at: at, waiting: 0);
+      return (me: me, problem: problem, graphs: null, shown: null, first: null, next: null, at: at, waiting: 0);
     }
     Shown? shown;
     try {
@@ -180,7 +193,8 @@ class _ProfilePageState extends State<ProfilePage> {
         (less.isEmpty ? 0 : 1) +
         (more.isEmpty ? 0 : 1);
     final first = graphs != null && graphs[Viewer.me]!.lift == null ? await _firstLift() : null;
-    return (me: me, problem: problem, graphs: graphs, shown: shown, first: first, at: at, waiting: waiting);
+    final next = graphs == null ? null : await _nextWeek(now);
+    return (me: me, problem: problem, graphs: graphs, shown: shown, first: first, next: next, at: at, waiting: waiting);
   }
 
   Future<void> _change(Shown Function(Shown) change) async {
@@ -314,7 +328,15 @@ class _ProfilePageState extends State<ProfilePage> {
           !((graphs.week?['days'] as List?)?.any((d) => d != null && ((d as Map)['done'] as int) > 0) ?? false);
 
   /// The page as it is for [_as], and what only its owner has on it.
-  List<Widget> _parts(Profile me, Map<Viewer, Graphs>? graphs, Shown? shown, _First? first, int? at, int waiting) {
+  List<Widget> _parts(
+    Profile me,
+    Map<Viewer, Graphs>? graphs,
+    Shown? shown,
+    _First? first,
+    String? next,
+    int? at,
+    int waiting,
+  ) {
     final dim = AppType.small.copyWith(color: context.colors.dim);
     Widget line(String words) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
@@ -352,7 +374,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
       ),
-      if (week != null) ProfilePart('This week', who: who(Graph.week), children: [WeekGraph(week, widget.now())]),
+      if (week != null)
+        ProfilePart(
+          'This week',
+          who: who(Graph.week),
+          children: [WeekGraph(week, widget.now(), next: mine ? next : null)],
+        ),
       if (year != null) ProfilePart('The year', who: who(Graph.year), children: [YearGraph(year, widget.now())]),
       if (lift != null)
         ProfilePart(
@@ -401,13 +428,21 @@ class _ProfilePageState extends State<ProfilePage> {
         of: _asked,
         load: _load,
         builder: (context, data) {
-          final (:me, :problem, :graphs, :shown, :first, :at, :waiting) = data;
+          final (:me, :problem, :graphs, :shown, :first, :next, :at, :waiting) = data;
           if (!online!.signedIn) return const NotHere();
           if (me != null && !me.adult) return const _FromEighteen();
           // The first profile: nothing to look at yet.
           if (me != null && me.profile.name.isEmpty) {
             return EditProfileForm(me.profile, first: true, onSaved: _again);
           }
+          // A new profile has one thing to do next. It scrolls with the page where it would cover some of it.
+          final add = me?.profile.handle != null && _fresh(graphs?[Viewer.me])
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: BigButton('Add a friend', () => _open(const AddPage())),
+                )
+              : null;
+          final after = isBigText(context) || MediaQuery.sizeOf(context).height < 700;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -420,16 +455,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         source: _plans,
                         filter: planFilter(),
                         heading: 'Plans by ${me.profile.name}',
-                        leading: _parts(me.profile, graphs, shown, first, at, waiting),
+                        leading: [..._parts(me.profile, graphs, shown, first, next, at, waiting), if (after) ?add],
                         row: (plan) => PlanRow(plan, byline: false),
                       ),
               ),
-              // A new profile has one thing to do next.
-              if (me?.profile.handle != null && _fresh(graphs?[Viewer.me]))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: BigButton('Add a friend', () => _open(const AddPage())),
-                ),
+              if (!after) ?add,
             ],
           );
         },

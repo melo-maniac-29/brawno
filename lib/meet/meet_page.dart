@@ -383,7 +383,7 @@ class _MeetPageState extends State<MeetPage> {
                       child: Headline(meet.title, AppType.question, header: true),
                     ),
                     line(
-                      '${meet.every && !odd ? 'Every ' : ''}${weekdayNames[day.weekday - 1]} $time',
+                      '${meet.every && !odd ? 'Every ' : ''}${weekdayNames[day.weekday - 1]} at $time',
                       style: AppType.say,
                     ),
                   ] else
