@@ -28,6 +28,7 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/words.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/week/day_sheet.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -417,26 +418,11 @@ class _MakePageState extends State<MakePage> {
                           const PageTitle('Train together'),
                           if (widget.was == null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                              // Large words stand one under the other.
-                              child: Flex(
-                                direction: isBigText(context) ? Axis.vertical : Axis.horizontal,
-                                spacing: 8,
-                                children: [
-                                  for (final (now, words) in const [(false, 'On a day'), (true, 'Now')])
-                                    Flexible(
-                                      flex: isBigText(context) ? 0 : 1,
-                                      child: Semantics(
-                                        selected: _now == now,
-                                        child: BigButton(
-                                          words,
-                                          () => setState(() => _now = now),
-                                          kind: _now == now ? BigKind.pale : BigKind.second,
-                                          height: 48,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ChosenWords(
+                                const {false: 'On a day', true: 'Now'},
+                                _now,
+                                (now) => setState(() => _now = now),
                               ),
                             ),
                           if (!_now) ...[
