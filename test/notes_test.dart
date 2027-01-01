@@ -5,9 +5,11 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -237,6 +239,33 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
+  testWidgets('a whole page without internet says so under the same heading, with Try again at the bottom', (
+    tester,
+  ) async {
+    await tester.show(
+      Scaffold(
+        body: Loader<int>(load: () async => throw const _NoInternet(), builder: (_, _) => const SizedBox()),
+      ),
+    );
+    expect(find.widgetWithText(Headline, 'That did not load'), findsOneWidget);
+    expect(find.text('You are not connected to the internet.'), findsOneWidget);
+    expect(find.text('Your workouts are safe on this phone.'), findsOneWidget);
+    final button = find.widgetWithText(BigButton, 'Try again');
+    expect(tester.getBottomLeft(button).dy, tester.view.physicalSize.height - 16);
+    // As one part of a longer page it stays one line and a quiet word.
+    await tester.show(
+      Scaffold(
+        body: ListView(
+          children: [
+            Loader<int>(part: true, load: () async => throw const _NoInternet(), builder: (_, _) => const SizedBox()),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('You are not connected to the internet.'), findsOneWidget);
+    expect(find.text('That did not load'), findsNothing);
+  });
+
   testWidgets('a whole page that did not load has Try again at the bottom, a part of one under it', (tester) async {
     Widget broken() => Loader<int>(load: () async => throw StateError('x'), builder: (_, _) => const SizedBox());
     await tester.show(Scaffold(body: broken()));
@@ -278,4 +307,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+class _NoInternet implements Plain {
+  const _NoInternet();
+  @override
+  String get sentence => 'You are not connected to the internet.';
 }

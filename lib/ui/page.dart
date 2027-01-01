@@ -208,7 +208,7 @@ class _LoaderState<T> extends State<Loader<T>> {
   Widget build(BuildContext context) {
     if (_error == null && _data != null) return widget.builder(context, _data!.$1);
     if ((_error, widget.failed) case (final error?, final failed?)) return failed(error, _load);
-    if (_error == null || _plain || widget.part) return _inPart();
+    if (_error == null || widget.part) return _inPart();
     // A whole page has its button at the bottom, where every page has its main one.
     return LayoutBuilder(
       builder: (context, size) => size.hasBoundedHeight
@@ -216,7 +216,7 @@ class _LoaderState<T> extends State<Loader<T>> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ?widget.header,
-                const Expanded(child: SingleChildScrollView(child: _NotLoaded())),
+                Expanded(child: SingleChildScrollView(child: _NotLoaded(_plain ? _error : null))),
                 Padding(padding: footPadding, child: _again()),
               ],
             )
@@ -234,12 +234,10 @@ class _LoaderState<T> extends State<Loader<T>> {
         ?widget.header,
         if (_error == null)
           const _Waiting()
-        else if (_plain)
-          ErrorNote(_error!, _load)
         else if (widget.part)
-          ErrorNote('That did not load.', _load)
+          ErrorNote(_plain ? _error! : 'That did not load.', _load)
         else ...[
-          const _NotLoaded(),
+          _NotLoaded(_plain ? _error : null),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: _again()),
         ],
       ],
@@ -281,7 +279,10 @@ class _WaitingState extends State<_Waiting> {
 }
 
 class _NotLoaded extends StatelessWidget {
-  const _NotLoaded();
+  const _NotLoaded(this.why);
+
+  /// What can be said of it in plain words, as that there is no internet.
+  final String? why;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -291,6 +292,7 @@ class _NotLoaded extends StatelessWidget {
       spacing: 20,
       children: [
         Headline('That did not load', AppType.day, header: true),
+        if (why case final why?) Text(why, style: AppType.say),
         Text('Your workouts are safe on this phone.', style: AppType.say),
       ],
     ),
