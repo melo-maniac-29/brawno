@@ -6134,6 +6134,7 @@ const _: fn() = || {
         let _: bool = Settings.female_body;
         let _: bool = Settings.welcomed;
         let _: bool = Settings.no_alerts;
+        let _: Option<bool> = Settings.training_alert;
         let _: std::collections::HashMap<String, i64> = Settings.weight_steps;
     }
     {
@@ -7778,6 +7779,7 @@ impl SseDecode for fit_core::model::Settings {
         let mut var_femaleBody = <bool>::sse_decode(deserializer);
         let mut var_welcomed = <bool>::sse_decode(deserializer);
         let mut var_noAlerts = <bool>::sse_decode(deserializer);
+        let mut var_trainingAlert = <Option<bool>>::sse_decode(deserializer);
         let mut var_weightSteps =
             <std::collections::HashMap<String, i64>>::sse_decode(deserializer);
         return fit_core::model::Settings {
@@ -7789,6 +7791,7 @@ impl SseDecode for fit_core::model::Settings {
             female_body: var_femaleBody,
             welcomed: var_welcomed,
             no_alerts: var_noAlerts,
+            training_alert: var_trainingAlert,
             weight_steps: var_weightSteps,
         };
     }
@@ -9271,6 +9274,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Settings> {
             self.0.female_body.into_into_dart().into_dart(),
             self.0.welcomed.into_into_dart().into_dart(),
             self.0.no_alerts.into_into_dart().into_dart(),
+            self.0.training_alert.into_into_dart().into_dart(),
             self.0.weight_steps.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -10778,6 +10782,7 @@ impl SseEncode for fit_core::model::Settings {
         <bool>::sse_encode(self.female_body, serializer);
         <bool>::sse_encode(self.welcomed, serializer);
         <bool>::sse_encode(self.no_alerts, serializer);
+        <Option<bool>>::sse_encode(self.training_alert, serializer);
         <std::collections::HashMap<String, i64>>::sse_encode(self.weight_steps, serializer);
     }
 }

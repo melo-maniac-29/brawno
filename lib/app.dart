@@ -65,6 +65,7 @@ extension SettingsChange on core.Settings {
     bool? femaleBody,
     bool? welcomed,
     bool? noAlerts,
+    bool? trainingAlert,
     Map<String, int>? weightSteps,
   }) => core.Settings(
     theme: theme ?? this.theme,
@@ -75,6 +76,7 @@ extension SettingsChange on core.Settings {
     femaleBody: femaleBody ?? this.femaleBody,
     welcomed: welcomed ?? this.welcomed,
     noAlerts: noAlerts ?? this.noAlerts,
+    trainingAlert: trainingAlert ?? this.trainingAlert,
     weightSteps: weightSteps ?? this.weightSteps,
   );
 }

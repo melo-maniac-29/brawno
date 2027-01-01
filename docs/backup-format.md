@@ -9,7 +9,7 @@ A backup is one JSON file with everything a person has in the app: the exercises
   "settings": {
     "theme": "system", "pounds": false, "miles": false, "rest_s": 90,
     "keep_awake": true, "female_body": false, "welcomed": true,
-    "no_alerts": false, "weight_steps": { "lat-pulldown": 5000 }
+    "no_alerts": false, "training_alert": true, "weight_steps": { "lat-pulldown": 5000 }
   },
   "exercises": [
     { "uid": "0123456789abcdef0123456789abcdef", "name": "Towel row", "kind": "bodyweight-added", "muscle": "Lats", "movement": "push-up" }
@@ -65,6 +65,8 @@ A backup is one JSON file with everything a person has in the app: the exercises
 
 `notes_cleared` says, for an exercise whose note was cleared, when the workout it was cleared in started, in
 milliseconds. Notes of earlier workouts are not offered again. It is left out when there are none.
+
+`training_alert` is whether the person wants the alert on training days. It is left out until they were asked or used the switch, as in older files.
 
 | Field | Meaning |
 |---|---|

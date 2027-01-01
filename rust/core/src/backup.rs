@@ -60,6 +60,8 @@ struct FileSettings {
     female_body: bool,
     welcomed: bool,
     no_alerts: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    training_alert: Option<bool>,
     /// Exercises named as elsewhere in the file.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     weight_steps: BTreeMap<String, i64>,
@@ -97,6 +99,7 @@ impl From<Settings> for FileSettings {
             female_body: s.female_body,
             welcomed: s.welcomed,
             no_alerts: s.no_alerts,
+            training_alert: s.training_alert,
             // Filled in once the exercises have their names.
             weight_steps: BTreeMap::new(),
             notes_cleared: BTreeMap::new(),
@@ -119,6 +122,7 @@ impl From<FileSettings> for Settings {
             female_body: c.female_body,
             welcomed: c.welcomed,
             no_alerts: c.no_alerts,
+            training_alert: c.training_alert,
             weight_steps: c.weight_steps.into_iter().collect(),
         }
     }

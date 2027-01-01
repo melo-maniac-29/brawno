@@ -666,3 +666,21 @@ fn a_restore_keeps_which_dates_the_app_made() {
     before["day_changes"][0]["app_routine"] = json!("0".repeat(32));
     assert!(new.restore_backup(&before.to_string()).is_err());
 }
+
+#[test]
+fn the_training_day_alert_comes_back_and_a_file_without_it_leaves_it_unasked() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut s = file_store(&folder, "a.db");
+    let old = s.write_backup(1000).unwrap();
+    assert!(!old.contains("training_alert"), "unasked is not written");
+    let mut settings = s.settings().unwrap();
+    settings.training_alert = Some(true);
+    s.save_settings(settings).unwrap();
+    let new = s.write_backup(2000).unwrap();
+
+    let mut other = file_store(&folder, "b.db");
+    other.restore_backup(&new).unwrap();
+    assert_eq!(other.settings().unwrap().training_alert, Some(true));
+    other.restore_backup(&old).unwrap();
+    assert_eq!(other.settings().unwrap().training_alert, None);
+}

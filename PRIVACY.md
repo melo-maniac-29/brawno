@@ -367,8 +367,10 @@ your trainer stays until another account signs in. Signing in again brings your 
 
 ## Notifications
 
-The alerts at the end of a rest and an hour before a planned workout are made on your phone. Those about what other
-people do come as [messages through Google](#messages-through-google). You can turn each off.
+The alerts at the end of a rest, an hour before a planned workout and, if you say yes to it, on training days are
+made on your phone. The one on training days is worked out from your plan and the times of your last workouts, and
+sends nothing. Those about what other people do come as [messages through Google](#messages-through-google). You can
+turn each off.
 
 ## Deleting
 

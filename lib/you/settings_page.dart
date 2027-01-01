@@ -21,6 +21,7 @@ import 'package:fit_app/progress/underlined.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/licences_page.dart';
 import 'package:fit_app/you/privacy_page.dart';
+import 'package:fit_app/you/training_alert.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The version in pubspec.yaml. A test keeps the two the same.
@@ -38,6 +39,9 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   late var _downloaded = _size();
   var _alerts = false;
+
+  /// Whether Android lets the app post, for the training days.
+  var _allowed = false;
 
   /// They can be turned off in the phone's settings while this page waits.
   late final _lifecycle = AppLifecycleListener(onResume: _readAlerts);
@@ -58,7 +62,13 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _readAlerts() async {
     try {
       final on = await live.alertsOn();
-      if (mounted) setState(() => _alerts = on);
+      final allowed = await live.mayAlert();
+      if (mounted) {
+        setState(() {
+          _alerts = on;
+          _allowed = allowed;
+        });
+      }
     } catch (error) {
       if (mounted) showError(context, error);
     }
@@ -68,7 +78,15 @@ class _SettingsPageState extends State<SettingsPage> {
     final allowed = await live.setAlerts(on);
     if (!mounted) return;
     setState(() => _alerts = allowed);
+    if (allowed) setState(() => _allowed = true);
     if (on && !allowed) showError(context, "Allow notifications for Brawno in the phone's settings first.");
+  }
+
+  Future<void> _setTraining(bool on) async {
+    var done = true;
+    if (!await attempt(context, () async => done = await setTrainingAlert(on)) || !mounted) return;
+    if (done && on) setState(() => _allowed = true);
+    if (!done) showError(context, "Allow notifications for Brawno in the phone's settings first.");
   }
 
   /// Bytes in the download folder. It holds a few hundred files at most.
@@ -175,6 +193,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SectionTitle('Alerts'),
               SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts),
+              SwitchRow(
+                'Tell me on training days',
+                value: now.trainingAlert == true && _allowed,
+                onChanged: _setTraining,
+              ),
               // Signed in, what comes from other people has a page of its own.
               if (online case final part?)
                 ListenableBuilder(

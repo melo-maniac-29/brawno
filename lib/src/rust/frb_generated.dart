@@ -5113,7 +5113,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings dco_decode_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10) throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return Settings(
       theme: dco_decode_theme(arr[0]),
       pounds: dco_decode_bool(arr[1]),
@@ -5123,7 +5123,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       femaleBody: dco_decode_bool(arr[5]),
       welcomed: dco_decode_bool(arr[6]),
       noAlerts: dco_decode_bool(arr[7]),
-      weightSteps: dco_decode_Map_String_i_64_None(arr[8]),
+      trainingAlert: dco_decode_opt_box_autoadd_bool(arr[8]),
+      weightSteps: dco_decode_Map_String_i_64_None(arr[9]),
     );
   }
 
@@ -6790,6 +6791,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_femaleBody = sse_decode_bool(deserializer);
     var var_welcomed = sse_decode_bool(deserializer);
     var var_noAlerts = sse_decode_bool(deserializer);
+    var var_trainingAlert = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_weightSteps = sse_decode_Map_String_i_64_None(deserializer);
     return Settings(
       theme: var_theme,
@@ -6800,6 +6802,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       femaleBody: var_femaleBody,
       welcomed: var_welcomed,
       noAlerts: var_noAlerts,
+      trainingAlert: var_trainingAlert,
       weightSteps: var_weightSteps,
     );
   }
@@ -8182,6 +8185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.femaleBody, serializer);
     sse_encode_bool(self.welcomed, serializer);
     sse_encode_bool(self.noAlerts, serializer);
+    sse_encode_opt_box_autoadd_bool(self.trainingAlert, serializer);
     sse_encode_Map_String_i_64_None(self.weightSteps, serializer);
   }
 
