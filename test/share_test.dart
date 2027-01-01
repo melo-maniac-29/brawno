@@ -10,7 +10,6 @@ import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show PlannedSet, SetType, Values;
-import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -37,8 +36,6 @@ final workout = SharedWorkout(
     (exercise: 'Sixth exercise', weight: '10 kg', other: null),
   ],
   best: (exercise: 'Lat pulldown', weight: '47.5', unit: 'kg', reps: 10, other: null, before: '45 kg before'),
-  red: {'lats': 1.0, 'biceps': 0.6},
-  female: true,
 );
 final _day = DateTime(2026, 12, 30);
 
@@ -77,8 +74,6 @@ void main() {
       sets: 17,
       rows: workout.rows,
       best: workout.best,
-      red: workout.red,
-      female: true,
     );
     for (final shape in Shape.values) {
       for (final look in Look.values) {
@@ -104,8 +99,6 @@ void main() {
         (exercise: 'Anexercisenamethatgoesonandonwithoutaspace', weight: null, other: '12 times'),
       ],
       best: (exercise: 'ബാർബെൽ സ്ക്വാട്ട്', weight: '1000', unit: 'kg', reps: 10, other: null, before: '999 kg before'),
-      red: {'quads': 1.0},
-      female: false,
     );
     final week = SharedWeek(
       [
@@ -179,7 +172,6 @@ void main() {
     expect(shared.rows.single.weight, '47.5 kg');
     expect((shared.best?.weight, shared.best?.before), ('47.5', '45 kg before'));
     expect(shared.done, '40 min, 1 set');
-    expect(shared.red.keys, contains('lats'));
   });
 
   testWidgets('a warm-up set is in the count no more than in the rows', (t) async {
@@ -231,6 +223,13 @@ void main() {
     }))!;
   }
 
+  testWidgets('the first picture is white, and no figure is offered', (t) async {
+    final id = await twoWorkouts(t);
+    await t.show(SharePage(() => sharedWorkout(id)));
+    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Body'), findsNothing);
+  });
+
   testWidgets('nothing goes out until Share is tapped, then a picture 1080 wide in the chosen shape', (t) async {
     final id = await twoWorkouts(t);
     await t.show(SharePage(() => sharedWorkout(id)));
@@ -264,8 +263,8 @@ void main() {
   testWidgets('"Your best" is only there with a best', (t) async {
     final id = await t.core(() => lifted(DateTime(2026, 12, 30, 18)));
     await t.show(SharePage(() => sharedWorkout(id)));
-    expect(find.text('Words'), findsOneWidget);
-    expect(find.text('Body'), findsOneWidget);
+    // One look only, so nothing to choose.
+    expect(find.text('Words'), findsNothing);
     expect(find.text('New best'), findsNothing);
     expect(find.text('A new best'), findsNothing);
   });
@@ -275,12 +274,12 @@ void main() {
     final handle = t.ensureSemantics();
     await t.show(SharePage(() => sharedWorkout(id)));
     final tops = [
-      for (final name in ['Words', 'New best', 'Body']) t.getTopLeft(find.text(name)).dy,
+      for (final name in ['Words', 'New best']) t.getTopLeft(find.text(name)).dy,
     ];
     expect(tops.toSet(), hasLength(1));
     expect(t.getSemantics(find.text('Words')).flagsCollection.isSelected, ui.Tristate.isTrue);
-    await t.tapAndAnswer(find.text('Body'));
-    expect(t.getSemantics(find.text('Body')).flagsCollection.isSelected, ui.Tristate.isTrue);
+    await t.tapAndAnswer(find.text('New best'));
+    expect(t.getSemantics(find.text('New best')).flagsCollection.isSelected, ui.Tristate.isTrue);
     handle.dispose();
   });
 
@@ -293,7 +292,7 @@ void main() {
     expect(find.text('It becomes part of the picture'), findsOneWidget);
     await t.tapAndAnswer(find.text('A photo of yours'));
     expect(find.text('That picture could not be opened'), findsOneWidget);
-    expect(find.text('Dark'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
   });
 
   testWidgets('a past workout leads to its picture', (t) async {
@@ -340,7 +339,7 @@ void main() {
     expect(find.text('A new best'), findsOneWidget);
   });
 
-  testWidgets('a very long workout name keeps to its lines, and the body keeps its room', (t) async {
+  testWidgets('a very long workout name keeps to its lines', (t) async {
     final long = SharedWorkout(
       name: List.filled(14, 'shoulders and chest').join(' '),
       day: _day,
@@ -348,16 +347,12 @@ void main() {
       sets: 40,
       rows: workout.rows,
       best: workout.best,
-      red: {'quads': 1.0},
-      female: false,
     );
     for (final shape in Shape.values) {
       for (final look in Look.values) {
         await t.show(card(long, look: look, shape: shape));
         expect(t.takeException(), isNull, reason: '$shape $look');
       }
-      await t.show(card(long, look: Look.body, shape: shape));
-      expect(t.getSize(find.byType(PaintedBody).first).height, greaterThan(80), reason: '$shape');
     }
   });
 

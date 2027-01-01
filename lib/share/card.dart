@@ -2,14 +2,11 @@
 /// nothing goes out that was not seen.
 library;
 
-import 'dart:math';
-
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart' show Point;
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -27,7 +24,7 @@ enum Shape {
 
 enum Ground { dark, light, none, photo }
 
-enum Look { words, best, body }
+enum Look { words, best }
 
 /// What the person has left on the picture.
 typedef OnIt = ({bool weights, bool best, bool date, bool name});
@@ -57,16 +54,12 @@ class SharedWorkout extends Shared {
     required this.sets,
     required this.rows,
     required this.best,
-    required this.red,
-    required this.female,
   });
   final String name, length;
   final DateTime day;
   final int sets;
   final List<CardRow> rows;
   final Best? best;
-  final Map<String, double> red;
-  final bool female;
 
   String get done => sets == 0 ? length : '$length, ${plural(sets, 'set')}';
 }
@@ -162,7 +155,7 @@ class ShareCard extends StatelessWidget {
     this.shared, {
     super.key,
     this.look = Look.words,
-    this.ground = Ground.dark,
+    this.ground = Ground.light,
     this.shape = Shape.tall,
     this.on = everything,
     this.photo,
@@ -263,60 +256,30 @@ class ShareCard extends StatelessWidget {
     ]),
     final SharedWorkout w => switch (look) {
       Look.best when w.best != null && on.best => _best(w.best!, colors),
-      Look.body => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The body needs its room below.
-          _Big(w.name, 52, lines: shape == Shape.tall ? 3 : 2),
-          const SizedBox(height: 8),
-          Text(w.done, style: AppType.say),
-          const SizedBox(height: 12),
-          Expanded(child: _bodies(w)),
-        ],
-      ),
       _ => _words(w, colors),
     },
     final SharedWeek week => _fitted([
-      Text(plural(week.days.length, 'day'), style: AppType.question.copyWith(fontSize: 64, color: colors.mark)),
+      Text(plural(week.days.length, 'day'), style: AppType.question.copyWith(fontSize: 64)),
       const SizedBox(height: 8),
       Text('My whole week', style: AppType.say),
       const SizedBox(height: 24),
       for (final (:day, :name) in week.days)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: SizedBox(
-                  width: 10,
-                  height: 10,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(color: colors.mark, shape: const CircleBorder()),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '$day ', style: AppType.weight(600, 17)),
-                      TextSpan(text: name),
-                    ],
-                  ),
-                  style: _own(AppType.list.copyWith(color: colors.ink), name),
-                ),
-              ),
-            ],
+        _Line(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '$day ', style: AppType.weight(600, 17)),
+                TextSpan(text: name),
+              ],
+            ),
+            style: _own(AppType.list.copyWith(color: colors.ink), name),
           ),
         ),
     ]),
     final SharedYear year => _fitted([
       Text(year.title, style: AppType.say),
       const SizedBox(height: 20),
-      Text('${year.count}', style: AppType.time.copyWith(color: colors.mark)),
+      Text('${year.count}', style: AppType.time),
       const SizedBox(height: 12),
       Text('${year.count == 1 ? 'workout' : 'workouts'}, in ${plural(year.weeksWith, 'week')}', style: AppType.say),
       const SizedBox(height: 32),
@@ -331,7 +294,7 @@ class ShareCard extends StatelessWidget {
       _Big(lift.exercise, 44),
       const SizedBox(height: 12),
       if (on.weights) ...[
-        Text(lift.now, style: AppType.time.copyWith(color: colors.mark)),
+        Text(lift.now, style: AppType.time),
         const SizedBox(height: 12),
         Text('${lift.unit}. ${lift.then}', style: AppType.say),
         if (lift.points.length > 1) ...[
@@ -354,15 +317,14 @@ class ShareCard extends StatelessWidget {
       Text(w.done, style: AppType.say),
       const SizedBox(height: 24),
       for (final row in rows)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+        _Line(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
               Expanded(child: Text(row.exercise, style: _own(AppType.list.copyWith(fontSize: 19), row.exercise))),
               if (row.other ?? (on.weights ? row.weight : null) case final right?)
-                Text(right, style: AppType.weight(600, 19).copyWith(height: 1.25, color: colors.mark)),
+                Text(right, style: AppType.weight(600, 19).copyWith(height: 1.25)),
             ],
           ),
         ),
@@ -384,31 +346,15 @@ class ShareCard extends StatelessWidget {
     final before = best.weight != null && !on.weights ? null : best.before;
     return _fitted([
       const SizedBox(height: 40),
-      Text('A new best', style: AppType.weight(600, 22).copyWith(color: colors.mark)),
+      Text('A new best', style: AppType.weight(600, 22)),
       const SizedBox(height: 8),
       _Big(best.exercise, 44),
       const SizedBox(height: 12),
-      Text(number, style: AppType.time.copyWith(color: colors.mark)),
+      Text(number, style: AppType.time),
       const SizedBox(height: 12),
       if (under.isNotEmpty) Text(under, style: AppType.say.copyWith(fontSize: 22)),
       if (before != null) Text(before, style: dim),
     ]);
-  }
-
-  Widget _bodies(SharedWorkout w) {
-    final back = backFirst(w.red);
-    return LayoutBuilder(
-      builder: (context, room) {
-        final height = min(room.maxHeight, room.maxWidth / 2 / PaintedBody.ratio);
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            for (final side in [back, !back]) PaintedBody(w.red, female: w.female, back: side, height: height),
-          ],
-        );
-      },
-    );
   }
 
   Widget _foot(AppColors colors) {
@@ -426,6 +372,22 @@ class ShareCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A row of a list on the picture, with a hairline over it.
+class _Line extends StatelessWidget {
+  const _Line({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.colors.line)),
+    ),
+    child: child,
+  );
 }
 
 /// Large words that get smaller in steps of 4, not below 32, before they break inside a word.
@@ -473,7 +435,7 @@ class _Big extends StatelessWidget {
   }
 }
 
-/// The photo, cut off by an edge rising 6 degrees to the right.
+/// The photo, cut off straight.
 class _Photo extends StatelessWidget {
   const _Photo(this.image, this.at, {required this.height});
   final ImageProvider image;
@@ -483,11 +445,7 @@ class _Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
-    // The lower edge is round, as of a great circle.
-    child: ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.elliptical(ShareCard.width / 2, 36)),
-      child: Image(image: image, fit: BoxFit.cover, alignment: at, gaplessPlayback: true),
-    ),
+    child: Image(image: image, fit: BoxFit.cover, alignment: at, gaplessPlayback: true),
   );
 }
 
@@ -500,7 +458,6 @@ String cardSays(Shared shared, Look look, OnIt on, {Shape shape = Shape.tall, bo
   ].join(', '),
   final SharedWorkout w when look == Look.best && w.best != null && on.best =>
     'A new best, ${w.best!.exercise}, ${bestValue(w.best!, weights: on.weights)}',
-  final SharedWorkout w when look == Look.body => '${w.name}, ${w.done}, the body with the muscles trained',
   final SharedWorkout w => [
     w.name,
     w.done,

@@ -10,8 +10,8 @@ import 'package:path_provider/path_provider.dart';
 
 typedef Choices = ({Look look, Ground ground, Shape shape, OnIt on});
 
-/// The first time: words, dark, tall, and everything on it.
-const Choices firstChoices = (look: Look.words, ground: Ground.dark, shape: Shape.tall, on: everything);
+/// The first time: words, white, tall, and everything on it.
+const Choices firstChoices = (look: Look.words, ground: Ground.light, shape: Shape.tall, on: everything);
 
 /// Tests set it.
 Future<Directory> Function() choicesFolder = getApplicationSupportDirectory;
@@ -28,7 +28,7 @@ Future<Choices> loadChoices() async {
     return (
       look: named(Look.values, 'look', Look.words),
       // A photo is picked each time, so the picture does not open waiting for one.
-      ground: named([Ground.dark, Ground.light, Ground.none], 'ground', Ground.dark),
+      ground: named([Ground.dark, Ground.light, Ground.none], 'ground', Ground.light),
       shape: named(Shape.values, 'shape', Shape.tall),
       on: (weights: on('weights'), best: on('best'), date: on('date'), name: on('name')),
     );
