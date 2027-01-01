@@ -213,7 +213,7 @@ void main() {
     await tester.seeAll();
     await tester.touch(find.text('Change order'));
     // Far above the top of its part.
-    await tester.drag(find.byIcon(Icons.drag_handle).last, const Offset(0, -600));
+    await tester.drag(find.byWidgetPredicate((w) => w is Glyph && w.glyph == Glyphs.drag).last, const Offset(0, -600));
     await tester.pumpAndSettle();
     await tester.answer();
     expect([for (final e in live.workout!.exercises) e.exercise.id], [treadmill, pulldown, bench]);

@@ -359,15 +359,10 @@ void main() {
     await tester.usualWeek();
     await tester.load(const Scaffold(body: TodayPage()));
     final colors = tester.element(find.byType(DayBars)).colors;
-    // Monday was missed, Friday is to come: the same block.
-    final circles = [
-      for (final box in tester.widgetList<Container>(
-        find.descendant(of: find.byType(DayBars), matching: find.byType(Container)),
-      ))
-        if (box.constraints?.maxWidth == 32) box.decoration! as ShapeDecoration,
-    ];
-    expect([for (final circle in circles) circle.color], [null, null, colors.bg, null]);
-    expect(circles.first, circles.last);
+    // Monday was missed, Friday is to come: their dates look the same.
+    TextStyle date(DateTime day) =>
+        tester.widget<Text>(find.descendant(of: find.byType(DayBars), matching: find.text('${day.day}'))).style!;
+    expect(date(DateTime(2026, 12, 28)), date(DateTime(2027, 1, 1)));
     await tester.pumpWidget(const SizedBox());
     await tester.openWeek();
     for (final text in tester.widgetList<Text>(find.byType(Text))) {

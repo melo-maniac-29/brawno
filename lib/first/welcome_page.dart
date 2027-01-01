@@ -1,7 +1,5 @@
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/progress/backup_page.dart';
-import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -32,17 +30,11 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Night(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final c = context.colors;
-    // The sunrise gives way first where there is little room.
-    final screen = MediaQuery.sizeOf(context);
-    final sunrise = !isBigText(context) && screen.height >= 700;
     return Scaffold(
       body: Stack(
         children: [
-          if (sunrise) FirstSky(height: screen.height * 0.7, x: 0.72, y: 0.765, radius: 0.19),
           SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,7 +48,7 @@ class _WelcomePageState extends State<WelcomePage> {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: size.maxHeight - 4),
                         child: Column(
-                          mainAxisAlignment: sunrise ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.end,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Padding(padding: const EdgeInsets.only(top: 16), child: _Words(size.maxWidth - 48)),
@@ -74,7 +66,7 @@ class _WelcomePageState extends State<WelcomePage> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
                   child: Column(
                     children: [
                       BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),

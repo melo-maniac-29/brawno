@@ -5,6 +5,7 @@ import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 String sentLater() => 'Saved. ${online!.whyWaiting(DateTime.now())}';
@@ -122,12 +123,12 @@ Widget moreButton(
   required VoidCallback onBlocked,
 }) => IconButton(
   tooltip: 'More',
-  icon: const Icon(Icons.more_horiz),
+  icon: const Glyph(Glyphs.more),
   onPressed: () async {
     final chosen = await chooseOption<bool>(
       context,
       title: 'More',
-      options: [(true, Icons.flag_outlined, 'Report', null), (false, Icons.block, 'Block $person', null)],
+      options: [(true, Glyphs.flag, 'Report', null), (false, Glyphs.block, 'Block $person', null)],
     );
     if (chosen == null || !context.mounted) return;
     if (chosen) return report(context, plan: plan, id: reportId, name: reportName);

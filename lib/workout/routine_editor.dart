@@ -342,7 +342,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   index: index,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 12),
-                    child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle, color: dim)),
+                    child: SizedBox.square(dimension: 48, child: Glyph(Glyphs.drag, color: dim)),
                   ),
                 ),
               ),

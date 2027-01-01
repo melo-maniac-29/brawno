@@ -34,9 +34,9 @@ Future<void> somethingElse(BuildContext context, DateTime date, {required bool t
     context,
     title: name,
     options: [
-      (0, Icons.play_arrow, 'Start now', null),
-      (1, Icons.event, 'Put it on $day', 'Only this date changes'),
-      if (meets != null) (2, Icons.group_outlined, 'Train together', 'With friends, now or on a day'),
+      (0, Glyphs.play, 'Start now', null),
+      (1, Glyphs.today, 'Put it on $day', 'Only this date changes'),
+      if (meets != null) (2, Glyphs.friends, 'Train together', 'With friends, now or on a day'),
     ],
   );
   if (start == null || !context.mounted) return;

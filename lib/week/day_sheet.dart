@@ -44,7 +44,7 @@ Future<Choice?> pickWorkout(
       row: (plan) => WorkoutRow(plan, showPlace: true, onTap: () => pick((routine: null, plan: plan))),
       leading: [
         SheetTitle(title, about: about),
-        if (allowEmpty) SheetOption(Icons.add, 'Start with nothing in it', () => pick((routine: null, plan: null))),
+        if (allowEmpty) SheetOption(Glyphs.plus, 'Start with nothing in it', () => pick((routine: null, plan: null))),
         if (routines.list.isNotEmpty) const SectionTitle('Your workouts'),
         for (final routine in routines.list)
           DayRow(
@@ -53,11 +53,11 @@ Future<Choice?> pickWorkout(
               muscleLine(routine, routines.exercises),
               routineSummary(routine, routines.exercises),
             ].where((line) => line.isNotEmpty).join('. '),
-            trailing: Icons.chevron_right,
+            trailing: Glyphs.forward,
             onTap: () => pick((routine: routine, plan: null)),
           ),
         for (final friend in friends)
-          SheetOption(Icons.group_outlined, 'Shared by ${friend.name}', () async {
+          SheetOption(Glyphs.friends, 'Shared by ${friend.name}', () async {
             final found = await openSheet<Choice>(context, (context) => _Shared(friend.name, friend.plans));
             if (found != null && context.mounted) pick(found);
           }),
@@ -111,7 +111,10 @@ class CompareRow extends StatelessWidget {
             Expanded(
               child: Text(old ?? 'Rest', style: style.copyWith(color: c.dim)),
             ),
-            Icon(Icons.chevron_right, color: c.dim, semanticLabel: 'becomes'),
+            Semantics(
+              label: 'becomes',
+              child: Glyph(Glyphs.forward, size: 16, color: c.dim),
+            ),
             Expanded(child: Text(next ?? 'Rest', style: style)),
           ],
         ),
@@ -129,7 +132,7 @@ Future<String?> chooseDayOption(
   required Map<String, Exercise> exercises,
   required List<String> also,
   String copy = 'Only in your plan',
-  List<(String, IconData?, String, String?)> more = const [],
+  List<(String, Glyphs?, String, String?)> more = const [],
   String? about,
   String? editSays,
   String? seeSays,

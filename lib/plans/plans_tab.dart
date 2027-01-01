@@ -5,6 +5,7 @@ import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -191,7 +192,11 @@ class _PlansTabState extends State<PlansTab> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DayBars(barMarks(bars, today().weekday - 1), big: true, onTap: () => _open(WeekPage(id: plan.id))),
+          child: DayBars(
+            barMarks(bars, today().weekday - 1),
+            from: weekStart(today()),
+            onTap: () => _open(WeekPage(id: plan.id)),
+          ),
         ),
         const SizedBox(height: 8),
         for (var i = 0; i < 7; i++)

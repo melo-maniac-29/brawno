@@ -218,12 +218,12 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  prefixIcon: _searching ? null : Icon(Icons.search, size: 24, color: c.dim),
+                  prefixIcon: _searching ? null : Center(widthFactor: 1, child: Glyph(Glyphs.search, color: c.dim)),
                   suffixIcon: _text.text.isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Clear the search',
-                          icon: const Icon(Icons.close),
+                          icon: const Glyph(Glyphs.close),
                           onPressed: () => setState(_text.clear),
                         ),
                   // Large words leave no room for the count.

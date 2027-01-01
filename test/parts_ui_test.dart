@@ -66,8 +66,8 @@ void main() {
       ('47.5', AppType.number(4)),
       ('10', AppType.number(2)),
       ('8', AppType.number(1)),
-      ('Rest', AppType.word),
-      ('Done', AppType.word),
+      ('Rest', AppType.day),
+      ('Done', AppType.day),
       ('Lat pulldown', AppType.exercise),
     ]) {
       await tester.put(Headline(words, style));
@@ -105,14 +105,14 @@ void main() {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Headline('Rest', AppType.word),
+          Headline('Rest', AppType.day),
           Text('row', style: AppType.list),
         ],
       ),
       textScale: 2,
     );
-    expect(tester.renderObject<RenderParagraph>(find.text('Rest')).textScaler.scale(104), closeTo(124.8, 0.01));
-    expect(tester.getSize(find.text('row')).height, closeTo(17 * 1.25 * 2, 1));
+    expect(tester.renderObject<RenderParagraph>(find.text('Rest')).textScaler.scale(40), closeTo(48, 0.01));
+    expect(tester.getSize(find.text('row')).height, closeTo(24 * 2, 1));
   });
 
   testWidgets('every target is at least 48', (tester) async {
@@ -133,13 +133,13 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    expect(tester.getSize(find.byType(BigButton).first).height, 66);
-    expect(tester.getSize(find.byType(StepButton).first), const Size(62, 62));
+    expect(tester.getSize(find.byType(BigButton).first).height, 56);
+    expect(tester.getSize(find.byType(StepButton).first), const Size(52, 48));
     expect(find.bySemanticsLabel('This week, Monday done, Friday to do'), findsOneWidget);
     semantics.dispose();
   });
 
-  testWidgets('day bars name their days in one letter where three have no room', (tester) async {
+  testWidgets('day bars name their days in one letter', (tester) async {
     final semantics = tester.ensureSemantics();
     const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final week = [for (final day in names) (day: day, done: false, today: day == 'Thursday')];
@@ -149,7 +149,7 @@ void main() {
     expect(find.text('Mon'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^This week, Monday to do, .*Sunday to do\$')), findsOneWidget);
     await tester.put(DayBars(week, onTap: null));
-    expect(find.text('Wed'), findsOneWidget);
+    expect(find.text('W'), findsOneWidget);
     semantics.dispose();
   });
 

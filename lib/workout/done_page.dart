@@ -19,7 +19,6 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -146,22 +145,19 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: UnderStatusBar(
-      Skies.of(context, Time.done).sky,
-      child: SafeArea(
-        child: Loader(
-          load: _load,
-          // The way out is there also where the workout cannot be read.
-          failed: (message, again) => Column(
-            children: [
-              Expanded(child: ErrorNote(message, again)),
-              _closing,
-            ],
-          ),
-          builder: (context, data) => ListenableBuilder(
-            listenable: _team ?? const AlwaysStoppedAnimation(0),
-            builder: (context, _) => _body(context, data),
-          ),
+    body: SafeArea(
+      child: Loader(
+        load: _load,
+        // The way out is there also where the workout cannot be read.
+        failed: (message, again) => Column(
+          children: [
+            Expanded(child: ErrorNote(message, again)),
+            _closing,
+          ],
+        ),
+        builder: (context, data) => ListenableBuilder(
+          listenable: _team ?? const AlwaysStoppedAnimation(0),
+          builder: (context, _) => _body(context, data),
         ),
       ),
     ),
@@ -241,36 +237,25 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     );
     // With large words or little height they scroll, or little else would be seen.
     final small = isBigText(context) || MediaQuery.sizeOf(context).height < 700;
-    final sun = Skies.of(context, Time.done).sun;
-    final space = MediaQuery.sizeOf(context).height < 700 || isBigText(context) ? null : 140.0;
     final content = <Widget>[
-      Scene(
-        Time.done,
-        space: space,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The bars stand at the top and are read last.
-            if (planned && bars.isNotEmpty)
-              Semantics(
-                container: true,
-                traversalChildIdentifier: context,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: DayBars(
-                    barMarks(bars, -1),
-                    onTap: null,
-                    sun: sun,
-                    filling: filling < 0 ? null : (bar: filling, part: _fill),
-                  ),
-                ),
-              ),
-            SizedBox(height: space ?? 0),
-            heading,
-            SizedBox(height: space == null ? 40 : 90),
-          ],
+      // The week stands at the top and is read last.
+      if (planned && bars.isNotEmpty)
+        Semantics(
+          container: true,
+          traversalChildIdentifier: context,
+          child: across(
+            DayBars(
+              barMarks(bars, -1),
+              onTap: null,
+              from: weekStart(dayOf(workout.startedMs)),
+              filling: filling < 0 ? null : (bar: filling, part: _fill),
+            ),
+            top: 16,
+          ),
         ),
-      ),
+      const SizedBox(height: 16),
+      heading,
+      const SizedBox(height: 16),
       if (first) across(Text('That was the first one.', style: AppType.say), top: 8),
       if (!counted) across(Text('Only the warm-up this time. It is saved.', style: AppType.say), top: 8),
       across(

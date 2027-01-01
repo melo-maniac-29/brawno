@@ -552,7 +552,7 @@ void main() {
 
     // No week yet, so there is nothing to compare with.
     await tester.hit(find.text('Use this plan'));
-    await tester.until(find.text('Week'));
+    await tester.until(find.byType(DayBars));
     expect(await tester.names(), ['Full body 1', 'Full body 2']);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(homeTab.value, HomeTab.today.index);
@@ -586,7 +586,7 @@ void main() {
 
     await tester.hit(find.text('Use this plan'));
     await tester.hit(find.text('Change it'));
-    await tester.until(find.text('Week'));
+    await tester.until(find.byType(DayBars));
     final weeks = await tester.ask(store.weeks);
     expect({for (final w in weeks) w.name: w.active}, {'Old': false, 'Ana twice': true});
     expect(await tester.names(), ['Mine', 'Floor', 'Legs at home']);
@@ -1167,7 +1167,7 @@ void main() {
     await tester.settle();
     for (final name in ['Used', 'Both', 'Loose', 'Last']) {
       await tester.reach(find.text(name));
-      expect(find.text(name), findsOneWidget);
+      expect(find.widgetWithText(ValueRow, name), findsOneWidget);
     }
     expect(find.text('Kept only'), findsNothing);
     // Moving counts among all, the hidden one too.

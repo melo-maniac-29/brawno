@@ -132,7 +132,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           if (widget.source.own)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: Text('After your first time, what you lift shows here as a hill that grows.', style: dim),
+              child: Text('After your first time, what you lift shows here as a line.', style: dim),
             ),
         ],
       );

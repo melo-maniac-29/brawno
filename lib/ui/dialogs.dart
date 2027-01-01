@@ -67,7 +67,7 @@ Future<bool> confirm(
             read(0, _Asked(title, body)),
             const SizedBox(height: 16),
             for (final button in grave ? [keep, other] : [other, keep])
-              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: button),
+              Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 4), child: button),
           ],
         ),
       );
@@ -93,7 +93,7 @@ class _Asked extends StatelessWidget {
             TextSpan(
               children: [
                 for (final (i, words) in paragraph.split('**').indexed)
-                  TextSpan(text: words, style: i.isOdd ? AppType.weight(600, 16) : null),
+                  TextSpan(text: words, style: i.isOdd ? AppType.weight(600, 17) : null),
               ],
             ),
             style: AppType.text,
@@ -108,6 +108,7 @@ Future<T?> openSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  sheetAnimationStyle: AnimationStyle(duration: motion(context, 280)),
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
   // The button that opened it was about here; a double tap must not press what took its place.
   builder: (context) => Settle(child: SafeArea(child: builder(context))),
@@ -136,7 +137,7 @@ class SheetTitle extends StatelessWidget {
 /// One thing to do, with its sign. The one in use of several has the slanted mark.
 class SheetOption extends StatelessWidget {
   const SheetOption(this.icon, this.label, this.onTap, {super.key, this.under, this.selected});
-  final IconData? icon;
+  final Glyphs? icon;
 
   /// One of several to choose between: whether it is the one now.
   final bool? selected;
@@ -154,13 +155,13 @@ class SheetOption extends StatelessWidget {
         child: Row(
           spacing: 16,
           children: [
-            if (icon != null) Icon(icon, size: 22),
+            if (icon != null) Glyph(icon!, size: 22),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: AppType.weight(selected == false ? 400 : 650, 17)),
+                  Text(label, style: AppType.weight(selected == false ? 400 : 500, 17)),
                   if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                 ],
               ),
@@ -180,7 +181,7 @@ Future<T?> chooseOption<T>(
   required String title,
   String? about,
   Widget? shows,
-  required List<(T, IconData?, String, String?)> options,
+  required List<(T, Glyphs?, String, String?)> options,
   T? current,
 }) => openSheet<T>(
   context,
@@ -320,13 +321,13 @@ class _NameState extends State<_Name> {
           child: TextField(
             controller: _text,
             autofocus: true,
-            style: AppType.weight(650, 20),
+            style: AppType.list,
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: [LengthLimitingTextInputFormatter(80)],
             onSubmitted: (_) => _save(),
           ),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: BigButton('Save', _save)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 0), child: BigButton('Save', _save)),
       ],
     ),
   );

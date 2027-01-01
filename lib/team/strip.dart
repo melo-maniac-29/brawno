@@ -264,7 +264,7 @@ class _Note extends StatelessWidget {
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(text)),
           ),
         ),
-        IconButton(tooltip: 'Close', color: context.colors.ink, onPressed: close, icon: const Icon(Icons.close)),
+        IconButton(tooltip: 'Close', color: context.colors.ink, onPressed: close, icon: const Glyph(Glyphs.close)),
       ],
     ),
   );

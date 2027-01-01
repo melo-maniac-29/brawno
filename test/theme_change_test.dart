@@ -16,7 +16,6 @@ import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/rendering.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,21 +28,7 @@ List<String> drawnIn(WidgetTester tester, AppColors colors) {
   final found = <String>[];
   // The ink of one theme is the ground of the other, so words on a button are not a left-over.
   final now = identical(colors, AppColors.dark) ? AppColors.light : AppColors.dark;
-  // The night of the You page is dark in both themes.
-  bool onNight(RenderObject o) {
-    for (var p = o.parent; p != null; p = p.parent) {
-      if (p case RenderCustomPaint(painter: ScenePainter(time: Time.night))) return true;
-    }
-    return false;
-  }
-
   for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>()) {
-    if (onNight(paragraph)) {
-      // Pale in both themes: never the ink of a light page.
-      final said = paragraph.text.style?.color;
-      if (said != null) expect(said, isNot(AppColors.light.ink), reason: paragraph.text.toPlainText());
-      continue;
-    }
     paragraph.text.visitChildren((span) {
       final color = span.style?.color;
       if (span is TextSpan &&

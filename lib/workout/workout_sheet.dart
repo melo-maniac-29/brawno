@@ -136,7 +136,7 @@ class _WorkoutState extends State<_Workout> {
                       e,
                       handle: ReorderableDragStartListener(
                         index: i,
-                        child: const SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle)),
+                        child: const SizedBox.square(dimension: 48, child: Center(child: Glyph(Glyphs.drag))),
                       ),
                     ),
                 ],

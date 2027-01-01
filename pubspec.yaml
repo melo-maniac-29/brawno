@@ -49,6 +49,6 @@ flutter:
     - assets/licences/
     - PRIVACY.md
   fonts:
-    - family: HankenGrotesk
+    - family: Geist
       fonts:
-        - asset: assets/fonts/HankenGrotesk.ttf
+        - asset: assets/fonts/Geist.ttf

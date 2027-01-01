@@ -1,8 +1,8 @@
 /// The few shapes the new pages are built from.
 ///
-/// - Pills: [BigButton] (main: ink, second: quiet; one main to a page), [QuietAction] for the rest.
-/// - Rows: [ValueRow], name and one quiet line, value at the right; no cards, no lines between.
-/// - [StepButton] round minus and plus, [DayBars] the week, [PageTitle] and [PageHead] the top.
+/// - Buttons: [BigButton] (main: orange, one to a page; else quiet), [QuietAction] for a third thing.
+/// - Rows: [ValueRow], name and one quiet line, value at the right; a hairline above, no boxes.
+/// - [StepButton] minus and plus, [DayBars] the week, [PageTitle] and [PageHead] the top, [Glyph] the icons.
 ///
 /// A target is at least 48, large words reflow (isBigText), and colours come from the theme.
 library;
@@ -14,6 +14,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/week/week.dart' show today;
 import 'package:material_ui/material_ui.dart';
 
 /// Nothing, when the phone asks for less motion.
@@ -39,30 +40,17 @@ class Rise extends StatelessWidget {
   );
 }
 
-/// The orange button (one to a page), the soft one, the grey one on the rest's level, and the pale
-/// one that pairs with the soft one at a rest.
+/// The orange button (one to a page) and the quiet ones; the names say where a quiet one stands.
 enum BigKind { main, second, level, pale }
 
-/// The large pill. It stands 16 from the sides of the page.
+/// The large button, 56 high. It stands 24 from the sides of the page.
 class BigButton extends StatefulWidget {
-  const BigButton(
-    this.label,
-    this.onPressed, {
-    super.key,
-    this.kind = BigKind.main,
-    this.tall = false,
-    this.height,
-    this.says,
-  });
+  const BigButton(this.label, this.onPressed, {super.key, this.kind = BigKind.main, this.height = 56, this.says});
 
-  /// Instead of 66, or of 76 for the tall one.
-  final double? height;
+  final double height;
   final String label;
   final VoidCallback? onPressed;
   final BigKind kind;
-
-  /// The larger one of the workout.
-  final bool tall;
 
   /// Read out instead of [label].
   final String? says;
@@ -90,12 +78,7 @@ class _BigButtonState extends State<BigButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (background, words) = switch (widget.kind) {
-      BigKind.main => (c.hot, c.onHot),
-      BigKind.pale => (c.ink, c.bg),
-      BigKind.second => (c.up, c.ink),
-      BigKind.level => (c.bg, c.ink),
-    };
+    final (background, words) = widget.kind == BigKind.main ? (c.hot, c.onHot) : (c.up, c.ink);
     return Transform.scale(
       scaleX: _pressed ? 0.98 : 1,
       child: MediaQuery.withClampedTextScaling(
@@ -104,17 +87,17 @@ class _BigButtonState extends State<BigButton> {
           statesController: _states,
           onPressed: widget.onPressed,
           style: FilledButton.styleFrom(
-            minimumSize: Size(double.infinity, widget.height ?? (widget.tall ? 76 : 66)),
+            minimumSize: Size(double.infinity, widget.height),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,
-            shape: const StadiumBorder(),
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
             backgroundColor: background,
             foregroundColor: words,
             disabledBackgroundColor: c.up,
             disabledForegroundColor: c.dim,
             overlayColor: Colors.transparent,
-            textStyle: AppType.weight(600, widget.tall ? 22 : 20).copyWith(height: 1.25),
+            textStyle: AppType.weight(600, 17).copyWith(height: 24 / 17),
             elevation: 0,
           ),
           child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
@@ -165,9 +148,10 @@ class QuietAction extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         shape: const RoundedRectangleBorder(),
         alignment: centred ? Alignment.center : Alignment.centerLeft,
-        foregroundColor: c.ink,
+        // Under a button it steps back.
+        foregroundColor: centred ? c.dim : c.ink,
         disabledForegroundColor: c.dim,
-        textStyle: AppType.weight(650, small ? 14 : 16),
+        textStyle: AppType.weight(500, small ? 13 : 15),
       ),
       child: sign == null
           ? words
@@ -192,7 +176,7 @@ class PageHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 24, 0),
+    padding: const EdgeInsets.fromLTRB(4, 0, 24, 0),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
       child: Wrap(
@@ -219,16 +203,10 @@ class ChosenMark extends StatelessWidget {
   const ChosenMark({super.key});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 14,
-    height: 14,
-    child: DecoratedBox(
-      decoration: ShapeDecoration(color: context.colors.ink, shape: const CircleBorder()),
-    ),
-  );
+  Widget build(BuildContext context) => Glyph(Glyphs.check, size: 20, color: context.colors.ink);
 }
 
-/// The title of a page, large and leaning, with at most one thing to do at its right.
+/// The title of a page, large, with at most one thing to do at its right.
 class PageTitle extends StatelessWidget {
   const PageTitle(this.title, {super.key, this.action});
   final String title;
@@ -281,23 +259,23 @@ class ValueRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(name, style: AppType.weight(600, 19).copyWith(color: pale ? dim : null, height: 1.2)),
+        Text(name, style: AppType.list.copyWith(color: pale ? dim : null)),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
-    final now = value == null ? null : Text(value!, style: AppType.weight(650, 16));
+    final now = value == null ? null : Text(value!, style: AppType.list);
     // A long value takes a second line before it pushes the name away.
     final beside = value == null
         ? null
         : ConstrainedBox(
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.55),
-            child: Text(value!, textAlign: TextAlign.end, style: AppType.weight(650, 16)),
+            child: Text(value!, textAlign: TextAlign.end, style: AppType.list),
           );
     final end = forward ? Glyph(Glyphs.forward, size: 16, color: dim) : null;
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 78),
+      constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
+        padding: EdgeInsets.symmetric(vertical: 8),
         child: now != null && isBigText(context)
             ? Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -314,8 +292,15 @@ class ValueRow extends StatelessWidget {
               ),
       ),
     );
-    // A width of its own, also where the page gives none.
-    final wide = SizedBox(width: double.infinity, child: row);
+    // A width of its own, also where the page gives none. The hairline keeps to the margins.
+    final wide = Container(
+      width: double.infinity,
+      margin: EdgeInsets.symmetric(horizontal: side),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.line)),
+      ),
+      child: row,
+    );
     if (onTap == null) return MergeSemantics(child: wide);
     return MergeSemantics(
       child: Semantics(
@@ -327,18 +312,15 @@ class ValueRow extends StatelessWidget {
   }
 }
 
-/// Minus or plus. Holding it repeats.
+/// Minus or plus, 52 by 40 to the eye and 48 high to the finger. Holding it repeats.
 class StepButton extends StatefulWidget {
-  const StepButton(this.glyph, this.says, this.onStep, {super.key, this.wide = false, this.onLevel = false});
+  const StepButton(this.glyph, this.says, this.onStep, {super.key, this.wide = false});
   final Glyphs glyph;
   final String says;
   final VoidCallback? onStep;
 
   /// As wide as it is given, for large text.
   final bool wide;
-
-  /// On the rest's level, where it is as dark as the page.
-  final bool onLevel;
 
   @override
   State<StepButton> createState() => _StepButtonState();
@@ -387,12 +369,18 @@ class _StepButtonState extends State<StepButton> {
         onTapUp: (_) => _stop(),
         onTapCancel: _stop,
         onTap: widget.onStep == null ? null : tap,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(color: widget.onLevel ? c.bg : c.up, shape: const StadiumBorder()),
-          child: SizedBox(
-            width: widget.wide ? double.infinity : 62,
-            height: 62,
-            child: Center(child: Glyph(widget.glyph, color: widget.onStep == null ? c.dim : c.ink)),
+        child: SizedBox(
+          width: widget.wide ? double.infinity : 52,
+          height: 48,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: c.up, borderRadius: BorderRadius.circular(10)),
+              child: SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: Center(child: Glyph(widget.glyph, size: 20, color: widget.onStep == null ? c.dim : c.ink)),
+              ),
+            ),
           ),
         ),
       ),
@@ -442,10 +430,10 @@ class SetMark extends StatelessWidget {
       height: 10,
       decoration: ShapeDecoration(
         color: mark.done
-            ? c.hot
-            : mark.current
             ? c.ink
-            : c.planned,
+            : mark.current
+            ? c.planned
+            : c.up2,
         shape: const StadiumBorder(),
       ),
     );
@@ -455,21 +443,19 @@ class SetMark extends StatelessWidget {
 /// A day with a workout.
 typedef DayBar = ({String day, bool done, bool today});
 
-/// The week, as one button: a circle for each day with a workout and a dot for the others.
+/// The week, as one button: each day's letter over its date, a tick where a workout was done, training
+/// days in ink, rest days grey and a rule under today.
 class DayBars extends StatelessWidget {
-  const DayBars(this.days, {super.key, required this.onTap, this.filling, this.sun, this.big = false});
+  const DayBars(this.days, {super.key, required this.onTap, this.from, this.filling});
   final List<DayBar> days;
 
-  /// Given on a sky, where the marks are drawn in its ink.
-  final Color? sun;
-
-  /// The larger week of a page of its own.
-  final bool big;
+  /// The week's first day, for the dates. Without it a training day is a dot and a rest day a line.
+  final DateTime? from;
 
   /// Null where the bars only show.
   final VoidCallback? onTap;
 
-  /// The day whose workout was just finished, and how much of its bar is filled.
+  /// The day whose workout was just finished, and how much of its tick is drawn.
   final ({int bar, Animation<double> part})? filling;
 
   @override
@@ -484,42 +470,67 @@ class DayBars extends StatelessWidget {
             ? 'today'
             : 'to do'}',
     ].join(', ');
-    Widget circle(double size, Color? color, {BorderSide side = BorderSide.none, Widget? child}) => Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: ShapeDecoration(
-        color: color,
-        shape: CircleBorder(side: side),
-      ),
-      child: child,
-    );
-    final size = big ? 42.0 : 32.0;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (done_, onDone) = dark ? (c.hot, c.onHot) : (c.ink, c.bg);
-    // A day without training is a small dot; [i] is where the day is in [days].
-    Widget mark(int i) {
-      if (i < 0) return circle(6, sun == null ? c.up2 : c.ink);
-      final d = days[i];
-      final tick = Glyph(Glyphs.check, size: size / 2, stroke: 3.2, color: onDone);
-      // Today is filled and ringed, a day to come is only ringed.
-      Widget toCome() => d.today
-          ? circle(size, sun == null ? c.hot : c.bg, side: BorderSide(color: c.ink, width: 3))
-          : circle(size, null, side: BorderSide(color: sun == null ? c.planned : c.ink, width: 2.5));
-      if (!d.done) return toCome();
-      final done = circle(size, done_, child: tick);
-      final part = filling?.bar == i ? filling!.part : null;
-      if (part == null) return done;
-      return AnimatedBuilder(
-        animation: part,
-        builder: (context, _) => Stack(
-          children: [
-            toCome(),
-            ClipRect(clipper: _FromLeft(part.value), child: done),
-          ],
-        ),
-      );
-    }
+    final on = today(), todays = weekdayNames[on.weekday - 1];
+    final column = [
+      for (final (i, name) in weekdayNames.indexed)
+        () {
+          final at = days.indexWhere((d) => d.day == name);
+          final d = at < 0 ? null : days[at];
+          final now = d?.today ?? (from != null && name == todays && _sameWeek(from!, on));
+          final strong = now || d != null;
+          final date = from == null ? null : DateTime(from!.year, from!.month, from!.day + i).day;
+          Widget mark = date != null
+              ? Text(
+                  '$date',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppType.weight(
+                    now ? 700 : (d != null ? 600 : 400),
+                    17,
+                  ).copyWith(color: strong ? c.ink : c.dim),
+                )
+              : Container(
+                  width: d == null ? 8 : 6,
+                  height: d == null ? 1.5 : 6,
+                  decoration: BoxDecoration(color: d == null ? c.planned : c.ink, shape: BoxShape.rectangle),
+                );
+          if (d != null && d.done) {
+            final tick = Glyph(Glyphs.check, size: 20, stroke: 2, color: c.ink);
+            final part = filling?.bar == at ? filling!.part : null;
+            mark = part == null
+                ? tick
+                : AnimatedBuilder(
+                    animation: part,
+                    builder: (context, _) => ClipRect(clipper: _FromLeft(part.value), child: tick),
+                  );
+          }
+          return SizedBox(
+            width: 36,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    name.substring(0, 1),
+                    style: AppType.weight(now ? 700 : 500, 13).copyWith(height: 16 / 13, color: now ? c.ink : c.dim),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 36,
+                  width: 36,
+                  child: Center(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: mark),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Container(width: 20, height: 2, color: now ? c.ink : null),
+              ],
+            ),
+          );
+        }(),
+    ];
 
     return Semantics(
       container: true,
@@ -529,65 +540,18 @@ class DayBars extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            // Larger words than this would not fit even as one letter.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.4,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  // Three letters, or one for every day where the widest has no room. The screen reader
-                  // hears the whole names either way.
-                  final room = box.maxWidth / weekdayNames.length - 2;
-                  final painter = TextPainter(
-                    textDirection: TextDirection.ltr,
-                    textScaler: MediaQuery.textScalerOf(context),
-                  );
-                  var letters = 3;
-                  for (final day in weekdayNames) {
-                    painter
-                      ..text = TextSpan(
-                        text: day.substring(0, 3),
-                        style: DefaultTextStyle.of(context).style.merge(AppType.weight(600, 13)),
-                      )
-                      ..layout();
-                    if (painter.width > room) letters = 1;
-                  }
-                  painter.dispose();
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final day in weekdayNames)
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 4,
-                            children: [
-                              SizedBox(
-                                height: size,
-                                child: Center(child: mark(days.indexWhere((d) => d.day == day))),
-                              ),
-                              Text(
-                                day.substring(0, letters),
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.visible,
-                                style: AppType.weight(600, 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
+        // Larger than this a date would not fit its column; the screen reader hears the days.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: column),
         ),
       ),
     );
+  }
+
+  static bool _sameWeek(DateTime from, DateTime on) {
+    final days = on.difference(from).inDays;
+    return days >= 0 && days < 7;
   }
 }
 
@@ -638,11 +602,41 @@ class _Rising extends CustomClipper<Path> {
   bool shouldReclip(_Rising old) => false;
 }
 
-/// The thin signs of the frames, drawn on a grid of 24.
-enum Glyphs { check, down, forward, back, minus, plus, list, undo, erase }
+/// The icons: a grid of 24, one line of 1.6 with round ends, nothing filled.
+enum Glyphs {
+  check,
+  down,
+  forward,
+  back,
+  minus,
+  plus,
+  list,
+  undo,
+  erase,
+  today,
+  plans,
+  friends,
+  you,
+  settings,
+  addPerson,
+  removePerson,
+  share,
+  more,
+  search,
+  close,
+  play,
+  link,
+  flag,
+  block,
+  bin,
+  drag,
+  home,
+  gym,
+  gentle,
+}
 
 class Glyph extends StatelessWidget {
-  const Glyph(this.glyph, {super.key, this.size = 24, this.stroke = 2, this.color});
+  const Glyph(this.glyph, {super.key, this.size = 24, this.stroke = 1.6, this.color});
   final Glyphs glyph;
   final double size, stroke;
   final Color? color;
@@ -669,9 +663,13 @@ class _GlyphPainter extends CustomPainter {
       }
     }
 
+    void ring(double x, double y, double r) => p.addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
+    void box(double x, double y, double w, double h, double r) =>
+        p.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)));
+
     switch (glyph) {
       case Glyphs.check:
-        line([5, 12.5, 9.5, 17, 19, 7.5]);
+        line([5.5, 12.5, 10, 17, 18.5, 8]);
       case Glyphs.down:
         line([6, 9, 12, 15, 18, 9]);
       case Glyphs.forward:
@@ -697,6 +695,107 @@ class _GlyphPainter extends CustomPainter {
         p.addPolygon(const [Offset(9, 6), Offset(20, 6), Offset(20, 18), Offset(9, 18), Offset(3, 12)], true);
         line([12, 10, 16, 14]);
         line([16, 10, 12, 14]);
+      case Glyphs.today:
+        box(4, 5.5, 16, 14.5, 3.5);
+        line([4, 10.5, 20, 10.5]);
+        line([8.5, 3.5, 8.5, 7]);
+        line([15.5, 3.5, 15.5, 7]);
+      case Glyphs.plans:
+        for (final y in [7.0, 12.0, 17.0]) {
+          line([9.5, y, 19.5, y]);
+          ring(5, y, 0.3);
+        }
+      case Glyphs.friends:
+        ring(9, 8.5, 3.25);
+        p
+          ..moveTo(3, 19.5)
+          ..cubicTo(3.3, 16.2, 5.7, 14, 9, 14)
+          ..cubicTo(12.3, 14, 14.7, 16.2, 15, 19.5)
+          ..moveTo(15.2, 5.6)
+          ..cubicTo(18.4, 6.2, 18.9, 10.6, 15.8, 11.5)
+          ..moveTo(17.5, 14.4)
+          ..cubicTo(19.5, 15.1, 20.8, 16.9, 21, 19.5);
+      case Glyphs.you:
+        ring(12, 8.5, 3.5);
+        p
+          ..moveTo(5, 20)
+          ..cubicTo(5.4, 16.4, 8.2, 14, 12, 14)
+          ..cubicTo(15.8, 14, 18.6, 16.4, 19, 20);
+      case Glyphs.settings:
+        line([4, 8, 13, 8]);
+        line([17, 8, 20, 8]);
+        line([4, 16, 7, 16]);
+        line([11, 16, 20, 16]);
+        ring(15, 8, 2);
+        ring(9, 16, 2);
+      case Glyphs.addPerson || Glyphs.removePerson:
+        ring(10, 8.5, 3.25);
+        p
+          ..moveTo(4, 19.5)
+          ..cubicTo(4.3, 16.2, 6.7, 14, 10, 14)
+          ..cubicTo(11.4, 14, 12.6, 14.4, 13.6, 15.1);
+        line([15, 16.5, 21, 16.5]);
+        if (glyph == Glyphs.addPerson) line([18, 13.5, 18, 19.5]);
+      case Glyphs.share:
+        line([12, 14.5, 12, 4]);
+        line([8, 7.5, 12, 3.5, 16, 7.5]);
+        p
+          ..moveTo(5, 12)
+          ..lineTo(5, 17.5)
+          ..quadraticBezierTo(5, 20, 7.5, 20)
+          ..lineTo(16.5, 20)
+          ..quadraticBezierTo(19, 20, 19, 17.5)
+          ..lineTo(19, 12);
+      case Glyphs.more:
+        for (final x in [6.0, 12.0, 18.0]) {
+          ring(x, 12, 0.4);
+        }
+      case Glyphs.search:
+        ring(11, 11, 6);
+        line([15.5, 15.5, 20, 20]);
+      case Glyphs.close:
+        line([6, 6, 18, 18]);
+        line([18, 6, 6, 18]);
+      case Glyphs.play:
+        p.addPolygon(const [Offset(8, 5.5), Offset(18.5, 12), Offset(8, 18.5)], true);
+      case Glyphs.link:
+        p
+          ..moveTo(10, 14)
+          ..cubicTo(8.5, 12.5, 8.5, 10.5, 10, 9)
+          ..lineTo(13, 6)
+          ..cubicTo(16, 3, 21, 8, 18, 11)
+          ..lineTo(16.5, 12.5)
+          ..moveTo(14, 10)
+          ..cubicTo(15.5, 11.5, 15.5, 13.5, 14, 15)
+          ..lineTo(11, 18)
+          ..cubicTo(8, 21, 3, 16, 6, 13)
+          ..lineTo(7.5, 11.5);
+      case Glyphs.flag:
+        line([6, 21, 6, 4, 18, 4, 15, 8.5, 18, 13, 6, 13]);
+      case Glyphs.block:
+        ring(12, 12, 8);
+        line([6.4, 6.4, 17.6, 17.6]);
+      case Glyphs.bin:
+        line([5, 7, 19, 7]);
+        line([9.5, 7, 9.5, 4.5, 14.5, 4.5, 14.5, 7]);
+        line([7, 7, 8, 20, 16, 20, 17, 7]);
+      case Glyphs.drag:
+        line([5, 9, 19, 9]);
+        line([5, 15, 19, 15]);
+      case Glyphs.home:
+        line([4, 11, 12, 4, 20, 11]);
+        line([6, 9.5, 6, 20, 18, 20, 18, 9.5]);
+      case Glyphs.gym:
+        line([4, 9.5, 4, 14.5]);
+        line([7.5, 7, 7.5, 17]);
+        line([7.5, 12, 16.5, 12]);
+        line([16.5, 7, 16.5, 17]);
+        line([20, 9.5, 20, 14.5]);
+      case Glyphs.gentle:
+        ring(12, 5.5, 2);
+        line([5, 10, 19, 10]);
+        line([12, 10, 12, 15, 8, 20]);
+        line([12, 15, 16, 20]);
     }
     return p;
   }

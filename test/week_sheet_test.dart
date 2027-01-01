@@ -6,6 +6,7 @@ import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/routine_page.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fonts.dart';
@@ -20,7 +21,7 @@ extension on WidgetTester {
   /// The week sheet, over Today.
   Future<void> openSheet() async {
     await load(_page);
-    await hit(find.text('Week'));
+    await hit(find.byType(DayBars));
   }
 }
 
@@ -85,7 +86,7 @@ void main() {
     await tester.hit(find.text('Rest on Friday'));
     var days = await tester.core(() => viewWeek(date(3)));
     expect((days[4].routineId, days[4].changed), (null, true));
-    await tester.hit(find.text('Week'));
+    await tester.hit(find.byType(DayBars));
     await tester.hit(find.text('Friday'));
     await tester.hit(find.text('Back to the plan'));
     days = await tester.core(() => viewWeek(date(3)));
@@ -137,7 +138,7 @@ void main() {
     await tester.load(_page, textScale: 2);
     tester.view.physicalSize = const Size(320, 568);
     await tester.answer();
-    await tester.hit(find.text('Week'));
+    await tester.hit(find.byType(DayBars));
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(find.text('Change my plan'), 200, scrollable: find.byType(Scrollable).last);
     expect(tester.takeException(), isNull);

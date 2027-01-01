@@ -285,7 +285,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                   TextAction(
                     'Add a link',
                     () => setState(() => _urls.add(TextEditingController()..addListener(_typed))),
-                    icon: Icons.add,
+                    icon: Glyphs.plus,
                   ),
                 const SizedBox(height: 8),
               ],

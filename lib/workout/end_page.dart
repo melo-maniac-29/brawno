@@ -5,9 +5,7 @@ import 'dart:async';
 
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
@@ -40,8 +38,6 @@ class _End extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // With little height or large words there is no room for the sky.
-    final sky = !isBigText(context) && MediaQuery.sizeOf(context).height >= 720;
     final name = readAt(1, Headline(title, AppType.day, header: true));
     final body = LayoutBuilder(
       builder: (context, room) => SingleChildScrollView(
@@ -56,7 +52,8 @@ class _End extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!sky) ...[name, const SizedBox(height: 20)],
+                    name,
+                    const SizedBox(height: 20),
                     readAt(2, Text(line, style: AppType.say)),
                     if (left case final left?) ...[
                       const SizedBox(height: 10),
@@ -74,40 +71,12 @@ class _End extends StatelessWidget {
     final foot = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: readAt(1, button)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 0), child: readAt(1, button)),
         if (action case final action?) Center(child: readAt(2, action)),
         const SizedBox(height: 12),
       ],
     );
-    if (!sky) return WorkoutFrame(header: header, body: body, foot: foot);
-    // The day's sky with its sun, as on Today, up to the edge of the screen.
-    return UnderStatusBar(
-      Skies.of(context, Time.day).sky,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Scene(
-              Time.day,
-              // Either sun stands whole above the words.
-              space: Theme.of(context).brightness == Brightness.dark ? 132 : 76,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  readAt(3, header),
-                  const SizedBox(height: 164),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: name),
-                  const SizedBox(height: 96),
-                ],
-              ),
-            ),
-            TeamStrip(header.actions.together),
-            Expanded(child: readAt(1, body)),
-            readAt(2, foot),
-          ],
-        ),
-      ),
-    );
+    return WorkoutFrame(header: header, body: body, foot: foot);
   }
 }
 
@@ -172,8 +141,8 @@ class _AllDonePageState extends State<AllDonePage> {
             )
           : null,
       button: any
-          ? BigButton('Finish', () => actions.finishDone(updatePlan: _changed && _updatePlan), tall: true)
-          : BigButton('Add an exercise', actions.addExercises, tall: true),
+          ? BigButton('Finish', () => actions.finishDone(updatePlan: _changed && _updatePlan))
+          : BigButton('Add an exercise', actions.addExercises),
       action: any ? QuietAction('Add an exercise', actions.addExercises) : null,
     );
   }
@@ -188,6 +157,6 @@ class EmptyPage extends StatelessWidget {
     header: WorkoutHeader(actions, undo: false, right: QuietAction('Discard', actions.discard)),
     title: 'What are you doing first?',
     line: 'Next time, your weights will be waiting.',
-    button: BigButton('Add an exercise', actions.addExercises, tall: true),
+    button: BigButton('Add an exercise', actions.addExercises),
   );
 }

@@ -1,6 +1,7 @@
 /// The rows of the week, the plans and their exercises.
 ///
-/// [PictureRow] is the row of the quiet pages, [DayRow] a day of a week or plan, [NameRow] a name. Space divides them, not lines.
+/// [PictureRow] is a row with a face or picture, [DayRow] a day of a week or plan, [NameRow] a name. A hairline
+/// divides them.
 library;
 
 import 'package:fit_app/ui/page.dart';
@@ -28,7 +29,7 @@ class DayRow extends StatelessWidget {
   final String? day;
   final String name;
   final String? under;
-  final IconData? trailing;
+  final Glyphs? trailing;
   final VoidCallback? onTap;
 
   /// Today.
@@ -46,7 +47,7 @@ class DayRow extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final big = isBigText(context);
-    final style = text.headlineMedium!.copyWith(fontSize: 22, height: 1.1, color: off ? c.dim : null);
+    final style = AppType.list.copyWith(color: off ? c.dim : null);
     final words = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,7 +58,7 @@ class DayRow extends StatelessWidget {
       ],
     );
     final row = Container(
-      constraints: BoxConstraints(minHeight: compact ? 56 : 80),
+      constraints: BoxConstraints(minHeight: compact ? 48 : 64),
       padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
       decoration: BoxDecoration(color: lifted ? c.up : null),
       child: Row(
@@ -73,7 +74,7 @@ class DayRow extends StatelessWidget {
               ),
             ),
           Expanded(child: words),
-          if (trailing != null) Icon(trailing, color: c.dim, size: 22),
+          if (trailing != null) Glyph(trailing!, color: c.dim, size: 16),
         ],
       ),
     );
@@ -135,8 +136,8 @@ class NameRow extends StatelessWidget {
   }
 }
 
-/// The row of the quiet pages: a round picture, a name with one grey line, and at the right a value
-/// or the way on. At least 78 high; with large words the value goes below.
+/// A row with a round picture: a name with one grey line, and at the right a value or the way on. At
+/// least 64 high; with large words the value goes below.
 class PictureRow extends StatelessWidget {
   const PictureRow(this.name, {super.key, this.picture, this.under, this.value, this.onTap, this.forward = false});
   final String name;
@@ -146,18 +147,18 @@ class PictureRow extends StatelessWidget {
   final bool forward;
 
   /// Across the round picture.
-  static const round = 58.0;
+  static const round = 44.0;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final big = isBigText(context);
-    final end = value == null ? null : Text(value!, style: AppType.weight(600, 18));
+    final end = value == null ? null : Text(value!, style: AppType.list);
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+        Text(name, style: AppType.list),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: c.dim)),
         if (big && end != null) end,
       ],
@@ -167,12 +168,15 @@ class PictureRow extends StatelessWidget {
         button: onTap != null,
         child: InkWell(
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 78, minWidth: double.infinity),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 64, minWidth: double.infinity),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.line)),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
-                spacing: 14,
+                spacing: 16,
                 children: [
                   if (picture != null && !big)
                     ClipOval(

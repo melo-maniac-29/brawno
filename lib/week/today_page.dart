@@ -17,7 +17,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -420,10 +419,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   Widget _finished(BuildContext context, _Data data, DayPlan day, DoneWorkout done) {
     final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
     return _Layout(
-      sky: Time.done,
       bars: _bars(context, data),
       body: [
-        _title('Done', style: AppType.word),
+        _title('Done'),
         _said(context, data, day, '${done.name}, ${timeBetween(done.startedMs, done.endedMs)}', _next(data)),
       ],
       action: QuietAction('Train something else', () => somethingElse(context, date, todays: true)),
@@ -438,7 +436,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     return _Layout(
       bars: _bars(context, data),
       body: [
-        _title('Rest', style: AppType.word),
+        _title('Rest'),
         if (open == null) ...[
           _said(context, data, day, 'Nothing to do today.', ''),
           _nextRow(data),
@@ -451,9 +449,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             '${open.name}, ${routineMinutes(open, data.routines.exercises)} min',
           ),
       ],
-      button: open == null
-          ? null
-          : BigButton('Do it today', () => openWorkout(context, routineId: open.id), kind: BigKind.second),
+      button: open == null ? null : BigButton('Do it today', () => openWorkout(context, routineId: open.id)),
       action: QuietAction(
         open == null ? 'Train today' : 'Something else',
         () => somethingElse(context, date, todays: true),
@@ -667,29 +663,11 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       running: data.running != null,
     ));
     final still = MediaQuery.disableAnimationsOf(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 6, 0),
-            child: Builder(
-              builder: (context) => DayBars(
-                barMarks(days, todays),
-                sun: context.dependOnInheritedWidgetOfExactType<_Sun>()?.colour,
-                onTap: week,
-                filling: still || filled < 0 ? null : (bar: filled, part: _fill),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 8, right: 12),
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.4,
-            child: QuietAction('Week', week, glyph: Glyphs.forward, small: true),
-          ),
-        ),
-      ],
+    return DayBars(
+      barMarks(days, todays),
+      from: weekStart(data.today),
+      onTap: week,
+      filling: still || filled < 0 ? null : (bar: filled, part: _fill),
     );
   }
 
@@ -753,7 +731,6 @@ Widget _read(double order, Widget child) =>
 class _Layout extends StatelessWidget {
   const _Layout({
     required this.body,
-    this.sky = Time.day,
     this.bars,
     this.list = const [],
     this.listGap = 24,
@@ -762,8 +739,6 @@ class _Layout extends StatelessWidget {
     this.entry,
     this.changes = true,
   });
-
-  final Time sky;
 
   /// Whether what a trainer changed is said here.
   final bool changes;
@@ -797,17 +772,7 @@ class _Layout extends StatelessWidget {
     Widget? entry,
     bool changes,
   ) {
-    // The scene gives way first where there is little height or the words are large.
-    // With nothing to list the sky is the page: a high sun and more of the hills.
-    final cramped = MediaQuery.sizeOf(context).height < 700 || isBigText(context);
-    final space = cramped ? null : (list.isEmpty ? 190.0 : 80.0);
-    // Under the words, so that none of them stands on a hill.
-    final hills = cramped ? 36.0 : (list.isEmpty ? 120.0 : 48.0);
-    final sun = Skies.of(context, sky).sun;
-    return UnderStatusBar(
-      Skies.of(context, sky).sky,
-      child: _page(context, bars, body, list, listGap, button, action, entry, changes, space, hills, sun),
-    );
+    return _page(context, bars, body, list, listGap, button, action, entry, changes);
   }
 
   Widget _page(
@@ -820,9 +785,6 @@ class _Layout extends StatelessWidget {
     Widget? action,
     Widget? entry,
     bool changes,
-    double? space,
-    double hills,
-    Color sun,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -834,29 +796,13 @@ class _Layout extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Scene(
-                  sky,
-                  space: space,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (bars case final bars?)
-                        _read(6, _Sun(sun, bars))
-                      else
-                        SizedBox(height: space == null ? 20 : 80),
-                      SizedBox(height: space ?? 0),
-                      _read(
-                        1,
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: body.take(1).toList(),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: hills),
-                    ],
+                if (bars case final bars?)
+                  _read(6, Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 0), child: bars)),
+                _read(
+                  1,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 36, 24, 0),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body.take(1).toList()),
                   ),
                 ),
                 _read(
@@ -910,15 +856,6 @@ class _Layout extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The colour of a day done, handed to the week on a sky.
-class _Sun extends InheritedWidget {
-  const _Sun(this.colour, Widget child) : super(child: child);
-  final Color colour;
-
-  @override
-  bool updateShouldNotify(_Sun old) => old.colour != colour;
 }
 
 /// An exercise of today with its picture and the weight it will be offered.

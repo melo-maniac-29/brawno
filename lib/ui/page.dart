@@ -121,7 +121,7 @@ class _LoaderState<T> extends State<Loader<T>> {
               children: [
                 ?widget.header,
                 const Expanded(child: SingleChildScrollView(child: _NotLoaded())),
-                Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: _again()),
+                Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: _again()),
               ],
             )
           : _inPart(),
@@ -144,7 +144,7 @@ class _LoaderState<T> extends State<Loader<T>> {
           ErrorNote('That did not load.', _load)
         else ...[
           const _NotLoaded(),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _again()),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: _again()),
         ],
       ],
     );
@@ -257,7 +257,7 @@ class PageTop extends StatelessWidget {
         ? null
         : Semantics(header: true, child: Text(title!, style: Theme.of(context).textTheme.headlineMedium));
     return Padding(
-      padding: EdgeInsets.fromLTRB(back ? 8 : 24, 8, 12, 0),
+      padding: EdgeInsets.fromLTRB(back ? 4 : 24, 8, 12, 0),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56, minWidth: double.infinity),
         child: Wrap(
@@ -289,8 +289,7 @@ class BackArrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Back',
-    color: context.colors.ink,
-    icon: const Icon(Icons.chevron_left, size: 28),
+    icon: Glyph(Glyphs.back, color: context.colors.ink),
     onPressed: () => Navigator.maybePop(context),
   );
 }
@@ -317,7 +316,7 @@ class SubPage extends StatelessWidget {
     bottomNavigationBar: foot == null
         ? null
         : SafeArea(
-            child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: foot),
+            child: Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: foot),
           ),
   );
 }
@@ -329,7 +328,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
-    child: Semantics(header: true, child: Text(text, style: AppType.weight(600, 23).copyWith(height: 1.2))),
+    child: Semantics(header: true, child: Text(text, style: AppType.part)),
   );
 }
 
@@ -341,7 +340,7 @@ class Say extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-    child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
+    child: Text(text, style: AppType.say),
   );
 }
 
@@ -415,7 +414,7 @@ class SwitchRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, semanticsLabel: says, style: AppType.weight(650, 17)),
+                    Text(label, semanticsLabel: says, style: AppType.list),
                     if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                   ],
                 ),

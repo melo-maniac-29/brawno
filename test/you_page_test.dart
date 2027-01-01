@@ -86,7 +86,7 @@ void main() {
     await tester.show(you());
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Go to my first workout'), findsOneWidget);
-    expect(find.text('Your first star comes with your first workout.'), findsOneWidget);
+    expect(find.text('Your first workout starts the count.'), findsOneWidget);
     expect(find.text('December'), findsNothing);
     expect(find.textContaining('0'), findsNothing);
     expect(find.text('All workouts'), findsNothing);
@@ -95,11 +95,10 @@ void main() {
     expect(find.byType(BodyWeightPage), findsOneWidget);
   });
 
-  testWidgets('every workout is counted once, over the stars, with the weeks in a row by the month', (tester) async {
+  testWidgets('every workout is counted once, with the weeks in a row by the month', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 8, 3, 18)));
     await tester.show(you());
     expect(find.text('1 workout since August'), findsOneWidget);
-    expect(find.text('Every star is a workout.'), findsOneWidget);
     expect(find.textContaining('in a row'), findsNothing);
     expect(find.text('What you do most'), findsNothing, reason: 'nothing in the last 3 months');
 

@@ -1,15 +1,13 @@
-/// A set with a time, counted down while the sun rises. The app never counts the set by itself.
+/// A set with a time, counted down. The app never counts the set by itself.
 library;
 
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart' show isBigText;
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_model.dart';
@@ -69,13 +67,9 @@ class ClockPage extends StatelessWidget {
     final name = headingName(live.workout!, row.exercise);
     final about = !sides ? name : '$name, ${secondSide ? 'second' : 'first'} side';
     final change = sides && !secondSide;
-    // Dusk is dark, so what stands on it is pale in both themes.
-    final c = AppColors.dark;
+    final c = context.colors;
     final size = MediaQuery.sizeOf(context);
     final large = isBigText(context);
-    // As at a rest: with little height or large words the time stands without the sun.
-    final apart = size.width <= size.height && MediaQuery.textScalerOf(context).scale(100) <= 130 && size.height >= 720;
-
     final header = WorkoutHeader(actions, undo: false, right: placeButton(actions, live.workout!, row));
     final title = readAt(
       1,
@@ -86,9 +80,7 @@ class ClockPage extends StatelessWidget {
           child: Text(
             over ? '$about done' : about,
             textAlign: TextAlign.center,
-            maxLines: apart ? 1 : null,
-            overflow: apart ? TextOverflow.ellipsis : null,
-            style: AppType.weight(600, 19).copyWith(color: c.ink),
+            style: AppType.part.copyWith(color: c.ink),
           ),
         ),
       ),
@@ -112,13 +104,7 @@ class ClockPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  if (line != null)
-                    Text(
-                      line,
-                      maxLines: apart ? 3 : null,
-                      overflow: apart ? TextOverflow.ellipsis : null,
-                      style: AppType.text.copyWith(color: c.ink),
-                    ),
+                  if (line != null) Text(line, style: AppType.text.copyWith(color: c.ink)),
                   Text(_next(), style: AppType.text.copyWith(color: c.dim)),
                 ],
               ),
@@ -131,11 +117,11 @@ class ClockPage extends StatelessWidget {
     final slip = fullS - shown.inSeconds < _slip;
     final button = !over
         ? slip
-              ? BigButton('Stop', actions.stopHold, kind: BigKind.level, height: 72)
-              : BigButton('That is enough', () => actions.enough(row, at), tall: true)
+              ? BigButton('Stop', actions.stopHold, kind: BigKind.second)
+              : BigButton('That is enough', () => actions.enough(row, at))
         : change
-        ? BigButton('Start second side', () => actions.startHold(_setId, secondSide: true), tall: true)
-        : BigButton('Done', () => actions.doneAlready(row, at), tall: true);
+        ? BigButton('Start second side', () => actions.startHold(_setId, secondSide: true))
+        : BigButton('Done', () => actions.doneAlready(row, at));
     final quiet = over
         ? QuietAction('Again', () => actions.startHold(_setId, secondSide: secondSide))
         : slip
@@ -145,79 +131,36 @@ class ClockPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (quiet != null) Center(child: readAt(2, quiet)),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), child: readAt(1, button)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 12), child: readAt(1, button)),
       ],
     );
-    // The sun comes up as the time runs; at a rest it goes down. It stops short of the top, so that
-    // it never reaches the name on a low phone.
-    final up = 0.8 * (1 - Sunset.part(left, fullS));
-
-    return Clocked(
-      child: apart
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: RepaintBoundary(
-                    child: Scene(
-                      Time.rest,
-                      progress: up,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: WorkoutFrame(
-                              header: header,
-                              line: false,
-                              body: Align(alignment: Alignment.topCenter, child: title),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: Semantics(
-                              liveRegion: over,
-                              child: InSun(up: up, text: said, label: said),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  top: false,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [TeamStrip(actions.together), what, foot],
-                  ),
-                ),
-              ],
-            )
-          : WorkoutFrame(
-              header: header,
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    title,
-                    readAt(
-                      2,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                        // Huge already: on a short phone large words leave it be, so that it is whole.
-                        child: MediaQuery.withClampedTextScaling(
-                          maxScaleFactor: size.height < 600 ? 1 : 2,
-                          child: over
-                              ? Semantics(liveRegion: true, child: Headline(ended, AppType.day, header: true))
-                              : Center(child: Headline(said, AppType.time)),
-                        ),
-                      ),
-                    ),
-                    what,
-                  ],
+    return WorkoutFrame(
+      header: header,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title,
+            readAt(
+              2,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                // Huge already: on a short phone large words leave it be, so that it is whole.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: size.height < 600 ? 1 : 2,
+                  child: over
+                      ? Semantics(liveRegion: true, child: Headline(ended, AppType.day, header: true))
+                      : Center(child: Headline(said, AppType.time)),
                 ),
               ),
-              foot: foot,
             ),
+            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: TimeLine(1 - restPart(left, fullS))),
+            what,
+          ],
+        ),
+      ),
+      foot: foot,
     );
   }
 }

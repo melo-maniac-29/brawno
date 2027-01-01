@@ -9,7 +9,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -38,18 +37,16 @@ Future<void> makeOwnPlan(BuildContext context) async {
 
 /// Where one can train, for the first pages and for Today without a plan.
 const places = [
-  (Place.gym, 'Gym', 'Machines and weights', Icons.fitness_center),
-  (Place.dumbbells, 'Home, with dumbbells', 'No bench needed', Icons.home_outlined),
-  (Place.none, 'No equipment', 'A bit of floor is enough', Icons.self_improvement),
+  (Place.gym, 'Gym', 'Machines and weights', Glyphs.gym),
+  (Place.dumbbells, 'Home, with dumbbells', 'No bench needed', Glyphs.home),
+  (Place.none, 'No equipment', 'A bit of floor is enough', Glyphs.gentle),
 ];
 
 /// One question on a page. A tap is the answer and goes on.
 class _Question extends StatelessWidget {
-  const _Question(this.words, this.answers, {required this.sun, this.foot, this.gap = 20});
+  const _Question(this.words, this.answers, {this.foot, this.gap = 20});
   final String words;
 
-  /// How high the sun stands, 0 to 1.
-  final double sun;
   final List<Widget> answers;
   final Widget? foot;
   final double gap;
@@ -64,17 +61,10 @@ class _Question extends StatelessWidget {
     return _page(context, follows ? foot : null, follows ? null : foot);
   }
 
-  Widget _page(BuildContext context, Widget? within, Widget? below) =>
-      Night(child: Builder(builder: (context) => _scaffold(context, within, below)));
-
-  Widget _scaffold(BuildContext context, Widget? within, Widget? below) {
-    final screen = MediaQuery.sizeOf(context);
-    final sunrise = !isBigText(context) && screen.height >= 700;
+  Widget _page(BuildContext context, Widget? within, Widget? below) {
     return Scaffold(
       body: Stack(
         children: [
-          // The sun is the progress: a step higher with every answer.
-          if (sunrise) FirstSky(height: screen.height * 0.29, x: 0.77, y: 0.52 - 0.13 * sun, radius: 0.107),
           SafeArea(
             // The tap that brought this page was about here; a double tap must not answer it.
             child: Settle(
@@ -89,8 +79,6 @@ class _Question extends StatelessWidget {
                       ListView(
                         padding: EdgeInsets.zero,
                         children: [
-                          if (sunrise)
-                            SizedBox(height: max(0, screen.height * 0.235 - MediaQuery.paddingOf(context).top - 64)),
                           Padding(
                             padding: EdgeInsets.fromLTRB(24, 12, 24, gap),
                             child: Headline(words, AppType.question, header: true),
@@ -160,7 +148,6 @@ class _WherePageState extends State<WherePage> with _Answering<WherePage> {
     final choices = widget.choices;
     return _Question(
       'Where will you train?',
-      sun: 0,
       [
         for (final (place, name, under, icon) in places)
           Answer(
@@ -210,7 +197,6 @@ class _DaysPageState extends State<DaysPage> {
     return _Question(
       'How many days a week?',
       gap: 28,
-      sun: 0.5,
       [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -331,7 +317,7 @@ class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
     final choices = widget.choices;
     // Without equipment there is nothing to lift.
     final lifting = choices.place != Place.none;
-    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', sun: 1, [
+    return _Question('Have you ${lifting ? 'lifted' : 'trained'} before?', [
       for (final (start, name, under) in [
         (Start.newToIt, 'I am new to it', 'Or starting again'),
         (Start.lifts, 'Yes, I already ${lifting ? 'lift' : 'train'}', 'For a few months or longer'),
@@ -348,7 +334,7 @@ class _LiftedPageState extends State<LiftedPage> with _Answering<LiftedPage> {
   }
 }
 
-/// One answer, a soft pill. The one given before is orange.
+/// One answer, a row. The one given before has the tick.
 class Answer extends StatelessWidget {
   const Answer(
     this.name,
@@ -356,11 +342,11 @@ class Answer extends StatelessWidget {
     super.key,
     this.marked = false,
     this.lit = false,
-    this.side = 16,
+    this.side = 24,
     required this.onTap,
     this.icon,
   });
-  final IconData? icon;
+  final Glyphs? icon;
 
   /// The margin left and right; 0 where the page already has its own.
   final double side;
@@ -376,44 +362,32 @@ class Answer extends StatelessWidget {
         button: true,
         selected: marked,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(side, 0, side, 10),
+          padding: EdgeInsets.symmetric(horizontal: side),
           child: Material(
-            color: marked || lit ? c.hot : c.up,
-            borderRadius: const BorderRadius.all(Radius.circular(44)),
-            clipBehavior: Clip.antiAlias,
+            color: lit ? c.up : Colors.transparent,
             child: InkWell(
               onTap: onTap,
               child: Container(
-                constraints: BoxConstraints(minHeight: side == 0 ? 76 : 88),
-                padding: EdgeInsets.fromLTRB(icon == null || isBigText(context) ? 28 : 16, 12, 24, 12),
-                alignment: Alignment.centerLeft,
+                constraints: const BoxConstraints(minHeight: 64),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   spacing: 16,
                   children: [
-                    if (icon != null && !isBigText(context))
-                      ExcludeSemantics(
-                        child: CircleAvatar(
-                          radius: 30,
-                          backgroundColor: marked || lit ? c.ink.withValues(alpha: 0.25) : c.up2,
-                          child: Icon(icon, size: 28, color: marked || lit ? c.onHot : c.ink),
-                        ),
-                      ),
+                    if (icon != null && !isBigText(context)) Glyph(icon!, color: c.ink),
                     Expanded(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name,
-                            style: AppType.weight(
-                              600,
-                              21,
-                            ).copyWith(height: 1.2, color: marked || lit ? c.onHot : c.ink),
-                          ),
-                          Text(under, style: AppType.small.copyWith(color: marked || lit ? c.onHot : c.dim)),
+                          Text(name, style: AppType.list),
+                          Text(under, style: AppType.small.copyWith(color: c.dim)),
                         ],
                       ),
                     ),
+                    if (marked) const ChosenMark(),
                   ],
                 ),
               ),

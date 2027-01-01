@@ -15,9 +15,9 @@ with others to choose from. One can instead make their own, skip to a workout, o
 
 ### Today
 
-What to do today, or rest, under a sky with a sun that moves with the day. The first week begins with the plan's first
+What to do today, or rest, with the week over it. The first week begins with the plan's first
 workout, whatever day it is. "Something else" gives one workout for today without changing the plan. After a long break
-the day is offered lighter. `lib/week/today_page.dart`, `lib/ui/scene.dart`
+the day is offered lighter. `lib/week/today_page.dart`
 
 ### Plans
 
@@ -28,7 +28,7 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 ### A workout
 
 - One set at a time: weight, times, "Done". Last time's numbers are filled in.
-- The rest is counted while the sun goes down, and the phone says when it is over, also with the screen off.
+- The rest is counted while a line fills, and the phone says when it is over, also with the screen off.
 - "Machine taken?" offers an exercise for the same muscles, or puts this one later.
 - Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.
 - It is saved after each set. A closed app or an empty battery loses nothing that was ticked.
@@ -43,7 +43,7 @@ Those of our plans also have a few short steps. One can add one's own. `lib/libr
 
 ### You
 
-A night sky with a star for each workout, weeks in a row, what got stronger, a calendar, every past workout (it can be
+How many workouts since when, weeks in a row, what got stronger, a calendar, every past workout (it can be
 corrected), each exercise over time, body weight, the muscles trained this week, and the year. `lib/you`, `lib/progress`
 
 ### Sharing a picture

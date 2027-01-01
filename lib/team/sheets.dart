@@ -10,6 +10,7 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show SetType, Values;
+import 'package:fit_app/ui/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> openPerson(BuildContext context, String id) => openSheet<void>(context, (_) => _PersonSheet(context, id));
@@ -56,7 +57,7 @@ class _PersonSheet extends StatelessWidget {
             const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 16), child: Text('No sets yet.')),
           for (final done in member.state.exercises) _done(context, session, done),
           if (session.hosting)
-            SheetOption(Icons.person_remove_outlined, 'Remove from the workout together', () async {
+            SheetOption(Glyphs.removePerson, 'Remove from the workout together', () async {
               final sure = await confirm(
                 context,
                 title: 'Remove ${member.name}?',

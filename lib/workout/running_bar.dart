@@ -22,13 +22,15 @@ class RunningBar extends StatelessWidget {
         button: true,
         hint: 'Opens the workout',
         child: Material(
-          color: c.up,
+          color: c.bg,
           child: InkWell(
             onTap: () => openWorkout(context),
             child: Container(
               constraints: const BoxConstraints(minHeight: 56),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              decoration: BoxDecoration(),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: c.line)),
+              ),
               // A bar, not a page: very large text would hide the tab above it.
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.4,

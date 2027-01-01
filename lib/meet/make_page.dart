@@ -539,10 +539,10 @@ class _Who extends StatelessWidget {
                     height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: chosen ? c.hot : null,
+                      color: chosen ? c.ink : null,
                       border: chosen ? null : Border.all(color: c.dim, width: 2),
                     ),
-                    child: chosen ? Icon(Icons.check, size: 20, color: c.onHot) : null,
+                    child: chosen ? Glyph(Glyphs.check, size: 20, color: c.bg) : null,
                   ),
                 ],
               ),

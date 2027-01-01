@@ -1,3 +1,4 @@
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:fit_app/plans/plans_tab.dart';
 import 'package:fit_app/app.dart';
@@ -37,14 +38,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    expect(tester.getSize(find.byType(TabNav)).height, greaterThan(64));
+    expect(tester.getSize(find.byType(TabNav)).height, greaterThanOrEqualTo(52));
   });
 
   testWidgets('Plans has the sign of a list, not of a search', (tester) async {
     await tester.pumpWidget(const FitApp());
-    final icons = tester.widgetList<Icon>(find.descendant(of: find.byType(TabNav), matching: find.byType(Icon)));
-    expect(icons.map((i) => i.icon), isNot(contains(Icons.search)));
-    expect(icons.map((i) => i.icon), contains(Icons.list_alt_outlined));
+    final icons = tester.widgetList<Glyph>(find.descendant(of: find.byType(TabNav), matching: find.byType(Glyph)));
+    expect(icons.map((i) => i.glyph), isNot(contains(Glyphs.search)));
+    expect(icons.map((i) => i.glyph), contains(Glyphs.plans));
   });
 
   testWidgets('a tab is built when it is first visited, and kept', (tester) async {

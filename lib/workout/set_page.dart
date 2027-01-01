@@ -138,15 +138,11 @@ class SetPills extends StatelessWidget {
     // Larger than this, the pills would push the numbers off the page.
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     Widget pill(String words, {bool done = false, bool now = false}) {
-      final (back, ink) = now
-          ? (c.ink, c.bg)
-          : done
-          ? (Skies.done.outer, AppColors.light.ink)
-          : (c.up, c.ink);
+      final (back, ink) = now ? (c.ink, c.bg) : (c.up, c.ink);
       return Container(
         constraints: const BoxConstraints(minHeight: 42),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: ShapeDecoration(color: back, shape: const StadiumBorder()),
+        decoration: BoxDecoration(color: back, borderRadius: BorderRadius.circular(10)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,

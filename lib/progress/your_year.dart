@@ -10,7 +10,6 @@ import 'package:fit_app/team/company.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,14 +28,10 @@ class _YourYearPageState extends State<YourYearPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: UnderStatusBar(
-      Skies.night.sky,
-      child: SafeArea(
-        top: false,
-        child: Loader(
-          load: () async => (grown: await strongestOf(widget.review.year)),
-          builder: (context, data) => _body(context, data.grown),
-        ),
+    body: SafeArea(
+      child: Loader(
+        load: () async => (grown: await strongestOf(widget.review.year)),
+        builder: (context, data) => _body(context, data.grown),
       ),
     ),
   );
@@ -63,8 +58,7 @@ class _YourYearPageState extends State<YourYearPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ColoredBox(
-            color: Skies.night.sky,
+          SizedBox(
             child: pages.length == 1
                 ? const SizedBox(height: 8)
                 : Semantics(
@@ -77,7 +71,7 @@ class _YourYearPageState extends State<YourYearPage> {
                         children: [
                           for (var i = 0; i < pages.length; i++)
                             Expanded(
-                              child: Container(height: 3, color: i <= at ? AppColors.dark.hot : AppColors.dark.up2),
+                              child: Container(height: 3, color: i <= at ? context.colors.ink : context.colors.line),
                             ),
                         ],
                       ),
@@ -123,36 +117,16 @@ class _YourYearPageState extends State<YourYearPage> {
     );
   }
 
-  /// The night sky, one star for each workout of the year, in a band that nothing is written on;
-  /// then the hills. The words stand on the night above the hills, or on the ground below them.
-  Widget _night(BuildContext context, List<Widget> words, {bool night = false}) {
-    final high = MediaQuery.sizeOf(context).height;
-    final said = Padding(
-      padding: EdgeInsets.fromLTRB(24, 8, 24, night ? 96 : 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: words),
-    );
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Scene(
-            Time.night,
-            stars: widget.review.count,
-            hills: 0,
-            child: SizedBox(height: high * (high < 600 ? 0.15 : 0.3)),
-          ),
-          Scene(Time.night, hills: 80, child: night ? said : const SizedBox(height: 96)),
-          if (!night) said,
-        ],
-      ),
-    );
-  }
+  Widget _said(BuildContext context, List<Widget> words) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: words),
+  );
 
   Widget _howMany(BuildContext context) {
     final review = widget.review;
     final said = '${review.count == 1 ? 'workout' : 'workouts'}, in ${plural(review.weeksWith, 'week')}';
-    return _night(context, night: true, [
-      Text('Your ${review.year}', style: AppType.say.copyWith(color: AppColors.dark.dim)),
+    return _said(context, [
+      Text('Your ${review.year}', style: AppType.say.copyWith(color: context.colors.dim)),
       const SizedBox(height: 12),
       Semantics(
         label: '${review.count} $said',
@@ -171,7 +145,7 @@ class _YourYearPageState extends State<YourYearPage> {
 
   Widget _lift(BuildContext context, Grown grown) {
     final lift = sharedLift(grown);
-    return _night(context, [
+    return _said(context, [
       Text(lift.exercise, style: AppType.say.copyWith(color: context.colors.dim)),
       const SizedBox(height: 12),
       Semantics(

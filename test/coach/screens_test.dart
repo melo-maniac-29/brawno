@@ -394,7 +394,10 @@ void main() {
     await haveTrainer(tester, phone.part);
     await tester.load(const MyTrainerPage());
     expect(
-      find.text('Your notes are removed there. Your trainer’s own words about them stay until coaching ends.'),
+      find.text(
+        'Your notes are removed there. Your trainer’s own words about them stay until coaching ends.',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
   });

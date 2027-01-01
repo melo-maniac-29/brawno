@@ -194,10 +194,10 @@ class _SearchablePlansState extends State<SearchablePlans> {
             onSubmitted: (text) => setState(() => _search = text.trim().isEmpty ? null : text.trim()),
             decoration: InputDecoration(
               labelText: 'Search by name',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Center(widthFactor: 1, child: Glyph(Glyphs.search)),
               suffixIcon: _search == null
                   ? null
-                  : IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close), onPressed: _clear),
+                  : IconButton(tooltip: 'Clear search', icon: const Glyph(Glyphs.close), onPressed: _clear),
             ),
           ),
         ),

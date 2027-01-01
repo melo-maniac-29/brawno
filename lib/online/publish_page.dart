@@ -16,6 +16,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -169,7 +170,7 @@ class _PublishPageState extends State<PublishPage> {
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: Column(
                   children: [
-                    MainButton(data.id == null ? 'Publish' : 'Update what others see', _publish),
+                    BigButton(data.id == null ? 'Publish' : 'Update what others see', _publish),
                     const RulesLine('Publishing'),
                     if (data.there case final there?)
                       TextAction('Take down', () async {

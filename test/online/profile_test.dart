@@ -219,7 +219,6 @@ void main() {
     double top(Finder found) => tester.getTopLeft(found).dy;
     final me = find.text('Your profile');
     expect(top(me), greaterThan(top(find.textContaining('workouts since'))));
-    expect(top(me), lessThan(top(find.text('Every star is a workout.'))));
     expect(top(find.text('Friends')), greaterThan(top(find.text('Body weight'))));
     expect(
       tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,

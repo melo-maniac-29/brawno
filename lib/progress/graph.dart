@@ -23,9 +23,9 @@ String graphSays(String name, List<Point> points, String Function(int) format, D
       'best ${format(best)}.';
 }
 
-/// A hill through [points], oldest first, with the first and the latest under it. Tapping or sliding
+/// A line through [points], oldest first, with the first and the latest under it. Tapping or sliding
 /// along it shows one point, and a screen reader steps from one to the next. [points] must not be
-/// empty. The hill grows from the ground once.
+/// empty. The line grows from the ground once.
 class LineGraph extends StatefulWidget {
   const LineGraph(
     this.points, {
@@ -191,7 +191,7 @@ class _Line extends CustomPainter {
       low = min(low, p.value);
       high = max(high, p.value);
     }
-    // The lowest point still stands a quarter up, so that there is always a hill.
+    // The lowest point still stands a quarter up, so that there is always a line to see.
     final ground = size.height;
     double y(int value) {
       if (high == low) return ground * 0.45;
@@ -207,24 +207,18 @@ class _Line extends CustomPainter {
       for (final spot in spots.skip(1)) {
         ridge.lineTo(spot.dx, spot.dy);
       }
-      final hill = Path.from(ridge)
-        ..lineTo(spots.last.dx, ground)
-        ..lineTo(spots.first.dx, ground)
-        ..close();
-      canvas
-        ..drawPath(hill, Paint()..color = colors.hot)
-        ..drawPath(
-          ridge,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..color = colors.ink,
-        );
+      canvas.drawPath(
+        ridge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = colors.ink,
+      );
     }
     // The dot says where the latest is, and nothing about whether that is good.
-    canvas.drawCircle(spots.last, 6, Paint()..color = colors.ink);
+    canvas.drawCircle(spots.last, 4, Paint()..color = colors.mark);
     final at = picked;
     if (at != null && at < spots.length) {
       canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);

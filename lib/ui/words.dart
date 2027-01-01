@@ -2,7 +2,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A few choices as words in a row that wraps. The one chosen is a filled pill.
+/// A few choices as words in a row that wraps. The one chosen is filled.
 class ChosenWords<T> extends StatelessWidget {
   const ChosenWords(this.options, this.chosen, this.onChoose, {super.key});
   final Map<T, String> options;
@@ -31,11 +31,11 @@ class ChosenWords<T> extends StatelessWidget {
               child: Container(
                 constraints: const BoxConstraints(minHeight: 40, minWidth: 48),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: ShapeDecoration(color: on ? c.ink : c.up, shape: const StadiumBorder()),
+                decoration: BoxDecoration(color: on ? c.ink : c.up, borderRadius: BorderRadius.circular(10)),
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: AppType.weight(on ? 600 : 500, 16).copyWith(color: on ? c.bg : c.ink),
+                  style: AppType.weight(on ? 600 : 500, 15).copyWith(color: on ? c.bg : c.ink),
                 ),
               ),
             ),

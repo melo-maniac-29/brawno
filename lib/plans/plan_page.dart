@@ -15,7 +15,6 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -305,7 +304,8 @@ class _PlanPageState extends State<PlanPage> {
       title: 'Put on a day',
       about: 'Only that date changes.',
       options: [
-        for (final (i, day) in days.indexed) (day, Icons.event, i == 0 ? 'Today' : weekdayNames[day.weekday - 1], null),
+        for (final (i, day) in days.indexed)
+          (day, Glyphs.today, i == 0 ? 'Today' : weekdayNames[day.weekday - 1], null),
       ],
     );
     if (chosen == null || !mounted) return;
@@ -361,8 +361,8 @@ class _PlanPageState extends State<PlanPage> {
         failed: (message, again) => PlanFailed(again),
         builder: (context, data) => Scaffold(
           body: _offered
-              // The sky runs behind the status bar and scrolls away with the page.
-              ? UnderStatusBar(Skies.day.sky, child: _body(context, data))
+              // The way back scrolls away with the page.
+              ? SafeArea(bottom: false, child: _body(context, data))
               : SafeArea(
                   bottom: false,
                   child: Column(
@@ -411,34 +411,19 @@ class _PlanPageState extends State<PlanPage> {
     ),
   );
 
-  /// The first plan offered is shown as the week to come, under the sun.
+  /// The first plan offered is shown as the week to come.
   bool get _offered => widget.offer != null && !widget.offer!.fromOthers;
 
-  Widget _sky(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context);
-    // A small or large-worded screen needs the room for the week, not for the sun.
-    final space = isBigText(context) || screen.height < 700 ? null : 120.0;
-    // The day's colours in both themes, on the page's own ground.
-    return Theme(
-      data: Theme.of(context).copyWith(brightness: Brightness.light),
-      child: Scene(
-        Time.day,
-        space: space,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _head(context),
-            SizedBox(height: space == null ? 0 : space - 56),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Headline('Here is\nyour week.', AppType.question, header: true),
-            ),
-            SizedBox(height: space == null ? 56 : 96),
-          ],
-        ),
+  Widget _week(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _head(context),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Headline('Here is\nyour week.', AppType.question, header: true),
       ),
-    );
-  }
+    ],
+  );
 
   Widget _body(BuildContext context, _Data data) {
     final c = context.colors;
@@ -460,7 +445,7 @@ class _PlanPageState extends State<PlanPage> {
       padding: EdgeInsets.zero,
       children: [
         if (_offered) ...[
-          _sky(context),
+          _week(context),
           across(Headline(_plan.title, AppType.next, header: true)),
         ] else
           across(Headline(_plan.title, AppType.question, header: true)),

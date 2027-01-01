@@ -1,4 +1,5 @@
-/// The logo: the name in one thick round line, and its o a round window on the sunset.
+/// The logo: the name in one thick round line, and its o a round window on the sunset. It keeps its own
+/// colours, which nothing else in the app uses.
 library;
 
 import 'dart:math';
@@ -73,7 +74,8 @@ class _WordPainter extends CustomPainter {
       ..translate(600, 110)
       ..clipPath(Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 56)));
     final paint = Paint();
-    const day = Skies.day;
+    const sky = Color(0xffff7a45), glow = Color(0xffff8a2b), inner = Color(0xffffb45c), sun = Color(0xfffff0d9);
+    const far = Color(0xfff0522b), middle = Color(0xff262423), near = Color(0xff1a1918);
     void disc(Offset at, double r, Color color) => canvas.drawCircle(at, r, paint..color = color);
     void hill(Path path, Color color) => canvas.drawPath(
       path
@@ -82,39 +84,39 @@ class _WordPainter extends CustomPainter {
         ..close(),
       paint..color = color,
     );
-    canvas.drawRect(const Rect.fromLTWH(-60, -60, 120, 120), paint..color = day.sky);
+    canvas.drawRect(const Rect.fromLTWH(-60, -60, 120, 120), paint..color = sky);
     if (small) {
-      disc(const Offset(4, 2), 27, day.sun);
+      disc(const Offset(4, 2), 27, sun);
       hill(
         Path()
           ..moveTo(-60, 22)
           ..cubicTo(-30, 0, 10, 8, 60, 26),
-        day.far,
+        far,
       );
       return;
     }
-    disc(const Offset(6, 2), 46, Skies.done.sky);
-    disc(const Offset(6, 2), 34, day.inner);
-    disc(const Offset(6, 2), 22, day.sun);
+    disc(const Offset(6, 2), 46, glow);
+    disc(const Offset(6, 2), 34, inner);
+    disc(const Offset(6, 2), 22, sun);
     hill(
       Path()
         ..moveTo(-60, 14)
         ..cubicTo(-38, -6, -14, 4, 8, 14)
         ..cubicTo(30, 24, 42, 10, 60, 4),
-      day.far,
+      far,
     );
     hill(
       Path()
         ..moveTo(-60, 34)
         ..cubicTo(-36, 16, -8, 34, 18, 28)
         ..cubicTo(44, 22, 50, 20, 60, 24),
-      day.middle,
+      middle,
     );
     hill(
       Path()
         ..moveTo(-60, 46)
         ..cubicTo(-24, 34, 16, 50, 60, 40),
-      Skies.dusk.sky,
+      near,
     );
   }
 

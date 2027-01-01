@@ -136,9 +136,9 @@ void main() {
   });
 
   for (final (size, font) in [
-    (const Size(320, 640), 58.0),
-    (const Size(360, 780), 68.0),
-    (const Size(412, 900), 80.0),
+    (const Size(320, 640), 52.0),
+    (const Size(360, 780), 60.0),
+    (const Size(412, 900), 72.0),
     (const Size(360, 568), 48.0),
   ]) {
     for (final textScale in [1.0, 2.0]) {
@@ -241,7 +241,7 @@ void main() {
     expect(await tester.names(), _start);
     expect((await tester.ask(store.weeks)).single.active, isTrue);
     expect(await tester.welcomed(), isTrue);
-    expect(find.text('Week'), findsOneWidget);
+    expect(find.byType(DayBars), findsOneWidget);
     expect(find.text('Use this plan'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
   });

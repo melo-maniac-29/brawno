@@ -440,7 +440,7 @@ void main() {
     });
   }
 
-  testWidgets('it is read in the order name, lines, Start, the other choice, list, week', (tester) async {
+  testWidgets('it is read in the order name, lines, Start, the other choice, list', (tester) async {
     final semantics = tester.ensureSemantics();
     settings.value = settings.value.change(welcomed: true);
     final ids = await tester.usualWeek();
@@ -450,14 +450,7 @@ void main() {
       for (final node in tester.semantics.simulatedAccessibilityTraversal())
         if (node.label.isNotEmpty) node.label.replaceAll('\n', ', '),
     ];
-    final order = [
-      'Legs',
-      'Start',
-      'Something else',
-      'Barbell squat, 2 sets of 8, 20 kg',
-      'This week, Monday to do, Tuesday to do, Thursday today, Friday to do',
-      'Week',
-    ];
+    final order = ['Legs', 'Start', 'Something else', 'Barbell squat, 2 sets of 8, 20 kg'];
     final at = [for (final words in order) read.indexOf(words)];
     expect(at, everyElement(greaterThanOrEqualTo(0)), reason: '$read');
     expect(at, [...at]..sort(), reason: '$read');
@@ -558,7 +551,7 @@ void main() {
     await tester.load(_page);
     expect(find.byType(DayBars), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
-    await tester.hit(find.text('Week'));
+    await tester.hit(find.byType(DayBars));
     expect(find.text('Change my plan'), findsNothing);
     await tester.tapAt(const Offset(180, 20));
     await tester.answer();

@@ -13,6 +13,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 bool _mine(Published plan) => plan.author.id == online!.accountId;
@@ -23,7 +24,7 @@ Widget publishedActions(BuildContext context, Published plan) => Row(
   children: [
     PillButton('Share', () => attempt(context, () => shareText(online!.shareLink(plan.id)))),
     if (_mine(plan))
-      IconButton(tooltip: 'Take down', icon: const Icon(Icons.delete_outline), onPressed: () => takeDown(context, plan))
+      IconButton(tooltip: 'Take down', icon: const Glyph(Glyphs.bin), onPressed: () => takeDown(context, plan))
     else
       moreButton(
         context,

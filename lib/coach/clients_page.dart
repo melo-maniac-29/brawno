@@ -244,7 +244,10 @@ class _ClientsPageState extends State<ClientsPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                   child: TextField(
-                    decoration: const InputDecoration(hintText: 'Search by name', prefixIcon: Icon(Icons.search)),
+                    decoration: const InputDecoration(
+                      hintText: 'Search by name',
+                      prefixIcon: Center(widthFactor: 1, child: Glyph(Glyphs.search)),
+                    ),
                     onChanged: (text) => setState(() => _search = text),
                   ),
                 ),

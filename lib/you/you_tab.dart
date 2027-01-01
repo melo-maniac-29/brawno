@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/account_rows.dart';
@@ -19,7 +17,6 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/scene.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/calendar_day.dart';
@@ -138,14 +135,14 @@ class _YouTabState extends State<YouTab> {
     header: SafeArea(bottom: false, child: PageTitle('You', action: _settings())),
     builder: (context, data) =>
         // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
-        UnderStatusBar(
-          Skies.night.sky,
+        SafeArea(
+          bottom: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ..._sky(context, data),
+                ..._count(context, data),
                 // What I have with others. Without an account, one row at the end.
                 const CoachRows(),
                 if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
@@ -156,79 +153,34 @@ class _YouTabState extends State<YouTab> {
         ),
   );
 
-  /// The night of the workouts: the count, the stars in a band that nothing is written on, the
-  /// words below them and the hills down to the page.
-  List<Widget> _sky(BuildContext context, _Data data) {
+  /// How many workouts, and since when.
+  List<Widget> _count(BuildContext context, _Data data) {
     final count = data.days.length;
-    final band = max(120.0, MediaQuery.sizeOf(context).height * 0.22);
-    final String? since = count == 0
-        ? null
-        : '${plural(count, 'workout')} since '
-              '${monthName(data.days.reduce((a, b) => a.isBefore(b) ? a : b), widget.now())}';
     return [
-      Scene(
-        Time.night,
-        hills: 0,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: Wrap(
-                alignment: since == null ? WrapAlignment.end : WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+        child: Align(alignment: Alignment.centerRight, child: _settings()),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: count > 0
+            ? Headline(
+                '${plural(count, 'workout')} since '
+                '${monthName(data.days.reduce((a, b) => a.isBefore(b) ? a : b), widget.now())}',
+                AppType.question,
+                header: true,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  if (since != null) Text(since, style: AppType.small),
-                  _settings(),
+                  Text('Your first workout starts the count.', style: AppType.say),
+                  BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
                 ],
               ),
-            ),
-            // Mine first, and what did not work.
-            if (online case final part? when part.signedIn) AccountRows(now: widget.now),
-          ],
-        ),
       ),
-      ExcludeSemantics(
-        child: Scene(
-          Time.night,
-          stars: count,
-          hills: 0,
-          // Before the first one, the place that waits for it.
-          child: SizedBox(
-            height: band,
-            child: count > 0
-                ? null
-                : Center(
-                    child: SizedBox.square(
-                      dimension: 28,
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: CircleBorder(side: BorderSide(color: AppColors.dark.hot, width: 2)),
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-        ),
-      ),
-      Scene(
-        Time.night,
-        hills: 80,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 96),
-          child: count > 0
-              ? Headline('Every star is a workout.', AppType.question, header: true)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [
-                    Text('Your first star comes with your first workout.', style: AppType.say),
-                    BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
-                  ],
-                ),
-        ),
-      ),
+      // Mine first, and what did not work.
+      if (online case final part? when part.signedIn) AccountRows(now: widget.now),
     ];
   }
 

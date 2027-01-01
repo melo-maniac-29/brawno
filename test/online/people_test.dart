@@ -320,7 +320,9 @@ void main() {
     team = TeamSession(online!);
     await open(tester, const AddPage(), size: const Size(360, 800));
     await tester.enterText(find.byType(TextField), 'abcd2345');
-    await tester.pump();
+    // Away with the cursor's handle, which hangs under the field over the button.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(seconds: 1));
     await hit(tester, find.text('Find'));
     expect(find.byType(JoinPage), findsOneWidget);
     expect(service.requests.where((r) => r == 'POST /v1/teams/look'), hasLength(1));
@@ -331,7 +333,9 @@ void main() {
     team = TeamSession(online!);
     await open(tester, const AddPage(), size: const Size(360, 800));
     await tester.enterText(find.byType(TextField), 'ankumars');
-    await tester.pump();
+    // Away with the cursor's handle, which hangs under the field over the button.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(seconds: 1));
     await hit(tester, find.text('Find'));
     expect(find.byType(JoinPage), findsNothing);
     expect(find.textContaining('Nothing found. Check what you typed.', findRichText: true), findsOneWidget);

@@ -94,12 +94,7 @@ class FitApp extends StatelessWidget {
 }
 
 /// In the order of [HomeTab].
-const _tabs = [
-  ('Today', Icons.wb_sunny_outlined),
-  ('Plans', Icons.list_alt_outlined),
-  ('Exercises', Icons.fitness_center),
-  ('You', Icons.person_outline),
-];
+const _tabs = [('Today', Glyphs.today), ('Plans', Glyphs.plans), ('Exercises', Glyphs.gym), ('You', Glyphs.you)];
 const _pages = [TodayPage(), PlansTab(), ExercisesTab(), YouTab()];
 
 class Shell extends StatefulWidget {
@@ -245,9 +240,7 @@ class _ShellState extends State<Shell> {
   );
 
   Widget _tabbed(BuildContext context) => Scaffold(
-    // Today and You begin with a sky, which goes up behind the status bar by itself.
     body: SafeArea(
-      top: false,
       bottom: false,
       child: ValueListenableBuilder(
         valueListenable: homeTab,
@@ -259,15 +252,7 @@ class _ShellState extends State<Shell> {
             children: [
               // Nothing on a hidden tab should keep moving.
               for (final (i, page) in _pages.indexed)
-                if (_seen.contains(i))
-                  TickerMode(
-                    enabled: i == tab,
-                    child: i == HomeTab.today.index || i == HomeTab.you.index
-                        ? page
-                        : SafeArea(bottom: false, child: page),
-                  )
-                else
-                  const SizedBox(),
+                if (_seen.contains(i)) TickerMode(enabled: i == tab, child: page) else const SizedBox(),
             ],
           );
         },
@@ -291,7 +276,7 @@ class _ShellState extends State<Shell> {
   );
 }
 
-/// An icon over its name for each tab, the current one in ink.
+/// An icon over its name for each tab, the current one in ink with a heavier line.
 class TabNav extends StatelessWidget {
   const TabNav({super.key, required this.current, required this.onSelect});
   final int current;
@@ -302,9 +287,12 @@ class TabNav extends StatelessWidget {
     final c = context.colors;
     final label = Theme.of(context).textTheme.labelMedium!;
     final scaler = MediaQuery.textScalerOf(context);
-    // Large words shrink to fit, all four alike.
+    TextStyle on(bool current) => current
+        ? label.copyWith(fontWeight: FontWeight.w600, fontVariations: const [FontVariation('wght', 600)])
+        : label.copyWith(color: c.dim);
+    // Large words shrink to fit, all alike.
     double fit(double room) {
-      final style = DefaultTextStyle.of(context).style.merge(label.copyWith(fontWeight: FontWeight.w600));
+      final style = DefaultTextStyle.of(context).style.merge(on(true));
       var widest = 0.0;
       for (final (name, _) in _tabs) {
         final painter = TextPainter(
@@ -319,61 +307,48 @@ class TabNav extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: BoxDecoration(color: c.bg),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
       child: SafeArea(
         top: false,
-        child: LayoutBuilder(
-          builder: (context, size) {
-            final shrunk = fit(size.maxWidth / _tabs.length - 9);
-            final words = TextScaler.linear(scaler.scale(label.fontSize!) / label.fontSize! * shrunk);
-            return Row(
-              children: [
-                for (final (i, (name, icon)) in _tabs.indexed)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == current,
-                      child: InkWell(
-                        onTap: () => onSelect(i),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 72, minWidth: double.infinity),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              spacing: 4,
-                              children: [
-                                // The one in use stands on an orange pill.
-                                DecoratedBox(
-                                  decoration: ShapeDecoration(
-                                    color: i == current ? c.hot : null,
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                                    child: Icon(icon, color: i == current ? c.onHot : c.dim),
-                                  ),
-                                ),
-                                Text(
-                                  name,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  textScaler: words,
-                                  style: i == current
-                                      ? label.copyWith(fontWeight: FontWeight.w600)
-                                      : label.copyWith(color: c.dim),
-                                ),
-                              ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: LayoutBuilder(
+            builder: (context, size) {
+              final shrunk = fit(size.maxWidth / _tabs.length - 4);
+              final words = TextScaler.linear(scaler.scale(label.fontSize!) / label.fontSize! * shrunk);
+              return Row(
+                children: [
+                  for (final (i, (name, icon)) in _tabs.indexed)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: i == current,
+                        child: InkWell(
+                          onTap: () => onSelect(i),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52, minWidth: double.infinity),
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 1),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 3,
+                                children: [
+                                  Glyph(icon, stroke: i == current ? 2 : 1.6, color: i == current ? c.ink : c.dim),
+                                  Text(name, maxLines: 1, softWrap: false, textScaler: words, style: on(i == current)),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

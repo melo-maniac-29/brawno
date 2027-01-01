@@ -130,7 +130,7 @@ void main() {
     await tester.show(const SettingsPage());
     await tester.scrollUntilVisible(find.text('Privacy'), 80, scrollable: find.byType(Scrollable).first);
     await tester.tapAndAnswer(find.text('Privacy'));
-    expect(find.text('What stays on your phone'), findsOneWidget);
+    expect(find.text('What stays on your phone', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('**', findRichText: true), findsNothing);
     expect(find.textContaining('](', findRichText: true), findsNothing);
   });
@@ -153,7 +153,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
     }
-    for (final name in ['gym3d (exercise equipment)', 'Hanken Grotesk (font)']) {
+    for (final name in ['gym3d (exercise equipment)', 'Geist (font)']) {
       expect(names, contains(name));
     }
     final list = find.byType(Scrollable).first;

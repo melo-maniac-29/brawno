@@ -276,7 +276,7 @@ class _PersonPageState extends State<PersonPage> {
                     ? null
                     : IconButton(
                         tooltip: 'More',
-                        icon: const Icon(Icons.more_horiz),
+                        icon: const Glyph(Glyphs.more),
                         onPressed: () => _more(profile, friend),
                       ),
               ),
@@ -455,7 +455,7 @@ class ProfileLinks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final url in links)
-          TextAction(url.replaceFirst('https://', ''), () => attempt(context, () => openLink(url)), icon: Icons.link),
+          TextAction(url.replaceFirst('https://', ''), () => attempt(context, () => openLink(url)), icon: Glyphs.link),
       ],
     ),
   );

@@ -2,54 +2,25 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The one big action on a screen.
-class MainButton extends StatelessWidget {
-  const MainButton(this.label, this.onPressed, {super.key, this.icon});
-  final String label;
-  final VoidCallback? onPressed;
-
-  /// Drawn before [label].
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(double.infinity, 60),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        shape: const StadiumBorder(),
-        backgroundColor: c.ink,
-        foregroundColor: c.bg,
-        disabledBackgroundColor: c.up,
-        disabledForegroundColor: c.dim,
-        textStyle: Theme.of(context).textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
-        elevation: 0,
-      ),
-      child: _withIcon(icon, Text(label, textAlign: TextAlign.center)),
-    );
-  }
-}
-
 /// [label] with [icon] before it, when there is one.
-Widget _withIcon(IconData? icon, Widget label, {IconData? after}) => icon == null && after == null
+Widget _withIcon(Glyphs? icon, Widget label, {Glyphs? after}) => icon == null && after == null
     ? label
     : Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          if (icon != null) Icon(icon),
+          if (icon != null) Glyph(icon, size: 20),
           Flexible(child: label),
-          if (after != null) Icon(after),
+          if (after != null) Glyph(after, size: 20),
         ],
       );
 
-/// A pill on the page: 40 px to the eye, 48 to the finger.
+/// A small button on the page: 40 high to the eye, 48 to the finger.
 class PillButton extends StatelessWidget {
   const PillButton(
     this.label,
@@ -66,7 +37,7 @@ class PillButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   /// Drawn before [label], and after it.
-  final IconData? icon, trailing;
+  final Glyphs? icon, trailing;
 
   /// What a screen reader says when [label] is too short on its own.
   final String? semanticLabel;
@@ -90,11 +61,11 @@ class PillButton extends StatelessWidget {
         minimumSize: Size(wide ? double.infinity : 48, 40),
         tapTargetSize: MaterialTapTargetSize.padded,
         padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20, vertical: 8),
-        shape: const StadiumBorder(),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
         backgroundColor: solid ? c.ink : c.up,
         foregroundColor: solid ? c.bg : c.ink,
         textStyle: Theme.of(context).textTheme.labelLarge!
-            .copyWith(fontSize: small ? 14 : 15, fontWeight: FontWeight.w600),
+            .copyWith(fontSize: 15, fontWeight: FontWeight.w600, fontVariations: const [FontVariation('wght', 600)]),
         elevation: 0,
       ),
       child: _withIcon(
@@ -132,7 +103,7 @@ class TextAction extends StatelessWidget {
   final bool center;
 
   /// Drawn before [label].
-  final IconData? icon;
+  final Glyphs? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -447,7 +418,7 @@ class _OnScreenState extends State<OnScreen> {
   }
 }
 
-/// The switch of the design: a pill with a round knob.
+/// The switch: a track with a round knob.
 class PillSwitch extends StatelessWidget {
   const PillSwitch(this.value, {super.key});
   final bool value;
