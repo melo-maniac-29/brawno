@@ -1,6 +1,7 @@
 /// One set at a time: its numbers, and one button.
 library;
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
@@ -172,6 +173,8 @@ class SetPage extends StatelessWidget {
   Widget _title(BuildContext context, {required bool small}) {
     final set = _set;
     final dim = AppType.say.copyWith(color: context.colors.dim);
+    final size = MediaQuery.sizeOf(context);
+    final how = small || size.width > size.height || _large(context) ? null : howText(row.exercise);
     final strong = AppType.say.copyWith(
       fontWeight: FontWeight.w600,
       fontVariations: const [FontVariation('wght', 600)],
@@ -198,6 +201,8 @@ class SetPage extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (before.isNotEmpty) readAt(2, Text('Last time: $before', style: dim)),
+          // The first three times, how it is done.
+          if (how != null) readAt(2, Text(how, style: dim)),
           if (row.notes.isNotEmpty) readAt(3, Text(row.notes, style: dim)),
           // With large words there is no room to spare: the sets sheet has it.
           if (row.lastNote case final note? when at == 0 && !_large(context))

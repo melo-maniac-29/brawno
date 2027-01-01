@@ -168,6 +168,21 @@ class QuietAction extends StatelessWidget {
   }
 }
 
+/// The one thing to do at the top right of a page without a way back.
+class PageAction extends StatelessWidget {
+  const PageAction(this.action, {super.key});
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Align(alignment: Alignment.centerRight, heightFactor: 1, child: action),
+    ),
+  );
+}
+
 /// The top of a page over another: the way back, and at most one thing to do at the right, whose
 /// last letter ends on the margin.
 class PageHead extends StatelessWidget {

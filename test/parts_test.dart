@@ -153,7 +153,7 @@ void main() {
     await tester.show(DonePage(id, before: const {}));
     await tester.pump(const Duration(seconds: 2));
     // One set was trained; the warm-up is not one.
-    expect(find.text('1 set'), findsOneWidget);
+    expect(find.text('1 set.'), findsOneWidget);
   });
 
   testWidgets('an exercise added to a finished workout goes before the stretch', (tester) async {
@@ -299,8 +299,8 @@ void main() {
     await tester.runAsync(() => live.finish(name: 'Full', notes: '', endedMs: clock + 60000, updateRoutine: false));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(DonePage(id, before: const {}));
-    expect(find.bySemanticsLabel('1 minute'), findsOneWidget);
-    expect(find.bySemanticsLabel('1 set'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r', 1 minute$')), findsOneWidget);
+    expect(find.text('1 set.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
