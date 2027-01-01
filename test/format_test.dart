@@ -1,3 +1,4 @@
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/ui/format.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
@@ -62,7 +63,7 @@ void main() {
     expect(errorText(AnyhowException('Give it a name\n\nStack backtrace')), 'Give it a name');
     expect(errorText(StateError('That workout does not exist')), 'That workout does not exist');
     expect(errorText('A workout cannot end before it starts'), 'A workout cannot end before it starts');
-    expect(errorText(const FormatException('bad')), 'Something went wrong. FormatException: bad');
+    expect(errorText(const FormatException('bad')), 'Something went wrong. Try again.');
     // What a phone says for itself is not for people; what our Android code says is.
     expect(
       errorText(PlatformException(code: 'error', message: 'java.lang.IllegalStateException: at A.b(C.kt:7)')),
@@ -73,5 +74,9 @@ void main() {
       errorText(PlatformException(code: 'phone', message: 'No app on this phone opens links.')),
       'No app on this phone opens links.',
     );
+  });
+
+  test('a number never parts from its unit, nor hours from their minutes', () {
+    expect(bound('1 h 28 min, 47.5 kg, 10 times'), '1\u00a0h\u00a028\u00a0min, 47.5\u00a0kg, 10\u00a0times');
   });
 }

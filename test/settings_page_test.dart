@@ -100,7 +100,7 @@ void main() {
     expect(find.text('2:00'), findsOneWidget);
   });
 
-  testWidgets('the saved 3D pictures say how much, and are deleted only after asking', (tester) async {
+  testWidgets('the saved movements say how much, and are deleted only after asking', (tester) async {
     final file = File('${downloads.path}/clips/a.bin');
     await tester.core(() async {
       await file.create(recursive: true);
@@ -108,20 +108,20 @@ void main() {
     });
     await tester.show(const SettingsPage());
     Future<void> row() =>
-        tester.scrollUntilVisible(find.text('Saved 3D pictures'), 80, scrollable: find.byType(Scrollable).first);
+        tester.scrollUntilVisible(find.text('Saved movements'), 80, scrollable: find.byType(Scrollable).first);
     await row();
     expect(find.text('2.5 MB'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
+    await tester.tapAndAnswer(find.text('Saved movements'));
     expect(find.text('They load again with internet.'), findsOneWidget);
     await tester.tapAndAnswer(find.text('Keep them'));
     expect(file.existsSync(), isTrue);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
+    await tester.tapAndAnswer(find.text('Saved movements'));
     await tester.tapAndAnswer(find.text('Delete'));
     expect(file.existsSync(), isFalse);
     await row();
     expect(find.text('None'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
-    expect(find.text('Delete saved 3D pictures?'), findsNothing, reason: 'nothing to delete, so no button');
+    await tester.tapAndAnswer(find.text('Saved movements'));
+    expect(find.text('Delete saved movements?'), findsNothing, reason: 'nothing to delete, so no button');
   });
 
   testWidgets('backup is first, says where the workouts are, and keeps every way to save them', (tester) async {

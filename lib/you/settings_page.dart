@@ -70,7 +70,8 @@ class _SettingsPageState extends State<SettingsPage> {
         });
       }
     } catch (error) {
-      if (mounted) showError(context, error);
+      debugPrint('$error');
+      if (mounted) showNote(ScaffoldMessenger.of(context), 'Could not see whether alerts are on.');
     }
   }
 
@@ -112,7 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _delete() async {
     final yes = await confirm(
       context,
-      title: 'Delete saved 3D pictures?',
+      title: 'Delete saved movements?',
       body: 'They load again with internet.',
       action: 'Delete',
       cancel: 'Keep them',
@@ -254,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
               if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
               ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
               ValueRow(
-                'Saved 3D pictures',
+                'Saved movements',
                 value: _downloaded == 0
                     ? 'None'
                     : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',

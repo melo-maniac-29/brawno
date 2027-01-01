@@ -1,6 +1,7 @@
 /// How numbers, sets and errors are written, and how typed numbers are read.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show AnyhowException;
@@ -26,8 +27,14 @@ String errorText(Object error) => switch (error) {
   // The codes our Android code gives, with words written for people.
   PlatformException(code: 'phone' || 'google', :final message?) => message,
   PlatformException() || MissingPluginException() => phoneFailed,
-  _ => 'Something went wrong. $error',
+  // Nothing a machine wrote is for a person to read; it goes to the log.
+  _ => _unknown(error),
 };
+
+String _unknown(Object error) {
+  debugPrint('$error');
+  return 'Something went wrong. Try again.';
+}
 
 String plural(int count, String word) => '$count $word${count == 1 ? '' : 's'}';
 
