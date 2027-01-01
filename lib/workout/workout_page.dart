@@ -103,7 +103,7 @@ class WorkoutHeader extends StatelessWidget {
                           Glyph(Glyphs.down, size: 20, color: context.colors.ink),
                           // Beside "Undo" on a narrow phone or with large words, the arrow says it.
                           if (!undo || !(isBigText(context) || MediaQuery.sizeOf(context).width < 360))
-                            Text('Today', style: AppType.weight(500, 15)),
+                            Text('Today', style: AppType.weight(600, 15)),
                         ],
                       ),
                     ),
@@ -126,7 +126,10 @@ class WorkoutHeader extends StatelessWidget {
 /// The header, the team's line, what scrolls between, and what stays at the foot. A screen reader
 /// reads the middle, then the foot, then the header.
 class WorkoutFrame extends StatelessWidget {
-  const WorkoutFrame({super.key, required this.header, required this.body, this.foot, this.line = true});
+  const WorkoutFrame({super.key, required this.header, required this.body, this.foot, this.above, this.line = true});
+
+  /// What stays in sight over the foot.
+  final Widget? above;
   final WorkoutHeader header;
   final Widget body;
   final Widget? foot;
@@ -136,13 +139,17 @@ class WorkoutFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    // The band at the foot reaches the bottom of the screen; anything else keeps clear of the phone's bar.
+    bottom: false,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         readAt(3, header),
         if (line) TeamStrip(header.actions.together),
         Expanded(child: readAt(1, body)),
-        if (foot case final foot?) readAt(2, foot),
+        if (above case final above?) readAt(1.5, above),
+        if (foot case final foot?) readAt(2, foot is Band || foot is AtFoot ? foot : SafeArea(top: false, child: foot)),
+        if (foot == null) SizedBox(height: MediaQuery.paddingOf(context).bottom),
       ],
     ),
   );

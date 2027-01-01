@@ -38,7 +38,7 @@ abstract final class AppType {
   );
 
   /// Rest and holding.
-  static final time = _head(160, 136, spacing: 0);
+  static final time = _head(200, 160, spacing: 0);
 
   /// The figure a page is about, as a count of workouts: [figure] at the size of the profile.
   static final count = figure(208);

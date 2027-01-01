@@ -74,7 +74,7 @@ class Band extends StatefulWidget {
   /// As high as it is without the phone's bar under it.
   static double heightOf(BuildContext context, {bool tall = false}) {
     final screen = MediaQuery.sizeOf(context).height;
-    return tall ? (screen * 0.24).clamp(120.0, 200.0) : (screen < 600 ? 72 : 92);
+    return tall ? (screen * 0.24).clamp(108.0, 200.0) : (screen < 600 ? 72 : 92);
   }
 
   @override
@@ -223,7 +223,22 @@ enum BigKind { main, second, level, pale }
 
 /// The large button, 56 high. It stands 24 from the sides of the page.
 class BigButton extends StatefulWidget {
-  const BigButton(this.label, this.onPressed, {super.key, this.kind = BigKind.main, this.height = 56, this.says});
+  const BigButton(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.kind = BigKind.main,
+    this.height = 56,
+    this.says,
+    this.above,
+    this.glyph = Glyphs.arrow,
+    this.tall = false,
+  });
+
+  /// As the [Band] at the foot of a page: the line over its word, its sign, and whether it is the tall one.
+  final String? above;
+  final Glyphs? glyph;
+  final bool tall;
 
   final double height;
   final String label;
@@ -257,7 +272,14 @@ class _BigButtonState extends State<BigButton> {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (widget.kind == BigKind.main && context.getInheritedWidgetOfExactType<AtFoot>() != null) {
-      return Band(widget.label, widget.onPressed, says: widget.says);
+      return Band(
+        widget.label,
+        widget.onPressed,
+        says: widget.says,
+        above: widget.above,
+        glyph: widget.glyph,
+        tall: widget.tall,
+      );
     }
     final (background, words) = widget.kind == BigKind.main ? (c.hot, c.onHot) : (c.up, c.ink);
     return Transform.scale(

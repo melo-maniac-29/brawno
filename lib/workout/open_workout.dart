@@ -9,7 +9,7 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/finish_sheet.dart';
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,21 +55,11 @@ Future<void> openWorkout(
     final navigator = Navigator.of(context);
     await onRunning?.call();
     if (!navigator.mounted) return;
-    // The workout slides up over the page it was started from.
-    final time = motion(navigator.context, 280);
+    // The black room rises over the page it was started from.
     await navigator.push(
-      PageRouteBuilder<void>(
+      roomRoute<void>(
+        (_) => const Room.training(child: LivePage()),
         settings: const RouteSettings(name: liveRoute),
-        transitionDuration: time,
-        reverseTransitionDuration: time,
-        pageBuilder: (_, _, _) => const LivePage(),
-        transitionsBuilder: (_, animation, _, page) => SlideTransition(
-          position: Tween(
-            begin: const Offset(0, 1),
-            end: Offset.zero,
-          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
-          child: page,
-        ),
       ),
     );
   } finally {
@@ -146,7 +136,8 @@ Future<void> _finish(BuildContext context, LiveModel model, bool? chosen) async 
   if (!navigator.mounted) return;
   if (!saved) return showLiveError(navigator.context);
   navigator.popUntil((route) => route.isFirst);
-  unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => DonePage(workout.id, before: before))));
+  // From the last set into orange: the one screen that is.
+  unawaited(navigator.push(roomRoute<void>((_) => Room.done(child: DonePage(workout.id, before: before)))));
 }
 
 Future<void> _delete(

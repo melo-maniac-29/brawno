@@ -13,6 +13,7 @@ import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/alert_sheet.dart';
@@ -347,7 +348,8 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   @override
   Future<void> together() async {
     _acted();
-    final set = await Navigator.push(context, MaterialPageRoute<int>(builder: (_) => const TogetherPage()));
+    final page = inRoomOf(context, const TogetherPage());
+    final set = await Navigator.push(context, MaterialPageRoute<int>(builder: (_) => page));
     if (!mounted) return;
     if (set == null) return setState(_block);
     final current = _model.current;

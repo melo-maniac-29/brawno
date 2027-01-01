@@ -1,13 +1,17 @@
 import 'package:fit_app/library/exercise_browser.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Lets the user choose exercises, in order. Empty when they go back.
 /// With [single], tapping one chooses it at once.
-Future<List<String>> pickExercises(BuildContext context, {bool single = false}) async =>
-    await Navigator.push<List<String>>(context, MaterialPageRoute(builder: (_) => _Picker(single: single))) ?? const [];
+Future<List<String>> pickExercises(BuildContext context, {bool single = false}) async {
+  // In the colours of the page it opens from: black during a workout.
+  final page = inRoomOf(context, _Picker(single: single));
+  return await Navigator.push<List<String>>(context, MaterialPageRoute(builder: (_) => page)) ?? const [];
+}
 
 class _Picker extends StatefulWidget {
   const _Picker({required this.single});

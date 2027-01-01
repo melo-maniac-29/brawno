@@ -32,7 +32,7 @@ class TimeLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
-      height: 3,
+      height: 6,
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(color: context.colors.line, borderRadius: BorderRadius.circular(2)),
       child: FractionallySizedBox(
@@ -65,6 +65,9 @@ class RestPage extends StatelessWidget {
     final shown = Duration(seconds: (left.inMilliseconds / 1000).ceil());
     final or = _or(workout, done, next?.$1);
 
+    // What comes next is the second thing the page says; on its side there is less room for it.
+    final wide = MediaQuery.sizeOf(context);
+    final big = wide.width > wide.height ? AppType.next : AppType.day;
     Widget what() {
       if (next == null) return const SizedBox();
       final (row, at) = next;
@@ -76,7 +79,7 @@ class RestPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(name.isEmpty ? 'Next' : 'Next, ${name.toLowerCase()}', style: dim),
-            if (line.isNotEmpty) Headline(line, AppType.next),
+            if (line.isNotEmpty) Headline(line, big),
           ],
         );
       }
@@ -84,7 +87,7 @@ class RestPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Next', style: dim),
-          Headline(listName(row.exercise), AppType.next),
+          Headline(listName(row.exercise), big),
           const SizedBox(height: 4),
           Text([name, line].where((part) => part.isNotEmpty).join(', '), style: AppType.text),
         ],
@@ -104,7 +107,10 @@ class RestPage extends StatelessWidget {
       1,
       Semantics(
         header: true,
-        child: Text(first ? 'Now rest. The line shows how long.' : 'Rest', style: AppType.text.copyWith(color: c.dim)),
+        child: Text(
+          first ? 'Now rest. The line shows how long.' : 'Rest',
+          style: AppType.weight(600, 15).copyWith(color: c.dim),
+        ),
       ),
     );
     final time = Column(
@@ -123,7 +129,7 @@ class RestPage extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         TimeLine(1 - restPart(left, rest.fullS)),
         const SizedBox(height: 10),
         ExcludeSemantics(
@@ -219,18 +225,35 @@ class RestPage extends StatelessWidget {
               ],
             ),
           )
+        // The clock at the top, what comes next on the buttons: nothing floats in the middle.
         : WorkoutFrame(
             header: header,
             line: false,
-            body: scroll([
-              const SizedBox(height: 32),
-              heading,
-              const SizedBox(height: 8),
-              time,
-              const SizedBox(height: 40),
-              ...then,
-              ...did,
-            ]),
+            body: LayoutBuilder(
+              builder: (context, room) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: room.maxHeight),
+                  child: Rise(
+                    duration: motion(context, 320),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [const SizedBox(height: 16), heading, const SizedBox(height: 8), time],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [const SizedBox(height: 32), ...then, ...did],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             foot: buttons,
           );
   }

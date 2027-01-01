@@ -242,14 +242,13 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     if (await attempt(context, _team!.keepOffered)) showNote(messenger, 'Saved in Plans, Your workouts.');
   }
 
-  Widget get _closing => Padding(
-    padding: footPadding,
-    child: BigButton('Close', _close, kind: BigKind.second),
-  );
+  /// The one ink band of the orange room.
+  Widget get _closing => AtFoot(child: BigButton('Close', _close, glyph: null));
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
+      bottom: false,
       child: Loader(
         load: _load,
         // The way out is there also where the workout cannot be read.
@@ -303,12 +302,24 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     final inWeek = planned && bars.isNotEmpty;
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
+    // Large already, so it grows less with the phone's text size.
+    Widget line(String words, {String? says, double top = 0}) => across(
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Text(
+          words,
+          semanticsLabel: says,
+          style: AppType.weight(700, 22).copyWith(height: 28 / 22),
+        ),
+      ),
+      top: top,
+    );
     // A part of the page, a hairline over it.
     Widget part(List<Widget> children) => Container(
-      margin: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      padding: const EdgeInsets.only(top: 20),
+      margin: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      padding: const EdgeInsets.only(top: 14),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.line)),
+        border: Border(top: BorderSide(color: c.line, width: 2)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -330,7 +341,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             final up = Curves.easeOut.transform((_moved.value * (_rise + _fillTime) / _rise).clamp(0, 1));
             return Transform.translate(offset: Offset(0, 12 * (1 - up)), child: child);
           },
-          child: Headline('${workout.name}, done', AppType.day),
+          // The one word of the room, as large as the page.
+          child: Headline('Done.', AppType.figure(128).copyWith(height: 0.84)),
         ),
         top: 4,
       ),
@@ -344,14 +356,13 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           glyph: Glyphs.share,
         ),
       ),
-      across(
-        Text('${weekdayNames[day]}, $long', style: dim, semanticsLabel: '${weekdayNames[day]}, ${_spoken(long)}'),
-        top: 16,
-      ),
       heading,
-      if (first) across(Text('That was the first one.', style: AppType.say), top: 12),
-      if (!counted) across(Text('Only the warm-up this time. It is saved.', style: AppType.say), top: 12),
-      if (sets > 0) across(Text(['${plural(sets, 'set')}.', ?more].join(' '), style: AppType.say), top: 12),
+      // What it was, in a few short lines, each read by itself.
+      line('${workout.name}.', top: 18),
+      line('${weekdayNames[day]}, $long.', says: '${weekdayNames[day]}, ${_spoken(long)}'),
+      if (first) line('That was the first one.'),
+      if (!counted) line('Only the warm-up this time. It is saved.'),
+      if (sets > 0) line(['${plural(sets, 'set')}.', ?more].join(' ')),
       if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 12),
       if (records.isNotEmpty)
         part([
@@ -377,7 +388,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           ),
           const SizedBox(height: 14),
           DayBars(
-            barMarks(bars, -1),
+            // The day of this workout is the square.
+            barMarks(bars, day),
             onTap: null,
             from: weekStart(started),
             filling: filling < 0 ? null : (bar: filling, part: _fill),
@@ -423,12 +435,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       const SizedBox(height: 16),
     ];
 
-    // A long page ends in its button, so it never covers half a line.
-    return Footed(
-      scrolls: true,
-      foot: BigButton('Close', _close, kind: BigKind.second),
-      children: content,
-    );
+    // The band stays at the bottom; on a small phone or with large words it ends the page instead.
+    return Footed(foot: BigButton('Close', _close, glyph: null), children: content);
   }
 
   /// A new best, in a few words: "47.5 kg, your heaviest yet".

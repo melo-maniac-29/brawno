@@ -11,7 +11,7 @@ double _ratio(Color a, Color b) {
 }
 
 void main() {
-  for (final (name, c) in [('dark', AppColors.dark), ('light', AppColors.light)]) {
+  for (final (name, c) in [('dark', AppColors.dark), ('light', AppColors.light), ('training', AppColors.training)]) {
     test('$name: words', () {
       for (final (under, ground) in [('bg', c.bg), ('up', c.up)]) {
         // dim on up is also every turned-off button.

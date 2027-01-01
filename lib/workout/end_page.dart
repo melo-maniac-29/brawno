@@ -29,7 +29,7 @@ class _End extends StatelessWidget {
     this.did = const [],
   });
   final WorkoutHeader header;
-  final Widget button;
+  final BigButton button;
   final String title, line;
   final Widget? action;
 
@@ -76,17 +76,17 @@ class _End extends StatelessWidget {
         ),
       ),
     );
-    final foot = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: footPadding.copyWith(bottom: action == null ? null : 0),
-          child: readAt(1, button),
-        ),
-        if (action case final action?) Center(child: readAt(2, action)),
-      ],
+    return WorkoutFrame(
+      header: header,
+      body: body,
+      above: action == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Align(alignment: Alignment.centerLeft, child: readAt(2, action!)),
+            ),
+      foot: AtFoot(child: button),
     );
-    return WorkoutFrame(header: header, body: body, foot: foot);
   }
 }
 

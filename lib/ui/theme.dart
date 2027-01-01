@@ -69,6 +69,21 @@ class AppColors extends ThemeExtension<AppColors> {
     onHot: Color(0xff121212),
   );
 
+  /// The black room, while one trains: the dark colours, with the orange of the logo as it is in the light,
+  /// which is the colour of the room that follows.
+  static const training = AppColors(
+    bg: Color(0xff0e0e0e),
+    up: Color(0xff1d1d1d),
+    up2: Color(0xff2a2a2a),
+    planned: Color(0xff767674),
+    ink: Color(0xfff2f2f0),
+    dim: Color(0xffa5a5a2),
+    line: Color(0xff2a2a2a),
+    hot: Color(0xfff0531f),
+    mark: Color(0xfff0531f),
+    onHot: Color(0xff121212),
+  );
+
   /// The done room: the whole screen is the orange. Only ink is readable on it, so every word and line is
   /// ink, and the one button is ink with white words.
   static const done = AppColors(
@@ -169,6 +184,16 @@ class Room extends StatelessWidget {
   }
 }
 
+/// [page] in the room of [context], with the phone's bars: for a page opened from inside a room, which
+/// would otherwise be white in the middle of a workout.
+Widget inRoomOf(BuildContext context, Widget page) {
+  final theme = Theme.of(context);
+  return AnnotatedRegion(
+    value: systemBars(theme),
+    child: Theme(data: theme, child: page),
+  );
+}
+
 /// The way into a room: its colour rises from the bottom, where the band that was pressed is, and covers
 /// the screen in one short move. What is in the room stands still. With less motion it is there at once.
 Route<T> roomRoute<T>(WidgetBuilder builder, {RouteSettings? settings}) => _RoomRoute<T>(builder, settings);
@@ -232,8 +257,8 @@ abstract final class AppTheme {
   static final dark = _build(AppColors.dark, Brightness.dark);
   static final light = _build(AppColors.light, Brightness.light);
 
-  /// The rooms: black while one trains, which is the dark theme, and orange when it is done.
-  static final training = dark, done = _build(AppColors.done, Brightness.light);
+  /// The rooms: black while one trains and orange when it is done, whatever the phone is set to.
+  static final training = _build(AppColors.training, Brightness.dark), done = _build(AppColors.done, Brightness.light);
 
   static ThemeData _build(AppColors c, Brightness brightness) {
     TextStyle style(double size, FontWeight weight, {double spacing = 0, double height = 1.4}) => TextStyle(
@@ -307,7 +332,11 @@ abstract final class AppTheme {
         elevation: 0,
         modalElevation: 0,
         modalBarrierColor: const Color(0x52000000),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        // On black the sheet has the page's colour: a hairline says where it begins.
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          side: BorderSide(color: c.line),
+        ),
       ),
       dialogTheme: DialogThemeData(backgroundColor: c.bg, elevation: 0, shape: round),
       // Underline borders without a line keep a floating label inside the fill.

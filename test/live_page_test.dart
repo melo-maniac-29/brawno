@@ -115,7 +115,7 @@ void main() {
     expect(number('10 times'), findsOneWidget);
   });
 
-  testWidgets('the sets are rows: those done with what was lifted, the one in hand open', (tester) async {
+  testWidgets('the set last done is a row with what was lifted, and the one in hand is open', (tester) async {
     tester.view
       ..physicalSize = const Size(390, 844)
       ..devicePixelRatio = 1;
@@ -123,12 +123,13 @@ void main() {
     await tester.open();
     Finder row(String label) => find.bySemanticsLabel('$label, see and change the sets');
     expect(row('Set 1 of 3'), findsOneWidget);
-    expect(row('Set 2, 22.5 kilograms, 10 times'), findsOneWidget);
+    // Those to come are in the sheet of the sets: the numbers never move down the page.
+    expect(row('Set 2, 22.5 kilograms, 10 times'), findsNothing);
     await tester.hit(done());
     await tester.hit(find.text('Skip rest'));
     expect(row('Set 1, 22.5 kilograms, 10 times, done'), findsOneWidget);
     expect(row('Set 2 of 3'), findsOneWidget);
-    expect(row('Set 3, 22.5 kilograms, 10 times'), findsOneWidget);
+    expect(row('Set 3, 22.5 kilograms, 10 times'), findsNothing);
   });
 
   testWidgets('the line under the time fills as the rest passes', (tester) async {
@@ -1351,7 +1352,6 @@ void main() {
     await tester.hit(done());
     expect(tester.readOrder(), [
       'Dumbbell press',
-      startsWith('Sit with the dumbbells'),
       'Set 1, 22.5 kilograms, 10 times, done, see and change the sets',
       'Set 2 of 3, see and change the sets',
       '22.5 kilograms, type a number',
@@ -1360,7 +1360,6 @@ void main() {
       '10 times, type a number',
       'Fewer times',
       'More times',
-      'Set 3, 22.5 kilograms, 10 times, see and change the sets',
       'How to do it',
       'Machine taken?',
       'Done, set 2, 22.5 kilograms, 10 times',

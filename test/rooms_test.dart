@@ -41,7 +41,7 @@ void main() {
 
   testWidgets('a room is black or orange whatever the phone is set to, and the bars follow it', (tester) async {
     for (final (room, colors, icons) in [
-      (Room.training, AppColors.dark, Brightness.light),
+      (Room.training, AppColors.training, Brightness.light),
       (Room.done, AppColors.done, Brightness.dark),
     ]) {
       late AppColors seen;
