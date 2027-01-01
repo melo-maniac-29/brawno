@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -102,10 +103,7 @@ Future<void> _finish(BuildContext context, LiveModel model, bool? chosen) async 
 
   var updatePlan = chosen ?? false;
   if (chosen == null && (check.done == 0 || check.undone > 0 || check.routineChanged || earlier != null)) {
-    final work = [
-      for (final e in workout.exercises)
-        if (e.section == Section.workout) ...e.sets,
-    ];
+    final work = workingSets(workout);
     final ending = await openSheet<Ending>(
       context,
       (_) => check.done == 0

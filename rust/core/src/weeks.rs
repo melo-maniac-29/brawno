@@ -367,7 +367,8 @@ fn done_workout(db: &Connection, day: u8, id: i64) -> Result<DoneWorkout> {
             "SELECT name, started_ms, ended_ms,
                     (SELECT count(s.done_at_ms) FROM workout_exercises e
                      JOIN workout_sets s ON s.workout_exercise_id = e.id
-                     WHERE e.workout_id = w.id AND e.section = '\"Workout\"')
+                     WHERE e.workout_id = w.id AND e.section = '\"Workout\"'
+                         AND s.set_type <> '\"WarmUp\"')
              FROM workouts w WHERE id = ?1",
         )?
         .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;

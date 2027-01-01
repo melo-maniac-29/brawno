@@ -1,3 +1,4 @@
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/ui/shapes.dart';
 
 import 'dart:io';
@@ -35,7 +36,7 @@ final workout = SharedWorkout(
     (exercise: 'Barbell curl', weight: '30 kg', other: null),
     (exercise: 'Sixth exercise', weight: '10 kg', other: null),
   ],
-  best: (exercise: 'Lat pulldown', weight: '47.5', unit: 'kg', reps: 10, other: null, before: '45 kg before'),
+  best: (exercise: 'Lat pulldown', weight: '47.5', unit: 'kg', reps: 10, other: null, before: 'Before: 45 kg'),
 );
 final _day = DateTime(2026, 12, 30);
 
@@ -98,7 +99,7 @@ void main() {
         (exercise: 'ബാർബെൽ സ്ക്വാട്ട് ബാർബെൽ സ്ക്വാട്ട് ബാർബെൽ സ്ക്വാട്ട്', weight: '1000 kg', other: null),
         (exercise: 'Anexercisenamethatgoesonandonwithoutaspace', weight: null, other: '12 times'),
       ],
-      best: (exercise: 'ബാർബെൽ സ്ക്വാട്ട്', weight: '1000', unit: 'kg', reps: 10, other: null, before: '999 kg before'),
+      best: (exercise: 'ബാർബെൽ സ്ക്വാട്ട്', weight: '1000', unit: 'kg', reps: 10, other: null, before: 'Before: 999 kg'),
     );
     final week = SharedWeek(
       [
@@ -169,7 +170,7 @@ void main() {
     final id = await t.core(() => lifted(DateTime(2026, 12, 30, 18), exercise: 'lat-pulldown', grams: 47500));
     final shared = await t.core(() => sharedWorkout(id));
     expect(shared.rows.single.weight, '47.5 kg');
-    expect((shared.best?.weight, shared.best?.before), ('47.5', '45 kg before'));
+    expect((shared.best?.weight, shared.best?.before), ('47.5', 'Before: 45 kg'));
     expect(shared.done, '40 min, 1 set');
   });
 
@@ -189,6 +190,20 @@ void main() {
       return sharedWorkout(await store.finishWorkout(name: 'x', notes: '', endedMs: ended, updateRoutine: false));
     });
     expect(shared.sets, 1);
+  });
+
+  testWidgets('the sets a person is told of leave the warm-up set out', (t) async {
+    final workout = await t.core(() async {
+      final routine = await saveRoutine([
+        item(bench, [
+          const PlannedSet(setType: SetType.warmUp, target: Values(weightGrams: 20000, reps: 10), restS: 90),
+          planned(grams: 40000, reps: 10),
+          planned(grams: 40000, reps: 10),
+        ]),
+      ]);
+      return store.startWorkout(routineId: routine, nowMs: _day.millisecondsSinceEpoch);
+    });
+    expect(workingSets(workout), hasLength(2));
   });
 
   testWidgets('in pounds the picture is in pounds', (t) async {

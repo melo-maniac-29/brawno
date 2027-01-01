@@ -14,6 +14,12 @@ String sectionName(Section section) => switch (section) {
   Section.stretch => 'Stretch',
 };
 
+/// The sets a person is told a number of: those of the workout part that are not warm-up sets.
+Iterable<WorkoutSet> workingSets(Workout workout) => [
+  for (final e in workout.exercises)
+    if (e.section == Section.workout) ...e.sets.where((s) => s.setType != SetType.warmUp),
+];
+
 /// "30 s", "5 min", "1:30".
 String shortTime(int seconds) => seconds < 60
     ? '$seconds s'

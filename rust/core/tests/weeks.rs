@@ -1178,6 +1178,21 @@ fn warm_up_sets_are_not_hard_work() {
     assert_eq!(called(&s, 1), names(["", "", "", "", "", "", "A"]));
 }
 
+#[test]
+fn a_warm_up_set_is_not_in_the_sets_today_says_were_done() {
+    let mut s = store();
+    let mut warm = plan(kg(10, 10));
+    warm.set_type = SetType::WarmUp;
+    let sets = vec![warm, plan(kg(20, 10)), plan(kg(20, 10))];
+    let days = vec![Some(0), None, None, None, None, None, None];
+    let week = DATES.map(String::from).to_vec();
+    s.use_plan_week("Plan".into(), vec![routine("A", vec![item("press", sets)])], days, week, DATES[0].into())
+        .unwrap();
+    let id = s.routines().unwrap()[0].id;
+    done_as(&mut s, id, MONDAY);
+    assert_eq!(overview(&s, 0).done[0].sets, 2);
+}
+
 const AHEAD: [&str; 7] = [
     "2027-03-01",
     "2027-03-02",

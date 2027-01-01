@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -124,8 +125,9 @@ class _AllDonePageState extends State<AllDonePage> {
       unawaited(_ask());
     }
     final actions = widget.actions;
+    // A warm-up or a stretch alone counts what it has.
     final work = workout.exercises.where((e) => e.section == Section.workout);
-    final sets = (work.isEmpty ? workout.exercises : work).expand((e) => e.sets);
+    final sets = work.isEmpty ? workout.exercises.expand((e) => e.sets) : workingSets(workout);
     final done = sets.where((s) => s.doneAtMs != null).length;
     final any = workout.exercises.any((e) => e.sets.any((s) => s.doneAtMs != null));
     final open = sets.length - done;

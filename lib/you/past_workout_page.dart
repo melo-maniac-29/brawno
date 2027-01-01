@@ -113,9 +113,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     final now = widget.now();
     final ended = workout.endedMs ?? workout.startedMs;
     // A warm-up or a stretch alone has no sets to speak of.
-    final sets = workout.exercises
-        .where((e) => e.section == Section.workout)
-        .fold(0, (total, e) => total + e.sets.length);
+    final sets = workingSets(workout).length;
     Widget line(Widget child, [double above = 0]) =>
         Padding(padding: EdgeInsets.fromLTRB(24, above, 24, 0), child: child);
 
