@@ -156,7 +156,7 @@ class _AddPageState extends State<AddPage> {
     }
   }
 
-  Widget _foot(Widget button) => Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: button);
+  Widget _foot(Widget button) => Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: button);
 
   @override
   Widget build(BuildContext context) {

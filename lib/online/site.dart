@@ -13,4 +13,4 @@ String meetLink(String code) => '$website/w/$code';
 const rulesLink = '$website/rules';
 
 /// Where a code is typed, of a team workout or a trainer: said the same everywhere.
-const whereCodesGo = 'You, Friends, Add';
+const whereCodesGo = 'Friends, Add';

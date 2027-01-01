@@ -140,7 +140,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
           for (final invitation in part.invitations) ...[
             PageTitle('${invitation.name} wants to be your trainer'),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
               child: BigButton('See what that means', () => openAccept(context, code: invitation.code)),
             ),
             Center(
@@ -156,7 +156,7 @@ class _MyTrainerPageState extends State<MyTrainerPage> {
               below: 20,
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: BigButton('I have a code', () => openAccept(context)),
             ),
           ],

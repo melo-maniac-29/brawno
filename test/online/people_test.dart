@@ -411,8 +411,60 @@ void main() {
     expect(top(tester, 'Today'), lessThan(top(tester, 'Anu Kurian')));
     expect(top(tester, 'Your friends'), greaterThan(top(tester, 'Tom Ortega')));
     expect(top(tester, 'Your friends'), lessThan(top(tester, 'Fatima Sheikh')));
-    expect(top(tester, 'Trainer'), greaterThan(top(tester, 'Followers')));
-    expect(find.text('I have a trainer’s code'), findsOneWidget);
+    expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Followers')));
+  });
+
+  testWidgets('with no profile yet, Friends makes one in three steps', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me'] = FakeService.me(name: '', handle: null)
+      ..answers['PUT /v1/me/profile'] = ((Asked _) => FakeService.me(name: 'Meera'))
+      ..answers['GET /v1/me/shown'] = {
+        'n': 0,
+        'year': {'for': 'nobody'},
+        'lift': {'for': 'nobody'},
+        'week': {'for': 'nobody'},
+        'may_name': false,
+      };
+    online = await signedIn(service);
+    await tester.runAsync(() => refreshAccount(online!, now));
+    await open(tester, peoplePage());
+    expect(find.text('Train with a friend.'), findsOneWidget);
+    expect(find.text('Add'), findsNothing);
+
+    await hit(tester, find.text('Make my profile'));
+    await tester.enterText(find.byType(TextField).first, 'Meera');
+    service.answers['GET /v1/me'] = FakeService.me(name: 'Meera');
+    await hit(tester, find.text('Save'));
+    // The face, which can wait.
+    expect(find.text('Use this'), findsOneWidget);
+    await hit(tester, find.byTooltip('Back'));
+    expect(find.text('Who may see your training?'), findsOneWidget);
+    expect(find.text('Nobody'), findsNWidgets(3));
+    await hit(tester, find.text('Done'));
+    expect(find.text('Make my profile'), findsNothing);
+    expect(find.text('Anu Kurian'), findsWidgets);
+  });
+
+  testWidgets('of all that waits on Friends, only the first has the main button', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me/friends'] = page([])
+      ..answers['GET /v1/me/followers'] = page([person(_dev, 'Dev Shah'), person(_tom, 'Tom Jose')]);
+    online = await signedIn(service);
+    await open(tester, peoplePage());
+    final buttons = tester.widgetList<BigButton>(find.byType(BigButton));
+    expect(find.text('Follow'), findsNWidgets(2));
+    expect(buttons.where((b) => b.kind == BigKind.main), hasLength(1));
+  });
+
+  testWidgets('under 18 Friends offers no profile and no trainer', (tester) async {
+    online = await signedIn(people()..answers['GET /v1/me'] = FakeService.me(name: '', adult: false), adult: false);
+    coaching = Coaching(online!);
+    addTearDown(() => coaching = null);
+    await tester.runAsync(() => refreshAccount(online!, now));
+    await open(tester, peoplePage());
+    expect(find.text('Make my profile'), findsNothing);
+    expect(find.text('I have a trainer’s code'), findsNothing);
+    expect(find.text('Plan a workout together'), findsNothing);
   });
 
   testWidgets('removing a follower does not wait behind a follow that fails', (tester) async {
@@ -600,7 +652,7 @@ void main() {
       ..answers['GET /v1/me/following'] = page([]);
     online = await signedIn(service);
     await open(tester, ProfilePage(now: () => now), size: const Size(360, 800));
-    await hit(tester, find.text('Show my code'));
+    await hit(tester, find.text('My code'));
     expect(find.byType(QrBox), findsOneWidget);
   });
 
@@ -689,8 +741,8 @@ void main() {
     await tester.pumpAndSettle();
     await hit(tester, find.text('One exercise over time'));
     await hit(tester, find.text('Who sees it'));
-    expect(find.text('60 to 75 kg'), findsOneWidget);
-    expect(find.text('Barbell squat, since November'), findsOneWidget);
+    expect(find.textContaining('75\u00a0kg now'), findsOneWidget);
+    expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.textContaining('from 60 kilograms'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('from 60 kilograms in November to 75 kilograms')), findsOneWidget);
     heard.dispose();

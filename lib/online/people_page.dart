@@ -6,9 +6,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/online/foot_scroll.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
+import 'package:fit_app/coach/my_trainer_page.dart';
+import 'package:fit_app/online/make_profile.dart';
+import 'package:fit_app/online/profile_page.dart' show keptProfile, refreshAccount;
 import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/rows.dart';
@@ -24,7 +28,6 @@ import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
@@ -277,161 +280,206 @@ class _PeoplePageState extends State<PeoplePage> {
     return today ? 'This is from ${two(when.hour)}:${two(when.minute)}.' : sinceWords(at, now);
   }
 
+  /// One's trainer as a person, with what they changed last; under them the clients.
+  Widget _trainer() => ListenableBuilder(
+    listenable: coaching!,
+    builder: (context, _) {
+      final mine = coaching!.mine;
+      final change = coaching!.changes.where((c) => !c.seen && !c.asked).lastOrNull?.days.lastOrNull;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mine != null)
+            PersonRow(
+              Person(id: mine.trainerId, handle: null, name: '${mine.name.split(' ').first}, your trainer'),
+              under: change == null
+                  ? 'Your trainer sees your plan and workouts'
+                  : 'Changed ${weekdayNames[change.day]}: ${change.new_ ?? 'Rest'}',
+              onTap: () => _open(const MyTrainerPage()),
+            ),
+          CoachRows(trainer: mine == null),
+        ],
+      );
+    },
+  );
+
+  /// With a name there is a profile; without one nobody can be added yet.
+  Future<void> _makeProfile(Profile me) async {
+    await makeProfile(context, me, widget.now);
+    await refreshAccount(online!, widget.now());
+    if (mounted) setState(() => _asked++);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Over another page it has the way back; as a tab it has none.
     final head = ModalRoute.canPopOf(context) ?? false ? const PageHead() : const SizedBox(height: 12);
     return ListenableBuilder(
       listenable: online!,
-      builder: (context, _) => Scaffold(
-        body: SafeArea(
-          child: Loader(
-            header: head,
-            // Another account has other people.
-            of: (online!.accountId, _asked),
-            load: _load,
-            builder: (context, data) {
-              final ((:friends, :fresh, :following, :followers, :nobody, :cut, :at), waiting) = data;
-              final why = online!.whyWaiting(DateTime.now());
-              final dim = TextStyle(color: context.colors.dim);
-              final empty = nobody && fresh.isEmpty && friends.isEmpty;
-              // Those whose day is to be seen first, training first; the rest below.
-              final ordered = inOrder(friends, widget.now());
-              final today = [...ordered.where((p) => todayOf(p.week, widget.now()) != null)];
-              final others = [...ordered.where((p) => todayOf(p.week, widget.now()) == null)];
-              // Planning needs a friend, and both of age.
-              final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
-              final buttons = Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Column(
+      builder: (context, _) {
+        final me = keptProfile(online!);
+        if (online!.adult && me != null && me.name.isEmpty) return _NoProfile(head, () => _makeProfile(me));
+        return Scaffold(
+          body: SafeArea(
+            child: Loader(
+              header: head,
+              // Another account has other people.
+              of: (online!.accountId, _asked),
+              load: _load,
+              builder: (context, data) {
+                final ((:friends, :fresh, :following, :followers, :nobody, :cut, :at), waiting) = data;
+                final why = online!.whyWaiting(DateTime.now());
+                final dim = TextStyle(color: context.colors.dim);
+                final empty = nobody && fresh.isEmpty && friends.isEmpty;
+                // Those whose day is to be seen first, training first; the rest below.
+                final ordered = inOrder(friends, widget.now());
+                final today = [...ordered.where((p) => todayOf(p.week, widget.now()) != null)];
+                final others = [...ordered.where((p) => todayOf(p.week, widget.now()) == null)];
+                // Planning needs a friend, and both of age.
+                final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
+                final buttons = Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (canPlan)
+                        BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level)
+                      else
+                        BigButton(
+                          'Add a friend',
+                          () => _open(const AddPage()),
+                          kind: fresh.isEmpty && !FriendsTab.waits() ? BigKind.main : BigKind.level,
+                        ),
+                    ],
+                  ),
+                );
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (canPlan)
-                      BigButton('Plan a workout together', () => openMake(context))
-                    else
-                      BigButton('Add a friend', () => _open(const AddPage())),
-                  ],
-                ),
-              );
-              // Where large words leave little room, the buttons come at the end of the list.
-              final after = isBigText(context) && MediaQuery.sizeOf(context).height < 700;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  head,
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: [
-                        PageTitle(
-                          'Friends',
-                          action: QuietAction('Add', () => _open(const AddPage()), says: 'Add someone'),
-                        ),
-                        if (at != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                            child: Text('You are not connected to the internet. ${_since(at)}'),
-                          ),
-                        if (waiting.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                            child: Text(
-                              waiting.length == 1
-                                  ? '“${waiting.single}” is waiting. $why'
-                                  : '${waiting.length} changes are waiting. ${why.replaceAll('It will', 'They will')}',
-                              style: dim,
+                    head,
+                    Expanded(
+                      child: FootScroll(
+                        foot: buttons,
+                        children: [
+                          PageTitle(
+                            'Friends',
+                            action: QuietAction(
+                              'Add',
+                              () => _open(const AddPage()),
+                              says: 'Add someone',
+                              glyph: Glyphs.addPerson,
                             ),
                           ),
-                        MeetRows(
-                          between: [
-                            for (final one in fresh)
-                              Waits(
-                                face: pictureOf(one.avatar, one.id, 48),
-                                title: '${_name(one)} follows you now',
-                                under: 'Follow them back to be friends.',
-                                onTap: _onPerson(one),
-                                yes: ('Follow', () => _follow(one), 'Follow ${_name(one)}'),
-                              ),
-                            if (today.isNotEmpty) ...[
-                              const SectionTitle('Today'),
-                              for (final one in today)
-                                PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
-                            ],
-                            if (others.isNotEmpty) ...[
-                              if (today.isNotEmpty) const SectionTitle('Your friends'),
-                              for (final one in others) PersonRow(one, onTap: _onPerson(one)),
-                            ],
-                          ],
-                        ),
-                        if (empty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 8,
-                              children: online!.adult
-                                  ? [
-                                      Headline('Train with a friend.', AppType.sheet, header: true),
-                                      Text('Show a friend your code, or type their username.', style: AppType.say),
-                                    ]
-                                  : [
-                                      Text(
-                                        'Follow people to use their plans. Training together is for 18 and over.',
-                                        style: AppType.say,
-                                      ),
-                                    ],
-                            ),
-                          ),
-                        ] else ...[
-                          if (showingWeek(friends, widget.now()).length >= 2)
-                            ValueRow(
-                              'Friends this week',
-                              under: 'Everyone’s days, side by side',
-                              forward: true,
-                              onTap: () => _open(FriendsWeekPage(friends, now: widget.now)),
-                            ),
-                          if (cut)
+                          if (at != null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                              child: Text('You are not connected to the internet. ${_since(at)}'),
+                            ),
+                          if (waiting.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                               child: Text(
-                                'Not all your friends are listed. Everyone you follow is under Following.',
-                                style: AppType.small.merge(dim),
+                                waiting.length == 1
+                                    ? '“${waiting.single}” is waiting. $why'
+                                    : '${waiting.length} changes are waiting. ${why.replaceAll('It will', 'They will')}',
+                                style: dim,
                               ),
                             ),
-                          const SizedBox(height: 12),
-                          ValueRow(
-                            'Following',
-                            value: following == null ? null : '$following',
-                            forward: following == null,
-                            onTap: () => _open(const PeopleList(PeopleKind.following)),
+                          MeetRows(
+                            waiting: [
+                              for (final one in fresh)
+                                (first) => Waits(
+                                  first: first,
+                                  face: pictureOf(one.avatar, one.id, 48),
+                                  title: '${_name(one)} follows you now',
+                                  under: 'Follow them back to be friends.',
+                                  onTap: _onPerson(one),
+                                  yes: ('Follow', () => _follow(one), 'Follow ${_name(one)}'),
+                                ),
+                            ],
+                            between: [
+                              if (today.isNotEmpty) ...[
+                                const SectionTitle('Today'),
+                                for (final (i, one) in today.indexed)
+                                  PersonRow(
+                                    one,
+                                    under: todayOf(one.week, widget.now()),
+                                    line: i > 0,
+                                    onTap: _onPerson(one),
+                                  ),
+                              ],
+                              if (others.isNotEmpty) ...[
+                                if (today.isNotEmpty) const SectionTitle('Your friends'),
+                                for (final (i, one) in others.indexed)
+                                  PersonRow(one, line: i > 0, onTap: _onPerson(one)),
+                              ],
+                            ],
                           ),
-                          ValueRow(
-                            'Followers',
-                            value: followers == null
-                                ? null
-                                : followers > 1000
-                                ? '1000+'
-                                : '$followers',
-                            forward: followers == null,
-                            onTap: () => _open(const PeopleList(PeopleKind.followers)),
-                          ),
+                          if (coaching != null) _trainer(),
+                          if (empty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 8,
+                                children: online!.adult
+                                    ? [
+                                        Headline('Train with a friend.', AppType.sheet, header: true),
+                                        Text('Show a friend your code, or type their username.', style: AppType.say),
+                                      ]
+                                    : [
+                                        Text(
+                                          'Follow people to use their plans. Training together is for 18 and over.',
+                                          style: AppType.say,
+                                        ),
+                                      ],
+                              ),
+                            ),
+                          ] else ...[
+                            if (showingWeek(friends, widget.now()).length >= 2)
+                              ValueRow(
+                                'Friends this week',
+                                under: 'Everyone’s days, side by side',
+                                forward: true,
+                                onTap: () => _open(FriendsWeekPage(friends, now: widget.now)),
+                              ),
+                            if (cut)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                                child: Text(
+                                  'Not all your friends are listed. Everyone you follow is under Following.',
+                                  style: AppType.small.merge(dim),
+                                ),
+                              ),
+                            const SizedBox(height: 12),
+                            ValueRow(
+                              'Following',
+                              value: following == null ? null : '$following',
+                              forward: following == null,
+                              onTap: () => _open(const PeopleList(PeopleKind.following)),
+                            ),
+                            ValueRow(
+                              'Followers',
+                              value: followers == null
+                                  ? null
+                                  : followers > 1000
+                                  ? '1000+'
+                                  : '$followers',
+                              forward: followers == null,
+                              onTap: () => _open(const PeopleList(PeopleKind.followers)),
+                            ),
+                          ],
+                          if (coaching != null && online!.adult) const CoachStart(),
                         ],
-                        if (coaching != null) ...[
-                          const SectionTitle('Trainer'),
-                          const CoachRows(),
-                          if (online!.adult) const CoachStart(),
-                        ],
-                        if (after) buttons,
-                      ],
+                      ),
                     ),
-                  ),
-                  if (!after) buttons,
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -443,10 +491,88 @@ class _PeoplePageState extends State<PeoplePage> {
 
 String _name(Person person) => person.name.isEmpty ? 'Someone' : person.name;
 
+/// The first time here, before there is a profile to show anyone.
+class _NoProfile extends StatelessWidget {
+  const _NoProfile(this.head, this.onMake);
+  final Widget head;
+  final VoidCallback onMake;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    final make = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          BigButton('Make my profile', onMake),
+          Text(
+            'It takes a minute: a name and a drawn face. Your training stays hidden unless you show it.',
+            textAlign: TextAlign.center,
+            style: AppType.small.copyWith(color: dim),
+          ),
+        ],
+      ),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head,
+            Expanded(
+              child: FootScroll(
+                foot: make,
+                children: [
+                  const PageTitle('Friends'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        Headline('Train with a friend.', AppType.day, header: true),
+                        Text(
+                          'Choose a day and a time together. At the gym, see where the others are.',
+                          style: AppType.say.copyWith(color: dim),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A person: picture, name, a line about them, and at the right an action or the way on.
 class PersonRow extends StatelessWidget {
-  const PersonRow(this.person, {super.key, this.under, this.onTap, this.action});
+  const PersonRow(
+    this.person, {
+    super.key,
+    this.under,
+    this.onTap,
+    this.action,
+    this.leading,
+    this.says,
+    this.line = true,
+  });
+  static const face = 44.0;
   final Person person;
+
+  /// In the place of the face.
+  final Widget? leading;
+
+  /// More for a screen reader.
+  final String? says;
+
+  /// The hairline over it.
+  final bool line;
   final String? under;
   final VoidCallback? onTap;
   final Widget? action;
@@ -458,22 +584,27 @@ class PersonRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(_name(person), style: AppType.weight(600, 19).copyWith(height: 1.2)),
+        Text(_name(person), style: AppType.list),
+        if (says != null) Semantics(label: says, child: const SizedBox.shrink()),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
     final about = Row(
-      spacing: 14,
+      spacing: 16,
       children: [
-        if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, PictureRow.round)),
+        if (!isBigText(context)) leading ?? ExcludeSemantics(child: pictureOf(person.avatar, person.id, face)),
         Expanded(child: words),
         if (action == null && onTap != null) Glyph(Glyphs.forward, size: 16, color: dim),
       ],
     );
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 78),
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        border: line ? Border(top: BorderSide(color: context.colors.line)) : null,
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: action == null
             ? about
             // With large words the action goes below.
@@ -492,8 +623,10 @@ class PersonRow extends StatelessWidget {
               ),
       ),
     );
-    if (onTap == null) return row;
-    return InkWell(onTap: onTap, child: row);
+    if (onTap == null) return MergeSemantics(child: row);
+    return MergeSemantics(
+      child: InkWell(onTap: onTap, child: row),
+    );
   }
 }
 
@@ -626,7 +759,7 @@ class _PeopleListState extends State<PeopleList> {
                   children: [
                     said,
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                       child: BigButton(
                         'Add a friend',
                         () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AddPage())),

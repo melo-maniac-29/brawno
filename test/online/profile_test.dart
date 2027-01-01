@@ -11,15 +11,16 @@ import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/src/rust/api/store.dart' show setDate;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/face.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../library_support.dart';
+import '../library_support.dart' hide bench, planned;
+import '../live_support.dart' show bench, item, planned, saveRoutine;
 import '../progress_data.dart';
 import '../support.dart';
 import 'fake.dart';
@@ -107,18 +108,17 @@ void main() {
     ]) {
       expect(find.bySemanticsLabel(RegExp(RegExp.escape(said))), findsOneWidget, reason: said);
     }
-    expect(find.textContaining('60 to 75'), findsOneWidget);
+    expect(find.textContaining('75\u00a0kg now'), findsOneWidget);
     expect(find.byType(FacePicture), findsOneWidget);
     handle.dispose();
   });
 
-  testWidgets('what is not shown is not there, and then the picture and name are large', (tester) async {
+  testWidgets('what is not shown is not there', (tester) async {
     online = await signedIn(service(profile(shows: false)));
     await open(tester, person());
     expect(find.byType(YearGraph), findsNothing);
     expect(find.byType(LiftGraph), findsNothing);
     expect(find.byType(WeekGraph), findsNothing);
-    expect(tester.widget<FacePicture>(find.byType(FacePicture)).size, 144);
     expect(find.textContaining('nothing'), findsNothing);
   });
 
@@ -131,7 +131,7 @@ void main() {
     final followed = service(profile(follows: true))..answers['DELETE /v1/follows/$_id'] = null;
     online = await signedIn(followed);
     await open(tester, person());
-    expect(find.text('You follow them'), findsOneWidget);
+    expect(find.textContaining('You follow them'), findsOneWidget);
     await hit(tester, find.text('Following'));
     expect(find.textContaining('Stop following Vishnu'), findsOneWidget);
     await hit(tester, find.text('Keep following'));
@@ -153,6 +153,7 @@ void main() {
     online = await signedIn(FakeService());
     await open(tester, person());
     expect(find.textContaining('This profile is not'), findsOneWidget);
+    expect(find.text('The link may be wrong, or it is not open to you.'), findsOneWidget);
     expect(find.byType(FacePicture), findsNothing);
   });
 
@@ -164,7 +165,7 @@ void main() {
     fake.offline = true;
     await open(tester, person());
     expect(find.text('This is from today.'), findsOneWidget);
-    expect(find.textContaining('60 to 75'), findsOneWidget);
+    expect(find.textContaining('75\u00a0kg now'), findsOneWidget);
     expect(sinceWords(DateTime(2026, 12, 22).millisecondsSinceEpoch, now), 'This is from 22 December.');
     expect(sinceWords(DateTime(2026, 12, 28).millisecondsSinceEpoch, now), 'This is from Monday.');
   });
@@ -253,6 +254,42 @@ void main() {
       }
     });
 
+    Future<void> seeAs(WidgetTester tester, String who) async {
+      await hit(tester, find.bySemanticsLabel(RegExp('^See it as ')));
+      await hit(tester, find.text(who).last);
+    }
+
+    testWidgets('with no second month yet, my lift is its last set, and a line is to come', (tester) async {
+      online = await signedIn(mine);
+      await tester.runAsync(() => lifted(DateTime(2026, 12, 22, 18), exercise: 'barbell-squat', grams: 60000));
+      await open(tester, ProfilePage(now: () => now));
+      expect(find.text('60\u00a0kg, 10\u00a0times'), findsOneWidget);
+      expect(find.text('A line comes after a few more workouts.'), findsOneWidget);
+      expect(find.text('1 workout so far, all last week'), findsOneWidget);
+      await seeAs(tester, 'A friend');
+      expect(find.text('A line comes after a few more workouts.'), findsNothing);
+    });
+
+    testWidgets('on a day of rest with nothing more this week, my week says what is next week', (tester) async {
+      online = await signedIn(mine);
+      await tester.runAsync(() async {
+        await lifted(DateTime(2026, 12, 28, 18), exercise: 'barbell-squat', grams: 60000);
+        final routine = await saveRoutine([item(bench, List.filled(3, planned(reps: 8)))], name: 'Push');
+        await setDate(date: '2027-01-04', routineId: routine);
+      });
+      await open(tester, ProfilePage(now: () => now));
+      expect(find.text('Rest today. Monday: Push.'), findsOneWidget);
+    });
+
+    testWidgets('with nothing done yet the one thing to do is to add a friend', (tester) async {
+      online = await signedIn(mine);
+      await open(tester, ProfilePage(now: () => now));
+      expect(find.text('Make it yours'), findsOneWidget);
+      expect(find.text('Add a friend'), findsOneWidget);
+      expect(find.textContaining('See it as'), findsNothing);
+      expect(find.text('Settings'), findsOneWidget);
+    });
+
     testWidgets('what nobody sees is still drawn for me, and says so, and there one chooses who sees it', (
       tester,
     ) async {
@@ -292,12 +329,12 @@ void main() {
 
       sees(year: true, lift: true, week: true);
       final asked = mine.requests.length;
-      await hit(tester, find.widgetWithText(PillButton, 'A friend'));
+      await seeAs(tester, 'A friend');
       sees(year: true, lift: true, week: false);
       expect(find.bySemanticsLabel(RegExp('^Who sees')), findsNothing);
-      await hit(tester, find.widgetWithText(PillButton, 'Anyone'));
+      await seeAs(tester, 'Anyone');
       sees(year: true, lift: false, week: false);
-      await hit(tester, find.widgetWithText(PillButton, 'Me'));
+      await seeAs(tester, 'Me');
       sees(year: true, lift: true, week: true);
       expect(mine.requests, hasLength(asked), reason: 'nothing is asked for looking');
     });

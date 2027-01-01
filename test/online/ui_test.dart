@@ -632,12 +632,12 @@ void main() {
     final asha = service.answers['GET /v1/profiles/asha']! as Map<String, Object?>;
     online = await signedIn(service);
     await tester.load(const PersonPage('asha'));
-    await tester.see('Asha\nMenon');
+    await tester.see('Asha Menon');
     expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, readyFace(_author));
     service.answers['GET /v1/profiles/asha'] = {...asha, 'avatar': 'a1bfaaaaaaaaa'};
     await tester.pumpWidget(const SizedBox());
     await tester.load(const PersonPage('asha'));
-    await tester.see('Asha\nMenon');
+    await tester.see('Asha Menon');
     expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, 'a1bfaaaaaaaaa');
   });
 

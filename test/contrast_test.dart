@@ -1,9 +1,6 @@
 // The colours hold: 4.5 to 1 for words, 3 to 1 for shapes that say something.
 import 'dart:io';
 
-import 'package:fit_app/online/graphs.dart';
-import 'package:fit_app/progress/year.dart';
-import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,19 +38,5 @@ void main() {
     String read(String folder) => File('android/app/src/main/res/$folder/colors.xml').readAsStringSync();
     expect(read('values'), contains(hex(AppColors.light.bg)));
     expect(read('values-night'), contains(hex(AppColors.dark.bg)));
-  });
-
-  testWidgets('a year nobody sees yet is paler in its marks, not in its words', (tester) async {
-    final now = DateTime(2026, 12, 30);
-    final year = YearMarksData.from([now], now)!;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Material(child: YearGraph(year, now, pale: true)),
-      ),
-    );
-    Finder faded(Finder of) => find.ancestor(of: of, matching: find.byType(Opacity));
-    expect(faded(find.byType(YearMarks)), findsOneWidget);
-    expect(faded(find.text(year.since(now))), findsNothing);
   });
 }

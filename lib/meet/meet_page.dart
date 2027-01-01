@@ -74,7 +74,7 @@ Future<_Before?> _beforeStart(BuildContext context, Meet meet, int at) => openSh
         if (live.workout != null)
           words(Text('Your workout comes with you. Nothing is lost.', style: TextStyle(color: context.colors.dim))),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: BigButton('Start now', () => Navigator.pop(context, _Before.start)),
         ),
         Wrap(
@@ -380,10 +380,10 @@ class _MeetPageState extends State<MeetPage> {
                   if (asked) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                      child: Headline(meet.title, AppType.question.copyWith(fontSize: 46), header: true),
+                      child: Headline(meet.title, AppType.question, header: true),
                     ),
                     line(
-                      '${meet.every && !odd ? 'Every ' : ''}${weekdayNames[day.weekday - 1]} $time',
+                      '${meet.every && !odd ? 'Every ' : ''}${weekdayNames[day.weekday - 1]} at $time',
                       style: AppType.say,
                     ),
                   ] else
@@ -397,7 +397,7 @@ class _MeetPageState extends State<MeetPage> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             '${meet.every && !odd ? 'Every\n' : ''}${weekdayNames[day.weekday - 1]}\n$time',
-                            style: Theme.of(context).textTheme.displayMedium!.copyWith(fontSize: 68, height: 1),
+                            style: AppType.day,
                           ),
                         ),
                       ),
@@ -484,7 +484,7 @@ class _MeetPageState extends State<MeetPage> {
             ),
             if (asked)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -495,7 +495,7 @@ class _MeetPageState extends State<MeetPage> {
               )
             else if (onDay && team != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: BigButton('Start together', () => startMeet(context, meet, at)),
               ),
           ],

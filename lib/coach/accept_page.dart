@@ -99,7 +99,7 @@ class _AcceptPageState extends State<AcceptPage> {
     // that nothing is agreed to unseen.
     final after = from != null && isBigText(context) && MediaQuery.sizeOf(context).height < 640;
     final buttons = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

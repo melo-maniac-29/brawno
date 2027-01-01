@@ -128,7 +128,7 @@ void main() {
     await phone(tester, [meet(saturday)]);
     await open(tester, const MeetPage(_id));
     expect(find.text('Anu Kurian asks you to train'), findsOneWidget);
-    expect(find.text('Saturday 18:30'), findsOneWidget);
+    expect(find.text('Saturday at 18:30'), findsOneWidget);
     expect(find.text('What you will do'), findsOneWidget);
     service.answers['PUT /v1/meets/$_id/answer'] = meet(saturday, answer: 'yes');
     service.answers['GET /v1/me/inbox'] = {
@@ -312,7 +312,7 @@ void main() {
     var from = 0;
     for (final words in [
       'Anu Kurian asks you to train',
-      'Saturday 18:30',
+      'Saturday at 18:30',
       'Who',
       'What you will do',
       'I am in',
@@ -356,7 +356,7 @@ void main() {
     await phone(tester, [meet(saturday)]);
     await open(tester, const Material(child: MeetRows()));
     expect(find.text('Anu Kurian asks you to train'), findsOneWidget);
-    await hit(tester, find.text('Legs, Saturday 18:30'));
+    await hit(tester, find.text('Legs, Saturday at 18:30'));
     expect(find.byType(MeetPage), findsOneWidget);
   });
 
@@ -400,7 +400,7 @@ void main() {
     service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
     await open(tester, MakePage(was: meets!.all.single));
     await hit(tester, find.text('Cancel the workout'));
-    expect(find.text('Cancel Saturday 18:30?'), findsOneWidget);
+    expect(find.text('Cancel Saturday at 18:30?'), findsOneWidget);
     expect(find.text('Anu sees it.'), findsOneWidget);
     await hit(tester, find.text('Keep it'));
     expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
@@ -637,7 +637,7 @@ void main() {
     await hit(tester, find.text('3'));
     await hit(tester, find.text('OK'));
     await hit(tester, find.text('OK'));
-    expect(find.text('Move to Tomorrow 18:30?'), findsNothing);
+    expect(find.text('Move to tomorrow at 18:30?'), findsNothing);
     expect(find.textContaining('Only this date moves.'), findsOneWidget);
     final moved = [dates[0].add(const Duration(days: 1)), dates[1], dates[2]];
     // The service has it at the new time only once it was asked.
