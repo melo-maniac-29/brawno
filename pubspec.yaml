@@ -50,6 +50,10 @@ flutter:
     - assets/licences/
     - PRIVACY.md
   fonts:
-    - family: Geist
+    - family: Bricolage
       fonts:
-        - asset: assets/fonts/Geist.ttf
+        - asset: assets/fonts/Bricolage.ttf
+    - family: Bricolage Tight
+      fonts:
+        - asset: assets/fonts/BricolageTight.ttf
+          weight: 800

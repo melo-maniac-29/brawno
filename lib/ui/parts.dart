@@ -1,6 +1,7 @@
 /// The few shapes the new pages are built from.
 ///
-/// - Buttons: [BigButton] (main: orange, one to a page; else quiet), [QuietAction] for a third thing.
+/// - [Band]: the one action of a page, from edge to edge at the bottom. [Figure]: a big number with its unit.
+/// - Buttons: [BigButton] (main: orange, inside a sheet; else quiet), [QuietAction] for a third thing.
 /// - Rows: [ValueRow], name and one quiet line, value at the right; a hairline above, no boxes.
 /// - [StepButton] minus and plus, [DayBars] the week, [PageTitle] and [PageHead] the top, [Glyph] the icons.
 ///
@@ -38,6 +39,183 @@ class Rise extends StatelessWidget {
     ),
     child: child,
   );
+}
+
+/// The one thing to do on a page: a band in the action's colour from edge to edge, down to the bottom of
+/// the screen, its word narrow and heavy at the left and a sign at the right. Either thumb finds it without
+/// looking. [tall] is the band of a set, a quarter of the screen.
+class Band extends StatefulWidget {
+  const Band(
+    this.label,
+    this.onPressed, {
+    super.key,
+    this.says,
+    this.above,
+    this.glyph = Glyphs.arrow,
+    this.tall = false,
+    this.edge = true,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// Read out instead of [label].
+  final String? says;
+
+  /// One short line over the word: what follows the tap.
+  final String? above;
+
+  /// The sign at the right; none for a band that only closes.
+  final Glyphs? glyph;
+  final bool tall;
+
+  /// Whether it is the last thing on the screen and so reaches under the phone's own bar.
+  final bool edge;
+
+  /// As high as it is without the phone's bar under it.
+  static double heightOf(BuildContext context, {bool tall = false}) {
+    final screen = MediaQuery.sizeOf(context).height;
+    return tall ? (screen * 0.24).clamp(120.0, 200.0) : (screen < 600 ? 72 : 92);
+  }
+
+  @override
+  State<Band> createState() => _BandState();
+}
+
+class _BandState extends State<Band> {
+  var _pressed = false;
+
+  void _press(bool pressed) => setState(() => _pressed = pressed);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final on = widget.onPressed != null;
+    final (ground, ink) = on ? (c.hot, c.onHot) : (c.up, c.dim);
+    final height = Band.heightOf(context, tall: widget.tall);
+    final below = widget.edge ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final style = (widget.tall ? AppType.bandTall : AppType.band).copyWith(color: ink);
+    // The word fills the band; a long one gets smaller and stays on its line.
+    final word = height - 26 - (widget.above == null ? 0 : 24);
+    final sign = widget.tall ? min(64.0, height * 0.32) : 40.0;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: on,
+      label: widget.says ?? [?widget.above, widget.label].join(', '),
+      onTap: widget.onPressed,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onPressed,
+        onTapDown: on ? (_) => _press(true) : null,
+        onTapUp: on ? (_) => _press(false) : null,
+        onTapCancel: on ? () => _press(false) : null,
+        child: ColoredBox(
+          color: _pressed ? Color.lerp(ground, ink, 0.1)! : ground,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(24, 6, 24, (widget.tall ? 20 : 16) + below),
+            child: SizedBox(
+              height: height - 6 - (widget.tall ? 20 : 16),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (widget.above != null)
+                            Text(
+                              widget.above!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.weight(600, 15).copyWith(color: ink, height: 20 / 15),
+                            ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: word),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                softWrap: false,
+                                textScaler: TextScaler.noScaling,
+                                style: style,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.glyph != null)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: widget.tall ? 6 : 2),
+                        child: Glyph(widget.glyph!, size: sign, stroke: 2.6, color: ink),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A big figure with its unit at the foot of its digits, never apart from them. [under] is a second,
+/// quieter line of the unit ("workouts", "since May").
+class Figure extends StatelessWidget {
+  const Figure(this.text, {super.key, this.unit, this.under, this.size = 124, this.says});
+  final String text;
+  final String? unit, under, says;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Beside the largest figures the unit is two lines of its own; beside a set's it is one quiet word.
+    final strong = under != null;
+    final words = AppType.weight(strong ? 700 : 600, size >= 100 ? (strong ? 20 : 24) : 17).copyWith(height: 1.2);
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: size * 0.06,
+      children: [
+        Flexible(child: Headline(text, AppType.figure(size))),
+        if (unit != null)
+          Padding(
+            // The digits stand a little above the foot of their line.
+            padding: EdgeInsets.only(bottom: size * 0.03),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(unit!, style: words.copyWith(color: strong ? c.ink : c.dim)),
+                if (under != null)
+                  Text(
+                    under!,
+                    style: words.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 500)]),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+    return says == null ? row : Semantics(container: true, label: says, excludeSemantics: true, child: row);
+  }
+}
+
+/// Marks the foot of a page, where the main [BigButton] is drawn as the [Band].
+class AtFoot extends InheritedWidget {
+  const AtFoot({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(AtFoot old) => false;
 }
 
 /// The orange button (one to a page) and the quiet ones; the names say where a quiet one stands.
@@ -78,6 +256,9 @@ class _BigButtonState extends State<BigButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (widget.kind == BigKind.main && context.getInheritedWidgetOfExactType<AtFoot>() != null) {
+      return Band(widget.label, widget.onPressed, says: widget.says);
+    }
     final (background, words) = widget.kind == BigKind.main ? (c.hot, c.onHot) : (c.up, c.ink);
     return Transform.scale(
       scaleX: _pressed ? 0.98 : 1,
@@ -89,13 +270,13 @@ class _BigButtonState extends State<BigButton> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
           backgroundColor: background,
           foregroundColor: words,
           disabledBackgroundColor: c.up,
           disabledForegroundColor: c.dim,
           overlayColor: Colors.transparent,
-          textStyle: AppType.weight(600, 17).copyWith(height: 24 / 17),
+          textStyle: AppType.weight(700, 17).copyWith(height: 24 / 17),
           elevation: 0,
         ),
         child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
@@ -148,7 +329,7 @@ class QuietAction extends StatelessWidget {
         // Under a button it steps back.
         foregroundColor: centred ? c.dim : c.ink,
         disabledForegroundColor: c.dim,
-        textStyle: AppType.weight(500, small ? 13 : 15),
+        textStyle: AppType.weight(600, small ? 13 : 15),
       ),
       child: sign == null
           ? words
@@ -331,7 +512,7 @@ class ValueRow extends StatelessWidget {
   }
 }
 
-/// Minus or plus, 52 by 40 to the eye and 48 high to the finger. Holding it repeats.
+/// Minus or plus, 52 square. Holding it repeats.
 class StepButton extends StatefulWidget {
   const StepButton(this.glyph, this.says, this.onStep, {super.key, this.wide = false});
   final Glyphs glyph;
@@ -388,18 +569,12 @@ class _StepButtonState extends State<StepButton> {
         onTapUp: (_) => _stop(),
         onTapCancel: _stop,
         onTap: widget.onStep == null ? null : tap,
-        child: SizedBox(
-          width: widget.wide ? double.infinity : 52,
-          height: 48,
-          child: Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: c.up, borderRadius: BorderRadius.circular(10)),
-              child: SizedBox(
-                width: double.infinity,
-                height: 40,
-                child: Center(child: Glyph(widget.glyph, size: 20, color: widget.onStep == null ? c.dim : c.ink)),
-              ),
-            ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: c.up, borderRadius: BorderRadius.circular(16)),
+          child: SizedBox(
+            width: widget.wide ? double.infinity : 52,
+            height: 52,
+            child: Center(child: Glyph(widget.glyph, stroke: 1.8, color: widget.onStep == null ? c.dim : c.ink)),
           ),
         ),
       ),
@@ -463,7 +638,7 @@ class SetMark extends StatelessWidget {
 typedef DayBar = ({String day, bool done, bool today});
 
 /// The week, as one button: each day's letter over its date, a tick where a workout was done, training
-/// days in ink, rest days grey and a rule under today.
+/// days heavy in ink, rest days grey, and today an ink square.
 class DayBars extends StatelessWidget {
   const DayBars(this.days, {super.key, required this.onTap, this.from, this.filling});
   final List<DayBar> days;
@@ -496,25 +671,23 @@ class DayBars extends StatelessWidget {
           final at = days.indexWhere((d) => d.day == name);
           final d = at < 0 ? null : days[at];
           final now = d?.today ?? (from != null && name == todays && _sameWeek(from!, on));
-          final strong = now || d != null;
           final date = from == null ? null : DateTime(from!.year, from!.month, from!.day + i).day;
+          // On today's square stands the colour of the page.
+          final ink = now ? c.bg : (d != null ? c.ink : c.dim);
           Widget mark = date != null
               ? Text(
                   '$date',
                   maxLines: 1,
                   softWrap: false,
-                  style: AppType.weight(
-                    now ? 700 : (d != null ? 600 : 400),
-                    17,
-                  ).copyWith(color: strong ? c.ink : c.dim),
+                  style: AppType.weight(now || d != null ? 800 : 500, 17).copyWith(color: ink),
                 )
               : Container(
                   width: d == null ? 8 : 6,
                   height: d == null ? 1.5 : 6,
-                  decoration: BoxDecoration(color: d == null ? c.planned : c.ink, shape: BoxShape.rectangle),
+                  decoration: BoxDecoration(color: d == null ? (now ? c.bg : c.planned) : ink),
                 );
           if (d != null && d.done) {
-            final tick = Glyph(Glyphs.check, size: 20, stroke: 2, color: c.ink);
+            final tick = Glyph(Glyphs.check, size: 22, stroke: 2.6, color: ink);
             final part = filling?.bar == at ? filling!.part : null;
             mark = part == null
                 ? tick
@@ -523,28 +696,33 @@ class DayBars extends StatelessWidget {
                     builder: (context, _) => ClipRect(clipper: _FromLeft(part.value), child: tick),
                   );
           }
+          final cell = SizedBox.square(
+            dimension: 38,
+            child: Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: mark),
+            ),
+          );
           return SizedBox(
-            width: 36,
+            width: 38,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              spacing: 6,
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     name.substring(0, 1),
-                    style: AppType.weight(now ? 700 : 500, 13).copyWith(height: 16 / 13, color: now ? c.ink : c.dim),
+                    style: AppType.weight(600, 13).copyWith(height: 16 / 13, color: now ? c.ink : c.dim),
                   ),
                 ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  height: 36,
-                  width: 36,
-                  child: Center(
-                    child: FittedBox(fit: BoxFit.scaleDown, child: mark),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Container(width: 20, height: 2, color: now ? c.ink : null),
+                if (now)
+                  DecoratedBox(
+                    key: const ValueKey('today'),
+                    decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(11)),
+                    child: cell,
+                  )
+                else
+                  cell,
               ],
             ),
           );
@@ -626,6 +804,7 @@ enum Glyphs {
   check,
   down,
   forward,
+  arrow,
   back,
   minus,
   plus,
@@ -695,6 +874,9 @@ class _GlyphPainter extends CustomPainter {
         line([9, 6, 15, 12, 9, 18]);
       case Glyphs.back:
         line([15, 6, 9, 12, 15, 18]);
+      case Glyphs.arrow:
+        line([5, 12, 19, 12]);
+        line([13, 6, 19, 12, 13, 18]);
       case Glyphs.minus:
         line([6, 12, 18, 12]);
       case Glyphs.plus:

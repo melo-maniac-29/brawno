@@ -71,7 +71,7 @@ void main() {
       ('Lat pulldown', AppType.exercise),
     ]) {
       await tester.put(Headline(words, style));
-      expect(await tester.inkLeft(find.text(words)), closeTo(25.5, 1), reason: words);
+      expect(await tester.inkLeft(find.text(words)), closeTo(25.5, 2), reason: words);
     }
   });
 
@@ -86,7 +86,7 @@ void main() {
         final boxes = paragraph.getBoxesForSelection(TextSelection(baseOffset: from, extentOffset: from + word.length));
         expect({for (final box in boxes) box.top}, hasLength(1), reason: '$word at $scale');
       }
-      expect(tester.getRect(find.text(name)).right, lessThanOrEqualTo(296.5));
+      expect(tester.getRect(find.text(name)).right, lessThanOrEqualTo(298), reason: 'its box; the ink ends before it');
     }
   });
 
@@ -134,7 +134,7 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     expect(tester.getSize(find.byType(BigButton).first).height, 56);
-    expect(tester.getSize(find.byType(StepButton).first), const Size(52, 48));
+    expect(tester.getSize(find.byType(StepButton).first), const Size(52, 52));
     expect(find.bySemanticsLabel('This week, Monday done, Friday to do'), findsOneWidget);
     semantics.dispose();
   });

@@ -32,7 +32,6 @@ import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/training_alert.dart';
 import 'package:fit_app/you/you_tab.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
@@ -75,25 +74,10 @@ class FitApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: mode,
-      builder: (context, child) => AnnotatedRegion(value: _systemBars(context), child: child!),
+      builder: (context, child) => AnnotatedRegion(value: systemBars(Theme.of(context)), child: child!),
       home: const Shell(),
     ),
   );
-
-  static SystemUiOverlayStyle _systemBars(BuildContext context) {
-    final bg = context.colors.bg;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final icons = dark ? Brightness.light : Brightness.dark;
-    return SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarBrightness: Theme.of(context).brightness,
-      statusBarIconBrightness: icons,
-      systemNavigationBarColor: bg,
-      systemNavigationBarDividerColor: bg,
-      systemNavigationBarIconBrightness: icons,
-      systemNavigationBarContrastEnforced: false,
-    );
-  }
 }
 
 /// In the order of [HomeTab].

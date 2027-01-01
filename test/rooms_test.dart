@@ -1,0 +1,179 @@
+// The three rooms: white at home, black while training, orange when it is done.
+import 'package:fit_app/ui/page.dart';
+import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fonts.dart';
+
+double _ratio(Color a, Color b) {
+  final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+  return x > y ? x / y : y / x;
+}
+
+extension on WidgetTester {
+  Future<void> put(Widget home, {Size size = const Size(360, 780), double bottom = 0, bool still = false}) async {
+    view
+      ..physicalSize = size
+      ..devicePixelRatio = 1
+      ..viewPadding = FakeViewPadding(bottom: bottom)
+      ..padding = FakeViewPadding(bottom: bottom);
+    addTearDown(view.reset);
+    platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: still);
+    addTearDown(platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpWidget(MaterialApp(theme: AppTheme.light, darkTheme: AppTheme.dark, home: home));
+  }
+}
+
+void main() {
+  useAppFonts();
+
+  test('on orange every word is ink, and the button is ink with white words', () {
+    const c = AppColors.done;
+    expect(c.bg, AppColors.light.hot);
+    expect({c.ink, c.dim, c.line, c.planned, c.mark, c.hot}, {AppColors.light.ink});
+    expect(_ratio(c.ink, c.bg), greaterThanOrEqualTo(4.5));
+    expect(_ratio(c.ink, c.up), greaterThanOrEqualTo(4.5), reason: 'a quiet button');
+    expect(_ratio(c.onHot, c.hot), greaterThanOrEqualTo(4.5));
+  });
+
+  testWidgets('a room is black or orange whatever the phone is set to, and the bars follow it', (tester) async {
+    for (final (room, colors, icons) in [
+      (Room.training, AppColors.dark, Brightness.light),
+      (Room.done, AppColors.done, Brightness.dark),
+    ]) {
+      late AppColors seen;
+      await tester.put(
+        room(
+          child: Builder(
+            builder: (context) {
+              seen = context.colors;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      expect(seen, colors);
+      expect(tester.widget<Material>(find.byType(Material).first).color, colors.bg);
+      final bars = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byWidgetPredicate((w) => w is AnnotatedRegion<SystemUiOverlayStyle>).last,
+      );
+      expect(bars.value.systemNavigationBarColor, colors.bg);
+      expect(bars.value.statusBarIconBrightness, icons);
+      expect(bars.value.systemNavigationBarIconBrightness, icons);
+    }
+  });
+
+  testWidgets('the band goes from edge to edge and to the bottom of the screen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await tester.put(
+      Scaffold(
+        body: const SizedBox.expand(),
+        bottomNavigationBar: Band('Start', () => taps++, says: 'Start Back and biceps'),
+      ),
+      bottom: 24,
+    );
+    final band = tester.getRect(find.byType(Band));
+    expect((band.left, band.right, band.bottom), (0, 360, 780));
+    expect(band.height, greaterThanOrEqualTo(92 + 24));
+    expect(tester.getRect(find.text('Start')).left, closeTo(24, 2));
+    expect(tester.getRect(find.text('Start')).bottom, lessThanOrEqualTo(780 - 24), reason: 'clear of the gesture bar');
+    expect(find.bySemanticsLabel('Start Back and biceps'), findsOneWidget);
+    // The whole band is the button, also its corner.
+    await tester.tapAt(band.topRight + const Offset(-2, 2));
+    expect(taps, 1);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  testWidgets('a band that cannot be pressed is grey, and a long word gets smaller', (tester) async {
+    await tester.put(
+      const Scaffold(bottomNavigationBar: Band('Choose a weight first, then go on', null)),
+      size: const Size(320, 568),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.textContaining('Choose')).right, lessThanOrEqualTo(320 - 24));
+    final ground = tester.widget<ColoredBox>(
+      find.descendant(of: find.byType(Band), matching: find.byType(ColoredBox)).first,
+    );
+    expect(ground.color, AppColors.light.up);
+  });
+
+  testWidgets('a page with a main button at its foot has it as a band', (tester) async {
+    await tester.put(
+      SubPage(top: const PageHead(), foot: BigButton('Next', () {}), child: const SizedBox()),
+      bottom: 16,
+    );
+    expect(find.byType(Band), findsOneWidget);
+    expect(tester.getRect(find.byType(Band)).bottom, 780);
+    expect(tester.getSize(find.byType(Band)).width, 360);
+    // A quiet one stays a button inside the margin.
+    await tester.put(
+      SubPage(
+        top: const PageHead(),
+        foot: BigButton('Close', () {}, kind: BigKind.second),
+        child: const SizedBox(),
+      ),
+    );
+    expect(find.byType(Band), findsNothing);
+    expect(tester.getSize(find.byType(BigButton)).width, 312);
+  });
+
+  testWidgets('a figure stands on one line with its unit, and is said with it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.put(
+      const Scaffold(
+        body: Figure('47.5', unit: 'kg', says: '47.5 kilos'),
+      ),
+    );
+    final number = tester.getRect(find.text('47.5')), unit = tester.getRect(find.text('kg'));
+    expect(unit.left - number.right, inInclusiveRange(0, 12), reason: 'no figure apart from its unit');
+    expect(unit.bottom, lessThanOrEqualTo(number.bottom));
+    expect(unit.top, greaterThan(number.center.dy));
+    expect(find.bySemanticsLabel('47.5 kilos'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('today is an ink square in the week, with the page colour for its date', (tester) async {
+    await tester.put(
+      Scaffold(
+        body: DayBars(
+          const [(day: 'Monday', done: true, today: false), (day: 'Thursday', done: false, today: true)],
+          from: DateTime(2026, 6, 1),
+          onTap: null,
+        ),
+      ),
+    );
+    final square = tester.widget<DecoratedBox>(find.byKey(const ValueKey('today')));
+    expect((square.decoration as BoxDecoration).color, AppColors.light.ink);
+    expect(tester.getSize(find.byKey(const ValueKey('today'))), const Size(38, 38));
+    expect(tester.widget<Text>(find.text('4')).style!.color, AppColors.light.bg);
+  });
+
+  testWidgets('going into a room changes the whole screen in one short move, or at once', (tester) async {
+    for (final still in [false, true]) {
+      await tester.put(const Scaffold(body: Text('home')), still: still);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(roomRoute<void>((_) => const Room.training(child: Scaffold(body: Text('gym')))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      // Half way the black covers the lower part of the screen, and the words of the room stand still.
+      Rect covered() =>
+          tester.widget<ClipRect>(find.byKey(const ValueKey('room cover'))).clipper!.getClip(const Size(360, 780));
+      final cover = covered();
+      expect(tester.getTopLeft(find.text('gym')), Offset.zero);
+      if (still) {
+        expect(cover.top, 0);
+      } else {
+        expect(cover.top, inExclusiveRange(0, 780));
+        expect(cover.bottom, 780);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(covered().top, 0, reason: 'over in 0.4 s');
+      }
+      await tester.pumpAndSettle();
+    }
+  });
+}

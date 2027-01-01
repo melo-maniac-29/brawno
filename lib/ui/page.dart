@@ -18,6 +18,17 @@ const footPadding = EdgeInsets.fromLTRB(24, 8, 24, 16);
 /// with the page.
 bool footScrolls(BuildContext context) => isBigText(context) || MediaQuery.sizeOf(context).height < 700;
 
+/// The foot of a page. Its main button is the band, from edge to edge and down to the bottom of the screen;
+/// anything else keeps the margin.
+Widget pageFoot(Widget foot) => switch (foot) {
+  BigButton(kind: BigKind.main) => AtFoot(child: foot),
+  Band() => foot,
+  _ => SafeArea(
+    top: false,
+    child: Padding(padding: footPadding, child: foot),
+  ),
+};
+
 /// A scrolling page with its button at the bottom, which scrolls along where [footScrolls].
 class Footed extends StatelessWidget {
   const Footed({super.key, required this.children, required this.foot, this.scrolls});
@@ -29,7 +40,7 @@ class Footed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = Padding(padding: footPadding, child: foot);
+    final bottom = pageFoot(foot);
     if (!(scrolls ?? footScrolls(context))) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,11 +370,7 @@ class SubPage extends StatelessWidget {
         ],
       ),
     ),
-    bottomNavigationBar: foot == null
-        ? null
-        : SafeArea(
-            child: Padding(padding: footPadding, child: foot),
-          ),
+    bottomNavigationBar: foot == null ? null : pageFoot(foot!),
   );
 }
 

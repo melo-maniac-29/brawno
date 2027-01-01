@@ -161,7 +161,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
     }
-    for (final name in ['gym3d (exercise equipment)', 'Geist (font)']) {
+    for (final name in ['gym3d (exercise equipment)', 'Bricolage Grotesque (font)']) {
       expect(names, contains(name));
     }
     final list = find.byType(Scrollable).first;

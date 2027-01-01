@@ -1,6 +1,7 @@
 /// The sizes of letters of the design, and large words.
 ///
-/// Geist only. Headings 600, rows 500, sentences 400, never smaller than 15; tab words 12.
+/// Bricolage Grotesque in two cuts: the words (400 to 800), and a narrow heavy one for names and figures,
+/// which is what one remembers. Never smaller than 15; tab words 12.
 /// [Headline] is a large heading whose ink lines up with the text under it.
 library;
 
@@ -10,114 +11,77 @@ import 'package:material_ui/material_ui.dart';
 
 /// The names of the sizes are those of the spec. None has a colour, so each takes the one around it.
 abstract final class AppType {
+  /// The family of the words, and the narrow heavy cut of names and figures.
+  static const words = 'Bricolage', tight = 'Bricolage Tight';
+
   static const _base = TextStyle(
-    fontFamily: 'Geist',
+    fontFamily: words,
     fontFeatures: [FontFeature.tabularFigures()],
     letterSpacing: 0,
     height: 1.4,
     // Above and below a line alike, as in the frames.
     leadingDistribution: TextLeadingDistribution.even,
     fontWeight: FontWeight.w400,
+    fontVariations: [FontVariation('wght', 400)],
     fontStyle: FontStyle.normal,
   );
 
-  /// Headings and big numbers, set close.
-  static TextStyle _head(double size, double line, {double spacing = -0.024, double weight = 600}) => _base.copyWith(
+  /// Names and big figures: narrow and heavy. The letters are not set closer than drawn: each stands by
+  /// itself, at every size.
+  static TextStyle _head(double size, double line, {double spacing = 0.004}) => _base.copyWith(
+    fontFamily: tight,
     fontSize: size,
-    fontWeight: FontWeight.values[(weight ~/ 100) - 1],
-    fontVariations: [FontVariation('wght', weight)],
+    fontWeight: FontWeight.w800,
+    fontVariations: const [],
     letterSpacing: size * spacing,
     height: line / size,
   );
 
   /// Rest and holding.
-  static final time = _head(132, 124, spacing: -0.055, weight: 300);
+  static final time = _head(160, 136, spacing: 0);
 
-  /// A figure that is the point of its page, as a count of workouts.
-  static final count = _head(88, 80, spacing: -0.05, weight: 500);
+  /// The figure a page is about, as a count of workouts: [figure] at the size of the profile.
+  static final count = figure(208);
+
+  /// A figure at [size], its line as high as its digits.
+  static TextStyle figure(double size) => _head(size, size * 0.78, spacing: 0);
 
   /// The name of a day, of a page or a person, what comes next, and the title of a sheet.
-  static final day = _head(40, 44, spacing: -0.028),
-      exercise = _head(34, 38),
-      next = _head(28, 34),
-      sheet = _head(20, 26, spacing: -0.012);
+  static final day = _head(62, 56),
+      exercise = _head(40, 42),
+      next = _head(32, 34),
+      sheet = weight(800, 20).copyWith(height: 26 / 20, letterSpacing: -0.2);
 
   /// A page's title and a question; and the first screen's words, whose size the page sets.
-  static final question = _head(34, 38), welcome = _head(40, 44, spacing: -0.028);
+  static final question = _head(40, 42), welcome = _head(62, 56);
+
+  /// The word on the band, and on the tall one of a set.
+  static final band = _head(46, 46), bandTall = _head(92, 84);
 
   /// The name of a part of a page.
-  static final part = _head(20, 26, spacing: -0.012);
+  static final part = sheet;
 
   /// Weight, reps or time, smaller the more [characters] it has. [large] is for large text.
-  static TextStyle number(int characters, {bool large = false}) => _head(
-    switch (characters) {
-      >= 6 => 44,
-      >= 4 => 52,
-      _ => 64,
-    },
-    68,
-    spacing: -0.04,
-    weight: 500,
-  );
+  static TextStyle number(int characters, {bool large = false}) => figure(switch (characters) {
+    >= 6 => 64,
+    >= 5 => 84,
+    >= 4 => 100,
+    _ => 124,
+  });
 
   /// A sentence that matters, rows, everything else, and the line under a row.
-  static final say = _base.copyWith(fontSize: 17, height: 24 / 17, letterSpacing: -0.1),
-      list = _base.copyWith(
-        fontSize: 17,
-        height: 24 / 17,
-        letterSpacing: -0.1,
-        fontWeight: FontWeight.w500,
-        fontVariations: const [FontVariation('wght', 500)],
-      ),
-      text = _base.copyWith(fontSize: 17, height: 24 / 17, letterSpacing: -0.1),
+  static final say = _base.copyWith(fontSize: 17, height: 24 / 17),
+      list = weight(600, 18).copyWith(height: 24 / 18),
+      text = _base.copyWith(fontSize: 17, height: 24 / 17),
       small = _base.copyWith(fontSize: 15, height: 21 / 15);
 
   /// A weight between two of the font's own, for buttons.
   static TextStyle weight(double weight, double size) => _base.copyWith(
     fontSize: size,
     fontWeight: FontWeight.values[(weight ~/ 100) - 1],
-    fontVariations: [FontVariation('wght', weight)],
+    fontVariations: [FontVariation('wght', max(400, weight))],
   );
 }
-
-/// How far a glyph begins to the right of its box, as a part of the size. Measured at weight 600.
-const _bearing = {
-  // Digits are the tabular ones, as every size has them.
-  '0': 0.038,
-  '1': 0.093,
-  '2': 0.050,
-  '3': 0.042,
-  '4': 0.028,
-  '5': 0.044,
-  '6': 0.046,
-  '7': 0.052,
-  '8': 0.030,
-  '9': 0.046,
-  'A': 0.019,
-  'B': 0.080,
-  'C': 0.043,
-  'D': 0.080,
-  'E': 0.080,
-  'F': 0.080,
-  'G': 0.043,
-  'H': 0.080,
-  'I': 0.080,
-  'J': 0.055,
-  'K': 0.080,
-  'L': 0.080,
-  'M': 0.080,
-  'N': 0.080,
-  'O': 0.043,
-  'P': 0.080,
-  'Q': 0.043,
-  'R': 0.080,
-  'S': 0.053,
-  'T': 0.011,
-  'U': 0.065,
-  'V': 0.019,
-  'W': 0.037,
-  'Y': -0.007,
-};
 
 /// Large words, moved left so that their ink begins on the margin. They grow with the phone's text size by a fifth at most, and get smaller rather than break inside a word.
 class Headline extends StatelessWidget {
@@ -154,7 +118,8 @@ class Headline extends StatelessWidget {
           )..layout();
           final width = painter.width;
           painter.dispose();
-          return width <= constraints.maxWidth;
+          // Its ink begins a little inside its box.
+          return width <= constraints.maxWidth - _inset;
         });
         while (size > _smallest && !fits(size)) {
           size = max(_smallest, size - 2);
@@ -169,9 +134,8 @@ class Headline extends StatelessWidget {
         semanticsLabel: semanticsLabel ?? (shown == text ? null : text),
       );
       // Flutter puts half of the letter spacing before the first letter as well, which is taken back.
-      // The light "1" of a clock stands further in than the bold one.
-      final light = text.startsWith('1') && style.fontWeight == FontWeight.w300;
-      final bearing = light ? 0.108 : _bearing[text.isEmpty ? '' : text[0]] ?? 0.05;
+      // The narrow cut begins almost on its box; the words' letters stand further in.
+      final bearing = style.fontFamily == AppType.tight ? 0.012 : 0.05;
       return Transform.translate(
         offset: Offset(_inset - (bearing + spacing / 2) * scaler.scale(size), 0),
         child: header ? Semantics(header: true, child: words) : words,
