@@ -8,7 +8,9 @@ import hashlib, json, re, struct, subprocess, sys
 from pathlib import Path
 
 COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
-BASE = f"https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/{COMMIT}/data/"
+# Our own copy of the files, made by tool/copy_moves.py. Older apps go on reading the number they were built with, so
+# other files get the next number.
+BASE = "https://brawno-moves.pages.dev/1/"
 
 clone = Path(sys.argv[1])
 data, assets = clone / "data", Path(__file__).resolve().parent.parent / "assets"
