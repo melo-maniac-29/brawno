@@ -21,7 +21,7 @@ class Wordmark extends StatelessWidget {
       painter: _WordPainter(
         context.colors.ink,
         height < 30,
-        // On the orange page the sun would be lost in its ground.
+        // On the orange page the sun would fade into its ground: there the logo is one colour.
         ring: context.colors.bg == AppColors.done.bg,
       ),
     ),
@@ -80,8 +80,20 @@ class _WordPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       )
       // The o, on its own square of 120 about the middle.
-      ..translate(600, 110)
-      ..clipPath(Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 56)));
+      ..translate(600, 110);
+    if (ring) {
+      // One colour: the o is a letter like the others.
+      canvas.drawCircle(
+        Offset.zero,
+        41,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 30,
+      );
+      return;
+    }
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 56)));
     final paint = Paint();
     const sky = Color(0xffff7a45), glow = Color(0xffff8a2b), inner = Color(0xffffb45c), sun = Color(0xfffff0d9);
     const far = Color(0xfff0522b), middle = Color(0xff262423), near = Color(0xff1a1918);
@@ -127,17 +139,6 @@ class _WordPainter extends CustomPainter {
         ..cubicTo(-24, 34, 16, 50, 60, 40),
       near,
     );
-    if (ring) {
-      // Half of it is inside the clip.
-      canvas.drawCircle(
-        Offset.zero,
-        56,
-        paint
-          ..color = ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 20,
-      );
-    }
   }
 
   @override

@@ -1,4 +1,5 @@
 // The three rooms: white at home, black while training, orange when it is done.
+import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -144,6 +145,20 @@ void main() {
     );
     expect(find.byType(Band), findsNothing);
     expect(tester.getSize(find.byType(BigButton)).width, 312);
+  });
+
+  testWidgets('on orange the logo is one colour, all dark: no sun to fade into the ground', (tester) async {
+    const sky = Color(0xffff7a45);
+    await tester.put(const Scaffold(body: Wordmark(height: 22)));
+    expect(find.byType(CustomPaint).last, paints..rect(color: sky));
+    await tester.put(
+      Theme(
+        data: AppTheme.done,
+        child: const Scaffold(body: Wordmark(height: 22)),
+      ),
+    );
+    expect(find.byType(CustomPaint).last, isNot(paints..rect(color: sky)));
+    expect(find.byType(CustomPaint).last, paints..circle(color: AppColors.done.ink));
   });
 
   testWidgets('a figure stands on one line with its unit, and is said with it', (tester) async {

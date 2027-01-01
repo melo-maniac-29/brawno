@@ -105,7 +105,7 @@ Future<Best?> _best(Workout workout) async {
   ];
   String weight(int grams) =>
       '${exercise.kind == Kind.bodyweightAdded ? '+' : ''}${formatWeight(grams, pounds: units.pounds)}';
-  String? earlier(int? value, String Function(int) said) => value == null ? null : '${said(value)} before';
+  String? earlier(int? value, String Function(int) said) => value == null ? null : 'Before: ${said(value)}';
   final unit = weightUnit(pounds: units.pounds);
   Best best({String? heavy, String unit = '', int? reps, String? other, String? then}) =>
       (exercise: exercise.name, weight: heavy, unit: unit, reps: reps, other: other, before: then);
