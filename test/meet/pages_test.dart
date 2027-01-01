@@ -372,7 +372,7 @@ void main() {
     await hit(tester, find.text('I am in'));
     expect(service.asked.singleWhere((a) => a.path.endsWith('/answer')).body, containsPair('answer', 'yes'));
     expect(find.text('I am in'), findsNothing);
-    expect(find.text('Planned'), findsOneWidget);
+    expect(find.text('Coming up'), findsOneWidget);
   });
 
   testWidgets('the days of a later date are not cut off with large words', (tester) async {

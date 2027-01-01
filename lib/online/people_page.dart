@@ -5,6 +5,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/meet/meet.dart';
 import 'package:fit_app/meet/rows.dart';
@@ -217,7 +219,8 @@ class _PeoplePageState extends State<PeoplePage> {
 
   @override
   Widget build(BuildContext context) {
-    const head = PageHead();
+    // Over another page it has the way back; as a tab it has none.
+    final head = ModalRoute.canPopOf(context) ?? false ? const PageHead() : const SizedBox(height: 12);
     return ListenableBuilder(
       listenable: online!,
       builder: (context, _) => Scaffold(
@@ -232,6 +235,10 @@ class _PeoplePageState extends State<PeoplePage> {
               final why = online!.whyWaiting(DateTime.now());
               final dim = TextStyle(color: context.colors.dim);
               final empty = nobody && fresh.isEmpty && friends.isEmpty;
+              // Those whose day is to be seen first, training first; the rest below.
+              final ordered = inOrder(friends, widget.now());
+              final today = [...ordered.where((p) => todayOf(p.week, widget.now()) != null)];
+              final others = [...ordered.where((p) => todayOf(p.week, widget.now()) == null)];
               // Planning needs a friend, and both of age.
               final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
               final buttons = Padding(
@@ -239,10 +246,9 @@ class _PeoplePageState extends State<PeoplePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (canPlan) ...[
-                      BigButton('Plan a workout together', () => openMake(context)),
-                      QuietAction('Add a friend', () => _open(const AddPage()), centred: true),
-                    ] else
+                    if (canPlan)
+                      BigButton('Plan a workout together', () => openMake(context))
+                    else
                       BigButton('Add a friend', () => _open(const AddPage())),
                   ],
                 ),
@@ -257,7 +263,10 @@ class _PeoplePageState extends State<PeoplePage> {
                     child: ListView(
                       padding: const EdgeInsets.only(bottom: 24),
                       children: [
-                        const PageTitle('Friends'),
+                        PageTitle(
+                          'Friends',
+                          action: QuietAction('Add', () => _open(const AddPage()), says: 'Add someone'),
+                        ),
                         if (at != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -273,44 +282,53 @@ class _PeoplePageState extends State<PeoplePage> {
                               style: dim,
                             ),
                           ),
-                        const MeetRows(),
+                        MeetRows(
+                          between: [
+                            for (final one in fresh)
+                              Waits(
+                                face: pictureOf(one.avatar, one.id, 48),
+                                title: '${_name(one)} follows you now',
+                                under: 'Follow them back to be friends.',
+                                onTap: _onPerson(one),
+                                yes: ('Follow', () => _follow(one), 'Follow ${_name(one)}'),
+                              ),
+                            if (today.isNotEmpty) ...[
+                              const SectionTitle('Today'),
+                              for (final one in today)
+                                PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
+                            ],
+                            if (others.isNotEmpty) ...[
+                              if (today.isNotEmpty) const SectionTitle('Your friends'),
+                              for (final one in others) PersonRow(one, onTap: _onPerson(one)),
+                            ],
+                          ],
+                        ),
                         if (empty) ...[
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                            child: Text(
-                              online!.adult
-                                  ? 'Plan a workout together with friends. Show a friend your code, or type '
-                                        'theirs. You both have to follow each other.'
-                                  : 'Follow people to use their plans. Training together is for 18 and over.',
-                              style: AppType.say,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 8,
+                              children: online!.adult
+                                  ? [
+                                      Headline('Train with a friend.', AppType.sheet, header: true),
+                                      Text('Show a friend your code, or type their username.', style: AppType.say),
+                                    ]
+                                  : [
+                                      Text(
+                                        'Follow people to use their plans. Training together is for 18 and over.',
+                                        style: AppType.say,
+                                      ),
+                                    ],
                             ),
                           ),
                         ] else ...[
-                          if (fresh.isNotEmpty) ...[
-                            const SectionTitle('For you'),
-                            for (final one in fresh)
-                              PersonRow(
-                                one,
-                                under: 'Follows you now',
-                                onTap: _onPerson(one),
-                                action: TextAction('Follow', () => _follow(one), semanticLabel: 'Follow ${_name(one)}'),
-                              ),
-                          ],
-                          if (friends.isNotEmpty) ...[
-                            if (fresh.isNotEmpty) const SectionTitle('Your friends'),
-                            for (final one in inOrder(friends, widget.now()))
-                              PersonRow(one, under: todayOf(one.week, widget.now()), onTap: _onPerson(one)),
-                          ],
                           if (showingWeek(friends, widget.now()).length >= 2)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 24),
-                                child: TextAction(
-                                  'Friends this week',
-                                  () => _open(FriendsWeekPage(friends, now: widget.now)),
-                                ),
-                              ),
+                            ValueRow(
+                              'Friends this week',
+                              under: 'Everyone’s days, side by side',
+                              forward: true,
+                              onTap: () => _open(FriendsWeekPage(friends, now: widget.now)),
                             ),
                           if (cut)
                             Padding(
@@ -337,6 +355,11 @@ class _PeoplePageState extends State<PeoplePage> {
                             forward: followers == null,
                             onTap: () => _open(const PeopleList(PeopleKind.followers)),
                           ),
+                        ],
+                        if (coaching != null) ...[
+                          const SectionTitle('Trainer'),
+                          const CoachRows(),
+                          if (online!.adult) const CoachStart(),
                         ],
                         if (after) buttons,
                       ],

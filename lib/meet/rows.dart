@@ -14,6 +14,7 @@ import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -23,7 +24,10 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MeetRows extends StatefulWidget {
-  const MeetRows({super.key});
+  const MeetRows({super.key, this.between = const []});
+
+  /// What stands between what waits for an answer and what is planned.
+  final List<Widget> between;
 
   @override
   State<MeetRows> createState() => _MeetRowsState();
@@ -117,14 +121,15 @@ class _MeetRowsState extends State<MeetRows> {
             ],
             if ((part?.unavailable ?? false)) const Nobody('Planned workouts are not there yet. Update later.'),
             for (final invite in _invites)
-              _Waits(
+              Waits(
                 title: '${invite.from.isEmpty ? 'Someone' : invite.from} asks you to train',
                 under: 'Right now',
                 yes: ('See it', () => _look(invite), 'See what ${invite.from} asks'),
                 no: ('Not this time', () => _decline(invite), 'Not this time, ${invite.from}'),
               ),
             for (final meet in asked)
-              _Waits(
+              Waits(
+                face: pictureOf(meet.host.avatar, meet.host.id, 48),
                 title: '${meet.host.name} asks you to train',
                 under: '${meet.title}, ${whenWords(meet.next(now)!, now)}',
                 onTap: () => _open(meet),
@@ -136,13 +141,14 @@ class _MeetRowsState extends State<MeetRows> {
                 ),
               ),
             for (final meet in gone)
-              _Waits(
+              Waits(
                 title: meet.host.name,
                 under: cancelledWords(meet),
                 yes: ('OK', () => part!.forget(meet.id), 'OK, ${meet.title}'),
               ),
+            ...widget.between,
             if (planned.isNotEmpty) ...[
-              const SectionTitle('Planned'),
+              const SectionTitle('Coming up'),
               for (final meet in planned)
                 PersonRow(
                   meet.hostedBy(me) ? _named(meet.title) : meet.host,
@@ -159,9 +165,12 @@ class _MeetRowsState extends State<MeetRows> {
 
 /// What waits for an answer, on the one soft shape of the page: what it is, and the answer under it.
 /// A tap on the words opens the whole of it.
-class _Waits extends StatelessWidget {
-  const _Waits({required this.title, required this.under, required this.yes, this.no, this.onTap});
+class Waits extends StatelessWidget {
+  const Waits({super.key, required this.title, required this.under, required this.yes, this.no, this.onTap, this.face});
   final String title, under;
+
+  /// Who it is about.
+  final Widget? face;
 
   /// The words, what they do, and what a screen reader says.
   final (String, VoidCallback, String) yes;
@@ -193,11 +202,19 @@ class _Waits extends StatelessWidget {
                   onTap: onTap,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
+                      spacing: 14,
                       children: [
-                        Text(title, style: AppType.weight(600, 20).copyWith(height: 1.25)),
-                        Text(under, style: AppType.small.copyWith(color: c.dim)),
+                        if (face case final face?) ExcludeSemantics(child: face),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: AppType.weight(600, 20).copyWith(height: 1.25)),
+                              Text(under, style: AppType.small.copyWith(color: c.dim)),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),

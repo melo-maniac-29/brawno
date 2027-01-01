@@ -1,4 +1,5 @@
 // People, adding someone, the account pages and the rules.
+import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/meet/friends_week_page.dart';
 import 'package:fit_app/online/actions.dart';
 import 'package:fit_app/online/add_page.dart';
@@ -125,7 +126,8 @@ void main() {
   testWidgets('friends: who trains today first, then by name, and nothing where it is not shown', (tester) async {
     online = await signedIn(people());
     await open(tester, peoplePage());
-    final order = ['Anu Kurian', 'Vishnu Menon', 'Fatima Sheikh', 'Tom Ortega', 'Zed Last'];
+    // Those whose day is shown, training first; then the rest.
+    final order = ['Anu Kurian', 'Vishnu Menon', 'Tom Ortega', 'Fatima Sheikh', 'Zed Last'];
     for (var i = 1; i < order.length; i++) {
       expect(top(tester, order[i]), greaterThan(top(tester, order[i - 1])), reason: order[i]);
     }
@@ -182,18 +184,18 @@ void main() {
     expect(find.text('P20'), findsNothing);
   });
 
-  testWidgets('a new follower is under For you with Follow, and a friend is not', (tester) async {
+  testWidgets('a new follower waits for an answer with Follow, and a friend is not', (tester) async {
     final service = people()..answers['PUT /v1/follows/$_dev'] = null;
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.text('For you'), findsOneWidget);
-    expect(find.text('Follows you now'), findsOneWidget);
+    expect(find.text('Dev Shah follows you now'), findsOneWidget);
+    expect(find.text('Anu Kurian follows you now'), findsNothing);
     await hit(tester, find.text('Follow'));
     expect(service.requests, contains('PUT /v1/follows/$_dev'));
     // A week on, a follower is not new any more.
     await tester.pumpWidget(const SizedBox());
     await open(tester, PeoplePage(now: () => now.add(const Duration(days: 8))));
-    expect(find.text('For you'), findsNothing);
+    expect(find.textContaining('follows you now'), findsNothing);
   });
 
   testWidgets('nobody yet: one button', (tester) async {
@@ -203,7 +205,7 @@ void main() {
       ..answers['GET /v1/me/followers'] = page([]);
     online = await signedIn(service);
     await open(tester, peoplePage());
-    final said = find.textContaining('You both have to follow each other.');
+    final said = find.text('Show a friend your code, or type their username.');
     expect(tester.widget<Text>(said).style, AppType.say);
     expect(find.text('Following'), findsNothing);
     await hit(tester, find.text('Add a friend'));
@@ -222,7 +224,7 @@ void main() {
     expect(find.text('“Follow Dev Shah” is waiting. It will be sent when you are connected.'), findsOneWidget);
     expect(find.text('Vishnu Menon'), findsOneWidget);
     // Asked for already, so it no longer asks.
-    expect(find.text('For you'), findsNothing);
+    expect(find.textContaining('follows you now'), findsNothing);
     online!.dispose();
   });
 
@@ -379,6 +381,36 @@ void main() {
     expect(readTyped('https://brawno.pages.dev/u/Anu_K?x=1').handle, 'anu_k');
   });
 
+  testWidgets('Friends has no way back as a tab, and one over another page', (tester) async {
+    online = await signedIn(people());
+    await open(tester, peoplePage());
+    expect(find.byTooltip('Back'), findsNothing);
+    expect(find.text('Add'), findsOneWidget);
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => peoplePage())),
+          child: const Text('go'),
+        ),
+      ),
+    );
+    await hit(tester, find.text('go'));
+    expect(find.byTooltip('Back'), findsOneWidget);
+  });
+
+  testWidgets('those whose day is shown stand under Today, and the trainer at the foot', (tester) async {
+    online = await signedIn(people());
+    coaching = Coaching(online!);
+    addTearDown(() => coaching = null);
+    await open(tester, peoplePage());
+    expect(top(tester, 'Today'), lessThan(top(tester, 'Anu Kurian')));
+    expect(top(tester, 'Your friends'), greaterThan(top(tester, 'Tom Ortega')));
+    expect(top(tester, 'Your friends'), lessThan(top(tester, 'Fatima Sheikh')));
+    expect(top(tester, 'Trainer'), greaterThan(top(tester, 'Followers')));
+    expect(find.text('I have a trainer’s code'), findsOneWidget);
+  });
+
   testWidgets('removing a follower does not wait behind a follow that fails', (tester) async {
     final service = people()
       ..answers['PUT /v1/follows/$_dev'] = FakeService.error(500, 'internal')
@@ -434,7 +466,7 @@ void main() {
       };
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.text('For you'), findsNothing);
+    expect(find.textContaining('follows you now'), findsNothing);
     expect(find.text('Not all your friends are listed. Everyone you follow is under Following.'), findsOneWidget);
   });
 
