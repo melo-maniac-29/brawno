@@ -1,5 +1,6 @@
 {
  "thumbs": {
+  "heel-and-toe-walks": {"angle": 135},
   "barbell-deadlift": {"frame": 0.125, "angle": 90},
   "sumo-deadlift": {"frame": 0.125, "angle": 90},
   "snatch-grip-deadlift": {"frame": 0.125, "angle": 90},
