@@ -239,8 +239,8 @@ void main() {
     await tester.tapText('www.instagram.com/asha.lifts');
     expect(phone.single.arguments, {'url': 'https://www.instagram.com/asha.lifts'});
     service.offline = true;
-    final button = find.text('Follow');
-    await tester.tapText('Follow');
+    final button = find.text('Add friend');
+    await tester.tapText('Add friend');
     await tester.see('Saved. It will be sent when you are connected.');
     service
       ..offline = false
@@ -662,7 +662,7 @@ void main() {
     });
     await tester.answer();
     expect(find.text('@of_a'), findsNothing);
-    await tester.see('You do not follow anyone yet.');
+    await tester.see('You have not added anyone yet.');
   });
 
   testWidgets('the line that more people are coming follows the phone from dark to light', (tester) async {

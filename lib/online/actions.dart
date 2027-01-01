@@ -93,7 +93,7 @@ Future<bool> removeFollower(BuildContext context, {required String id, required 
     // Without internet it waits, like any change.
   }
   if (!context.mounted) return false;
-  return send(context, 'Remove $name from your followers', 'DELETE', '/v1/followers/$id');
+  return send(context, 'Say no to $name', 'DELETE', '/v1/followers/$id');
 }
 
 /// Blocks an account. True when done or waiting to be sent.
@@ -103,7 +103,7 @@ Future<bool> block(BuildContext context, {required String id, required String na
     context,
     title: 'Block $name?',
     body:
-        'In the app you will not see each other’s plans or profile, and you stop following each other. '
+        'In the app you will not see each other’s plans or profile, and you are no longer friends. '
         'Signed out or on the website, anyone can still see a public profile.',
     action: 'Block',
     cancel: 'Do not block',

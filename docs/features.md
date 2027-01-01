@@ -93,8 +93,9 @@ The first two hold only weeks that are over, so nobody can work out a day from t
 ### Friends
 
 Friends has its own tab, with a dot when something waits for an answer; under 18 there is none.
-Two people who follow each other are friends. One adds somebody by their username, a link, or a code read with the
-phone's own camera. Nobody is found by name or suggested. One can remove followers, block and report.
+Two people are friends in one step: one shows their code, the other reads it with the phone's own camera and adds
+them. By a username or a link one asks, and the other accepts. Nobody is found by name or suggested. One can take back
+what one asked, say no, remove a friend, block and report. Under 18 one follows people to use their plans, and is nobody's friend.
 "Friends this week" shows the days of those who show their week, in no order of merit. `lib/online/people_page.dart`,
 `add_page.dart`, `person_page.dart`, `lib/meet/friends_week_page.dart`
 

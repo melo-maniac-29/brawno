@@ -193,14 +193,14 @@ void main() {
     final service = people()..answers['PUT /v1/follows/$_dev'] = null;
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.text('Dev Shah follows you now'), findsOneWidget);
-    expect(find.text('Anu Kurian follows you now'), findsNothing);
-    await hit(tester, find.text('Follow'));
+    expect(find.text('Dev Shah wants to be friends'), findsOneWidget);
+    expect(find.text('Anu Kurian wants to be friends'), findsNothing);
+    await hit(tester, find.text('Accept'));
     expect(service.requests, contains('PUT /v1/follows/$_dev'));
     // A week on, a follower is not new any more.
     await tester.pumpWidget(const SizedBox());
     await open(tester, PeoplePage(now: () => now.add(const Duration(days: 8))));
-    expect(find.textContaining('follows you now'), findsNothing);
+    expect(find.textContaining('wants to be friends'), findsNothing);
   });
 
   testWidgets('nobody yet: one button', (tester) async {
@@ -212,7 +212,7 @@ void main() {
     await open(tester, peoplePage());
     final said = find.text('Show a friend your code, or type their username.');
     expect(tester.widget<Text>(said).style, AppType.say);
-    expect(find.text('Following'), findsNothing);
+    expect(find.text('You added'), findsNothing);
     await hit(tester, find.text('Add a friend'));
     expect(find.byType(AddPage), findsOneWidget);
   });
@@ -223,13 +223,13 @@ void main() {
     await open(tester, peoplePage());
     await tester.pumpWidget(const SizedBox());
     service.offline = true;
-    await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
+    await tester.runAsync(() => online!.change('Accept Dev Shah', 'PUT', '/v1/follows/$_dev'));
     await open(tester, PeoplePage(now: () => now.add(const Duration(minutes: 9))));
     expect(find.text('You are not connected to the internet. This is from 14:20.'), findsOneWidget);
-    expect(find.text('“Follow Dev Shah” is waiting. It will be sent when you are connected.'), findsOneWidget);
+    expect(find.text('“Accept Dev Shah” is waiting. It will be sent when you are connected.'), findsOneWidget);
     expect(find.text('Vishnu Menon'), findsOneWidget);
     // Asked for already, so it no longer asks.
-    expect(find.textContaining('follows you now'), findsNothing);
+    expect(find.textContaining('wants to be friends'), findsNothing);
     online!.dispose();
   });
 
@@ -259,7 +259,7 @@ void main() {
       expect(find.text('Vishnu Menon'), findsOneWidget);
       expect(find.text('That did not load'), findsNothing);
       expect(find.text('43'), lost == 'counts' ? findsNothing : findsOneWidget);
-      expect(find.textContaining('follows you now'), lost == 'followers' ? findsNothing : findsOneWidget);
+      expect(find.textContaining('wants to be friends'), lost == 'followers' ? findsNothing : findsOneWidget);
     });
   }
 
@@ -270,7 +270,7 @@ void main() {
     online = await signedIn(service);
     await open(tester, peoplePage());
     expect(find.text('Vishnu Menon'), findsOneWidget);
-    expect(find.text('Following'), findsOneWidget);
+    expect(find.text('You added'), findsOneWidget);
     expect(find.text('43'), findsNothing);
   });
 
@@ -351,7 +351,7 @@ void main() {
     service.offline = true;
     await open(tester, const AddPage());
     expect(tester.widget<QrBox>(find.byType(QrBox)).data, 'https://brawno.pages.dev/u/me_myself');
-    expect(find.text('With this code they can only ask. You then accept them.'), findsOneWidget);
+    expect(find.text('With this code they ask, and you accept.'), findsOneWidget);
     // Back again, the next try brings the real one.
     service
       ..offline = false
@@ -359,7 +359,7 @@ void main() {
     await tester.pump(const Duration(minutes: 5));
     await tester.answer();
     expect(tester.widget<QrBox>(find.byType(QrBox)).data, endsWith('#$friendCode'));
-    expect(find.textContaining('accept them'), findsNothing);
+    expect(find.textContaining('you accept'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -491,7 +491,7 @@ void main() {
     expect(top(tester, 'Today'), lessThan(top(tester, 'Anu Kurian')));
     expect(top(tester, 'Your friends'), greaterThan(top(tester, 'Tom Ortega')));
     expect(top(tester, 'Your friends'), lessThan(top(tester, 'Fatima Sheikh')));
-    expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Followers')));
+    expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Added you')));
   });
 
   testWidgets('with no profile yet, Friends makes one in three steps', (tester) async {
@@ -532,7 +532,7 @@ void main() {
     online = await signedIn(service);
     await open(tester, peoplePage());
     final buttons = tester.widgetList<BigButton>(find.byType(BigButton));
-    expect(find.text('Follow'), findsNWidgets(2));
+    expect(find.text('Accept'), findsNWidgets(2));
     expect(buttons.where((b) => b.kind == BigKind.main), hasLength(1));
   });
 
@@ -553,7 +553,7 @@ void main() {
       ..answers['DELETE /v1/followers/$_anu'] = null
       ..offline = true;
     online = await signedIn(service);
-    await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
+    await tester.runAsync(() => online!.change('Accept Dev Shah', 'PUT', '/v1/follows/$_dev'));
     await tester.runAsync(() => online!.change('Remove Anu from your followers', 'DELETE', '/v1/followers/$_anu'));
     service.offline = false;
     await tester.runAsync(online!.flush);
@@ -564,11 +564,11 @@ void main() {
   testWidgets('what waits is not said to wait for the internet while there is internet', (tester) async {
     final service = people()..answers['PUT /v1/follows/$_dev'] = FakeService.error(500, 'internal');
     online = await signedIn(service);
-    await tester.runAsync(() => online!.change('Follow Dev Shah', 'PUT', '/v1/follows/$_dev'));
+    await tester.runAsync(() => online!.change('Accept Dev Shah', 'PUT', '/v1/follows/$_dev'));
     await open(tester, peoplePage());
     expect(find.textContaining('when you are back'), findsNothing);
     expect(
-      find.text('“Follow Dev Shah” is waiting. Something went wrong at our end. It will be tried again.'),
+      find.text('“Accept Dev Shah” is waiting. Something went wrong at our end. It will be tried again.'),
       findsOneWidget,
     );
     online!.dispose();
@@ -602,8 +602,8 @@ void main() {
       };
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.textContaining('follows you now'), findsNothing);
-    expect(find.text('Not all your friends are listed. Everyone you follow is under Following.'), findsOneWidget);
+    expect(find.textContaining('wants to be friends'), findsNothing);
+    expect(find.text('Not all your friends are listed. Everyone you added is under “You added”.'), findsOneWidget);
   });
 
   testWidgets('going back to People asks once', (tester) async {
@@ -611,8 +611,8 @@ void main() {
     online = await signedIn(service);
     await open(tester, peoplePage(), size: const Size(360, 800));
     service.asked.clear();
-    await tester.scrollUntilVisible(find.text('Following'), 100, scrollable: find.byType(Scrollable).first);
-    await hit(tester, find.text('Following'));
+    await tester.scrollUntilVisible(find.text('You added'), 100, scrollable: find.byType(Scrollable).first);
+    await hit(tester, find.text('You added'));
     Navigator.of(tester.element(find.byType(PeopleList))).pop();
     await tester.answer();
     await tester.pump(const Duration(seconds: 1));
@@ -655,7 +655,7 @@ void main() {
     await hit(tester, find.text('go'));
     expect(
       find.text(
-        'In the app you will not see each other’s plans or profile, and you stop following each other. '
+        'In the app you will not see each other’s plans or profile, and you are no longer friends. '
         'Signed out or on the website, anyone can still see a public profile.',
       ),
       findsOneWidget,
@@ -706,7 +706,7 @@ void main() {
     expect((page_.handle, page_.code), ('anuk', friendCode));
     // Reading it does nothing yet: a link someone sends must not make friends by being opened.
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
-    await hit(tester, find.widgetWithText(BigButton, 'Follow'));
+    await hit(tester, find.widgetWithText(BigButton, 'Add friend'));
     final put = service.asked.singleWhere((a) => a.method == 'PUT');
     expect(put.path, '/v1/follows/$_anu');
     expect(put.body, {'code': friendCode});
@@ -745,23 +745,24 @@ void main() {
     online = await signedIn(service);
     await open(tester, const PersonPage('vishnu'));
     await hit(tester, find.byTooltip('More'));
-    await hit(tester, find.text('Stop following'));
-    await hit(tester, find.widgetWithText(BigButton, 'Stop following'));
+    await hit(tester, find.text('Remove friend'));
+    expect(find.text('No longer friends with Vishnu Menon?'), findsOneWidget);
+    await hit(tester, find.widgetWithText(BigButton, 'Remove friend'));
     expect(service.requests, containsAll(['DELETE /v1/follows/$_anu', 'DELETE /v1/followers/$_anu']));
   });
 
-  Map<String, Object?> vishnu({bool followsMe = true}) => {
+  Map<String, Object?> vishnu({bool follows = true, bool followsMe = true}) => {
     ...person(_anu, 'Vishnu Menon', handle: 'vishnu'),
     'line': '',
     'town': '',
     'links': <Object>[],
-    'follows': true,
+    'follows': follows,
     'follows_me': followsMe,
   };
 
   testWidgets('the three dots send the profile and remove a follower', (tester) async {
     final service = people()
-      ..answers['GET /v1/profiles/vishnu'] = vishnu()
+      ..answers['GET /v1/profiles/vishnu'] = vishnu(follows: false)
       ..answers['GET /v1/profiles/vishnu/plans'] = page([])
       ..answers['DELETE /v1/followers/$_anu'] = null;
     online = await signedIn(service);
@@ -770,9 +771,9 @@ void main() {
     await hit(tester, find.text('Send this profile'));
     expect(calls.single.arguments, {'text': 'https://brawno.pages.dev/u/vishnu'});
     await hit(tester, find.byTooltip('More'));
-    await hit(tester, find.text('Remove from my followers'));
+    await hit(tester, find.text('Say no'));
     expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
-    await hit(tester, find.text('Remove'));
+    await hit(tester, find.widgetWithText(BigButton, 'Say no'));
     expect(service.requests, contains('DELETE /v1/followers/$_anu'));
   });
 
@@ -783,16 +784,16 @@ void main() {
     online = await signedIn(service);
     await open(tester, const PersonPage('vishnu'));
     await hit(tester, find.byTooltip('More'));
-    expect(find.text('Remove from my followers'), findsNothing);
+    expect(find.text('Say no'), findsNothing);
     await tester.pumpWidget(const SizedBox());
 
     service
-      ..answers['GET /v1/profiles/vishnu'] = vishnu()
+      ..answers['GET /v1/profiles/vishnu'] = vishnu(follows: false)
       ..answers.remove('GET /v1/me/counts');
     await open(tester, const PersonPage('vishnu'));
     await hit(tester, find.byTooltip('More'));
-    await hit(tester, find.text('Remove from my followers'));
-    await hit(tester, find.text('Remove'));
+    await hit(tester, find.text('Say no'));
+    await hit(tester, find.widgetWithText(BigButton, 'Say no'));
     expect(find.text('This is not possible right now. Please try again later.'), findsOneWidget);
     expect(service.requests.where((r) => r.startsWith('DELETE')), isEmpty);
   });
@@ -918,7 +919,7 @@ void main() {
     online = await signedIn(people());
     await open(tester, peoplePage());
     expect(find.bySemanticsLabel(RegExp(r'Anu Kurian\s+Trains today')), findsOneWidget);
-    expect(find.bySemanticsLabel('Follow Dev Shah'), findsOneWidget);
+    expect(find.bySemanticsLabel('Accept Dev Shah'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open(tester, const AddPage());
     expect(find.bySemanticsLabel(RegExp('Your code')), findsOneWidget);
