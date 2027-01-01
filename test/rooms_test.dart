@@ -157,7 +157,12 @@ void main() {
     for (final still in [false, true]) {
       await tester.put(const Scaffold(body: Text('home')), still: still);
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.push(roomRoute<void>((_) => const Room.training(child: Scaffold(body: Text('gym')))));
+      navigator.push(
+        roomRoute<void>(
+          (_) => const Room.training(child: Scaffold(body: Text('gym'))),
+          from: AppColors.light.bg,
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
       // Half way the black covers the lower part of the screen, and the words of the room stand still.

@@ -48,6 +48,9 @@ typedef _Data = ({
   /// What each routine shown would offer, for each exercise of its workout part.
   Map<int, List<int?>> weights,
   bool lighter,
+
+  /// How many workouts are finished, warm-ups alone not counted.
+  int count,
 });
 
 /// After this long without a workout the page says so.
@@ -158,6 +161,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       last: last,
       weights: weights,
       lighter: lighter,
+      count: (await store.workouts(limit: 1000000)).where((w) => w.counts).length,
     );
   }
 
@@ -301,6 +305,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final noWeights = (data.weights[routine.id] ?? const <int?>[]).every((g) => g == null);
     return _Layout(
       bars: _bars(context, data),
+      // The day, and which workout of all this will be: the count is what one comes back for.
+      at: '${weekdayNames[data.today.weekday - 1]}. ${first ? 'Your first workout.' : 'Your workout ${data.count + 1}.'}',
       title: _title(back ? 'Good to have you back' : routine.name),
       about: [
         if (first)
@@ -790,7 +796,7 @@ class _Layout extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 36),
+                      const SizedBox(height: 22),
                       // What a trainer changed stands above the day, and scrolls with it.
                       if (changes) const ChangeNotes(side: 0, below: 16),
                       if (changes) MeetNotes(today()),
@@ -801,11 +807,11 @@ class _Layout extends StatelessWidget {
                           children: [
                             if (at case final at?)
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Text(at, style: small),
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Text(at, style: AppType.weight(600, 15).copyWith(color: dim)),
                               ),
                             title,
-                            if (about.isNotEmpty) const SizedBox(height: 8),
+                            if (about.isNotEmpty) const SizedBox(height: 10),
                             for (final line in about) Text(line, style: AppType.say.copyWith(color: dim)),
                           ],
                         ),
@@ -820,7 +826,7 @@ class _Layout extends StatelessWidget {
                         explicitChildNodes: true,
                         sortKey: const OrdinalSortKey(3),
                         traversalParentIdentifier: context,
-                        child: const SizedBox(height: 28),
+                        child: const SizedBox(height: 14),
                       ),
                       if (rows case final rows?) _read(5, rows),
                       if (after case final after?)
@@ -845,14 +851,27 @@ class _Layout extends StatelessWidget {
           container: true,
           explicitChildNodes: true,
           traversalChildIdentifier: context,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(24, 8, 24, action == null ? 24 : 2),
+          // The quiet words stand on the band, and the band on the tabs. Where the page scrolls under them, a
+          // hairline says where it ends.
+          child: Container(
+            decoration: isBigText(context)
+                ? BoxDecoration(
+                    border: Border(top: BorderSide(color: context.colors.line)),
+                  )
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ?button,
-                if (action != null) Center(child: action),
-                if (second != null) Center(child: second),
+                if (action != null || second != null)
+                  // Read after the band, which is the first thing to do.
+                  _read(
+                    2,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Wrap(alignment: WrapAlignment.center, spacing: 32, children: [?action, ?second]),
+                    ),
+                  ),
+                if (button case final button?) _read(1, AtFoot(child: button)) else const SizedBox(height: 8),
               ],
             ),
           ),
@@ -978,11 +997,11 @@ class _ExerciseLine extends StatelessWidget {
               children: [
                 TextSpan(
                   text: weight.substring(space),
-                  style: AppType.text.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 400)]),
+                  style: AppType.small.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 500)]),
                 ),
               ],
             ),
-            style: quiet ? AppType.list.copyWith(color: c.dim) : AppType.list,
+            style: quiet ? AppType.list.copyWith(color: c.dim) : AppType.weight(800, 18).copyWith(height: 24 / 18),
             textAlign: big ? TextAlign.start : TextAlign.end,
           );
     return MergeSemantics(

@@ -196,11 +196,15 @@ Widget inRoomOf(BuildContext context, Widget page) {
 
 /// The way into a room: its colour rises from the bottom, where the band that was pressed is, and covers
 /// the screen in one short move. What is in the room stands still. With less motion it is there at once.
-Route<T> roomRoute<T>(WidgetBuilder builder, {RouteSettings? settings}) => _RoomRoute<T>(builder, settings);
+/// The words of the page left behind are gone first, in a third of the time, under the colour [from] of
+/// that page.
+Route<T> roomRoute<T>(WidgetBuilder builder, {required Color from, RouteSettings? settings}) =>
+    _RoomRoute<T>(builder, from, settings);
 
 class _RoomRoute<T> extends PageRoute<T> {
-  _RoomRoute(this.builder, RouteSettings? settings) : super(settings: settings);
+  _RoomRoute(this.builder, this.from, RouteSettings? settings) : super(settings: settings);
   final WidgetBuilder builder;
+  final Color from;
 
   static const _time = Duration(milliseconds: 320);
 
@@ -233,11 +237,26 @@ class _RoomRoute<T> extends PageRoute<T> {
     Widget child,
   ) {
     final part = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    return AnimatedBuilder(
-      animation: part,
-      builder: (context, child) =>
-          ClipRect(key: const ValueKey('room cover'), clipper: _FromBelow(part.value), child: child),
-      child: child,
+    // Coming back, the room only falls away.
+    final gone = animation.status == AnimationStatus.reverse
+        ? const AlwaysStoppedAnimation(0.0)
+        : CurvedAnimation(parent: animation, curve: const Interval(0, 0.31));
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: FadeTransition(
+            opacity: gone,
+            child: ColoredBox(color: from),
+          ),
+        ),
+        AnimatedBuilder(
+          animation: part,
+          builder: (context, child) =>
+              ClipRect(key: const ValueKey('room cover'), clipper: _FromBelow(part.value), child: child),
+          child: child,
+        ),
+      ],
     );
   }
 }

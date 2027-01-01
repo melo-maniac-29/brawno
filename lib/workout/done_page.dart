@@ -63,7 +63,8 @@ String? sinceLast(LastSame last, int startedMs) {
     <= 7 => 'last ${weekdayNames[then.weekday - 1]}',
     _ => 'on ${then.day} ${monthName(then, dayOf(startedMs))}',
   };
-  return more == 0 ? 'The same number of sets as $when.' : '$more more ${more == 1 ? 'set' : 'sets'} than $when.';
+  // The same as last time says nothing.
+  return more == 0 ? null : '$more more ${more == 1 ? 'set' : 'sets'} than $when.';
 }
 
 /// "22.5 kg", never parted.
@@ -326,7 +327,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     // Without a new best, where the most was done.
     final most = records.isNotEmpty
         ? const <({Exercise exercise, List<WorkoutSet> done})>[]
-        : (work.where((e) => e.done.isNotEmpty).toList()..sort((a, b) => b.done.length - a.done.length)).take(3);
+        // All of them, in the order they were done: the page scrolls.
+        : work.where((e) => e.done.isNotEmpty);
 
     // Read as one heading.
     final heading = Semantics(

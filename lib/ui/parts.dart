@@ -74,8 +74,11 @@ class Band extends StatefulWidget {
   /// As high as it is without the phone's bar under it.
   static double heightOf(BuildContext context, {bool tall = false}) {
     final screen = MediaQuery.sizeOf(context).height;
-    return tall ? (screen * 0.24).clamp(108.0, 200.0) : (screen < 600 ? 72 : 92);
+    return tall && !_low(context) ? (screen * 0.24).clamp(108.0, 200.0) : (screen < 600 ? 72 : 92);
   }
+
+  /// On a low screen or with large words the band is one line: the page above it needs the room.
+  static bool _low(BuildContext context) => MediaQuery.sizeOf(context).height < 700 || isBigText(context);
 
   @override
   State<Band> createState() => _BandState();
@@ -92,11 +95,13 @@ class _BandState extends State<Band> {
     final on = widget.onPressed != null;
     final (ground, ink) = on ? (c.hot, c.onHot) : (c.up, c.dim);
     final height = Band.heightOf(context, tall: widget.tall);
+    final tall = widget.tall && !Band._low(context);
+    final above = Band._low(context) ? null : widget.above;
     final below = widget.edge ? MediaQuery.paddingOf(context).bottom : 0.0;
-    final style = (widget.tall ? AppType.bandTall : AppType.band).copyWith(color: ink);
+    final style = (tall ? AppType.bandTall : AppType.band).copyWith(color: ink);
     // The word fills the band; a long one gets smaller and stays on its line.
-    final word = height - 26 - (widget.above == null ? 0 : 24);
-    final sign = widget.tall ? min(64.0, height * 0.32) : 40.0;
+    final word = height - 26 - (above == null ? 0 : 24);
+    final sign = tall ? min(64.0, height * 0.32) : 40.0;
     return Semantics(
       container: true,
       button: true,
@@ -113,9 +118,9 @@ class _BandState extends State<Band> {
         child: ColoredBox(
           color: _pressed ? Color.lerp(ground, ink, 0.1)! : ground,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(24, 6, 24, (widget.tall ? 20 : 16) + below),
+            padding: EdgeInsets.fromLTRB(24, 6, 24, (tall ? 20 : 16) + below),
             child: SizedBox(
-              height: height - 6 - (widget.tall ? 20 : 16),
+              height: height - 6 - (tall ? 20 : 16),
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
                 child: Row(
@@ -127,9 +132,9 @@ class _BandState extends State<Band> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (widget.above != null)
+                          if (above != null)
                             Text(
-                              widget.above!,
+                              above,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppType.weight(600, 15).copyWith(color: ink, height: 20 / 15),
@@ -153,7 +158,7 @@ class _BandState extends State<Band> {
                     ),
                     if (widget.glyph != null)
                       Padding(
-                        padding: EdgeInsets.only(bottom: widget.tall ? 6 : 2),
+                        padding: EdgeInsets.only(bottom: tall ? 6 : 2),
                         child: Glyph(widget.glyph!, size: sign, stroke: 2.6, color: ink),
                       ),
                   ],

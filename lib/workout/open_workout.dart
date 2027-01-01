@@ -59,6 +59,7 @@ Future<void> openWorkout(
     await navigator.push(
       roomRoute<void>(
         (_) => const Room.training(child: LivePage()),
+        from: navigator.context.colors.bg,
         settings: const RouteSettings(name: liveRoute),
       ),
     );
@@ -135,9 +136,16 @@ Future<void> _finish(BuildContext context, LiveModel model, bool? chosen) async 
   final saved = await model.finish(name: workout.name, notes: workout.notes, endedMs: end, updateRoutine: updatePlan);
   if (!navigator.mounted) return;
   if (!saved) return showLiveError(navigator.context);
-  navigator.popUntil((route) => route.isFirst);
-  // From the last set into orange: the one screen that is.
-  unawaited(navigator.push(roomRoute<void>((_) => Room.done(child: DonePage(workout.id, before: before)))));
+  // From the last set into orange: the one screen that is. The black page stays under it until it is covered.
+  unawaited(
+    navigator.pushAndRemoveUntil(
+      roomRoute<void>(
+        (_) => Room.done(child: DonePage(workout.id, before: before)),
+        from: AppColors.training.bg,
+      ),
+      (route) => route.isFirst,
+    ),
+  );
 }
 
 Future<void> _delete(

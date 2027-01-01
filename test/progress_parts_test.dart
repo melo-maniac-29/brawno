@@ -31,8 +31,9 @@ void main() {
         sinceLast(core.LastSame(startedMs: at(then), sets: sets, setsNow: setsNow), at(29));
     expect(say(22, 15, 17), '2 more sets than last Tuesday.');
     expect(say(22, 16, 17), '1 more set than last Tuesday.');
-    expect(say(28, 17, 17), 'The same number of sets as the day before.');
-    expect(say(1, 17, 17), 'The same number of sets as on 1 December.');
+    // The same as last time says nothing.
+    expect(say(28, 17, 17), isNull);
+    expect(say(1, 17, 17), isNull);
     expect(say(22, 18, 17), isNull);
     expect(say(22, 0, 17), isNull);
   });

@@ -28,7 +28,7 @@ abstract final class AppType {
 
   /// Names and big figures: narrow and heavy. The letters are not set closer than drawn: each stands by
   /// itself, at every size.
-  static TextStyle _head(double size, double line, {double spacing = 0.004}) => _base.copyWith(
+  static TextStyle _head(double size, double line, {double spacing = 0.02}) => _base.copyWith(
     fontFamily: tight,
     fontSize: size,
     fontWeight: FontWeight.w800,
@@ -38,13 +38,13 @@ abstract final class AppType {
   );
 
   /// Rest and holding.
-  static final time = _head(200, 160, spacing: 0);
+  static final time = _head(200, 160);
 
   /// The figure a page is about, as a count of workouts: [figure] at the size of the profile.
   static final count = figure(208);
 
   /// A figure at [size], its line as high as its digits.
-  static TextStyle figure(double size) => _head(size, size * 0.78, spacing: 0);
+  static TextStyle figure(double size) => _head(size, size * 0.78);
 
   /// The name of a day, of a page or a person, what comes next, and the title of a sheet.
   static final day = _head(62, 56),
