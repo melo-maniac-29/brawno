@@ -687,4 +687,30 @@ void main() {
     expect(find.text('Anu has started.'), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Start together'), findsOneWidget);
   });
+
+  testWidgets('Today lists what a workout together holds; without internet what the phone knew, or one line', (
+    tester,
+  ) async {
+    const line = 'The exercises did not load. They show here once you are connected to the internet.';
+    await phone(tester, [meet(tonight, answer: 'yes')]);
+    await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
+    expect(find.text('Dumbbell press'), findsOneWidget);
+    expect(find.text('3 sets of 8'), findsOneWidget);
+    expect(find.text(line), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    // What was asked for once is on the phone.
+    service.offline = true;
+    await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
+    expect(find.text('Dumbbell press'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    service.offline = false;
+    await phone(tester, [meet(tonight, answer: 'yes')..['id'] = 'c2000000000000000000000000000000']);
+    service.offline = true;
+    await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
+    expect(find.text('Dumbbell press'), findsNothing);
+    expect(find.text(line), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Start together'), findsOneWidget);
+  });
 }

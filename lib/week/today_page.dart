@@ -15,6 +15,7 @@ import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/entry.dart';
+import 'package:fit_app/team/wire.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -236,7 +237,10 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         if (names.isEmpty) 'Nobody else has said yes yet.',
         if (there.isNotEmpty) '${namesOf(there)} ${there.length == 1 ? 'has' : 'have'} started.',
       ],
-      rows: own != null && own.name == meet.title ? _exercises(data, own) : null,
+      // My own workout of that name has my weights; any other is shown as whoever asked made it.
+      rows: own != null && own.name == meet.title
+          ? _exercises(data, own)
+          : _MeetExercises(meet, () => _open(MeetPage(meet.id)), key: ValueKey((meet.id, meet.planVersion))),
       button: BigButton('Start together', () => startMeet(context, meet, at)),
       action: QuietAction('Who is coming', () => _open(MeetPage(meet.id)), centred: true),
       second: QuietAction(
@@ -961,6 +965,77 @@ class _Heading extends StatelessWidget {
       child: Text(words, style: AppType.small.copyWith(color: context.colors.dim)),
     ),
   );
+}
+
+/// What a workout together holds, as whoever asked made it. Without internet it is what the phone last
+/// knew, or one line that says so.
+class _MeetExercises extends StatefulWidget {
+  const _MeetExercises(this.meet, this.onMore, {super.key});
+  final Meet meet;
+  final VoidCallback onMore;
+
+  @override
+  State<_MeetExercises> createState() => _MeetExercisesState();
+}
+
+class _MeetExercisesState extends State<_MeetExercises> {
+  /// Each exercise: its id where it has a page, its name and "3 sets of 8". Null while asked for.
+  List<(String?, String, String)>? _rows;
+  var _asked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    var file = widget.meet.plan;
+    try {
+      file ??= (await meets!.open(widget.meet)).plan;
+      if (file != null) {
+        final routine = TeamRoutine(file);
+        final shipped = await exercisesById(routine.ids.where((id) => !routine.own.containsKey(id)));
+        _rows = [
+          for (final (i, id) in routine.ids.indexed)
+            if (routine.parts[i] == Section.workout)
+              (
+                shipped.containsKey(id) ? id : null,
+                routine.own[id]?.name ?? (shipped[id] == null ? 'An exercise' : listName(shipped[id]!)),
+                [plural(routine.sets[i], 'set'), if (routine.reps[i].isNotEmpty) 'of ${routine.reps[i]}'].join(' '),
+              ),
+        ];
+      }
+    } on Object catch (e) {
+      debugPrint('Not loaded: $e');
+    }
+    if (mounted) setState(() => _asked = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    if (rows == null) {
+      return _asked
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'The exercises did not load. They show here once you are connected to the internet.',
+                style: AppType.small.copyWith(color: context.colors.dim),
+              ),
+            )
+          : const SizedBox.shrink();
+    }
+    final shown = rows.length > 6 ? 5 : rows.length;
+    return _Rows(
+      rows: [
+        for (final (id, name, asked) in rows.take(shown))
+          _ExerciseLine(name, asked, '', id == null ? widget.onMore : () => openExercise(context, id)),
+      ],
+      total: rows.length,
+      onMore: widget.onMore,
+    );
+  }
 }
 
 /// One exercise: its name, what is asked, and the weight it will be offered.
