@@ -760,7 +760,7 @@ class _PeopleListState extends State<PeopleList> {
                   children: [
                     said,
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                       child: BigButton(
                         'Add a friend',
                         () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AddPage())),
