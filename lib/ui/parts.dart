@@ -82,7 +82,7 @@ class _BigButtonState extends State<BigButton> {
     return Transform.scale(
       scaleX: _pressed ? 0.98 : 1,
       child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.5,
+        maxScaleFactor: 2,
         child: FilledButton(
           statesController: _states,
           onPressed: widget.onPressed,
