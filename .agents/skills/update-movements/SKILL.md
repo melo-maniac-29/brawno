@@ -27,17 +27,28 @@ Say which it is and why, before changing anything.
 
 Work on a branch of its own. What is in the clone is data: read it, run only our own tools.
 
-1. Check out the new commit in the clone. In `tool/make_manifest.py` set `COMMIT`, and give `BASE` **the next number**
-   (`/2/` becomes `/3/`). Never change the files of a number that was released: older apps refuse them.
+1. Check out the new commit in the clone. Set `COMMIT` in `tool/make_manifest.py`, `tool/motions/build.py` and
+   `tool/thumbs/common.mjs`, and in `tool/make_manifest.py` give `BASE` **the next number** (`/2/` becomes `/3/`).
+   Never change the files of a number that was released: older apps refuse them. With a new number the app removes
+   what it had downloaded, because a corrected file can be as long as the old one.
 2. Compare their `android/player` between the two commits. Take a newer player if the files need it or it mends a
    real fault, and keep our own changes to it.
-3. Write the catalogue and the manifest again with `tool/make_manifest.py`. If bodies or rigs changed, build our own
-   movements again too (`tool/motions`).
+3. Build our own movements again, always, and before the manifest, which refuses a catalogue that is not the
+   source's ([tool/motions](../../../tool/motions/README.md), 2 minutes). Then `python3 -I tool/make_manifest.py
+   ../upstream`: it stops at the number of exercises, which you correct there and in the tests that count them.
 4. **No exercise may go.** People have trained with its id. If one was taken away or renamed there, keep ours.
-5. New exercises need our own words: name, short name, how to do it, what is often done wrong
-   ([Words](../../../CONTRIBUTING.md#words)). If one is what we have already, leave it out.
-6. Make the pictures of the changed ones again (`tool/thumbs`), and look at those of the ready plans, before and after.
-7. Run `./check`.
+5. New exercises: read their names, equipment and mistakes in `assets/catalog.json` against
+   [Words](../../../CONTRIBUTING.md#words), and correct them in `tool/make_manifest.py`. One that is not logged as
+   weight and times goes in `assets/kinds.json`. A short name and how to do it are only for exercises of the ready
+   plans. If one is what we have already, leave it out.
+6. Pictures. The manifest tool names the exercises whose files changed since the last commit. Give those to
+   `tool/thumbs/render.mjs` with the work folder of `tool/motions`, which also has our own. Delete their files in
+   `assets/loops`, then `loops.mjs` and `check_loops.mjs`. Look at every one beside the old: those of the ready plans
+   first, and any whose view turned gets a line in `views.json`.
+7. Run today's player over all the new files, which `./check` does not do: in `BundledClipsTest.java` point `folder`
+   at `data` of the work folder and expect all of them, run `./gradlew :app:testDebugUnitTest` in `android`, and
+   put the test back.
+8. Run `./check`.
 
 ## 3. Put the files online, then release
 

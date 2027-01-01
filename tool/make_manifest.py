@@ -1,6 +1,6 @@
 """Writes assets/catalog.json and assets/manifest.json from a clone of the upstream exercises.
 
-Usage: python3 -I tool/make_manifest.py <upstream-clone>
+Usage: python3 -I tool/make_manifest.py <upstream-clone> [commit of ours to compare with, HEAD if left out]
 The clone must be at COMMIT. The exercises that tool/motions adds are read from assets/3d, and all
 their files are listed as "bundled": the app takes them from itself instead of downloading them.
 """
@@ -259,3 +259,10 @@ shipped = sorted(p.relative_to(bundled).as_posix() for p in bundled.rglob("*") i
 assert set(shipped) <= files.keys(), "assets/3d holds a file that no exercise uses"
 write("manifest.json", {"base": BASE, "files": files, "bundled": shipped, "clips": clips})
 print(len(catalog), "exercises,", len(files), "files,", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")
+
+# Whose pictures to make again: the exercises with a file that is not as it was. A new skin alone does not count.
+since = sys.argv[2] if len(sys.argv) > 2 else "HEAD"
+was = json.loads(subprocess.run(["git", "-C", assets, "show", f"{since}:assets/manifest.json"], capture_output=True, text=True, check=True).stdout)["files"]
+stale = [id for id, sexes in clips.items() if any(was.get(p) != files[p] for paths in sexes.values() for p in paths if not p.startswith(("catalog", "skins/")))]
+if stale:
+    print(len(stale), "with other files than at", since + ":", *stale)
