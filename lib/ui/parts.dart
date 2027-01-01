@@ -247,7 +247,8 @@ class AtFoot extends InheritedWidget {
 }
 
 /// The orange button (one to a page) and the quiet ones; the names say where a quiet one stands.
-enum BigKind { main, second, level, pale }
+/// [ink] is the filled black one of a row in a list, where the page's orange is its band.
+enum BigKind { main, second, level, pale, ink }
 
 /// The large button, 56 high. It stands 24 from the sides of the page.
 class BigButton extends StatefulWidget {
@@ -309,7 +310,11 @@ class _BigButtonState extends State<BigButton> {
         tall: widget.tall,
       );
     }
-    final (background, words) = widget.kind == BigKind.main ? (c.hot, c.onHot) : (c.up, c.ink);
+    final (background, words) = switch (widget.kind) {
+      BigKind.main => (c.hot, c.onHot),
+      BigKind.ink => (c.ink, c.bg),
+      _ => (c.up, c.ink),
+    };
     return Transform.scale(
       scaleX: _pressed ? 0.98 : 1,
       child: FilledButton(

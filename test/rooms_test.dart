@@ -1,10 +1,12 @@
 // The three rooms: white at home, black while training, orange when it is done.
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/shapes.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -149,6 +151,45 @@ void main() {
       greaterThanOrEqualTo(tester.getSize(find.text('Row')).height),
     );
     expect(tester.getSize(find.text('Legs')).height, lessThan(56 * 1.3));
+  });
+
+  testWidgets('in a sheet the one main action is the band at its foot, and the other one is calm over it', (
+    tester,
+  ) async {
+    Widget opens(bool takes) => Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => confirm(context, title: 'Start now?', action: 'Start', cancel: 'Not now', takes: takes),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.put(opens(false));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final band = find.ancestor(of: find.text('Start'), matching: find.byType(Band));
+    expect(band, findsOneWidget);
+    expect(tester.getRect(band).width, 360);
+    expect(tester.getRect(band).bottom, 780, reason: 'nothing under the band');
+    expect(tester.getRect(find.text('Not now')).bottom, lessThanOrEqualTo(tester.getRect(band).top));
+    expect(find.ancestor(of: find.text('Not now'), matching: find.byType(FilledButton)), findsNothing);
+
+    // What takes something away is never the bright one.
+    await tester.pump(Settle.time);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    await tester.put(opens(true));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Band), findsNothing);
+  });
+
+  testWidgets('a button in a list is black, so that the band stays the one orange of the page', (tester) async {
+    await tester.put(Scaffold(body: BigButton('Accept', () {}, kind: BigKind.values.byName('ink'))));
+    final c = AppColors.light;
+    final style = tester.widget<FilledButton>(find.byType(FilledButton)).style!;
+    expect(style.backgroundColor!.resolve({}), c.ink);
+    expect(style.foregroundColor!.resolve({}), c.bg);
   });
 
   testWidgets('a page with a main button at its foot has it as a band', (tester) async {

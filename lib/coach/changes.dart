@@ -8,6 +8,7 @@ import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -160,13 +161,9 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-            child: BigButton('OK', () => Navigator.pop(context)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Wrap(
+          sheetFoot(BigButton('OK', () => Navigator.pop(context), glyph: null), [
+            Wrap(
+              alignment: WrapAlignment.center,
               spacing: 32,
               children: [
                 if (routine != null) QuietAction('See the workout', () => pick('see')),
@@ -176,7 +173,7 @@ Future<void> openChange(BuildContext context, CoachChange change) async {
                 ),
               ],
             ),
-          ),
+          ]),
         ],
       ),
     );

@@ -40,7 +40,8 @@ void main() {
     return id;
   }
 
-  Finder ok() => find.widgetWithText(FilledButton, 'OK');
+  // The band of the sheet, and over it the pad's own.
+  Finder ok() => find.text('OK');
   Finder action(String words) => find.widgetWithText(QuietAction, words);
   Future<List<(int?, int?)>> sets(WidgetTester tester, int id) async => [
     for (final s in (await tester.core(() => workout(id: id))).exercises.first.sets)

@@ -42,8 +42,9 @@ class _InviteSheetState extends State<InviteSheet> {
       final code = team!.info?.code;
       final link = team!.info?.link;
       final ours = team!.attached && team!.hosting;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
+      final send = ours && code != null;
+      return SheetScroll(
+        padding: EdgeInsets.only(bottom: send ? 0 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -55,17 +56,8 @@ class _InviteSheetState extends State<InviteSheet> {
                   ? 'Only the person who started it can invite.'
                   : 'They type this code under $whereCodesGo.',
             ),
-            if (ours && code != null) ...[
-              BigCode(code),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-                child: BigButton(
-                  'Send the link',
-                  link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
-                ),
-              ),
-            ],
-            Center(child: QuietAction('Close', () => Navigator.pop(context), centred: true)),
+            if (send) BigCode(code),
+            if (!send) Center(child: QuietAction('Close', () => Navigator.pop(context), centred: true)),
             // Under what nearly everyone came for.
             if (ours)
               Loader(
@@ -92,6 +84,16 @@ class _InviteSheetState extends State<InviteSheet> {
                   ],
                 ),
               ),
+            if (send) ...[
+              const SizedBox(height: 16),
+              sheetFoot(
+                BigButton(
+                  'Send the link',
+                  link == null ? null : () => attempt(context, () => shareText('Train with me on Brawno: $link')),
+                ),
+                [QuietAction('Close', () => Navigator.pop(context), centred: true)],
+              ),
+            ],
           ],
         ),
       );

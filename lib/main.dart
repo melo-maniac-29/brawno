@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:fit_app/meet/alerts.dart';
 import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -212,17 +213,17 @@ class _ShellState extends State<Shell> {
     unawaited(
       openSheet<void>(
         context,
-        (context) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+        (context) => SheetScroll(
+          padding: const EdgeInsets.only(top: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 16,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(lostWords, style: AppType.text),
               ),
-              BigButton('Close', () => Navigator.pop(context)),
+              sheetFoot(BigButton('Close', () => Navigator.pop(context), glyph: null)),
             ],
           ),
         ),

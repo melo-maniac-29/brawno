@@ -239,14 +239,14 @@ class _SignInState extends State<_SignIn> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final age = _token != null;
-    return SingleChildScrollView(
+    return SheetScroll(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetTitle(age ? 'When were you born?' : widget.title, about: age ? null : widget.why),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -261,11 +261,10 @@ class _SignInState extends State<_SignIn> {
                   BirthFields(month: _month, year: _year, onMonth: (m) => setState(() => _month = m)),
                 ],
                 if (_failed != null) Semantics(liveRegion: true, child: Text(_failed!)),
-                const SizedBox(height: 8),
-                BigButton(age ? 'Continue' : 'Continue with Google', _busy ? null : (age ? _born : _google)),
               ],
             ),
           ),
+          sheetFoot(BigButton(age ? 'Continue' : 'Continue with Google', _busy ? null : (age ? _born : _google))),
         ],
       ),
     );

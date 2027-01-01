@@ -549,7 +549,9 @@ void main() {
     expect(service.asked.where((a) => a.method == 'PUT' && a.path == '/v1/me/shown'), isEmpty);
   });
 
-  testWidgets('of all that waits on Friends, only the first has the main button', (tester) async {
+  testWidgets('of all that waits on Friends, only the first has the black button, and none an orange one', (
+    tester,
+  ) async {
     final service = people()
       ..answers['GET /v1/me/friends'] = page([])
       ..answers['GET /v1/me/followers'] = page([person(_dev, 'Dev Shah'), person(_tom, 'Tom Jose')]);
@@ -557,7 +559,8 @@ void main() {
     await open(tester, peoplePage());
     final buttons = tester.widgetList<BigButton>(find.byType(BigButton));
     expect(find.text('Accept'), findsNWidgets(2));
-    expect(buttons.where((b) => b.kind == BigKind.main), hasLength(1));
+    expect(buttons.where((b) => b.kind.name == 'ink'), hasLength(1));
+    expect(buttons.where((b) => b.kind == BigKind.main), isEmpty);
   });
 
   testWidgets('under 18 Friends offers no profile and no trainer', (tester) async {

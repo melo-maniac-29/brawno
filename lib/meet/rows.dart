@@ -214,7 +214,8 @@ class Waits extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget button((String, VoidCallback, String) one, BigKind kind) =>
         BigButton(one.$1, one.$2, kind: kind, height: 48, says: one.$3);
-    final agree = button(yes, first ? BigKind.main : BigKind.level);
+    // Black, not orange: the page's one orange is its band.
+    final agree = button(yes, first ? BigKind.ink : BigKind.level);
     final second = no == null ? null : button(no!, BigKind.level);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),

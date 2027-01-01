@@ -49,8 +49,8 @@ Future<_Before?> _beforeStart(BuildContext context, Meet meet, int at) => openSh
   final mine = meet.hostedBy(meets!.me);
   final names = meet.withMe(meets!.me, at);
   Widget words(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: child);
-  return SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
+  return SheetScroll(
+    padding: const EdgeInsets.only(top: 24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -74,25 +74,23 @@ Future<_Before?> _beforeStart(BuildContext context, Meet meet, int at) => openSh
         const HideWeightsRow(),
         if (live.workout != null)
           words(Text('Your workout comes with you. Nothing is lost.', style: TextStyle(color: context.colors.dim))),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: BigButton('Start now', () => Navigator.pop(context, _Before.start)),
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 24,
-          children: [
-            if (early && mine) TextAction('Change the time', () => Navigator.pop(context, _Before.change)),
-            TextAction(
-              !early
-                  ? 'Not now'
-                  : mine
-                  ? 'Wait'
-                  : 'Not yet',
-              () => Navigator.pop(context, _Before.wait),
-            ),
-          ],
-        ),
+        sheetFoot(BigButton('Start now', () => Navigator.pop(context, _Before.start)), [
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 24,
+            children: [
+              if (early && mine) TextAction('Change the time', () => Navigator.pop(context, _Before.change)),
+              TextAction(
+                !early
+                    ? 'Not now'
+                    : mine
+                    ? 'Wait'
+                    : 'Not yet',
+                () => Navigator.pop(context, _Before.wait),
+              ),
+            ],
+          ),
+        ]),
       ],
     ),
   );

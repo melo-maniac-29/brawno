@@ -4,26 +4,33 @@
 /// come from the theme. A thing that deletes stands apart in space.
 library;
 
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SheetPage extends StatelessWidget {
-  const SheetPage(this.title, this.children, {super.key});
+  const SheetPage(this.title, this.children, {super.key, this.foot});
   final String title;
   final List<Widget> children;
 
+  /// A `sheetFoot`: the band, with nothing under it.
+  final Widget? foot;
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.only(top: 24, bottom: 16),
-    child: Column(
+  Widget build(BuildContext context) {
+    final all = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Headline(title, AppType.sheet, header: true)),
         ...children,
+        ?foot,
       ],
-    ),
-  );
+    );
+    return foot == null
+        ? SingleChildScrollView(padding: const EdgeInsets.only(top: 24, bottom: 16), child: all)
+        : SheetScroll(padding: const EdgeInsets.only(top: 24), child: all);
+  }
 }
 
 /// A row of a sheet: at least 56 high, on the margin.

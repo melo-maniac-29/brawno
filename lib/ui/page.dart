@@ -61,7 +61,36 @@ Widget pageFoot(Widget foot) {
   }
 }
 
+/// What scrolls in a sheet with a `sheetFoot`: cut at the top and the sides only, so that the band's colour
+/// goes on down to the bottom of the screen.
+class SheetScroll extends StatelessWidget {
+  const SheetScroll({super.key, this.padding, required this.child});
+  final EdgeInsetsGeometry? padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    clipper: const _OpenBelow(),
+    child: SingleChildScrollView(clipBehavior: Clip.none, padding: padding, child: child),
+  );
+}
+
+class _OpenBelow extends CustomClipper<Rect> {
+  const _OpenBelow();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width, double.maxFinite);
+
+  @override
+  bool shouldReclip(_OpenBelow old) => false;
+}
+
 bool _isMain(Widget w) => w is BigButton && w.kind == BigKind.main;
+
+/// The foot of a sheet: its one main action is the band, and what else can be done stands [calm] over it.
+/// It stands last in a [SheetScroll] with no padding under it.
+Widget sheetFoot(BigButton main, [List<Widget> calm = const []]) =>
+    pageFoot(Column(crossAxisAlignment: CrossAxisAlignment.center, children: [...calm, main]));
 
 /// A scrolling page with its button at the bottom, which scrolls along where [footScrolls].
 class Footed extends StatelessWidget {

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -44,30 +45,48 @@ Future<bool> confirm(
   bool grave = false,
 }) async =>
     await openSheet<bool>(context, (context) {
-      // The answer that keeps is read first, wherever it stands.
       Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
       void answer(bool yes) => Navigator.pop(context, yes);
-      final keep = read(
-        1,
-        grave
-            ? BigButton(cancel, () => answer(false))
-            : Center(child: QuietAction(cancel, () => answer(false), centred: true)),
-      );
-      final other = read(
-        2,
-        grave
-            ? Center(child: QuietAction(action, () => answer(true), centred: true))
-            : BigButton(action, () => answer(true), kind: takes ? BigKind.second : BigKind.main),
-      );
+      final asked = read(0, _Asked(title, body));
+      // The bright answer is the band at the foot, with the other one calm over it. The band is read first.
+      if (grave || !takes) {
+        return SheetScroll(
+          padding: const EdgeInsets.only(top: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              asked,
+              const SizedBox(height: 16),
+              read(
+                1,
+                grave
+                    ? sheetFoot(BigButton(cancel, () => answer(false), glyph: null), [
+                        QuietAction(action, () => answer(true), centred: true),
+                      ])
+                    : sheetFoot(BigButton(action, () => answer(true)), [
+                        QuietAction(cancel, () => answer(false), centred: true),
+                      ]),
+              ),
+            ],
+          ),
+        );
+      }
+      // What takes something away is a quiet button, and the answer that keeps is read first.
       return SingleChildScrollView(
         padding: const EdgeInsets.only(top: 24, bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            read(0, _Asked(title, body)),
+            asked,
             const SizedBox(height: 16),
-            for (final button in grave ? [keep, other] : [other, keep])
-              Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 4), child: button),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: read(2, BigButton(action, () => answer(true), kind: BigKind.second)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: read(1, Center(child: QuietAction(cancel, () => answer(false), centred: true))),
+            ),
           ],
         ),
       );
@@ -332,8 +351,8 @@ class _NameState extends State<_Name> {
   void _save() => Navigator.pop(context, _text.text.trim());
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.only(top: 24, bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+  Widget build(BuildContext context) => SheetScroll(
+    padding: EdgeInsets.only(top: 24, bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -352,7 +371,8 @@ class _NameState extends State<_Name> {
             onSubmitted: (_) => _save(),
           ),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 0), child: BigButton('Save', _save)),
+        const SizedBox(height: 16),
+        sheetFoot(BigButton('Save', _save)),
       ],
     ),
   );

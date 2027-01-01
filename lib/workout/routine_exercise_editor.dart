@@ -596,8 +596,8 @@ class _NumbersState extends State<_Numbers> {
       decoration: InputDecoration(labelText: label),
       onSubmitted: (_) => _done(),
     );
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+    return SheetScroll(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -622,7 +622,8 @@ class _NumbersState extends State<_Numbers> {
                 child: QuietAction(none, () => Navigator.pop(context, (null, null))),
               ),
             ),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: BigButton('Done', _done)),
+          const SizedBox(height: 16),
+          sheetFoot(BigButton('Done', _done)),
         ],
       ),
     );
@@ -647,8 +648,8 @@ class _NoteState extends State<_Note> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.only(bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+  Widget build(BuildContext context) => SheetScroll(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -663,10 +664,8 @@ class _NoteState extends State<_Note> {
             textCapitalization: TextCapitalization.sentences,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: BigButton('Done', () => Navigator.pop(context, _text.text)),
-        ),
+        const SizedBox(height: 16),
+        sheetFoot(BigButton('Done', () => Navigator.pop(context, _text.text))),
       ],
     ),
   );

@@ -53,8 +53,8 @@ class _FinishSheetState extends State<FinishSheet> {
   @override
   Widget build(BuildContext context) {
     void end({bool delete = false}) => Navigator.pop(context, (delete: delete, updatePlan: _updatePlan));
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(top: 24, bottom: 8),
+    return SheetScroll(
+      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -75,23 +75,22 @@ class _FinishSheetState extends State<FinishSheet> {
               onChanged: (on) => setState(() => _updatePlan = on),
             ),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-            child: _nothing ? BigButton('Go on', () => Navigator.pop(context)) : BigButton('Finish', end),
-          ),
+          const SizedBox(height: 16),
           if (_nothing)
-            Center(child: QuietAction('End it', () => end(delete: true)))
+            sheetFoot(BigButton('Go on', () => Navigator.pop(context)), [
+              QuietAction('End it', () => end(delete: true), centred: true),
+            ])
           else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Wrap(
+            sheetFoot(BigButton('Finish', end), [
+              Wrap(
+                alignment: WrapAlignment.center,
                 spacing: 32,
                 children: [
                   QuietAction('Go on', () => Navigator.pop(context)),
                   QuietAction('Delete it', () => end(delete: true)),
                 ],
               ),
-            ),
+            ]),
         ],
       ),
     );

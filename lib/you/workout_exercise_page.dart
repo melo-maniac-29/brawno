@@ -200,8 +200,8 @@ class _SetSheetState extends State<_SetSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.only(top: 24, bottom: 8),
+  Widget build(BuildContext context) => SheetScroll(
+    padding: const EdgeInsets.only(top: 24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -210,10 +210,8 @@ class _SetSheetState extends State<_SetSheet> {
           child: Headline(widget.name, AppType.sheet, header: true),
         ),
         for (final field in fieldsFor(widget.exercise)) _number(context, field),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: BigButton('OK', () => Navigator.pop(context, _values)),
-        ),
+        const SizedBox(height: 16),
+        sheetFoot(BigButton('OK', () => Navigator.pop(context, _values))),
       ],
     ),
   );

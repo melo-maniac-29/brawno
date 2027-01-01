@@ -1,6 +1,7 @@
 /// The sheet a note is written on, for a finished workout or an exercise of the running one.
 library;
 
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
@@ -38,8 +39,8 @@ class _NoteState extends State<_Note> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.only(top: 24, bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+  Widget build(BuildContext context) => SheetScroll(
+    padding: EdgeInsets.only(top: 24, bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -56,11 +57,10 @@ class _NoteState extends State<_Note> {
             decoration: InputDecoration(semanticCounterText: 'Note', hintText: widget.hint, hintMaxLines: 3),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: BigButton('Save', () => Navigator.pop(context, (text: _text.text))),
-        ),
-        if (widget.clear) Center(child: QuietAction('Clear', () => Navigator.pop(context, (text: null)))),
+        const SizedBox(height: 16),
+        sheetFoot(BigButton('Save', () => Navigator.pop(context, (text: _text.text))), [
+          if (widget.clear) QuietAction('Clear', () => Navigator.pop(context, (text: null)), centred: true),
+        ]),
       ],
     ),
   );

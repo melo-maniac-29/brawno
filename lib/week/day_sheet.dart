@@ -179,8 +179,7 @@ Future<Take?> confirmReplace(
   bool canKeep = false,
 }) => openSheet<Take>(
   context,
-  (context) => SingleChildScrollView(
-    padding: const EdgeInsets.only(bottom: 8),
+  (context) => SheetScroll(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -190,13 +189,8 @@ Future<Take?> confirmReplace(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(paragraph, style: AppType.text),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: BigButton(action, () => Navigator.pop(context, Take.now)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Wrap(
+        sheetFoot(BigButton(action, () => Navigator.pop(context, Take.now)), [
+          Wrap(
             alignment: WrapAlignment.center,
             spacing: 32,
             children: [
@@ -204,7 +198,7 @@ Future<Take?> confirmReplace(
               QuietAction('Not now', () => Navigator.pop(context)),
             ],
           ),
-        ),
+        ]),
       ],
     ),
   ),
