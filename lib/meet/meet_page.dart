@@ -483,9 +483,8 @@ class _MeetPageState extends State<MeetPage> {
               ),
             ),
             if (asked)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                child: Column(
+              pageFoot(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     BigButton('I am in', _busy ? null : () => _answer(meet, true)),
@@ -494,10 +493,7 @@ class _MeetPageState extends State<MeetPage> {
                 ),
               )
             else if (onDay && team != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: BigButton('Start together', () => startMeet(context, meet, at)),
-              ),
+              pageFoot(BigButton('Start together', () => startMeet(context, meet, at))),
           ],
         ),
       ),

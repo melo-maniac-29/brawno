@@ -207,12 +207,7 @@ class _ClientsPageState extends State<ClientsPage> {
       listenable: coaching!,
       builder: (context, _) => _none || coaching!.clients.isNotEmpty
           ? const SizedBox.shrink()
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                child: BigButton('Invite someone', _invite),
-              ),
-            ),
+          : pageFoot(BigButton('Invite someone', _invite)),
     ),
   );
 

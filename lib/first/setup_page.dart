@@ -54,20 +54,13 @@ class _Question extends StatelessWidget {
   Widget build(BuildContext context) {
     final foot = _read(
       2,
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          // Without words under it the button still stands where it did on the other questions.
-          children: [BigButton(button, next), under ?? const SizedBox(height: 48)],
-        ),
-      ),
+      pageFoot(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [BigButton(button, next), ?under])),
     );
     // Large words on a short screen leave no room to hold the foot down: it follows the answers.
     final follows = isBigText(context) && MediaQuery.sizeOf(context).height < 700;
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         // The tap that brought this page was about here; a double tap must not answer it.
         child: Settle(
           child: Column(

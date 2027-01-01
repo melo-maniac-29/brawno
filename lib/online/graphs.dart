@@ -95,8 +95,15 @@ class YearGraph extends StatelessWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 4),
-          Text(says, style: AppType.small.copyWith(color: c.dim)),
+          const SizedBox(height: 8),
+          // The count large, with what it counts on its line.
+          () {
+            final words = says.split(' ');
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: Figure(words.first, unit: words[1], under: words.skip(2).join(' '), size: 96),
+            );
+          }(),
           const SizedBox(height: 16),
           CustomPaint(
             size: const Size(double.infinity, _barsHigh),
@@ -129,7 +136,7 @@ class _Bars extends CustomPainter {
           Rect.fromLTWH(left, size.height - high, wide, high),
           Radius.circular(n == 0 ? 0 : min(1.5, wide / 2)),
         ),
-        n == 0 ? none : ink,
+        n == 0 ? none : (i == weeks.length - 1 ? (Paint()..color = colors.hot) : ink),
       );
     }
   }

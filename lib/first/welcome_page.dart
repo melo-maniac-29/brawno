@@ -1,5 +1,6 @@
 import 'package:fit_app/first/setup_page.dart';
 import 'package:fit_app/progress/backup_page.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -33,6 +34,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -51,7 +53,11 @@ class _WelcomePageState extends State<WelcomePage> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
-                          child: Headline('Three questions, then you know what to do.', AppType.welcome, header: true),
+                          child: Headline(
+                            'Three questions, then you know what to do.',
+                            footScrolls(context) ? AppType.question : AppType.welcome,
+                            header: true,
+                          ),
                         ),
                         Text(
                           'Where you train, how many days, and whether you have lifted before. '
@@ -64,10 +70,8 @@ class _WelcomePageState extends State<WelcomePage> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-              child: Column(
-                spacing: 4,
+            pageFoot(
+              Column(
                 children: [
                   BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
                   QuietAction('I used Brawno before', () => _open(const BackupPage(welcome: true)), centred: true),

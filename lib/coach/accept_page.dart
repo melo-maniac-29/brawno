@@ -98,9 +98,8 @@ class _AcceptPageState extends State<AcceptPage> {
     // Where large words leave little room, the buttons come at the end of what they answer, so
     // that nothing is agreed to unseen.
     final after = from != null && isBigText(context) && MediaQuery.sizeOf(context).height < 640;
-    final buttons = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-      child: Column(
+    final buttons = pageFoot(
+      Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: from == null
@@ -123,7 +122,7 @@ class _AcceptPageState extends State<AcceptPage> {
         ),
       ),
       // The button stays at the bottom, and every sentence scrolls above it.
-      bottomNavigationBar: after ? null : SafeArea(child: buttons),
+      bottomNavigationBar: after ? null : buttons,
     );
   }
 

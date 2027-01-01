@@ -156,7 +156,7 @@ class _AddPageState extends State<AddPage> {
     }
   }
 
-  Widget _foot(Widget button) => Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: button);
+  Widget _foot(Widget button) => pageFoot(button);
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +166,7 @@ class _AddPageState extends State<AddPage> {
     final unnamed = shown && _handle == null;
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

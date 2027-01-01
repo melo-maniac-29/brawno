@@ -484,10 +484,7 @@ class _MakePageState extends State<MakePage> {
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                      child: BigButton(_button(), _busy ? null : () => _go(data)),
-                    ),
+                    pageFoot(BigButton(_button(), _busy ? null : () => _go(data))),
                   ],
                 );
               },

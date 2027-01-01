@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -19,15 +20,48 @@ const footPadding = EdgeInsets.fromLTRB(24, 8, 24, 16);
 bool footScrolls(BuildContext context) => isBigText(context) || MediaQuery.sizeOf(context).height < 700;
 
 /// The foot of a page. Its main button is the band, from edge to edge and down to the bottom of the screen;
-/// anything else keeps the margin.
-Widget pageFoot(Widget foot) => switch (foot) {
-  BigButton(kind: BigKind.main) => AtFoot(child: foot),
-  Band() => foot,
-  _ => SafeArea(
-    top: false,
-    child: Padding(padding: footPadding, child: foot),
-  ),
-};
+/// what else is there stands above the band, in the margin. Without a main button all of it keeps the margin.
+Widget pageFoot(Widget foot) {
+  switch (foot) {
+    case BigButton(kind: BigKind.main):
+      return AtFoot(child: foot);
+    case Band() || AtFoot():
+      return foot;
+    case Padding(:final child?):
+      return pageFoot(child);
+    case Column(:final children) when children.any(_isMain):
+      final above = [
+        for (final child in children)
+          if (!_isMain(child) && child is! SizedBox) child,
+      ];
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The band is the first thing to do, so it is read first, though it stands lowest.
+          if (above.isNotEmpty)
+            Semantics(
+              sortKey: const OrdinalSortKey(1),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+                child: Column(crossAxisAlignment: foot.crossAxisAlignment, spacing: foot.spacing, children: above),
+              ),
+            ),
+          Semantics(
+            sortKey: const OrdinalSortKey(0),
+            child: AtFoot(child: children.firstWhere(_isMain)),
+          ),
+        ],
+      );
+    default:
+      return SafeArea(
+        top: false,
+        child: Padding(padding: footPadding, child: foot),
+      );
+  }
+}
+
+bool _isMain(Widget w) => w is BigButton && w.kind == BigKind.main;
 
 /// A scrolling page with its button at the bottom, which scrolls along where [footScrolls].
 class Footed extends StatelessWidget {

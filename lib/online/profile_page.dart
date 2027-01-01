@@ -423,6 +423,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
+      bottom: false,
       child: Loader(
         header: const PageHead(),
         of: _asked,
@@ -437,10 +438,7 @@ class _ProfilePageState extends State<ProfilePage> {
           }
           // A new profile has one thing to do next. It scrolls with the page where it would cover some of it.
           final add = me?.profile.handle != null && _fresh(graphs?[Viewer.me])
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: BigButton('Add a friend', () => _open(const AddPage())),
-                )
+              ? pageFoot(BigButton('Add a friend', () => _open(const AddPage())))
               : null;
           final after = isBigText(context) || MediaQuery.sizeOf(context).height < 700;
           return Column(

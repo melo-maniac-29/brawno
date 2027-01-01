@@ -392,15 +392,14 @@ class _PlanPageState extends State<PlanPage> {
                     ],
                   ),
                 ),
-          bottomNavigationBar: SafeArea(child: _foot(context, data)),
+          bottomNavigationBar: _foot(context, data),
         ),
       ),
     ),
   );
 
-  Widget _foot(BuildContext context, _Data data) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-    child: Column(
+  Widget _foot(BuildContext context, _Data data) => pageFoot(
+    Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,

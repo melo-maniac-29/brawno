@@ -404,7 +404,7 @@ void main() {
       await tester.until(find.text('Single workouts'));
       await tester.scrollUntilVisible(find.text('Gym once a week, 45\u00a0min'), 200, scrollable: _list);
       await tester.hit(find.text('Gym once a week, 45\u00a0min'));
-      await tester.hit(find.text('Start'));
+      await tester.hit(find.text('Start now'));
       expect(find.byType(LivePage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.core(() => live.discard());

@@ -191,22 +191,25 @@ class Figure extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: size * 0.06,
       children: [
-        Flexible(child: Headline(text, AppType.figure(size))),
+        // Huge already: large words leave the figure be, and its unit grows.
+        Flexible(child: MediaQuery.withNoTextScaling(child: Headline(text, AppType.figure(size)))),
         if (unit != null)
-          Padding(
-            // The digits stand a little above the foot of their line.
-            padding: EdgeInsets.only(bottom: size * 0.03),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(unit!, style: words.copyWith(color: strong ? c.ink : c.dim)),
-                if (under != null)
-                  Text(
-                    under!,
-                    style: words.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 500)]),
-                  ),
-              ],
+          Flexible(
+            child: Padding(
+              // The digits stand a little above the foot of their line.
+              padding: EdgeInsets.only(bottom: size * 0.03),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(unit!, style: words.copyWith(color: strong ? c.ink : c.dim)),
+                  if (under != null)
+                    Text(
+                      under!,
+                      style: words.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 500)]),
+                    ),
+                ],
+              ),
             ),
           ),
       ],

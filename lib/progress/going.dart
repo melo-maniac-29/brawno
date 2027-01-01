@@ -91,7 +91,8 @@ class GoingPart extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.end,
               spacing: 16,
               children: [
-                Headline('$count', AppType.count),
+                // Huge already: large words leave it be.
+                MediaQuery.withNoTextScaling(child: Headline('$count', AppType.count)),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
@@ -116,13 +117,17 @@ class GoingPart extends StatelessWidget {
             const SizedBox(height: 12),
             DayBars(first.bars, from: weekStart(at), onTap: null),
           ] else ...[
-            Text(bound('${weeksOfText(going)}.'), style: AppType.say),
+            Text(bound('${weeksOfText(going)}.'), style: AppType.list),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
               child: _Bars(going.weeks, now: at),
             ),
-            if (going.inARow >= 3) Text('${going.inARow} weeks in a row.', style: AppType.small.copyWith(color: c.dim)),
+            if (going.inARow >= 3)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('${going.inARow} weeks in a row.', style: AppType.small.copyWith(color: c.dim)),
+              ),
           ],
         ],
       ),
@@ -138,7 +143,7 @@ class _Bars extends StatelessWidget {
   final List<int> weeks;
   final DateTime now;
 
-  static const _slot = 26.0;
+  static const _slot = 28.5;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +153,7 @@ class _Bars extends StatelessWidget {
     void all() => openLookBack(context, now: () => now);
     return LayoutBuilder(
       builder: (context, size) {
-        final slot = min(_slot, size.maxWidth / 12);
+        final slot = min(_slot, size.maxWidth / max(12, weeks.length));
         return Semantics(
           container: true,
           excludeSemantics: true,
@@ -170,17 +175,19 @@ class _Bars extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final n in weeks)
+                  for (final (i, n) in weeks.indexed)
                     SizedBox(
                       width: slot,
-                      child: Center(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
                         heightFactor: 1,
                         child: Container(
-                          width: n == 0 ? 10 : 6,
-                          height: n == 0 ? 2 : max(8.0, 54.0 * n / most),
+                          width: slot * 0.56,
+                          height: n == 0 ? 3 : max(10.0, 56.0 * n / most),
                           decoration: BoxDecoration(
-                            color: n == 0 ? c.planned : GraphStyle.mark(c),
-                            borderRadius: BorderRadius.circular(1),
+                            // This week is the one that can still grow.
+                            color: n == 0 ? c.planned : (i == weeks.length - 1 ? c.hot : GraphStyle.mark(c)),
+                            borderRadius: BorderRadius.circular(n == 0 ? 1 : 4),
                           ),
                         ),
                       ),

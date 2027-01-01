@@ -112,13 +112,10 @@ class ClockPage extends StatelessWidget {
         : slip
         ? null
         : QuietAction('Start over', actions.stopHold);
-    final foot = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (quiet != null) Center(child: readAt(2, quiet)),
-        Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 12), child: readAt(1, button)),
-      ],
-    );
+    // The band for what ends the hold; stopping within the first seconds stays a quiet button.
+    final foot = button.kind == BigKind.main
+        ? AtFoot(child: button)
+        : Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 12), child: button);
     return WorkoutFrame(
       header: header,
       body: SingleChildScrollView(
@@ -145,6 +142,7 @@ class ClockPage extends StatelessWidget {
           ],
         ),
       ),
+      above: quiet == null ? null : Center(child: quiet),
       foot: foot,
     );
   }

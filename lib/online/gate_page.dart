@@ -17,6 +17,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/privacy_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -251,22 +252,14 @@ class _GatePageState extends State<GatePage> {
           });
         }
       },
-      child: Scaffold(body: SafeArea(child: age ? _agePage(context) : _page(context))),
+      child: Scaffold(body: SafeArea(bottom: false, child: age ? _agePage(context) : _page(context))),
     );
   }
 
   /// [head] scrolls; [foot] stays at the bottom, unless large words leave no room to hold it there.
   Widget _layout(BuildContext context, List<Widget> head, List<Widget> foot) {
     final follows = isBigText(context) || MediaQuery.sizeOf(context).height < 600;
-    final below = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 4,
-        // A lone button stands as high as one with words under it.
-        children: [...foot, if (foot.length == 1) const SizedBox(height: 48)],
-      ),
-    );
+    final below = pageFoot(Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 4, children: foot));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -291,7 +284,8 @@ class _GatePageState extends State<GatePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Headline(heading, AppType.question, header: true),
+          // The one thing this page says, as large as the welcome before it.
+          Headline(heading, footScrolls(context) ? AppType.question : AppType.welcome, header: true),
           Text(text, style: AppType.text),
         ],
       ),
@@ -306,7 +300,7 @@ class _GatePageState extends State<GatePage> {
     return _layout(
       context,
       [
-        if (_canGoBack) const PageHead(),
+        if (_canGoBack) const PageHead() else const ExcludeSemantics(child: Brand()),
         _top(heading, text),
         // Nothing is kept for someone who gets no account.
         if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred)

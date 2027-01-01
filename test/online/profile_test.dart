@@ -264,7 +264,7 @@ void main() {
       await open(tester, ProfilePage(now: () => now));
       expect(find.text('60\u00a0kg, 10\u00a0times'), findsOneWidget);
       expect(find.text('A line comes after a few more workouts.'), findsOneWidget);
-      expect(find.text('1 workout so far, all last week'), findsOneWidget);
+      expect(find.text('so far, all last week'), findsOneWidget);
       await seeAs(tester, 'A friend');
       expect(find.text('A line comes after a few more workouts.'), findsNothing);
     });
