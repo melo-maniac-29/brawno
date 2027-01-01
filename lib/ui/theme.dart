@@ -188,7 +188,7 @@ abstract final class AppTheme {
         modalBackgroundColor: c.bg,
         elevation: 0,
         modalElevation: 0,
-        modalBarrierColor: const Color(0x66000000),
+        modalBarrierColor: const Color(0x52000000),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       ),
       dialogTheme: DialogThemeData(backgroundColor: c.bg, elevation: 0, shape: round),

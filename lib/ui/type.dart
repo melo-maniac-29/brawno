@@ -40,7 +40,7 @@ abstract final class AppType {
   static final day = _head(40, 44, spacing: -0.028),
       exercise = _head(34, 38),
       next = _head(28, 34),
-      sheet = _head(28, 34);
+      sheet = _head(20, 26, spacing: -0.012);
 
   /// A page's title and a question; and the first screen's words, whose size the page sets.
   static final question = _head(34, 38), welcome = _head(40, 44, spacing: -0.028);
@@ -130,7 +130,8 @@ class Headline extends StatelessWidget {
   /// As large as it is, whatever the phone's text size: for words already as large as fits.
   final bool fixed;
 
-  static const _grows = 1.2, _smallest = 24.0;
+  /// The first letter of the text under a heading stands this far in from the margin.
+  static const _grows = 1.2, _smallest = 24.0, _inset = 1.5;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -172,7 +173,7 @@ class Headline extends StatelessWidget {
       final light = text.startsWith('1') && style.fontWeight == FontWeight.w300;
       final bearing = light ? 0.108 : _bearing[text.isEmpty ? '' : text[0]] ?? 0.05;
       return Transform.translate(
-        offset: Offset(-(bearing + spacing / 2) * scaler.scale(size), 0),
+        offset: Offset(_inset - (bearing + spacing / 2) * scaler.scale(size), 0),
         child: header ? Semantics(header: true, child: words) : words,
       );
     },

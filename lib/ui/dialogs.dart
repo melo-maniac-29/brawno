@@ -111,7 +111,32 @@ Future<T?> openSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
   sheetAnimationStyle: AnimationStyle(duration: motion(context, 280)),
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
   // The button that opened it was about here; a double tap must not press what took its place.
-  builder: (context) => Settle(child: SafeArea(child: builder(context))),
+  builder: (context) => Settle(
+    child: SafeArea(
+      // The grip, in the room each sheet leaves over its title.
+      child: Stack(
+        children: [
+          builder(context),
+          Positioned(
+            top: 10,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: SizedBox(
+                  width: 36,
+                  height: 4,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: context.colors.line, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
 );
 
 /// The name of a sheet and a line about it.

@@ -1,6 +1,9 @@
 import 'dart:async';
 
-import 'package:fit_app/first/setup_page.dart';
+import 'package:fit_app/team/session.dart';
+import 'package:fit_app/ui/sheet.dart';
+import 'package:fit_app/you/past_workout_page.dart';
+import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/meet/notes.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/meet/meet.dart';
@@ -8,6 +11,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
+import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -18,8 +22,6 @@ import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/workout/routine_draft.dart';
-import 'package:fit_app/ui/rows.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
@@ -43,8 +45,8 @@ typedef _Data = ({
   /// The latest finished workout.
   WorkoutSummary? last,
 
-  /// What today's routine would offer, for each exercise of its workout part.
-  List<int?> weights,
+  /// What each routine shown would offer, for each exercise of its workout part.
+  Map<int, List<int?>> weights,
   bool lighter,
 });
 
@@ -78,8 +80,8 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMixin {
-  /// The date and routine a lighter day was chosen for.
-  (DateTime, int)? _lighter;
+  /// The date and routine the old weights were chosen for, after a long time away.
+  (DateTime, int)? _full;
 
   /// Whether the name rises on this visit.
   bool? _rises;
@@ -127,10 +129,19 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final running = await store.activeWorkout();
     final last = (await store.workouts(limit: 1)).firstOrNull;
     final routine = routines.byId[week.days[now.weekday - 1].routineId];
-    final lighter = routine != null && _lighter == (now, routine.id);
-    final weights = routine == null
-        ? const <int?>[]
-        : await store.offeredWeights(routineId: routine.id, lighter: lighter);
+    // After a long time away the day is lighter, unless the old weights are wanted.
+    final away = last != null && _daysBetween(dayOf(last.endedMs), now) >= _away;
+    final lighter = routine != null && away && _full != (now, routine.id);
+    // Of every routine whose exercises may be listed: today's, a missed day's, the next.
+    final missed = week.missed;
+    final weights = <int, List<int?>>{
+      for (final id in {
+        ?routine?.id,
+        if (missed != null) ?routines.byId[week.days[missed].routineId]?.id,
+        ?nextWorkout(week, routines.byId, now.weekday - 1)?.routine.id,
+      })
+        id: await store.offeredWeights(routineId: id, lighter: lighter && id == routine.id),
+    };
     _rises ??= TodayPage.risen != now;
     TodayPage.risen = now;
     final done = (week: week.days.first.date, done: {for (final d in week.done) d.day});
@@ -154,21 +165,18 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) => Loader(
-    of: (today(), _lighter),
+    of: (today(), _full),
     load: _load,
     // A running workout can be gone on with all the same.
     failed: (message, again) => ListenableBuilder(
       listenable: live,
       builder: (context, _) => _Layout(
-        body: [
-          _title('That did not load'),
-          const SizedBox(height: 20),
-          _read(2, Text('Your workouts are safe on this phone.', style: AppType.say)),
-        ],
+        title: _title('That did not load'),
+        about: const ['Your workouts are safe on this phone. Try once more.'],
         button: live.workout == null
             ? BigButton('Try again', again)
             : BigButton('Keep training', () => openWorkout(context)),
-        action: live.workout == null ? null : QuietAction('Try again', again),
+        action: live.workout == null ? null : QuietAction('Try again', again, centred: true),
       ),
     ),
     // It counts the minutes of a running workout.
@@ -215,133 +223,155 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   Widget _together(BuildContext context, _Data data, Meet meet) {
     final at = meets!.startOn(meet, data.today)!;
     final names = meet.withMe(meets!.me, at);
-    final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
     final own = data.routines.byId[data.week.days[data.today.weekday - 1].routineId];
+    final there = meet.started(meets!.me, at);
     return _Layout(
-      bars: data.week.week == null ? null : _bars(context, data),
-      body: [
-        _title(meet.title),
-        _read(
-          2,
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text(
-              'At ${timeOfDayText(at)}${names.isEmpty ? '. Nobody else has said yes yet.' : ' with ${namesOf(names)}'}',
-              style: AppType.say,
-            ),
-          ),
-        ),
-        if (meet.started(meets!.me, at) case final there when there.isNotEmpty)
-          _read(
-            2,
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('${namesOf(there)} ${there.length == 1 ? 'has' : 'have'} started', style: AppType.say),
-            ),
-          ),
+      bars: _bars(context, data),
+      at: 'At ${timeOfDayText(at)}${names.isEmpty ? '' : ', with ${namesOf(names)}'}',
+      title: _title(meet.title),
+      about: [
+        if (names.isEmpty) 'Nobody else has said yes yet.',
+        if (there.isNotEmpty) '${namesOf(there)} ${there.length == 1 ? 'has' : 'have'} started.',
       ],
+      rows: own != null && own.name == meet.title ? _exercises(data, own) : null,
       button: BigButton('Start together', () => startMeet(context, meet, at)),
-      action: QuietAction('Who is coming', () => _open(MeetPage(meet.id))),
-      entry: QuietAction(
+      action: QuietAction('Who is coming', () => _open(MeetPage(meet.id)), centred: true),
+      second: QuietAction(
         'Something else',
-        () => own == null ? somethingElse(context, date, todays: true) : openWorkout(context, routineId: own.id),
+        () => own == null ? somethingElse(context, _date(data), todays: true) : openWorkout(context, routineId: own.id),
+        centred: true,
       ),
     );
   }
 
-  Widget _training(BuildContext context, _Data data, DayPlan day, Routine routine, DoneWorkout? other) {
-    final exercises = data.routines.exercises;
-    final dim = AppType.text.copyWith(color: context.colors.dim);
-    final sentence = AppType.say.copyWith(fontSize: 18);
+  DateTime _date(_Data data) => daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
+
+  /// The exercises of [routine], one a line. Five and the rest by number where there are many.
+  Widget _exercises(_Data data, Routine routine, {bool quiet = false}) {
+    final known = data.routines.exercises;
     final work = [
       for (final e in routine.exercises)
         if (e.section == Section.workout) e,
     ];
-    final parts = _parts(routine);
-    final first = data.last == null;
-    final since = data.last == null ? 0 : _daysBetween(dayOf(data.last!.endedMs), data.today);
-    final back = since >= _away;
-    final sessionName = (name: routine.name, save: () async => routine.id);
-    final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
-    return _Layout(
-      bars: _bars(context, data),
-      body: [
-        _title(routine.name),
-        _read(
-          2,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (first) ...[
-                const SizedBox(height: 16),
-                Text('Your first workout. We show you every step.', style: sentence),
-                const SizedBox(height: 6),
-              ] else if (back) ...[
-                const SizedBox(height: 16),
-                Text(
-                  data.lighter
-                      ? 'Lighter today: less weight, one set less.'
-                      : 'Good to have you back. After ${awayWords(since)} start easy. '
-                            'Strength comes back fast.',
-                  style: sentence,
-                ),
-                const SizedBox(height: 4),
-                QuietAction(
-                  data.lighter ? 'Use my old weights' : 'Make today lighter',
-                  () => setState(() => _lighter = data.lighter ? null : (data.today, routine.id)),
-                ),
-              ],
-              if (first) ...[
-                Text(parts, style: dim),
-                Text('About ${routineMinutes(routine, exercises)} min', style: dim),
-              ],
-              ..._lines(context, data, day, other: other),
-            ],
-          ),
-        ),
+    final shown = work.length > 6 ? 5 : work.length;
+    final offered = data.weights[routine.id] ?? const <int?>[];
+    final today = data.routines.byId[data.week.days[data.today.weekday - 1].routineId]?.id == routine.id;
+    return _Rows(
+      rows: [
+        for (final (i, entry) in work.take(shown).indexed)
+          if (known[entry.exerciseId] case final exercise?)
+            _ExerciseLine(
+              listName(exercise),
+              workSummary(exercise, data.lighter && today ? _lighterEntry(entry) : entry),
+              _weight(exercise, offered.elementAtOrNull(i)),
+              () => openExercise(context, exercise.id),
+              quiet: quiet,
+            ),
       ],
-      list: first
-          ? const []
-          : [
-              // As many as fit with the button; large text scrolls instead.
-              for (final (i, entry) in work.indexed)
-                if (exercises[entry.exerciseId] case final exercise? when i < _rows(context))
-                  _ExerciseLine(
-                    exercise.id,
-                    listName(exercise),
-                    workSummary(exercise, entry),
-                    _weight(exercise, data.weights.elementAtOrNull(i)),
-                    () => openExercise(context, exercise.id),
-                  ),
-              if (!back || work.length > _rows(context))
-                InkWell(
-                  onTap: () => _open(RoutinePage(routine.id)),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '$parts, about ${routineMinutes(routine, exercises)} min',
-                        style: AppType.small.copyWith(color: context.colors.dim),
-                      ),
-                    ),
-                  ),
-                ),
-              TeamEntry(routine: sessionName, quiet: true),
-            ],
-      listGap: back ? 12 : 24,
-      button: BigButton('Start', () => openWorkout(context, routineId: routine.id, lighter: data.lighter)),
-      action: first
-          ? QuietAction('See the exercises', () => _open(RoutinePage(routine.id)))
-          : QuietAction('Something else', () => somethingElse(context, date, todays: true)),
+      more: work.length > shown
+          ? _MoreRow('and ${work.length - shown} more', () => _open(RoutinePage(routine.id)))
+          : null,
     );
   }
 
-  static int _rows(BuildContext context) => isBigText(context)
-      ? 1000
-      : MediaQuery.sizeOf(context).height >= 800
-      ? 3
-      : 2;
+  /// As the core makes a day lighter: the last of three or more working sets goes.
+  static RoutineExercise _lighterEntry(RoutineExercise e) {
+    final working = [
+      for (final (i, set) in e.sets.indexed)
+        if (set.setType != SetType.warmUp) i,
+    ];
+    if (working.length < 3) return e;
+    return RoutineExercise(
+      section: e.section,
+      exerciseId: e.exerciseId,
+      notes: e.notes,
+      sets: [...e.sets]..removeAt(working.last),
+      alternatives: e.alternatives,
+    );
+  }
+
+  /// "Warm-up, 6 exercises, stretch, about 40 min".
+  String _holds(_Data data, Routine routine) =>
+      '${_parts(routine)}, about ${routineMinutes(routine, data.routines.exercises)} min';
+
+  Widget _training(BuildContext context, _Data data, DayPlan day, Routine routine, DoneWorkout? other) {
+    final first = data.last == null;
+    final since = first ? 0 : _daysBetween(dayOf(data.last!.endedMs), data.today);
+    final back = since >= _away;
+    final minutes = routineMinutes(routine, data.routines.exercises);
+    final noWeights = (data.weights[routine.id] ?? const <int?>[]).every((g) => g == null);
+    return _Layout(
+      bars: _bars(context, data),
+      title: _title(back ? 'Good to have you back' : routine.name),
+      about: [
+        if (first)
+          'Your first workout, about $minutes min. Brawno shows you every step.'
+        else if (!back)
+          _holds(data, routine)
+        else
+          '${data.lighter ? 'After ${awayWords(since)}, start easy: less weight, one set less.' : 'With your old weights.'} '
+              'Today is ${routine.name}, about $minutes min.',
+      ],
+      extra: _lines(context, data, day, other: other),
+      rows: _exercises(data, routine),
+      after: first && noWeights ? 'No weights yet. You choose them as you go; too light is fine today.' : null,
+      button: BigButton(
+        back && data.lighter ? 'Start lighter' : 'Start',
+        () => openWorkout(context, routineId: routine.id, lighter: data.lighter),
+      ),
+      action: first
+          ? QuietAction('See the exercises', () => _open(RoutinePage(routine.id)), centred: true)
+          : back && data.lighter
+          ? QuietAction('Use my old weights', () => setState(() => _full = (data.today, routine.id)), centred: true)
+          : QuietAction('Something else', () => _otherwise(context, data, routine), centred: true),
+    );
+  }
+
+  /// What else one may do on a day with a workout.
+  Future<void> _otherwise(BuildContext context, _Data data, Routine routine) async {
+    final date = _date(data);
+    final todays = data.today.weekday - 1;
+    final tomorrow = todays < 6 ? data.week.days[todays + 1] : null;
+    final old = data.last != null && _daysBetween(dayOf(data.last!.endedMs), data.today) >= _away;
+    final choice = await openSheet<_Else>(
+      context,
+      (context) => SheetPage('Something else today', [
+        for (final (i, (does, name, under)) in [
+          (_Else.another, 'Another workout', 'From your plan, or a single one'),
+          (_Else.look, 'The whole workout', _holds(data, routine)),
+          (_Else.rest, 'Rest today', 'Only this date changes'),
+          if (tomorrow != null && tomorrow.routineId == null && !tomorrow.changed)
+            (_Else.move, 'Move it to tomorrow', '${weekdayNames[todays + 1]} has nothing yet'),
+          if (old && !data.lighter) (_Else.lighter, 'Make it lighter', 'Less weight, one set less'),
+          if (team != null && !team!.attached) (_Else.together, 'Train together', 'With friends, now'),
+        ].indexed)
+          ValueRow(name, under: under, forward: true, line: i > 0, onTap: () => Navigator.pop(context, does)),
+      ]),
+    );
+    if (choice == null || !context.mounted) return;
+    switch (choice) {
+      case _Else.another:
+        return somethingElse(context, date, todays: true);
+      case _Else.look:
+        return _open(RoutinePage(routine.id));
+      case _Else.rest:
+        return changeDates(context, () => store.setDate(date: dateText(date), routineId: null));
+      case _Else.move:
+        return changeDates(
+          context,
+          () => store.setDates(
+            changes: [
+              DateChange(date: dateText(date), routineId: null),
+              DateChange(date: tomorrow!.date, routineId: routine.id),
+            ],
+          ),
+        );
+      case _Else.lighter:
+        setState(() => _full = null);
+      case _Else.together:
+        return openMake(context, routine: (name: routine.name, save: () async => routine.id), now: true);
+    }
+  }
 
   /// "Warm-up, 6 exercises, stretch".
   String _parts(Routine routine) {
@@ -356,34 +386,19 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   /// The plan has its first workout on a later day. It can be done now instead, and is then moved
   /// here, so that nobody does the same one twice in two days.
   Widget _firstDay(BuildContext context, _Data data, DayPlan day, Next next) {
-    final dim = AppType.text.copyWith(color: context.colors.dim);
     final routine = next.routine;
     final date = daysFrom(weekStart(data.today), 14)[next.day + (next.thisWeek ? 0 : 7)];
     final tomorrow = DateTime(data.today.year, data.today.month, data.today.day + 1);
     return _Layout(
       bars: _bars(context, data),
-      body: [
-        _title(routine.name),
-        const SizedBox(height: 20),
-        _read(
-          2,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Your first workout is ${dateText(date) == dateText(tomorrow) ? 'tomorrow' : 'on ${weekdayNames[next.day]}'}.',
-                style: AppType.say,
-              ),
-              const SizedBox(height: 6),
-              Text('Or do it now instead. We show you every step.', style: AppType.text),
-              const SizedBox(height: 14),
-              Text(_parts(routine), style: dim),
-              Text('About ${routineMinutes(routine, data.routines.exercises)} min', style: dim),
-              ..._lines(context, data, day),
-            ],
-          ),
-        ),
+      title: _title(routine.name),
+      about: [
+        'Your first workout is ${dateText(date) == dateText(tomorrow) ? 'tomorrow' : 'on ${weekdayNames[next.day]}'}.',
+        'Or do it now instead. We show you every step.',
+        _holds(data, routine),
       ],
+      extra: _lines(context, data, day),
+      rows: _exercises(data, routine),
       button: BigButton(
         'Do it now',
         () => openWorkout(
@@ -400,8 +415,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           ),
         ),
       ),
-      action: QuietAction('See the exercises', () => _open(RoutinePage(routine.id))),
-      entry: const TeamEntry(quiet: true),
+      action: QuietAction('See the exercises', () => _open(RoutinePage(routine.id)), centred: true),
     );
   }
 
@@ -416,204 +430,205 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     return '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}$what';
   }
 
+  /// The next workout under a day that has none left: its day, and what it holds, quieter.
+  List<Widget> _ahead(_Data data) {
+    final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
+    if (next == null) return const [];
+    return [
+      const SizedBox(height: 28),
+      _Heading('Next, on ${weekdayNames[next.day]}'),
+      _exercises(data, next.routine, quiet: true),
+    ];
+  }
+
+  /// "Next: Legs, on Saturday, about 30 min."
+  String? _nextWords(_Data data, {bool minutes = true}) {
+    final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
+    if (next == null) return null;
+    final long = minutes ? ', about ${routineMinutes(next.routine, data.routines.exercises)} min' : '';
+    return 'Next: ${next.routine.name}, on ${weekdayNames[next.day]}$long.';
+  }
+
   Widget _finished(BuildContext context, _Data data, DayPlan day, DoneWorkout done) {
-    final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
+    final next = _nextWords(data, minutes: false);
     return _Layout(
       bars: _bars(context, data),
-      body: [
-        _title('Done'),
-        _said(context, data, day, '${done.name}, ${timeBetween(done.startedMs, done.endedMs)}', _next(data)),
-      ],
-      action: QuietAction('Train something else', () => somethingElse(context, date, todays: true)),
-      entry: const TeamEntry(quiet: true),
+      title: _title('Done for today'),
+      about: ['${done.name}, ${timeBetween(done.startedMs, done.endedMs)}.${next == null ? '' : ' $next'}'],
+      extra: _lines(context, data, day),
+      rows: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (day.doneWorkout case final id?)
+            _Rows(
+              rows: [
+                ValueRow(
+                  plural(done.sets, 'set'),
+                  under: 'See what you did',
+                  forward: true,
+                  side: 0,
+                  onTap: () => _open(PastWorkoutPage(id: id)),
+                ),
+              ],
+            ),
+          ..._ahead(data),
+        ],
+      ),
+      action: QuietAction(
+        'Train something else',
+        () => somethingElse(context, _date(data), todays: true),
+        centred: true,
+      ),
     );
   }
 
   Widget _rest(BuildContext context, _Data data, DayPlan day) {
-    final date = daysFrom(weekStart(data.today), 7)[data.today.weekday - 1];
+    final date = _date(data);
     final missed = data.week.missed;
     final open = missed == null ? null : data.routines.byId[data.week.days[missed].routineId];
+    final last = data.last;
+    final yesterday = last != null && _daysBetween(dayOf(last.endedMs), data.today) == 1;
     return _Layout(
       bars: _bars(context, data),
-      body: [
-        _title('Rest'),
-        if (open == null) ...[
-          _said(context, data, day, 'Nothing to do today.', ''),
-          _nextRow(data),
-        ] else
-          _said(
-            context,
-            data,
-            day,
-            'You can still do ${weekdayNames[missed!]}’s workout.',
-            '${open.name}, ${routineMinutes(open, data.routines.exercises)} min',
-          ),
+      title: _title('Rest day'),
+      about: [
+        if (open != null)
+          'You can still do ${weekdayNames[missed!]}’s workout: ${open.name}, about '
+              '${routineMinutes(open, data.routines.exercises)} min.'
+        else
+          _nextWords(data) ?? 'Nothing to do today.',
       ],
+      extra: _lines(context, data, day),
+      rows: open != null
+          ? _exercises(data, open)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (yesterday)
+                  _Rows(
+                    rows: [
+                      ValueRow(
+                        'Yesterday',
+                        under: '${last.name}, ${timeBetween(last.startedMs, last.endedMs)}',
+                        forward: true,
+                        side: 0,
+                        onTap: () => _open(PastWorkoutPage(id: last.id)),
+                      ),
+                    ],
+                  ),
+                ..._ahead(data),
+              ],
+            ),
       button: open == null ? null : BigButton('Do it today', () => openWorkout(context, routineId: open.id)),
       action: QuietAction(
-        open == null ? 'Train today' : 'Something else',
+        open == null ? 'Train today anyway' : 'Something else',
         () => somethingElse(context, date, todays: true),
+        centred: true,
       ),
-      entry: const TeamEntry(quiet: true),
     );
   }
 
   Widget _running(BuildContext context, _Data data, Workout running) {
-    final rows = running.exercises;
-    var says = 'All sets done';
-    for (final row in rows) {
+    var says = 'All sets are done.';
+    for (final row in running.exercises) {
       final at = row.sets.indexWhere((s) => s.id == running.currentSet && s.doneAtMs == null);
       if (at < 0) continue;
       final set = setName(row.sets, at);
-      says = set.isEmpty ? row.exercise.name : '${row.exercise.name}, ${set.toLowerCase()}';
+      final name = row.exercise.name;
+      says = set.isEmpty ? 'You are at $name.' : 'You are at ${set.toLowerCase()}, ${name.toLowerCase()}.';
     }
-    if (rows.isEmpty) says = 'No exercises yet';
+    if (running.exercises.isEmpty) says = 'No exercises yet.';
+    // Left for hours, the time since it began says nothing.
+    final time = live.workout == null || live.recent
+        ? 'Started at ${timeOfDayText(running.startedMs)}.'
+        : 'Nothing since ${endedEarlier(live)}.';
     return _Layout(
-      bars: data.week.week == null ? null : _bars(context, data),
-      body: [
-        _title(running.name),
-        _said(
-          context,
-          data,
-          null,
-          says,
-          // Left for hours, the time since it began says nothing.
-          live.workout == null || live.recent
-              ? '${timeBetween(running.startedMs, live.now())} so far'
-              : 'Nothing since ${endedEarlier(live)}',
-        ),
-      ],
+      bars: _bars(context, data),
+      title: _title(running.name),
+      about: ['$says $time'],
+      rows: _Rows(
+        rows: [
+          for (final row in running.exercises)
+            if (row.section == Section.workout)
+              _ExerciseLine(
+                listName(row.exercise),
+                _sofar(row),
+                _weight(row.exercise, row.sets.lastOrNull?.values.weightGrams),
+                () => openExercise(context, row.exercise.id),
+              ),
+        ],
+      ),
       button: BigButton('Keep training', () => openWorkout(context)),
-      // Left a while ago: it may be over, and only needs saving.
-      action: live.recent ? null : QuietAction('Finish', () => finishWorkout(context)),
-      entry: const TeamEntry(quiet: true),
+      action: QuietAction('Finish', () => finishWorkout(context), centred: true),
       // A trainer's change waits until the workout is over.
       changes: false,
     );
   }
 
+  /// "1 of 3 done", or how many sets there are while none is.
+  static String _sofar(WorkoutExercise row) {
+    final work = row.sets.where((s) => s.setType != SetType.warmUp);
+    final done = work.where((s) => s.doneAtMs != null).length;
+    if (done > 0) return '$done of ${work.length} done';
+    final reps = {for (final set in work) set.values.reps};
+    final each = reps.length == 1 && reps.single != null ? ' of ${reps.single}' : '';
+    return '${plural(work.length, 'set')}$each';
+  }
+
   Widget _noPlan(BuildContext context, _Data data) {
     final routines = data.routines.list;
-    final dim = AppType.small.copyWith(color: context.colors.dim);
     return _Layout(
-      body: [
-        _title('No plan yet'),
-        _read(
-          2,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Choose one. Then you know what to do each day.', style: AppType.say),
-              ..._coming(context, data),
-              if (routines.isEmpty) ...[
-                const SizedBox(height: 8),
-                for (final (place, name, under, icon) in places)
-                  Answer(name, under, icon: icon, side: 0, onTap: () => _open(DaysPage(SetupChoices()..place = place))),
-              ],
-            ],
-          ),
-        ),
-      ],
-      list: [
-        for (final routine in routines)
-          MergeSemantics(
-            child: InkWell(
+      bars: _bars(context, data),
+      title: _title('No plan yet'),
+      about: const ['A plan tells you what to do on each day, and about how long it takes.'],
+      extra: _coming(context, data),
+      rows: _Rows(
+        rows: [
+          for (final routine in routines)
+            ValueRow(
+              routine.name,
+              under: plural(routine.exercises.length, 'exercise'),
+              forward: true,
+              side: 0,
               onTap: () => _open(RoutinePage(routine.id)),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(routine.name, style: AppType.list),
-                    Text(plural(routine.exercises.length, 'exercise'), style: dim),
-                  ],
-                ),
-              ),
             ),
-          ),
-        if (routines.isNotEmpty) QuietAction('Make a plan from these', _makeWeek),
-        const TeamEntry(quiet: true),
-      ],
+          if (routines.isEmpty) ...[
+            ValueRow(
+              'Make my own',
+              under: 'Choose the days and the exercises',
+              forward: true,
+              side: 0,
+              onTap: () => _open(const WeekPage(draft: ownPlan)),
+            ),
+            ValueRow(
+              'A single workout',
+              under: 'From 20 to 60 min, only today',
+              forward: true,
+              side: 0,
+              onTap: () => _open(const SinglePage()),
+            ),
+          ] else
+            ValueRow('Make a plan from these', forward: true, side: 0, onTap: _makeWeek),
+        ],
+      ),
       button: BigButton('Choose a plan', _pickAWeek),
-      action: QuietAction('Train without a plan', () => openWorkout(context)),
+      action: QuietAction('Train without a plan', () => openWorkout(context), centred: true),
     );
-  }
-
-  /// A sentence, a second line about it, and what else there is to say about the day.
-  Widget _said(BuildContext context, _Data data, DayPlan? day, String sentence, String line) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 20),
-      _read(
-        2,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(sentence, style: AppType.say),
-            const SizedBox(height: 6),
-            if (line.isNotEmpty) Text(line, style: AppType.text.copyWith(color: context.colors.dim)),
-            if (day != null) ..._lines(context, data, day),
-          ],
-        ),
-      ),
-    ],
-  );
-
-  /// "Friday: Legs and glutes, 55 min", or empty when nothing is ahead.
-  /// The next workout with its day and length, read as one sentence.
-  Widget _nextRow(_Data data) {
-    final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
-    if (next == null) return const SizedBox.shrink();
-    final minutes = routineMinutes(next.routine, data.routines.exercises);
-    final words = [
-      Text(weekdayNames[next.day].substring(0, 3), style: AppType.weight(600, 17)),
-      Text(next.routine.name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
-      Text('$minutes min', style: AppType.weight(600, 17)),
-    ];
-    return _read(
-      2,
-      Semantics(
-        container: true,
-        label: _next(data),
-        excludeSemantics: true,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 78),
-          alignment: Alignment.centerLeft,
-          child: isBigText(context)
-              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: words)
-              : Row(
-                  spacing: 14,
-                  children: [
-                    words[0],
-                    Expanded(child: words[1]),
-                    words[2],
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-
-  String _next(_Data data) {
-    final next = nextWorkout(data.week, data.routines.byId, data.today.weekday - 1);
-    if (next == null) return '';
-    final minutes = routineMinutes(next.routine, data.routines.exercises);
-    return '${weekdayNames[next.day]}: ${next.routine.name}, $minutes min';
   }
 
   /// What else there is to say about today: another workout done, a changed date, changes to come.
   List<Widget> _lines(BuildContext context, _Data data, DayPlan day, {DoneWorkout? other}) {
-    final dim = AppType.text.copyWith(color: context.colors.dim);
+    final dim = AppType.small.copyWith(color: context.colors.dim);
     return [
-      if (other != null) ...[
-        const SizedBox(height: 14),
-        Text(
-          'Done today: ${other.name}, ${plural(other.sets, 'set')}, '
-          '${timeBetween(other.startedMs, other.endedMs)}.',
-          style: dim,
+      if (other != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'Done today: ${other.name}, ${plural(other.sets, 'set')}, '
+            '${timeBetween(other.startedMs, other.endedMs)}.',
+            style: dim,
+          ),
         ),
-      ],
       // Once its workout is done there is nothing to take back.
       if (day.changed && !day.plannedDone)
         _undoLine(context, 'Only this date is changed.', () => store.clearDate(date: day.date)),
@@ -646,7 +661,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     spacing: 16,
     children: [
       Expanded(
-        child: Text(says, style: AppType.text.copyWith(color: context.colors.dim)),
+        child: Text(says, style: AppType.small.copyWith(color: context.colors.dim)),
       ),
       QuietAction('Undo', () => changeDates(context, undo)),
     ],
@@ -687,105 +702,49 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   }
 
   /// The name of the day, rising into place the first time of a day.
-  Widget _title(String name, {TextStyle? style}) => _read(
-    1,
-    Rise(
-      duration: _rises == true ? motion(context, 280) : Duration.zero,
-      child: style != null
-          ? Headline(name, style, header: true)
-          : LayoutBuilder(
-              builder: (context, room) => Headline(name, _named(context, name, room.maxWidth), header: true),
-            ),
-    ),
+  Widget _title(String name) => Rise(
+    duration: _rises == true ? motion(context, 280) : Duration.zero,
+    child: Headline(name, AppType.day, header: true),
   );
-
-  /// The large name of a day: smaller until it takes two lines.
-  static TextStyle _named(BuildContext context, String name, double width) {
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
-    final base = DefaultTextStyle.of(context).style.merge(AppType.question);
-    var size = 48.0;
-    while (size > 32) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: name,
-          style: base.copyWith(fontSize: size, letterSpacing: size * -0.035),
-        ),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout(maxWidth: width);
-      final lines = painter.computeLineMetrics().length;
-      painter.dispose();
-      if (lines <= 2) break;
-      size -= 2;
-    }
-    return AppType.question.copyWith(fontSize: size, letterSpacing: size * -0.035);
-  }
 }
+
+enum _Else { another, look, rest, move, lighter, together }
 
 /// A part of the page that is read at this place, whatever stands above it.
 Widget _read(double order, Widget child) =>
     Semantics(container: true, explicitChildNodes: true, sortKey: OrdinalSortKey(order), child: child);
 
-/// The sky with the week and the day's name, what scrolls under it, and at the foot the button and
-/// one quiet action.
+/// The week, the day's name and a line about it, then the rows; at the foot the button and a quiet
+/// word under it.
 class _Layout extends StatelessWidget {
   const _Layout({
-    required this.body,
+    required this.title,
+    this.about = const [],
     this.bars,
-    this.list = const [],
-    this.listGap = 24,
+    this.at,
+    this.extra = const [],
+    this.rows,
+    this.after,
     this.button,
     this.action,
-    this.entry,
+    this.second,
     this.changes = true,
   });
 
   /// Whether what a trainer changed is said here.
   final bool changes;
-  final Widget? bars, button, action;
+  final Widget title;
+  final Widget? bars, rows, button, action, second;
 
-  /// The way into a team workout, where no list holds it.
-  final Widget? entry;
-  final List<Widget> body, list;
-  final double listGap;
-
-  /// Rows of exercises and routines go across; a quiet action is as wide as its words.
-  static List<Widget> _wide(List<Widget> list) => [
-    for (final item in list)
-      switch (item) {
-        _ExerciseLine() || MergeSemantics() => SizedBox(width: double.infinity, child: item),
-        _ => item,
-      },
-  ];
+  /// A line over the name, and lines under it.
+  final String? at, after;
+  final List<String> about;
+  final List<Widget> extra;
 
   @override
-  Widget build(BuildContext context) => _column(context, bars, body, list, listGap, button, action, entry, changes);
-
-  Widget _column(
-    BuildContext context,
-    Widget? bars,
-    List<Widget> body,
-    List<Widget> list,
-    double listGap,
-    Widget? button,
-    Widget? action,
-    Widget? entry,
-    bool changes,
-  ) {
-    return _page(context, bars, body, list, listGap, button, action, entry, changes);
-  }
-
-  Widget _page(
-    BuildContext context,
-    Widget? bars,
-    List<Widget> body,
-    List<Widget> list,
-    double listGap,
-    Widget? button,
-    Widget? action,
-    Widget? entry,
-    bool changes,
-  ) {
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    final small = AppType.small.copyWith(color: dim);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -798,39 +757,55 @@ class _Layout extends StatelessWidget {
               children: [
                 if (bars case final bars?)
                   _read(6, Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 0), child: bars)),
-                _read(
-                  1,
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 36, 24, 0),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body.take(1).toList()),
-                  ),
-                ),
-                _read(
-                  1,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // What a trainer changed stands above the day, and scrolls with it.
-                        if (changes) const ChangeNotes(side: 0, below: 16),
-                        if (changes) MeetNotes(today()),
-                        ...body.skip(1),
-                        // The buttons at the foot are read here.
-                        Semantics(
-                          // Kept as it is when what is around it changes: no two may stand for one foot.
-                          key: const ValueKey('foot here'),
-                          container: true,
-                          explicitChildNodes: true,
-                          sortKey: const OrdinalSortKey(3),
-                          traversalParentIdentifier: context,
-                          child: SizedBox(height: list.isEmpty ? 1 : listGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 36),
+                      // What a trainer changed stands above the day, and scrolls with it.
+                      if (changes) const ChangeNotes(side: 0, below: 16),
+                      if (changes) MeetNotes(today()),
+                      _read(
+                        1,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (at case final at?)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(at, style: small),
+                              ),
+                            title,
+                            if (about.isNotEmpty) const SizedBox(height: 8),
+                            for (final line in about) Text(line, style: AppType.say.copyWith(color: dim)),
+                          ],
                         ),
-                        if (list.isNotEmpty)
-                          _read(5, Column(crossAxisAlignment: CrossAxisAlignment.start, children: _wide(list))),
-                        if (entry != null) _read(5, Align(alignment: Alignment.centerLeft, child: entry)),
-                      ],
-                    ),
+                      ),
+                      if (extra.isNotEmpty)
+                        _read(2, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: extra)),
+                      // The buttons at the foot are read here.
+                      Semantics(
+                        // Kept as it is when what is around it changes: no two may stand for one foot.
+                        key: const ValueKey('foot here'),
+                        container: true,
+                        explicitChildNodes: true,
+                        sortKey: const OrdinalSortKey(3),
+                        traversalParentIdentifier: context,
+                        child: const SizedBox(height: 28),
+                      ),
+                      if (rows case final rows?) _read(5, rows),
+                      if (after case final after?)
+                        _read(
+                          5,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(after, style: small),
+                          ),
+                        ),
+                      if (team?.attached ?? false)
+                        _read(5, const Align(alignment: Alignment.centerLeft, child: TeamEntry(quiet: true))),
+                    ],
                   ),
                 ),
               ],
@@ -843,12 +818,13 @@ class _Layout extends StatelessWidget {
           explicitChildNodes: true,
           traversalChildIdentifier: context,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, button == null && action == null ? 0 : 12, 16, 12),
+            padding: EdgeInsets.fromLTRB(24, 8, 24, action == null ? 24 : 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ?button,
                 if (action != null) Center(child: action),
+                if (second != null) Center(child: second),
               ],
             ),
           ),
@@ -858,20 +834,143 @@ class _Layout extends StatelessWidget {
   }
 }
 
-/// An exercise of today with its picture and the weight it will be offered.
+/// Rows with a hairline over each and one under the last.
+class _Rows extends StatelessWidget {
+  const _Rows({required this.rows, this.more});
+  final List<Widget> rows;
+
+  /// Stands under the last hairline.
+  final Widget? more;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...rows,
+        Divider(height: 1, thickness: 1, color: context.colors.line),
+        ?more,
+      ],
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.words);
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(words, style: AppType.small.copyWith(color: context.colors.dim)),
+    ),
+  );
+}
+
+/// One exercise: its name, what is asked, and the weight it will be offered.
 class _ExerciseLine extends StatelessWidget {
-  const _ExerciseLine(this.id, this.name, this.asked, this.weight, this.onTap);
+  const _ExerciseLine(this.name, this.asked, this.weight, this.onTap, {this.quiet = false});
 
   /// [asked] is "3 sets of 10".
-  final String id, name, asked, weight;
+  final String name, asked, weight;
+  final VoidCallback onTap;
+
+  /// Of a day that is not today.
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final small = AppType.small.copyWith(color: c.dim);
+    final big = isBigText(context);
+    final named = Text(name, style: quiet ? AppType.list.copyWith(color: c.dim) : AppType.list);
+    final space = weight.indexOf(' ');
+    final heavy = space < 0
+        ? null
+        : Text.rich(
+            TextSpan(
+              text: weight.substring(0, space),
+              children: [
+                TextSpan(
+                  text: weight.substring(space),
+                  style: AppType.text.copyWith(color: c.dim, fontVariations: const [FontVariation('wght', 400)]),
+                ),
+              ],
+            ),
+            style: quiet ? AppType.list.copyWith(color: c.dim) : AppType.list,
+            textAlign: big ? TextAlign.start : TextAlign.end,
+          );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.line)),
+            ),
+            child: big
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      named,
+                      Wrap(
+                        spacing: 16,
+                        children: [
+                          Text(asked, style: small),
+                          ?heavy,
+                        ],
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: named),
+                      const SizedBox(width: 12),
+                      Text(asked, style: small),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 76),
+                        child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: heavy),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "and 3 more", under the rows.
+class _MoreRow extends StatelessWidget {
+  const _MoreRow(this.words, this.onTap);
+  final String words;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => PictureRow(
-    name,
-    picture: IgnorePointer(child: ExerciseImage(id, height: PictureRow.round)),
-    under: asked,
-    value: weight.isEmpty ? null : weight,
-    onTap: onTap,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(words, style: AppType.small.copyWith(color: context.colors.dim)),
+              ),
+              Glyph(Glyphs.forward, size: 20, color: context.colors.planned),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }

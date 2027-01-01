@@ -241,7 +241,11 @@ class ValueRow extends StatelessWidget {
     this.forward = false,
     this.pale = false,
     this.side = 24,
+    this.line = true,
   });
+
+  /// The hairline over it; not over the first row of a sheet.
+  final bool line;
 
   /// The margin left and right; 0 where the page already has its own.
   final double side;
@@ -300,7 +304,7 @@ class ValueRow extends StatelessWidget {
       width: double.infinity,
       margin: EdgeInsets.symmetric(horizontal: side),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: context.colors.line)),
+        border: line ? Border(top: BorderSide(color: context.colors.line)) : null,
       ),
       child: row,
     );

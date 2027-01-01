@@ -71,7 +71,7 @@ void main() {
       ('Lat pulldown', AppType.exercise),
     ]) {
       await tester.put(Headline(words, style));
-      expect(await tester.inkLeft(find.text(words)), closeTo(24, 1), reason: words);
+      expect(await tester.inkLeft(find.text(words)), closeTo(25.5, 1), reason: words);
     }
   });
 

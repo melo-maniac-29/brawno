@@ -15,9 +15,10 @@ with others to choose from. One can instead make their own, skip to a workout, o
 
 ### Today
 
-What to do today, or rest, with the week over it. The first week begins with the plan's first
-workout, whatever day it is. "Something else" gives one workout for today without changing the plan. After a long break
-the day is offered lighter. `lib/week/today_page.dart`
+The week over it, then the day: its workout with every exercise and the weight it will be offered, or rest with what
+comes next. The first week begins with the plan's first workout, whatever day it is. "Something else" gives another
+workout for one day, rest, or moves it to tomorrow, without changing the plan. After a long break the day is offered
+lighter. `lib/week/today_page.dart`
 
 ### Plans
 

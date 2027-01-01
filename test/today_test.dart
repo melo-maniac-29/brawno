@@ -76,13 +76,25 @@ void main() {
     expect(find.byType(ExercisePage), findsOneWidget);
   });
 
-  testWidgets('the first workout ever says so, without a list', (tester) async {
+  testWidgets('the first workout ever says so, and lists its exercises', (tester) async {
     await tester.usualWeek();
     await tester.load(_page);
-    expect(find.text('Your first workout. We show you every step.'), findsOneWidget);
-    expect(find.text('Barbell squat'), findsNothing);
+    expect(
+      find.textContaining(RegExp(r'^Your first workout, about \d+ min\. Brawno shows you every step\.$')),
+      findsOneWidget,
+    );
+    expect(find.text('Barbell squat'), findsOneWidget);
+    expect(find.text('20 kg'), findsOneWidget);
+    expect(find.textContaining('No weights yet'), findsNothing);
     await tester.hit(find.text('See the exercises'));
     expect(find.byType(RoutinePage), findsOneWidget);
+  });
+
+  testWidgets('a first workout without weights says one chooses them', (tester) async {
+    final id = await tester.routine('Legs', [entry('barbell-squat')]);
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
+    await tester.load(_page);
+    expect(find.text('No weights yet. You choose them as you go; too light is fine today.'), findsOneWidget);
   });
 
   testWidgets('back within three hours of the last set, one is straight in the workout', (tester) async {
@@ -147,8 +159,7 @@ void main() {
     await tester.core(() => store.startWorkout(routineId: ids.pull, nowMs: clock - 18 * 60000));
     await tester.load(_page);
     expect(find.text('Pull'), findsOneWidget);
-    expect(find.text('Machine seated cable row, set 1 of 2'), findsOneWidget);
-    expect(find.text('18 min so far'), findsOneWidget);
+    expect(find.textContaining('You are at set 1 of 2, machine seated cable row. Started at '), findsOneWidget);
     for (final gone in ['Start', 'Something else']) {
       expect(find.text(gone), findsNothing);
     }
@@ -163,11 +174,12 @@ void main() {
     }
     on(5);
     await tester.load(_page);
-    expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('Nothing to do today.'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Next: Push, on Monday, about \d+ min\.$')), findsOneWidget);
+    expect(find.text('Next, on Monday'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
-    await tester.hit(find.text('Train today'));
+    await tester.hit(find.text('Train today anyway'));
     expect(find.text('Start with nothing in it'), findsOneWidget);
   });
 
@@ -177,10 +189,9 @@ void main() {
     await tester.trained(ids.legs);
     on(2);
     await tester.load(_page);
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
     // Monday's is the oldest.
-    expect(find.text('You can still do Monday’s workout.'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Push, \d+ min$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^You can still do Monday’s workout: Push, about \d+ min\.$')), findsOneWidget);
     expect(find.text('Something else'), findsOneWidget);
     await tester.hit(find.text('Do it today'));
     expect((await tester.core(store.activeWorkout))!.name, 'Push');
@@ -189,7 +200,7 @@ void main() {
     await tester.done(ids.push, 2);
     await tester.pumpWidget(const SizedBox());
     await tester.load(_page);
-    expect(find.text('Done'), findsOneWidget, reason: 'the day now has its workout');
+    expect(find.text('Done for today'), findsOneWidget, reason: 'the day now has its workout');
     expect(
       dayBars('This week, Monday done, Tuesday to do, Wednesday done, Thursday to do, Friday to do'),
       findsOneWidget,
@@ -207,7 +218,7 @@ void main() {
     expect(find.text('Legs'), findsOneWidget);
     expect(find.text('Your first workout is tomorrow.'), findsOneWidget);
     expect(find.text('Or do it now instead. We show you every step.'), findsOneWidget);
-    expect(find.text('1 exercise'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^1 exercise, about \d+ min$')), findsOneWidget);
     expect(find.text('See the exercises'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     expect(await tester.core(store.activeWorkout), isNull);
@@ -267,9 +278,9 @@ void main() {
     final ids = await tester.usualWeek();
     await tester.done(ids.legs, 3);
     await tester.load(_page);
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Legs, 45 min'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Friday: Push, \d+ min$')), findsOneWidget);
+    expect(find.text('Done for today'), findsOneWidget);
+    expect(find.text('Legs, 45 min. Next: Push, on Friday.'), findsOneWidget);
+    expect(find.text('Next, on Friday'), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
     await tester.hit(find.text('Train something else'));
     expect(find.text('Start with nothing in it'), findsOneWidget);
@@ -284,19 +295,19 @@ void main() {
     expect(find.text('Make today lighter'), findsNothing);
   });
 
-  testWidgets('a lighter day is chosen, shown in the list, undone, and started', (tester) async {
+  testWidgets('after a long time the day is lighter, the old weights are one tap, and so is back', (tester) async {
     final ids = await tester.usualWeek();
     await tester.done(ids.legs, -18);
     await tester.load(_page);
-    expect(find.text('Good to have you back. After three weeks start easy. Strength comes back fast.'), findsOneWidget);
-    expect(find.text('20 kg'), findsOneWidget);
-    await tester.hit(find.text('Make today lighter'));
-    expect(find.text('Lighter today: less weight, one set less.'), findsOneWidget);
+    expect(find.text('Good to have you back'), findsOneWidget);
+    expect(find.textContaining('After three weeks, start easy: less weight, one set less. Today is'), findsOneWidget);
     expect(find.text('17.5 kg'), findsOneWidget);
     await tester.hit(find.text('Use my old weights'));
+    expect(find.textContaining('With your old weights.'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
-    await tester.hit(find.text('Make today lighter'));
-    await tester.hit(find.text('Start'));
+    await tester.hit(find.text('Something else'));
+    await tester.hit(find.text('Make it lighter'));
+    await tester.hit(find.text('Start lighter'));
     final sets = (await tester.core(store.activeWorkout))!.exercises.single.sets;
     expect([for (final s in sets) s.values.weightGrams], [17500, 17500]);
   });
@@ -319,6 +330,7 @@ void main() {
     await tester.trained(ids.legs);
     await tester.load(_page);
     await tester.hit(find.text('Something else'));
+    await tester.hit(find.text('Another workout'));
     expect(find.text('Only this day changes.'), findsOneWidget);
     expect(find.text('Start with nothing in it'), findsOneWidget);
     await tester.hit(find.text('Pull'));
@@ -337,6 +349,7 @@ void main() {
     await tester.load(_page);
     for (var time = 0; time < 2; time++) {
       await tester.hit(find.text('Something else'));
+      await tester.hit(find.text('Another workout'));
       await tester.until(find.text('Single workouts'));
       await tester.scrollUntilVisible(find.text('Gym once a week, 45\u00a0min'), 200, scrollable: _list);
       await tester.hit(find.text('Gym once a week, 45\u00a0min'));
@@ -369,7 +382,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('No plan yet'), findsOneWidget);
     expect(find.text('1 exercise'), findsNWidgets(2));
-    expect(find.byType(DayBars), findsNothing);
+    expect(find.byType(DayBars), findsOneWidget);
     await tester.hit(find.text('Push'));
     expect(find.byType(RoutinePage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -389,7 +402,7 @@ void main() {
   testWidgets('with nothing at all it asks to choose a plan, or train without one', (tester) async {
     await tester.load(_page);
     expect(find.text('No plan yet'), findsOneWidget);
-    expect(find.text('Choose one. Then you know what to do each day.'), findsOneWidget);
+    expect(find.text('A plan tells you what to do on each day, and about how long it takes.'), findsOneWidget);
     await tester.hit(find.text('Choose a plan'));
     expect(homeTab.value, HomeTab.plans.index);
     await tester.hit(find.text('Train without a plan'));
@@ -402,7 +415,7 @@ void main() {
     clock = DateTime(-10, 1, 1).millisecondsSinceEpoch;
     await tester.load(_page);
     expect(find.text('That did not load'), findsOneWidget);
-    expect(find.text('Your workouts are safe on this phone.'), findsOneWidget);
+    expect(find.text('Your workouts are safe on this phone. Try once more.'), findsOneWidget);
     on(3);
     await tester.hit(find.text('Try again'));
     expect(find.text('No plan yet'), findsOneWidget);
@@ -517,8 +530,8 @@ void main() {
     await tester.done(ids.legs, 3);
     await tester.pumpWidget(const SizedBox());
     await tester.load(_page);
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Legs, 45 min'), findsOneWidget);
+    expect(find.text('Done for today'), findsOneWidget);
+    expect(find.textContaining('Legs, 45 min.'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
   });
 
@@ -564,7 +577,7 @@ void main() {
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: ids.pull));
     await tester.done(ids.pull, 3);
     await tester.load(_page);
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Done for today'), findsOneWidget);
     expect(find.text('Only this date is changed.'), findsNothing);
   });
 
@@ -580,6 +593,7 @@ void main() {
     dataChanged.value++;
     await tester.answer();
     await tester.hit(find.text('Something else'));
+    await tester.hit(find.text('Another workout'));
     clock = DateTime(2027, 1, 1, 0, 0, 1).millisecondsSinceEpoch;
     await tester.pump(const Duration(minutes: 2));
     await tester.answer();
@@ -637,13 +651,13 @@ void main() {
       const line = 'Monday 4 January: Full body';
       expect(find.text(line), findsOneWidget);
       if (withWeek) {
-        expect(find.bySemanticsLabel(RegExp(r'^Monday: Full body, \d+ min$')), findsOneWidget);
+        expect(find.textContaining('Next: Full body, on Monday, about '), findsOneWidget);
       }
       await tester.hit(find.text('Undo'));
       expect(find.text(line), findsNothing);
       expect((await tester.core(() => viewWeek(date(7))))[0].changed, isFalse);
       if (withWeek) {
-        expect(find.bySemanticsLabel(RegExp(r'^Monday: Push, \d+ min$')), findsOneWidget);
+        expect(find.textContaining('Next: Push, on Monday, about '), findsOneWidget);
       }
 
       // Monday itself offers it.
@@ -663,8 +677,8 @@ void main() {
     await tester.workoutOf('Push', bench);
     await tester.core(() => store.setDate(date: dateText(date(1)), routineId: legs));
     await tester.load(_page);
-    expect(find.byType(DayBars), findsNothing);
-    expect(find.text('Rest'), findsNothing);
+    expect(find.byType(DayBars), findsOneWidget);
+    expect(find.text('Rest day'), findsNothing);
     expect(find.text('No plan yet'), findsOneWidget);
 
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: legs));
