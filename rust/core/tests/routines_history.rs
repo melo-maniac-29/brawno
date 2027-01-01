@@ -276,6 +276,7 @@ fn settings_have_defaults_and_are_kept() {
             welcomed: false,
             no_alerts: false,
             weight_steps: Default::default(),
+            training_alert: None,
         }
     );
     let new = Settings {
