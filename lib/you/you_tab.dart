@@ -1,3 +1,6 @@
+import 'package:fit_app/online/newer.dart';
+import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/site.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
@@ -162,7 +165,11 @@ class _YouTabState extends State<YouTab> {
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_top(), if (data.last == null) ..._nothing(data) else ..._training(context, data)],
+            children: [
+              _top(),
+              const _Newer(),
+              if (data.last == null) ..._nothing(data) else ..._training(context, data),
+            ],
           ),
         ),
       );
@@ -453,4 +460,25 @@ class _Calendar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The way to a newer version, while there is one.
+class _Newer extends StatelessWidget {
+  const _Newer();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: newer,
+    builder: (context, version, _) => version == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: ValueRow(
+              'Brawno $version is ready',
+              under: 'Get it on our website. Install it over this one: your training stays.',
+              forward: true,
+              onTap: () => attempt(context, () => openLink(website)),
+            ),
+          ),
+  );
 }

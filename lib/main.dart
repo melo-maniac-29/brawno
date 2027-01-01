@@ -11,6 +11,7 @@ import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/first/welcome_page.dart';
+import 'package:fit_app/online/newer.dart';
 import 'package:fit_app/online/gate_page.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
@@ -60,6 +61,7 @@ Future<void> main() async {
     meets!.onInbox = push?.phone.known;
   }
   await startCoaching();
+  if (online != null) unawaited(lookForNewer());
   unawaited(startDriveBackup());
   startTrainingAlerts();
   runApp(const FitApp());
@@ -261,7 +263,7 @@ class _ShellState extends State<Shell> {
   );
 
   Widget _tabbed(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([homeTab, ?online, ?meets]),
+    listenable: Listenable.merge([homeTab, newer, ?online, ?meets]),
     builder: (context, _) {
       final shown = _shown();
       var tab = HomeTab.values[homeTab.value];
@@ -292,7 +294,7 @@ class _ShellState extends State<Shell> {
               tabs: shown,
               current: tab,
               onSelect: (tab) => homeTab.value = tab.index,
-              waiting: shown.contains(HomeTab.friends) && FriendsTab.waits(),
+              waiting: {if (FriendsTab.waits()) HomeTab.friends, if (newer.value != null) HomeTab.you},
             ),
           ],
         ),
@@ -303,13 +305,13 @@ class _ShellState extends State<Shell> {
 
 /// An icon over its name for each tab, the current one in ink with a heavier line.
 class TabNav extends StatelessWidget {
-  const TabNav({super.key, required this.tabs, required this.current, required this.onSelect, this.waiting = false});
+  const TabNav({super.key, required this.tabs, required this.current, required this.onSelect, this.waiting = const {}});
   final List<HomeTab> tabs;
   final HomeTab current;
   final ValueChanged<HomeTab> onSelect;
 
-  /// A dot on Friends: something there waits for an answer.
-  final bool waiting;
+  /// The tabs with a dot: something there waits for the person.
+  final Set<HomeTab> waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +372,7 @@ class TabNav extends StatelessWidget {
                                     clipBehavior: Clip.none,
                                     children: [
                                       Glyph(icon, stroke: i == current ? 2 : 1.6, color: i == current ? c.ink : c.dim),
-                                      if (waiting && i == HomeTab.friends)
+                                      if (waiting.contains(i))
                                         Positioned(
                                           top: -2,
                                           right: -4,
@@ -385,7 +387,7 @@ class TabNav extends StatelessWidget {
                                   ),
                                   Text(
                                     name,
-                                    semanticsLabel: waiting && i == HomeTab.friends ? '$name, something waits' : null,
+                                    semanticsLabel: waiting.contains(i) ? '$name, something waits' : null,
                                     maxLines: 1,
                                     softWrap: false,
                                     textScaler: words,
