@@ -177,7 +177,12 @@ as it was for some days afterwards (7 on the free plan).
 Nobody can find you by your name, nothing is suggested and your contacts are never read. Somebody reaches your profile
 with your username: typed, sent as a link, or read by their phone's camera from your code. A plan you published leads
 there too. The code is drawn on your
-phone and holds only the link, `https://brawno.pages.dev/u/` and your username. The app uses no camera.
+phone and holds the link, `https://brawno.pages.dev/u/` and your username, and after a `#` a friend code. When you
+open the page with your code, the app asks the service for a friend code, and again every five minutes while the page
+is open. It works for ten minutes, and whoever reads it and follows you in that time is your friend at once: show it only
+to people you want as friends. The service keeps no friend code, and the website never receives one: a browser does not
+send what comes after a `#`. The other phone sends it to the service once, with the follow. The link you send with
+**Send my link** has no friend code, and neither has the code shown without internet. The app uses no camera.
 
 When you open **Friends**, the app asks the service whom you follow each other with, your newest followers and how many
 there are of each. **Account** asks how many you have blocked. A friend who shows you their week is listed with whether they train today. Your phone keeps the

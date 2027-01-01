@@ -107,8 +107,11 @@ String _date(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.da
 typedef _Person = ({Profile? profile, bool follows, Graphs? graphs, int? at});
 
 class PersonPage extends StatefulWidget {
-  const PersonPage(this.handle, {super.key, this.now = DateTime.now});
+  const PersonPage(this.handle, {super.key, this.code, this.now = DateTime.now});
   final String handle;
+
+  /// The friend code read with their link, if any: sent with the follow, which makes both friends at once.
+  final String? code;
   final DateTime Function() now;
 
   @override
@@ -162,12 +165,17 @@ class _PersonPageState extends State<PersonPage> {
         );
         if (!sure || !mounted) return;
       }
-      await send(
+      final sent = await send(
         context,
         '${follows ? 'Unfollow' : 'Follow'} ${profile.name}',
         follows ? 'DELETE' : 'PUT',
         '/v1/follows/${profile.id}',
+        body: follows || widget.code == null ? null : {'code': widget.code},
       );
+      // Friends are one tie: ended by one, it is gone for both, and the other is not left asking.
+      if (sent && follows && profile.followsMe && mounted) {
+        await send(context, 'Remove ${profile.name}', 'DELETE', '/v1/followers/${profile.id}');
+      }
       unawaited(refreshAccount(online!, widget.now()));
       if (mounted) setState(() => _asked++);
     } finally {

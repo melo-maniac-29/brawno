@@ -97,7 +97,11 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val path = data.pathSegments
         link = if (web) {
-            if (path.size == 2 && (path[0] == "u" || path[0] == "w")) "${path[0]}/${path[1]}" else return
+            if (path.size != 2 || (path[0] != "u" && path[0] != "w")) return
+            // After "#" a profile's link may carry a friend code, which never went to the website. The app
+            // checks its shape; it is handed over once and written nowhere.
+            val code = data.encodedFragment?.takeIf { path[0] == "u" && it.isNotEmpty() }
+            "${path[0]}/${path[1]}" + (code?.let { "#$it" } ?: "")
         } else {
             when (data.host) {
                 "plan" -> data.lastPathSegment

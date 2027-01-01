@@ -12,6 +12,7 @@ import 'package:fit_app/online/online.dart';
 
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/platform.dart';
+import 'package:fit_app/online/site.dart';
 import 'package:fit_app/plans/plan_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/entry.dart';
@@ -62,10 +63,13 @@ Future<void> openSharedPlan(BuildContext context) async {
     }
     // "u/HANDLE" is a profile. Typed by hand it may have capitals, and more after a "?".
     if (id.startsWith('u/')) {
-      final handle = id.substring(2).split('?').first.toLowerCase();
+      // After "#" a code its owner showed may follow. It goes to the page alone, for its one use.
+      final [link, ...after] = id.substring(2).split('#');
+      final code = after.length == 1 && friendCodeShape.hasMatch(after.single) ? after.single : null;
+      final handle = link.split('?').first.toLowerCase();
       if (handle.isEmpty) return;
       if (!RegExp(r'^[a-z][a-z0-9_]{2,29}$').hasMatch(handle)) return cannot();
-      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(handle)));
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => PersonPage(handle, code: code)));
       return;
     }
     if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) return cannot();
