@@ -121,9 +121,8 @@ class FriendsTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                    child: BigButton(
+                  pageFoot(
+                    BigButton(
                       'Sign in',
                       () => ensureSignedIn(
                         context,
@@ -363,10 +362,7 @@ class _PeoplePageState extends State<PeoplePage> {
                 final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
                 // With friends, "Add" at the top is enough. With none the page is that one invitation.
                 final buttons = canPlan
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                        child: BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level),
-                      )
+                    ? pageFoot(BigButton('Plan a workout together', () => openMake(context)))
                     : empty
                     ? pageFoot(
                         code == null

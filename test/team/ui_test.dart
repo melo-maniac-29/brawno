@@ -155,6 +155,7 @@ void main() {
     expect(find.text('Hide my weights'), findsOneWidget);
     expect(live.workout, null);
     expect(rig.service.requests, isNot(contains('POST /v1/teams/join')));
+    expect(find.descendant(of: find.byType(Band), matching: find.text('Join')), findsOneWidget);
     await tester.tapOn(find.text('Join').last);
     expect(find.byType(LivePage), findsOneWidget);
     expect(live.workout!.name, 'Push together');

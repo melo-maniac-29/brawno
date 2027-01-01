@@ -100,9 +100,8 @@ class _JoinPageState extends State<JoinPage> {
             ),
           ),
           if (!big) const HideWeightsRow(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: Column(
+          pageFoot(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [

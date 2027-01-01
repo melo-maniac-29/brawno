@@ -6,6 +6,7 @@ import 'package:fit_app/meet/rows.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/session.dart';
@@ -358,6 +359,22 @@ void main() {
     expect(find.text('Anu Kurian asks you to train'), findsOneWidget);
     await hit(tester, find.text('Legs, Saturday at 18:30'));
     expect(find.byType(MeetPage), findsOneWidget);
+  });
+
+  testWidgets('with a friend, planning a workout together is the band at the foot of Friends', (tester) async {
+    await phone(tester, []);
+    service.answers.addAll({
+      'GET /v1/me/friends': {
+        'items': [
+          {'id': _anu, 'name': 'Anu Kurian', 'handle': null},
+        ],
+        'next': null,
+      },
+      'GET /v1/me/followers': {'items': <Object>[], 'next': null},
+      'GET /v1/me/counts': {'following': 1, 'followers': 1, 'blocked': 0},
+    });
+    await open(tester, const PeoplePage(), size: const Size(360, 780));
+    expect(find.descendant(of: find.byType(Band), matching: find.text('Plan a workout together')), findsOneWidget);
   });
 
   testWidgets('People takes the answer where it asks', (tester) async {

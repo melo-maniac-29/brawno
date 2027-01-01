@@ -47,6 +47,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(TabNav), matching: find.text('Friends')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(BigButton, 'Sign in'), findsOneWidget);
+    expect(find.descendant(of: find.byType(Band), matching: find.text('Sign in')), findsOneWidget);
   });
 
   testWidgets('under 18 there is no Friends tab, and no locked one', (tester) async {
