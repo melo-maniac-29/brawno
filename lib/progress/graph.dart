@@ -274,9 +274,13 @@ class HillPainter extends CustomPainter {
     this.best,
     this.bestSays,
     this.picked,
+    this.latest,
   });
   final List<Point> points;
   final AppColors colors;
+
+  /// The colour of the latest point, where it is not the line's.
+  final Color? latest;
   final int step;
 
   /// How much of it has grown from the ground.
@@ -361,7 +365,7 @@ class HillPainter extends CustomPainter {
         canvas.drawCircle(spot, GraphStyle.dot, dot);
       }
     }
-    canvas.drawCircle(spots.last, GraphStyle.latest, dot);
+    canvas.drawCircle(spots.last, GraphStyle.latest, latest == null ? dot : (Paint()..color = latest!));
     if (best case final at?) {
       final over = spots[at].translate(0, -12);
       canvas.drawCircle(

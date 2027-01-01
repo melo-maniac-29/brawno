@@ -600,7 +600,7 @@ void main() {
       ..answers['GET /v1/me/following'] = page([]);
     online = await signedIn(service);
     await open(tester, ProfilePage(now: () => now), size: const Size(360, 800));
-    await hit(tester, find.text('Show my code'));
+    await hit(tester, find.text('My code'));
     expect(find.byType(QrBox), findsOneWidget);
   });
 
@@ -689,8 +689,8 @@ void main() {
     await tester.pumpAndSettle();
     await hit(tester, find.text('One exercise over time'));
     await hit(tester, find.text('Who sees it'));
-    expect(find.text('60 to 75 kg'), findsOneWidget);
-    expect(find.text('Barbell squat, since November'), findsOneWidget);
+    expect(find.textContaining('75\u00a0kg now'), findsOneWidget);
+    expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.textContaining('from 60 kilograms'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('from 60 kilograms in November to 75 kilograms')), findsOneWidget);
     heard.dispose();

@@ -292,17 +292,19 @@ class _PersonPageState extends State<PersonPage> {
                       widget.now(),
                       connection: connection,
                       since: at == null ? null : sinceWords(at, widget.now()),
+                      under: [
+                        if (button != null) Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), child: button),
+                        if (both != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                            child: Text(both, style: AppType.small.copyWith(color: context.colors.dim)),
+                          ),
+                      ],
                     ),
-                    if (both != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                        child: Text(both, style: AppType.say),
-                      ),
                   ],
                   row: (plan) => PlanRow(plan, byline: false),
                 ),
               ),
-              if (button != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: button),
             ],
           );
         },
@@ -323,16 +325,23 @@ String sinceWords(int at, DateTime now) {
   };
 }
 
-/// From the top of a profile down to its plans, in the order of one's own page. A part that is not shown
-/// is not there. With no graph at all, the picture and the name are large, like a title page.
-List<Widget> profileParts(Profile profile, Graphs graphs, DateTime now, {String? connection, String? since}) {
+/// From the top of a profile down to its plans, in the order of one's own page: [under] the head, then
+/// the parts. A part that is not shown is not there.
+List<Widget> profileParts(
+  Profile profile,
+  Graphs graphs,
+  DateTime now, {
+  String? connection,
+  String? since,
+  List<Widget> under = const [],
+}) {
   final (:year, :lift, :week) = graphs;
-  final bare = year == null && lift == null && week == null;
   return [
-    ProfileHead(profile, connection: connection, since: since, large: bare),
-    if (week != null) WeekGraph(week, now),
-    if (year != null) YearGraph(year, now),
-    if (lift != null) LiftGraph(lift.data, lift.exercise, now),
+    ProfileHead(profile, connection: connection, since: since),
+    ...under,
+    if (week != null) ProfilePart('This week', children: [WeekGraph(week, now)]),
+    if (year != null) ProfilePart('The year', children: [YearGraph(year, now)]),
+    if (lift != null) ProfilePart('One lift', children: [LiftGraph(lift.data, lift.exercise, now)]),
     if (profile.links.isNotEmpty) ...[const SizedBox(height: 16), ProfileLinks(profile.links)],
   ];
 }
@@ -356,88 +365,52 @@ class NotHere extends StatelessWidget {
   );
 }
 
-/// What stands at the top of a profile, alone so that the final look can take its place: for now the face.
-class ProfileScene extends StatelessWidget {
-  const ProfileScene(this.profile, {super.key, required this.large});
-  final Profile profile;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '${profile.name}’s picture',
-    image: true,
-    child: pictureOf(profile.avatar, profile.id, large ? 144 : 88),
-  );
-}
-
-/// Picture, handle and town, how we are connected, name and line. Read aloud as name, handle, town,
-/// connection, line.
+/// Name, their line, then handle, town and how we are connected; the face at the right. Read aloud as
+/// name, handle, town, connection, line.
 class ProfileHead extends StatelessWidget {
-  const ProfileHead(this.profile, {super.key, this.connection, this.since, this.large = false});
+  const ProfileHead(this.profile, {super.key, this.connection, this.since});
   final Profile profile;
   final String? connection, since;
 
-  /// Where there is no graph: the picture at 144 and the name one word on a line.
-  final bool large;
-
   @override
   Widget build(BuildContext context) {
-    final dim = TextStyle(color: context.colors.dim);
+    final dim = AppType.small.copyWith(color: context.colors.dim);
+    final big = isBigText(context);
     Widget read(double order, Widget child) => Semantics(sortKey: OrdinalSortKey(order), child: child);
     final who = [
-      if (profile.handle case final handle?) ['@$handle', if (profile.town.isNotEmpty) profile.town].join(', '),
-      if (profile.handle == null && profile.town.isNotEmpty) profile.town,
+      if (profile.handle case final handle?) '@$handle',
+      if (profile.town.isNotEmpty) profile.town,
       ?connection,
-    ];
-    final about = Column(
+    ].join(' \u00b7 ');
+    final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [for (final line in who) Text(line, style: dim)],
+      children: [
+        read(0, Headline(profile.name, AppType.question, header: true)),
+        if (profile.line.isNotEmpty) ...[const SizedBox(height: 8), read(2, Text(profile.line, style: AppType.text))],
+        if (who.isNotEmpty) ...[SizedBox(height: profile.line.isEmpty ? 8 : 2), read(1, Text(who, style: dim))],
+        if (since != null) read(3, Text(since!, style: dim)),
+      ],
     );
-    final name = Headline(
-      large ? profile.name.split(' ').join('\n') : profile.name,
-      AppType.question.copyWith(fontSize: large ? 68 : 46),
-      header: true,
-      semanticsLabel: profile.name,
+    final picture = Semantics(
+      label: '${profile.name}’s picture',
+      image: true,
+      child: pictureOf(profile.avatar, profile.id, big ? 64 : 76),
     );
-    final said = profile.line.isEmpty ? null : Text(profile.line, style: large ? AppType.say : AppType.text);
-    final picture = ProfileScene(profile, large: large);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       child: Semantics(
         explicitChildNodes: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: large
-              ? [
-                  Align(alignment: Alignment.centerLeft, child: picture),
-                  const SizedBox(height: 14),
-                  read(0, name),
-                  if (said != null) ...[const SizedBox(height: 8), read(2, said)],
-                  const SizedBox(height: 8),
-                  read(1, about),
-                  if (since != null) read(3, Text(since!, style: dim)),
-                ]
-              : [
-                  // Large text needs the whole width.
-                  if (isBigText(context)) ...[
-                    Align(alignment: Alignment.centerLeft, child: picture),
-                    const SizedBox(height: 8),
-                    read(1, about),
-                  ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: 16,
-                      children: [
-                        picture,
-                        Expanded(child: read(1, about)),
-                      ],
-                    ),
-                  const SizedBox(height: 14),
-                  read(0, name),
-                  if (since != null) Text(since!, style: dim),
-                  if (said != null) ...[const SizedBox(height: 8), read(2, said)],
+        // Large text needs the whole width.
+        child: big
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [picture, words])
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  Expanded(child: words),
+                  picture,
                 ],
-        ),
+              ),
       ),
     );
   }

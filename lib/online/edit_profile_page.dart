@@ -55,7 +55,11 @@ class _EditProfileFormState extends State<EditProfileForm> {
   late final _handle = TextEditingController(text: widget.profile.handle);
   late final _line = TextEditingController(text: widget.profile.line);
   late final _town = TextEditingController(text: widget.profile.town);
-  late final _urls = [for (final url in widget.profile.links) TextEditingController(text: url)];
+
+  /// Shown without "https://", which saving puts back.
+  late final _urls = [
+    for (final url in widget.profile.links) TextEditingController(text: url.replaceFirst('https://', '')),
+  ];
 
   /// Empty until one is drawn: everyone then sees the ready face of the account.
   late var _avatar = widget.profile.avatar;
@@ -182,6 +186,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
     }
   }
 
+  /// A field on a hairline, its name small over it.
   Widget _field(
     String label,
     TextEditingController controller,
@@ -191,10 +196,16 @@ class _EditProfileFormState extends State<EditProfileForm> {
     TextCapitalization capitals = TextCapitalization.sentences,
     String? before,
     bool counted = false,
-  }) => Labelled(
-    label,
-    child: TextField(
+    Widget? after,
+    bool named = true,
+  }) {
+    final c = context.colors;
+    UnderlineInputBorder under(Color colour, [double width = 1]) => UnderlineInputBorder(
+      borderSide: BorderSide(color: colour, width: width),
+    );
+    final field = TextField(
       controller: controller,
+      style: AppType.text,
       keyboardType: keyboard,
       textCapitalization: capitals,
       autocorrect: keyboard == null,
@@ -206,19 +217,37 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 currentLength < longest - 20 ? null : Text('$currentLength of $longest')
           : null,
       decoration: InputDecoration(
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.only(top: 6, bottom: 14),
+        border: under(c.line),
+        enabledBorder: under(c.line),
+        focusedBorder: under(c.ink, 2),
         hintText: hint,
-        prefixIcon: before == null
-            ? null
-            : Padding(padding: const EdgeInsets.only(left: 20, right: 4), child: Text(before)),
-        prefixIconConstraints: const BoxConstraints(),
+        prefixText: before,
+        suffixIcon: after,
+        suffixIconConstraints: const BoxConstraints(),
       ),
-    ),
-  );
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (named)
+            ExcludeSemantics(
+              child: Text(label, style: AppType.small.copyWith(color: c.dim)),
+            ),
+          Semantics(label: label, child: field),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final dim = TextStyle(color: c.dim);
+    final dim = AppType.small.copyWith(color: c.dim);
     final first = widget.first;
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +261,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
               Headline(first ? 'This is you' : 'Your profile', AppType.question, header: true),
               if (widget.why != null) Text(widget.why!, style: dim),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.only(top: 20),
                 child: Wrap(
                   spacing: 16,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -240,7 +269,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                     GestureDetector(
                       onTap: _picture,
                       excludeFromSemantics: true,
-                      child: pictureOf(_avatar, widget.profile.id, 96),
+                      child: pictureOf(_avatar, widget.profile.id, 72),
                     ),
                     PillButton('Change face', _picture),
                   ],
@@ -248,7 +277,8 @@ class _EditProfileFormState extends State<EditProfileForm> {
               ),
               _field('Name', _name, 50, capitals: TextCapitalization.words),
               _field('Username', _handle, 30, keyboard: TextInputType.url, before: '@'),
-              Text('Friends find you by it.', style: dim),
+              // A new one is told what it is for.
+              if (first) Text('Friends find you by it.', style: dim),
               if (_failed != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -269,25 +299,29 @@ class _EditProfileFormState extends State<EditProfileForm> {
               if (!first) ...[
                 _field('A line about you', _line, 160, hint: 'Mornings, mostly legs.', counted: true),
                 _field('Town', _town, 60, capitals: TextCapitalization.words, hint: 'If you like'),
-                for (final (i, url) in _urls.indexed) ...[
-                  _field('Link ${i + 1}', url, 200, keyboard: TextInputType.url, hint: 'https://'),
-                  Align(
-                    alignment: Alignment.centerLeft,
+                if (_urls.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 22),
+                    child: Text('Links', style: dim),
+                  ),
+                for (final (i, url) in _urls.indexed)
+                  _field(
+                    'Link ${i + 1}',
+                    url,
+                    200,
+                    keyboard: TextInputType.url,
+                    hint: 'https://',
+                    named: false,
                     // The field goes at once; its controller with the page.
-                    child: QuietAction(
+                    after: QuietAction(
                       'Take out',
                       () => setState(() => _gone.add(_urls.removeAt(i))),
                       says: 'Take out link ${i + 1}',
                     ),
                   ),
-                ],
                 if (_urls.length < _links)
-                  TextAction(
-                    'Add a link',
-                    () => setState(() => _urls.add(TextEditingController()..addListener(_typed))),
-                    icon: Glyphs.plus,
-                  ),
-                const SizedBox(height: 8),
+                  AddLinkRow(() => setState(() => _urls.add(TextEditingController()..addListener(_typed)))),
+                const SizedBox(height: 16),
               ],
               Text(
                 first
@@ -295,11 +329,13 @@ class _EditProfileFormState extends State<EditProfileForm> {
                     : 'Anyone can see what is on this page. Your training only as you choose.',
                 style: dim,
               ),
+              // With large words it scrolls, so that the fields keep their room.
+              if (isBigText(context)) const RulesLine('Saving'),
             ],
           ),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: BigButton('Save', _busy ? null : _save)),
-        const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine('Saving')),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 4), child: BigButton('Save', _busy ? null : _save)),
+        if (!isBigText(context)) const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 8), child: RulesLine('Saving')),
       ],
     );
     return PopScope(
@@ -308,4 +344,30 @@ class _EditProfileFormState extends State<EditProfileForm> {
       child: column,
     );
   }
+}
+
+/// "Add a link", a row of its own with a plus at its end.
+class AddLinkRow extends StatelessWidget {
+  const AddLinkRow(this.onTap, {super.key});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.colors.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: Text('Add a link', style: AppType.list)),
+            Glyph(Glyphs.plus, size: 20, color: context.colors.dim),
+          ],
+        ),
+      ),
+    ),
+  );
 }

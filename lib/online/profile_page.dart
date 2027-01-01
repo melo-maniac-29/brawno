@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_app/coach/coach.dart';
+import 'package:fit_app/app.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
@@ -18,14 +20,17 @@ import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/plans/paged_plans.dart';
 import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/plans/plans.dart';
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Outgoing;
+import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Kind, Outgoing, SetType;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/you/settings_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Your published plans, as a list of plans.
@@ -66,8 +71,40 @@ Future<void> refreshAccount(Online online, DateTime now) async {
   await refreshShown(online, now);
 }
 
+/// The heaviest set of the latest time of an exercise, while there are no two months of it to draw.
+typedef _First = ({String name, String did});
+
+Future<_First?> _firstLift() async {
+  for (final done in await store.mostDone(fromMs: 0, limit: 5)) {
+    final e = done.exercise;
+    if (e.kind != Kind.weightReps && e.kind != Kind.bodyweightAdded) continue;
+    final last = (await store.exerciseHistory(exerciseId: e.id, limit: 1, workOnly: true)).firstOrNull;
+    if (last == null) continue;
+    final sets = [
+      for (final (i, set) in last.sets.indexed)
+        if (last.setTypes[i] != SetType.warmUp && (set.weightGrams ?? 0) > 0 && set.reps != null) set,
+    ];
+    if (sets.isEmpty) continue;
+    final most = sets.reduce((a, b) => b.weightGrams! > a.weightGrams! ? b : a);
+    final pounds = settings.value.pounds;
+    final plus = e.kind == Kind.bodyweightAdded ? '+' : '';
+    // A number never parts from its unit.
+    final weight = '$plus${formatWeight(most.weightGrams!, pounds: pounds)}\u00a0${weightUnit(pounds: pounds)}';
+    return (name: listName(e), did: '$weight, ${plural(most.reps!, 'time').replaceAll(' ', '\u00a0')}');
+  }
+  return null;
+}
+
 /// What the page has: [me] is null when the service could not be asked and nothing was kept.
-typedef _Data = ({Me? me, String? problem, Map<Viewer, Graphs>? graphs, Shown? shown, int? at, int waiting});
+typedef _Data = ({
+  Me? me,
+  String? problem,
+  Map<Viewer, Graphs>? graphs,
+  Shown? shown,
+  _First? first,
+  int? at,
+  int waiting,
+});
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.now = DateTime.now});
@@ -106,7 +143,9 @@ class _ProfilePageState extends State<ProfilePage> {
         at = online!.kept['meAt'] as int?;
       }
     }
-    if (me == null || !me.adult) return (me: me, problem: problem, graphs: null, shown: null, at: at, waiting: 0);
+    if (me == null || !me.adult) {
+      return (me: me, problem: problem, graphs: null, shown: null, first: null, at: at, waiting: 0);
+    }
     Shown? shown;
     try {
       shown = await loadShown(online!);
@@ -140,7 +179,8 @@ class _ProfilePageState extends State<ProfilePage> {
         (await online!.waiting()).where((c) => c.failed == null).length +
         (less.isEmpty ? 0 : 1) +
         (more.isEmpty ? 0 : 1);
-    return (me: me, problem: problem, graphs: graphs, shown: shown, at: at, waiting: waiting);
+    final first = graphs != null && graphs[Viewer.me]!.lift == null ? await _firstLift() : null;
+    return (me: me, problem: problem, graphs: graphs, shown: shown, first: first, at: at, waiting: waiting);
   }
 
   Future<void> _change(Shown Function(Shown) change) async {
@@ -154,7 +194,36 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  /// "Who sees your year: Friends", above the part it is about.
+  /// Quiet words and a small arrow, at the side of what they are about.
+  Widget _faint(String words, String says, VoidCallback onTap, {Glyphs glyph = Glyphs.forward, Widget? before}) {
+    final dim = context.colors.dim;
+    return Semantics(
+      container: true,
+      button: true,
+      label: says,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              ?before,
+              Flexible(
+                child: Text(words, style: AppType.small.copyWith(color: before == null ? dim : context.colors.ink)),
+              ),
+              Glyph(glyph, size: 16, color: dim),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Who sees a part, at its right.
   Widget _who(Graph g, Shown shown) {
     final now = switch (shown.of(g)) {
       Audience.nobody => 'Only you',
@@ -166,79 +235,156 @@ class _ProfilePageState extends State<ProfilePage> {
       Graph.lift => 'exercise',
       Graph.week => 'week',
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: QuietAction(
-          '$now ›',
-          () => askWhoSees(context, widget.now, g, shown, _change),
-          says: 'Who sees your $what: $now',
-          small: true,
-        ),
+    return _faint(now, 'Who sees your $what: $now', () => askWhoSees(context, widget.now, g, shown, _change));
+  }
+
+  static const _viewers = {Viewer.me: 'Me', Viewer.friend: 'A friend', Viewer.adult: 'Anyone'};
+
+  /// A menu, not a page over this one: coming back from one would ask the service again.
+  Widget _seeAs(TextStyle dim) {
+    final c = context.colors;
+    return MenuAnchor(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.bg),
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+      ),
+      menuChildren: [
+        for (final MapEntry(:key, :value) in _viewers.entries)
+          Semantics(
+            selected: key == _as,
+            child: MenuItemButton(
+              onPressed: () => setState(() => _as = key),
+              trailingIcon: key == _as ? const ChosenMark() : const SizedBox(width: 20),
+              child: Text(value, style: AppType.list),
+            ),
+          ),
+      ],
+      builder: (context, menu, _) => _faint(
+        _viewers[_as]!,
+        'See it as ${_viewers[_as]}',
+        () => menu.isOpen ? menu.close() : menu.open(),
+        glyph: Glyphs.down,
+        before: Text('See it as', style: dim),
       ),
     );
   }
 
   /// What is left to do for a profile to say something, each gone once it is done.
   List<Widget> _makeItYours(Profile me, Shown? shown) {
-    ValueRow row(String name, String under, VoidCallback onTap) =>
-        ValueRow(name, under: under, forward: true, onTap: onTap);
     void ask(Graph g) => askWhoSees(context, widget.now, g, shown!, _change);
-    final rows = [
+    final rows = <(String, String, VoidCallback)>[
       if (me.avatar.isEmpty)
-        row('Draw your face', 'A minute, and it is you.', () => _open(EditProfilePage(me, draw: true))),
-      if (me.line.isEmpty) row('Say one line', 'Like: Mornings, mostly legs.', () => _open(EditProfilePage(me))),
+        ('Draw your face', 'A minute, and it is you', () => _open(EditProfilePage(me, draw: true))),
+      if (me.line.isEmpty) ('Say one line', 'Like: Mornings, mostly legs.', () => _open(EditProfilePage(me))),
       if (shown != null && shown.of(Graph.week) == Audience.nobody)
-        row('Show your week to friends', 'They see which days you train.', () => ask(Graph.week)),
+        ('Show your week to friends', 'They see which days you train', () => ask(Graph.week)),
       if (shown != null && shown.of(Graph.lift) == Audience.nobody)
-        row('Show one lift', 'Your squat, month by month.', () => ask(Graph.lift)),
+        ('Show one lift', 'Your squat, month by month', () => ask(Graph.lift)),
     ];
-    return rows.isEmpty ? const [] : [const SectionTitle('Make it yours'), ...rows];
+    if (rows.isEmpty) return const [];
+    const line = Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Divider());
+    return [
+      line,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 23, 24, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(header: true, child: Text('Make it yours', style: AppType.part)),
+            if (!(shown?.any ?? false))
+              Text(
+                'Nobody sees anything of your training until you say so.',
+                style: AppType.small.copyWith(color: context.colors.dim),
+              ),
+          ],
+        ),
+      ),
+      for (final (i, (name, under, onTap)) in rows.indexed)
+        ValueRow(name, under: under, forward: true, onTap: onTap, line: i > 0),
+      line,
+    ];
   }
 
+  /// With no workout done yet there is nothing of one's training to look at.
+  static bool _fresh(Graphs? graphs) =>
+      graphs == null ||
+      graphs.year == null &&
+          graphs.lift == null &&
+          !((graphs.week?['days'] as List?)?.any((d) => d != null && ((d as Map)['done'] as int) > 0) ?? false);
+
   /// The page as it is for [_as], and what only its owner has on it.
-  List<Widget> _parts(Profile me, Map<Viewer, Graphs>? graphs, Shown? shown, int? at, int waiting) {
-    final dim = TextStyle(color: context.colors.dim);
+  List<Widget> _parts(Profile me, Map<Viewer, Graphs>? graphs, Shown? shown, _First? first, int? at, int waiting) {
+    final dim = AppType.small.copyWith(color: context.colors.dim);
     Widget line(String words) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       child: Text(words, style: dim),
     );
     final mine = _as == Viewer.me;
-    final (:year, :lift, :week) = graphs?[_as] ?? (year: null, lift: null, week: null);
+    var (:year, :lift, :week) = graphs?[_as] ?? (year: null, lift: null, week: null);
+    final fresh = _fresh(graphs?[Viewer.me]);
+    final yours = fresh ? _makeItYours(me, shown) : const <Widget>[];
+    // While there is nothing to see, only what others already see stands beside what is left to do.
+    if (yours.isNotEmpty && shown != null && shown.of(Graph.week) == Audience.nobody) week = null;
+    // Said of one's own training only: nothing of it is sent.
+    final begun = mine && lift == null && !fresh ? first : null;
+    Widget? who(Graph g) => mine ? _who(g, shown!) : null;
     return [
       ProfileHead(me, since: at == null ? null : sinceWords(at, widget.now())),
       if (waiting > 0)
         line(waiting == 1 ? '1 change is waiting for internet.' : '$waiting changes are waiting for internet.'),
-      if (shown != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('See it as', style: dim),
-              for (final (who, name) in const [
-                (Viewer.me, 'Me'),
-                (Viewer.friend, 'A friend'),
-                (Viewer.adult, 'Anyone'),
-              ])
-                PillButton(name, () => setState(() => _as = who), chosen: _as == who, small: true),
-            ],
-          ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                PillButton('Edit', () => _open(EditProfilePage(me)), semanticLabel: 'Edit profile'),
+                if (me.handle != null)
+                  PillButton('My code', () => _open(const AddPage()), semanticLabel: 'Show my code'),
+              ],
+            ),
+            if (shown != null && !fresh) _seeAs(dim),
+          ],
         ),
-      if (week != null) ...[if (mine) _who(Graph.week, shown!), WeekGraph(week, widget.now())],
-      if (year != null) ...[
-        if (mine) _who(Graph.year, shown!),
-        YearGraph(year, widget.now(), pale: mine && shown!.of(Graph.year) == Audience.nobody),
-      ],
-      if (lift != null) ...[if (mine) _who(Graph.lift, shown!), LiftGraph(lift.data, lift.exercise, widget.now())],
+      ),
+      if (week != null) ProfilePart('This week', who: who(Graph.week), children: [WeekGraph(week, widget.now())]),
+      if (year != null) ProfilePart('The year', who: who(Graph.year), children: [YearGraph(year, widget.now())]),
+      if (lift != null)
+        ProfilePart(
+          'One lift',
+          who: who(Graph.lift),
+          children: [LiftGraph(lift.data, lift.exercise, widget.now(), mine: mine)],
+        )
+      else if (begun != null && shown != null)
+        ProfilePart(
+          'One lift',
+          who: who(Graph.lift),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(begun.name, style: dim),
+                  const SizedBox(height: 8),
+                  Text(begun.did, style: AppType.list),
+                  const SizedBox(height: 6),
+                  Text('A line comes after a few more workouts.', style: dim),
+                ],
+              ),
+            ),
+          ],
+        ),
       if (me.links.isNotEmpty) ...[const SizedBox(height: 16), ProfileLinks(me.links)],
-      if (mine) ..._makeItYours(me, shown),
+      ...yours,
+      const SizedBox(height: 16),
       if (!mine && year == null && lift == null && week == null) line('They see nothing of your training.'),
       line('Anyone can see your name, username, face, line, town and links.'),
-      const SizedBox(height: 8),
     ];
   }
 
@@ -255,7 +401,7 @@ class _ProfilePageState extends State<ProfilePage> {
         of: _asked,
         load: _load,
         builder: (context, data) {
-          final (:me, :problem, :graphs, :shown, :at, :waiting) = data;
+          final (:me, :problem, :graphs, :shown, :first, :at, :waiting) = data;
           if (!online!.signedIn) return const NotHere();
           if (me != null && !me.adult) return const _FromEighteen();
           // The first profile: nothing to look at yet.
@@ -265,9 +411,7 @@ class _ProfilePageState extends State<ProfilePage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageHead(
-                action: me == null ? null : QuietAction('Edit profile', () => _open(EditProfilePage(me.profile))),
-              ),
+              PageHead(action: QuietAction('Settings', () => _open(const SettingsPage()), glyph: Glyphs.settings)),
               Expanded(
                 child: me == null
                     ? Align(alignment: Alignment.topLeft, child: ErrorNote(problem!, _again))
@@ -276,14 +420,15 @@ class _ProfilePageState extends State<ProfilePage> {
                         source: _plans,
                         filter: planFilter(),
                         heading: 'Plans by ${me.profile.name}',
-                        leading: _parts(me.profile, graphs, shown, at, waiting),
+                        leading: _parts(me.profile, graphs, shown, first, at, waiting),
                         row: (plan) => PlanRow(plan, byline: false),
                       ),
               ),
-              if (me?.profile.handle != null)
+              // A new profile has one thing to do next.
+              if (me?.profile.handle != null && _fresh(graphs?[Viewer.me]))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: BigButton('Show my code', () => _open(const AddPage())),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: BigButton('Add a friend', () => _open(const AddPage())),
                 ),
             ],
           );
