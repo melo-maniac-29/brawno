@@ -472,7 +472,11 @@ class _MeetPageState extends State<MeetPage> {
                     for (final (i, name) in _names.indexed)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: PictureRow(name, picture: ExerciseImage(_ids[i]), under: _sets[i]),
+                        child: PictureRow(
+                          name,
+                          picture: ExerciseImage(_ids[i], height: PictureRow.round),
+                          under: _sets[i],
+                        ),
                       ),
                   ],
                   if (mine && meet.every) ...[

@@ -223,6 +223,13 @@ pub fn nonce(nonce: &str, now: i64) -> Option<(&str, &str, i64)> {
     (now < expires).then_some((signed, mac, expires))
 }
 
+/// A friend code is `expiry.mac`. Gives the expiry in seconds and the mac, if it has not run out.
+pub fn friend_code(code: &str, now: i64) -> Option<(i64, &str)> {
+    let (expires, mac) = code.split_once('.')?;
+    let expires: i64 = expires.parse().ok()?;
+    (now < expires).then_some((expires, mac))
+}
+
 /// Compares without telling by its time how much was right.
 pub fn same(one: &str, other: &str) -> bool {
     let differences = one

@@ -138,6 +138,23 @@ pub struct Person {
     pub week: Option<shown::Week>,
 }
 
+/// The answer of `POST /v1/me/friend-code`: what one person shows another to become friends in one step.
+/// It is `expiry.mac`, kept nowhere, and works for ten minutes for anyone it is shown to.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct FriendCode {
+    pub code: String,
+    /// When it runs out, in milliseconds.
+    pub until: i64,
+}
+
+/// What `PUT /v1/follows/{account}` may carry. With that account's [`FriendCode`] both become friends at
+/// once; without one, or with one that is wrong or old, it is a follow.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Follow {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
 /// The answer of `GET /v1/me/counts`.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Counts {

@@ -82,7 +82,7 @@ class _JoinPageState extends State<JoinPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 24),
                           child: PictureRow(
                             name,
-                            picture: ExerciseImage(routine.ids[i]),
+                            picture: ExerciseImage(routine.ids[i], height: PictureRow.round),
                             under: [
                               plural(routine.sets[i], 'set'),
                               if (routine.reps[i] case final reps when reps.isNotEmpty)

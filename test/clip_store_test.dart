@@ -150,6 +150,12 @@ void main() {
     await clips.ensure('a', female: false);
     expect(file('clips/a-male.bin').existsSync(), isTrue);
   });
+  test('the list is read when first asked for, not when the app starts', () {
+    final clips = ClipStore.text(folder, 'not a list');
+    expect(() => clips.manifest, throwsFormatException);
+    final real = ClipStore.text(folder, '{"base": "https://example.com/", "files": {}, "clips": {"a": {}}}');
+    expect(real.manifest['clips'], contains('a'));
+  });
 }
 
 class _Assets extends CachingAssetBundle {

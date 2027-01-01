@@ -432,6 +432,12 @@ class Api {
     );
   }
 
+  /// A code to show someone: who reads it within ten minutes is a friend at once. Never logged or kept.
+  Future<String> friendCode() async {
+    final json = await _call('POST', '/v1/me/friend-code');
+    return _read(() => json['code'] as String);
+  }
+
   Future<Paged<Person>> blocks({String? cursor}) => _page('/v1/me/blocks', Person.fromJson, cursor: cursor);
 
   /// The plan and its file.

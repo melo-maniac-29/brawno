@@ -2,6 +2,7 @@
 /// name, and nothing is suggested.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fit_app/coach/accept_page.dart';
@@ -31,7 +32,8 @@ import 'package:material_ui/material_ui.dart';
 ({String? handle, String? team, String? meet, String? trainer}) readTyped(String typed) {
   var text = typed.trim();
   // A whole link names what it is.
-  final link = RegExp(r'(?:/u/|brawno://u/)([A-Za-z0-9_]+)/?(?:\?.*)?$').firstMatch(text);
+  // Pasted, a link makes nobody a friend at once: what follows a "#" is not read.
+  final link = RegExp(r'(?:/u/|brawno://u/)([A-Za-z0-9_]+)/?(?:\?[^#]*)?(?:#.*)?$').firstMatch(text);
   final join = RegExp(r'(?:/t/|brawno://join/)([0-9A-Za-z]+)/?$').firstMatch(text);
   final coach = RegExp(r'brawno://coach/([0-9A-Za-z]+)/?$').firstMatch(text);
   final planned = RegExp(r'(?:/w/|brawno://w/)([0-9A-Za-z]+)/?$').firstMatch(text);
@@ -70,6 +72,14 @@ class _AddPageState extends State<AddPage> {
   String? _handle;
   var _asked = false;
 
+  /// What makes whoever reads my code a friend at once, while it lasts. Without it they can only ask.
+  String? _code;
+  var _codeAsked = false;
+  Timer? _again;
+
+  /// A code works for ten minutes, so the one on the page is always good for five more.
+  static const _codeEvery = Duration(minutes: 5);
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +89,7 @@ class _AddPageState extends State<AddPage> {
 
   @override
   void dispose() {
+    _again?.cancel();
     _typed.dispose();
     super.dispose();
   }
@@ -90,10 +101,29 @@ class _AddPageState extends State<AddPage> {
     } on Problem {
       // What was last heard will do.
     }
+    if (!mounted) return;
+    setState(() {
+      _handle = me?.handle;
+      _asked = me != null;
+    });
+    _again?.cancel();
+    if (online!.adult && _handle != null) {
+      _again = Timer.periodic(_codeEvery, (_) => _newCode());
+      await _newCode();
+    }
+  }
+
+  Future<void> _newCode() async {
+    String? code;
+    try {
+      code = await online!.ask((api) => api.friendCode());
+    } on Problem {
+      // No internet, or no answer: the plain code, by which they ask.
+    }
     if (mounted) {
       setState(() {
-        _handle = me?.handle;
-        _asked = me != null;
+        _code = code;
+        _codeAsked = true;
       });
     }
   }
@@ -180,7 +210,7 @@ class _AddPageState extends State<AddPage> {
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                     child: Text(
                       online!.adult
-                          ? 'You both have to follow each other. Then you can train together.'
+                          ? 'Show them your code. When they read it and add you, you are friends.'
                           : 'Follow people to use their plans.',
                       style: AppType.text,
                     ),
@@ -192,10 +222,20 @@ class _AddPageState extends State<AddPage> {
                       child: Column(
                         spacing: 4,
                         children: [
-                          QrBox(profileLink(handle), size: min(MediaQuery.sizeOf(context).width - 48, 264)),
+                          QrBox(
+                            _code == null ? profileLink(handle) : '${profileLink(handle)}#$_code',
+                            size: min(MediaQuery.sizeOf(context).width - 48, 264),
+                          ),
                           const SizedBox(height: 4),
                           Text('@$handle', textAlign: TextAlign.center, style: AppType.weight(600, 19)),
-                          Text('They point their phone’s camera at it.', textAlign: TextAlign.center, style: dim),
+                          // Without a friend code, said in the same place so that nothing below moves.
+                          Text(
+                            _codeAsked && _code == null
+                                ? 'With this code they ask, and you accept.'
+                                : 'They point their phone’s camera at it.',
+                            textAlign: TextAlign.center,
+                            style: dim,
+                          ),
                         ],
                       ),
                     )

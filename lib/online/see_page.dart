@@ -54,8 +54,8 @@ Future<void> askWhoSees(
     ),
     Graph.week => (
       'Who sees your week?',
-      'It shows when you are away from home, so only friends can see it. Someone you follow becomes a friend by '
-          'following you back, and then sees it.',
+      'It shows when you are away from home, so only friends can see it. Someone you add sees it once they '
+          'accept.',
       {Audience.nobody: null, Audience.friends: null},
     ),
     Graph.lift => (
@@ -269,7 +269,7 @@ class _SeePageState extends State<SeePage> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                       child: Text(
-                        'Nobody sees your training until you say so. Friends are people you follow who follow you.',
+                        'Nobody sees your training until you say so. A friend is someone you added who accepted, or who added you.',
                         style: dim,
                       ),
                     ),
@@ -330,9 +330,7 @@ class _SeePageState extends State<SeePage> {
                       ),
                       ValueRow(
                         'My week',
-                        under:
-                            'Which days, and what is on today. Someone you follow becomes a friend by following '
-                            'you back, and then sees it.',
+                        under: 'Which days, and what is on today. Someone you add sees it once they accept.',
                         value: whoSees(shown.of(Graph.week)),
                         onTap: () =>
                             _ask(Graph.week, shown, shows: week == null || !WeekGraph.has(week) ? null : _days(week)),

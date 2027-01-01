@@ -8,6 +8,7 @@ while IFS= read -r path; do
     *.md | docs/* | LICENSE | .gitattributes | .gitignore) ;;
     .agents/* | .claude/* | .github/ISSUE_TEMPLATE/* | .github/dependabot.yml | tool/thumbs/*) ;;
     .github/*) app=true service=true android=true ;;
+    .cargo/*) app=true service=true android=true ;; # where every Rust build puts its output
     service/*) service=true ;;
     # The service is built from these too, or its tests read them.
     rust/api/* | rust/plan/* | assets/catalog.json | assets/kinds.json | assets/plans/* | test/online/shipped_cards.json) app=true service=true ;;

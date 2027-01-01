@@ -101,7 +101,7 @@ void main() {
     online = await signedIn(service(profile(follows: true, followsMe: true)));
     await open(tester, person());
     for (final said in [
-      'You follow each other',
+      'Friends',
       '5 workouts in 4 weeks. At most 3 in one week.',
       'Barbell squat, from 60 kilograms in October to 75 kilograms now.',
       'This week: Monday done, Wednesday planned. Upper body today.',
@@ -125,19 +125,20 @@ void main() {
   testWidgets('the button is for where one stands with them', (tester) async {
     online = await signedIn(service(profile()));
     await open(tester, person());
-    expect(find.text('Follow'), findsOneWidget);
+    expect(find.text('Add friend'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
 
     final followed = service(profile(follows: true))..answers['DELETE /v1/follows/$_id'] = null;
     online = await signedIn(followed);
     await open(tester, person());
-    expect(find.textContaining('You follow them'), findsOneWidget);
-    await hit(tester, find.text('Following'));
-    expect(find.textContaining('Stop following Vishnu'), findsOneWidget);
-    await hit(tester, find.text('Keep following'));
+    expect(find.textContaining('You asked'), findsOneWidget);
+    // What was asked can be taken back.
+    await hit(tester, find.text('Asked'));
+    expect(find.textContaining('Take back what you asked Vishnu'), findsOneWidget);
+    await hit(tester, find.text('Keep asking'));
     expect(followed.requests.where((r) => r.startsWith('DELETE')), isEmpty);
-    await hit(tester, find.text('Following'));
-    await hit(tester, find.text('Stop following'));
+    await hit(tester, find.text('Asked'));
+    await hit(tester, find.text('Take back'));
     expect(followed.requests, contains('DELETE /v1/follows/$_id'));
     await tester.pumpWidget(const SizedBox());
 
@@ -146,7 +147,7 @@ void main() {
     await open(tester, person());
     expect(find.text('Plan a workout together'), findsOneWidget);
     await hit(tester, find.byTooltip('More'));
-    expect(find.text('Stop following'), findsOneWidget);
+    expect(find.text('Remove friend'), findsOneWidget);
   });
 
   testWidgets('not there, blocked or under 18 all read alike', (tester) async {

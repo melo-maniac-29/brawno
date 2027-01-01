@@ -105,7 +105,7 @@ class Footed extends StatelessWidget {
 /// Whether the text is so large that side by side no longer works.
 bool isBigText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 13;
 
-/// Loads from the core and loads again when the data or settings change, when
+/// Loads from the core and loads again when the data or settings change while it is seen, when
 /// the page or app comes back into view, or when [of] changes. The old content
 /// stays while loading; a failure is shown in plain words.
 class Loader<T> extends StatefulWidget {
@@ -150,10 +150,10 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   void initState() {
     super.initState();
-    dataChanged.addListener(_load);
-    settings.addListener(_load);
+    dataChanged.addListener(_changed);
+    settings.addListener(_changed);
     // "Today" may be another day by the time the app comes back.
-    _lifecycle = AppLifecycleListener(onResume: _load);
+    _lifecycle = AppLifecycleListener(onResume: _changed);
   }
 
   @override
@@ -173,9 +173,14 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    dataChanged.removeListener(_load);
-    settings.removeListener(_load);
+    dataChanged.removeListener(_changed);
+    settings.removeListener(_changed);
     super.dispose();
+  }
+
+  /// A page nobody sees waits: it loads when it is seen again, in [didChangeDependencies].
+  void _changed() {
+    if (_visible ?? true) _load();
   }
 
   Future<void> _load() async {

@@ -460,7 +460,7 @@ class _MakePageState extends State<MakePage> {
                             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                             child: Text(
                               people.isEmpty
-                                  ? 'No friends yet. You both have to follow each other. You get a code to send next.'
+                                  ? 'No friends yet. You get a code to send next.'
                                   : 'Someone else? You get a code to send next.',
                               style: dim,
                             ),

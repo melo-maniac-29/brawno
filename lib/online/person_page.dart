@@ -107,8 +107,11 @@ String _date(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.da
 typedef _Person = ({Profile? profile, bool follows, Graphs? graphs, int? at});
 
 class PersonPage extends StatefulWidget {
-  const PersonPage(this.handle, {super.key, this.now = DateTime.now});
+  const PersonPage(this.handle, {super.key, this.code, this.now = DateTime.now});
   final String handle;
+
+  /// The friend code read with their link, if any: sent with the follow, which makes both friends at once.
+  final String? code;
   final DateTime Function() now;
 
   @override
@@ -151,23 +154,52 @@ class _PersonPageState extends State<PersonPage> {
     if (_busy) return;
     _busy = true;
     try {
-      if (!await ensureSignedIn(context, 'Sign in to follow ${profile.name}.') || !mounted) return;
+      final asks = online!.adult ? 'add ${profile.name} as a friend' : 'follow ${profile.name}';
+      if (!await ensureSignedIn(context, 'Sign in to $asks.') || !mounted) return;
+      // Under 18 one follows, to use plans. From 18 there is one tie: friends, asked for and accepted.
+      final young = !online!.adult;
+      final friend = follows && profile.followsMe;
       if (follows) {
         final sure = await confirm(
           context,
-          title: 'Stop following ${profile.name}?',
-          body: 'You can no longer plan workouts together.',
-          action: 'Stop following',
-          cancel: 'Keep following',
+          title: young
+              ? 'Stop following ${profile.name}?'
+              : friend
+              ? 'No longer friends with ${profile.name}?'
+              : 'Take back what you asked ${profile.name}?',
+          body: young
+              ? null
+              : friend
+              ? 'You can no longer plan workouts together, or see what each shows only to friends.'
+              : 'You can ask again later.',
+          action: young
+              ? 'Stop following'
+              : friend
+              ? 'Remove friend'
+              : 'Take back',
+          cancel: young
+              ? 'Keep following'
+              : friend
+              ? 'Stay friends'
+              : 'Keep asking',
         );
         if (!sure || !mounted) return;
       }
-      await send(
+      final sent = await send(
         context,
-        '${follows ? 'Unfollow' : 'Follow'} ${profile.name}',
+        young
+            ? '${follows ? 'Unfollow' : 'Follow'} ${profile.name}'
+            : follows
+            ? '${friend ? 'Remove' : 'Take back asking'} ${profile.name}'
+            : '${profile.followsMe ? 'Accept' : 'Add'} ${profile.name}',
         follows ? 'DELETE' : 'PUT',
         '/v1/follows/${profile.id}',
+        body: follows || widget.code == null ? null : {'code': widget.code},
       );
+      // Friends are one tie: ended by one, it is gone for both, and the other is not left asking.
+      if (sent && follows && profile.followsMe && mounted) {
+        await send(context, 'Remove ${profile.name}', 'DELETE', '/v1/followers/${profile.id}');
+      }
       unawaited(refreshAccount(online!, widget.now()));
       if (mounted) setState(() => _asked++);
     } finally {
@@ -178,10 +210,10 @@ class _PersonPageState extends State<PersonPage> {
   Future<void> _removeFollower(Profile profile) async {
     final sure = await confirm(
       context,
-      title: 'Remove ${profile.name} from your followers?',
-      body: 'They can follow you again. To stop that, block them.',
-      action: 'Remove',
-      cancel: 'Keep',
+      title: 'Say no to ${profile.name}?',
+      body: 'They are not told, and can ask again. To stop that, block them.',
+      action: 'Say no',
+      cancel: 'Not now',
     );
     if (!sure || !mounted) return;
     await removeFollower(context, id: profile.id, name: profile.name);
@@ -194,8 +226,8 @@ class _PersonPageState extends State<PersonPage> {
       title: profile.name,
       options: [
         if (profile.handle != null) ('send', null, 'Send this profile', null),
-        if (friend) ('stop', null, 'Stop following', null),
-        if (profile.followsMe) ('remove', null, 'Remove from my followers', null),
+        if (friend) ('stop', null, 'Remove friend', null),
+        if (profile.followsMe && !friend) ('remove', null, 'Say no', null),
         ('report', null, 'Report', null),
         ('block', null, 'Block ${profile.name}', null),
       ],
@@ -230,6 +262,7 @@ class _PersonPageState extends State<PersonPage> {
           if (profile == null) return const NotHere();
           final mine = profile.id == online!.accountId;
           final friend = follows && profile.followsMe;
+          final young = !online!.adult;
           final trainer = coaching?.mine?.trainerId == profile.id;
           Widget? button;
           if (mine) {
@@ -248,25 +281,32 @@ class _PersonPageState extends State<PersonPage> {
               ),
             );
           } else if (follows) {
-            button = BigButton('Following', () => _follow(profile, true), kind: BigKind.second);
+            // Tapped, it asks whether to take it back.
+            button = BigButton(young ? 'Following' : 'Asked', () => _follow(profile, true), kind: BigKind.second);
           } else {
-            button = BigButton('Follow', () => _follow(profile, false));
+            button = BigButton(
+              young
+                  ? 'Follow'
+                  : profile.followsMe
+                  ? 'Accept'
+                  : 'Add friend',
+              () => _follow(profile, false),
+            );
           }
           // Said before, not after: training together takes both.
           final both = mine || trainer || friend || team == null || !online!.adult
               ? null
               : follows
-              ? 'Once they follow you too, you can plan a workout together, and see here what they show only to friends.'
+              ? 'When they accept, you can plan a workout together, and see here what they show only to friends.'
               : profile.followsMe
-              ? 'Follow them back to plan a workout together, and to see what they show only to friends.'
-              : 'When you both follow each other, you can plan a workout together, and see here what they show only to '
-                    'friends.';
+              ? 'Accept to plan a workout together, and to see what they show only to friends.'
+              : 'As friends you can plan a workout together, and see here what they show only to friends.';
           final connection = friend
-              ? 'You follow each other'
+              ? 'Friends'
               : follows
-              ? 'You follow them'
+              ? (young ? 'You follow them' : 'You asked')
               : profile.followsMe
-              ? 'Follows you'
+              ? 'Wants to be friends'
               : null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

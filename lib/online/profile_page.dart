@@ -626,7 +626,8 @@ class _AccountPageState extends State<AccountPage> {
       context,
       title: 'Delete your account?',
       body:
-          'Your profile, the plans you shared, and whom you follow and block are deleted for good. What your '
+          'Your profile, the plans you shared, ${online!.adult ? 'your friends and whom you block' : 'whom you follow and block'} '
+          'are deleted for good. What your '
           'trainer has of yours is deleted from their phone when it is next connected. Plans other people saved '
           'stay on their phones. Your workouts stay on this one. To train again you sign in again, with internet.',
       action: 'Delete',
@@ -693,7 +694,7 @@ class _AccountPageState extends State<AccountPage> {
               ),
               ValueRow(
                 'Delete account',
-                under: 'Your profile, plans and followers, for good',
+                under: 'Your profile, plans and friends, for good',
                 forward: true,
                 onTap: _delete,
               ),
