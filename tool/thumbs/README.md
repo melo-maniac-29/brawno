@@ -1,6 +1,6 @@
 # Exercise pictures
 
-Renders `assets/thumbs/<id>.webp` (690, longest side 320 px) with the upstream web player and a
+Renders `assets/thumbs/<id>.webp` (695, longest side 320 px) with the upstream web player and a
 studio light.
 
 Needs `webpmux` (`brew install webp`), Node 22 or newer and Google Chrome (set `CHROME` to its path if it is not in
@@ -8,8 +8,9 @@ Needs `webpmux` (`brew install webp`), Node 22 or newer and Google Chrome (set `
 
 ```sh
 # The upstream exercises (MIT), at the pinned commit, in a folder outside this repository.
+# To take a newer commit, follow .agents/skills/update-movements/SKILL.md.
 git clone https://github.com/cihataykas/talktofit-3d-exercises ../upstream
-git -C ../upstream checkout bb23e63eb1ffb52d192842584e12abadb783ffe4
+git -C ../upstream checkout 45de7f1d4e24923b362b12ef782e120f979503ff
 
 npm ci --prefix tool/thumbs
 node tool/thumbs/render.mjs ../upstream                            # everything, about 2 minutes

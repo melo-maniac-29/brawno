@@ -46,7 +46,7 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 
 ### Exercises
 
-Opened from Plans ("Exercises", top right). 690 exercises, each with a 3D figure, the muscles it works, and for most of them common mistakes shown on the figure.
+Opened from Plans ("Exercises", top right). 695 exercises, each with a 3D figure, the muscles it works, and for most of them common mistakes shown on the figure.
 Those of our plans also have a few short steps. One can add one's own. `lib/library`, `assets/catalog.json`,
 `assets/how.json`
 

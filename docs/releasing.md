@@ -162,6 +162,9 @@ environment, under the same names. It fails without any of them, so that no rele
 
 ## Release
 
+Before it, see whether the 3D movements have news worth taking:
+[update-movements](../.agents/skills/update-movements/SKILL.md).
+
 1. Set the new version in both places, merge that into `main`, and wait until its **Check** is green.
 2. Tag that commit and push the tag:
    ```sh

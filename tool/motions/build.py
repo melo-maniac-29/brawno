@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
+COMMIT = "45de7f1d4e24923b362b12ef782e120f979503ff"
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "assets" / "3d"
 

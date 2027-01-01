@@ -32,6 +32,17 @@ class ClipStore {
   late final _bundled = {...?(manifest['bundled'] as List?)?.cast<String>()};
   final _running = <String, Future<void>>{};
 
+  /// Removes, once, what was kept from other movements than the manifest's, and notes where these come from. A
+  /// corrected file can be as long as the old one, and later only the length is looked at.
+  // shortcut: unchanged files go too and are fetched again, compare checksums if an update costs people too much data.
+  late final Future<void> _fresh = () async {
+    final from = File('${folder.path}/from');
+    if (await from.exists() && await from.readAsString() == '${manifest['base']}') return;
+    if (await folder.exists()) await folder.delete(recursive: true);
+    await folder.create(recursive: true);
+    await from.writeAsString('${manifest['base']}');
+  }();
+
   /// The bytes of each file that are here or on their way.
   final _have = <String, int>{};
 
@@ -72,6 +83,7 @@ class ClipStore {
   });
 
   Future<void> _fetch(String path) async {
+    await _fresh;
     final expected = manifest['files'][path] as Map<String, dynamic>;
     final target = File('${folder.path}/$path');
     if (await target.exists() && await target.length() == expected['size']) {

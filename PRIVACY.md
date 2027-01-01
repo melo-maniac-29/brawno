@@ -1,26 +1,25 @@
 # Privacy
 
-This is about the Brawno app. There are two kinds of build:
+This is about the Brawno app as we give it out. Your training is kept on your phone. You [sign in](#signing-in) with
+Google once before the first use, and what goes to our service for that, for friends and for published plans is under
+[Online features](#online-features).
 
-- **Without online features**, as the first release is: no account, no sign-in and no server of ours.
-- **With online features**, which can publish plans, follow people and train together. You can tell by **Train with
-  others**, or **Your profile** once signed in, under **You**. It asks you to [sign in](#signing-in) with Google before
-  you first use it. Everything below holds for it as well as what is under [Online features](#online-features).
+The code is public, and built without our service's address the app has no account, no sign-in and no online features.
+Version 1.0.0 was such a build.
 
 ## What stays on your phone
 
 Your workouts, routines, weeks, plans, exercises you added, body weight and settings are kept in the app's own
 storage on your phone. We cannot see them, unless you choose to share some of it through the [online features](#online-features). There are
-no ads, no analytics library, no tracking of what you do and no crash reports. A build with online features counts
-accounts, and in which weeks the app was opened, and nothing more.
+no ads, no analytics library, no tracking of what you do and no crash reports. Our service counts accounts, and in
+which weeks the app was opened, and nothing more.
 
 To choose kilograms or pounds the first time, the app reads the country of your SIM card, or else your phone's
 region. It does not send it anywhere and needs no permission for it.
 
 ## What the app gets from the internet
 
-The files that draw the 3D figure, and in a build with online features what is under
-[Online features](#online-features). Nothing else. It downloads the files from our own copy
+The files that draw the 3D figure, and what is under [Online features](#online-features). Nothing else. It downloads the files from our own copy
 of the project [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises), kept at Cloudflare
 (`brawno-moves.pages.dev`):
 
@@ -56,7 +55,7 @@ backup file.
 
 ## Backup to your Google Drive
 
-Only in a build with online features, on a phone with Google's services. It is off until you turn on **Google Drive**
+Only on a phone with Google's services. It is off until you turn on **Google Drive**
 under **Backup**. It needs no Brawno account, and our service never hears of it: the files go from your phone to
 Google and nowhere else.
 
@@ -87,7 +86,7 @@ your phones apart and when the last backup was are kept in a file on your phone 
 
 ## Online features
 
-Only in a build that has them. When you browse or search published plans, open shared links or see people's profiles,
+When you browse or search published plans, open shared links or see people's profiles,
 the app asks our service for what you look at, which includes the words you search for. This needs no account, as
 when your sign-in has ended. If the service cannot be reached, the plans that come with the app are still there.
 

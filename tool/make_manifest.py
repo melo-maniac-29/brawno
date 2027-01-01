@@ -1,16 +1,16 @@
 """Writes assets/catalog.json and assets/manifest.json from a clone of the upstream exercises.
 
-Usage: python3 -I tool/make_manifest.py <upstream-clone>
+Usage: python3 -I tool/make_manifest.py <upstream-clone> [commit of ours to compare with, HEAD if left out]
 The clone must be at COMMIT. The exercises that tool/motions adds are read from assets/3d, and all
 their files are listed as "bundled": the app takes them from itself instead of downloading them.
 """
 import hashlib, json, re, struct, subprocess, sys
 from pathlib import Path
 
-COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
+COMMIT = "45de7f1d4e24923b362b12ef782e120f979503ff"
 # Our own copy of the files, made by tool/copy_moves.py. Older apps go on reading the number they were built with, so
 # other files get the next number.
-BASE = "https://brawno-moves.pages.dev/1/"
+BASE = "https://brawno-moves.pages.dev/2/"
 
 clone = Path(sys.argv[1])
 data, assets = clone / "data", Path(__file__).resolve().parent.parent / "assets"
@@ -51,9 +51,9 @@ def write(name, value):
     (assets / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 catalog = json.loads((data / "catalog.json").read_bytes())
-assert len(catalog) == len({e["id"] for e in catalog}) == 680, "expected 680 unique exercises"
+assert len(catalog) == len({e["id"] for e in catalog}) == 685, "expected 685 unique exercises"
 ours = json.loads((bundled / "catalog.json").read_bytes())
-assert ours[:680] == catalog, "assets/3d was built from another catalogue"
+assert ours[:685] == catalog, "assets/3d was built from another catalogue"
 catalog = ours
 assert len(catalog) == len({e["id"] for e in catalog}), "an id is taken"
 
@@ -124,6 +124,7 @@ EXCEPTIONS = {
     "2-to-1-landing": ["Step or box"],
     "abdominals-stretch-variation-one": ["Foam roller"],
     "steady-state-ride": ["Bike"],
+    "upright-stationary-bike": ["Bike"],
     "elliptical": ["Machine"],
     "arc-trainer": ["Machine"],
     "versaclimber": ["Machine"],
@@ -258,3 +259,10 @@ shipped = sorted(p.relative_to(bundled).as_posix() for p in bundled.rglob("*") i
 assert set(shipped) <= files.keys(), "assets/3d holds a file that no exercise uses"
 write("manifest.json", {"base": BASE, "files": files, "bundled": shipped, "clips": clips})
 print(len(catalog), "exercises,", len(files), "files,", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")
+
+# Whose pictures to make again: the exercises with a file that is not as it was. A new skin alone does not count.
+since = sys.argv[2] if len(sys.argv) > 2 else "HEAD"
+was = json.loads(subprocess.run(["git", "-C", assets, "show", f"{since}:assets/manifest.json"], capture_output=True, text=True, check=True).stdout)["files"]
+stale = [id for id, sexes in clips.items() if any(was.get(p) != files[p] for paths in sexes.values() for p in paths if not p.startswith(("catalog", "skins/")))]
+if stale:
+    print(len(stale), "with other files than at", since + ":", *stale)

@@ -87,7 +87,8 @@ void main() {
     // The catalogue as downloaded before: the source's alone, without ours.
     final all = json('assets/3d/catalog.json') as List;
     final old = all.where((e) => !ours.containsKey(e['id'])).toList();
-    expect(old, hasLength(680));
+    expect(old, hasLength(685));
+    file('from').writeAsStringSync('http://localhost:${server.port}/');
     file('catalog.json').writeAsStringSync(jsonEncode(old));
     const rig = 'rigs/body-palm-male.bin';
     file(rig).createSync(recursive: true);

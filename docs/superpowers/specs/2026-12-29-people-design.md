@@ -1,6 +1,6 @@
 # People: profiles, publishing, team workouts, trainers and gyms
 
-Builds on "Online features" in [the main design](2026-12-28-fit-app-design.md); that section still holds except where this one says otherwise. Screens 14 to 16 of [the week design](../../design/week.html).
+Builds on "Online features" in [the main design](2026-12-28-fit-app-design.md); that section still holds except where this one says otherwise. Screens 14 to 16 of the week design, which is in git's history.
 
 ## What the owner asked for
 
