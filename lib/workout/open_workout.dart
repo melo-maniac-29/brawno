@@ -24,6 +24,7 @@ Future<void> openWorkout(
   int? routineId,
   int? again,
   bool lighter = false,
+  bool shorter = false,
   Future<void> Function()? onRunning,
 }) async {
   final model = live;
@@ -33,6 +34,8 @@ Future<void> openWorkout(
     final wasRunning = model.workout != null;
     Future<bool> start() => again != null
         ? model.startAgain(again)
+        : shorter
+        ? model.startShorter(routineId!, lighter: lighter)
         : lighter
         ? model.startLighter(routineId!)
         : model.start(routineId);

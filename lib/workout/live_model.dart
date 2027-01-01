@@ -293,6 +293,10 @@ class LiveModel extends ChangeNotifier {
   /// The same with less to lift, for a day after a break.
   Future<bool> startLighter(int routineId) => _begin(() => store.startLighter(routineId: routineId, nowMs: now()));
 
+  /// Only its first exercises, for a day with less time.
+  Future<bool> startShorter(int routineId, {required bool lighter}) =>
+      _begin(() => store.startShorter(routineId: routineId, lighter: lighter, nowMs: now()));
+
   /// Starts a routine that is not among the saved ones.
   Future<bool> startUnsaved(Routine routine) => _begin(() => store.startUnsaved(routine: routine, nowMs: now()));
 

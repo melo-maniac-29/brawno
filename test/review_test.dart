@@ -127,18 +127,18 @@ void main() {
     await tester.runAsync(() => store.setDate(date: date));
     await tester.runAsync(() => done([0]));
     await tester.show(const Scaffold(body: TodayPage()));
-    expect(find.text('Done'), findsNothing);
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Done for today'), findsNothing);
+    expect(find.text('Rest day'), findsOneWidget);
     await tester.runAsync(() => done([0, 1, 2]));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Full, 1 min'), findsOneWidget);
+    expect(find.text('Done for today'), findsOneWidget);
+    expect(find.textContaining('Full, 1 min.'), findsOneWidget);
     // While one runs, the page says where it is.
     await tester.runAsync(() async => live.start(await full()));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('Treadmill run'), findsOneWidget);
+    expect(find.textContaining('Treadmill run'), findsOneWidget);
   });
 
   testWidgets('the one thing done of an exercise is not taken from a warm-up', (tester) async {

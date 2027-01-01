@@ -69,16 +69,15 @@ void main() {
     );
   });
 
-  testWidgets('the set page shows the picture and how to do it', (tester) async {
+  testWidgets('the set page says how to do it, and has no picture', (tester) async {
     await tester.page();
-    expect(find.bySemanticsLabel('Picture of Dumbbell bench press, play again'), findsOneWidget);
+    expect(find.byType(ExerciseImage), findsNothing);
     expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     expect(_view(), findsNothing);
   });
 
   testWidgets('they stay after three times, and "How to" has the 3D', (tester) async {
     await tester.page(routine: _known);
-    expect(find.bySemanticsLabel(RegExp('^Picture of')), findsOneWidget);
     expect(find.textContaining('Sit with the dumbbells'), findsOneWidget);
     await tester.howTo();
     expect(find.textContaining('Sit with the dumbbells'), findsNWidgets(2), reason: 'on the sheet too');
@@ -97,23 +96,6 @@ void main() {
     expect(disposed, hasLength(created.length));
     await tester.hit(done());
     expect(live.done, 1);
-  });
-
-  testWidgets('the picture moves by its own count, and a screen reader can play it again', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await tester.page();
-    ExerciseImage picture() => tester.widget<ExerciseImage>(find.byType(ExerciseImage));
-    expect(picture().moving, isTrue);
-    await tester.pump(const Duration(seconds: 20));
-    expect(picture().moving, isTrue, reason: 'no timer takes the movement away: a tap on it plays it again');
-    final before = tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen)));
-    tester.semantics.tap(find.semantics.byLabel('Picture of Dumbbell bench press, play again'));
-    await tester.pump();
-    expect(
-      tester.state(find.descendant(of: find.byType(ExerciseImage), matching: find.byType(OnScreen))),
-      isNot(before),
-    );
-    semantics.dispose();
   });
 
   testWidgets('a mistake is shown in 3D, and Good form returns', (tester) async {

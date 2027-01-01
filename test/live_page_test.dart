@@ -14,10 +14,7 @@ import 'package:fit_app/workout/rest_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/live_page.dart';
 import 'package:fit_app/workout/running_bar.dart';
-import 'package:fit_app/workout/set_page.dart';
 import 'package:fit_app/workout/workout_page.dart';
-import 'package:fit_app/ui/sheet.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,15 +115,20 @@ void main() {
     expect(number('10 times'), findsOneWidget);
   });
 
-  testWidgets('the sets are pills: what was lifted, the one in hand, those to come', (tester) async {
+  testWidgets('the sets are rows: those done with what was lifted, the one in hand open', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.open();
-    Finder pill(String words) => find.descendant(of: find.byType(SetPills), matching: find.text(words));
-    expect([pill('Set 1'), pill('Set 2'), pill('Set 3')].map((f) => f.evaluate().length), [1, 1, 1]);
+    Finder row(String label) => find.bySemanticsLabel('$label, see and change the sets');
+    expect(row('Set 1 of 3'), findsOneWidget);
+    expect(row('Set 2, 22.5 kilograms, 10 times'), findsOneWidget);
     await tester.hit(done());
     await tester.hit(find.text('Skip rest'));
-    expect(pill('22.5 x 10'), findsOneWidget);
-    expect(pill('Set 1'), findsNothing);
-    expect(pill('Set 2'), findsOneWidget);
+    expect(row('Set 1, 22.5 kilograms, 10 times, done'), findsOneWidget);
+    expect(row('Set 2 of 3'), findsOneWidget);
+    expect(row('Set 3, 22.5 kilograms, 10 times'), findsOneWidget);
   });
 
   testWidgets('the line under the time fills as the rest passes', (tester) async {
@@ -444,6 +446,8 @@ void main() {
     await tester.hit(done());
     expect(find.text('All done'), findsOneWidget);
     expect(find.text('1 set in 1 min'), findsOneWidget);
+    // What was done, a row for each exercise.
+    expect(find.text('1 set, 22.5 kg'), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Finish'), findsOneWidget);
     expect(find.text('Add an exercise'), findsOneWidget);
     await tester.hit(find.text('Undo'));
@@ -514,7 +518,7 @@ void main() {
     clock += 38000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:52'), findsOneWidget);
-    await tester.hit(find.text('30 seconds more'));
+    await tester.hit(find.text('+30 seconds'));
     expect(find.text('1:22'), findsOneWidget);
     expect(live.workout!.rest!.fullS, 120);
     await tester.hit(find.text('Skip rest'));
@@ -849,10 +853,8 @@ void main() {
     });
     await tester.show(const LivePage());
     await tester.ready();
-    // Last time stands beside each number, not in a line of its own.
-    expect(find.textContaining('Last time'), findsNothing);
-    expect(find.text('was 45'), findsOneWidget);
-    expect(find.text('was 10'), findsOneWidget);
+    // Last time stands under the name, in one line.
+    expect(find.text('Earlier today: 45 kg, 10 times'), findsOneWidget);
     expect(find.text('10 every time. Try 2.5 kg more.'), findsOneWidget);
     expect(number('47.5 kilograms'), findsOneWidget);
   });
@@ -1102,7 +1104,7 @@ void main() {
     await tester.hit(done());
     final next = tester.getRect(find.text('22.5 kg, 10 times'));
     expect(next.left, greaterThan(390));
-    expect(next.bottom, lessThan(tester.getRect(find.text('30 seconds more')).top));
+    expect(next.bottom, lessThan(tester.getRect(find.text('+30 seconds')).top));
     expect(tester.getRect(find.text('1:30')).right, lessThan(390));
     expect(tester.takeException(), isNull);
   });
@@ -1167,28 +1169,6 @@ void main() {
     await tester.hit(offered('Seated row'));
     expect(live.workout!.exercises.single.exercise.id, 'machine-seated-cable-row');
   });
-
-  for (final (scale, size, still) in [
-    (1.0, const Size(360, 780), const Size(88, 80)),
-    (2.0, const Size(320, 568), const Size(56, 56)),
-  ]) {
-    testWidgets('the stills to choose from are ${still.width} wide at ${scale}x, in rows of at least 92', (
-      tester,
-    ) async {
-      await tester.open(textScale: scale, size: size);
-      await tester.hit(find.text('Machine taken?'));
-      await tester.answer();
-      final sheet = find.byType(BottomSheet);
-      final pictures = find.descendant(of: sheet, matching: find.byType(ExerciseImage));
-      expect(pictures, findsWidgets);
-      expect(tester.getSize(pictures.first), still);
-      expect(
-        tester.getSize(find.ancestor(of: pictures.first, matching: find.byType(SheetRow))).height,
-        greaterThanOrEqualTo(92),
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
 
   testWidgets('after a set the weight is what it says it changes', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -1372,7 +1352,7 @@ void main() {
     expect(tester.readOrder(), [
       'Dumbbell press',
       startsWith('Sit with the dumbbells'),
-      'Picture of Dumbbell bench press, play again',
+      'Set 1, 22.5 kilograms, 10 times, done, see and change the sets',
       'Set 2 of 3, see and change the sets',
       '22.5 kilograms, type a number',
       'Less weight',
@@ -1380,9 +1360,10 @@ void main() {
       '10 times, type a number',
       'Fewer times',
       'More times',
-      'Done, set 2, 22.5 kilograms, 10 times',
+      'Set 3, 22.5 kilograms, 10 times, see and change the sets',
       'How to do it',
       'Machine taken?',
+      'Done, set 2, 22.5 kilograms, 10 times',
       'Undo',
       'Exercise 1 of 2, see all',
       'Back to Today',

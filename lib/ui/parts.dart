@@ -81,27 +81,24 @@ class _BigButtonState extends State<BigButton> {
     final (background, words) = widget.kind == BigKind.main ? (c.hot, c.onHot) : (c.up, c.ink);
     return Transform.scale(
       scaleX: _pressed ? 0.98 : 1,
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 2,
-        child: FilledButton(
-          statesController: _states,
-          onPressed: widget.onPressed,
-          style: FilledButton.styleFrom(
-            minimumSize: Size(double.infinity, widget.height),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.standard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-            backgroundColor: background,
-            foregroundColor: words,
-            disabledBackgroundColor: c.up,
-            disabledForegroundColor: c.dim,
-            overlayColor: Colors.transparent,
-            textStyle: AppType.weight(600, 17).copyWith(height: 24 / 17),
-            elevation: 0,
-          ),
-          child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
+      child: FilledButton(
+        statesController: _states,
+        onPressed: widget.onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: Size(double.infinity, widget.height),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+          backgroundColor: background,
+          foregroundColor: words,
+          disabledBackgroundColor: c.up,
+          disabledForegroundColor: c.dim,
+          overlayColor: Colors.transparent,
+          textStyle: AppType.weight(600, 17).copyWith(height: 24 / 17),
+          elevation: 0,
         ),
+        child: Text(widget.label, semanticsLabel: widget.says, textAlign: TextAlign.center),
       ),
     );
   }
@@ -166,6 +163,21 @@ class QuietAction extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The one thing to do at the top right of a page without a way back.
+class PageAction extends StatelessWidget {
+  const PageAction(this.action, {super.key});
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Align(alignment: Alignment.centerRight, heightFactor: 1, child: action),
+    ),
+  );
 }
 
 /// The top of a page over another: the way back, and at most one thing to do at the right, whose

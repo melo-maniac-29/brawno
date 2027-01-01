@@ -48,7 +48,7 @@ void main() {
     await tester.trained(ids.legs);
     await tester.load(_page);
     expect(find.text('Legs'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^1 exercise, about \d+ min$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^1 exercise, about \d+\smin$')), findsOneWidget);
     expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
     expect(dayBars('This week, Monday to do, Tuesday to do, Thursday today, Friday to do'), findsOneWidget);
@@ -64,7 +64,7 @@ void main() {
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
     await tester.trained(id);
     await tester.load(_page);
-    expect(find.textContaining(RegExp(r'^Warm-up, 2 exercises, stretch, about \d+ min$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Warm-up, 2 exercises, stretch, about \d+\smin$')), findsOneWidget);
     expect(find.text('Barbell squat'), findsNothing, reason: 'the warm-up is not listed');
   });
 
@@ -80,7 +80,7 @@ void main() {
     await tester.usualWeek();
     await tester.load(_page);
     expect(
-      find.textContaining(RegExp(r'^Your first workout, about \d+ min\. Brawno shows you every step\.$')),
+      find.textContaining(RegExp(r'^Your first workout, about \d+\smin\. Brawno shows you every step\.$')),
       findsOneWidget,
     );
     expect(find.text('Barbell squat'), findsOneWidget);
@@ -88,6 +88,39 @@ void main() {
     expect(find.textContaining('No weights yet'), findsNothing);
     await tester.hit(find.text('See the exercises'));
     expect(find.byType(RoutinePage), findsOneWidget);
+  });
+
+  testWidgets('on a narrow phone no half row stands above the button', (tester) async {
+    const names = ['barbell-squat', 'lat-pulldown', 'dumbbell-curl', 'dumbbell-bench-press', 'elbow-side-plank'];
+    final id = await tester.routine('Legs', [for (final name in names) entry(name)]);
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
+    await tester.load(_page);
+    // Where none fits they begin under the fold; where some do, the rest are counted.
+    for (final height in [568.0, 720.0]) {
+      tester.view.physicalSize = Size(320, height);
+      await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
+      final end = tester.getRect(find.byType(SingleChildScrollView)).bottom;
+      final rows = find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(InkWell));
+      for (final row in rows.evaluate()) {
+        final box = row.renderObject! as RenderBox;
+        final top = box.localToGlobal(Offset.zero).dy, bottom = top + box.size.height;
+        expect(top >= end - 0.5 || bottom <= end + 0.5, isTrue, reason: 'a row from $top to $bottom, the edge at $end');
+      }
+    }
+    expect(find.textContaining(RegExp(r'^and \d+ more$')), findsOneWidget);
+  });
+
+  testWidgets('"A shorter one today" starts the first four, and is not offered for four', (tester) async {
+    const names = ['barbell-squat', 'lat-pulldown', 'dumbbell-curl', 'dumbbell-bench-press', 'elbow-side-plank'];
+    final id = await tester.routine('Legs', [for (final name in names) entry(name)]);
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
+    await tester.load(_page);
+    await tester.hit(find.text('Something else'));
+    expect(find.textContaining(RegExp(r'^Only the first 4 exercises, about \d+\smin$')), findsOneWidget);
+    await tester.hit(find.text('A shorter one today'));
+    final running = await tester.core(store.activeWorkout);
+    expect(running!.exercises, hasLength(4));
   });
 
   testWidgets('a first workout without weights says one chooses them', (tester) async {
@@ -120,7 +153,9 @@ void main() {
     expect(find.byType(LivePage), findsNothing);
     expect(find.text('Keep training'), findsOneWidget);
     // Not "4 h so far": nobody trained all that time.
-    expect(find.textContaining('Nothing since'), findsOneWidget);
+    // When it started, with the day: "today at 14:00" or "yesterday at 23:00".
+    expect(find.textContaining(RegExp(r'Started (today|yesterday) at \d\d:\d\d\.')), findsOneWidget);
+    expect(find.textContaining('Nothing since'), findsNothing);
     expect(find.textContaining('so far'), findsNothing);
     await tester.hit(find.text('Finish'));
     expect(find.byType(FinishSheet), findsOneWidget);
@@ -175,7 +210,7 @@ void main() {
     on(5);
     await tester.load(_page);
     expect(find.text('Rest day'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Next: Push, on Monday, about \d+ min\.$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Next: Push, on Monday, about \d+\smin\.$')), findsOneWidget);
     expect(find.text('Next, on Monday'), findsOneWidget);
     expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.byType(BigButton), findsNothing);
@@ -191,7 +226,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('Rest day'), findsOneWidget);
     // Monday's is the oldest.
-    expect(find.textContaining(RegExp(r'^You can still do Monday’s workout: Push, about \d+ min\.$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^You can still do Monday’s workout: Push, about \d+\smin\.$')), findsOneWidget);
     expect(find.text('Something else'), findsOneWidget);
     await tester.hit(find.text('Do it today'));
     expect((await tester.core(store.activeWorkout))!.name, 'Push');
@@ -218,7 +253,7 @@ void main() {
     expect(find.text('Legs'), findsOneWidget);
     expect(find.text('Your first workout is tomorrow.'), findsOneWidget);
     expect(find.text('Or do it now instead. We show you every step.'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^1 exercise, about \d+ min$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^1 exercise, about \d+\smin$')), findsOneWidget);
     expect(find.text('See the exercises'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     expect(await tester.core(store.activeWorkout), isNull);

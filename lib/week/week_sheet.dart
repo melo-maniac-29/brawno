@@ -122,38 +122,31 @@ class _Week extends StatelessWidget {
           : i == todays
           ? 'today'
           : '';
-      final mark = finished
-          ? c.hot
-          : i == todays && name != null
-          ? c.ink
-          : name != null
-          ? c.planned
-          : null;
       final opens = day.doneWorkout != null || _options(shown, i).isNotEmpty;
       return SheetRow(
+        ruled: i > 0,
         onTap: opens ? () => Navigator.pop(context, i) : null,
         child: Row(
-          spacing: 14,
+          spacing: 12,
           children: [
-            SizedBox(
-              width: 22,
-              height: 14,
-              child: mark == null
-                  ? null
-                  : DecoratedBox(
-                      decoration: ShapeDecoration(color: mark, shape: const CircleBorder()),
-                    ),
-            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name ?? 'Rest', style: AppType.weight(600, 16).copyWith(color: name == null ? c.dim : null)),
+                  Text(
+                    name ?? 'Rest',
+                    style: name == null
+                        ? AppType.say.copyWith(color: c.dim)
+                        : i == todays
+                        ? AppType.weight(600, 17)
+                        : AppType.list,
+                  ),
                   Text(weekdayNames[i], style: small),
                 ],
               ),
             ),
             if (says.isNotEmpty) Text(says, style: small),
+            SizedBox(width: 20, child: finished ? Glyph(Glyphs.check, size: 20, color: c.dim) : null),
           ],
         ),
       );
@@ -187,10 +180,11 @@ class _Day extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         child: Text(routine?.name ?? 'Rest', style: AppType.text.copyWith(color: dim)),
       ),
-      for (final (does, label) in _options(shown, day))
+      for (final (i, (does, label)) in _options(shown, day).indexed)
         SheetRow(
+          ruled: i > 0,
           onTap: () => Navigator.pop(context, does),
-          child: Text(label, style: AppType.weight(650, 16)),
+          child: Text(label, style: AppType.weight(600, 17)),
         ),
       if (!shown.running && day >= shown.today.weekday - 1)
         Padding(

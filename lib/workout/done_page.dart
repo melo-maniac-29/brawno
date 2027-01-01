@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:fit_app/meet/again.dart';
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/progress/going.dart';
 import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/progress/series.dart' show daysBetween;
@@ -19,14 +19,11 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/rows.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/you/past_workout_page.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:fit_app/you/training_alert.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +37,7 @@ typedef _Data = ({
   bool first,
   LastSame? last,
   Going going,
+  List<({Exercise exercise, int grams})> tries,
 });
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
@@ -65,6 +63,69 @@ String? sinceLast(LastSame last, int startedMs) {
     _ => 'on ${then.day} ${monthName(then, dayOf(startedMs))}',
   };
   return more == 0 ? 'The same number of sets as $when.' : '$more more ${more == 1 ? 'set' : 'sets'} than $when.';
+}
+
+/// "22.5 kg", never parted.
+String doneWeight(int grams) {
+  final pounds = settings.value.pounds;
+  return '${formatWeight(grams, pounds: pounds)}\u00a0${weightUnit(pounds: pounds)}';
+}
+
+/// "2 sets, 22.5 kg": what was done of one exercise, and the heaviest of it.
+String doneSaid(Exercise exercise, List<WorkoutSet> done) {
+  final weight = fieldsFor(exercise).contains(Field.weight)
+      ? done.map((s) => s.values.weightGrams).nonNulls.fold(0, max)
+      : 0;
+  final pounds = settings.value.pounds;
+  return [
+    plural(done.length, 'set'),
+    if (weight > 0) '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+  ].join(', ');
+}
+
+/// A name, and what is said of it at the right or, where that does not fit, under it. Opens the
+/// exercise where [id] is given.
+class DoneLine extends StatelessWidget {
+  const DoneLine(this.name, this.said, {super.key, required this.line, required this.label, this.id});
+  final String name, said, label;
+
+  /// A hairline over it.
+  final bool line;
+  final String? id;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = id == null ? null : () => openExercise(context, id!);
+    return Semantics(
+      container: true,
+      button: open != null,
+      excludeSemantics: true,
+      label: label,
+      onTap: open,
+      child: InkWell(
+        onTap: open,
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: line
+              ? BoxDecoration(
+                  border: Border(top: BorderSide(color: context.colors.line)),
+                )
+              : null,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              Text(name, style: AppType.list),
+              Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// What the workout just saved added: the week filling up, what was done and what comes next.
@@ -110,7 +171,17 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         if (w.counts) w.id,
     ];
     final counts = counted.contains(widget.id);
+    // Where every time asked for was done, more weight next time. Two at most.
+    final tries = <({Exercise exercise, int grams})>[];
+    for (final row in workout.exercises) {
+      if (!counts || tries.length == 2) break;
+      if (row.section != Section.workout || !row.sets.any((s) => s.doneAtMs != null)) continue;
+      if (tries.any((t) => t.exercise.id == row.exercise.id)) continue;
+      final grams = await store.nextWeight(exerciseId: row.exercise.id);
+      if (grams != null) tries.add((exercise: row.exercise, grams: grams));
+    }
     return (
+      tries: tries,
       workout: workout,
       week: week,
       routines: await routinesWith(week.routines),
@@ -170,7 +241,10 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     if (await attempt(context, _team!.keepOffered)) showNote(messenger, 'Saved in Plans, Your workouts.');
   }
 
-  Widget get _closing => Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 4), child: BigButton('Close', _close));
+  Widget get _closing => Padding(
+    padding: footPadding,
+    child: BigButton('Close', _close, kind: BigKind.second),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -195,9 +269,11 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
   Widget _body(BuildContext context, _Data data) {
     _arrive();
     final c = context.colors;
-    final dim = AppType.text.copyWith(color: c.dim);
-    final (:workout, :week, :routines, counts: counted, :first, :last, :going) = data;
-    final day = dayOf(workout.startedMs).weekday - 1;
+    final dim = AppType.say.copyWith(color: c.dim);
+    final small = AppType.small.copyWith(color: c.dim);
+    final (:workout, :week, :routines, counts: counted, :first, :last, :going, :tries) = data;
+    final started = dayOf(workout.startedMs);
+    final day = started.weekday - 1;
     final work = [
       for (final e in workout.exercises)
         if (e.section == Section.workout)
@@ -205,6 +281,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     ];
     final sets = work.fold(0, (sum, e) => sum + e.done.length);
     final minutes = max(1, ((workout.endedMs ?? workout.startedMs) - workout.startedMs) ~/ 60000);
+    final long = minutes < 60 ? '$minutes min' : '${minutes ~/ 60} h ${minutes % 60} min';
     final planned = week.week != null;
     bool trained(DayPlan d) => d.doneWorkout != null || d.madeUp;
     final due = week.days.where((d) => d.routineId != null);
@@ -219,19 +296,25 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         : nextWorkout(week, routines.byId, day);
     final bars = barDays(week);
     final filling = bars.indexWhere((d) => d.day == day && (d.doneWorkout != null || d.madeUp));
+    final more = counted && last != null ? sinceLast(last, workout.startedMs) : null;
+    // Once a week, on its first workout, and from four weeks on; with a plan or without.
+    final weeks = counted && going.weeks.length >= 4 && going.weeks.last == 1 ? '${weeksOfText(going)}.' : null;
+    final inWeek = planned && bars.isNotEmpty;
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
-
-    // Nothing that is none is said.
-    final counts = [
-      (minutes, minutes == 1 ? 'minute' : 'minutes'),
-      if (sets > 0) (sets, sets == 1 ? 'set' : 'sets'),
-      if (records.isNotEmpty) (records.length, records.length == 1 ? 'new best' : 'new bests'),
-    ];
+    // A part of the page, a hairline over it.
+    Widget part(List<Widget> children) => Container(
+      margin: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+      padding: const EdgeInsets.only(top: 20),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
     // Without a new best, where the most was done.
     final most = records.isNotEmpty
         ? const <({Exercise exercise, List<WorkoutSet> done})>[]
-        : (work.where((e) => e.done.isNotEmpty).toList()..sort((a, b) => b.done.length - a.done.length)).take(2);
+        : (work.where((e) => e.done.isNotEmpty).toList()..sort((a, b) => b.done.length - a.done.length)).take(3);
 
     // Read as one heading.
     final heading = Semantics(
@@ -246,170 +329,158 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             final up = Curves.easeOut.transform((_moved.value * (_rise + _fillTime) / _rise).clamp(0, 1));
             return Transform.translate(offset: Offset(0, 12 * (1 - up)), child: child);
           },
-          child: Headline('Done.', AppType.day),
+          child: Headline('${workout.name}, done', AppType.day),
         ),
-        top: 24,
+        top: 4,
       ),
     );
-    final actions = Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 32,
-      children: [
-        QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
-        QuietAction('Fix a mistake', _correct),
-        QuietAction(
-          'Share a picture',
-          () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
-        ),
-        if (whole) QuietAction('Share your week', () => openShare(context, () => sharedWeek(dayOf(workout.startedMs)))),
-        if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
-      ],
-    );
-    // With large words or little height they scroll, or little else would be seen.
-    final small = isBigText(context) || MediaQuery.sizeOf(context).height < 700;
     final content = <Widget>[
-      // The week stands at the top and is read last.
-      if (planned && bars.isNotEmpty)
-        Semantics(
-          container: true,
-          traversalChildIdentifier: context,
-          child: across(
-            DayBars(
-              barMarks(bars, -1),
-              onTap: null,
-              from: weekStart(dayOf(workout.startedMs)),
-              filling: filling < 0 ? null : (bar: filling, part: _fill),
-            ),
-            top: 16,
-          ),
+      PageAction(
+        QuietAction(
+          'Share',
+          () => openShare(context, () => sharedWorkout(widget.id), company: () => companyOf(widget.id)),
+          says: 'Share a picture',
+          glyph: Glyphs.share,
         ),
-      const SizedBox(height: 16),
-      heading,
-      const SizedBox(height: 16),
-      if (first) across(Text('That was the first one.', style: AppType.say), top: 8),
-      if (!counted) across(Text('Only the warm-up this time. It is saved.', style: AppType.say), top: 8),
-      across(
-        Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
-        top: 8,
       ),
-      if (whole) across(Text('That is your whole week.', style: dim), top: 14),
-      if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 14),
-      const SizedBox(height: 12),
-      for (final one in records) across(_best(one.exercise, one.set, widget.before[one.exercise.id] ?? const [])),
-      if (counted && last != null)
-        if (sinceLast(last, workout.startedMs) case final said?) across(Text(said, style: AppType.say), top: 14),
-      // Once a week, on its first workout, and from four weeks on.
-      if (counted && going.weeks.length >= 4 && going.weeks.last == 1)
-        across(Text('${weeksOfText(going)}.', style: dim), top: 14),
-      for (final one in most) across(_most(one.exercise, one.done)),
-      Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
-      AgainTogether(widget.id),
-      if (next != null)
-        across(
-          Text(
-            next.day == day && open != null
-                ? 'Still to do today: ${next.routine.name}.'
-                : 'Next is ${next.routine.name}, on ${weekdayNames[next.day]}.',
-            style: dim,
+      across(
+        Text('${weekdayNames[day]}, $long', style: dim, semanticsLabel: '${weekdayNames[day]}, ${_spoken(long)}'),
+        top: 16,
+      ),
+      heading,
+      if (first) across(Text('That was the first one.', style: AppType.say), top: 12),
+      if (!counted) across(Text('Only the warm-up this time. It is saved.', style: AppType.say), top: 12),
+      if (sets > 0) across(Text(['${plural(sets, 'set')}.', ?more].join(' '), style: AppType.say), top: 12),
+      if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 12),
+      if (records.isNotEmpty)
+        part([
+          Semantics(header: true, child: Text('New today', style: AppType.part)),
+          const SizedBox(height: 6),
+          for (final (i, one) in records.take(3).indexed)
+            _best(one.exercise, one.set, widget.before[one.exercise.id] ?? const [], line: i > 0),
+          if (records.length > 3) Text('and ${records.length - 3} more', style: small),
+        ])
+      else if (most.isNotEmpty)
+        part([for (final (i, one) in most.indexed) _most(one.exercise, one.done, line: i > 0)]),
+      if (weeks != null && !inWeek) across(Text(weeks, style: dim), top: 12),
+      if (inWeek)
+        part([
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              Semantics(header: true, child: Text('This week', style: AppType.part)),
+              if (due.isNotEmpty) Text('${due.where(trained).length} of ${due.length} done', style: small),
+            ],
           ),
-          top: 14,
+          const SizedBox(height: 14),
+          DayBars(
+            barMarks(bars, -1),
+            onTap: null,
+            from: weekStart(started),
+            filling: filling < 0 ? null : (bar: filling, part: _fill),
+          ),
+          if (whole) ...[const SizedBox(height: 10), Text('That is your whole week.', style: small)],
+          if (weeks != null) ...[const SizedBox(height: 10), Text(weeks, style: small)],
+          if (next != null) ...[
+            const SizedBox(height: 10),
+            Semantics(
+              container: true,
+              child: Text(
+                next.day == day && open != null
+                    ? 'Still to do today: ${next.routine.name}.'
+                    : 'Next: ${next.routine.name}, on ${weekdayNames[next.day]}.',
+                style: small,
+              ),
+            ),
+          ],
+        ]),
+      if (tries.isNotEmpty)
+        part([
+          Text('Next time, try', style: small),
+          const SizedBox(height: 2),
+          for (final one in tries) _try(context, one.exercise, one.grams),
+        ]),
+      Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 24, 24, 0)),
+      AgainTogether(widget.id),
+      if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.say), top: 24),
+      across(
+        Wrap(
+          spacing: 32,
+          children: [
+            QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
+            QuietAction('Fix a mistake', _correct),
+            if (whole) QuietAction('Share your week', () => openShare(context, () => sharedWeek(started))),
+            if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
+          ],
         ),
-      if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.text), top: 18),
+        top: 16,
+      ),
       TrainingAsk(widget.id),
-      if (small) across(actions, top: 14),
       const SizedBox(height: 16),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Semantics(
-            container: true,
-            explicitChildNodes: true,
-            sortKey: const OrdinalSortKey(1),
-            child: ListView(padding: EdgeInsets.zero, children: content),
-          ),
-        ),
-        Semantics(
-          container: true,
-          explicitChildNodes: true,
-          sortKey: const OrdinalSortKey(2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _closing,
-              if (!small) Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: actions),
-            ],
-          ),
-        ),
-        // The week is read here, after all else.
-        if (planned && bars.isNotEmpty)
-          Semantics(
-            container: true,
-            explicitChildNodes: true,
-            sortKey: const OrdinalSortKey(3),
-            traversalParentIdentifier: context,
-            child: const SizedBox(height: 1),
-          ),
-      ],
+    // A long page ends in its button, so it never covers half a line.
+    return Footed(
+      scrolls: true,
+      foot: BigButton('Close', _close, kind: BigKind.second),
+      children: content,
     );
   }
 
-  /// A large number with what it counts.
-  Widget _count(int number, String what, TextStyle dim) => Semantics(
-    container: true,
-    excludeSemantics: true,
-    label: '$number $what',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Large already: larger words would push the rest off the page.
-        Text(
-          '$number',
-          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-          style: AppType.number(1).copyWith(fontSize: 50, letterSpacing: -2.5, height: 1.05),
-        ),
-        Text(what, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5), style: dim),
-      ],
-    ),
-  );
-
-  Widget _picture(Exercise e) => ExerciseImage(pictureId(e), height: 50);
-
-  /// A new best: the weight at the right where that says it, else the whole of it under the name.
-  Widget _best(Exercise exercise, WorkoutSet set, List<ExerciseRecord> before) {
-    final said = bestText(exercise, set, before);
-    final parts = said.split(', before ');
-    final weighed = const [RecordKind.heaviestWeight, RecordKind.leastAssistance].contains(set.records.first);
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: '${listName(exercise)}, ${_spoken(said)}',
-      child: PictureRow(
-        listName(exercise),
-        picture: _picture(exercise),
-        under: !weighed
-            ? said
-            : parts.length > 1
-            ? 'Your best, before ${parts[1]}'
-            : 'Your best yet',
-        value: weighed ? parts.first : null,
-      ),
-    );
-  }
-
-  Widget _most(Exercise exercise, List<WorkoutSet> done) {
-    final weight = fieldsFor(exercise).contains(Field.weight)
-        ? done.map((s) => s.values.weightGrams).nonNulls.fold(0, max)
-        : 0;
-    final pounds = settings.value.pounds;
-    return PictureRow(
+  /// A new best, in a few words: "47.5 kg, your heaviest yet".
+  Widget _best(Exercise exercise, WorkoutSet set, List<ExerciseRecord> before, {required bool line}) {
+    final value = bestText(exercise, set, before).split(', before ').first;
+    final said = switch (set.records.first) {
+      RecordKind.heaviestWeight => '$value, your heaviest yet',
+      RecordKind.mostReps => '$value, your most yet',
+      RecordKind.longestDuration => '${value.replaceFirst('Longest, ', '')}, your longest yet',
+      RecordKind.longestDistance => '${value.replaceFirst('Furthest, ', '')}, your furthest yet',
+      RecordKind.leastAssistance => '$value, your least yet',
+      // Weight and times together: said as the set that was done, without a sum of the two.
+      RecordKind.oneRepMax || RecordKind.setVolume =>
+        '${doneWeight(set.values.weightGrams ?? 0)}, ${set.values.reps}\u00a0times, your best yet',
+    };
+    return DoneLine(
       listName(exercise),
-      picture: _picture(exercise),
-      under: plural(done.length, 'set'),
-      value: weight == 0 ? null : '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+      said,
+      line: line,
+      label: '${listName(exercise)}, ${_spoken(said)}',
+      id: exercise.id,
+    );
+  }
+
+  Widget _most(Exercise exercise, List<WorkoutSet> done, {required bool line}) {
+    final said = doneSaid(exercise, done);
+    return DoneLine(
+      listName(exercise),
+      said,
+      line: line,
+      label: '${listName(exercise)}, ${_spoken(said)}',
+      id: exercise.id,
+    );
+  }
+
+  Widget _try(BuildContext context, Exercise exercise, int grams) {
+    final pounds = settings.value.pounds;
+    final weight = '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
+    final shown = switch (exercise.kind) {
+      Kind.bodyweightAssisted => '$weight of help',
+      Kind.bodyweightAdded => '$weight extra',
+      _ => weight,
+    };
+    return Text.rich(
+      TextSpan(
+        text: '${listName(exercise)} with $shown.',
+        style: AppType.list,
+        children: [
+          TextSpan(
+            text: ' You did all the times.',
+            style: AppType.say.copyWith(color: context.colors.dim),
+          ),
+        ],
+      ),
     );
   }
 }

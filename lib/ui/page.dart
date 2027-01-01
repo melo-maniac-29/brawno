@@ -11,6 +11,52 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The room around the main button: as wide as the page less 24 a side, in one place on all pages.
+const footPadding = EdgeInsets.fromLTRB(24, 8, 24, 16);
+
+/// On a small phone or with large words a fixed button would cover half a row, so there it scrolls
+/// with the page.
+bool footScrolls(BuildContext context) => isBigText(context) || MediaQuery.sizeOf(context).height < 700;
+
+/// A scrolling page with its button at the bottom, which scrolls along where [footScrolls].
+class Footed extends StatelessWidget {
+  const Footed({super.key, required this.children, required this.foot, this.scrolls});
+  final List<Widget> children;
+  final Widget foot;
+
+  /// Whether the button scrolls with the page; [footScrolls] where not given.
+  final bool? scrolls;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = Padding(padding: footPadding, child: foot);
+    if (!(scrolls ?? footScrolls(context))) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(padding: EdgeInsets.zero, children: children),
+          ),
+          bottom,
+        ],
+      );
+    }
+    return CustomScrollView(
+      slivers: [
+        SliverList.list(children: children),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [bottom],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Whether the text is so large that side by side no longer works.
 bool isBigText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 13;
 
@@ -121,7 +167,7 @@ class _LoaderState<T> extends State<Loader<T>> {
               children: [
                 ?widget.header,
                 const Expanded(child: SingleChildScrollView(child: _NotLoaded())),
-                Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: _again()),
+                Padding(padding: footPadding, child: _again()),
               ],
             )
           : _inPart(),
@@ -316,7 +362,7 @@ class SubPage extends StatelessWidget {
     bottomNavigationBar: foot == null
         ? null
         : SafeArea(
-            child: Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 16), child: foot),
+            child: Padding(padding: footPadding, child: foot),
           ),
   );
 }
@@ -339,7 +385,7 @@ class Say extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+    padding: footPadding,
     child: Text(text, style: AppType.say),
   );
 }

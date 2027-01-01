@@ -3,16 +3,13 @@ library;
 
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/how.dart';
-import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
-import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/amount.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/set_words.dart';
@@ -99,29 +96,17 @@ class _SwapState extends State<_Swap> {
           }
           return Column(
             children: [
-              for (final (exercise, note) in loaded.data ?? const <(Exercise, String)>[])
+              for (final (i, (exercise, note)) in (loaded.data ?? const <(Exercise, String)>[]).indexed)
                 SheetRow(
+                  ruled: i > 0,
                   onTap: () => Navigator.pop(context, (id: exercise.id)),
-                  minHeight: 92,
-                  child: Row(
-                    spacing: 16,
+                  minHeight: 64,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Large words need the width.
-                      SizedBox(
-                        width: isBigText(context) ? 56 : 88,
-                        height: isBigText(context) ? 56 : 80,
-                        child: ExerciseImage(pictureId(exercise)),
-                      ),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(listName(exercise), style: AppType.weight(600, 16)),
-                            Text(note, style: small),
-                          ],
-                        ),
-                      ),
+                      Text(listName(exercise), style: AppType.weight(600, 17)),
+                      Text(note, style: small),
                     ],
                   ),
                 ),
@@ -131,18 +116,20 @@ class _SwapState extends State<_Swap> {
       ),
       if (later != null)
         SheetRow(
+          ruled: true,
           onTap: () => Navigator.pop(context, (id: null)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Do it later', style: AppType.weight(650, 16)),
+              Text('Do it later', style: AppType.weight(600, 17)),
               Text('Go on with ${listName(later.exercise)}', style: small),
             ],
           ),
         ),
       SheetRow(
+        ruled: true,
         onTap: () => Navigator.pop(context, (id: '')),
-        child: Text('Choose another exercise', style: AppType.weight(650, 16)),
+        child: Text('Choose another exercise', style: AppType.weight(600, 17)),
       ),
     ]);
   }

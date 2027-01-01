@@ -3,12 +3,14 @@ library;
 
 import 'dart:async';
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/done_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/set_page.dart';
@@ -24,6 +26,7 @@ class _End extends StatelessWidget {
     this.action,
     this.choice,
     this.left,
+    this.did = const [],
   });
   final WorkoutHeader header;
   final Widget button;
@@ -32,6 +35,9 @@ class _End extends StatelessWidget {
 
   /// What stays undone today.
   final String? left;
+
+  /// A row for each exercise with a set done.
+  final List<Widget> did;
 
   /// What is to be chosen before the button, at the foot of the room above it.
   final Widget? choice;
@@ -59,6 +65,8 @@ class _End extends StatelessWidget {
                       const SizedBox(height: 10),
                       readAt(2, Text(left, style: AppType.text.copyWith(color: context.colors.dim))),
                     ],
+                    if (did.isNotEmpty) const SizedBox(height: 20),
+                    ...did,
                   ],
                 ),
               ),
@@ -71,9 +79,11 @@ class _End extends StatelessWidget {
     final foot = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 0), child: readAt(1, button)),
+        Padding(
+          padding: footPadding.copyWith(bottom: action == null ? null : 0),
+          child: readAt(1, button),
+        ),
         if (action case final action?) Center(child: readAt(2, action)),
-        const SizedBox(height: 12),
       ],
     );
     return WorkoutFrame(header: header, body: body, foot: foot);
@@ -126,6 +136,19 @@ class _AllDonePageState extends State<AllDonePage> {
     return _End(
       header: WorkoutHeader(actions, undo: widget.undo, right: placeButton(actions, workout, widget.last)),
       title: any ? 'All done' : 'Nothing left',
+      did: [
+        for (final e in work.isEmpty ? workout.exercises : work)
+          if ([...e.sets.where((s) => s.doneAtMs != null)] case final did when did.isNotEmpty)
+            readAt(
+              2,
+              DoneLine(
+                listName(e.exercise),
+                doneSaid(e.exercise, did),
+                line: true,
+                label: '${listName(e.exercise)}, ${doneSaid(e.exercise, did)}',
+              ),
+            ),
+      ],
       line: !any
           ? 'You left all of it for another day.'
           : earlier == null

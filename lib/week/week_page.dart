@@ -206,7 +206,7 @@ class _WeekPageState extends State<WeekPage> {
               ),
             ),
             // The button stays at the bottom, where a note lands above it and not on it.
-            bottomNavigationBar: SafeArea(child: _foot(context, data)),
+            bottomNavigationBar: footScrolls(context) ? null : SafeArea(child: _foot(context, data)),
           );
         },
       ),
@@ -245,6 +245,7 @@ class _WeekPageState extends State<WeekPage> {
             ],
           ),
         ),
+        if (footScrolls(context)) _foot(context, data),
       ],
     );
   }
@@ -375,7 +376,7 @@ class _WeekPageState extends State<WeekPage> {
     final week = data.week;
     final use = week.days.every((d) => d == null) ? null : () => _use(week, data.routines);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: footPadding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -489,14 +490,12 @@ class PlanDayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
     final big = isBigText(context);
-    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.weight(600, 16));
+    final dayName = Text(weekdayNames[day].substring(0, 3), style: AppType.small.copyWith(color: dim));
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        name == null
-            ? Text('Rest', style: AppType.weight(400, 19).copyWith(color: dim, height: 1.2))
-            : Text(name!, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+        name == null ? Text('Rest', style: AppType.say.copyWith(color: dim)) : Text(name!, style: AppType.list),
         if (under != null) Text(under!, style: AppType.small.copyWith(color: dim)),
       ],
     );
@@ -509,13 +508,17 @@ class PlanDayRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 78),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 64),
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.colors.line)),
+          ),
           child: Row(
             spacing: 8,
             children: [
               // With large words the day stands above the name.
-              if (!big) SizedBox(width: 45, child: dayName),
+              if (!big) SizedBox(width: 48, child: dayName),
               Expanded(
                 child: big ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [dayName, words]) : words,
               ),
