@@ -424,6 +424,7 @@ void main() {
     await tester.finishNow();
     await tester.tapOn(find.widgetWithText(BigButton, 'Finish'));
     expect(await tester.core(store.routines), isEmpty);
+    await tester.tapOn(find.text('More'));
     await tester.tapOn(find.text('Save this workout'));
     expect((await tester.core(store.routines)).single.name, 'Push together');
     expect(find.text('Saved in Plans, Your workouts.'), findsOneWidget);

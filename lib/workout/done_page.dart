@@ -223,6 +223,17 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     if (await attempt(context, () => store.editWorkout(workout: edited))) dataChanged.value++;
   }
 
+  /// What else can be done with the workout just saved. [week] is its week, if that is whole now.
+  Future<void> _more(Workout workout, {DateTime? week}) async {
+    final what = await choose<VoidCallback>(context, 'More', [
+      (workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
+      ('Fix a mistake', _correct),
+      if (week != null) ('Share your week', () => openShare(context, () => sharedWeek(week))),
+      if (_team?.keepOffer?.workout == widget.id) ('Save this workout', _keep),
+    ]);
+    if (mounted) what?.call();
+  }
+
   /// The workout as it stands in the history. Deleted there, there is nothing left to show here.
   Future<void> _correct() async {
     if (!ModalRoute.of(context)!.isCurrent) return;
@@ -406,18 +417,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 24, 24, 0)),
       AgainTogether(widget.id),
       if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.say), top: 24),
-      across(
-        Wrap(
-          spacing: 32,
-          children: [
-            QuietAction(workout.notes.isEmpty ? 'Add a note' : 'Change the note', () => _note(workout)),
-            QuietAction('Fix a mistake', _correct),
-            if (whole) QuietAction('Share your week', () => openShare(context, () => sharedWeek(started))),
-            if (_team?.keepOffer?.workout == widget.id) QuietAction('Save this workout', _keep),
-          ],
-        ),
-        top: 16,
-      ),
+      // One quiet word under the result: the rest is behind it, so that nothing reads as homework.
+      across(QuietAction('More', () => _more(workout, week: whole ? started : null)), top: 16),
       BackupAsk(widget.id),
       TrainingAsk(widget.id),
       const SizedBox(height: 16),
