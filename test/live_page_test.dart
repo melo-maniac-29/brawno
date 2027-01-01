@@ -856,7 +856,7 @@ void main() {
     await tester.ready();
     // Last time stands under the name, in one line.
     expect(find.text('Earlier today: 45 kg, 10 times'), findsOneWidget);
-    expect(find.text('10 every time. Try 2.5 kg more.'), findsOneWidget);
+    expect(find.text('You did all 10. Try 2.5 kg more.'), findsOneWidget);
     expect(number('47.5 kilograms'), findsOneWidget);
   });
 

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1535190616;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1398547828;
 
 // Section: executor
 
@@ -2862,7 +2862,7 @@ fn wire__crate__api__store__muscle_sets_impl(
         },
     )
 }
-fn wire__crate__api__store__next_weight_impl(
+fn wire__crate__api__store__next_step_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2870,7 +2870,7 @@ fn wire__crate__api__store__next_weight_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "next_weight",
+            debug_name: "next_step",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -2889,7 +2889,7 @@ fn wire__crate__api__store__next_weight_impl(
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::store::next_weight(api_exercise_id)?;
+                        let output_ok = crate::api::store::next_step(api_exercise_id)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -8325,7 +8325,7 @@ fn pde_ffi_dispatcher_primary_impl(
         75 => wire__crate__api__store__move_exercise_impl(port, ptr, rust_vec_len, data_len),
         76 => wire__crate__api__store__move_routine_impl(port, ptr, rust_vec_len, data_len),
         77 => wire__crate__api__store__muscle_sets_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__store__next_weight_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__store__next_step_impl(port, ptr, rust_vec_len, data_len),
         79 => wire__crate__api__store__offered_weights_impl(port, ptr, rust_vec_len, data_len),
         80 => wire__crate__api__store__open_book_impl(port, ptr, rust_vec_len, data_len),
         81 => wire__crate__api__store__open_store_impl(port, ptr, rust_vec_len, data_len),

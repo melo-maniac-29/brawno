@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1535190616;
+  int get rustContentHash => -1398547828;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -399,7 +399,7 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 toMs,
   });
 
-  Future<PlatformInt64?> crateApiStoreNextWeight({required String exerciseId});
+  Future<StepUp?> crateApiStoreNextStep({required String exerciseId});
 
   Future<List<PlatformInt64?>> crateApiStoreOfferedWeights({
     required PlatformInt64 routineId,
@@ -3231,7 +3231,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<PlatformInt64?> crateApiStoreNextWeight({required String exerciseId}) {
+  Future<StepUp?> crateApiStoreNextStep({required String exerciseId}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -3245,18 +3245,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
+          decodeSuccessData: sse_decode_opt_box_autoadd_step_up,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiStoreNextWeightConstMeta,
+        constMeta: kCrateApiStoreNextStepConstMeta,
         argValues: [exerciseId],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiStoreNextWeightConstMeta =>
-      const TaskConstMeta(debugName: "next_weight", argNames: ["exerciseId"]);
+  TaskConstMeta get kCrateApiStoreNextStepConstMeta =>
+      const TaskConstMeta(debugName: "next_step", argNames: ["exerciseId"]);
 
   @override
   Future<List<PlatformInt64?>> crateApiStoreOfferedWeights({

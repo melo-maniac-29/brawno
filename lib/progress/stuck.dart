@@ -10,9 +10,10 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// "Next time: 47.5 kg. You did all the times." Nothing where it is not yet time.
+/// "Next time: 47.5 kg. You did all 10, three times." Nothing where it is not yet time.
 class NextWeight extends StatelessWidget {
   const NextWeight(this.exercise, {super.key});
   final Exercise exercise;
@@ -20,14 +21,15 @@ class NextWeight extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Loader(
     part: true,
-    load: () async => (grams: await store.nextWeight(exerciseId: exercise.id)),
-    builder: (context, found) => found.grams == null
+    load: () async => (step: await store.nextStep(exerciseId: exercise.id)),
+    builder: (context, found) => found.step == null
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
             child: Text(
-              'Next time: ${valueText(Measure.weight, exercise, found.grams!)}'
-              '${exercise.kind == Kind.bodyweightAssisted ? ' of help' : ''}. You did all the times.',
+              'Next time: ${valueText(Measure.weight, exercise, nextGrams(found.step!))}'
+              '${exercise.kind == Kind.bodyweightAssisted ? ' of help' : ''}. '
+              '${reachedWords(exercise, [for (final n in found.step!.lastReps) n.toInt()])}',
               style: AppType.weight(600, 17),
             ),
           ),

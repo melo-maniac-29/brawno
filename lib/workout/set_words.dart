@@ -76,11 +76,26 @@ String underNumbers(WorkoutExercise row, int at) => switch (row.sets[at].setType
   SetType.normal => row.exercise.kind == Kind.bodyweightReps ? 'Body weight.' : '',
 };
 
+/// The weight a step leads to.
+int nextGrams(StepUp step) => (step.lastWeightGrams + step.stepGrams).toInt();
+
+/// Why the next weight is due, from the sets of last time: "You did all 10, three times." The same
+/// words wherever the app gives that reason. Only exercises counted in times get a next weight.
+String reachedWords(Exercise e, List<int> reps) {
+  if (reps.isEmpty || reps.toSet().length > 1) return 'You reached the number in every set.';
+  final all = 'You did all ${reps.first}${isOneSided(e.id) ? ' each side' : ''}';
+  return switch (reps.length) {
+    1 => '$all.',
+    2 => '$all, twice.',
+    3 => '$all, three times.',
+    final sets => '$all, $sets times.',
+  };
+}
+
 /// Why more weight, or less help, is offered. Where the step is not one a bar takes, as after a
 /// change of unit, it names the weight.
 String reasonFor(Exercise e, StepUp step) {
-  final reps = step.lastReps.toSet();
-  final said = reps.length == 1 ? '${reps.single} every time.' : 'You did all the times.';
+  final said = reachedWords(e, [for (final n in step.lastReps) n.toInt()]);
   final grams = step.stepGrams.toInt(), less = grams < 0;
   // Half a kilo or 2.5 lb, give or take the whole grams it is kept in.
   final grains = grams.abs() / (_pounds ? gramsPerPound * 2.5 : 500);

@@ -270,6 +270,9 @@ fn the_next_weight_is_said_when_every_set_reached_the_top() {
     }
     finish_all(&mut s, DAY + 60_000);
     assert_eq!(s.next_weight("press").unwrap(), Some(42_500));
+    let step = s.next_step("press").unwrap().unwrap();
+    assert_eq!(step.last_weight_grams + step.step_grams, 42_500);
+    assert!(!step.last_reps.is_empty(), "the times it comes from");
 }
 
 #[test]

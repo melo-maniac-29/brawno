@@ -290,8 +290,13 @@ void main() {
     ]);
     expect(heard[6], startsWith('Dumbbell press'));
     expect(heard[7], 'This week');
-    expect(heard, containsAllInOrder(['Next: Push, on Friday.', 'Add a note', 'Fix a mistake', 'Close']));
-    expect(heard, isNot(contains('Share your week')), reason: 'the week is not whole yet');
+    // Under the result one quiet word, not a list of things to do.
+    expect(heard, containsAllInOrder(['Next: Push, on Friday.', 'More', 'Close']));
+    expect(heard, isNot(contains('Add a note')));
+    await tester.hit(find.text('More'));
+    expect(find.text('Add a note'), findsOneWidget);
+    expect(find.text('Fix a mistake'), findsOneWidget);
+    expect(find.text('Share your week'), findsNothing, reason: 'the week is not whole yet');
     handle.dispose();
   });
 
@@ -304,6 +309,7 @@ void main() {
     await tester.finishAfter(1);
     await tester.save();
     expect(find.text('That is your whole week.'), findsOneWidget);
+    await tester.hit(find.text('More'));
     expect(find.text('Share your week'), findsOneWidget);
     expect(find.text('Next: Push, on Monday.'), findsOneWidget);
   });
@@ -474,10 +480,12 @@ void main() {
   testWidgets('a note is added after saving, shown, and can be changed', (tester) async {
     await tester.finishAfter(1);
     await tester.save();
+    await tester.hit(find.text('More'));
     await tester.hit(find.text('Add a note'));
     await tester.enterText(find.byType(TextField), 'Left shoulder felt better.');
     await tester.hit(find.widgetWithText(BigButton, 'Save'));
     expect(find.text('“Left shoulder felt better.”'), findsOneWidget);
+    await tester.hit(find.text('More'));
     expect(find.text('Add a note'), findsNothing);
     await tester.hit(find.text('Change the note'));
     expect(find.widgetWithText(TextField, 'Left shoulder felt better.'), findsOneWidget);
@@ -493,6 +501,7 @@ void main() {
   testWidgets('Correct it opens the workout, and deleting it there closes this page too', (tester) async {
     await tester.finishAfter(1);
     await tester.save();
+    await tester.hit(find.text('More'));
     await tester.hit(find.text('Fix a mistake'));
     expect(find.byType(PastWorkoutPage), findsOneWidget);
     await tester.hit(find.text('Delete'));

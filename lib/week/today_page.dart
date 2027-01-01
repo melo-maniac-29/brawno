@@ -11,7 +11,6 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/changes.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
-import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -365,13 +364,12 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               'A shorter one today',
               'Only the first $_short exercises, about ${routineMinutes(shorter, data.routines.exercises)}\u00a0min',
             ),
-          (_Else.another, 'Another workout', 'From your plan, or a single one'),
-          (_Else.look, 'The whole workout', _holds(data, routine)),
-          (_Else.rest, 'Rest today', 'Only this date changes'),
+          // At most four, in the order of a bad day. Another workout is in Plans and behind the week
+          // above; training together is in Friends.
+          if (!data.lighter) (_Else.lighter, 'A lighter one today', 'Less weight, one set less'),
           if (tomorrow != null && tomorrow.routineId == null && !tomorrow.changed)
             (_Else.move, 'Move it to tomorrow', '${weekdayNames[todays + 1]} has nothing yet'),
-          if (old && !data.lighter) (_Else.lighter, 'Make it lighter', 'Less weight, one set less'),
-          if (team != null && !team!.attached) (_Else.together, 'Train together', 'With friends, now'),
+          (_Else.rest, 'Rest today', 'Only this date changes'),
         ].indexed)
           ValueRow(name, under: under, forward: true, line: i > 0, onTap: () => Navigator.pop(context, does)),
       ]),
@@ -380,10 +378,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     switch (choice) {
       case _Else.shorter:
         return openWorkout(context, routineId: routine.id, lighter: data.lighter, shorter: true);
-      case _Else.another:
-        return somethingElse(context, date, todays: true);
-      case _Else.look:
-        return _open(RoutinePage(routine.id));
       case _Else.rest:
         return changeDates(context, () => store.setDate(date: dateText(date), routineId: null));
       case _Else.move:
@@ -397,9 +391,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           ),
         );
       case _Else.lighter:
-        setState(() => _full = null);
-      case _Else.together:
-        return openMake(context, routine: (name: routine.name, save: () async => routine.id), now: true);
+        // Back from a long break the page shows the lighter day first; on any other day it starts.
+        if (old) return setState(() => _full = null);
+        return openWorkout(context, routineId: routine.id, lighter: true);
     }
   }
 
@@ -742,7 +736,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 /// How many exercises a shorter day keeps, as the core's `SHORT`.
 const _short = 4;
 
-enum _Else { shorter, another, look, rest, move, lighter, together }
+enum _Else { shorter, lighter, move, rest }
 
 /// A part of the page that is read at this place, whatever stands above it.
 Widget _read(double order, Widget child) =>

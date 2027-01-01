@@ -47,7 +47,11 @@ void main() {
   }
 
   /// Both questions where the Done page has them.
-  Widget page(int workout) => Scaffold(body: Column(children: [BackupAsk(workout), TrainingAsk(workout)]));
+  Widget page(int workout) => Scaffold(
+    body: SingleChildScrollView(
+      child: Column(children: [OwnPlanNote(workout), BackupAsk(workout), TrainingAsk(workout)]),
+    ),
+  );
 
   test('the order: the rest alert, the backup, the training days, then nothing, and never two at once', () {
     expect(Ask.values, [Ask.restAlert, Ask.backup, Ask.trainingDays]);
@@ -116,6 +120,28 @@ void main() {
     await tester.show(page(second));
     await tester.answer();
     expect(find.text('Keep your workouts safe?'), findsNothing);
+  });
+
+  testWidgets('someone with a plan of their own is told once what stays, on the first Done page', (tester) async {
+    final own = await tester.workoutOf('Mine', 'barbell-squat');
+    final first = await tester.done(own, 0);
+    await tester.show(page(first), textScale: 2);
+    await tester.answer();
+    expect(find.text(ownPlanWords), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final second = await tester.done(own, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.show(page(second));
+    await tester.answer();
+    expect(find.text(ownPlanWords), findsNothing);
+  });
+
+  testWidgets('someone who took a plan is not told', (tester) async {
+    final week = await tester.usualWeek();
+    final first = await tester.done(week.push, 0);
+    await tester.show(page(first));
+    await tester.answer();
+    expect(find.text(ownPlanWords), findsNothing);
   });
 
   testWidgets('it fits a narrow phone with large text', (tester) async {

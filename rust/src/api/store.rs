@@ -360,8 +360,8 @@ pub fn stuck(exercise_id: String, now_ms: i64) -> Result<Option<Stuck>> {
     with(|s| s.stuck(&exercise_id, now_ms))
 }
 
-pub fn next_weight(exercise_id: String) -> Result<Option<i64>> {
-    with(|s| s.next_weight(&exercise_id))
+pub fn next_step(exercise_id: String) -> Result<Option<StepUp>> {
+    with(|s| s.next_step(&exercise_id))
 }
 
 pub fn rest_taken(exercise_id: String) -> Result<Option<i64>> {
