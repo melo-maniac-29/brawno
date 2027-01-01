@@ -53,7 +53,7 @@ extension on WidgetTester {
   }
 
   Future<void> toBorn({String month = 'May', required String year}) async {
-    await tapOn(find.text('Choose a month'));
+    await tapOn(find.text('Choose'));
     await tapOn(find.text(month));
     await enterText(find.byType(TextField), year);
     await pump();

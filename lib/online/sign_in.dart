@@ -71,7 +71,7 @@ class BirthFields extends StatelessWidget {
           child: Row(
             spacing: 8,
             children: [
-              Expanded(child: Text(month == null ? 'Choose a month' : monthsOfYear[month! - 1], style: AppType.text)),
+              Expanded(child: Text(month == null ? 'Choose' : monthsOfYear[month! - 1], style: AppType.text)),
               Glyph(Glyphs.down, size: 16, color: c.dim),
             ],
           ),

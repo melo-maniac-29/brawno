@@ -207,7 +207,7 @@ void main() {
     await tester.see('When were you born?');
     await tester.tapText('Continue');
     await tester.see('Choose a month. Type the year, like 1990.');
-    await tester.tapText('Choose a month');
+    await tester.tapText('Choose');
     await tester.tapText('March');
     await tester.enterText(find.byType(TextField).last, '1956');
     await tester.tapText('Continue');
@@ -349,7 +349,7 @@ void main() {
     await tester.load(const Scaffold(body: TrainWithOthers()));
     await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
-    await tester.tapText('Choose a month');
+    await tester.tapText('Choose');
     await tester.tapText('March');
     await tester.enterText(find.byType(TextField).last, '1956');
     await tester.tapText('Continue');
