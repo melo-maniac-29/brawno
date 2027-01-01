@@ -4,7 +4,7 @@ library;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart' show isBigText;
+import 'package:fit_app/ui/page.dart' show footScrolls, isBigText;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
