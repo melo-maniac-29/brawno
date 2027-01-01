@@ -7,7 +7,7 @@ import 'package:fit_app/progress/records.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart' show isBigText;
+import 'package:fit_app/ui/page.dart' show footPadding, isBigText;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -150,7 +150,7 @@ class RestPage extends StatelessWidget {
     ];
     final stacked = isBigText(context) || size.width < 340;
     final buttons = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+      padding: footPadding,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.5,
         // Large words and the narrowest phones: one above the other, each across the page.

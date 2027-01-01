@@ -206,7 +206,7 @@ class _WeekPageState extends State<WeekPage> {
               ),
             ),
             // The button stays at the bottom, where a note lands above it and not on it.
-            bottomNavigationBar: SafeArea(child: _foot(context, data)),
+            bottomNavigationBar: footScrolls(context) ? null : SafeArea(child: _foot(context, data)),
           );
         },
       ),
@@ -245,6 +245,7 @@ class _WeekPageState extends State<WeekPage> {
             ],
           ),
         ),
+        if (footScrolls(context)) _foot(context, data),
       ],
     );
   }
@@ -375,7 +376,7 @@ class _WeekPageState extends State<WeekPage> {
     final week = data.week;
     final use = week.days.every((d) => d == null) ? null : () => _use(week, data.routines);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+      padding: footPadding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

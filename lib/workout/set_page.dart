@@ -3,9 +3,13 @@ library;
 
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/series.dart' show daysBetween;
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/sheet.dart';
@@ -136,7 +140,7 @@ class SetPage extends StatelessWidget {
     Widget scroll(List<Widget> children) => SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
-    final button = Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 12), child: readAt(1, _button(context)));
+    final button = Padding(padding: footPadding, child: readAt(1, _button(context)));
     if (side) {
       // Two halves: what it is on the left, what to do on the right.
       return SafeArea(
@@ -167,6 +171,28 @@ class SetPage extends StatelessWidget {
       );
     }
     return WorkoutFrame(header: header, body: scroll([...top, ...middle]), foot: button);
+  }
+
+  /// When the workout that "last time" is read from started.
+  Future<int?> _lastDay() async {
+    final last = await store.exerciseHistory(
+      exerciseId: row.exercise.id,
+      limit: 1,
+      workOnly: row.section == Section.workout,
+    );
+    return last.firstOrNull?.startedMs;
+  }
+
+  /// "Last Tuesday", and "Last time" until the day is known.
+  String _dayWas(int? then) {
+    if (then == null) return 'Last time';
+    final day = dayOf(then), now = dayOf(live.workout!.startedMs);
+    return switch (daysBetween(then, live.workout!.startedMs)) {
+      0 => 'Earlier today',
+      1 => 'Yesterday',
+      <= 7 => 'Last ${weekdayNames[day.weekday - 1]}',
+      _ => 'On ${day.day} ${monthName(day, now)}',
+    };
   }
 
   /// The name, and under it what is worth knowing before the set.
@@ -200,7 +226,15 @@ class SetPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          if (before.isNotEmpty) readAt(2, Text('Last time: $before', style: dim)),
+          if (before.isNotEmpty)
+            readAt(
+              2,
+              FutureBuilder(
+                key: ValueKey(row.exercise.id),
+                future: _lastDay(),
+                builder: (context, at) => Text('${_dayWas(at.data)}: $before', style: dim),
+              ),
+            ),
           // The first three times, how it is done.
           if (how != null) readAt(2, Text(how, style: dim)),
           if (row.notes.isNotEmpty) readAt(3, Text(row.notes, style: dim)),

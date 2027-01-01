@@ -291,7 +291,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   /// "Warm-up, 6 exercises, stretch, about 40 min".
   String _holds(_Data data, Routine routine) =>
-      '${_parts(routine)}, about ${routineMinutes(routine, data.routines.exercises)} min';
+      '${_parts(routine)}, about ${routineMinutes(routine, data.routines.exercises)}\u00a0min';
 
   Widget _training(BuildContext context, _Data data, DayPlan day, Routine routine, DoneWorkout? other) {
     final first = data.last == null;
@@ -357,7 +357,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             (
               _Else.shorter,
               'A shorter one today',
-              'Only the first $_short exercises, about ${routineMinutes(shorter, data.routines.exercises)} min',
+              'Only the first $_short exercises, about ${routineMinutes(shorter, data.routines.exercises)}\u00a0min',
             ),
           (_Else.another, 'Another workout', 'From your plan, or a single one'),
           (_Else.look, 'The whole workout', _holds(data, routine)),

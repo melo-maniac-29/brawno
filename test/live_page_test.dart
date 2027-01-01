@@ -446,6 +446,8 @@ void main() {
     await tester.hit(done());
     expect(find.text('All done'), findsOneWidget);
     expect(find.text('1 set in 1 min'), findsOneWidget);
+    // What was done, a row for each exercise.
+    expect(find.text('1 set, 22.5 kg'), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Finish'), findsOneWidget);
     expect(find.text('Add an exercise'), findsOneWidget);
     await tester.hit(find.text('Undo'));
@@ -852,7 +854,7 @@ void main() {
     await tester.show(const LivePage());
     await tester.ready();
     // Last time stands under the name, in one line.
-    expect(find.text('Last time: 45 kg, 10 times'), findsOneWidget);
+    expect(find.text('Earlier today: 45 kg, 10 times'), findsOneWidget);
     expect(find.text('10 every time. Try 2.5 kg more.'), findsOneWidget);
     expect(number('47.5 kilograms'), findsOneWidget);
   });

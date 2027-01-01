@@ -353,8 +353,8 @@ void main() {
   });
 
   for (final (grams, reps, said) in [
-    (27500, 10, 'Best weight and times together, 27.5 kg × 10'),
-    (20000, 16, 'Most lifted in one set, 20 kg × 16'),
+    (27500, 10, '27.5\u00a0kg, 10\u00a0times, your best yet'),
+    (20000, 16, '20\u00a0kg, 16\u00a0times, your best yet'),
   ]) {
     testWidgets('a best that is not the heaviest says what is best: $said', (tester) async {
       await tester.runAsync(() async {
@@ -549,12 +549,13 @@ void main() {
       await tester.answer();
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.widgetWithText(BigButton, 'Close')).bottom, lessThanOrEqualTo(640));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
-      await tester.pump();
+      // Here the button scrolls with the page, and is at its end.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.widgetWithText(BigButton, 'Close')).bottom, lessThanOrEqualTo(640));
     }
     handle.dispose();
   });

@@ -64,6 +64,69 @@ String? sinceLast(LastSame last, int startedMs) {
   return more == 0 ? 'The same number of sets as $when.' : '$more more ${more == 1 ? 'set' : 'sets'} than $when.';
 }
 
+/// "22.5 kg", never parted.
+String doneWeight(int grams) {
+  final pounds = settings.value.pounds;
+  return '${formatWeight(grams, pounds: pounds)}\u00a0${weightUnit(pounds: pounds)}';
+}
+
+/// "2 sets, 22.5 kg": what was done of one exercise, and the heaviest of it.
+String doneSaid(Exercise exercise, List<WorkoutSet> done) {
+  final weight = fieldsFor(exercise).contains(Field.weight)
+      ? done.map((s) => s.values.weightGrams).nonNulls.fold(0, max)
+      : 0;
+  final pounds = settings.value.pounds;
+  return [
+    plural(done.length, 'set'),
+    if (weight > 0) '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',
+  ].join(', ');
+}
+
+/// A name, and what is said of it at the right or, where that does not fit, under it. Opens the
+/// exercise where [id] is given.
+class DoneLine extends StatelessWidget {
+  const DoneLine(this.name, this.said, {super.key, required this.line, required this.label, this.id});
+  final String name, said, label;
+
+  /// A hairline over it.
+  final bool line;
+  final String? id;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = id == null ? null : () => openExercise(context, id!);
+    return Semantics(
+      container: true,
+      button: open != null,
+      excludeSemantics: true,
+      label: label,
+      onTap: open,
+      child: InkWell(
+        onTap: open,
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: line
+              ? BoxDecoration(
+                  border: Border(top: BorderSide(color: context.colors.line)),
+                )
+              : null,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              Text(name, style: AppType.list),
+              Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// What the workout just saved added: the week filling up, what was done and what comes next.
 class DonePage extends StatefulWidget {
   const DonePage(this.id, {super.key, required this.before});
@@ -178,7 +241,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
   }
 
   Widget get _closing => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+    padding: footPadding,
     child: BigButton('Close', _close, kind: BigKind.second),
   );
 
@@ -356,47 +419,13 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       const SizedBox(height: 16),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: ListView(padding: EdgeInsets.zero, children: content),
-        ),
-        _closing,
-      ],
+    // A long page ends in its button, so it never covers half a line.
+    return Footed(
+      scrolls: true,
+      foot: BigButton('Close', _close, kind: BigKind.second),
+      children: content,
     );
   }
-
-  /// A name, and what is said of it at the right or, where that does not fit, under it.
-  Widget _line(String name, String said, {required bool line, required String label, String? id}) => Semantics(
-    container: true,
-    button: true,
-    excludeSemantics: true,
-    label: label,
-    onTap: id == null ? null : () => openExercise(context, id),
-    child: InkWell(
-      onTap: id == null ? null : () => openExercise(context, id),
-      child: Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: line
-            ? BoxDecoration(
-                border: Border(top: BorderSide(color: context.colors.line)),
-              )
-            : null,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(name, style: AppType.list),
-            Text(said, style: AppType.small.copyWith(color: context.colors.dim)),
-          ],
-        ),
-      ),
-    ),
-  );
 
   /// A new best, in a few words: "47.5 kg, your heaviest yet".
   Widget _best(Exercise exercise, WorkoutSet set, List<ExerciseRecord> before, {required bool line}) {
@@ -407,9 +436,11 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       RecordKind.longestDuration => '${value.replaceFirst('Longest, ', '')}, your longest yet',
       RecordKind.longestDistance => '${value.replaceFirst('Furthest, ', '')}, your furthest yet',
       RecordKind.leastAssistance => '$value, your least yet',
-      RecordKind.oneRepMax || RecordKind.setVolume => value,
+      // Weight and times together: said as the set that was done, without a sum of the two.
+      RecordKind.oneRepMax || RecordKind.setVolume =>
+        '${doneWeight(set.values.weightGrams ?? 0)}, ${set.values.reps}\u00a0times, your best yet',
     };
-    return _line(
+    return DoneLine(
       listName(exercise),
       said,
       line: line,
@@ -419,15 +450,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
   }
 
   Widget _most(Exercise exercise, List<WorkoutSet> done, {required bool line}) {
-    final weight = fieldsFor(exercise).contains(Field.weight)
-        ? done.map((s) => s.values.weightGrams).nonNulls.fold(0, max)
-        : 0;
-    final pounds = settings.value.pounds;
-    final said = [
-      plural(done.length, 'set'),
-      if (weight > 0) '${formatWeight(weight, pounds: pounds)} ${weightUnit(pounds: pounds)}',
-    ].join(', ');
-    return _line(
+    final said = doneSaid(exercise, done);
+    return DoneLine(
       listName(exercise),
       said,
       line: line,

@@ -75,8 +75,7 @@ void main() {
     await tester.finishNow();
     await tester.hit(find.widgetWithText(BigButton, 'Finish').last);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Your best, before 20 kg'), findsOneWidget);
-    expect(find.text('25 kg'), findsOneWidget);
+    expect(find.text('25 kg, your heaviest yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final id = await tester.runAsync(() async => (await store.workouts(limit: 1)).single.id);
