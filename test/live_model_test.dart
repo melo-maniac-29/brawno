@@ -204,6 +204,6 @@ void main() {
 
 class _BrokenAlert extends FakeAlert {
   @override
-  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false}) async =>
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false, String? clock}) async =>
       throw StateError('no');
 }

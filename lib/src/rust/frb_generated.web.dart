@@ -167,6 +167,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  Feel dco_decode_feel(dynamic raw);
+
+  @protected
   FinishCheck dco_decode_finish_check(dynamic raw);
 
   @protected
@@ -393,6 +396,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? dco_decode_opt_box_autoadd_workout(dynamic raw);
+
+  @protected
+  Int64List? dco_decode_opt_list_prim_i_64_strict(dynamic raw);
 
   @protected
   Outgoing dco_decode_outgoing(dynamic raw);
@@ -632,6 +638,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  Feel sse_decode_feel(SseDeserializer deserializer);
 
   @protected
   FinishCheck sse_decode_finish_check(SseDeserializer deserializer);
@@ -892,6 +901,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Workout? sse_decode_opt_box_autoadd_workout(SseDeserializer deserializer);
+
+  @protected
+  Int64List? sse_decode_opt_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
   Outgoing sse_decode_outgoing(SseDeserializer deserializer);
@@ -1169,6 +1181,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_feel(Feel self, SseSerializer serializer);
 
   @protected
   void sse_encode_finish_check(FinishCheck self, SseSerializer serializer);
@@ -1518,6 +1533,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_workout(
     Workout? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_prim_i_64_strict(
+    Int64List? self,
     SseSerializer serializer,
   );
 

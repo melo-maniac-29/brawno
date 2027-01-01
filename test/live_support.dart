@@ -25,6 +25,9 @@ class FakeAlert implements RestAlert {
   /// Whether the alert now set comes without Android's banner.
   var quiet = false;
 
+  /// What the clock on the lock screen says beside the time left. Null when there is none.
+  String? clock;
+
   @override
   Future<bool> allowed() async => permitted;
 
@@ -35,15 +38,16 @@ class FakeAlert implements RestAlert {
   }
 
   @override
-  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false}) async {
+  Future<void> schedule(int atMs, String body, {required String title, bool quiet = false, String? clock}) async {
     this.quiet = quiet;
+    this.clock = clock;
     at = atMs;
     log.add('$atMs $body');
   }
 
   @override
   Future<void> cancel() async {
-    at = null;
+    at = clock = null;
     log.add('cancel');
   }
 }

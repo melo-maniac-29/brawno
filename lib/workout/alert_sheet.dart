@@ -1,4 +1,5 @@
-/// Asked once, before Android is: may the phone say when a rest is over?
+/// Asked once, before Android is: may the phone say when a rest is over? The first of the three
+/// questions in `questions.dart`.
 library;
 
 import 'package:fit_app/ui/dialogs.dart';

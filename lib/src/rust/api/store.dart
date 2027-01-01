@@ -14,6 +14,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<void> openStore({required String path}) =>
     RustLib.instance.api.crateApiStoreOpenStore(path: path);
 
+/// Opens the data file unless it is open: for what runs beside the pages, or without them.
+Future<void> openStoreIfClosed({required String path}) =>
+    RustLib.instance.api.crateApiStoreOpenStoreIfClosed(path: path);
+
 Future<void> syncCatalog({
   required String catalogJson,
   required String kindsJson,
@@ -129,6 +133,14 @@ Future<Workout> completeSet({
   required PlatformInt64 setId,
   required PlatformInt64 nowMs,
 }) => RustLib.instance.api.crateApiStoreCompleteSet(setId: setId, nowMs: nowMs);
+
+Future<Workout> firstFeel({
+  required PlatformInt64 workoutExerciseId,
+  required Feel feel,
+}) => RustLib.instance.api.crateApiStoreFirstFeel(
+  workoutExerciseId: workoutExerciseId,
+  feel: feel,
+);
 
 Future<Workout> undoSet({required PlatformInt64 setId}) =>
     RustLib.instance.api.crateApiStoreUndoSet(setId: setId);
@@ -460,6 +472,19 @@ PlatformInt64 steppedWeight({
   chosen: chosen,
   up: up,
 );
+
+/// The plates for each side of the bar, heaviest first. None where they do not make the weight.
+Int64List? plates({
+  required PlatformInt64 totalGrams,
+  required Settings settings,
+}) => RustLib.instance.api.crateApiStorePlates(
+  totalGrams: totalGrams,
+  settings: settings,
+);
+
+/// What the empty bar weighs: the one chosen, or the usual one.
+PlatformInt64 barWeight({required Settings settings}) =>
+    RustLib.instance.api.crateApiStoreBarWeight(settings: settings);
 
 /// The settings, starting with these units if none were ever saved.
 Future<Settings> firstSettings({required bool pounds, required bool miles}) =>

@@ -18,12 +18,36 @@ const whatIsStored = 'Brawno keeps an ID from Google, the month you turn 18 and 
 /// A month and year of birth.
 typedef Birth = ({int year, int month});
 
-/// What was chosen and typed, or null while it is not a date.
-Birth? birthOf(int? month, String typed) {
-  final year = int.tryParse(typed);
-  if (month == null || year == null || year < 1900 || year > DateTime.now().year) return null;
-  return (year: year, month: month);
+/// Whether the month is needed beside the year: only where the year alone does not say whether
+/// someone is 16, or 18. The service decides; this only spares everyone else a list of twelve.
+bool monthMatters(int year, {DateTime? now}) {
+  final age = (now ?? DateTime.now()).year - year;
+  return age >= 16 && age <= 18;
 }
+
+int? _yearOf(String typed) {
+  final year = int.tryParse(typed);
+  return year == null || year < 1900 || year > DateTime.now().year ? null : year;
+}
+
+/// What was typed and chosen, or null while it is not enough.
+Birth? birthOf(int? month, String typed) {
+  final year = _yearOf(typed);
+  if (year == null) return null;
+  // The service wants a month. Where it decides nothing, the last one: it makes nobody older.
+  if (!monthMatters(year)) return (year: year, month: 12);
+  return month == null ? null : (year: year, month: month);
+}
+
+/// What is still missing, in words.
+String? birthHint(int? month, String typed) => birthOf(month, typed) != null
+    ? null
+    : _yearOf(typed) == null
+    ? 'Type the year, like 1990.'
+    : 'Choose the month too.';
+
+/// "Born in 2015?", with the month where it was asked.
+String bornIn(Birth born) => monthMatters(born.year) ? '${monthsOfYear[born.month - 1]} ${born.year}' : '${born.year}';
 
 const monthsOfYear = [
   'January',
@@ -40,7 +64,7 @@ const monthsOfYear = [
   'December',
 ];
 
-/// The month, chosen from the twelve names, and the year, typed.
+/// The year, typed, and the month, chosen from the twelve names, only where it is needed.
 class BirthFields extends StatelessWidget {
   const BirthFields({super.key, required this.month, required this.year, required this.onMonth});
   final int? month;
@@ -108,17 +132,24 @@ class BirthFields extends StatelessWidget {
         ),
       ),
     );
-    // Large words leave no room side by side.
-    return isBigText(context)
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [monthField, yearField])
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 16,
-            children: [
-              Expanded(child: monthField),
-              Expanded(child: yearField),
-            ],
-          );
+    return ListenableBuilder(
+      listenable: year,
+      builder: (context, _) {
+        final asked = _yearOf(year.text);
+        if (asked == null || !monthMatters(asked)) return yearField;
+        // Large words leave no room side by side.
+        return isBigText(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [yearField, monthField])
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  Expanded(child: yearField),
+                  Expanded(child: monthField),
+                ],
+              );
+      },
+    );
   }
 }
 
@@ -183,7 +214,7 @@ class _SignInState extends State<_SignIn> {
 
   Future<void> _born() => _run(() async {
     final born = _birth;
-    if (born == null) throw StateError('Choose a month. Type the year, like 1990.');
+    if (born == null) throw StateError(birthHint(_month, _year.text)!);
     try {
       await online!.signIn(_token!, born: born);
     } on Problem catch (p) {

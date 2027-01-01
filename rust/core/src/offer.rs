@@ -1,5 +1,5 @@
 //! Which numbers a set that is still to be done is offered, from the plan and from last time.
-use crate::{Kind, PlannedSet, SetType, StepUp, Values};
+use crate::{Kind, PlannedSet, SetType, Settings, StepUp, Values};
 
 /// Working sets carry the training: they are what warm-up and drop sets are not.
 pub(crate) fn is_working(set_type: SetType) -> bool {
@@ -169,4 +169,42 @@ pub(crate) fn stepped(target: Values, step: &StepUp) -> Values {
         weight_grams: Some(step.last_weight_grams + step.step_grams),
         ..target
     }
+}
+
+const POUND: f64 = 453.59237;
+
+/// What the empty bar weighs: the one chosen, or the usual one of the person's unit.
+pub fn bar_weight(settings: &Settings) -> i64 {
+    let usual = if settings.pounds {
+        (45.0 * POUND).round() as i64
+    } else {
+        20_000
+    };
+    settings.bar_grams.filter(|&bar| bar > 0).unwrap_or(usual)
+}
+
+/// The plates for each side of a bar of `bar_grams` to make `total_grams`, heaviest first, in
+/// grams: as few as can be, of those a gym has. Empty for the bar alone. None where the weight is
+/// less than the bar, or the plates do not make it.
+pub fn plates(total_grams: i64, bar_grams: i64, pounds: bool) -> Option<Vec<i64>> {
+    // In hundredths of the unit, as the screen shows them: 45 lb kept in whole grams is 45.
+    let (unit, sizes): (f64, &[i64]) = if pounds {
+        (POUND, &[4500, 3500, 2500, 1000, 500, 250])
+    } else {
+        (1000.0, &[2500, 2000, 1500, 1000, 500, 250, 125])
+    };
+    let shown = |grams: i64| (grams as f64 / unit * 100.0).round() as i64;
+    let both = shown(total_grams) - shown(bar_grams);
+    if total_grams <= 0 || bar_grams <= 0 || both < 0 || both % 2 != 0 {
+        return None;
+    }
+    let mut left = both / 2;
+    let mut side = Vec::new();
+    for &size in sizes {
+        while left >= size {
+            left -= size;
+            side.push((size as f64 / 100.0 * unit).round() as i64);
+        }
+    }
+    (left == 0).then_some(side)
 }

@@ -10,6 +10,7 @@ import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/privacy_page.dart';
 import 'package:flutter/services.dart';
@@ -52,11 +53,14 @@ extension on WidgetTester {
     await pump(const Duration(seconds: 1));
   }
 
-  Future<void> toBorn({String month = 'May', required String year}) async {
-    await tapOn(find.text('Choose'));
-    await tapOn(find.text(month));
+  /// The year, and the month where the page asks for it.
+  Future<void> toBorn({String? month, required String year}) async {
     await enterText(find.byType(TextField), year);
     await pump();
+    if (month != null) {
+      await tapOn(find.text('Choose'));
+      await tapOn(find.text(month));
+    }
     await tapOn(find.text('Continue'));
   }
 }
@@ -226,19 +230,35 @@ void main() {
     await tester.open();
     await tester.tapOn(_google);
     expect(find.text('When were you born?'), findsOneWidget);
-    expect(find.text('Choose a month. Type the year, like 1990.'), findsOneWidget);
+    expect(find.text('Type the year, like 1990.'), findsOneWidget);
+    expect(find.text('Choose'), findsNothing, reason: 'the year comes first, and the month only where it decides');
     int sessions() => service.asked.where((a) => a.path == '/v1/sessions').length;
     expect(sessions(), 1);
 
-    await tester.toBorn(month: 'March', year: '2015');
-    expect(find.text('Born in March 2015?'), findsOneWidget);
+    await tester.toBorn(year: '2015');
+    expect(find.text('Born in 2015?'), findsOneWidget);
     await tester.tapOn(find.text('Change it'));
     expect(sessions(), 1, reason: 'nothing is sent before they say it is right');
 
+    // 17 this year or 18 already: only the month says which.
+    final unsure = DateTime.now().year - 18;
+    await tester.enterText(find.byType(TextField), '$unsure');
+    await tester.pump();
+    expect(find.text('Choose the month too.'), findsOneWidget);
+    expect(tester.widget<BigButton>(find.widgetWithText(BigButton, 'Continue')).onPressed, isNull);
+    await tester.tapOn(find.text('Choose'));
+    await tester.tapOn(find.text('March'));
+    expect(find.text('Choose the month too.'), findsNothing);
+
+    // An adult is asked the year alone, and a month chosen before does not count.
     await tester.enterText(find.byType(TextField), '1990');
     await tester.pump();
+    expect(find.text('March'), findsNothing);
     await tester.tapOn(find.text('Continue'));
-    expect((service.asked.lastWhere((a) => a.path == '/v1/sessions').body! as Map)['born'], {'year': 1990, 'month': 3});
+    expect((service.asked.lastWhere((a) => a.path == '/v1/sessions').body! as Map)['born'], {
+      'year': 1990,
+      'month': 12,
+    });
     expect(find.byType(TabNav), findsOneWidget);
   });
 

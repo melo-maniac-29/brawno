@@ -29,6 +29,7 @@ import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
+import 'package:fit_app/workout/rest_alert.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/you/training_alert.dart';
 import 'package:fit_app/you/you_tab.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   await RustLib.init();
   await startApp();
   await live.load();
+  onRestAction(live.load);
   online = configuredOnline();
   await online?.load();
   if (online case final part?) {

@@ -12,6 +12,7 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/workout/questions.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/timezone.dart' show TZDateTime, UTC;
@@ -29,6 +30,7 @@ Future<List<TrainingAlert>> trainingAlertsDue() async {
       if (DateTime.fromMillisecondsSinceEpoch(w.startedMs) case final at) at.hour * 60 + at.minute,
   ]..sort();
   if (starts.isEmpty) return const [];
+  // The plan times it by the last 8 workouts, and promises it from the third: until there are 8, by those there are.
   // shortcut: the middle time of day, so times on both sides of midnight average badly.
   final usual = starts[starts.length ~/ 2];
   final now = DateTime.fromMillisecondsSinceEpoch(live.now());
@@ -98,11 +100,7 @@ class _TrainingAskState extends State<TrainingAsk> {
   Future<void> _look() async {
     if (settings.value.trainingAlert != null) return;
     try {
-      final counted = [
-        for (final w in await store.workouts(limit: 100))
-          if (w.counts) w.id,
-      ];
-      if (counted.length != 3 || counted.first != widget.workoutId) return;
+      if (await askAfter(widget.workoutId) != Ask.trainingDays) return;
       if ((await viewWeek(today())).every((d) => d.routineId == null)) return;
       if (mounted) setState(() => _ask = true);
     } on Object catch (e) {

@@ -21,4 +21,5 @@ fn fields_added_later_start_at_their_defaults() {
     let saved = Store::open(path).unwrap().settings().unwrap();
     assert_eq!((saved.theme, saved.rest_s), (Theme::Dark, 60));
     assert!(!saved.no_alerts);
+    assert_eq!(saved.bar_grams, None);
 }

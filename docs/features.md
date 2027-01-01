@@ -30,7 +30,13 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 ### A workout
 
 - One set at a time: weight, times, "Done". Last time's numbers are filled in.
+- After the first set of an exercise never done before, the rest asks "Too light", "About right" or "Too heavy", and
+  the next sets go one step up or down. Nothing has to be answered.
 - The rest is counted while a line fills, and the phone says when it is over, also with the screen off.
+- While a rest runs the lock screen shows the time left and the next set, with "+30 seconds" and "Skip". Android
+  counts it: nothing of the app runs meanwhile. `lib/workout/rest_alert.dart`
+- With a barbell, a set says which plates go on each side. Settings has what the empty bar weighs.
+  `lib/workout/plates.dart`, `rust/core/src/offer.rs`
 - "Machine taken?" offers an exercise for the same muscles, or puts this one later.
 - Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.
 - It is saved after each set. A closed app or an empty battery loses nothing that was ticked.
@@ -75,6 +81,10 @@ service, and without a Brawno profile. After a workout, and otherwise at most on
 the Google account chosen for it: if another one answers, nothing is saved, listed or deleted. Each phone keeps the
 newest backup of its last three days with one. `lib/progress/drive.dart`, `drive_api.dart`, `drive_phone.dart`,
 `DrivePart.kt`
+
+It is offered once, on the Done page of the second workout. The app asks three things by itself, one at a time: the rest
+alert at the first rest, this, and the training-day alert after the third workout. `lib/workout/questions.dart` holds
+the order.
 
 ### Profile and avatar
 

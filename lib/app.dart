@@ -67,6 +67,7 @@ extension SettingsChange on core.Settings {
     bool? noAlerts,
     bool? trainingAlert,
     Map<String, int>? weightSteps,
+    int? barGrams,
   }) => core.Settings(
     theme: theme ?? this.theme,
     pounds: pounds ?? this.pounds,
@@ -78,6 +79,7 @@ extension SettingsChange on core.Settings {
     noAlerts: noAlerts ?? this.noAlerts,
     trainingAlert: trainingAlert ?? this.trainingAlert,
     weightSteps: weightSteps ?? this.weightSteps,
+    barGrams: barGrams ?? this.barGrams,
   );
 }
 

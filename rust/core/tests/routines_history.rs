@@ -277,6 +277,7 @@ fn settings_have_defaults_and_are_kept() {
             no_alerts: false,
             weight_steps: Default::default(),
             training_alert: None,
+            bar_grams: None,
         }
     );
     let new = Settings {

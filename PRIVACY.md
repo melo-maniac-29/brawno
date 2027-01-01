@@ -98,7 +98,8 @@ Asked for once, before your first use: after the first questions, or, if you hav
 opening after the update that brought it. There is no way round it. Your workouts stay on the phone through it, and the
 page can save them to a file. After signing in once, training never depends on the account or the internet again: an
 ended sign-in, a deleted account or a year without internet still opens the app. Only signing out or deleting your
-account brings the page back. A new account also asks your month and year of birth: Brawno is for 16 and over.
+account brings the page back. A new account also asks your year of birth, and the month only where the year does not
+say whether you are 16, or 18: Brawno is for 16 and over.
 
 You sign in with Google. Google learns that you
 signed in to Brawno. The proof of it that Google gives the app, which the app passes to our service, carries your
@@ -112,7 +113,8 @@ asks once for your profile, and that of someone 18 or older asks once who their 
 ### What the service keeps about you
 
 - That you sign in with Google, and Google's number for you.
-- The month from which you are 18, worked out from the month and year of birth you give. Not the date itself.
+- The month from which you are 18, worked out from the year of birth you give, and the month where you were asked
+  for it. Not the date itself.
 - What you put in your profile: name, username, a line, town and links. Anyone can see it.
 - Your avatar, if you make one: a few letters that say which hair, colours and clothes you chose. Anyone can see it.
   It is not made from a photo of you: it is put together from drawings that come inside the app.
@@ -369,7 +371,8 @@ your trainer stays until another account signs in. Signing in again brings your 
 
 The alerts at the end of a rest, an hour before a planned workout and, if you say yes to it, on training days are
 made on your phone. The one on training days is worked out from your plan and the times of your last workouts, and
-sends nothing. Those about what other people do come as [messages through Google](#messages-through-google). You can
+sends nothing. While a rest runs, the time left and your next set (exercise, weight, times) stand on the lock
+screen, where anyone who sees your phone can read them; that one sends nothing either. Those about what other people do come as [messages through Google](#messages-through-google). You can
 turn each off.
 
 ## Deleting

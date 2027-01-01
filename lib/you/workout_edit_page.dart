@@ -115,6 +115,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                 exercise: e.exercise,
                 section: e.section,
                 skipped: false,
+                askFeel: false,
                 notes: e.notes,
                 alternatives: e.alternatives,
                 sets: [

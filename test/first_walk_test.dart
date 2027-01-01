@@ -60,10 +60,8 @@ extension on WidgetTester {
     await pump(const Duration(seconds: 1));
   }
 
-  /// Month and year on the page of a new account.
+  /// The year on the page of a new account: an adult is asked no month.
   Future<void> born(String year) async {
-    await tapOn(find.text('Choose'));
-    await tapOn(find.text('March'));
     await enterText(find.byType(TextField), year);
     await pump();
     await tapOn(find.text('Continue'));

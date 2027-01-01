@@ -60,7 +60,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | | | Signed in |
 |---|---|---|
 | `POST /v1/nonces` | A nonce for Google sign-in (`setNonce`), good for one sign-in within 10 minutes | |
-| `POST /v1/sessions` | Sign in with a Google ID token holding it; `born` (year and month) for a new account | |
+| `POST /v1/sessions` | Sign in with a Google ID token holding it; `born` (year and month) for a new account; the app sends December where the year alone decides | |
 | `DELETE /v1/sessions/current` | Sign out | yes |
 | `DELETE /v1/sessions` | Sign out everywhere | yes |
 | `POST /v1/me/opened` | ["I opened the app"](#how-many-use-it), once a week. Answers `{"adult":…}`. No `Write-Id` | yes |

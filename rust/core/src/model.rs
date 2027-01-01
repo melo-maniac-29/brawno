@@ -258,6 +258,17 @@ pub struct WorkoutExercise {
     pub alternatives: Vec<String>,
     /// Why the running workout offers more than last time. None when it does not.
     pub step_up: Option<StepUp>,
+    /// The first set of an exercise never done before is done and a next one waits: the moment to
+    /// ask how it felt. Never stored.
+    pub ask_feel: bool,
+}
+
+/// How the first set of a new exercise felt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Feel {
+    TooLight,
+    AboutRight,
+    TooHeavy,
 }
 
 /// Every working set last time reached the top of its range, so the next weight is due.
@@ -457,6 +468,9 @@ pub struct Settings {
     /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
     /// unit of weight changes.
     pub weight_steps: HashMap<String, i64>,
+    /// What the empty bar weighs, in grams. None is the usual one: 20 kg, or 45 lb. Forgotten when
+    /// the unit of weight changes.
+    pub bar_grams: Option<i64>,
 }
 
 impl Default for Settings {
@@ -472,6 +486,7 @@ impl Default for Settings {
             no_alerts: false,
             training_alert: None,
             weight_steps: HashMap::new(),
+            bar_grams: None,
         }
     }
 }

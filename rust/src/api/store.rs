@@ -19,6 +19,15 @@ pub fn open_store(path: String) -> Result<()> {
     Ok(())
 }
 
+/// Opens the data file unless it is open: for what runs beside the pages, or without them.
+pub fn open_store_if_closed(path: String) -> Result<()> {
+    let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);
+    if store.is_none() {
+        *store = Some(Store::open(&path)?);
+    }
+    Ok(())
+}
+
 /// A panic mid-call rolls its transaction back, so the store stays usable afterwards.
 fn with<T>(call: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
     let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -118,6 +127,10 @@ pub fn set_values(set_id: i64, values: Values) -> Result<Workout> {
 
 pub fn complete_set(set_id: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.complete_set(set_id, now_ms))
+}
+
+pub fn first_feel(workout_exercise_id: i64, feel: Feel) -> Result<Workout> {
+    with(|s| s.first_feel(workout_exercise_id, feel))
 }
 
 pub fn undo_set(set_id: i64) -> Result<Workout> {
@@ -409,6 +422,22 @@ pub fn save_settings(settings: Settings) -> Result<Settings> {
 #[flutter_rust_bridge::frb(sync)]
 pub fn stepped_weight(grams: i64, pounds: bool, chosen: Option<i64>, up: bool) -> i64 {
     fit_core::stepped_weight(grams, pounds, chosen, up)
+}
+
+/// The plates for each side of the bar, heaviest first. None where they do not make the weight.
+#[flutter_rust_bridge::frb(sync)]
+pub fn plates(total_grams: i64, settings: Settings) -> Option<Vec<i64>> {
+    fit_core::plates(
+        total_grams,
+        fit_core::bar_weight(&settings),
+        settings.pounds,
+    )
+}
+
+/// What the empty bar weighs: the one chosen, or the usual one.
+#[flutter_rust_bridge::frb(sync)]
+pub fn bar_weight(settings: Settings) -> i64 {
+    fit_core::bar_weight(&settings)
 }
 
 /// The settings, starting with these units if none were ever saved.
