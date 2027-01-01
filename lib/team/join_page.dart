@@ -1,6 +1,7 @@
 /// What one is asked into, before saying yes.
 library;
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
@@ -32,7 +33,7 @@ class _JoinPageState extends State<JoinPage> {
   Future<List<String>> _names() async {
     final routine = widget.preview.routine;
     final shipped = await exercisesById(routine.ids.where((id) => !routine.own.containsKey(id)));
-    return [for (final id in routine.ids) routine.own[id]?.name ?? shipped[id]!.name];
+    return [for (final id in routine.ids) routine.own[id]?.name ?? listName(shipped[id]!)];
   }
 
   Future<void> _join() async {

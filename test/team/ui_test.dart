@@ -148,7 +148,7 @@ void main() {
     await rig.open(tester);
     await tester.load(const _ByCode('K7MQ2XPA'));
     expect(find.text('Asha Menon invites you to train.'), findsOneWidget);
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget, reason: 'named as in the workout');
     expect(find.text('3 sets of 8 times'), findsOneWidget);
     expect(find.text('1 set of 12 times'), findsOneWidget);
     // Settled here too, as a link comes straight to this page.

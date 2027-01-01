@@ -139,7 +139,7 @@ class _MeetRowsState extends State<MeetRows> {
                 title: '${invite.from.isEmpty ? 'Someone' : invite.from} asks you to train',
                 under: 'Right now',
                 yes: ('See it', () => _look(invite), 'See what ${invite.from} asks'),
-                no: ('Not this time', () => _decline(invite), 'Not this time, ${invite.from}'),
+                no: ('Can’t make it', () => _decline(invite), 'Can’t make it, ${invite.from}'),
               ),
             for (final meet in asked)
               Waits(
@@ -148,11 +148,11 @@ class _MeetRowsState extends State<MeetRows> {
                 title: '${meet.host.name} asks you to train',
                 under: '${meet.title}, ${whenWords(meet.next(now)!, now)}',
                 onTap: () => _open(meet),
-                yes: ('I am in', () => _answer(meet, true), 'I am in, ${meet.title} with ${meet.host.name}'),
+                yes: ('I’m in', () => _answer(meet, true), 'I’m in, ${meet.title} with ${meet.host.name}'),
                 no: (
-                  'Not this time',
+                  'Can’t make it',
                   () => _answer(meet, false),
-                  'Not this time, ${meet.title} with ${meet.host.name}',
+                  'Can’t make it, ${meet.title} with ${meet.host.name}',
                 ),
               ),
             for (final meet in gone)

@@ -2,6 +2,7 @@
 /// own plan, and what will be done.
 library;
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/meet/meet.dart';
@@ -206,7 +207,10 @@ class _MeetPageState extends State<MeetPage> {
       if (!mounted) return;
       setState(() {
         _ids = [...routine.ids];
-        _names = [for (final id in routine.ids) routine.own[id]?.name ?? shipped[id]?.name ?? 'An exercise'];
+        _names = [
+          for (final id in routine.ids)
+            routine.own[id]?.name ?? (shipped[id] == null ? 'An exercise' : listName(shipped[id]!)),
+        ];
         _sets = [
           for (var i = 0; i < routine.ids.length; i++)
             [
@@ -463,7 +467,7 @@ class _MeetPageState extends State<MeetPage> {
                           ? 'Not this ${weekdayNames[day.weekday - 1]}. The other dates stay.'
                           : answer == 'yes'
                           ? 'You are coming. Your phone reminds you one hour before.'
-                          : 'You said you can’t come.',
+                          : 'You said you can’t make it.',
                     ),
                     action('Change my answer', () => setState(() => _asking = true)),
                     if (meet.every && answer == 'yes')
@@ -499,8 +503,8 @@ class _MeetPageState extends State<MeetPage> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    BigButton('I am in', _busy ? null : () => _answer(meet, true)),
-                    QuietAction('Not this time', _busy ? null : () => _answer(meet, false), centred: true),
+                    BigButton('I’m in', _busy ? null : () => _answer(meet, true)),
+                    QuietAction('Can’t make it', _busy ? null : () => _answer(meet, false), centred: true),
                   ],
                 ),
               )
@@ -514,10 +518,10 @@ class _MeetPageState extends State<MeetPage> {
 
   Widget _who(Person person, String answer, bool skipped, String me) {
     final words = skipped
-        ? 'Not this time'
+        ? 'Can’t make it'
         : switch (answer) {
             'yes' => 'Coming',
-            'no' => 'Can’t come',
+            'no' => 'Can’t make it',
             'new' => 'Has not seen it yet',
             _ => 'No answer yet',
           };

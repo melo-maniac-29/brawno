@@ -138,10 +138,10 @@ void main() {
       'meets': [meet(saturday, answer: 'yes')],
       'more': false,
     };
-    await hit(tester, find.text('I am in'));
+    await hit(tester, find.text('I’m in'));
     expect(service.requests, contains('PUT /v1/meets/$_id/answer'));
     expect(find.textContaining('You are coming.'), findsOneWidget);
-    expect(find.text('I am in'), findsNothing);
+    expect(find.text('I’m in'), findsNothing);
     expect(find.text('Change my answer'), findsOneWidget);
   });
 
@@ -187,7 +187,7 @@ void main() {
     await open(tester, const MeetPage(_id));
     expect(find.text('Anu changed the time'), findsOneWidget);
     expect(find.textContaining('It was 18:30'), findsOneWidget);
-    expect(find.text('I am in'), findsOneWidget);
+    expect(find.text('I’m in'), findsOneWidget);
   });
 
   testWidgets('whoever asked can change the time instead of starting early', (tester) async {
@@ -318,8 +318,8 @@ void main() {
       'Saturday at 18:30',
       'Who',
       'What you will do',
-      'I am in',
-      'Not this time',
+      'I’m in',
+      'Can’t make it',
     ]) {
       final at = read.indexOf(words, from);
       expect(at, greaterThanOrEqualTo(0), reason: '"$words" in: $read');
@@ -403,9 +403,9 @@ void main() {
       'meets': [meet(saturday, answer: 'yes')],
       'more': false,
     };
-    await hit(tester, find.text('I am in'));
+    await hit(tester, find.text('I’m in'));
     expect(service.asked.singleWhere((a) => a.path.endsWith('/answer')).body, containsPair('answer', 'yes'));
-    expect(find.text('I am in'), findsNothing);
+    expect(find.text('I’m in'), findsNothing);
     expect(find.text('Coming up'), findsOneWidget);
   });
 
@@ -422,7 +422,7 @@ void main() {
     await phone(tester, [meet(saturday)]);
     await open(tester, const MeetPage(_id));
     service.offline = true;
-    await hit(tester, find.text('I am in'));
+    await hit(tester, find.text('I’m in'));
     expect(find.text('Sent when you are back.'), findsOneWidget);
     expect(find.textContaining('You are coming.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -549,7 +549,7 @@ void main() {
     await tester.pump();
     await hit(tester, find.text('Find'));
     expect(find.byType(MeetPage), findsOneWidget);
-    expect(find.widgetWithText(BigButton, 'I am in'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'I’m in'), findsOneWidget);
     expect(service.requests, isNot(contains('PUT /v1/meets/$_id/answer')));
   });
 
@@ -595,7 +595,7 @@ void main() {
     );
     await hit(tester, find.text('go'));
     expect(find.byType(MeetPage), findsOneWidget);
-    expect(find.widgetWithText(BigButton, 'I am in'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'I’m in'), findsOneWidget);
     final look = service.asked.singleWhere((a) => a.path == '/v1/meets/look');
     expect(look.body, {'code': 'K7MQ2XPAB'});
   });
