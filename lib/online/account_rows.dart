@@ -18,17 +18,24 @@ class TrainWithOthers extends StatelessWidget {
   const TrainWithOthers({super.key});
 
   @override
-  Widget build(BuildContext context) => ValueRow(
-    'Train with others',
-    under: 'Find friends and plan a workout. Needs an account, 18 and over',
-    forward: true,
-    onTap: () => ensureSignedIn(
-      context,
-      'Sign in to find friends, plan a workout together and show your plans. What you train stays on this phone. '
-      'Training together is for 18 and over.',
-      title: 'Train with others',
-    ),
-  );
+  Widget build(BuildContext context) {
+    // Not signed in and let in all the same: a session that ended.
+    final ended = !online!.locked;
+    final title = ended ? 'Sign in again' : 'Train with others';
+    return ValueRow(
+      title,
+      under: ended
+          ? 'For your profile and friends. Training goes on without it'
+          : 'Find friends and plan a workout. Needs an account, 18 and over',
+      forward: true,
+      onTap: () => ensureSignedIn(
+        context,
+        'Sign in to find friends, plan a workout together and show your plans. What you train stays on this phone. '
+        'Training together is for 18 and over.',
+        title: title,
+      ),
+    );
+  }
 }
 
 class AccountRows extends StatelessWidget {

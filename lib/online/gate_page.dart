@@ -13,6 +13,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
+import 'package:fit_app/you/privacy_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,7 +127,7 @@ class _GatePageState extends State<GatePage> {
     await _run(() => online!.signIn(_token!, born: born));
   }
 
-  Future<void> _why() => openSheet<void>(
+  Future<void> _kept() => openSheet<void>(
     context,
     (context) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -134,20 +135,22 @@ class _GatePageState extends State<GatePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Headline('Why an account?', AppType.question, header: true),
-                Text(
-                  'One person makes Brawno. To know whether it is worth going on, they need to know how many '
-                  'people use it. We count new accounts, and how many open the app each week. Nothing about what '
-                  'you train.',
-                  style: AppType.text,
-                ),
-              ],
+          Headline('What does Brawno keep?', AppType.question, header: true),
+          const _Point(
+            'Your training stays on this phone.',
+            'We cannot see your workouts or your weights, unless you choose to share them.',
+          ),
+          const _Point(
+            'What we keep',
+            'A number from Google, the month you turn 18, when you made the account and the last week you '
+                'opened Brawno. Not your email. Not your name, unless you make a profile.',
+          ),
+          const _Point('Why an account?', 'To count how many people use Brawno, and how many come back each week.'),
+          Center(
+            child: QuietAction(
+              'Privacy page',
+              () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PrivacyPage())),
+              centred: true,
             ),
           ),
           BigButton('Close', () => Navigator.pop(context)),
@@ -165,9 +168,9 @@ class _GatePageState extends State<GatePage> {
       ),
       null when _workouts => (
         'One step first.',
-        'Sign in with Google once. After that Brawno works without internet. Your workouts stay on this phone.',
+        'You only do this once, then Brawno works without internet. Your workouts stay on this phone.',
       ),
-      null => ('Keep your plan.', 'Sign in with Google once. After that Brawno works without internet.'),
+      null => ('Keep your plan.', 'Sign in with Google. You only do this once, then Brawno works without internet.'),
       _Failed.offline => ('No internet right now.', 'Signing in needs it once. $saved saved on this phone.'),
       _Failed.noAccount => (
         'This phone has no Google account yet.',
@@ -265,23 +268,8 @@ class _GatePageState extends State<GatePage> {
       context,
       [
         _top(heading, text),
-        const _Kept(
-          Icons.smartphone,
-          'Your training stays on this phone.',
-          'We cannot see your workouts or your weights, unless you choose to share them.',
-        ),
-        const _Kept(
-          Icons.badge_outlined,
-          'What we keep',
-          'A number from Google, the month you turn 18, when you made the account and the last week you '
-              'opened Brawno. Not your email. Not your name, unless you make a profile.',
-        ),
-        const _Kept(
-          Icons.groups_outlined,
-          'What it is for',
-          'We count how many people use Brawno. Later you can add a backup in your own Google Drive.',
-        ),
-        Center(child: QuietAction('Why must I sign in?', _why, centred: true)),
+        if (_failed == null && !online!.signedOut)
+          Center(child: QuietAction('What does Brawno keep?', _kept, centred: true)),
       ],
       [
         if (_closed)
@@ -315,44 +303,24 @@ class _GatePageState extends State<GatePage> {
   );
 }
 
-/// One of the things said of what is kept: a disc, its name and one line.
-class _Kept extends StatelessWidget {
-  const _Kept(this.icon, this.name, this.under);
-  final IconData icon;
+/// One of the things said of what is kept: its name and one line.
+class _Point extends StatelessWidget {
+  const _Point(this.name, this.under);
   final String name, under;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            if (!isBigText(context))
-              ExcludeSemantics(
-                child: CircleAvatar(
-                  radius: 22,
-                  backgroundColor: c.up,
-                  child: Icon(icon, color: c.ink),
-                ),
-              ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: AppType.weight(600, 17)),
-                  Text(under, style: AppType.small.copyWith(color: c.dim)),
-                ],
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: AppType.weight(600, 17)),
+          Text(under, style: AppType.small.copyWith(color: context.colors.dim)),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Google's own button, as a picture from their sign-in assets, which their branding rules allow as it

@@ -4,12 +4,14 @@ import 'dart:io';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/main.dart';
+import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/workout/live_model.dart';
+import 'package:fit_app/you/privacy_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,15 +91,25 @@ void main() {
     expect((await tester.core(() => store.workouts(limit: 10))).length, before.length);
   });
 
-  testWidgets('the sign-in page says what is kept, and why', (tester) async {
+  testWidgets('the sign-in page is short, and what is kept is one tap away', (tester) async {
     await tester._new(_service());
     await tester.open();
     expect(find.text('Keep your plan.'), findsOneWidget);
+    expect(
+      find.text('Sign in with Google. You only do this once, then Brawno works without internet.'),
+      findsOneWidget,
+    );
     expect(find.text('Save my workouts to a file'), findsNothing);
+    expect(find.textContaining('Not your email'), findsNothing);
+    expect(find.byType(Icon), findsNothing);
+    await tester.tapOn(find.text('What does Brawno keep?'));
     expect(find.textContaining('unless you choose to share them'), findsOneWidget);
     expect(find.textContaining('Not your name, unless you make a profile'), findsOneWidget);
-    await tester.tapOn(find.text('Why must I sign in?'));
     expect(find.text('Why an account?'), findsOneWidget);
+    await tester.tapOn(find.text('Privacy page'));
+    expect(find.byType(PrivacyPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tapOn(find.text('Close'));
     expect(find.text('Why an account?'), findsNothing);
   });
@@ -146,7 +158,7 @@ void main() {
     await tester.tapOn(_google);
     expect(find.text('No internet right now.'), findsOneWidget);
     expect(find.text('Signing in needs it once. Your plan is saved on this phone.'), findsOneWidget);
-    expect(find.text('Your training stays on this phone.'), findsOneWidget, reason: 'the page does not jump');
+    expect(find.text('What does Brawno keep?'), findsNothing, reason: 'heading, what to do, button');
     expect(find.byType(TabNav), findsNothing);
     service.offline = false;
     await tester.tapOn(find.text('Try again'));
@@ -259,7 +271,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.answer();
     await tester.tapOn(find.text('Sign out'));
+    expect(
+      find.text('To train again you then sign in again, with internet. Your workouts stay on this phone.'),
+      findsOneWidget,
+    );
+    await tester.tapOn(find.text('Stay signed in'));
+    expect(online!.signedIn, isTrue);
+    await tester.tapOn(find.text('Sign out'));
+    await tester.tapOn(find.descendant(of: find.byType(BottomSheet), matching: find.text('Sign out')));
     expect(find.text('Signed out.'), findsOneWidget);
+    expect(find.text('What does Brawno keep?'), findsNothing);
     expect(find.textContaining('Your workouts are still on this phone'), findsOneWidget);
     expect(find.text('Save my workouts to a file'), findsOneWidget);
     expect(find.byType(AccountPage), findsNothing);
@@ -270,6 +291,69 @@ void main() {
     await tester.open();
     expect(find.byType(TabNav), findsOneWidget);
     expect(_google, findsNothing);
+  });
+
+  testWidgets('where the session has ended, the door in You says to sign in again', (tester) async {
+    online = await signedInOnce(_service());
+    await tester.show(const Scaffold(body: TrainWithOthers()));
+    expect(find.text('Train with others'), findsNothing);
+    await tester.tapOn(find.text('Sign in again'));
+    expect(find.text('Sign in again'), findsWidgets);
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  testWidgets('a file saved on this page comes back on a fresh install, before signing in', (tester) async {
+    await tester.done(await tester.workoutOf('Push', bench), 0);
+    final send = sendFile, folder = documentsFolder, pick = pickFile;
+    String? file;
+    sendFile = (name, text) async => file = text;
+    pickFile = ({required maxBytes}) async => file;
+    final temp = await tester.runAsync(() => Directory.systemTemp.createTemp('gate'));
+    documentsFolder = () async => temp!;
+    addTearDown(() {
+      sendFile = send;
+      documentsFolder = folder;
+      pickFile = pick;
+    });
+
+    /// Each step of reading and writing a real file needs a turn of its own.
+    Future<void> turns() async {
+      for (var i = 0; i < 25; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      await tester.answer();
+    }
+
+    await tester._new(_service());
+    await tester.open();
+    await tester.tapOn(find.text('Save my workouts to a file'));
+    await turns();
+    expect(file, isNotNull);
+
+    // Another phone: nothing on it.
+    await tester.pumpWidget(const SizedBox());
+    await tester.core(() async {
+      for (final w in await store.workouts(limit: 10)) {
+        await store.deleteWorkout(id: w.id);
+      }
+      for (final r in await store.routines()) {
+        await store.deleteRoutine(id: r.id);
+      }
+    });
+    settings.value = settings.value.change(welcomed: false);
+    await tester._new(_service());
+    await tester.open();
+    await tester.tapOn(find.text('I used Brawno before'));
+    await tester.tapOn(find.text('Choose a file'));
+    await turns();
+    await tester.tapOn(find.text('Restore'));
+    await turns();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('One step first.'), findsOneWidget);
+    await tester.tapOn(_google);
+    expect(find.byType(TabNav), findsOneWidget);
+    expect(await tester.core(() async => (await store.workouts(limit: 10)).length), 1);
   });
 
   testWidgets('a running workout does not open over the sign-in page, and opens after it', (tester) async {

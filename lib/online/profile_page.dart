@@ -234,6 +234,9 @@ class _FromEighteen extends StatelessWidget {
   );
 }
 
+/// What signing out costs, said before it.
+const _againNote = 'To train again you then sign in again, with internet. Your workouts stay on this phone.';
+
 /// Signing out, and deleting the account.
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
@@ -288,6 +291,7 @@ class _AccountPageState extends State<AccountPage> {
                 'People can still see ${_stillSeen(less)} as before, because your choice to show less has not been sent.',
               online!.whyNotEnded(),
               if (others > 0) '\n\nOther changes that have not been sent are thrown away too.',
+              '\n\n$_againNote',
             ].join(' '),
           ),
           actionsOverflowButtonSpacing: 8,
@@ -335,13 +339,15 @@ class _AccountPageState extends State<AccountPage> {
       if (ask && (end() != null || less().isNotEmpty)) {
         final others = unsent - (less().isEmpty ? 0 : 1) - (end() == null ? 0 : 1);
         if (!await _leaveSeen(end(), less(), others) || !mounted) return;
-      } else if (ask && unsent > 0) {
+      } else if (ask) {
         final sure = await confirm(
           context,
           title: 'Sign out?',
-          body: unsent == 1
-              ? 'One change has not been sent. Signing out throws it away.'
-              : '$unsent changes have not been sent. Signing out throws them away.',
+          body: switch (unsent) {
+            0 => _againNote,
+            1 => 'One change has not been sent. Signing out throws it away. $_againNote',
+            _ => '$unsent changes have not been sent. Signing out throws them away. $_againNote',
+          },
           action: 'Sign out',
           cancel: 'Stay signed in',
         );
@@ -365,7 +371,7 @@ class _AccountPageState extends State<AccountPage> {
       body:
           'Your profile, the plans you shared, and whom you follow and block are deleted for good. What your '
           'trainer has of yours is deleted from their phone when it is next connected. Plans other people saved '
-          'stay on their phones. Your workouts stay on this one.',
+          'stay on their phones. Your workouts stay on this one. To train again you sign in again, with internet.',
       action: 'Delete',
       cancel: 'Keep it',
     );
