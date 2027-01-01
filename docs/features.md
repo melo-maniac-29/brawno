@@ -80,6 +80,10 @@ the Google account chosen for it: if another one answers, nothing is saved, list
 newest backup of its last three days with one. `lib/progress/drive.dart`, `drive_api.dart`, `drive_phone.dart`,
 `DrivePart.kt`
 
+It is offered once, on the Done page of the second workout. The app asks three things by itself, one at a time: the rest
+alert at the first rest, this, and the training-day alert after the third workout. `lib/workout/questions.dart` holds
+the order.
+
 ### Profile and avatar
 
 A name, a username, one line, a town, up to five links, and an avatar put together from flat parts. Three graphs, each with its
