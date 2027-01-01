@@ -122,6 +122,16 @@ void main() {
     expect(find.textContaining('nothing'), findsNothing);
   });
 
+  testWidgets('a friend\'s page says one thing of the two: Friends, and no button to ask again', (tester) async {
+    online = await signedIn(service(profile(follows: true, followsMe: true)));
+    await open(tester, person());
+    expect(find.textContaining('Friends'), findsOneWidget);
+    expect(find.text('Asked'), findsNothing);
+    expect(find.text('Add friend'), findsNothing);
+    await hit(tester, find.byTooltip('More'));
+    expect(find.text('Remove friend'), findsOneWidget);
+  });
+
   testWidgets('the button is for where one stands with them', (tester) async {
     online = await signedIn(service(profile()));
     await open(tester, person());
@@ -300,12 +310,19 @@ void main() {
       expect(find.byType(LiftGraph), findsOneWidget);
       expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty);
 
-      await hit(tester, find.bySemanticsLabel('Who sees your year: Only you'));
+      // One line says it, and one button leads to choosing.
+      expect(find.text('Only you see this'), findsOneWidget);
+      await hit(tester, find.text('Show it on my profile'));
+      await hit(tester, find.text('My year'));
       expect(find.text('Who sees your year?'), findsOneWidget);
       await hit(tester, find.text('Friends'));
       expect((shown['year']! as Map)['for'], 'friends');
       expect((shown['lift']! as Map)['for'], 'nobody');
+      Navigator.of(tester.element(find.byType(SeePage))).pop();
+      await tester.answer();
+      await tester.pump(const Duration(seconds: 1));
       expect(find.bySemanticsLabel('Who sees your year: Friends'), findsOneWidget);
+      expect(find.text('Only you see this'), findsNothing);
     });
 
     testWidgets('see it as a friend or as anyone leaves out what they would not see', (tester) async {
@@ -394,11 +411,8 @@ void main() {
       };
       online = await signedIn(mine);
       await trained(tester);
-      await open(tester, Scaffold(body: AccountRows(now: () => now)));
-      await tester.runAsync(() => loadShown(online!));
-      online!.changed();
-      await tester.answer();
-      await hit(tester, find.text('Your training here is not on your profile'));
+      await open(tester, ProfilePage(now: () => now));
+      await hit(tester, find.text('Show it on my profile'));
       expect(find.byType(SeePage), findsOneWidget);
       await hit(tester, find.text('My year'));
       await hit(tester, find.text('Anyone in Brawno'));

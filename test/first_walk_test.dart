@@ -228,7 +228,7 @@ void main() {
       ..signsIn()
       ..answers['POST /v1/me/opened'] = {'adult': true};
     await tester.start(service, FakeVault());
-    await tester.see(find.text('Keep your plan'));
+    await tester.see(find.text('Welcome back'));
     expect(received, isTrue, reason: 'not taken while the sign-in page is up');
     await tester.tapOn(_google);
     await tester.see(find.text('Use this plan'));

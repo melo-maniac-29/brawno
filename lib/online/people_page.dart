@@ -45,13 +45,22 @@ const _newAtMost = 4;
 String? todayOf(Map<String, dynamic>? week, DateTime now) {
   if (week == null || week['of'] != dateText(weekStart(now))) return null;
   final today = (week['days'] as List)[now.weekday - 1] as Map?;
-  if (today == null) return 'Rests today';
-  return (today['done'] as int) > 0 ? 'Trains today, done' : 'Trains today';
+  if (today == null) return _rests;
+  // The workout by its name, where they show it.
+  final name = today['name'] as String? ?? '';
+  final done = (today['done'] as int) > 0;
+  if (name.isEmpty) return done ? 'Trains today, done' : 'Trains today';
+  return done ? '$name, done' : '$name today';
 }
+
+/// Whether their week shows a workout today.
+bool trainsToday(Person p, DateTime now) => (todayOf(p.week, now) ?? _rests) != _rests;
+
+const _rests = 'Rests today';
 
 /// Who trains today first, then by name.
 List<Person> inOrder(List<Person> friends, DateTime now) {
-  int rank(Person p) => todayOf(p.week, now)?.startsWith('Trains') ?? false ? 0 : 1;
+  int rank(Person p) => trainsToday(p, now) ? 0 : 1;
   return [...friends]..sort((a, b) {
     final by = rank(a) - rank(b);
     return by != 0 ? by : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -342,26 +351,20 @@ class _PeoplePageState extends State<PeoplePage> {
                 final empty = nobody && fresh.isEmpty && friends.isEmpty;
                 // Those whose day is to be seen first, training first; the rest below.
                 final ordered = inOrder(friends, widget.now());
-                final today = [...ordered.where((p) => todayOf(p.week, widget.now()) != null)];
-                final others = [...ordered.where((p) => todayOf(p.week, widget.now()) == null)];
+                // Who rests today needs no line saying so.
+                final today = [...ordered.where((p) => trainsToday(p, widget.now()))];
+                final others = [...ordered.where((p) => !trainsToday(p, widget.now()))];
                 // Planning needs a friend, and both of age.
                 final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
-                final buttons = Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (canPlan)
-                        BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level)
-                      else
-                        BigButton(
-                          'Add a friend',
-                          () => _open(const AddPage()),
-                          kind: fresh.isEmpty && !FriendsTab.waits() ? BigKind.main : BigKind.level,
-                        ),
-                    ],
-                  ),
-                );
+                // With friends, "Add" at the top is enough. With none the page is that one invitation.
+                final buttons = canPlan
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                        child: BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level),
+                      )
+                    : empty
+                    ? pageFoot(BigButton('Add a friend', () => _open(const AddPage())))
+                    : const SizedBox.shrink();
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -460,22 +463,28 @@ class _PeoplePageState extends State<PeoplePage> {
                                   style: AppType.small.merge(dim),
                                 ),
                               ),
-                            const SizedBox(height: 12),
-                            ValueRow(
-                              online!.adult ? 'You added' : 'Following',
-                              value: following == null ? null : '$following',
-                              forward: following == null,
-                              onTap: () => _open(const PeopleList(PeopleKind.following)),
-                            ),
-                            ValueRow(
-                              'Added you',
-                              value: followers == null
-                                  ? null
-                                  : followers > 1000
-                                  ? '1000+'
-                                  : '$followers',
-                              forward: followers == null,
-                              onTap: () => _open(const PeopleList(PeopleKind.followers)),
+                            // One quiet row: who I added and who added me.
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                              child: Wrap(
+                                spacing: 32,
+                                children: [
+                                  QuietAction(
+                                    [
+                                      online!.adult ? 'You added' : 'Following',
+                                      if (following != null) '$following',
+                                    ].join(' '),
+                                    () => _open(const PeopleList(PeopleKind.following)),
+                                  ),
+                                  QuietAction(
+                                    [
+                                      'Added you',
+                                      if (followers != null) followers > 1000 ? '1000+' : '$followers',
+                                    ].join(' '),
+                                    () => _open(const PeopleList(PeopleKind.followers)),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                           if (coaching != null && online!.adult) const CoachStart(),

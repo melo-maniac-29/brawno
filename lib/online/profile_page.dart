@@ -177,6 +177,8 @@ class _ProfilePageState extends State<ProfilePage> {
       final theirs = mustAgree(online!);
       Data? of(Viewer viewer, Graph g) {
         final who = shown!.of(g);
+        // One's own eyes see one's own training, shown or not.
+        if (viewer == Viewer.me) return own[g] ?? shown.data[g];
         if (!maySee(viewer, who)) return null;
         return who == Audience.nobody ? own[g] : (theirs ? null : own[g]) ?? shown.data[g];
       }
@@ -346,11 +348,11 @@ class _ProfilePageState extends State<ProfilePage> {
     var (:year, :lift, :week) = graphs?[_as] ?? (year: null, lift: null, week: null);
     final fresh = _fresh(graphs?[Viewer.me]);
     final yours = fresh ? _makeItYours(me, shown) : const <Widget>[];
-    // While there is nothing to see, only what others already see stands beside what is left to do.
-    if (yours.isNotEmpty && shown != null && shown.of(Graph.week) == Audience.nobody) week = null;
     // Said of one's own training only: nothing of it is sent.
     final begun = mine && lift == null && !fresh ? first : null;
-    Widget? who(Graph g) => mine ? _who(g, shown!) : null;
+    // Nothing of the training is shown to anyone yet, or this phone's may not be.
+    final hidden = mine && shown != null && (!shown.any || mustAgree(online!));
+    Widget? who(Graph g) => mine && !hidden ? _who(g, shown!) : null;
     return [
       ProfileHead(me, since: at == null ? null : sinceWords(at, widget.now())),
       if (waiting > 0)
@@ -374,6 +376,19 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
       ),
+      if (hidden && (week != null || year != null || lift != null))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            children: [
+              Text('Only you see this', style: AppType.list),
+              PillButton('Show it on my profile', () => _open(SeePage(now: widget.now))),
+            ],
+          ),
+        ),
       if (week != null)
         ProfilePart(
           'This week',

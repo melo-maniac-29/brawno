@@ -12,7 +12,10 @@ import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/online/site.dart';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show DayPlan, Routine;
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -43,6 +46,12 @@ class _GatePageState extends State<GatePage> {
 
   /// The plan taken before signing in, to show that it is kept.
   String? _plan;
+
+  /// The training days of the plan just made, with the names of their workouts.
+  var _days = <(String, String)>[];
+
+  /// Whether the phone has been looked at: until then nothing is said of what it holds.
+  var _looked = false;
 
   Birth? get _birth => birthOf(_month, _year.text);
 
@@ -79,10 +88,17 @@ class _GatePageState extends State<GatePage> {
     try {
       final has = (await presentData()).workouts > 0;
       final plan = (await store.weeks()).where((w) => w.active).firstOrNull?.name;
+      final week = plan == null ? null : await viewOverview(DateTime.now());
+      final names = {for (final r in week?.routines ?? const <Routine>[]) r.id: r.name};
       if (mounted) {
         setState(() {
           _workouts = has;
           _plan = plan;
+          _looked = true;
+          _days = [
+            for (final (i, day) in (week?.days ?? const <DayPlan>[]).indexed)
+              if (names[day.routineId] case final name?) (weekdayNames[i % 7].substring(0, 3), name),
+          ];
         });
       }
     } on Object {
@@ -200,6 +216,11 @@ class _GatePageState extends State<GatePage> {
         'One step first',
         'You only do this once, then Brawno works without internet. Your workouts stay on this phone.',
       ),
+      // Nothing was made here: someone who comes back.
+      null when _looked && _plan == null => (
+        'Welcome back',
+        'Sign in with Google. You only do this once, then Brawno works without internet.',
+      ),
       null => ('Keep your plan', 'Sign in with Google. You only do this once, then Brawno works without internet.'),
       _Failed.offline => ('No internet right now', 'Signing in needs it once. $saved saved on this phone.'),
       _Failed.noAccount => ('This phone has no Google account yet', 'Add one in the phone’s settings, then come back.'),
@@ -303,8 +324,27 @@ class _GatePageState extends State<GatePage> {
         if (_canGoBack) const PageHead() else const ExcludeSemantics(child: Brand()),
         _top(heading, text),
         // Nothing is kept for someone who gets no account.
-        if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred)
+        if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred) ...[
           ValueRow(held(plan), value: 'Saved on this phone'),
+          // The week they just made, as Plans shows it.
+          for (final (day, name) in _days)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: context.colors.line)),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: Text(day, style: AppType.small.copyWith(color: context.colors.dim)),
+                  ),
+                  Expanded(child: Text(name, style: AppType.list)),
+                ],
+              ),
+            ),
+        ],
       ],
       [
         if (_closed)

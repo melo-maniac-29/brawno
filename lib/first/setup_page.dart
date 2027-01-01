@@ -322,11 +322,12 @@ class Answer extends StatelessWidget {
           onTap: onTap,
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 24),
-            constraints: const BoxConstraints(minHeight: 64),
+            // Tall and easy to hit: the answers carry the page.
+            constraints: const BoxConstraints(minHeight: 96),
             decoration: BoxDecoration(
               border: Border(top: line, bottom: last ? line : BorderSide.none),
             ),
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Row(
               spacing: 16,
               children: [
@@ -335,7 +336,7 @@ class Answer extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: AppType.list),
+                      Text(name, style: AppType.weight(700, 22).copyWith(height: 1.2)),
                       Text(under, style: AppType.small.copyWith(color: c.dim)),
                     ],
                   ),

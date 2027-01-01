@@ -132,15 +132,16 @@ void main() {
     online = await signedIn(people());
     await open(tester, peoplePage());
     // Those whose day is shown, training first; then the rest.
-    final order = ['Anu Kurian', 'Vishnu Menon', 'Tom Ortega', 'Fatima Sheikh', 'Zed Last'];
+    final order = ['Anu Kurian', 'Vishnu Menon', 'Fatima Sheikh', 'Tom Ortega', 'Zed Last'];
     for (var i = 1; i < order.length; i++) {
       expect(top(tester, order[i]), greaterThan(top(tester, order[i - 1])), reason: order[i]);
     }
-    expect(find.text('Trains today'), findsOneWidget);
-    expect(find.text('Trains today, done'), findsOneWidget);
-    expect(find.text('Rests today'), findsOneWidget);
-    expect(find.text('43'), findsOneWidget);
-    expect(find.text('128'), findsOneWidget);
+    // The workout by its name; who rests has no line saying so.
+    expect(find.text('Legs today'), findsOneWidget);
+    expect(find.text('Back, done'), findsOneWidget);
+    expect(find.text('Rests today'), findsNothing);
+    expect(find.text('You added 43'), findsOneWidget);
+    expect(find.text('Added you 128'), findsOneWidget);
     // Nobody is suggested and nobody is searched for.
     expect(find.byType(TextField), findsNothing);
   });
@@ -258,7 +259,7 @@ void main() {
       await open(tester, peoplePage());
       expect(find.text('Vishnu Menon'), findsOneWidget);
       expect(find.text('That did not load'), findsNothing);
-      expect(find.text('43'), lost == 'counts' ? findsNothing : findsOneWidget);
+      expect(find.text('You added 43'), lost == 'counts' ? findsNothing : findsOneWidget);
       expect(find.textContaining('wants to be friends'), lost == 'followers' ? findsNothing : findsOneWidget);
     });
   }
@@ -278,7 +279,7 @@ void main() {
     final service = people()..answers['GET /v1/me/counts'] = {'following': 1, 'followers': 1001, 'blocked': 0};
     online = await signedIn(service);
     await open(tester, peoplePage());
-    expect(find.text('1000+'), findsOneWidget);
+    expect(find.text('Added you 1000+'), findsOneWidget);
   });
 
   testWidgets('a follower without a handle can be removed from the list', (tester) async {
@@ -311,7 +312,7 @@ void main() {
     online = await signedIn(people()..answers.remove('POST /v1/me/friend-code'));
     final calls = await open(tester, const AddPage());
     expect(tester.widget<QrBox>(find.byType(QrBox)).data, 'https://brawno.pages.dev/u/me_myself');
-    expect(tester.getSize(find.byType(QrBox)), const Size(264, 264));
+    expect(tester.getSize(find.byType(QrBox)), const Size(312, 312));
     expect(find.text('@me_myself'), findsOneWidget);
     // With nothing typed the one button gives one's own link.
     expect(find.text('Find'), findsNothing);
@@ -489,9 +490,9 @@ void main() {
     addTearDown(() => coaching = null);
     await open(tester, peoplePage());
     expect(top(tester, 'Today'), lessThan(top(tester, 'Anu Kurian')));
-    expect(top(tester, 'Your friends'), greaterThan(top(tester, 'Tom Ortega')));
+    expect(top(tester, 'Your friends'), greaterThan(top(tester, 'Vishnu Menon')));
     expect(top(tester, 'Your friends'), lessThan(top(tester, 'Fatima Sheikh')));
-    expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Added you')));
+    expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Added you 128')));
   });
 
   testWidgets('with no profile yet, Friends makes one in three steps', (tester) async {
@@ -611,8 +612,8 @@ void main() {
     online = await signedIn(service);
     await open(tester, peoplePage(), size: const Size(360, 800));
     service.asked.clear();
-    await tester.scrollUntilVisible(find.text('You added'), 100, scrollable: find.byType(Scrollable).first);
-    await hit(tester, find.text('You added'));
+    await tester.scrollUntilVisible(find.text('You added 43'), 100, scrollable: find.byType(Scrollable).first);
+    await hit(tester, find.text('You added 43'));
     Navigator.of(tester.element(find.byType(PeopleList))).pop();
     await tester.answer();
     await tester.pump(const Duration(seconds: 1));
@@ -918,7 +919,7 @@ void main() {
     final handle = tester.ensureSemantics();
     online = await signedIn(people());
     await open(tester, peoplePage());
-    expect(find.bySemanticsLabel(RegExp(r'Anu Kurian\s+Trains today')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'Anu Kurian\s+Legs today')), findsOneWidget);
     expect(find.bySemanticsLabel('Accept Dev Shah'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open(tester, const AddPage());

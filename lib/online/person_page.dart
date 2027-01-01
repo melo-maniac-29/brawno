@@ -280,6 +280,9 @@ class _PersonPageState extends State<PersonPage> {
                 withWhom: [Person(id: profile.id, handle: profile.handle, name: profile.name, avatar: profile.avatar)],
               ),
             );
+          } else if (friend) {
+            // Friends: nothing large to do. Removing is behind the three dots.
+            button = null;
           } else if (follows) {
             // Tapped, it asks whether to take it back.
             button = BigButton(young ? 'Following' : 'Asked', () => _follow(profile, true), kind: BigKind.second);
