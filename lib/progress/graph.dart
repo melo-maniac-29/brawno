@@ -1,5 +1,5 @@
 /// The one graph of the app: real points spaced by date. A lift is a hill through the best of each
-/// week or month, with every workout a dot; a body weight is a line.
+/// week or month; a body weight joins each weighing.
 library;
 
 import 'dart:math';
@@ -13,10 +13,23 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/words.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// How a graph looks: its colours and strokes are said here and nowhere else.
+abstract final class GraphStyle {
+  /// The line, the last point and a set done.
+  static Color mark(AppColors c) => c.ink;
+  static const width = 2.0;
+
+  /// Weeks without a workout: dots along the level.
+  static Color rest(AppColors c) => c.dim;
+
+  /// A point where there is no line over the weeks yet, and the latest one.
+  static const dot = 2.5, latest = 5.0;
+}
+
 /// Room for the mark at an end.
 const _edge = 8.0;
 
-/// Room above the drawing for the best and its sun.
+/// Room above the drawing for the words of the best.
 const _sky = 44.0;
 
 /// With fewer points than this there is no hill yet, only dots joined.
@@ -303,10 +316,10 @@ class HillPainter extends CustomPainter {
 
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = GraphStyle.width
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
-      ..color = colors.ink;
+      ..color = GraphStyle.mark(colors);
     if (hill && points.length >= _hillFrom) {
       (double, double)? left;
       for (final tops in hillOf(points, byMonth: byMonth, lower: lowerIsBetter, rest: rest)) {
@@ -324,20 +337,14 @@ class HillPainter extends CustomPainter {
           ridge.lineTo(at.dx, at.dy);
         }
         final start = across(tops.first.from);
-        // A break is level ground in the quiet colour, not a fall.
+        // A break is a quiet dotted stretch at the same level, not a fall.
         if (left case (final x0, final level)) {
-          canvas.drawRect(
-            Rect.fromLTRB(x0, level, start, foot),
-            Paint()..color = Color.lerp(colors.up, colors.up2, 0.5)!,
-          );
+          final quiet = Paint()..color = GraphStyle.rest(colors);
+          for (var x = x0 + 6; x < start - 3; x += 7) {
+            canvas.drawCircle(Offset(x, level), 1.5, quiet);
+          }
         }
-        final filled = Path.from(ridge)
-          ..lineTo(at.dx, foot)
-          ..lineTo(start, foot)
-          ..close();
-        canvas
-          ..drawPath(filled, Paint()..color = colors.hot)
-          ..drawPath(ridge, line);
+        canvas.drawPath(ridge, line);
         left = (at.dx, at.dy);
       }
     } else if (spots.length > 1) {
@@ -347,26 +354,23 @@ class HillPainter extends CustomPainter {
       }
       canvas.drawPath(joined, line);
     }
-    // Every workout is a dot at its own height, and the latest a larger one.
-    final dot = Paint()..color = colors.ink;
-    if (points.length <= 200) {
+    final dot = Paint()..color = GraphStyle.mark(colors);
+    // A handful of points is unreadable without them; past that the line is enough.
+    if (points.length < _hillFrom) {
       for (final spot in spots) {
-        canvas.drawCircle(spot, 3, dot);
+        canvas.drawCircle(spot, GraphStyle.dot, dot);
       }
     }
-    canvas.drawCircle(spots.last, 6, dot);
+    canvas.drawCircle(spots.last, GraphStyle.latest, dot);
     if (best case final at?) {
-      final sun = spots[at].translate(0, -12);
-      canvas
-        ..drawCircle(sun, 5, Paint()..color = colors.mark)
-        ..drawCircle(
-          sun,
-          8,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = colors.mark,
-        );
+      final over = spots[at].translate(0, -12);
+      canvas.drawCircle(
+        spots[at],
+        GraphStyle.latest + 3,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = dot.color,
+      );
       if (bestSays case final said?) {
         final words = TextPainter(
           text: TextSpan(
@@ -375,9 +379,9 @@ class HillPainter extends CustomPainter {
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        final left = (sun.dx - words.width / 2).clamp(0.0, max(0.0, size.width - words.width)).toDouble();
+        final left = (over.dx - words.width / 2).clamp(0.0, max(0.0, size.width - words.width)).toDouble();
         words
-          ..paint(canvas, Offset(left, max(0.0, sun.dy - 10 - words.height)))
+          ..paint(canvas, Offset(left, max(0.0, over.dy - 10 - words.height)))
           ..dispose();
       }
     }
