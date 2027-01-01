@@ -101,6 +101,19 @@ void main() {
     expect(find.byType(BodyWeightPage), findsOneWidget);
   });
 
+  testWidgets('with a plan and no workout yet: its week, its first workout, and the band that starts it', (
+    tester,
+  ) async {
+    await tester.core(week);
+    await tester.show(you());
+    expect(find.text(bound('This week: 2 workouts in your plan.')), findsOneWidget);
+    // Tuesday: Monday's is past, so the first one is Thursday's.
+    expect(find.text('Legs'), findsOneWidget);
+    expect(find.text('Barbell squat'), findsOneWidget);
+    expect(find.descendant(of: find.byType(Band), matching: find.text('Start Legs')), findsOneWidget);
+    expect(find.text('Go to my first workout'), findsNothing);
+  });
+
   testWidgets('every workout is counted once, with the weeks in a row by the month', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 8, 3, 18)));
     await tester.show(you());

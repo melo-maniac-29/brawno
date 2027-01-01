@@ -2,6 +2,8 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/api.dart';
+import 'package:fit_app/online/add_page.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/graphs.dart';
 import 'package:fit_app/online/online.dart';
@@ -296,6 +298,9 @@ void main() {
       await open(tester, ProfilePage(now: () => now));
       expect(find.text('Make it yours'), findsOneWidget);
       expect(find.text('Add a friend'), findsOneWidget);
+      // The code itself stands on the page, not behind a button.
+      expect(find.byType(MyCode), findsOneWidget);
+      expect(find.widgetWithText(PillButton, 'My code'), findsNothing);
       expect(find.textContaining('See it as'), findsNothing);
       expect(find.text('Settings'), findsOneWidget);
     });

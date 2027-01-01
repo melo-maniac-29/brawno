@@ -368,7 +368,8 @@ class _ProfilePageState extends State<ProfilePage> {
               spacing: 8,
               children: [
                 PillButton('Edit', () => _open(EditProfilePage(me)), semanticLabel: 'Edit profile'),
-                if (me.handle != null)
+                // A new profile has the code itself on the page, below.
+                if (me.handle != null && !fresh)
                   PillButton('My code', () => _open(const AddPage()), semanticLabel: 'Show my code'),
               ],
             ),
@@ -424,6 +425,13 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       if (me.links.isNotEmpty) ...[const SizedBox(height: 16), ProfileLinks(me.links)],
       ...yours,
+      // With nothing of one's training to look at yet, the page holds what makes a first friend.
+      if (fresh && mine)
+        if (me.handle case final handle?)
+          ProfilePart(
+            'My code',
+            children: [Padding(padding: const EdgeInsets.only(top: 8), child: MyCode(handle))],
+          ),
       const SizedBox(height: 16),
       if (!mine && year == null && lift == null && week == null) line('They see nothing of your training.'),
       line('Anyone can see your name, username, face, line, town and links.'),

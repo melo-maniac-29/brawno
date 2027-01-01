@@ -1,4 +1,8 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/library/how.dart';
+import 'package:fit_app/workout/open_workout.dart';
+import 'package:fit_app/workout/routine_draft.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/progress/backup.dart';
@@ -48,6 +52,10 @@ typedef _Data = ({
 
   /// No copy of the workouts anywhere but here.
   bool noBackup,
+
+  /// Before the first workout: the one the plan has first, and the exercises it is made of.
+  Routine? first,
+  Map<String, Exercise> known,
 });
 
 /// Whether nothing was ever backed up. Quiet where that cannot be looked up.
@@ -85,7 +93,12 @@ class _YouTabState extends State<YouTab> {
     final last = (await store.workouts(limit: 1)).firstOrNull;
     final weight = (await latestWeights(rangeStart(3, now))).lastOrNull;
     if (last == null) {
+      final week = await viewOverview(now);
+      final routines = await loadRoutines();
+      final todays = now.weekday - 1;
       return (
+        first: routines.byId[week.days[todays].routineId] ?? nextWorkout(week, routines.byId, todays)?.routine,
+        known: routines.exercises,
         last: null,
         since: null,
         stronger: false,
@@ -122,6 +135,8 @@ class _YouTabState extends State<YouTab> {
       weight: weight,
       review: yearInReview(days, now),
       noBackup: await _noBackup(),
+      first: null,
+      known: const <String, Exercise>{},
     );
   }
 
@@ -139,18 +154,33 @@ class _YouTabState extends State<YouTab> {
     of: _month,
     load: _load,
     header: SafeArea(bottom: false, child: PageTitle('You', action: _settings())),
-    builder: (context, data) =>
-        // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
-        SafeArea(
-          bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [_top(), if (data.last == null) ..._nothing(data) else ..._training(context, data)],
-            ),
+    builder: (context, data) {
+      // Not a lazy list: it is short, and nothing in it has to load again when scrolled back to.
+      final page = SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_top(), if (data.last == null) ..._nothing(data) else ..._training(context, data)],
           ),
         ),
+      );
+      if (data.last != null) return page;
+      // Before the first workout there is one thing to do: start it.
+      final first = data.first;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page),
+          pageFoot(
+            first == null
+                ? BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index)
+                : BigButton('Start ${first.name}', () => openWorkout(context, routineId: first.id)),
+          ),
+        ],
+      );
+    },
   );
 
   /// Me and my profile, what did not work, and the way to the settings.
@@ -165,17 +195,22 @@ class _YouTabState extends State<YouTab> {
   List<Widget> _nothing(_Data data) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Text('Your first workout starts the count.', style: AppType.say),
-          BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
-        ],
-      ),
+      child: Text('Your first workout starts the count.', style: AppType.say),
     ),
-    // What is true already: the days of this week's plan.
+    // What is true already: the days of this week's plan, and what its first workout holds.
     _PlanWeek(now: widget.now),
+    if (data.first case final first?) ...[
+      _Title(first.name, action: const SizedBox.shrink()),
+      const SizedBox(height: 8),
+      for (final entry in first.exercises)
+        if (data.known[entry.exerciseId] case final exercise? when entry.section == Section.workout)
+          ValueRow(
+            listName(exercise),
+            under: workSummary(exercise, entry),
+            forward: true,
+            onTap: () => openExercise(context, exercise.id),
+          ),
+    ],
     // The weight can be written down before the first workout.
     _weightRow(data),
   ];
