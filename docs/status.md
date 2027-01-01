@@ -6,7 +6,7 @@
 
 | | What is in it |
 |---|---|
-| **[1.1.0](https://github.com/melo-maniac-29/brawno/releases/tag/v1.1.0)**, 2 January 2027 | A new look and first start, signing in, pictures to share, the muscles of the week and the year, newer 3D movements, and everything [with the online part](features.md#with-the-online-part) |
+| **[1.1.1](https://github.com/melo-maniac-29/brawno/releases/tag/v1.1.1)**, 2 January 2027 | A new look and first start, signing in, pictures to share, the muscles of the week and the year, newer 3D movements, and everything [with the online part](features.md#with-the-online-part) |
 | **[1.0.0](https://github.com/melo-maniac-29/brawno/releases/tag/v1.0.0)**, 31 December 2026 | Plans, workouts, exercises, progress and the backup file, in the first look. No online part |
 
 The deployed service is this source, with the migrations `0001` to `0007`. None of them may change any more.
