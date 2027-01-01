@@ -131,6 +131,10 @@ Future<PlanCard?> shorterWeek(Place place, PlanCard shown, Start start) async {
   return shorter.firstOrNull;
 }
 
+/// Whether [words] tell already that it is done at [place].
+bool saysPlace(String words, Place place) =>
+    RegExp(place == Place.gym ? 'gym' : 'home|dumbbell|equipment', caseSensitive: false).hasMatch(words);
+
 /// The sentence with which a plan says it is for people who lift already. Null when it says none.
 String? forLifters(Plan plan) => RegExp(r'For people who\b[^.!?]*\blift[^.!?]*[.!?]').stringMatch(plan.about);
 

@@ -2,6 +2,7 @@
 /// after signing out ([Online.locked]). There is no way past it; whoever has workouts can save them.
 library;
 
+import 'package:fit_app/plans/plan_page.dart' show held;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
@@ -140,7 +141,7 @@ class _GatePageState extends State<GatePage> {
   Future<void> _kept() => openSheet<void>(
     context,
     (context) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -223,9 +224,14 @@ class _GatePageState extends State<GatePage> {
   Widget build(BuildContext context) {
     final age = _token != null;
     return PopScope(
-      canPop: !age,
+      canPop: !age && !_canGoBack,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _token = null);
+        if (!popped) {
+          setState(() {
+            _token = null;
+            _failed = null;
+          });
+        }
       },
       child: Scaffold(body: SafeArea(child: age ? _agePage(context) : _page(context))),
     );
@@ -235,8 +241,13 @@ class _GatePageState extends State<GatePage> {
   Widget _layout(BuildContext context, List<Widget> head, List<Widget> foot) {
     final follows = isBigText(context) || MediaQuery.sizeOf(context).height < 600;
     final below = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 4, children: foot),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        // A lone button stands as high as one with words under it.
+        children: [...foot, if (foot.length == 1) const SizedBox(height: 48)],
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,15 +280,19 @@ class _GatePageState extends State<GatePage> {
     ),
   );
 
+  /// A problem that can pass has the sign-in page behind it; a refused account has nothing.
+  bool get _canGoBack => _failed != null && _failed != _Failed.tooYoung && _failed != _Failed.barred;
+
   Widget _page(BuildContext context) {
     final (heading, text) = _words;
     return _layout(
       context,
       [
+        if (_canGoBack) const PageHead(),
         _top(heading, text),
         // Nothing is kept for someone who gets no account.
         if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred)
-          ValueRow(plan, value: 'Saved on this phone'),
+          ValueRow(held(plan), value: 'Saved on this phone'),
       ],
       [
         if (_closed)
@@ -309,8 +324,12 @@ class _GatePageState extends State<GatePage> {
     ],
     [
       BigButton('Continue', _busy || _birth == null ? null : _born),
-      if (_birth == null)
-        Text('Choose a month. Type the year, like 1990.', textAlign: TextAlign.center, style: AppType.small),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: _birth == null
+            ? Text('Choose a month. Type the year, like 1990.', textAlign: TextAlign.center, style: AppType.small)
+            : null,
+      ),
     ],
   );
 }
@@ -323,7 +342,7 @@ class _Point extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

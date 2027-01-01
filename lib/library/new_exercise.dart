@@ -245,7 +245,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: BigButton('Save', empty ? null : _save),
               ),
             ],

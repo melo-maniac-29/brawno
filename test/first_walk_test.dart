@@ -168,6 +168,15 @@ void main() {
     service.offline = true;
     await tester.tapOn(_google);
     await tester.see(find.text('No internet right now'));
+    // Back leads to the sign-in page, by the arrow and by the phone's own.
+    await tester.tapOn(find.byTooltip('Back'));
+    await tester.see(find.text('Keep your plan'));
+    await tester.tapOn(_google);
+    await tester.see(find.text('No internet right now'));
+    await tester.back();
+    await tester.see(find.text('Keep your plan'));
+    await tester.tapOn(_google);
+    await tester.see(find.text('No internet right now'));
     service.offline = false;
     for (final (answer, heading) in [
       (FakeService.error(500, 'internal'), 'We cannot sign you in right now'),

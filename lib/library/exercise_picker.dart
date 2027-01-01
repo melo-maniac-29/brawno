@@ -47,7 +47,7 @@ class _PickerState extends State<_Picker> {
             ),
             if (_chosen.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: BigButton('Add ${plural(_chosen.length, 'exercise')}', () => Navigator.pop(context, _chosen)),
               ),
           ],

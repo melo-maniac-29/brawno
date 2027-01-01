@@ -3,6 +3,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/plans/find_page.dart';
 import 'package:fit_app/plans/plans.dart' show planMinutes;
+import 'package:fit_app/plans/plan_page.dart' show held;
 import 'package:fit_app/plans/open_plan.dart';
 import 'package:fit_app/plans/single_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -199,9 +200,9 @@ class _PlansTabState extends State<PlansTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(header: true, child: Text(plan.name, style: AppType.part)),
+              Semantics(header: true, child: Text(held(plan.name), style: AppType.part)),
               if (minutes > 0)
-                Text('About $minutes min a day', style: AppType.small.copyWith(color: context.colors.dim)),
+                Text(held('About $minutes min a day'), style: AppType.small.copyWith(color: context.colors.dim)),
             ],
           ),
         ),

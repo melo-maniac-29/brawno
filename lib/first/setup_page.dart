@@ -59,7 +59,8 @@ class _Question extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 4,
-          children: [BigButton(button, next), ?under],
+          // Without words under it the button still stands where it did on the other questions.
+          children: [BigButton(button, next), under ?? const SizedBox(height: 48)],
         ),
       ),
     );

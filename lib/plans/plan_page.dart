@@ -98,7 +98,7 @@ class PlanFailed extends StatelessWidget {
               children: [Headline('That did not load', AppType.question, header: true)],
             ),
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: BigButton('Try again', again)),
+          Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 12), child: BigButton('Try again', again)),
         ],
       ),
     ),
@@ -399,23 +399,21 @@ class _PlanPageState extends State<PlanPage> {
   );
 
   Widget _foot(BuildContext context, _Data data) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
       children: isOneDay(_plan)
           ? [
               BigButton('Start', _start),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Wrap(
-                  spacing: 32,
-                  children: [
-                    QuietAction('Put on a day', _putOnDay),
-                    QuietAction('Save', _save),
-                    TeamEntry(quiet: true, label: 'Train together', routine: (name: _plan.title, save: _keep)),
-                  ],
-                ),
+              Wrap(
+                spacing: 32,
+                children: [
+                  QuietAction('Put on a day', _putOnDay),
+                  QuietAction('Save', _save),
+                  TeamEntry(quiet: true, label: 'Train together', routine: (name: _plan.title, save: _keep)),
+                ],
               ),
             ]
           : [
@@ -452,11 +450,11 @@ class _PlanPageState extends State<PlanPage> {
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
     // Where it is done, unless the words above say so already.
-    bool said(String words, String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(words);
-    final at = switch (_plan.place) {
-      Place.gym => said('${_plan.title} ${widget.offer?.why ?? ''}', 'gym') ? null : 'at the gym',
-      _ => said(_plan.title, 'home|dumbbell|equipment') ? null : 'at home',
-    };
+    final at = saysPlace('${_plan.title} ${widget.offer?.why ?? ''}', _plan.place)
+        ? null
+        : _plan.place == Place.gym
+        ? 'at the gym'
+        : 'at home';
     final minutes = planMinutes(_plan.routines, data.exercises);
     final long = minutes > 0 && !(single && _plan.title.contains(' min'))
         ? ['About $minutes min${single ? '' : ' a day'}', ?at].join(', ')

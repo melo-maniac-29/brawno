@@ -57,7 +57,7 @@ class WorkoutRow extends StatelessWidget {
 
   String get under => [
     // How long it takes is part of its name.
-    if (showPlace) placeName(plan.place),
+    if (showPlace && !saysPlace(plan.title, plan.place)) placeName(plan.place),
     if (plan.published != null) 'By ${plan.author}' else ?_about,
   ].join('. ');
 
