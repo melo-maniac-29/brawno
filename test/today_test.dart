@@ -123,6 +123,20 @@ void main() {
     expect(running!.exercises, hasLength(4));
   });
 
+  testWidgets('"Something else" has at most four rows, in the order of a bad day', (tester) async {
+    const names = ['barbell-squat', 'lat-pulldown', 'dumbbell-curl', 'dumbbell-bench-press', 'elbow-side-plank'];
+    final id = await tester.routine('Legs', [for (final name in names) entry(name)]);
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
+    await tester.load(_page);
+    await tester.hit(find.text('Something else'));
+    final rows = [for (final row in tester.widgetList<ValueRow>(find.byType(ValueRow))) row.name];
+    expect(rows, ['A shorter one today', 'A lighter one today', 'Move it to tomorrow', 'Rest today']);
+    await tester.hit(find.text('A lighter one today'));
+    final running = await tester.core(store.activeWorkout);
+    expect(running!.exercises, hasLength(5));
+    expect(find.byType(LivePage), findsOneWidget);
+  });
+
   testWidgets('a first workout without weights says one chooses them', (tester) async {
     final id = await tester.routine('Legs', [entry('barbell-squat')]);
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
@@ -341,7 +355,7 @@ void main() {
     expect(find.textContaining('With your old weights.'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
     await tester.hit(find.text('Something else'));
-    await tester.hit(find.text('Make it lighter'));
+    await tester.hit(find.text('A lighter one today'));
     await tester.hit(find.text('Start lighter'));
     final sets = (await tester.core(store.activeWorkout))!.exercises.single.sets;
     expect([for (final s in sets) s.values.weightGrams], [17500, 17500]);
@@ -364,8 +378,9 @@ void main() {
     final ids = await tester.usualWeek();
     await tester.trained(ids.legs);
     await tester.load(_page);
-    await tester.hit(find.text('Something else'));
-    await tester.hit(find.text('Another workout'));
+    await tester.hit(find.byType(DayBars));
+    await tester.hit(find.text('Thursday'));
+    await tester.hit(find.text('Another workout on Thursday'));
     expect(find.text('Only this day changes.'), findsOneWidget);
     expect(find.text('Start with nothing in it'), findsOneWidget);
     await tester.hit(find.text('Pull'));
@@ -383,8 +398,9 @@ void main() {
     await tester.trained(ids.legs);
     await tester.load(_page);
     for (var time = 0; time < 2; time++) {
-      await tester.hit(find.text('Something else'));
-      await tester.hit(find.text('Another workout'));
+      await tester.hit(find.byType(DayBars));
+      await tester.hit(find.text('Thursday'));
+      await tester.hit(find.text('Another workout on Thursday'));
       await tester.until(find.text('Single workouts'));
       await tester.scrollUntilVisible(find.text('Gym once a week, 45\u00a0min'), 200, scrollable: _list);
       await tester.hit(find.text('Gym once a week, 45\u00a0min'));
@@ -627,8 +643,9 @@ void main() {
     await tester.trained(ids.legs);
     dataChanged.value++;
     await tester.answer();
-    await tester.hit(find.text('Something else'));
-    await tester.hit(find.text('Another workout'));
+    await tester.hit(find.byType(DayBars));
+    await tester.hit(find.text('Thursday'));
+    await tester.hit(find.text('Another workout on Thursday'));
     clock = DateTime(2027, 1, 1, 0, 0, 1).millisecondsSinceEpoch;
     await tester.pump(const Duration(minutes: 2));
     await tester.answer();

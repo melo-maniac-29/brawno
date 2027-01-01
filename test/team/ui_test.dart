@@ -84,7 +84,7 @@ void main() {
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
   });
 
-  testWidgets('the way in on Today is among the other second choices', (tester) async {
+  testWidgets('Today’s second choices are about the day alone: training together is in Friends', (tester) async {
     final rig = Rig();
     await rig.open(tester);
     final routine = await tester.core(upper);
@@ -92,7 +92,8 @@ void main() {
     await tester.core(() => store.setDate(date: now, routineId: routine));
     await tester.load(const Material(child: TodayPage()));
     await tester.tapOn(find.text('Something else'));
-    expect(find.widgetWithText(ValueRow, 'Train together'), findsOneWidget);
+    expect(find.widgetWithText(ValueRow, 'Rest today'), findsOneWidget);
+    expect(find.widgetWithText(ValueRow, 'Train together'), findsNothing);
     await rig.close(tester);
   });
 
