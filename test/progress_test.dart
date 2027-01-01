@@ -256,7 +256,7 @@ void main() {
       await store.addBodyWeight(grams: 76500, atMs: at(12, 14));
     });
     await tester.show(BodyWeightPage(now: () => now));
-    expect(find.text('14 December. 1.8 kg less than in October.'), findsOneWidget);
+    expect(find.text(bound('14 December. 1.8 kg less than in October.')), findsOneWidget);
     expect(
       find.bySemanticsLabel('Body weight, 2 entries. First 78.3 kg on 3 October, latest 76.5 kg on 14 December.'),
       findsOneWidget,
@@ -277,7 +277,7 @@ void main() {
     await tester.core(() => store.addBodyWeight(grams: 76500, atMs: at(11, 30)));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('In the same weeks: dumbbell bench press from 60 to 70 kg.'), findsOneWidget);
+    expect(find.text(bound('In the same weeks: dumbbell bench press from 60 to 70 kg.')), findsOneWidget);
   });
 
   testWidgets('a screen reader steps along the graph and hears each exact value', (tester) async {
