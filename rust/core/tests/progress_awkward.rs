@@ -348,11 +348,13 @@ fn the_rest_taken_leaves_out_every_warm_up() {
     // with the same exercise.
     let mut warm = item("press", vec![plan(kg(5, 10)); 6]);
     warm.section = Section::WarmUp;
+    // And seven warm-up sets ticked 20 s apart, in the workout part itself.
+    let mut light = plan(kg(10, 10));
+    light.set_type = SetType::WarmUp;
+    let mut sets = vec![light; 7];
+    sets.extend(vec![plan(kg(20, 10)); 6]);
     let r = s
-        .save_routine(routine(
-            "A",
-            vec![warm, item("press", vec![plan(kg(20, 10)); 6])],
-        ))
+        .save_routine(routine("A", vec![warm, item("press", sets)]))
         .unwrap();
     let mut last = 0;
     for day in 0..5 {
@@ -360,14 +362,15 @@ fn the_rest_taken_leaves_out_every_warm_up() {
         s.start_workout(Some(r), at).unwrap();
         let w = s.active_workout().unwrap().unwrap();
         for e in &w.exercises {
-            let gap = if e.section == Section::WarmUp {
-                30
-            } else {
-                120
-            };
-            for (i, set) in e.sets.iter().enumerate() {
+            let mut second = 0;
+            for set in &e.sets {
+                second += match (e.section, set.set_type) {
+                    (Section::WarmUp, _) => 30,
+                    (_, SetType::WarmUp) => 20,
+                    _ => 120,
+                };
                 s.set_values(set.id, kg(20, 10)).unwrap();
-                s.complete_set(set.id, at + i as i64 * gap * 1000).unwrap();
+                s.complete_set(set.id, at + second * 1000).unwrap();
             }
         }
         last = s
@@ -382,4 +385,21 @@ fn the_rest_taken_leaves_out_every_warm_up() {
         .map(|r| r.seconds)
         .collect();
     assert_eq!(rests, vec![120]);
+}
+
+#[test]
+fn sets_ticked_together_or_long_apart_say_nothing_of_a_rest() {
+    for gap in [2, 11 * 60] {
+        let mut s = gym();
+        for day in 0..5 {
+            let at = DEC_28 + day * DAY;
+            let w = begin(&mut s, at, "press", &vec![kg(20, 10); 6]);
+            for (i, set) in w.exercises[0].sets.iter().enumerate() {
+                s.complete_set(set.id, at + i as i64 * gap * 1000).unwrap();
+            }
+            s.finish_workout("A".into(), String::new(), at + 2 * HOUR, false)
+                .unwrap();
+        }
+        assert_eq!(s.rest_taken("press").unwrap(), None, "{gap} s apart");
+    }
 }

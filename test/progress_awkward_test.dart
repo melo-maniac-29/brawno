@@ -231,4 +231,33 @@ void main() {
     final at = DateTime(2027, 1, 5, 1).millisecondsSinceEpoch;
     expect(sinceLast(core.LastSame(startedMs: then, sets: 5, setsNow: 6), at), '1 more set than last Tuesday.');
   });
+
+  testWidgets('the Done page says the weeks from the fourth on, on the first workout of one', (tester) async {
+    // Shown as each is saved: the third week, the fourth, then a second workout of the fourth.
+    for (final (at, said) in [
+      (DateTime(2026, 12, 7, 18), 0),
+      (DateTime(2026, 12, 14, 18), 0),
+      (DateTime(2026, 12, 21, 18), 0),
+      (DateTime(2026, 12, 28, 18), 1),
+      (DateTime(2026, 12, 29, 7), 0),
+    ]) {
+      final id = await tester.core(() => squat(at));
+      await tester.show(DonePage(id, before: const {}));
+      expect(find.textContaining('You trained in'), findsNWidgets(said), reason: '$at');
+      await tester.show(const SizedBox());
+    }
+  });
+
+  testWidgets('when one usually goes is said from the eighth workout', (tester) async {
+    await tester.core(() async {
+      for (var day = 1; day <= 7; day++) {
+        await squat(DateTime(2026, 12, day, 18));
+      }
+    });
+    Future<String?> usual() =>
+        tester.core(() async => usualText(await store.workoutsBetween(fromMs: 0, toMs: now.millisecondsSinceEpoch)));
+    expect(await usual(), isNull);
+    await tester.core(() => squat(DateTime(2026, 12, 8, 18)));
+    expect(await usual(), isNotNull);
+  });
 }
