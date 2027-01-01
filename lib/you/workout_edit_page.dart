@@ -1,4 +1,5 @@
 import 'package:fit_app/app.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -266,7 +267,7 @@ class _WorkoutEditPageState extends State<WorkoutEditPage> {
                 for (final e in _exercises)
                   if (e.section == part)
                     ValueRow(
-                      e.exercise.name,
+                      listName(e.exercise),
                       key: ObjectKey(e),
                       value: plural(e.sets.length, 'set'),
                       onTap: () => _open(e),

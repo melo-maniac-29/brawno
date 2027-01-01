@@ -1,5 +1,6 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart';
@@ -66,7 +67,7 @@ void main() {
     expect(find.text('Monday 28 December, 18:00 to 18:48'), findsOneWidget);
     expect(find.text('48 min, 1 set'), findsOneWidget);
     expect(find.text('“Felt good”'), findsOneWidget);
-    expect(find.text('Dumbbell bench press'), findsOneWidget);
+    expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.text('22.5 kg: 10'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Share a picture'), 100);
     expect(find.text('Share a picture'), findsOneWidget);
@@ -74,7 +75,7 @@ void main() {
 
   testWidgets('a tap on an exercise opens it', (tester) async {
     await open(tester);
-    await tester.tapAndAnswer(find.text('Dumbbell bench press'));
+    await tester.tapAndAnswer(find.text('Dumbbell press'));
     expect(find.byType(ExercisePage), findsOneWidget);
   });
 
@@ -130,7 +131,7 @@ void main() {
     // The field scrolls itself into view.
     await tester.pumpAndSettle();
     expect(find.text('1 set'), findsOneWidget);
-    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
+    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell press'));
     expect(find.text('22.5 kg, 10 times'), findsOneWidget);
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
     await type(tester, 'kilograms', '25.5');
@@ -163,7 +164,7 @@ void main() {
 
   testWidgets('a set closed without OK keeps its numbers, and a set can be taken out', (tester) async {
     final id = await open(tester);
-    await correct(tester, 'Dumbbell bench press');
+    await correct(tester, 'Dumbbell press');
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
     await tester.tapAndAnswer(find.bySemanticsLabel('More times'));
     await tester.binding.handlePopRoute();
@@ -181,7 +182,7 @@ void main() {
 
   testWidgets('each exercise has its own note', (tester) async {
     final id = await open(tester);
-    await correct(tester, 'Dumbbell bench press');
+    await correct(tester, 'Dumbbell press');
     await tester.tapAndAnswer(find.text('Note'));
     await tester.enterText(find.byType(TextField).last, 'Elbows in');
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Save').last);
@@ -207,7 +208,7 @@ void main() {
 
   testWidgets('a refused save says why and changes nothing', (tester) async {
     final id = await open(tester);
-    await correct(tester, 'Dumbbell bench press');
+    await correct(tester, 'Dumbbell press');
     await tester.tapAndAnswer(action('Take a set out'));
     await tester.tapAndAnswer(find.text('Set 1').last);
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Done'));
@@ -229,7 +230,7 @@ void main() {
     await type(tester, 'times', '12');
     await tester.tapAndAnswer(ok());
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Done'));
-    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
+    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell press'));
     await tester.tapAndAnswer(action('Take the exercise out'));
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Save'));
     final saved = await tester.core(() => workout(id: id));
@@ -279,7 +280,8 @@ void main() {
     await tester.tapAndAnswer(find.text('OK'));
     await tester.tapAndAnswer(find.text('OK'));
     expect(find.text('It cannot end before it began.'), findsOneWidget);
-    expect(find.text('Mon 28 Dec, 18:48'), findsOneWidget);
+    // With the year, once that is over.
+    expect(find.text(momentText(DateTime(2026, 12, 28, 18, 48).millisecondsSinceEpoch)), findsOneWidget);
   });
 
   testWidgets('fits 320 x 568 at 200% in both themes, viewing and correcting', (tester) async {
@@ -292,11 +294,11 @@ void main() {
       await correct(tester);
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(
-        find.widgetWithText(ValueRow, 'Dumbbell bench press'),
+        find.widgetWithText(ValueRow, 'Dumbbell press'),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
+      await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell press'));
       expect(tester.takeException(), isNull);
       await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
       expect(tester.takeException(), isNull);
@@ -319,7 +321,7 @@ void main() {
     await check();
     await correct(tester);
     await check();
-    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
+    await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Dumbbell press'));
     await check();
     await tester.tapAndAnswer(find.widgetWithText(ValueRow, 'Set 1'));
     await check();

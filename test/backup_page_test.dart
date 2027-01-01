@@ -96,7 +96,7 @@ void main() {
     picked = await otherPhone(tester);
     await tester.show(const BackupPage());
     await choose(tester, 'Restore a backup');
-    expect(find.textContaining('In the file, from 5 November: 2 workouts.'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'In the file, from 5 November( 2026)?: 2 workouts\.')), findsOneWidget);
     expect(find.textContaining('On this phone now: 1 workout.'), findsOneWidget);
     expect(tester.widget<BigButton>(find.byType(BigButton).last).label, 'Keep what I have');
     await tester.tapAt(const Offset(20, 20));
