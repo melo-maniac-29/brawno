@@ -309,7 +309,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       title: _title(back ? 'Good to have you back' : routine.name),
       about: [
         if (first)
-          'Your first workout, about $minutes min. Brawno shows you every step.'
+          'About $minutes min. Brawno shows you every step.'
         else if (!back)
           _holds(data, routine)
         else

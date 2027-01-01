@@ -79,10 +79,8 @@ void main() {
   testWidgets('the first workout ever says so, and lists its exercises', (tester) async {
     await tester.usualWeek();
     await tester.load(_page);
-    expect(
-      find.textContaining(RegExp(r'^Your first workout, about \d+\smin\. Brawno shows you every step\.$')),
-      findsOneWidget,
-    );
+    expect(find.textContaining(RegExp(r'^About \d+\smin\. Brawno shows you every step\.$')), findsOneWidget);
+    expect(find.textContaining('Your first workout'), findsOneWidget, reason: 'said once, over the name');
     expect(find.text('Barbell squat'), findsOneWidget);
     expect(find.text('20 kg'), findsOneWidget);
     expect(find.textContaining('No weights yet'), findsNothing);
