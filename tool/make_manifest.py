@@ -38,6 +38,13 @@ def sentence(name):
     written = re.sub(r"[^\W\d_]+(?:['’][a-z]+)?", word, name)
     return written.replace("Hammer strength", "Hammer Strength")
 
+# The app writes no slash between words.
+RENAMED = {
+    "arm-circles-front-back": "Arm circles, front and back",
+    "pendulum-squat-v-squat": "Pendulum squat or V-squat",
+    "sled-push-pull": "Sled push and pull",
+}
+
 def write(name, value):
     (assets / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
@@ -238,7 +245,7 @@ def mistakes(e):
 write("catalog.json", [
     {
         "id": e["id"],
-        "name": sentence(e["name"]),
+        "name": RENAMED.get(e["id"]) or sentence(e["name"]),
         "equipment": equipment(e["id"]),
         "muscles": [{"name": m["name"], "share": m["share"]} for m in e["muscles"]],
         "mistakes": mistakes(e),

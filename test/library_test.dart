@@ -327,6 +327,12 @@ void main() {
     expect((words - cross).abs(), lessThan(2));
   });
 
+  testWidgets('no name puts a slash between words', (tester) async {
+    final all = await tester.core(() => store.exercises(search: ''));
+    // "90/90" is the name of a stretch.
+    expect([for (final e in all) e.name].where(RegExp(r'[A-Za-z] ?/ ?[A-Za-z]').hasMatch), isEmpty);
+  });
+
   testWidgets('elbows that go wide are said plainly', (tester) async {
     final all = await tester.core(() => store.exercises(search: ''));
     final labels = [for (final e in all) ...e.mistakes.map((m) => m.label)];
