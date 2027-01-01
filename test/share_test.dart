@@ -99,7 +99,14 @@ void main() {
         (exercise: 'ബാർബെൽ സ്ക്വാട്ട് ബാർബെൽ സ്ക്വാട്ട് ബാർബെൽ സ്ക്വാട്ട്', weight: '1000 kg', other: null),
         (exercise: 'Anexercisenamethatgoesonandonwithoutaspace', weight: null, other: '12 times'),
       ],
-      best: (exercise: 'ബാർബെൽ സ്ക്വാട്ട്', weight: '1000', unit: 'kg', reps: 10, other: null, before: 'Before: 999 kg'),
+      best: (
+        exercise: 'ബാർബെൽ സ്ക്വാട്ട്',
+        weight: '1000',
+        unit: 'kg',
+        reps: 10,
+        other: null,
+        before: 'Before: 999 kg',
+      ),
     );
     final week = SharedWeek(
       [
