@@ -190,10 +190,6 @@ pub fn move_exercise(workout_exercise_id: i64, to_index: u32) -> Result<Workout>
     with(|s| s.move_exercise(workout_exercise_id, to_index as usize))
 }
 
-pub fn replace_exercise(workout_exercise_id: i64, exercise_id: String) -> Result<Workout> {
-    with(|s| s.replace_exercise(workout_exercise_id, exercise_id))
-}
-
 pub fn swap_exercise(workout_exercise_id: i64, exercise_id: String) -> Result<Workout> {
     with(|s| s.swap_exercise(workout_exercise_id, exercise_id))
 }
