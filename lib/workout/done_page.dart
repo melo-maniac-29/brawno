@@ -24,6 +24,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/note_sheet.dart';
+import 'package:fit_app/workout/questions.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
 import 'package:fit_app/you/training_alert.dart';
@@ -419,6 +420,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.say), top: 24),
       // One quiet word under the result: the rest is behind it, so that nothing reads as homework.
       across(QuietAction('More', () => _more(workout, week: whole ? started : null)), top: 16),
+      OwnPlanNote(widget.id),
       BackupAsk(widget.id),
       TrainingAsk(widget.id),
       const SizedBox(height: 16),
