@@ -10,7 +10,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/words.dart';
+import 'package:fit_app/progress/underlined.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How a graph looks: its colours and strokes are said here and nowhere else.
@@ -257,7 +257,8 @@ class RangeWords extends StatelessWidget {
   final ValueChanged<int> onChoose;
 
   @override
-  Widget build(BuildContext context) => ChosenWords(ranges, chosen, onChoose);
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 8), child: UnderWords(ranges, chosen, onChoose));
 }
 
 /// Where each point is from left to right: by its date, from the first one to the latest.

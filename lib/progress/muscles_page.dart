@@ -319,7 +319,15 @@ class _MusclesPageState extends State<MusclesPage> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        const PageTitle('What you train'),
+        // With a plan the page says the sum of it, as the rows say each part.
+        if (_span == Span.week && parts.planned.isNotEmpty) ...[
+          line(Text('What you train, this week', style: AppType.say.copyWith(color: c.dim)), 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            child: Headline(_ofPlan(parts), AppType.question, header: true),
+          ),
+        ] else
+          const PageTitle('What you train'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: UnderWords(
@@ -352,6 +360,13 @@ class _MusclesPageState extends State<MusclesPage> {
         ),
       ],
     );
+  }
+
+  /// "24 of the 45 sets in your plan." A part done past its plan counts no more than the plan.
+  static String _ofPlan(Parts parts) {
+    final planned = parts.planned.values.fold(0, (a, b) => a + b);
+    final done = parts.planned.entries.fold(0, (a, e) => a + min(e.value, parts.done[e.key] ?? 0));
+    return bound('$done of the $planned sets in your plan.');
   }
 
   /// The single muscles of a part and the exercises that trained them.

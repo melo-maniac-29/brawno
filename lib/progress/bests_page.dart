@@ -13,7 +13,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/words.dart';
+import 'package:fit_app/progress/underlined.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Past the latest instant the core accepts.
@@ -40,7 +40,7 @@ Future<void> openBests(BuildContext context, {DateTime Function() now = DateTime
   };
 }
 
-/// One best: the day, the exercise with what it reached, and what kind of best that is.
+/// One best: the day of the month, the exercise, and what it reached.
 class BestRow extends StatelessWidget {
   const BestRow(this.best, {super.key, required this.now});
   final DayBest best;
@@ -48,7 +48,8 @@ class BestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dim = AppType.small.copyWith(color: context.colors.dim);
+    final c = context.colors;
+    final dim = AppType.small.copyWith(color: c.dim);
     final (value, kind) = bestSays(best);
     final day = dayOf(best.startedMs);
     final date = '${day.day} ${monthName(day, now())}';
@@ -61,14 +62,30 @@ class BestRow extends StatelessWidget {
       label: '$date. ${best.exercise.name}, $value, $kind.',
       child: InkWell(
         onTap: open,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.line)),
+          ),
+          child: Row(
+            spacing: 12,
             children: [
-              Text(date, style: dim),
-              Text('${best.exercise.name}, $value', style: AppType.weight(600, 19).copyWith(height: 1.25)),
-              Text(kind, style: dim),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 28),
+                child: Text('${day.day}', style: dim),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(best.exercise.name, style: AppType.list),
+                    Text(bound('$value, $kind'), style: dim),
+                  ],
+                ),
+              ),
+              Glyph(Glyphs.forward, size: 16, color: c.dim),
             ],
           ),
         ),
@@ -122,10 +139,13 @@ class _BestsPageState extends State<BestsPage> {
       if (all.isEmpty)
         said('Your bests come from the second time you do an exercise.')
       else ...[
-        ChosenWords(
-          {'': 'All', for (final g in muscleGroups) g: groupName(g)},
-          _group,
-          (g) => setState(() => _group = g),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: UnderWords(
+            {'': 'All', for (final g in muscleGroups) g: groupName(g)},
+            _group,
+            (g) => setState(() => _group = g),
+          ),
         ),
         if (shown.isEmpty)
           Padding(

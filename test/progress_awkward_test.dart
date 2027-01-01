@@ -188,7 +188,7 @@ void main() {
     // 100 lb and 2.5.
     expect(find.text('A smaller step: 102.5 lb.'), findsOneWidget);
     await tester.show(BestsPage(now: clock));
-    expect(find.text('Barbell squat, 100 lb'), findsOneWidget);
+    expect(find.text(bound('100 lb, your heaviest')), findsOneWidget);
   });
 
   testWidgets('a hold is said in time, and longer is its best', (tester) async {
@@ -197,8 +197,7 @@ void main() {
       await lifted(DateTime(2026, 12, 28), exercise: 'front-plank-on-elbows', grams: null, reps: null, seconds: 75);
     });
     await tester.show(BestsPage(now: clock));
-    expect(find.textContaining(', 1:15'), findsOneWidget);
-    expect(find.text('your longest'), findsOneWidget);
+    expect(find.textContaining('1:15, your longest'), findsOneWidget);
   });
 
   testWidgets('the week from 28 December to 3 January is one week, said on the 4th', (tester) async {
@@ -213,7 +212,7 @@ void main() {
     expect(last!.said, 'Last week: 2 workouts.');
     await tester.show(part(GoingPart(now: () => monday)));
     // 14, 21, 28 December and 4 January: three of the four.
-    expect(find.text('You trained in 3 of the last 4 weeks.'), findsOneWidget);
+    expect(find.text(bound('You trained in 3 of the last 4 weeks.')), findsOneWidget);
     expect(find.text('3 weeks in a row.'), findsOneWidget);
     await tester.show(LookBackPage.week(DateTime(2026, 12, 28), now: () => monday));
     expect(find.text('28 December 2026 to 3 January'), findsOneWidget);
@@ -227,8 +226,9 @@ void main() {
       await squat(DateTime(2026, 12, 21));
     });
     await tester.show(LookBackPage.week(DateTime(2026, 12, 21), now: clock));
-    // The button stands under where the line would be.
-    await find_(tester, 'Share my week');
+    // Down to the end, where the line would be.
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.answer();
     expect(find.textContaining('week before'), findsNothing);
     expect(find.textContaining('than the week'), findsNothing);
   });

@@ -87,7 +87,12 @@ void main() {
       await lifted(DateTime(2026, 12, 23, 18), exercise: 'barbell-squat', grams: 45000, reps: 8);
     });
     await tester.show(LookBackPage.week(DateTime(2026, 12, 21), now: clock));
-    for (final words in ['21 to 27 December', '2 workouts.', '1 h 20 min. 2 sets.', '1 new best', 'What you trained']) {
+    for (final words in [
+      '21 to 27 December',
+      bound('2 workouts. 1 h 20 min. 2 sets.'),
+      '1 new best',
+      'What you trained',
+    ]) {
       await tester.scrollUntilVisible(find.text(words), 100, scrollable: find.byType(Scrollable).first);
     }
     await tester.scrollUntilVisible(find.text('1 more than the week before.'), 100);
@@ -108,8 +113,8 @@ void main() {
       }
     });
     await tester.show(LookBackPage.month(DateTime(2026, 12), now: clock));
-    expect(find.text('December.'), findsOneWidget);
-    expect(find.text('8\u00a0days you went.'), findsOneWidget);
+    expect(find.text('December'), findsOneWidget);
+    expect(find.textContaining(bound('8 workouts.')), findsOneWidget);
     for (final words in ['You mostly go on Monday and Tuesday, in the evening.', 'November: 4 days.']) {
       await tester.scrollUntilVisible(find.text(words), 200, scrollable: find.byType(Scrollable).first);
     }
@@ -143,8 +148,8 @@ void main() {
     dataChanged.value++;
     await tester.show(BestsPage(now: clock));
     expect(find.text('December'), findsOneWidget);
-    expect(find.text('Barbell squat, 47.5 kg'), findsOneWidget);
-    expect(find.text('your heaviest'), findsOneWidget);
+    expect(find.text('Barbell squat'), findsOneWidget);
+    expect(find.text(bound('47.5 kg, your heaviest')), findsOneWidget);
     await tester.tapAndAnswer(find.text('Chest'));
     expect(find.text('No bests for chest yet.'), findsOneWidget);
   });
