@@ -256,7 +256,11 @@ class RestPage extends StatelessWidget {
                         ),
                       ),
                       Positioned.fill(
-                        child: _InSun(left: left, full: rest.fullS, shown: shown),
+                        child: InSun(
+                          up: Sunset.part(left, rest.fullS),
+                          text: formatClock(shown),
+                          label: 'Rest, ${spokenTime(shown)}',
+                        ),
                       ),
                     ],
                   ),
@@ -397,22 +401,22 @@ class RestPage extends StatelessWidget {
 }
 
 /// The time left, in the middle of the sun and going down with it.
-class _InSun extends StatelessWidget {
-  const _InSun({required this.left, required this.full, required this.shown});
-  final Duration left, shown;
-  final int full;
+/// [text] on the sun of a [Scene] at rest colours, which stands at [up] of its way, 1 the highest.
+class InSun extends StatelessWidget {
+  const InSun({super.key, required this.up, required this.text, required this.label});
+  final double up;
+  final String text, label;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final part = Sunset.part(left, full);
-      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, part);
+      final (centre, radius) = ScenePainter.sun(Time.rest, room.biggest, up);
       return Stack(
         children: [
           Positioned.fromRect(
             // The digits ride up in the sun as it goes down, so no hill comes behind them.
             rect: Rect.fromCenter(
-              center: centre.translate(0, -radius * 0.25 * (1 - part)),
+              center: centre.translate(0, -radius * 0.25 * (1 - up)),
               width: radius * 1.7,
               height: radius * 0.8,
             ),
@@ -420,11 +424,11 @@ class _InSun extends StatelessWidget {
               1,
               Semantics(
                 container: true,
-                label: 'Rest, ${spokenTime(shown)}',
+                label: label,
                 excludeSemantics: true,
                 // Night on the sun, the same in both themes.
                 child: FittedBox(
-                  child: Text(formatClock(shown), style: AppType.time.copyWith(color: AppColors.dark.onHot)),
+                  child: Text(text, style: AppType.time.copyWith(color: AppColors.dark.onHot)),
                 ),
               ),
             ),

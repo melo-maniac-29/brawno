@@ -360,6 +360,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final dim = AppType.text.copyWith(color: context.colors.dim);
     final routine = next.routine;
     final date = daysFrom(weekStart(data.today), 14)[next.day + (next.thisWeek ? 0 : 7)];
+    final tomorrow = DateTime(data.today.year, data.today.month, data.today.day + 1);
     return _Layout(
       bars: _bars(context, data),
       body: [
@@ -370,7 +371,10 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Your first workout is on ${weekdayNames[next.day]}.', style: AppType.say),
+              Text(
+                'Your first workout is ${dateText(date) == dateText(tomorrow) ? 'tomorrow' : 'on ${weekdayNames[next.day]}'}.',
+                style: AppType.say,
+              ),
               const SizedBox(height: 6),
               Text('Or do it now instead. We show you every step.', style: AppType.text),
               const SizedBox(height: 14),

@@ -83,16 +83,17 @@ class RestLine extends StatelessWidget {
 }
 
 /// The exercise in its tall pill. It moves three times, then rests; a tap plays it again.
-class _Picture extends StatefulWidget {
-  const _Picture(this.exercise, {super.key, required this.height});
+/// The figure in its soft pill, moving.
+class SetPicture extends StatefulWidget {
+  const SetPicture(this.exercise, {super.key, required this.height});
   final Exercise exercise;
   final double height;
 
   @override
-  State<_Picture> createState() => _PictureState();
+  State<SetPicture> createState() => _SetPictureState();
 }
 
-class _PictureState extends State<_Picture> {
+class _SetPictureState extends State<SetPicture> {
   /// Asked to play again by a screen reader, which cannot tap the picture itself.
   var _again = 0;
 
@@ -261,7 +262,7 @@ class SetPage extends StatelessWidget {
                 ],
               ),
             ),
-            if (picture) readAt(1.2, _Picture(row.exercise, key: ValueKey(row.exercise.id), height: 190)),
+            if (picture) readAt(1.2, SetPicture(row.exercise, key: ValueKey(row.exercise.id), height: 190)),
           ],
         ),
       ),
@@ -402,8 +403,14 @@ class SetPage extends StatelessWidget {
   /// Where the weight will stand, the first time: what to choose.
   Widget _noWeightYet(BuildContext context, {required bool small, required bool side}) {
     final reps = _set!.values.reps;
-    const title = 'Choose a weight';
-    final help = reps == null ? 'a light one to start' : 'one you could lift $reps times';
+    final warmUp = _set!.setType == SetType.warmUp;
+    final title = warmUp ? 'Choose a light weight' : 'Choose a weight';
+    // Two more than asked for: nobody new should go to their limit.
+    final help = warmUp
+        ? 'about half of what you will lift'
+        : reps == null
+        ? 'a light one to start'
+        : 'one you could lift ${reps + 2} times';
     return Semantics(
       container: true,
       button: true,

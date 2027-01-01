@@ -787,18 +787,35 @@ void main() {
       ]),
     );
     // The same page: the weight's place asks, and times stands where it always does.
-    expect(find.text('one you could lift 10 times'), findsOneWidget);
+    expect(find.text('one you could lift 12 times'), findsOneWidget);
     expect(number('10 times'), findsOneWidget);
     expect(find.bySemanticsLabel('More times'), findsOneWidget);
-    expect(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'), findsOneWidget);
+    expect(find.bySemanticsLabel('Choose a weight, one you could lift 12 times'), findsOneWidget);
     expect(done(), findsNothing);
-    await tester.hit(find.bySemanticsLabel('Choose a weight, one you could lift 10 times'));
+    await tester.hit(find.bySemanticsLabel('Choose a weight, one you could lift 12 times'));
     expect(find.textContaining('Stop while you could still do 2 more.', findRichText: true), findsOneWidget);
     await tester.hit(find.bySemanticsLabel('More kg'));
     await tester.hit(find.text('OK'));
     expect([for (final set in live.benchSets) set.values.weightGrams], [1000, 1000]);
     await tester.hit(done());
     expect(live.done, 1);
+  });
+
+  testWidgets('a warm-up asks for a light weight, not one near the limit', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item(bench, [
+          const core.PlannedSet(setType: core.SetType.warmUp, target: core.Values(reps: 8), restS: 0),
+          planned(reps: 10),
+        ]),
+      ]),
+    );
+    expect(find.text('Choose a light weight'), findsOneWidget);
+    expect(find.text('about half of what you will lift'), findsOneWidget);
+    expect(find.textContaining('could lift'), findsNothing);
+    await tester.hit(find.widgetWithText(BigButton, 'Choose a weight'));
+    expect(find.textContaining('About half of what you will lift.', findRichText: true), findsOneWidget);
+    expect(find.textContaining('could still do', findRichText: true), findsNothing);
   });
 
   testWidgets('zero is a weight when it is typed', (tester) async {
@@ -886,7 +903,9 @@ void main() {
     clock += 12000;
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('0:18'), findsOneWidget);
-    await tester.hit(find.text('Stop'));
+    expect(find.text('Next, set 2 of 2.'), findsOneWidget);
+    expect(tester.widget<Scene>(find.byType(Scene)).progress, closeTo(0.32, 0.001), reason: 'the sun has come up');
+    await tester.hit(find.text('Start over'));
     expect(live.done, 0);
     expect(alert.at, isNull);
 
@@ -903,6 +922,61 @@ void main() {
     expect(live.done, 1);
   });
 
+  Future<int> treadmill() => saveRoutine([
+    item('treadmill-run', [planned(seconds: 300, rest: 0), planned(seconds: 300, rest: 0)]),
+  ]);
+
+  int? stored() => live.workout!.exercises.single.sets.first.values.durationS?.toInt();
+
+  Future<void> pass(WidgetTester tester, int seconds) async {
+    clock += seconds * 1000;
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ready();
+  }
+
+  testWidgets('That is enough stores the time that really passed, and Undo brings the set back', (tester) async {
+    await tester.open(routine: treadmill);
+    await tester.hit(find.widgetWithText(BigButton, 'Start'));
+    // A slip of the finger: nothing to keep yet.
+    await pass(tester, 3);
+    expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('That is enough'), findsNothing);
+    // The phone closes in the middle; the count goes on from the same start.
+    await tester.pumpWidget(const SizedBox());
+    live = newModel();
+    await tester.runAsync(live.load);
+    await tester.show(const LivePage());
+    await tester.ready();
+    await pass(tester, 72);
+    expect(find.text('3:45'), findsOneWidget);
+    expect(find.text('Stop'), findsNothing);
+    await tester.hit(find.widgetWithText(BigButton, 'That is enough'));
+    expect((live.done, stored()), (1, 75));
+    await tester.hit(find.text('Undo'));
+    expect((live.done, stored()), (0, 300));
+  });
+
+  testWidgets('a hold on two sides ended early asks for the same on the other side', (tester) async {
+    await tester.open(
+      routine: () => saveRoutine([
+        item('elbow-side-plank', [planned(seconds: 40, rest: 0), planned(seconds: 40, rest: 0)]),
+      ]),
+    );
+    await tester.hit(find.widgetWithText(BigButton, 'Start'));
+    await pass(tester, 25);
+    await tester.hit(find.widgetWithText(BigButton, 'That is enough'));
+    expect(find.text('Change sides'), findsOneWidget);
+    expect((live.done, alert.at), (0, null));
+    await tester.hit(find.widgetWithText(BigButton, 'Start second side'));
+    expect(find.text('0:25'), findsOneWidget);
+    // The second side ends earlier still: the shorter one is what is kept.
+    await pass(tester, 20);
+    await tester.hit(find.widgetWithText(BigButton, 'That is enough'));
+    expect((live.done, stored()), (1, 20));
+    await tester.hit(find.text('Undo'));
+    expect((live.done, stored()), (0, 40));
+  });
+
   testWidgets('the other side follows the first', (tester) async {
     await tester.open(
       routine: () => saveRoutine([
@@ -911,6 +985,7 @@ void main() {
     );
     expect(live.workout!.exercises.single.exercise.kind, core.Kind.duration);
     await tester.hit(find.widgetWithText(BigButton, 'Start'));
+    expect(find.text('Next, the second side.'), findsOneWidget);
     clock += 20000;
     await tester.pump(const Duration(milliseconds: 600));
     await tester.ready();

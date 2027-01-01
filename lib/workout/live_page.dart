@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_picker.dart';
 import 'package:fit_app/library/model_view.dart';
+import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/team/together_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -64,6 +65,12 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
 
   /// Whether the alert question has had its turn on this page.
   var _asked = false;
+
+  /// The set whose hold was ended early, and the time it had planned, which "Undo" puts back.
+  (int, int)? _cut;
+
+  /// The set whose first side was ended early, while the sides are changed.
+  int? _changing;
 
   int? _shown;
 
@@ -217,8 +224,25 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
         final at = row.sets.indexWhere((s) => s.id == hold.setId);
         if (at < 0) continue;
         final over = _model.holdLeft == Duration.zero;
-        return (('clock', hold.setId, hold.secondSide, over), ClockPage(this, row: row, at: at, hold: hold));
+        return (
+          ('clock', hold.setId, hold.secondSide, over),
+          ClockPage(
+            this,
+            row: row,
+            at: at,
+            secondSide: hold.secondSide,
+            left: _model.holdLeft!,
+            fullS: hold.fullS.toInt(),
+          ),
+        );
       }
+    }
+    if (_model.current case (final row, final at) when row.sets[at].id == _changing && row.sets[at].doneAtMs == null) {
+      final full = row.sets[at].values.durationS!.toInt();
+      return (
+        ('clock', _changing, false, true),
+        ClockPage(this, row: row, at: at, secondSide: false, left: Duration.zero, fullS: full),
+      );
     }
     final rest = workout.rest;
     final left = _model.restLeft;
@@ -271,7 +295,36 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   @override
   void undo() {
     final set = _model.undoable ?? _model.workout?.rest?.afterSet;
-    if (set != null) _model.undo(set);
+    if (set == null) return;
+    _model.undo(set);
+    if (_cut case (final cut, final planned) when cut == set) {
+      _cut = null;
+      _setDuration(cut, planned);
+    }
+  }
+
+  void _setDuration(int set, int seconds) => _model.setValues(
+    set,
+    (v) => Values(weightGrams: v.weightGrams, reps: v.reps, durationS: seconds, distanceM: v.distanceM),
+  );
+
+  @override
+  Future<void> enough(WorkoutExercise row, int at) async {
+    _acted();
+    final hold = _model.workout?.hold, left = _model.holdLeft;
+    if (hold == null || left == null) return;
+    final id = hold.setId.toInt();
+    final passed = hold.fullS.toInt() - (left.inMilliseconds / 1000).ceil();
+    if (_cut?.$1 != id) _cut = (id, row.sets[at].values.durationS!.toInt());
+    // One time is kept for both sides: the other is held as long, so the shorter of the two is kept.
+    final change = isOneSided(row.exercise.id) && !hold.secondSide;
+    if (change) _changing = id;
+    _setDuration(id, passed);
+    if (change) {
+      await _model.stopHold();
+    } else {
+      await doneAlready(row, at);
+    }
   }
 
   @override
@@ -410,7 +463,12 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
       TextSpan(
         children: [
           TextSpan(text: 'Choose a light weight.', style: AppType.weight(600, 16)),
-          const TextSpan(text: ' Stop while you could still do 2 more.'),
+          // A warm-up is light on purpose; how near the limit says nothing about it.
+          TextSpan(
+            text: row.sets[at].setType == SetType.warmUp
+                ? ' About half of what you will lift.'
+                : ' Stop while you could still do 2 more.',
+          ),
           if (barbell) TextSpan(text: ' The empty bar usually weighs $bar.'),
         ],
       ),
@@ -456,8 +514,14 @@ class _LivePageState extends State<LivePage> implements WorkoutActions {
   }
 
   @override
-  void stopHold() => _model.stopHold();
+  void stopHold() {
+    _changing = null;
+    _model.stopHold();
+  }
 
   @override
-  void startHold(int setId, {bool secondSide = false}) => _model.startHold(setId, secondSide: secondSide);
+  void startHold(int setId, {bool secondSide = false}) {
+    _changing = null;
+    _model.startHold(setId, secondSide: secondSide);
+  }
 }

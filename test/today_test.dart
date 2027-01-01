@@ -205,7 +205,7 @@ void main() {
     await tester.load(_page);
     expect(find.text('Rest'), findsNothing);
     expect(find.text('Legs'), findsOneWidget);
-    expect(find.text('Your first workout is on Thursday.'), findsOneWidget);
+    expect(find.text('Your first workout is tomorrow.'), findsOneWidget);
     expect(find.text('Or do it now instead. We show you every step.'), findsOneWidget);
     expect(find.text('1 exercise'), findsOneWidget);
     expect(find.text('See the exercises'), findsOneWidget);
@@ -258,7 +258,7 @@ void main() {
     on(2);
     await tester.load(_page);
     expect((await tester.core(() => viewWeek(date(2))))[0].missed, isTrue);
-    expect(find.text('Your first workout is on Thursday.'), findsOneWidget);
+    expect(find.text('Your first workout is tomorrow.'), findsOneWidget);
     expect(find.textContaining('Monday'), findsNothing);
     expect(find.textContaining('still open'), findsNothing);
   });
