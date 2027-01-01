@@ -24,7 +24,7 @@ import 'package:fit_app/you/privacy_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The version in pubspec.yaml. A test keeps the two the same.
-const appVersion = '1.0.0';
+const appVersion = '1.1.0';
 
 const _rests = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
