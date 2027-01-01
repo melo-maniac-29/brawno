@@ -4,7 +4,6 @@ library;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/rules.dart';
-import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/format.dart';
@@ -56,13 +55,16 @@ class _EditProfileFormState extends State<EditProfileForm> {
     if (widget.profile.links.isEmpty) TextEditingController(),
   ];
 
-  /// A new profile has a face from the start, the first one, and that is what is saved.
-  late var _avatar = widget.first && widget.profile.avatar.isEmpty ? const Face().code : widget.profile.avatar;
+  /// Empty until one is drawn: everyone then sees the ready face of the account.
+  late var _avatar = widget.profile.avatar;
   var _busy = false;
   String? _failed, _free;
 
   Future<void> _picture() async {
-    final chosen = await Navigator.push(context, MaterialPageRoute<String>(builder: (_) => AvatarPage(_avatar)));
+    final chosen = await Navigator.push(
+      context,
+      MaterialPageRoute<String>(builder: (_) => AvatarPage(_avatar.isEmpty ? readyFace(widget.profile.id) : _avatar)),
+    );
     if (chosen != null && mounted) setState(() => _avatar = chosen);
   }
 
@@ -193,7 +195,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                     GestureDetector(
                       onTap: _picture,
                       excludeFromSemantics: true,
-                      child: pictureOf(_avatar, widget.profile.name, 112),
+                      child: pictureOf(_avatar, widget.profile.id, 112),
                     ),
                     QuietAction('Another picture', _picture),
                   ],

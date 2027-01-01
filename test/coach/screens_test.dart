@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'package:fit_app/coach/accept_page.dart';
 import 'package:fit_app/coach/client_page.dart';
 import 'package:fit_app/coach/clients_page.dart';
-import 'package:fit_app/online/person_page.dart' show Initials;
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
@@ -187,8 +186,8 @@ void main() {
     phone.service.answers['GET /v1/coach'] = {'invites': <Object>[]};
     await tester.load(const ClientsPage());
     await tester.answer();
-    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
-    expect(find.byType(Initials), findsOneWidget);
+    // Anu's own face, and Vishnu's ready one.
+    expect(tester.widgetList<FacePicture>(find.byType(FacePicture)).map((f) => f.code), [face, readyFace('2' * 32)]);
   });
 
   testWidgets('another account sees none of it', (tester) async {

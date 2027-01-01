@@ -363,43 +363,6 @@ class NotHere extends StatelessWidget {
   );
 }
 
-/// The first letters of a name in a square, where a picture would be.
-class Initials extends StatelessWidget {
-  const Initials(this.name, {super.key, this.size = 72});
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final letters = name.split(' ').where((w) => w.isNotEmpty).take(2);
-    final c = context.colors;
-    // The same one for a name every time.
-    final (fill, words) = [
-      (c.hot, c.onHot),
-      (Skies.day.inner, c.onHot),
-      (c.ink, c.bg),
-    ][name.codeUnits.fold(0, (sum, unit) => sum + unit) % 3];
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-        child: Text(
-          letters.map((w) => w.characters.first.toUpperCase()).join(),
-          textScaler: TextScaler.noScaling,
-          style: (size < 72 ? text.titleSmall : text.headlineMedium)!.copyWith(color: words),
-        ),
-      ),
-    );
-  }
-}
-
-/// The picture of a person at [size]: their avatar, or their letters.
-Widget pictureOf(String avatar, String name, double size) =>
-    avatar.isEmpty ? Initials(name, size: size) : FacePicture(avatar, size: size);
-
 /// Picture, handle and town, how we are connected, name and line. Read aloud as name, handle, town,
 /// connection, line.
 class ProfileHead extends StatelessWidget {
@@ -430,7 +393,7 @@ class ProfileHead extends StatelessWidget {
       semanticsLabel: profile.name,
     );
     final said = profile.line.isEmpty ? null : Text(profile.line, style: large ? AppType.say : AppType.text);
-    final picture = pictureOf(profile.avatar, profile.name, large ? 144 : 88);
+    final picture = pictureOf(profile.avatar, profile.id, large ? 144 : 88);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
       child: Semantics(

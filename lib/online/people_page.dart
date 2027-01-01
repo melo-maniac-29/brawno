@@ -15,6 +15,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/meet/friends_week_page.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
@@ -381,7 +382,7 @@ class PersonRow extends StatelessWidget {
     final about = Row(
       spacing: 14,
       children: [
-        if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, _name(person), PictureRow.round)),
+        if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, PictureRow.round)),
         Expanded(child: words),
         if (action == null && onTap != null) Glyph(Glyphs.forward, size: 16, color: dim),
       ],

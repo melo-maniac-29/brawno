@@ -8,17 +8,18 @@ import 'dart:convert';
 import 'package:fit_app/team/invite_page.dart' show openInvite;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/meet/meet.dart';
+import 'package:fit_app/online/person_page.dart' show PersonPlans;
 import 'package:fit_app/online/push.dart';
 import 'package:fit_app/meet/meet_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
-import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart' show keptProfile;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/beside.dart';
 
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/entry.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -531,7 +532,7 @@ class _Who extends StatelessWidget {
               child: Row(
                 spacing: 14,
                 children: [
-                  if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, firstName(person), 56)),
+                  if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, 56)),
                   Expanded(child: Text(person.name, style: AppType.weight(600, 19))),
                   Container(
                     width: 32,

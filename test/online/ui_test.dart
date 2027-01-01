@@ -614,7 +614,7 @@ void main() {
     Object? sent() => service.asked.lastWhere((a) => a.path == '/v1/me/profile').body;
 
     await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
-    expect(find.byType(FacePicture), findsNothing);
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, readyFace(FakeService.myId));
     await tester.tapText('Save');
     expect(sent(), isNot(contains('avatar')));
 
@@ -627,13 +627,13 @@ void main() {
     expect(sent(), containsPair('avatar', code));
   });
 
-  testWidgets('a profile shows its avatar, and the letters without one', (tester) async {
+  testWidgets('a profile shows its avatar, and a ready face without one', (tester) async {
     final service = _service()..signsIn();
     final asha = service.answers['GET /v1/profiles/asha']! as Map<String, Object?>;
     online = await signedIn(service);
     await tester.load(const PersonPage('asha'));
     await tester.see('Asha\nMenon');
-    expect(find.byType(FacePicture), findsNothing);
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, readyFace(_author));
     service.answers['GET /v1/profiles/asha'] = {...asha, 'avatar': 'a1bfaaaaaaaaa'};
     await tester.pumpWidget(const SizedBox());
     await tester.load(const PersonPage('asha'));

@@ -7,7 +7,6 @@ import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/invite_page.dart';
-import 'package:fit_app/online/person_page.dart' show Initials;
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/strip.dart';
@@ -315,15 +314,14 @@ void main() {
     );
     await tester.answer();
     void drawn() {
-      expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, face);
-      // The other member's letters, and on Together mine as well.
-      expect(find.byType(Initials), findsWidgets);
+      // The other member's ready face, and on Together mine as well.
+      final codes = tester.widgetList<FacePicture>(find.byType(FacePicture)).map((f) => f.code);
+      expect(codes, containsAll([face, readyFace(rig.others[1]['id']! as String)]));
     }
 
     await tester.load(const LivePage());
     drawn();
     await tester.together();
-    expect(tester.widget<FacePicture>(find.byType(FacePicture).last).code, face);
     await tester.load(Material(child: Companions(live.workout!.id)));
     await tester.answer();
     drawn();

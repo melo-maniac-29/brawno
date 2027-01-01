@@ -4,11 +4,11 @@ library;
 
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/people_page.dart';
-import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/profile_page.dart';
 import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/online/sign_in.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -48,6 +48,7 @@ class AccountRows extends StatelessWidget {
             _Me(
               name: name,
               avatar: me?.avatar ?? '',
+              id: me?.id ?? online!.accountId ?? '',
               onTap: () => open(ProfilePage(now: now)),
             ),
             FutureBuilder(
@@ -87,9 +88,9 @@ class PeopleRow extends StatelessWidget {
 }
 
 class _Me extends StatelessWidget {
-  const _Me({required this.name, required this.avatar, required this.onTap});
+  const _Me({required this.name, required this.avatar, required this.id, required this.onTap});
   final String? name;
-  final String avatar;
+  final String avatar, id;
   final VoidCallback onTap;
 
   @override
@@ -105,7 +106,7 @@ class _Me extends StatelessWidget {
             child: Row(
               spacing: 16,
               children: [
-                pictureOf(avatar, name ?? '', 56),
+                pictureOf(avatar, id, 56),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

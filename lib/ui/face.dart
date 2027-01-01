@@ -194,6 +194,39 @@ class Face {
   int get hashCode => code.hashCode;
 }
 
+/// The face of someone who has not drawn one, worked out from the account's id, so that it is the same on every
+/// phone with nothing asked or kept. Warm clothes only; nothing that says something of a person (a covering, a
+/// hearing aid, thin hair) is guessed.
+String readyFace(String id) {
+  // FNV-1a: unlike [Object.hashCode] the same everywhere and for good.
+  var seed = 0x811c9dc5;
+  for (final unit in id.codeUnits) {
+    seed = ((seed ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  int next(int below) {
+    seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+    return (seed >> 16) % below;
+  }
+
+  var face = const Face();
+  void pick(FacePart part, int choice) => face = face.pick(part, choice);
+  pick(FacePart.shape, next(2));
+  pick(FacePart.skin, next(FacePart.skin.names.length));
+  pick(FacePart.hair, const [0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15][next(14)]);
+  // Black to blond.
+  pick(FacePart.hairColour, next(5));
+  if (next(5) == 0) pick(FacePart.beard, 1 + next(3));
+  if (next(6) == 0) pick(FacePart.glasses, 1 + next(2));
+  pick(FacePart.top, next(2));
+  // Red, mustard, orange.
+  pick(FacePart.topColour, const [0, 3, 6][next(3)]);
+  return face.code;
+}
+
+/// The picture of the account [id] at [size]: the face they drew, or their ready one. Never letters.
+Widget pictureOf(String avatar, String id, double size) =>
+    FacePicture(avatar.isEmpty ? readyFace(id) : avatar, size: size);
+
 /// The square picture of a code. The name beside it says who it is, so it is not read aloud.
 class FacePicture extends StatelessWidget {
   const FacePicture(this.code, {super.key, required this.size});

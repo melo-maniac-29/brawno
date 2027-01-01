@@ -67,4 +67,28 @@ void main() {
     face = face.pick(FacePart.hair, FacePart.hair.names.indexOf('No hair'));
     expect(parts(face).where((p) => p.startsWith('a-h-')), isEmpty);
   });
+
+  test('someone without a drawn face has one worked out from the account, the same on every phone', () {
+    const examples = {
+      'a0000000000000000000000000000000': 'a1bgldaaaabda',
+      'b0000000000000000000000000000001': 'a1acobaaaabda',
+      'b0000000000000000000000000000002': 'a1bgncaaaaaaa',
+      '': 'a1abjcaaaaaga',
+    };
+    for (final MapEntry(:key, :value) in examples.entries) {
+      expect(readyFace(key), value, reason: key);
+    }
+  });
+
+  test('a ready face wears warm colours, and nothing is guessed about a person', () {
+    final seen = <String>{};
+    for (var i = 0; i < 500; i++) {
+      final face = Face.parse(readyFace('account $i'));
+      seen.add(face.code);
+      expect([0, 3, 6], contains(face.of(FacePart.topColour)));
+      expect([FacePart.covering, FacePart.aid].map(face.of), everyElement(0));
+      expect(FacePart.hair.names[face.of(FacePart.hair)], isNot(anyOf('No hair', 'Receding', 'Thin on top')));
+    }
+    expect(seen.length, greaterThan(400));
+  });
 }

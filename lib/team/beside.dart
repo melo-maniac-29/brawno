@@ -5,7 +5,7 @@ library;
 
 import 'dart:async';
 
-import 'package:fit_app/online/person_page.dart' show pictureOf;
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show WorkoutPerson;
 import 'package:fit_app/team/session.dart';
@@ -249,7 +249,7 @@ class _CompanionsState extends State<Companions> {
                 child: Row(
                   spacing: 14,
                   children: [
-                    if (!isBigText(context)) pictureOf(one.avatar, one.name, 44),
+                    if (!isBigText(context)) pictureOf(one.avatar, one.id, 44),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

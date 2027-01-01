@@ -10,13 +10,13 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/push.dart';
 
-import 'package:fit_app/online/person_page.dart';
 import 'package:fit_app/online/site.dart';
 import 'package:fit_app/team/beside.dart';
 import 'package:fit_app/team/session.dart';
 
 import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/team/wire.dart';
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
@@ -522,7 +522,7 @@ class _MeetPageState extends State<MeetPage> {
         child: Row(
           spacing: 14,
           children: [
-            if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, name, PictureRow.round)),
+            if (!isBigText(context)) ExcludeSemantics(child: pictureOf(person.avatar, person.id, PictureRow.round)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

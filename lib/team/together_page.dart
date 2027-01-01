@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/online/online.dart';
-import 'package:fit_app/online/person_page.dart' show pictureOf;
+import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/online/profile_page.dart' show keptProfile;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/beside.dart';
@@ -249,7 +249,7 @@ class _TogetherPageState extends State<TogetherPage> {
         child: _block(
           context,
           name: 'You',
-          face: pictureOf(me?.avatar ?? '', me?.name ?? 'You', 56),
+          face: pictureOf(me?.avatar ?? '', me?.id ?? online?.accountId ?? '', 56),
           marks: [
             for (final s in row?.sets ?? const <WorkoutSet>[])
               (warmup: s.setType == SetType.warmUp, done: s.doneAtMs != null, current: s.id == row!.sets[at].id),
@@ -320,7 +320,7 @@ class _TogetherPageState extends State<TogetherPage> {
                 child: _block(
                   context,
                   name: name,
-                  face: pictureOf(member.avatar, member.name, 56),
+                  face: pictureOf(member.avatar, member.id, 56),
                   marks: [
                     for (var i = 0; i < state.of; i++)
                       (

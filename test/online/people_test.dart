@@ -661,15 +661,15 @@ void main() {
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
   });
 
-  testWidgets('a first profile has a face already, and that one is saved', (tester) async {
+  testWidgets('a first profile shows the ready face, and saves none until one is drawn', (tester) async {
     final service = people()..answers['PUT /v1/me/profile'] = FakeService.me();
     online = await signedIn(service);
     await open(tester, const Scaffold(body: EditProfileForm(Profile(id: FakeService.myId), first: true)));
-    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, const Face().code);
+    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, readyFace(FakeService.myId));
     await tester.enterText(find.byType(TextField).first, 'Me');
     await hit(tester, find.text('Save'));
     final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
-    expect(sent['avatar'], const Face().code);
+    expect(sent, isNot(contains('avatar')));
   });
 
   testWidgets('a screen reader hears who, what they do today, whom a button follows and what the code is', (
