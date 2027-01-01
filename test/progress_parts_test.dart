@@ -8,6 +8,7 @@ import 'package:fit_app/progress/stuck.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/workout/done_page.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,8 +45,9 @@ void main() {
     await tester.core(() => squat(DateTime(2026, 12, 28, 18)));
     dataChanged.value++;
     await tester.show(part(GoingPart(now: clock)));
-    expect(find.text('1 workout'), findsOneWidget);
-    expect(find.text('That is the start.'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^1 workout')), findsOneWidget);
+    expect(find.text('This is your first week.'), findsNothing);
+    expect(find.textContaining('Your first week:'), findsOneWidget);
     expect(find.textContaining('of the last'), findsNothing);
 
     await tester.core(() async {
@@ -54,11 +56,12 @@ void main() {
     });
     dataChanged.value++;
     await tester.show(part(GoingPart(now: clock)));
-    expect(find.text('3 workouts'), findsOneWidget);
-    expect(find.text('You trained in 3 of the last 4 weeks.'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^3 workouts')), findsOneWidget);
+    expect(find.text(bound('You trained in 3 of the last 4 weeks.')), findsOneWidget);
     // This week and last week and the one before it: Monday 21 had none.
     expect(find.textContaining('in a row'), findsNothing);
-    await tester.tap(find.bySemanticsLabel('Week of 14 December, 1 workout.'));
+    // Four weeks, oldest first: the second bar is the week of 14 December.
+    await tester.tapAt(tester.getTopLeft(find.bySemanticsLabel(RegExp('^Workouts by week'))) + const Offset(39, 40));
     await tester.answer();
     expect(find.text('14 to 20 December'), findsOneWidget);
     handle.dispose();

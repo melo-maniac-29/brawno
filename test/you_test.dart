@@ -1,6 +1,7 @@
 import 'package:fit_app/app.dart';
 import 'package:fit_app/src/rust/api/store.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/you/calendar_day.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:fit_app/you/you_tab.dart';
@@ -69,11 +70,12 @@ void main() {
     await tester.core(() => finished('Legs', DateTime(2026, 10, 3, 10)));
     await tall(tester);
     // 1 December 2026 is a Tuesday, so it sits in the second column; the 7th starts a row.
-    final first = tester.getCenter(find.text('1'));
-    final monday = tester.getCenter(find.text('7'));
+    Finder date(String day) => find.descendant(of: find.byType(CalendarDay), matching: find.text(day));
+    final first = tester.getCenter(date('1'));
+    final monday = tester.getCenter(date('7'));
     expect(monday.dy, greaterThan(first.dy));
     expect(monday.dx, lessThan(first.dx));
-    expect(tester.getCenter(find.text('6')).dy, first.dy);
+    expect(tester.getCenter(date('6')).dy, first.dy);
   });
 
   testWidgets('loads again when data changed', (tester) async {

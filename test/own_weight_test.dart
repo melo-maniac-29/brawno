@@ -4,6 +4,7 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,7 +41,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.core(() => done(DateTime(2026, 12, 28, 18)));
     await show(tester, you());
-    expect(find.text('Once so far: 5 times, yesterday.'), findsOneWidget);
+    expect(find.text(bound('Once so far: 5 times, yesterday.')), findsOneWidget);
     expect(find.bySemanticsLabel('Pull ups. Once so far: 5 times, yesterday.'), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
     handle.dispose();
@@ -50,13 +51,13 @@ void main() {
     await tester.core(() => done(DateTime(2026, 11, 1), grams: 10000));
     await tester.core(() => done(DateTime(2026, 12, 1), grams: 10000));
     await show(tester, you());
-    expect(find.textContaining('+10 kg'), findsWidgets);
+    expect(find.textContaining(bound('+10 kg')), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
     await tester.core(() => done(DateTime(2026, 12, 29, 7), reps: 8));
     await show(tester, you());
     // Stronger in reps since the first time.
-    expect(find.text('5 times in November, 8 times now.'), findsOneWidget);
+    expect(find.text(bound('5 times in November, 8 times now.')), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
   });
 
@@ -67,7 +68,7 @@ void main() {
       await done(DateTime(2026, 12, 28), grams: 10000);
     });
     await show(tester, you());
-    expect(find.text('+5 kg in November, +10 kg now.'), findsOneWidget);
+    expect(find.text(bound('+5 kg in November, +10 kg now.')), findsOneWidget);
   });
 
   for (final (name, page) in <(String, Widget Function())>[

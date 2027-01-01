@@ -8,6 +8,7 @@ import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
@@ -354,6 +355,12 @@ class LookBackDoors extends StatelessWidget {
                 under: monthName(last, at),
                 forward: true,
                 onTap: () => open(LookBackPage.month(DateTime(last.year, last.month), now: now)),
+              ),
+              ValueRow(
+                'The last 52 weeks',
+                under: 'Every workout, and earlier years',
+                forward: true,
+                onTap: () => open(YearPage(now: now)),
               ),
               if (doors.year case final review?)
                 ValueRow(

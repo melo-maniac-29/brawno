@@ -5,7 +5,6 @@ import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
-import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,8 +51,9 @@ void main() {
     final handle = t.ensureSemantics();
     await train(t, 1);
     await t.show(you());
-    await down(t, find.widgetWithText(ValueRow, 'Your year'));
-    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'Your year'));
+    await down(t, find.widgetWithText(ValueRow, 'Look back'));
+    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'Look back'));
+    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'The last 52 weeks'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.bySemanticsLabel('1 workout, this week. The first of many.'), findsOneWidget);
     expect(find.bySemanticsLabel('December 1'), findsOneWidget);
@@ -61,11 +61,10 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the last 4 weeks: both sides of the body and the parts with the most sets', (t) async {
+  testWidgets('the last 4 weeks: the parts with the most sets', (t) async {
     await train(t, 12);
     await t.show(YearPage(now: () => now));
     await down(t, find.text('Chest'));
-    expect(find.byType(PaintedBody), findsNWidgets(2));
     expect(find.text('12 sets'), findsOneWidget);
     await t.tapAndAnswer(find.text('Chest'));
     expect(find.text('What you train'), findsOneWidget);
@@ -131,10 +130,10 @@ void main() {
   testWidgets('after more than a year away there is no "0 workouts", and the earlier years are there', (t) async {
     await t.core(() => lifted(DateTime(2025, 3, 3, 18)));
     await t.show(you());
-    await down(t, find.text('Earlier years'));
-    expect(find.widgetWithText(ValueRow, 'Your year'), findsNothing);
+    await down(t, find.text('Look back'));
     expect(find.textContaining('0 workouts'), findsNothing);
-    await t.tapAndAnswer(find.text('Earlier years'));
+    await t.tapAndAnswer(find.text('Look back'));
+    await t.tapAndAnswer(find.text('The last 52 weeks'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.text('Year by year'), findsOneWidget);
     expect(find.text('2025'), findsOneWidget);

@@ -14,7 +14,8 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/words.dart';
+import 'package:fit_app/progress/series.dart' show bound;
+import 'package:fit_app/progress/underlined.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:material_ui/material_ui.dart';
@@ -157,8 +158,8 @@ String? fourWeeksSays(Map<String, int> sets) {
   };
 }
 
-/// Six rows of dots. A filled dot is a set done, a ring one the plan still has, and the small line
-/// what a week usually has.
+/// A line for each part of the body: sets done in ink, of what the plan has for the week, or else of
+/// the most any part had. A small mark is what a week usually has.
 class PartRows extends StatelessWidget {
   const PartRows(this.done, {super.key, this.planned = const {}, this.usual = const {}, this.onTap, this.under});
   final Map<String, int> done, planned, usual;
@@ -168,14 +169,17 @@ class PartRows extends StatelessWidget {
   final Widget? Function(String group)? under;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final group in muscleGroups) ...[_row(context, group), ?under?.call(group)],
-    ],
-  );
+  Widget build(BuildContext context) {
+    final most = [...done.values, ...usual.values, 1].reduce(max);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in muscleGroups) ...[_row(context, group, most), ?under?.call(group)],
+      ],
+    );
+  }
 
-  Widget _row(BuildContext context, String group) {
+  Widget _row(BuildContext context, String group, int most) {
     final c = context.colors;
     final count = done[group] ?? 0;
     final plan = planned[group];
@@ -185,40 +189,31 @@ class PartRows extends StatelessWidget {
     final says = plan == null
         ? '$name: ${plural(count, 'set')}${mark > 0 ? ', usually $mark a week' : ''}.'
         : '$name: $count ${count == 1 ? 'set' : 'sets'} of $plan.';
-    const dot = 12.0, most = 30;
-    final all = min(most, max(count, plan ?? 0));
-    final marked = min(most, mark);
-    Widget one(int i) => Container(
-      width: dot,
-      height: dot,
-      margin: const EdgeInsets.only(right: 4),
-      decoration: ShapeDecoration(
-        color: i < count ? GraphStyle.mark(c) : null,
-        shape: CircleBorder(side: i < count ? BorderSide.none : BorderSide(color: c.dim, width: 2)),
+    final of = plan ?? most;
+    double part(int n) => of == 0 ? 0 : min(1, n / of);
+    final bar = SizedBox(
+      height: 12,
+      child: LayoutBuilder(
+        builder: (context, size) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(height: 3, color: c.line),
+            Container(height: 3, width: size.maxWidth * part(count), color: GraphStyle.mark(c)),
+            if (mark > 0)
+              Positioned(
+                left: (size.maxWidth - 2) * part(mark),
+                child: Container(width: 2, height: 12, color: c.ink),
+              ),
+          ],
+        ),
       ),
     );
-    final dots = Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        // In fives, so that they can be counted.
-        for (var from = 0; from < max(all, marked); from += 5)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = from; i < from + 5; i++) ...[
-                if (i < all) one(i) else if (i < marked) const SizedBox(width: dot + 4),
-                if (i + 1 == marked)
-                  Container(width: 2, height: dot + 6, margin: const EdgeInsets.only(right: 4), color: c.ink),
-              ],
-            ],
-          ),
-        if (all == 0 && marked == 0) const SizedBox(height: dot),
-      ],
+    final label = Text(name, style: AppType.text);
+    final value = Text(
+      bound(number),
+      textAlign: TextAlign.end,
+      style: AppType.small.copyWith(color: c.dim),
     );
-    final label = Text(name, style: AppType.weight(600, 17));
-    final value = Text(number, style: AppType.small.copyWith(color: c.dim));
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
@@ -229,15 +224,15 @@ class PartRows extends StatelessWidget {
                 spacing: 6,
                 children: [
                   Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, children: [label, value]),
-                  dots,
+                  bar,
                 ],
               )
             : Row(
                 spacing: 12,
                 children: [
                   SizedBox(width: 88, child: label),
-                  Expanded(child: dots),
-                  value,
+                  Expanded(child: bar),
+                  SizedBox(width: 56, child: value),
                 ],
               ),
       ),
@@ -325,10 +320,13 @@ class _MusclesPageState extends State<MusclesPage> {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         const PageTitle('What you train'),
-        ChosenWords(
-          const {Span.week: 'This week', Span.fourWeeks: '4 weeks', Span.month: 'This month'},
-          _span,
-          (span) => setState(() => _span = span),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: UnderWords(
+            const {Span.week: 'This week', Span.fourWeeks: '4 weeks', Span.month: 'This month'},
+            _span,
+            (span) => setState(() => _span = span),
+          ),
         ),
         if (_span == Span.fourWeeks) line(Text('An average week.', style: small), 8),
         if (said != null) line(Text(said, style: AppType.say), 12),
@@ -345,7 +343,7 @@ class _MusclesPageState extends State<MusclesPage> {
             [
               if (_span == Span.fourWeeks) 'An average week of the last 4.',
               'Each set counts for the main muscle of its exercise.',
-              if (parts.planned.isNotEmpty) 'A ring is a set your plan still has this week.',
+              if (parts.planned.isNotEmpty) 'Sets done, against what your plan has for the week.',
               if (parts.usual.isNotEmpty) 'The small line is a usual week of the last 4.',
             ].join(' '),
             style: small,
