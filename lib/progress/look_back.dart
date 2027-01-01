@@ -160,7 +160,20 @@ class LookBackPage extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         ...head,
-        line(bound('${plural(count, 'workout')}. $minutes.$sets')),
+        // The count is the one loud thing here.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Figure(
+              '$count',
+              unit: count == 1 ? 'workout' : 'workouts',
+              under: bound('$minutes.$sets'),
+              size: 96,
+              says: bound('${plural(count, 'workout')}. $minutes.$sets'),
+            ),
+          ),
+        ),
         if (!month) _week(context, data.workouts, at),
         if (month) _month(context, data.workouts, at),
         if (data.stronger.isNotEmpty) ...[

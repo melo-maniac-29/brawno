@@ -1,4 +1,3 @@
-import 'package:fit_app/ui/page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A page that scrolls, with [foot] at the bottom of the screen where all of it fits and after [children]
@@ -17,7 +16,7 @@ class FootScroll extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [pageFoot(foot)],
+          children: [foot],
         ),
       ),
     ],

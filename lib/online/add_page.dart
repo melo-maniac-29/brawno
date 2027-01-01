@@ -206,15 +206,17 @@ class _AddPageState extends State<AddPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
                   const PageTitle('Add a friend'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: Text(
-                      online!.adult
-                          ? 'Show them your code. When they read it and add you, you are friends.'
-                          : 'Follow people to use their plans.',
-                      style: AppType.text,
+                  // With a code of one's own the code is the page, and one line under it says what to do.
+                  if (mine == null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Text(
+                        online!.adult
+                            ? 'When a friend reads your code, you are friends.'
+                            : 'Follow people to use their plans.',
+                        style: AppType.text,
+                      ),
                     ),
-                  ),
                   // Under 18 nobody else sees a profile, so there is no code of one's own.
                   if (mine case final handle?)
                     Padding(
@@ -224,7 +226,7 @@ class _AddPageState extends State<AddPage> {
                         children: [
                           QrBox(
                             _code == null ? profileLink(handle) : '${profileLink(handle)}#$_code',
-                            size: min(MediaQuery.sizeOf(context).width - 48, 264),
+                            size: min(MediaQuery.sizeOf(context).width - 48, 320),
                           ),
                           const SizedBox(height: 4),
                           Text('@$handle', textAlign: TextAlign.center, style: AppType.weight(600, 19)),
@@ -232,7 +234,7 @@ class _AddPageState extends State<AddPage> {
                           Text(
                             _codeAsked && _code == null
                                 ? 'With this code they ask, and you accept.'
-                                : 'They point their phone’s camera at it.',
+                                : 'Let a friend scan this. You are friends at once.',
                             textAlign: TextAlign.center,
                             style: dim,
                           ),
