@@ -84,12 +84,15 @@ void main() {
     expect(tester.getSize(find.byType(TeamStrip)).height, 0);
   });
 
-  testWidgets('the way in on Today is written like the other second choices', (tester) async {
+  testWidgets('the way in on Today is among the other second choices', (tester) async {
     final rig = Rig();
     await rig.open(tester);
-    await tester.core(upper);
+    final routine = await tester.core(upper);
+    final now = DateTime.fromMillisecondsSinceEpoch(live.now()).toIso8601String().substring(0, 10);
+    await tester.core(() => store.setDate(date: now, routineId: routine));
     await tester.load(const Material(child: TodayPage()));
-    expect(find.widgetWithText(QuietAction, 'Train together'), findsOneWidget);
+    await tester.tapOn(find.text('Something else'));
+    expect(find.widgetWithText(ValueRow, 'Train together'), findsOneWidget);
     await rig.close(tester);
   });
 

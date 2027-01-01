@@ -220,7 +220,7 @@ void main() {
     };
     await tester.core(() => meets!.sync(force: true));
     await open(tester, const Material(child: TodayPage()), size: const Size(360, 780));
-    expect(find.text('At 18:30 with Anu'), findsOneWidget);
+    expect(find.text('At 18:30, with Anu'), findsOneWidget);
     expect(find.text('Start together'), findsOneWidget);
     expect(find.text('Who is coming'), findsOneWidget);
     expect(find.text('Something else'), findsOneWidget);
@@ -253,7 +253,7 @@ void main() {
       final before = words();
       await tester.pumpWidget(const SizedBox.shrink());
       await today([meet(tonight, answer: 'yes')]);
-      expect(find.text('At 18:30 with Anu'), findsOneWidget);
+      expect(find.text('At 18:30, with Anu'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await today([]);
       await hit(tester, find.text('OK'));
@@ -665,7 +665,7 @@ void main() {
       ];
     await phone(tester, [started]);
     await open(tester, const Material(child: TodayPage()), size: const Size(360, 800));
-    expect(find.text('Anu has started'), findsOneWidget);
+    expect(find.text('Anu has started.'), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Start together'), findsOneWidget);
   });
 }
