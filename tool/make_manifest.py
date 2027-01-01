@@ -7,10 +7,10 @@ their files are listed as "bundled": the app takes them from itself instead of d
 import hashlib, json, re, struct, subprocess, sys
 from pathlib import Path
 
-COMMIT = "bb23e63eb1ffb52d192842584e12abadb783ffe4"
+COMMIT = "45de7f1d4e24923b362b12ef782e120f979503ff"
 # Our own copy of the files, made by tool/copy_moves.py. Older apps go on reading the number they were built with, so
 # other files get the next number.
-BASE = "https://brawno-moves.pages.dev/1/"
+BASE = "https://brawno-moves.pages.dev/2/"
 
 clone = Path(sys.argv[1])
 data, assets = clone / "data", Path(__file__).resolve().parent.parent / "assets"
@@ -51,9 +51,9 @@ def write(name, value):
     (assets / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 catalog = json.loads((data / "catalog.json").read_bytes())
-assert len(catalog) == len({e["id"] for e in catalog}) == 680, "expected 680 unique exercises"
+assert len(catalog) == len({e["id"] for e in catalog}) == 685, "expected 685 unique exercises"
 ours = json.loads((bundled / "catalog.json").read_bytes())
-assert ours[:680] == catalog, "assets/3d was built from another catalogue"
+assert ours[:685] == catalog, "assets/3d was built from another catalogue"
 catalog = ours
 assert len(catalog) == len({e["id"] for e in catalog}), "an id is taken"
 
@@ -124,6 +124,7 @@ EXCEPTIONS = {
     "2-to-1-landing": ["Step or box"],
     "abdominals-stretch-variation-one": ["Foam roller"],
     "steady-state-ride": ["Bike"],
+    "upright-stationary-bike": ["Bike"],
     "elliptical": ["Machine"],
     "arc-trainer": ["Machine"],
     "versaclimber": ["Machine"],

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-const COMMIT = 'bb23e63eb1ffb52d192842584e12abadb783ffe4'
+const COMMIT = '45de7f1d4e24923b362b12ef782e120f979503ff'
 export const PAGES = Number(process.env.PAGES ?? 4)
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const here = path.dirname(fileURLToPath(import.meta.url))
