@@ -76,7 +76,7 @@ class _FinishSheetState extends State<FinishSheet> {
             ),
           ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: _nothing ? BigButton('Go on', () => Navigator.pop(context)) : BigButton('Finish', end),
           ),
           if (_nothing)

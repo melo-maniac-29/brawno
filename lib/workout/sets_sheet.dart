@@ -103,28 +103,26 @@ class _Sets extends StatelessWidget {
       };
       final line = setLine(row.exercise, s.values);
       return SheetRow(
+        ruled: s.id != row.sets.first.id,
         onTap: () => close(_Do.select, s.id),
         child: Row(
-          spacing: 14,
+          spacing: 12,
           children: [
-            _Mark(
-              done
-                  ? c.hot
-                  : now
-                  ? c.ink
-                  : c.planned,
-            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(line.isEmpty ? 'No numbers yet' : line, style: AppType.weight(600, 16)),
+                  Text(
+                    line.isEmpty ? 'No numbers yet' : line,
+                    style: now ? AppType.weight(600, 17) : AppType.list.copyWith(color: done ? c.dim : null),
+                  ),
                   if (kind.isNotEmpty) Text(kind, style: small),
                   if (recordText(row.exercise, s) case final record?) Text(record, style: small),
                 ],
               ),
             ),
             if (done || now) Text(done ? 'done' : 'now', style: small),
+            SizedBox(width: 20, child: done ? Glyph(Glyphs.check, size: 20, color: c.dim) : null),
           ],
         ),
       );
@@ -143,6 +141,7 @@ class _Sets extends StatelessWidget {
         ),
       ),
       SheetRow(
+        ruled: true,
         onTap: () => close(_Do.note),
         child: Row(
           spacing: 14,
@@ -151,7 +150,7 @@ class _Sets extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Note', style: AppType.weight(650, 16)),
+                  Text('Note', style: AppType.weight(600, 17)),
                   if (row.notes.isNotEmpty) Text(row.notes, style: small),
                   if (row.lastNote case final note?)
                     Text('Last note: $note', style: small)
@@ -179,18 +178,4 @@ class _Sets extends StatelessWidget {
       ),
     ]);
   }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark(this.color);
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 22,
-    height: 14,
-    child: DecoratedBox(
-      decoration: ShapeDecoration(color: color, shape: const CircleBorder()),
-    ),
-  );
 }

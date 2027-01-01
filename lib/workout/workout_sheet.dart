@@ -57,37 +57,30 @@ class _WorkoutState extends State<_Workout> {
         final now = e.sets.any((s) => s.id == current && s.doneAtMs == null);
         return SheetRow(
           key: ValueKey(e.id),
+          ruled: true,
           onTap: handle != null ? null : () => close(go: e),
           child: Row(
-            spacing: 14,
+            spacing: 12,
             children: [
-              SizedBox(
-                width: 22,
-                height: 14,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: finished
-                        ? c.hot
-                        : now
-                        ? c.ink
-                        : c.planned,
-                    shape: const CircleBorder(),
-                  ),
-                ),
-              ),
               // Where the words are large, the state goes under the name.
               Expanded(
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 14,
+                  spacing: 12,
                   children: [
-                    Text(listName(e.exercise), style: AppType.weight(600, 16)),
+                    Text(
+                      listName(e.exercise),
+                      style: now ? AppType.weight(600, 17) : AppType.list.copyWith(color: finished ? c.dim : null),
+                    ),
                     if (handle == null && state.isNotEmpty) Text(state, style: small),
                   ],
                 ),
               ),
-              ?handle,
+              if (handle != null)
+                handle
+              else
+                SizedBox(width: 20, child: finished ? Glyph(Glyphs.check, size: 20, color: c.dim) : null),
             ],
           ),
         );
@@ -149,7 +142,8 @@ class _WorkoutState extends State<_Workout> {
 
       Widget action(String label, VoidCallback onTap) => SheetRow(
         onTap: onTap,
-        child: Text(label, style: AppType.weight(650, 16)),
+        ruled: true,
+        child: Text(label, style: AppType.weight(600, 17)),
       );
 
       return SheetPage(workout.name, [
