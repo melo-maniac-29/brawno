@@ -103,6 +103,7 @@ class _GatePageState extends State<GatePage> {
       }
     } on Object {
       // The page works without knowing.
+      if (mounted) setState(() => _looked = true);
     }
   }
 
@@ -217,7 +218,7 @@ class _GatePageState extends State<GatePage> {
         'You only do this once, then Brawno works without internet. Your workouts stay on this phone.',
       ),
       // Nothing was made here: someone who comes back.
-      null when _looked && _plan == null => (
+      null when _plan == null => (
         'Welcome back',
         'Sign in with Google. You only do this once, then Brawno works without internet.',
       ),
@@ -317,6 +318,8 @@ class _GatePageState extends State<GatePage> {
   bool get _canGoBack => _failed != null && _failed != _Failed.tooYoung && _failed != _Failed.barred;
 
   Widget _page(BuildContext context) {
+    // Until the phone has been looked at, nothing: the heading depends on what it holds.
+    if (!_looked) return const SizedBox.expand();
     final (heading, text) = _words;
     return _layout(
       context,
