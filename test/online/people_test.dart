@@ -1,4 +1,6 @@
 // People, adding someone, the account pages and the rules.
+import 'dart:async';
+
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/meet/friends_week_page.dart';
 import 'package:fit_app/online/actions.dart';
@@ -227,6 +229,36 @@ void main() {
     expect(find.textContaining('follows you now'), findsNothing);
     online!.dispose();
   });
+
+  testWidgets('the three questions are asked at once', (tester) async {
+    final slow = Completer<Object?>();
+    final service = people();
+    final friends = service.answers['GET /v1/me/friends'];
+    service.answers['GET /v1/me/friends'] = slow.future;
+    online = await signedIn(service);
+    service.asked.clear();
+    await tester.show(peoplePage());
+    expect(
+      service.requests,
+      containsAll(['GET /v1/me/counts', 'GET /v1/me/friends', 'GET /v1/me/followers']),
+      reason: 'none waits for another',
+    );
+    slow.complete(friends);
+    await tester.answer();
+    expect(find.text('Vishnu Menon'), findsOneWidget);
+  });
+
+  for (final lost in ['counts', 'followers']) {
+    testWidgets('when $lost does not answer, the friends are still there', (tester) async {
+      final service = people()..answers['GET /v1/me/$lost'] = FakeService.error(500, 'internal');
+      online = await signedIn(service);
+      await open(tester, peoplePage());
+      expect(find.text('Vishnu Menon'), findsOneWidget);
+      expect(find.text('That did not load'), findsNothing);
+      expect(find.text('43'), lost == 'counts' ? findsNothing : findsOneWidget);
+      expect(find.textContaining('follows you now'), lost == 'followers' ? findsNothing : findsOneWidget);
+    });
+  }
 
   testWidgets('an older service: the rows without numbers, and nothing lost', (tester) async {
     final service = people()

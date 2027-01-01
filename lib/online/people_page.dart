@@ -141,13 +141,18 @@ class _PeoplePageState extends State<PeoplePage> {
   var _busy = false;
 
   Future<_People> _ask(SignIn by) async {
-    ({int following, int followers, int blocked})? counts;
-    try {
-      counts = await online!.ask((api) => api.counts());
-    } on Problem catch (p) {
-      // An older service: the rows have no numbers.
-      if (p.code != 'not_found') rethrow;
+    // Asked together. The friends are the page; the numbers and who is new may be missing, as with an
+    // older service that has no numbers.
+    Future<T?> spare<T>(Future<T> Function(Api api) read) async {
+      try {
+        return await online!.ask(read);
+      } on Problem {
+        return null;
+      }
     }
+
+    final counting = spare((api) => api.counts());
+    final asking = spare((api) => api.followers());
     final friends = <Person>[];
     String? next;
     for (var page = 0; page < _friendPages; page++) {
@@ -156,12 +161,14 @@ class _PeoplePageState extends State<PeoplePage> {
       next = found.next;
       if (next == null) break;
     }
-    final followers = await online!.ask((api) => api.followers());
+    final counts = await counting;
+    final followers = await asking;
     final nobody =
+        followers != null &&
         followers.items.isEmpty &&
         (counts != null
             ? counts.following == 0 && counts.followers == 0
-            : (await online!.ask((api) => api.following())).items.isEmpty);
+            : (await spare((api) => api.following()))?.items.isEmpty ?? false);
 
     // A follower who is not a friend is one I do not follow back.
     // Where not all friends were read, nobody can be told apart from them.
@@ -170,14 +177,16 @@ class _PeoplePageState extends State<PeoplePage> {
     final since = {...(online!.kept['newFollowers'] as Map?)?.cast<String, Object?>() ?? <String, Object?>{}};
     final now = widget.now();
     final fresh = <Person>[];
-    for (final one in cut ? const <Person>[] : followers.items) {
+    for (final one in cut || followers == null ? const <Person>[] : followers.items) {
       if (mine.contains(one.id)) continue;
       final first = since[one.id] as int? ?? now.millisecondsSinceEpoch;
       since[one.id] = first;
       if (now.millisecondsSinceEpoch - first < _newFor.inMilliseconds && fresh.length < _newAtMost) fresh.add(one);
     }
-    since.removeWhere((id, _) => !followers.items.any((one) => one.id == id));
-    await online!.keep(by, 'newFollowers', since);
+    if (followers != null) {
+      since.removeWhere((id, _) => !followers.items.any((one) => one.id == id));
+      await online!.keep(by, 'newFollowers', since);
+    }
     final people = (
       friends: friends,
       fresh: fresh,
