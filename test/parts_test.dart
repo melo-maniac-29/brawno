@@ -175,7 +175,7 @@ void main() {
     await tester.touch(find.text('Done'));
     await tester.pumpAndSettle();
     double top(String text) => tester.getTopLeft(find.text(text, skipOffstage: false).first).dy;
-    expect(top('Lat pulldown'), greaterThan(top('Dumbbell bench press')));
+    expect(top('Lat pulldown'), greaterThan(top('Dumbbell press')));
     expect(top('Lat pulldown'), lessThan(top('Adductor groin stretch')));
   });
 
