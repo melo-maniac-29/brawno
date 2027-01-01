@@ -51,6 +51,9 @@ abstract interface class WorkoutActions {
   /// The rest page instead of the line under the header.
   void showRest();
   void stopHold();
+
+  /// Ends a hold early: the set is done with the time that has really passed.
+  void enough(WorkoutExercise row, int at);
   void startHold(int setId, {bool secondSide});
 }
 

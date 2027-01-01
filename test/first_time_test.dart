@@ -291,7 +291,7 @@ void main() {
     await tester.toPlan();
     await tester.hit(find.text('Use this plan'));
     await tester.until(find.byType(TabNav));
-    await tester.until(find.text('Your first workout is on Wednesday.'));
+    await tester.until(find.text('Your first workout is tomorrow.'));
     // The title keeps its number with a space that does not break.
     expect(find.text('Full body\u00a01'), findsOneWidget);
     // The dates behind it are how the plan began: there is nothing to take back.
