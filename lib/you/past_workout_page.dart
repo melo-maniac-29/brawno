@@ -5,6 +5,7 @@ import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/library/how.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
@@ -128,7 +129,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       if (widget.source.own) TrainedWith(widget.id, padding: const EdgeInsets.fromLTRB(24, 0, 24, 8)),
       line(
         Text(
-          '${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}',
+          bound('${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}'),
           style: AppType.say,
         ),
       ),

@@ -87,7 +87,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                   child: Text(
-                    widget.source.own ? 'None yet. Your workouts show here.' : 'No backup yet.',
+                    widget.source.own ? 'None yet. Your workouts show here.' : 'None yet.',
                     style: AppType.say,
                   ),
                 ),

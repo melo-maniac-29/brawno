@@ -294,9 +294,9 @@ class ShareCard extends StatelessWidget {
       _Big(lift.exercise, 44),
       const SizedBox(height: 12),
       if (on.weights) ...[
-        Text(lift.now, style: AppType.time),
+        _Measured(lift.now, lift.unit),
         const SizedBox(height: 12),
-        Text('${lift.unit}. ${lift.then}', style: AppType.say),
+        Text(lift.then, style: AppType.say),
         if (lift.points.length > 1) ...[
           const SizedBox(height: 28),
           CustomPaint(
@@ -335,13 +335,6 @@ class ShareCard extends StatelessWidget {
     final dim = AppType.say.copyWith(color: colors.dim);
     final weight = on.weights ? best.weight : null;
     final number = weight ?? best.other ?? '${best.reps ?? ''}';
-    final under = weight != null
-        ? [best.unit, if (best.reps != null) times(best.reps!)].join(', ')
-        : best.other != null
-        ? best.unit
-        : best.reps == 1
-        ? 'time'
-        : 'times';
     // A weight from before is not said where the weights are off.
     final before = best.weight != null && !on.weights ? null : best.before;
     return _fitted([
@@ -350,9 +343,18 @@ class ShareCard extends StatelessWidget {
       const SizedBox(height: 8),
       _Big(best.exercise, 44),
       const SizedBox(height: 12),
-      Text(number, style: AppType.time),
+      _Measured(
+        number,
+        weight != null
+            ? best.unit
+            : best.other != null
+            ? best.unit
+            : best.reps == 1
+            ? 'time'
+            : 'times',
+      ),
       const SizedBox(height: 12),
-      if (under.isNotEmpty) Text(under, style: AppType.say.copyWith(fontSize: 22)),
+      if (weight != null && best.reps != null) Text(times(best.reps!), style: AppType.say.copyWith(fontSize: 22)),
       if (before != null) Text(before, style: dim),
     ]);
   }
@@ -372,6 +374,25 @@ class ShareCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A large number with its unit on the same line.
+class _Measured extends StatelessWidget {
+  const _Measured(this.number, this.unit);
+  final String number, unit;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Text.rich(
+      TextSpan(
+        text: number,
+        style: AppType.time.copyWith(color: DefaultTextStyle.of(context).style.color),
+        children: [if (unit.isNotEmpty) TextSpan(text: '\u00a0$unit', style: AppType.say.copyWith(fontSize: 32))],
+      ),
+    ),
+  );
 }
 
 /// A row of a list on the picture, with a hairline over it.

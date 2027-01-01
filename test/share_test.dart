@@ -155,8 +155,7 @@ void main() {
       expect(cardSays(workout, look, off), isNot(contains('kg')));
     }
     await t.show(card(workout, look: Look.best, on: off));
-    expect(find.text('10'), findsOneWidget);
-    expect(find.text('times'), findsOneWidget);
+    expect(find.text('10\u00a0times', findRichText: true), findsOneWidget);
   });
 
   testWidgets('the date and the name can be taken off', (t) async {

@@ -17,6 +17,8 @@ import 'package:fit_app/share/load.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/week/week.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -172,6 +174,8 @@ class _YouTabState extends State<YouTab> {
         ],
       ),
     ),
+    // What is true already: the days of this week's plan.
+    _PlanWeek(now: widget.now),
     // The weight can be written down before the first workout.
     _weightRow(data),
   ];
@@ -294,6 +298,33 @@ class _YouTabState extends State<YouTab> {
     }
     await openPastWorkout(context, id, now: widget.now);
   }
+}
+
+/// This week's days of the plan, before the first workout. Nothing without a plan.
+class _PlanWeek extends StatelessWidget {
+  const _PlanWeek({required this.now});
+  final DateTime Function() now;
+
+  @override
+  Widget build(BuildContext context) => Loader(
+    part: true,
+    load: () => viewOverview(now()),
+    builder: (context, week) {
+      final days = barDays(week);
+      if (days.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Text(bound('This week: ${plural(days.length, 'workout')} in your plan.'), style: AppType.say),
+            DayBars(barMarks(days, now().weekday - 1), from: weekStart(now()), onTap: null),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _Rule extends StatelessWidget {

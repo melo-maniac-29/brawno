@@ -10,6 +10,7 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -387,16 +388,14 @@ class _BackupPageState extends State<BackupPage> {
                         : _keptInDrive(drive)
                         ? 'Your backups stay in your Google Drive, and no new ones are made there. Turn it on again, or '
                               'send a backup file somewhere else.'
-                        : 'Your workouts are only on this phone. If you lose it, they are gone. A backup is one file '
-                              'with all of them. Send it somewhere else, for example to yourself.',
+                        : 'Your workouts are only on this phone. If you lose it, they are gone. Send the backup file '
+                              'to yourself.',
                   ),
-                  const SectionTitle('What a backup holds'),
-                  const _Words('Your workouts, saved workouts, plans, your own exercises, body weight and settings.'),
-                  const SectionTitle('On a new phone'),
                   _Words(
-                    on
-                        ? 'Get Brawno, say you used it before, and restore from the same Google account.'
-                        : 'Get Brawno, say you used it before, and choose your backup file.',
+                    'It holds your workouts, saved workouts, plans, your own exercises, body weight and settings. On a '
+                    'new phone, get Brawno, say you used it before, and '
+                    '${on ? 'restore from the same Google account.' : 'choose your backup file.'}',
+                    style: AppType.small.copyWith(color: context.colors.dim),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -440,8 +439,6 @@ class _BackupPageState extends State<BackupPage> {
                     const SectionTitle('Without Google'),
                     ValueRow('Save a file', forward: true, onTap: _busy ? null : _make),
                   ],
-                  const SectionTitle('Restore'),
-                  const _Words('What is in the backup takes the place of what is on this phone. You see both first.'),
                   bringFile,
                   ValueRow(
                     'A table of all sets',

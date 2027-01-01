@@ -175,11 +175,13 @@ class _LineGraphState extends State<LineGraph> {
             // With large words the three numbers stand here, not in or over the drawing.
             if (big && picked == null)
               Text(
-                [
-                  '${day(points.first)}: ${widget.format(points.first.value)}.',
-                  if (best != null) 'Best: ${widget.format(points[best].value)}.',
-                  if (last > 0) '${day(points.last)}: ${widget.format(points.last.value)}.',
-                ].join(' '),
+                bound(
+                  [
+                    '${day(points.first)}: ${widget.format(points.first.value)}.',
+                    if (best != null) 'Best: ${widget.format(points[best].value)}.',
+                    if (last > 0) '${day(points.last)}: ${widget.format(points.last.value)}.',
+                  ].join(' '),
+                ),
                 style: AppType.text,
               )
             else
@@ -238,7 +240,13 @@ class _LineGraphState extends State<LineGraph> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'The line is your best of each ${byMonth ? 'month' : 'week'}. A dot is one workout.',
+                  [
+                    'The line is your best of each ${byMonth ? 'month' : 'week'}.',
+                    // A dot shows apart from the line only where a workout stayed under it.
+                    if (hillOf(points, byMonth: byMonth, lower: widget.lowerIsBetter).fold(0, (n, s) => n + s.length) <
+                        points.length)
+                      'A dot is one workout.',
+                  ].join(' '),
                   style: small,
                 ),
               ),

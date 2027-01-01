@@ -56,7 +56,7 @@ void main() {
     await t.tapAndAnswer(find.widgetWithText(ValueRow, 'The last 52 weeks'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.bySemanticsLabel('1 workout, this week. The first of many.'), findsOneWidget);
-    expect(find.bySemanticsLabel('December 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 workout in 1 week. At most 1 in one week.'), findsOneWidget);
     expect(find.text('Year by year'), findsNothing);
     handle.dispose();
   });
@@ -73,10 +73,10 @@ void main() {
   testWidgets('400 workouts: year by year, and the number is that of the marks', (t) async {
     await train(t, 400);
     await t.show(YearPage(now: () => now));
-    final dots = t.widget<MonthDots>(find.byType(MonthDots).first);
+    final bars = t.widget<YearMarks>(find.byType(YearMarks).first);
     final counted = t.widget<Counted>(find.byType(Counted));
-    // One dot for each workout that the number counts.
-    expect(counted.count, dots.months.fold(0, (sum, m) => sum + m.$2));
+    // The bars are of the workouts that the number counts.
+    expect(counted.count, bars.weeks.fold(0, (sum, n) => sum + n));
     expect(find.text('Year by year'), findsOneWidget);
     expect(find.text('2025'), findsOneWidget);
     await t.tapAndAnswer(find.text('Share a picture'));
@@ -109,7 +109,7 @@ void main() {
     await t.tapAndAnswer(find.text('Next'));
     await t.pumpAndSettle();
     expect(find.text('Dumbbell bench press'), findsOneWidget);
-    expect(find.text('kg. In December it was 20.1.'), findsOneWidget);
+    expect(find.text(bound('In December it was 20.1.')), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
     await t.tapAndAnswer(find.text('Share my year'));
     expect(find.byType(SharePage), findsOneWidget);

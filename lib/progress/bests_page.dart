@@ -139,7 +139,8 @@ class _BestsPageState extends State<BestsPage> {
       if (all.isEmpty)
         said('Your bests come from the second time you do an exercise.')
       else ...[
-        Padding(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: UnderWords(
             {'': 'All', for (final g in muscleGroups) g: groupName(g)},

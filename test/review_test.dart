@@ -114,9 +114,9 @@ void main() {
       warmed = await done([0]);
     });
     await tester.show(PastWorkoutPage(id: trained));
-    expect(find.text('1 min, 1 set'), findsOneWidget);
+    expect(find.text(bound('1 min, 1 set')), findsOneWidget);
     await tester.show(PastWorkoutPage(id: warmed, key: const ValueKey('warm-up only')));
-    expect(find.text('1 min'), findsOneWidget);
+    expect(find.text(bound('1 min')), findsOneWidget);
     expect(find.textContaining('0 sets'), findsNothing);
   });
 
