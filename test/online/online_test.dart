@@ -46,11 +46,11 @@ void main() {
     expect((again.signedIn, again.adult), (true, false));
   });
 
-  test('an unreadable session is thrown away', () async {
+  test('an unreadable session is thrown away, and never locks the phone out of its training', () async {
     final vault = FakeVault()..text = 'nonsense';
     final online = fakeOnline(FakeService(), vault: vault);
     await online.load();
-    expect((online.signedIn, vault.text), (false, null));
+    expect((online.signedIn, online.locked, vault.text), (false, false, '{"in":true}'));
   });
 
   test('a session the service no longer knows is forgotten, and reading still works', () async {
@@ -170,7 +170,7 @@ void main() {
     await online.load();
     await online.change('Follow X', 'PUT', '/v1/follows/x');
     await online.signOut();
-    expect((online.signedIn, vault.text, google.forgotten), (false, null, 1));
+    expect((online.signedIn, vault.text, google.forgotten), (false, '{"out":true}', 1));
     expect(await waiting(), isEmpty);
     online.dispose();
   });

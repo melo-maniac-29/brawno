@@ -58,8 +58,12 @@ first, asks, and keeps a copy of what was there. `lib/progress/backup_page.dart`
 
 ## With the online part
 
-Only in a build with a service address ([how](../service/README.md#the-app-with-it)). Nothing below is needed to train.
-One signs in with Google. Under 13 there is no account; profiles, publishing, training together and trainers are for
+Only in a build with a service address ([how](../service/README.md#the-app-with-it)). Such a build asks for a Google
+sign-in before it is first used, once: after that training needs neither the account nor the internet, and only signing
+out or deleting the account asks again. Nothing else below is needed to train. It counts accounts and the weeks the app
+was opened. `lib/online/gate_page.dart`
+
+Under 16 there is no account; profiles, publishing, training together and trainers are for
 people of 18 and over.
 
 ### Backup to Google Drive

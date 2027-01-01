@@ -4,13 +4,15 @@ This is about the Brawno app. There are two kinds of build:
 
 - **Without online features**, as the first release is: no account, no sign-in and no server of ours.
 - **With online features**, which can publish plans, follow people and train together. You can tell by **Train with
-  others**, or **Your profile** once signed in, under **You**. It works without an account too, and everything below
-  holds for it as well as what is under [Online features](#online-features).
+  others**, or **Your profile** once signed in, under **You**. It asks you to [sign in](#signing-in) with Google before
+  you first use it. Everything below holds for it as well as what is under [Online features](#online-features).
 
 ## What stays on your phone
 
 Your workouts, routines, weeks, plans, exercises you added, body weight and settings are kept in the app's own
-storage on your phone. We cannot see them. There are no ads, no analytics, no tracking and no crash reports.
+storage on your phone. We cannot see them, unless you choose to share some of it through the [online features](#online-features). There are
+no ads, no analytics library, no tracking of what you do and no crash reports. A build with online features counts
+accounts, and in which weeks the app was opened, and nothing more.
 
 To choose kilograms or pounds the first time, the app reads the country of your SIM card, or else your phone's
 region. It does not send it anywhere and needs no permission for it.
@@ -86,18 +88,26 @@ your phones apart and when the last backup was are kept in a file on your phone 
 
 ## Online features
 
-Only in a build that has them. Without an account you can browse and search published plans, open shared links and
-see people's profiles. The app then asks our service for what you look at, which includes the words you search for.
-If the service cannot be reached, the plans that come with the app are still there.
+Only in a build that has them. When you browse or search published plans, open shared links or see people's profiles,
+the app asks our service for what you look at, which includes the words you search for. This needs no account, as
+when your sign-in has ended. If the service cannot be reached, the plans that come with the app are still there.
 
 ### Signing in
 
-Asked for only to publish, follow, report, block, be counted, train together or coach. You sign in with Google. Google learns that you
+Asked for once, before your first use: after the first questions, or, if you have workouts already, at the first
+opening after the update that brought it. There is no way round it. Your workouts stay on the phone through it, and the
+page can save them to a file. After signing in once, training never depends on the account or the internet again: an
+ended sign-in, a deleted account or a year without internet still opens the app. Only signing out or deleting your
+account brings the page back. A new account also asks your month and year of birth: Brawno is for 16 and over.
+
+You sign in with Google. Google learns that you
 signed in to Brawno. The proof of it that Google gives the app, which the app passes to our service, carries your
 email address and name; the service reads neither and keeps neither.
 
-When you open the app signed in, it asks for your own profile and, once a week, what you show. After you sign in, the
-app of someone 18 or older also asks once who their trainer and clients are.
+Once a week the app tells the service that you opened it, and hears back only whether you are 18 by now. It sends
+nothing else with that. The request is what is counted; it also keeps your sign-in from running out. If you have a
+profile, the app also asks for it when you open the app, and once a week for what you show. After you sign in, the app
+asks once for your profile, and that of someone 18 or older asks once who their trainer and clients are.
 
 ### What the service keeps about you
 
@@ -112,12 +122,15 @@ app of someone 18 or older also asks once who their trainer and clients are.
   never part of them.
 - That you are counted on a plan, only if you say so. Others see the number of people, not who.
 - What you report, and what you wrote about it.
+- When your account was made, and in which week you last signed in or opened the app while connected: the week only,
+  no day and no time. Of all accounts together it also keeps two numbers for each week, how many were new and how
+  many opened the app. The numbers name nobody, and stay when an account is deleted.
 - While you are in a workout together, what is under [Workouts together](#workouts-together).
 - The workouts together you plan or are asked to, what is under [Planned workouts](#planned-workouts).
-- That you are signed in (for 90 days), which changes have been made so that none is made twice (30 days), and how
+- That you are signed in (for 90 days, made to last again if you open the app near their end), which changes have been made so that none is made twice (30 days), and how
   many you made today, including workouts together started and tries at joining one.
 
-Under 13 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
+Under 16 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
 cannot work out together.
 
 The service uses your network address to limit how much one address can ask, and does not store it. It keeps no
@@ -230,9 +243,9 @@ other planned.
 once; if someone has reported its planner and no one has looked yet, the workout stays until then, 30 days at most. Deleting your account deletes what you planned, and takes you out of what others planned. Starting one makes an
 ordinary workout together, kept as said above. Cloudflare's recovery copies of the database last 7 days.
 
-The app asks the service about them: when you open it, at most every 15 minutes; every time you open Friends or a
-planned workout; after your own changes; and when a [message](#messages-through-google) arrives. Without an account it
-asks nothing.
+With a profile, the app asks the service about them: when you open it, at most every 15 minutes; every time you open Friends or a
+planned workout; after your own changes; and when a [message](#messages-through-google) arrives. Without a sign-in or
+a profile it asks nothing.
 
 **On your phone:** the planned workouts you are in, as the service gave them, and what you still have to send about
 them. They are not in a Brawno backup file, but they are in the app's data, which Android's own backup copies. Signing
@@ -272,7 +285,7 @@ does not copy.
 once, with these exceptions:
 
 - A scrambled form of your Google number, which names nobody without the service's secret, with a reason and an
-  end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
+  end date, only if you were refused as under 16 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
 - The same scrambled number with how many changes, sign-ins, workouts together and tries at joining you made that day,
@@ -329,13 +342,14 @@ profile open in your browser and are then between you and that site.
 
 ### What is kept on your phone for it
 
-The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. Kept with it, the
+The sign-in, encrypted with a key that never leaves the phone and left out of Android's backups. That this phone has
+signed in once, or that you signed out, is kept the same way and stays. Kept with the sign-in, the
 same way: your own profile as the service last gave it, who sees which part of your
-training and the summaries last sent for it, the last 8 profiles you opened, so that they show without internet, what
+training and the summaries last sent for it, the week in which it last said you opened the app, the last 8 profiles you opened, so that they show without internet, what
 [Friends](#friends) keeps, your clients' avatars, what changed about your planned workouts until you have read it, the
 time you last planned one for, whether you want the alert before one, and which messages you allowed with the number
 that tells this phone's messages apart.
-Signing out erases all of this. If the service ends your sign-in instead, what you chose to hide and could not send yet
+Signing out erases all of this, but for the note that you signed out. If the service ends your sign-in instead, what you chose to hide and could not send yet
 stays, with your account's number, and goes out when you sign in to that account again. In the app's data, and
 so in Android's backups but not in a Brawno backup file: changes not yet sent, which of your routines and weeks you
 published, the plans you are counted on, which workout together you are in, your two settings for it, what it has not been

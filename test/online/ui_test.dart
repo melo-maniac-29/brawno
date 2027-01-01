@@ -202,7 +202,7 @@ void main() {
     await tester.see('1,240 people use it');
     await tester.tapText('Count me as training with it');
     await tester.see('Continue with Google');
-    expect(find.textContaining('Not your email or name'), findsOneWidget);
+    expect(find.textContaining('Not your email.'), findsOneWidget);
     await tester.tapText('Continue with Google');
     await tester.see('When were you born?');
     await tester.tapText('Continue');
@@ -219,14 +219,14 @@ void main() {
     expect(await tester.core(() => store.counted(account: FakeService.myId, planId: _plan)), isTrue);
   });
 
-  testWidgets('someone under 13 is told so', (tester) async {
+  testWidgets('someone under 16 is told so', (tester) async {
     final service = _service()..signsIn();
     service.answers['POST /v1/sessions'] = FakeService.error(403, 'too_young');
     online = fakeOnline(service);
     await tester.load(const Scaffold(body: TrainWithOthers()));
     await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
-    await tester.see('You have to be 13 or older to make an account. The rest of the app works without one.');
+    await tester.see('Brawno is for 16 and over.');
     expect(online!.signedIn, isFalse);
   });
 
@@ -746,7 +746,7 @@ void main() {
 
   testWidgets('only a plan id opens from a link, also while the app is running', (tester) async {
     final service = _service();
-    online = fakeOnline(service);
+    online = await signedInOnce(service);
     final id = 'c' * 32;
     service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Linked plan'));
     var link = '../me';

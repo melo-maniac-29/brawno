@@ -37,7 +37,8 @@ and its version are committed together. A file from a newer app is refused, not 
 
 3D figures are downloaded the first time and kept. A few small files beside the database hold what is not training:
 how a picture was last shared, the workout together one is in, the Drive backup's state and, for messages, the account
-and the planned workouts last seen. The sign-in, with what is kept about the account, is encrypted.
+and the planned workouts last seen. The sign-in, with what is kept about the account, is encrypted; that the phone has signed in once, which is all it takes
+to open the app without internet, is kept with it and is in no backup.
 
 Before changing any of this, read [the skill for it](../.agents/skills/change-saved-data/SKILL.md).
 
@@ -50,7 +51,7 @@ Before changing any of this, read [the skill for it](../.agents/skills/change-sa
 | A Durable Object for each client with a trainer | What the trainer may see. Emptied when coaching ends |
 
 The database's migrations are in `service/migrations`: `0001` accounts and plans, `0002` team workouts, `0003` trainers,
-`0004` what profiles show, `0005` planned workouts, `0006` messages. A checksum guards those that have run. **Migrations are applied before the
+`0004` what profiles show, `0005` planned workouts, `0006` messages, `0007` the weekly numbers of how many use it. A checksum guards those that have run. **Migrations are applied before the
 Worker is deployed, and the Worker before the app is released.** The older Worker must be able to run on the newer database.
 
 Two jobs run by themselves: one each day at 03:17 UTC deletes what has run out, one every five minutes empties the

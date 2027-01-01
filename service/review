@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const USAGE = `usage: ./review [--remote] <command>
+  numbers                       accounts, and new ones and openers in each of the last 12 weeks
   list                          what waits, what was hidden, and reports
   show <plan>                   the plan file
   approve <plan> <version>      list it (the version you looked at) and trust its author
@@ -48,7 +49,7 @@ const changed = (results) => {
 }
 
 // Everything put into a statement below is checked here to be an id or a number.
-const needsId = !['list'].includes(command)
+const needsId = !['list', 'numbers'].includes(command)
 if (needsId && !/^[0-9a-f]{32}$/.test(id ?? '')) stop(USAGE)
 if (['approve', 'dismiss'].includes(command) && !/^[0-9]{1,9}$/.test(version ?? '')) stop(USAGE)
 
@@ -58,6 +59,14 @@ const owner = `(SELECT owner_id FROM plans WHERE id = '${id}')`
 const holdHandle = `INSERT OR REPLACE INTO held_handles (handle, account_id, until)
   SELECT handle, NULL, (unixepoch() + 90 * 86400) * 1000 FROM accounts WHERE id = '${id}' AND handle IS NOT NULL;`
 switch (command) {
+  case 'numbers': {
+    const [all, weeks] = run(`SELECT count(*) AS accounts_now, (SELECT coalesce(sum(made), 0) FROM weekly) AS accounts_ever_made FROM accounts;
+      SELECT date(week * 86400, 'unixepoch') AS week, made, opened FROM weekly ORDER BY weekly.week DESC LIMIT 12`)
+    print(all)
+    console.log('Weeks, by their Monday (UTC):')
+    print(weeks)
+    break
+  }
   case 'list':
     console.log('Waiting or hidden:')
     print(run(queries('to_review'))[0])

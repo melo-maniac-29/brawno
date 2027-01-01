@@ -63,6 +63,7 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `POST /v1/sessions` | Sign in with a Google ID token holding it; `born` (year and month) for a new account | |
 | `DELETE /v1/sessions/current` | Sign out | yes |
 | `DELETE /v1/sessions` | Sign out everywhere | yes |
+| `POST /v1/me/opened` | ["I opened the app"](#how-many-use-it), once a week. Answers `{"adult":…}`. No `Write-Id` | yes |
 | `GET /v1/me` | Your account | yes |
 | `PUT /v1/me/profile` | Name, handle, line, town, links, [avatar](#the-profile) | yes |
 | `GET`, `PUT /v1/me/shown` | [What your profile shows](#the-profile) | yes |
@@ -366,8 +367,20 @@ way, so no phone keeps asking or gives a change up.
 and Durable Objects > Metrics (requests, rows, duration). There is no early warning built in: look once a week, and
 when something nears half of a free limit, lower the limits in `wrangler.jsonc` or move to the paid plan.
 
-**Off switches.** An empty `GOOGLE_CLIENT_IDS` stops every new sign-in. Turning the Worker's route off in the
+**Off switches.** An empty `GOOGLE_CLIENT_IDS` stops every new sign-in, and with it every new person: the app asks for one before its first use. Turning the Worker's route off in the
 dashboard (Settings > Domains & Routes) stops everything; the app carries on without it.
+
+## How many use it
+
+Two numbers for each week, and nothing else: accounts made, and accounts that came (signed in, or said `POST
+/v1/me/opened`). An account keeps the week it last came in `seen_week`, and a change of it adds one to that week in
+the table `weekly` (migration 0007, two triggers), so the numbers stay when an account is deleted. No day, no time,
+nothing about training. `./review --remote numbers` prints them.
+
+The app sends the request once a week, and it also keeps a session that is in use from running out. It costs one
+request, 2 rows read and 2 written a person a week (one more written every second month or so), and for someone
+with no profile it is all the app asks. "Opened" means opened with internet: the numbers are a floor. Builds made
+from the public source without our settings are not in them.
 
 ## Messages through Google
 
@@ -393,7 +406,7 @@ dashboard (Settings > Domains & Routes) stops everything; the app carries on wit
 ## Rules worth knowing
 
 - Every permission is decided in [`may`](src/may.rs).
-- **Under 13** no account. **Under 18** no profile is stored, nobody follows them, and they publish no plan (a
+- **Under 16** no account. **Under 18** no profile is stored, nobody follows them, and they publish no plan (a
   published plan shows its author). Turning 18 makes nothing public until they save a profile.
 - What is stored about a person, and what outlives deleting the account, is in [PRIVACY.md](../PRIVACY.md). `barred` holds an HMAC of the sign-in under
   `SERVICE_KEY`. **Changing that secret loses the bars already written**: they are no longer found. Each account takes
@@ -407,7 +420,7 @@ dashboard (Settings > Domains & Routes) stops everything; the app carries on wit
   90 days for its former owner when given up; one used for less is free at once. One taken away by the maintainer is
   held however long it was used. Handles that pass for the app or its staff are refused.
 - Fixed limits, beside the ones a minute in `wrangler.jsonc`: 200 writes an account a day and, apart from those,
-  20 sign-ins (signing out and deleting the account are always possible, and starting again the same day resets
+  20 sign-ins (a minute, one address may sign in 60 times: a gym's network is one address for everyone on it; signing out and deleting the account are always possible, and starting again the same day resets
   neither). A used-up day answers `daily_limit` with `retry_at`; a write already done and sent again does not count.
   `PUT /v1/me/shown` keeps no `Write-Id`: a late request with nothing to take away writes and counts nothing, and
   what takes away is done also on a used-up day.
@@ -520,13 +533,14 @@ objects, and 4% of a day's object writes.
 
 ## The maintainer's command
 
-`./review` lists what waits and what was reported, and approves, rejects or removes. It works on the local database;
+`./review` lists what waits and what was reported, and approves, rejects or removes; `numbers` prints
+[how many use the app](#how-many-use-it). It works on the local database;
 `./review --remote` works on the real one. Run it without arguments for the commands.
 
 ## The database
 
-Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages'. `0001` to `0003` have
-run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
+Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages', 0007 the weekly numbers'.
+`0001` to `0006` have run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 

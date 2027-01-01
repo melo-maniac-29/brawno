@@ -13,9 +13,13 @@ class FakeGoogle implements Google {
   final nonces = <String>[];
   var forgotten = 0;
 
+  /// What the phone says instead of a token, when it cannot.
+  Object? fails;
+
   @override
   Future<String?> idToken(String nonce) async {
     nonces.add(nonce);
+    if (fails != null) throw fails!;
     return token;
   }
 
@@ -94,17 +98,32 @@ class FakeService {
   });
 }
 
-Online fakeOnline(FakeService service, {FakeVault? vault, FakeGoogle? google}) => Online(
+Online fakeOnline(
+  FakeService service, {
+  FakeVault? vault,
+  FakeGoogle? google,
+  DateTime Function() now = DateTime.now,
+}) => Online(
   Uri.parse('https://service.test'),
   google: google ?? FakeGoogle(),
   vault: vault ?? FakeVault(),
   send: service.send,
+  now: now,
 );
 
 /// Signed in already, without asking the service anything.
 Future<Online> signedIn(FakeService service, {bool adult = true}) async {
   final vault = FakeVault()..text = jsonEncode({'token': 'session-token', 'account': FakeService.myId, 'adult': adult});
   final online = fakeOnline(service, vault: vault);
+  await online.load();
+  return online;
+}
+
+/// Signed in once on this phone and not now: the service ended it. Training is open, as it stays for
+/// ever after the first sign-in. A test of the app without a session starts from this; a test of the
+/// sign-in page itself starts from [fakeOnline] with an empty vault.
+Future<Online> signedInOnce(FakeService service, {FakeGoogle? google}) async {
+  final online = fakeOnline(service, vault: FakeVault()..text = jsonEncode({'in': true}), google: google);
   await online.load();
   return online;
 }

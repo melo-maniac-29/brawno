@@ -45,6 +45,9 @@ class PhoneVault implements Vault {
   Future<void> delete() => _channel.invokeMethod<void>('delete');
 }
 
+/// Opens the phone's page for adding a Google account.
+Future<void> addGoogleAccount() => _channel.invokeMethod<void>('addAccount');
+
 /// Hands a link to another app.
 Future<void> shareText(String text) => _channel.invokeMethod<void>('shareText', {'text': text});
 

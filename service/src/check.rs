@@ -22,7 +22,7 @@ pub fn adult_month(born: Born, now: i64) -> Answer<i64> {
             "The birth date is not valid",
         ));
     }
-    if now <= month + 13 * 12 {
+    if now <= month + 16 * 12 {
         return Err(Fail::new(Code::TooYoung));
     }
     Ok(month + 18 * 12 + 1)
@@ -348,9 +348,9 @@ mod tests {
     }
 
     #[test]
-    fn thirteen_and_eighteen_count_from_the_month_after_the_birthday() {
-        assert_eq!(born(2013, 12, (2026, 12)), Err(Code::TooYoung));
-        assert_eq!(born(2013, 12, (2027, 1)), Ok(2032 * 12));
+    fn sixteen_and_eighteen_count_from_the_month_after_the_birthday() {
+        assert_eq!(born(2010, 12, (2026, 12)), Err(Code::TooYoung));
+        assert_eq!(born(2010, 12, (2027, 1)), Ok(2029 * 12));
         // Born in December 2008: adult from January 2027.
         assert_eq!(born(2008, 12, (2026, 12)), Ok(2027 * 12));
         assert_eq!(born(2027, 1, (2026, 12)), Err(Code::BadRequest));

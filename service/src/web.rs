@@ -50,6 +50,12 @@ impl Call {
         i64::from(date.get_utc_full_year()) * 12 + i64::from(date.get_utc_month())
     }
 
+    /// This week's Monday in days since 1970, as the weekly numbers count them.
+    pub fn week(&self) -> i64 {
+        // 1970 began on a Thursday.
+        self.day() - (self.day() + 3) % 7
+    }
+
     /// Days since 1970, as the daily limit counts them.
     pub fn day(&self) -> i64 {
         self.now / DAY_MS

@@ -49,6 +49,11 @@ test('later migrations apply to a database with 0001 and rows in it', () => {
   assert.deepEqual(run('SELECT avatar FROM accounts'), [{ avatar: '' }])
   assert.deepEqual(run('SELECT name, avatar FROM blocks'), [{ name: 'Them', avatar: '' }])
   run(`INSERT INTO shown (account_id, n, year_for, lift_for, week_for, may_name) VALUES ('${id}', 1, 0, 0, 0, 1)`)
+  // Counting starts with those made from now on; one from before is counted when they next open.
+  assert.deepEqual(run('SELECT seen_week FROM accounts'), [{ seen_week: null }])
+  assert.deepEqual(run('SELECT count(*) AS n FROM weekly'), [{ n: 0 }])
+  run(`UPDATE accounts SET seen_week = 7 WHERE id = '${id}'`)
+  assert.deepEqual(run('SELECT week, made, opened FROM weekly'), [{ week: 7, made: 0, opened: 1 }])
   // The new tables work with the old rows, and go with them.
   run(`INSERT INTO teams (id, host_id, code, ends_at) VALUES ('t', '${id}', 'c', 2)`)
   run(`INSERT INTO team_members (account_id, team_id) VALUES ('${id}', 't')`)

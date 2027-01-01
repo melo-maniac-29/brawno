@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.CancellationSignal
+import android.provider.Settings
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CredentialManagerCallback
@@ -14,7 +15,11 @@ import androidx.credentials.GetCredentialResponse
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.plugin.common.BinaryMessenger
@@ -38,6 +43,12 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
                 when (call.method) {
                     "signIn" -> signIn(call.argument("clientId")!!, call.argument("nonce")!!, result)
                     "forget" -> forget(result)
+                    "addAccount" -> {
+                        activity.startActivity(
+                            Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google")),
+                        )
+                        result.success(null)
+                    }
                     "read" -> result.success(read(kept))
                     "write" -> {
                         write(call.argument("text")!!)
@@ -100,7 +111,13 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
         channel.invokeMethod("link", null)
     }
 
+    /** The codes Dart tells apart: `no_account` and `no_google`; everything else is `google`. */
     private fun signIn(clientId: String, nonce: String, result: MethodChannel.Result) {
+        val services = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity)
+        if (services == ConnectionResult.SERVICE_MISSING || services == ConnectionResult.SERVICE_INVALID) {
+            result.error("no_google", "This phone cannot sign in with Google.", null)
+            return
+        }
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build())
             .build()
@@ -130,7 +147,9 @@ class OnlinePart(private val activity: Activity, messenger: BinaryMessenger) {
                     when (e) {
                         is GetCredentialCancellationException -> result.success(null)
                         is NoCredentialException ->
-                            result.error("google", "Add a Google account to this phone, then try again.", null)
+                            result.error("no_account", "Add a Google account to this phone, then try again.", null)
+                        is GetCredentialProviderConfigurationException, is GetCredentialUnsupportedException ->
+                            result.error("no_google", "This phone cannot sign in with Google.", null)
                         else -> result.error("google", "Google sign-in did not work on this phone.", null)
                     }
                 }
