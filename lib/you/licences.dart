@@ -60,7 +60,9 @@ void addLicences() {
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(['3D exercises and player, and the figure of the avatar'], _exercises);
     yield const LicenseEntryWithLineBreaks(['gym3d (exercise equipment)'], _gym3d);
-    yield LicenseEntryWithLineBreaks(['Bricolage Grotesque (font)'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Bricolage Grotesque (font)',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
     for (final entry in (await rootBundle.loadString('assets/licences/native.txt')).split('\n=====\n')) {
       final names = entry.indexOf('\n');
       yield LicenseEntryWithLineBreaks(entry.substring(0, names).split('; '), entry.substring(names + 1));
