@@ -6,7 +6,10 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:material_ui/material_ui.dart';
+
+const _whatIsWrong = 'What is wrong? (optional)';
 
 String sentLater() => 'Saved. ${online!.whyWaiting(DateTime.now())}';
 
@@ -45,12 +48,17 @@ Future<void> report(BuildContext context, {required bool plan, required String i
           SheetTitle('Report $name', about: 'A person looks at every report.'),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: TextField(
-              controller: note,
-              maxLength: 500,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'What is wrong? (optional)'),
+            // Its name stands over it, where large words have room for a second line.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                ExcludeSemantics(child: Text(_whatIsWrong, style: AppType.text)),
+                Semantics(
+                  label: _whatIsWrong,
+                  child: TextField(controller: note, maxLength: 500, minLines: 1, maxLines: 4),
+                ),
+              ],
             ),
           ),
           for (final (value, label) in const [

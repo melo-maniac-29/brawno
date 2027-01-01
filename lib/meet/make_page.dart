@@ -357,7 +357,8 @@ class _MakePageState extends State<MakePage> {
     final chosen = _start(data);
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      // The first day's word stands on the margin; its cell reaches a little left of it.
+      padding: const EdgeInsets.only(left: 18, right: 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

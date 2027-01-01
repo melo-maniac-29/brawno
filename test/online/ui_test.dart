@@ -257,6 +257,12 @@ void main() {
     await tester.tap(find.byTooltip('More'));
     await tester.answer();
     await tester.tapText('Report');
+    expect(
+      find.descendant(of: find.byType(TextField), matching: find.text('What is wrong? (optional)')),
+      findsNothing,
+      reason: 'over the field, where it is not cut with large words',
+    );
+    expect(find.text('What is wrong? (optional)'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Selling pills');
     await tester.tapText('It is spam');
     expect(service.asked.last.body, {'about': 'profile', 'id': _author, 'reason': 'spam', 'note': 'Selling pills'});

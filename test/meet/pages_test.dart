@@ -445,6 +445,8 @@ void main() {
     await phone(tester, []);
     service.answers['GET /v1/me/friends'] = {'items': <Object>[], 'next': null};
     await open(tester, const MakePage(), size: const Size(360, 780));
+    // Its word is narrower than its cell: 6 in from 18 puts it on the margin of 24.
+    expect(tester.getTopLeft(find.text('Today')).dx, 18);
     expect(tester.getRect(find.text('5')).right, lessThanOrEqualTo(360));
     expect(tester.getRect(find.text('A later date')).top, greaterThan(tester.getRect(find.text('Time')).bottom));
     expect(find.text('1 exercise'), findsOneWidget);
