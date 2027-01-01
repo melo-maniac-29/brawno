@@ -14,6 +14,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<void> openStore({required String path}) =>
     RustLib.instance.api.crateApiStoreOpenStore(path: path);
 
+/// Opens the data file unless it is open: for what runs beside the pages, or without them.
+Future<void> openStoreIfClosed({required String path}) =>
+    RustLib.instance.api.crateApiStoreOpenStoreIfClosed(path: path);
+
 Future<void> syncCatalog({
   required String catalogJson,
   required String kindsJson,

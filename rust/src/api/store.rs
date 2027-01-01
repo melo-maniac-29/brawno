@@ -19,6 +19,15 @@ pub fn open_store(path: String) -> Result<()> {
     Ok(())
 }
 
+/// Opens the data file unless it is open: for what runs beside the pages, or without them.
+pub fn open_store_if_closed(path: String) -> Result<()> {
+    let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);
+    if store.is_none() {
+        *store = Some(Store::open(&path)?);
+    }
+    Ok(())
+}
+
 /// A panic mid-call rolls its transaction back, so the store stays usable afterwards.
 fn with<T>(call: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
     let mut store = STORE.lock().unwrap_or_else(PoisonError::into_inner);

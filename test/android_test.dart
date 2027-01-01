@@ -33,6 +33,13 @@ void main() {
     _leavesOut(File('android/app/src/main/res/xml/backup_rules_old.xml').readAsStringSync(), 'old');
   });
 
+  test('the buttons of the rest clock have the receiver that hears them', () {
+    expect(manifest, contains('com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver'));
+    final alert = File('lib/workout/rest_alert.dart').readAsStringSync();
+    // Android starts it by name when the app is closed: without the mark a release build drops it.
+    expect(alert, contains("@pragma('vm:entry-point')\nFuture<void> restActionPressed("));
+  });
+
   test('a shared link opens through the activity that has no screen, as files do', () {
     final alias = RegExp(r'<activity-alias(.*?)</activity-alias>', dotAll: true).firstMatch(manifest)!;
     expect(alias[1], contains('android:targetActivity=".ReceiveActivity"'));

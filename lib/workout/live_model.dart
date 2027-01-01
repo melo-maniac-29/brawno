@@ -86,7 +86,7 @@ class LiveModel extends ChangeNotifier {
 
   Future<void>? _last;
   Future<void>? _alerts;
-  (int, String, String, bool)? _wanted;
+  (int, String, String, bool, String?)? _wanted;
   var _synced = false;
 
   /// Time left to rest, or null when not resting. Counted from the end time, so
@@ -223,7 +223,7 @@ class LiveModel extends ChangeNotifier {
     final end = (rest?.endsAtMs ?? hold?.endsAtMs)?.toInt();
     final wanted = end == null || end <= now() || settings.value.noAlerts
         ? null
-        : (end, rest == null ? 'Time is up' : 'Rest is over', _nextUp(), _watching);
+        : (end, rest == null ? 'Time is up' : 'Rest is over', _nextUp(), _watching, rest == null ? null : _onClock());
     if (_synced && wanted == _wanted) return;
     _synced = true;
     _wanted = wanted;
@@ -235,7 +235,7 @@ class LiveModel extends ChangeNotifier {
         if (wanted == null) {
           await _alert.cancel();
         } else if (await _alert.allowed()) {
-          await _alert.schedule(wanted.$1, wanted.$3, title: wanted.$2, quiet: wanted.$4);
+          await _alert.schedule(wanted.$1, wanted.$3, title: wanted.$2, quiet: wanted.$4, clock: wanted.$5);
         }
       } catch (e) {
         _report('The rest alert could not be set: ${errorText(e)}');
@@ -284,6 +284,17 @@ class LiveModel extends ChangeNotifier {
     final name = headingName(workout!, row.exercise);
     return set.isEmpty ? name : '$name, $set';
   }
+
+  /// Beside the time left on the lock screen: the next set and its numbers.
+  String _onClock() {
+    final found = (editing == null ? null : _find(_was)) ?? current;
+    if (found == null) return _nextUp();
+    final line = setLine(found.$1.exercise, found.$1.sets[found.$2].values);
+    return line.isEmpty ? _nextUp() : '${_nextUp()}: $line';
+  }
+
+  /// Every alert asked for so far is with the phone.
+  Future<void> alertsSet() async => _alerts;
 
   /// Reads the running workout, if there is one.
   Future<bool> load() => _change(store.activeWorkout);
