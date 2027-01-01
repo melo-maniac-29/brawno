@@ -1,5 +1,6 @@
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/load.dart';
@@ -105,7 +106,7 @@ void main() {
     final r = await review(t);
     await t.show(YourYearPage(r, now: () => now));
     expect(find.text('Your 2026'), findsOneWidget);
-    expect(find.text('workouts, in 3 weeks'), findsOneWidget);
+    expect(find.text(bound('workouts, in 3 weeks')), findsOneWidget);
     await t.tapAndAnswer(find.text('Next'));
     await t.pumpAndSettle();
     expect(find.text('Dumbbell bench press'), findsOneWidget);

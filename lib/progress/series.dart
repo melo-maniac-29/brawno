@@ -268,4 +268,5 @@ Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, Da
 }
 
 /// [said] with each number held to its unit, so a line never breaks between them.
-String bound(String said) => said.replaceAll(RegExp(r'(?<=\d) (?=(kg|lb|km|mi|m|times?)\b)'), '\u00a0');
+String bound(String said) =>
+    said.replaceAll(RegExp(r'(?<=\d) (?=(kg|lb|km|mi|m|times?|weeks?|days?|workouts?|sets?)\b)'), '\u00a0');

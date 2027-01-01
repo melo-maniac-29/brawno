@@ -3,6 +3,7 @@
 library;
 
 import 'package:fit_app/progress/look_back.dart' show usualText;
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
@@ -102,7 +103,7 @@ class _YourYearPageState extends State<YourYearPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: BigButton(
               last ? 'Share my year' : 'Next',
               last ? () => share(year) : () => setState(() => _page = at + 1),
@@ -141,9 +142,9 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Headline('${review.count}', AppType.time),
+            Headline('${review.count}', AppType.count),
             const SizedBox(height: 12),
-            Text(said, style: AppType.say),
+            Text(bound(said), style: AppType.say),
           ],
         ),
       ),
@@ -162,7 +163,7 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Headline(lift.now, AppType.time),
+            Headline(lift.now, AppType.count),
             const SizedBox(height: 12),
             Text('${lift.unit}. ${lift.then}', style: AppType.say),
           ],
