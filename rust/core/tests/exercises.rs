@@ -25,6 +25,50 @@ fn syncing_twice_does_not_duplicate() {
 }
 
 #[test]
+fn the_same_catalogue_writes_nothing_and_every_change_in_a_newer_one_arrives() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.db");
+    let mut s = Store::open(path.to_str().unwrap()).unwrap();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
+    // Another connection sees this number move when anything was written.
+    let other = rusqlite::Connection::open(&path).unwrap();
+    let written = || -> i64 {
+        other
+            .query_row("PRAGMA data_version", [], |r| r.get(0))
+            .unwrap()
+    };
+    let before = written();
+    s.sync_catalog(CATALOG, KINDS, COMMON).unwrap();
+    assert_eq!(written(), before);
+
+    // What a newer app brings to the data of an older one: each column on its own.
+    let newer = [
+        (CATALOG.replace("Barbell Squat", "Back Squat"), KINDS, COMMON),
+        (CATALOG.replace("[\"Barbell\"]", "[\"Dumbbells\"]"), KINDS, COMMON),
+        (CATALOG.replace("\"Quads\"", "\"Glutes\""), KINDS, COMMON),
+        (CATALOG.replace("\"mistakes\":[]},\n {\"id\":\"plank\"", "\"mistakes\":[{\"id\":\"knees\",\"label\":\"Knees fall in\",\"region\":\"knees\"}]},\n {\"id\":\"plank\""), KINDS, COMMON),
+        (CATALOG.into(), r#"{"plank":"Duration","dip":"BodyweightAdded","squat":"Duration"}"#, COMMON),
+        (CATALOG.into(), KINDS, r#"["machine","squat"]"#),
+        (CATALOG.into(), KINDS, r#"["row"]"#),
+    ];
+    let mut seen = vec![format!("{:?}", s.exercise("squat").unwrap())];
+    let mut order = vec![names(&s, "", None)];
+    for (catalog, kinds, common) in newer {
+        let before = written();
+        s.sync_catalog(&catalog, kinds, common).unwrap();
+        assert_ne!(written(), before, "{catalog} {kinds} {common}");
+        seen.push(format!("{:?}", s.exercise("squat").unwrap()));
+        order.push(names(&s, "", None));
+    }
+    // The first five change the exercise itself, the last two only where it stands in the list.
+    for i in 1..=5 {
+        assert_ne!(seen[i], seen[i - 1], "change {i}");
+    }
+    assert_ne!(order[6], order[5]);
+    assert_ne!(order[7], order[6]);
+}
+
+#[test]
 fn search_matches_all_words_in_any_order() {
     assert_eq!(
         names(&store(), "press BENCH", None),

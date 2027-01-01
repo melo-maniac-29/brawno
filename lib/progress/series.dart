@@ -130,20 +130,6 @@ int rangeStart(int months, DateTime now) =>
 
 const ranges = {3: '3 months', 12: '1 year', 0: 'All'};
 
-/// Where a comparison starts: "October", or "3 December" for a day of this month.
-String sinceText(int ms, DateTime now) => _thisMonth(ms, now) ? shortDay(ms, now) : monthName(dayOf(ms), now);
-
-/// What was gained or lost from the first of [points] to the latest, "+7.5 kg", or null
-/// with nothing to compare.
-String? gainText(List<Point> points, String Function(int) format) {
-  if (points.length < 2) return null;
-  final difference = points.last.value - points.first.value;
-  final by = format(difference.abs());
-  // Alike as written is alike.
-  if (format(points.first.value) == format(points.last.value)) return null;
-  return '${difference > 0 ? '+' : '−'}$by';
-}
-
 /// What the guess is, said once under its graph.
 String get guessAbout =>
     'If you lift ${weightText(settings.value.pounds ? 90 * gramsPerPound.round() : 40000)} 8 times, you could lift about '

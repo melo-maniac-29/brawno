@@ -141,13 +141,18 @@ class _PeoplePageState extends State<PeoplePage> {
   var _busy = false;
 
   Future<_People> _ask(SignIn by) async {
-    ({int following, int followers, int blocked})? counts;
-    try {
-      counts = await online!.ask((api) => api.counts());
-    } on Problem catch (p) {
-      // An older service: the rows have no numbers.
-      if (p.code != 'not_found') rethrow;
+    // Asked together. The friends are the page; the numbers and who is new may be missing, as with an
+    // older service that has no numbers.
+    Future<T?> spare<T>(Future<T> Function(Api api) read) async {
+      try {
+        return await online!.ask(read);
+      } on Problem {
+        return null;
+      }
     }
+
+    final counting = spare((api) => api.counts());
+    final asking = spare((api) => api.followers());
     final friends = <Person>[];
     String? next;
     for (var page = 0; page < _friendPages; page++) {
@@ -156,12 +161,14 @@ class _PeoplePageState extends State<PeoplePage> {
       next = found.next;
       if (next == null) break;
     }
-    final followers = await online!.ask((api) => api.followers());
+    final counts = await counting;
+    final followers = await asking;
     final nobody =
+        followers != null &&
         followers.items.isEmpty &&
         (counts != null
             ? counts.following == 0 && counts.followers == 0
-            : (await online!.ask((api) => api.following())).items.isEmpty);
+            : (await spare((api) => api.following()))?.items.isEmpty ?? false);
 
     // A follower who is not a friend is one I do not follow back.
     // Where not all friends were read, nobody can be told apart from them.
@@ -170,14 +177,16 @@ class _PeoplePageState extends State<PeoplePage> {
     final since = {...(online!.kept['newFollowers'] as Map?)?.cast<String, Object?>() ?? <String, Object?>{}};
     final now = widget.now();
     final fresh = <Person>[];
-    for (final one in cut ? const <Person>[] : followers.items) {
+    for (final one in cut || followers == null ? const <Person>[] : followers.items) {
       if (mine.contains(one.id)) continue;
       final first = since[one.id] as int? ?? now.millisecondsSinceEpoch;
       since[one.id] = first;
       if (now.millisecondsSinceEpoch - first < _newFor.inMilliseconds && fresh.length < _newAtMost) fresh.add(one);
     }
-    since.removeWhere((id, _) => !followers.items.any((one) => one.id == id));
-    await online!.keep(by, 'newFollowers', since);
+    if (followers != null) {
+      since.removeWhere((id, _) => !followers.items.any((one) => one.id == id));
+      await online!.keep(by, 'newFollowers', since);
+    }
     final people = (
       friends: friends,
       fresh: fresh,
@@ -265,7 +274,7 @@ class _PeoplePageState extends State<PeoplePage> {
     if (_busy) return;
     _busy = true;
     try {
-      await send(context, 'Follow ${_name(person)}', 'PUT', '/v1/follows/${person.id}');
+      await send(context, 'Accept ${_name(person)}', 'PUT', '/v1/follows/${person.id}');
       if (mounted) setState(() => _asked++);
     } finally {
       _busy = false;
@@ -391,10 +400,10 @@ class _PeoplePageState extends State<PeoplePage> {
                                 (first) => Waits(
                                   first: first,
                                   face: pictureOf(one.avatar, one.id, 48),
-                                  title: '${_name(one)} follows you now',
-                                  under: 'Follow them back to be friends.',
+                                  title: '${_name(one)} wants to be friends',
+                                  under: 'Accept to plan workouts together.',
                                   onTap: _onPerson(one),
-                                  yes: ('Follow', () => _follow(one), 'Follow ${_name(one)}'),
+                                  yes: ('Accept', () => _follow(one), 'Accept ${_name(one)}'),
                                 ),
                             ],
                             between: [
@@ -447,19 +456,19 @@ class _PeoplePageState extends State<PeoplePage> {
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                                 child: Text(
-                                  'Not all your friends are listed. Everyone you follow is under Following.',
+                                  'Not all your friends are listed. Everyone you added is under “You added”.',
                                   style: AppType.small.merge(dim),
                                 ),
                               ),
                             const SizedBox(height: 12),
                             ValueRow(
-                              'Following',
+                              online!.adult ? 'You added' : 'Following',
                               value: following == null ? null : '$following',
                               forward: following == null,
                               onTap: () => _open(const PeopleList(PeopleKind.following)),
                             ),
                             ValueRow(
-                              'Followers',
+                              'Added you',
                               value: followers == null
                                   ? null
                                   : followers > 1000
@@ -733,8 +742,8 @@ class _PeopleListState extends State<PeopleList> {
               itemBuilder: (_, i) {
                 if (i == 0) {
                   return PageTitle(switch (widget.kind) {
-                    PeopleKind.following => 'Following',
-                    PeopleKind.followers => 'Followers',
+                    PeopleKind.following => online!.adult ? 'You added' : 'Following',
+                    PeopleKind.followers => 'Added you',
                     PeopleKind.blocked => 'Blocked',
                   });
                 }
@@ -749,8 +758,9 @@ class _PeopleListState extends State<PeopleList> {
                 }
                 if (_people.isNotEmpty) return const SizedBox(height: 24);
                 final said = Nobody(switch (widget.kind) {
-                  PeopleKind.following => 'You do not follow anyone yet.',
-                  PeopleKind.followers => 'Nobody follows you yet.',
+                  PeopleKind.following =>
+                    online!.adult ? 'You have not added anyone yet.' : 'You do not follow anyone yet.',
+                  PeopleKind.followers => 'Nobody has added you yet.',
                   PeopleKind.blocked => 'You have not blocked anyone.',
                 });
                 if (widget.kind == PeopleKind.blocked) return said;
@@ -786,7 +796,7 @@ class _PeopleListState extends State<PeopleList> {
       return PersonRow(
         person,
         action: widget.kind == PeopleKind.following
-            ? button('Unfollow', '/v1/follows/${person.id}')
+            ? button(online!.adult ? 'Take back' : 'Unfollow', '/v1/follows/${person.id}')
             : TextAction('Remove', () => _remove(person), semanticLabel: 'Remove ${_name(person)}'),
       );
     }

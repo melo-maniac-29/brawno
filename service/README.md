@@ -74,7 +74,8 @@ account, sends a `Write-Id` made by the phone, and sending it again does nothing
 | `DELETE /v1/followers/{account}` | They no longer follow you. They are not told, and may follow again | yes |
 | `GET /v1/profiles/{handle}` | A public profile | no |
 | `GET /v1/profiles/{handle}/plans` | Their listed plans | no |
-| `PUT`, `DELETE /v1/follows/{account}` | Follow, unfollow | yes |
+| `PUT`, `DELETE /v1/follows/{account}` | Follow, unfollow. With `{"code"}`, that account's friend code, both follow each other at once | yes |
+| `POST /v1/me/friend-code` | A `code` to show someone, and `until` when it works (ten minutes). 18 or older, with a profile | yes |
 | `PUT`, `DELETE /v1/blocks/{account}` | Block, unblock | yes |
 | `GET /v1/plans?place=&days=&q=` | Browse (most trained with first) or search (newest first) | no |
 | `GET /v1/plans/{plan}` | One plan with its file | no |
@@ -175,6 +176,13 @@ GET /v1/profiles/meera
 | Another signed-in adult, also a follower or one followed | no | yes |
 | Under 18, or signed out | no | no |
 | Either has blocked the other | `not_found`, the whole profile | `not_found` |
+
+**Friends in one step.** A profile's link is public, so following by it only asks: the other has to follow back. A
+friend code is what one person shows another on purpose. It is `expiry.mac`, the mac over the account and the expiry
+with `SERVICE_KEY`, and is stored nowhere. Whoever sends it with their follow within ten minutes is followed back in
+the same write, if the one who showed it could have followed them: both 18 or older, both with a profile, no block
+either way, the limit of 2,000 not reached. A code that is wrong, old or another account's makes a plain follow, and
+the answer is the same.
 
 A part out of date is left out: the week 8 days after its Monday, the year 52 weeks after `to`, the exercise 12
 months after its last month.

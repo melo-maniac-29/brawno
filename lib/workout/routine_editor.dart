@@ -330,7 +330,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   padding: const EdgeInsets.only(left: 24, right: 8),
                   child: PictureRow(
                     nameAmong(entry.exercise, _entries.map((e) => e.exercise)),
-                    picture: ExerciseImage(pictureId(entry.exercise)),
+                    picture: ExerciseImage(pictureId(entry.exercise), height: PictureRow.round),
                     under: entry.line,
                     forward: true,
                     onTap: () => _open(entry),

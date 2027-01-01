@@ -218,29 +218,35 @@ impl Store {
         let mut common: Vec<Option<String>> =
             serde_json::from_str(common_json).context("The common exercises file is not valid")?;
         let tx = self.db.transaction()?;
+        // Most starts bring the catalogue that is already here. Then nothing is tried: even an insert
+        // that finds its row there would write the table's next row number.
+        let mut put = tx.prepare(
+            "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom, equipment)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7, 0, ?8
+             WHERE NOT EXISTS (SELECT 1 FROM exercises WHERE id = ?1 AND name IS ?2 AND kind IS ?3
+                 AND muscle_group IS ?4 AND muscles IS ?5 AND mistakes IS ?6 AND clip_id IS ?1
+                 AND common IS ?7 AND equipment IS ?8)
+             ON CONFLICT (id) DO UPDATE SET name = ?2, kind = ?3, muscle_group = ?4,
+                 muscles = ?5, mistakes = ?6, clip_id = ?1, common = ?7, equipment = ?8",
+        )?;
         for e in entries {
             let place = common.iter().position(|id| id.as_ref() == Some(&e.id));
             if let Some(place) = place {
                 common[place] = None;
             }
             let kind = kinds.remove(&e.id).unwrap_or(Kind::WeightReps);
-            tx.execute(
-                "INSERT INTO exercises (id, name, kind, muscle_group, muscles, mistakes, clip_id, common, custom, equipment)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7, 0, ?8)
-                 ON CONFLICT (id) DO UPDATE SET name = ?2, kind = ?3, muscle_group = ?4,
-                     muscles = ?5, mistakes = ?6, clip_id = ?1, common = ?7, equipment = ?8",
-                params![
-                    e.id,
-                    e.name,
-                    to_json(&kind)?,
-                    main_group(&e.muscles),
-                    to_json(&e.muscles)?,
-                    to_json(&e.mistakes)?,
-                    place.map(|p| p as i64),
-                    to_json(&e.equipment)?,
-                ],
-            )?;
+            put.execute(params![
+                e.id,
+                e.name,
+                to_json(&kind)?,
+                main_group(&e.muscles),
+                to_json(&e.muscles)?,
+                to_json(&e.mistakes)?,
+                place.map(|p| p as i64),
+                to_json(&e.equipment)?,
+            ])?;
         }
+        drop(put);
         // An id that is not there is a typo that would silently do nothing.
         if let Some(id) = kinds.keys().chain(common.iter().flatten()).next() {
             bail!("An unknown exercise is named: {id}");

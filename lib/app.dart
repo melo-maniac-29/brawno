@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fit_app/library/how.dart';
@@ -111,7 +110,7 @@ Future<void> startApp() async {
   ).wait;
   useHowTexts(how);
   await store.syncCatalog(catalogJson: catalog, kindsJson: kinds, commonJson: common);
-  clips = ClipStore(Directory('$folder/clips'), jsonDecode(manifest) as Map<String, dynamic>);
+  clips = ClipStore.text(Directory('$folder/clips'), manifest);
   // The region picks the units only until there are settings to keep.
   final units = unitsFor(await _country());
   _use(await store.firstSettings(pounds: units.pounds, miles: units.miles));

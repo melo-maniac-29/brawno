@@ -230,14 +230,6 @@ Future<Workout> moveExercise({
   toIndex: toIndex,
 );
 
-Future<Workout> replaceExercise({
-  required PlatformInt64 workoutExerciseId,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiStoreReplaceExercise(
-  workoutExerciseId: workoutExerciseId,
-  exerciseId: exerciseId,
-);
-
 Future<Workout> swapExercise({
   required PlatformInt64 workoutExerciseId,
   required String exerciseId,

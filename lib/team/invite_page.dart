@@ -74,14 +74,11 @@ class _InviteSheetState extends State<InviteSheet> {
                 builder: (context, friends) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (friends.isNotEmpty) const SectionTitle('Or invite someone you follow'),
+                    if (friends.isNotEmpty) const SectionTitle('Or invite a friend'),
                     if (friends.isEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Text(
-                          'People appear here once you both follow each other.',
-                          style: TextStyle(color: c.dim),
-                        ),
+                        child: Text('Your friends appear here.', style: TextStyle(color: c.dim)),
                       ),
                     for (final person in friends)
                       PersonRow(

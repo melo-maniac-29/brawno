@@ -1,0 +1,4 @@
+# One output folder for the five Rust roots (rust, rust/core, rust/plan, rust/api, service), so that what they
+# share is compiled once. The Dart tests load the library from it, and the Android build names its own folder.
+[build]
+target-dir = "rust/target"

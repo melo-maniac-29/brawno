@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:fit_app/app.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -182,6 +183,41 @@ void main() {
     expect(find.textContaining('locked'), findsNothing, reason: 'the words of the error go to the log');
     await tester.tapAndAnswer(find.widgetWithText(BigButton, 'Try again'));
     expect(find.text('loaded 2'), findsOneWidget);
+  });
+
+  testWidgets('a hidden page does not load on a change, and loads once when it is seen', (tester) async {
+    var loads = 0;
+    Widget page({required bool seen}) => MaterialApp(
+      home: TickerMode(
+        enabled: seen,
+        child: Loader<int>(load: () async => ++loads, builder: (context, data) => Text('loaded $data')),
+      ),
+    );
+    await tester.pumpWidget(page(seen: true));
+    await tester.pump();
+    expect(loads, 1);
+    await tester.pumpWidget(page(seen: false));
+    dataChanged.value++;
+    await tester.pump();
+    expect(loads, 1, reason: 'nobody sees it');
+    await tester.pumpWidget(page(seen: true));
+    await tester.pump();
+    expect(loads, 2);
+    expect(find.text('loaded 2'), findsOneWidget);
+    dataChanged.value++;
+    await tester.pump();
+    expect(loads, 3, reason: 'a page one looks at follows the change');
+
+    // Under another page it waits too.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Text('over'))));
+    await tester.pumpAndSettle();
+    dataChanged.value++;
+    await tester.pump();
+    expect(loads, 3);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(loads, 4);
   });
 
   testWidgets('loading shows nothing at first, then one quiet line, never a turning circle', (tester) async {

@@ -2,17 +2,20 @@
 # Everything that must pass before a commit. The same script runs on GitHub.
 set -eu
 cd "$(dirname "$0")"
+# What takes seconds and fails most often comes first.
+find lib test -name '*.dart' -not -path 'lib/src/rust/*' -exec dart format --output none --set-exit-if-changed --line-length 120 {} +
 for crate in rust rust/core rust/plan rust/api; do
   cargo fmt --manifest-path "$crate/Cargo.toml" --check
+done
+# The licence page lists the Rust libraries the app is built with.
+python3 -I tool/notices.py --check
+flutter analyze
+for crate in rust rust/core rust/plan rust/api; do
   cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets --locked -- -D warnings
 done
 cargo test --manifest-path rust/core/Cargo.toml --locked
 # The Dart tests load this library and run the real core.
 cargo build --manifest-path rust/Cargo.toml --locked
-# The licence page lists the Rust libraries the app is built with.
-python3 -I tool/notices.py --check
-find lib test -name '*.dart' -not -path 'lib/src/rust/*' -exec dart format --output none --set-exit-if-changed --line-length 120 {} +
-flutter analyze
 flutter test
 # Once more where the clocks change.
 TZ=America/New_York flutter test --dart-define=CLOCK_CHANGES=America/New_York test/clock_change_test.dart
