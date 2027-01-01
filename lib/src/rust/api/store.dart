@@ -413,8 +413,8 @@ Future<Stuck?> stuck({
   nowMs: nowMs,
 );
 
-Future<PlatformInt64?> nextWeight({required String exerciseId}) =>
-    RustLib.instance.api.crateApiStoreNextWeight(exerciseId: exerciseId);
+Future<StepUp?> nextStep({required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreNextStep(exerciseId: exerciseId);
 
 Future<PlatformInt64?> restTaken({required String exerciseId}) =>
     RustLib.instance.api.crateApiStoreRestTaken(exerciseId: exerciseId);

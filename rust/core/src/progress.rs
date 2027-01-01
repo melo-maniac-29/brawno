@@ -10,7 +10,7 @@ use crate::records::{beats, measure, records_of, WARM_UP, WORKOUT};
 use crate::weeks::{self, TRAINED};
 use crate::{
     catalog, history, routines, settings, DayBest, ExerciseSets, Going, GroupSets, Kind, LastSame,
-    RecordKind, Result, RowRest, Section, Store, Stuck, Totals, Values,
+    RecordKind, Result, RowRest, Section, StepUp, Store, Stuck, Totals, Values,
 };
 
 const DAY: i64 = 86_400_000;
@@ -371,6 +371,12 @@ impl Store {
     /// The weight to try next time, where every working set of last time reached the top of the
     /// range its routine asks for.
     pub fn next_weight(&self, exercise_id: &str) -> Result<Option<i64>> {
+        let step = self.next_step(exercise_id)?;
+        Ok(step.map(|s| s.last_weight_grams + s.step_grams))
+    }
+
+    /// The same with what it comes from: the weight and the times of last time, and the step.
+    pub fn next_step(&self, exercise_id: &str) -> Result<Option<StepUp>> {
         let routine: Option<i64> = self
             .db
             .query_row(
@@ -400,7 +406,7 @@ impl Store {
         let chosen = saved.weight_steps.get(exercise_id).copied();
         let kind = catalog::get(&self.db, exercise_id)?.kind;
         let step = offer::step_up(kind, &planned, true, &last, saved.pounds, chosen);
-        Ok(step.map(|s| s.last_weight_grams + s.step_grams))
+        Ok(step)
     }
 
     /// The pauses between ticked sets, warm-ups and the parts around the workout left out, of each row of the given workouts.

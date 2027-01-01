@@ -25,6 +25,7 @@ import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
 import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/workout/questions.dart';
+import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/services.dart';
 import 'package:fit_app/you/training_alert.dart';
@@ -39,7 +40,7 @@ typedef _Data = ({
   bool first,
   LastSame? last,
   Going going,
-  List<({Exercise exercise, int grams})> tries,
+  List<({Exercise exercise, StepUp step})> tries,
 });
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
@@ -174,13 +175,13 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     ];
     final counts = counted.contains(widget.id);
     // Where every time asked for was done, more weight next time. Two at most.
-    final tries = <({Exercise exercise, int grams})>[];
+    final tries = <({Exercise exercise, StepUp step})>[];
     for (final row in workout.exercises) {
       if (!counts || tries.length == 2) break;
       if (row.section != Section.workout || !row.sets.any((s) => s.doneAtMs != null)) continue;
       if (tries.any((t) => t.exercise.id == row.exercise.id)) continue;
-      final grams = await store.nextWeight(exerciseId: row.exercise.id);
-      if (grams != null) tries.add((exercise: row.exercise, grams: grams));
+      final step = await store.nextStep(exerciseId: row.exercise.id);
+      if (step != null) tries.add((exercise: row.exercise, step: step));
     }
     return (
       tries: tries,
@@ -413,7 +414,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         part([
           Text('Next time, try', style: small),
           const SizedBox(height: 2),
-          for (final one in tries) _try(context, one.exercise, one.grams),
+          for (final one in tries) _try(context, one.exercise, one.step),
         ]),
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 24, 24, 0)),
       AgainTogether(widget.id),
@@ -467,8 +468,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     );
   }
 
-  Widget _try(BuildContext context, Exercise exercise, int grams) {
+  Widget _try(BuildContext context, Exercise exercise, StepUp step) {
     final pounds = settings.value.pounds;
+    final grams = nextGrams(step);
     final weight = '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}';
     final shown = switch (exercise.kind) {
       Kind.bodyweightAssisted => '$weight of help',
@@ -481,7 +483,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         style: AppType.list,
         children: [
           TextSpan(
-            text: ' You did all the times.',
+            text: ' ${reachedWords(exercise, [for (final n in step.lastReps) n.toInt()])}',
             style: AppType.say.copyWith(color: context.colors.dim),
           ),
         ],
