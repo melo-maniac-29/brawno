@@ -40,8 +40,8 @@
 medical advice: if something hurts, stop.
 
 **With your account** you can also train with friends, in the same room or not, have a trainer, and keep a backup in your
-own Google Drive. Nobody sees anything of your training until you choose to show it. Version 1.0.0 has none of this yet:
-[where it stands](docs/status.md).
+own Google Drive. Nobody sees anything of your training until you choose to show it.
+[What works and what is missing](docs/status.md).
 
 ## Get it
 
@@ -51,14 +51,14 @@ For phones with Android 12 or newer.
 2. Open it. The first time, Android asks whether your browser may install apps: allow it.
 3. Tap **Install**.
 
-Brawno does not update itself, and it does not tell you about a new version. To hear of one, choose
-**Watch → Custom → Releases** at the top of this page. Install it the same way, over the old one: your training stays.
+When there is a newer version, the app says so under **You**. Install it the same way, over the old one: your training
+stays. Version 1.0.0 does not say it yet.
 
 ## Build it
 
 [![Checks on main](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/melo-maniac-29/brawno/actions/workflows/check.yml?query=branch%3Amain)
 
-This source is ahead of the published version. You need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK
+You need Flutter 3.50, Rust, JDK 17 or newer and the Android SDK
 (API 36) with the NDK.
 
 ```sh
@@ -80,7 +80,7 @@ backup under **You → Settings → Backup**.
 | [`lib/`](lib) | The screens, in Flutter: one folder for each part of the app |
 | [`rust/`](rust) | The rules and the database, in Rust. The screens hold no rules of training |
 | [`android/`](android) | What only Android can do: files, alerts, sign-in, Drive, messages |
-| [`service/`](service/README.md) | The online part, in Rust on Cloudflare. Version 1.0.0 does not use it |
+| [`service/`](service/README.md) | The online part, in Rust on Cloudflare. |
 | [`assets/`](assets) | The ready plans, the exercises and their pictures |
 | [`tool/`](tool) | Makes the pictures, the list of exercises and the licence page |
 | [`test/`](test) | Tests of the screens. The rules' tests are in `rust/core/tests` |

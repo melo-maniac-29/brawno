@@ -548,7 +548,7 @@ objects, and 4% of a day's object writes.
 ## The database
 
 Migrations are numbered files in `migrations/`: 0002 is the team workouts', 0003 the trainers', 0004 the profile's and the list's `asks`, 0005 the planned workouts', 0006 the messages', 0007 the weekly numbers'.
-`0001` to `0006` have run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
+`0001` to `0007` have run on the real database. **Never edit one that has**; add the next number and add it to `migrations.sha256`. List
 queries are files in `src/queries/`, each checked by a test to use an
 index (all but the daily job's look through what profiles show); browsing is also measured with 100,000 plans (42 rows read a page, at any depth).
 
