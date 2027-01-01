@@ -39,6 +39,8 @@ change.
 - **Never change the application id**, `app.brawno`. Another id is another app, without people's data.
 - **A migration that has run on anyone's data is frozen**, in the app and in the service. Use the
   [change-saved-data](.agents/skills/change-saved-data/SKILL.md) skill.
+- **The 3D movements change only on purpose**, before a release, with the
+  [update-movements](.agents/skills/update-movements/SKILL.md) skill.
 - **Never edit or format `lib/src/rust` or `rust/src/frb_generated.rs`.** They are generated. `dart format lib` would
   format them too.
 - **After changing a ready plan**, run `UPDATE_CARDS=1 cargo test` in `service/`: it rewrites
