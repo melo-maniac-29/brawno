@@ -379,6 +379,21 @@ void main() {
     expect(find.descendant(of: find.byType(Band), matching: find.text('Plan a workout together')), findsOneWidget);
   });
 
+  testWidgets('without internet Friends keeps its heading, and planning says the friends did not load', (tester) async {
+    await phone(tester, []);
+    service.offline = true;
+    await open(tester, const PeoplePage(), size: const Size(360, 780));
+    expect(find.widgetWithText(PageTitle, 'Friends'), findsOneWidget);
+    expect(find.text('You are not connected to the internet.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    await tester.core(() => saveRoutine([item(bench, List.filled(3, planned(reps: 8)))], name: 'Push'));
+    await open(tester, const MakePage());
+    expect(find.text('Your friends did not load. You get a code to send next.'), findsOneWidget);
+    expect(find.textContaining('No friends yet'), findsNothing);
+  });
+
   testWidgets('People takes the answer where it asks', (tester) async {
     await phone(tester, [meet(saturday)]);
     await open(tester, const Material(child: MeetRows()));

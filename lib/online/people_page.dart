@@ -343,7 +343,11 @@ class _PeoplePageState extends State<PeoplePage> {
         return Scaffold(
           body: SafeArea(
             child: Loader(
-              header: head,
+              // The page keeps its name while it loads, and when it did not.
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [head, const PageTitle('Friends')],
+              ),
               // Another account has other people.
               of: (online!.accountId, _asked),
               load: _load,

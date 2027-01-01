@@ -62,7 +62,15 @@ Future<void> openMake(
   );
 }
 
-typedef _Data = ({Routines routines, List<Person> friends, int? first, DateTime day});
+typedef _Data = ({
+  Routines routines,
+  List<Person> friends,
+
+  /// Whether [friends] could not be asked for.
+  bool unasked,
+  int? first,
+  DateTime day,
+});
 
 class MakePage extends StatefulWidget {
   const MakePage({super.key, this.withWhom = const [], this.day, this.was, this.routine, this.now = false});
@@ -131,6 +139,7 @@ class _MakePageState extends State<MakePage> {
       break;
     }
     final friends = <Person>[];
+    var unasked = false;
     try {
       String? next;
       for (var page = 0; page < 5; page++) {
@@ -141,6 +150,7 @@ class _MakePageState extends State<MakePage> {
     } on Problem catch (p) {
       // Without internet there is nobody to tick; a code still works later.
       if (p.code != 'offline' && p.code != 'timeout') rethrow;
+      unasked = true;
     }
     // Only friends can be asked: who was trained with may not be one.
     if (widget.was == null && friends.isNotEmpty) {
@@ -149,6 +159,7 @@ class _MakePageState extends State<MakePage> {
     return (
       routines: routines,
       friends: friends,
+      unasked: unasked,
       first: first ?? routines.list.firstOrNull?.id,
       day: day ?? DateTime(_today.year, _today.month, _today.day + 1),
     );
@@ -459,7 +470,9 @@ class _MakePageState extends State<MakePage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                             child: Text(
-                              people.isEmpty
+                              data.unasked
+                                  ? 'Your friends did not load. You get a code to send next.'
+                                  : people.isEmpty
                                   ? 'No friends yet. You get a code to send next.'
                                   : 'Someone else? You get a code to send next.',
                               style: dim,
