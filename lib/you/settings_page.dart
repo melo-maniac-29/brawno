@@ -8,7 +8,7 @@ import 'package:fit_app/online/rules.dart';
 import 'package:fit_app/online/see_page.dart';
 import 'package:fit_app/online/shown.dart';
 import 'package:fit_app/app.dart';
-import 'package:fit_app/progress/backup_page.dart';
+import 'package:fit_app/backup/backup_page.dart';
 import 'package:fit_app/you/alerts_page.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/dialogs.dart';

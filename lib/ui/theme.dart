@@ -1,7 +1,7 @@
 /// The colours and the look of the app.
 ///
 /// Every colour is said here once, in light and dark: [AppColors], the roles of a page.
-/// test/contrast_test.dart holds them readable. Widgets ask context.colors. The copies are the window
+/// test/ui/contrast_test.dart holds them readable. Widgets ask context.colors. The copies are the window
 /// colour in android/.../values*/colors.xml and the logo's own colours in shapes.dart.
 ///
 /// The colour of the whole screen says where one is: white at home (or its dark), black while training

@@ -4,7 +4,7 @@ set -eu
 app=false service=false android=false
 while IFS= read -r path; do
   case "$path" in
-    docs/plan-format.md) app=true ;; # test/plans_test.dart reads it
+    docs/plan-format.md) app=true ;; # test/plans/plans_test.dart reads it
     *.md | docs/* | LICENSE | .gitattributes | .gitignore) ;;
     .agents/* | .claude/* | .github/ISSUE_TEMPLATE/* | .github/dependabot.yml | tool/thumbs/*) ;;
     .github/*) app=true service=true android=true ;;

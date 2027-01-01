@@ -10,7 +10,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/online/site.dart';
-import 'package:fit_app/progress/backup.dart';
+import 'package:fit_app/backup/backup.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Routine;
 import 'package:fit_app/ui/dates.dart';

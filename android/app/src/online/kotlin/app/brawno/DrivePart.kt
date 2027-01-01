@@ -25,7 +25,7 @@ private const val FOLDER = "https://www.googleapis.com/auth/drive.appdata"
 private const val NO = "Google Drive did not work on this phone."
 
 /**
- * What the Drive backup needs of the phone (lib/progress/drive_phone.dart). The token Google gives is
+ * What the Drive backup needs of the phone (lib/backup/drive_phone.dart). The token Google gives is
  * handed to Dart, which keeps it in memory only.
  */
 class DrivePart(private val activity: Activity, messenger: BinaryMessenger) {

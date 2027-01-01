@@ -1,5 +1,5 @@
 // Proves that every loop is sound: node tool/thumbs/check_loops.mjs
-// Which there must be is checked by test/pictures_test.dart.
+// Which there must be is checked by test/library/pictures_test.dart.
 // Reads the WebP containers directly, so it needs nothing but Node.
 import fs from 'node:fs'
 import path from 'node:path'

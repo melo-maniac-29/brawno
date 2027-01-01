@@ -6,8 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:fit_app/progress/drive_api.dart';
-import 'package:fit_app/progress/drive_phone.dart';
+import 'package:fit_app/backup/drive_api.dart';
+import 'package:fit_app/backup/drive_phone.dart';
 
 class StoredFile {
   StoredFile(this.name, this.properties, this.bytes, {this.owner = 'a'});

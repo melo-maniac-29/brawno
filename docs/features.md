@@ -63,7 +63,7 @@ the weights can be left out. The picture is made on the phone and goes only wher
 ### Backup
 
 One [file](backup-format.md) with everything, or a table of all sets for a spreadsheet. Bringing one back checks it
-first, asks, and keeps a copy of what was there. `lib/progress/backup_page.dart`, `rust/core/src/backup.rs`
+first, asks, and keeps a copy of what was there. `lib/backup/backup_page.dart`, `rust/core/src/backup.rs`
 
 ## With the online part
 
@@ -80,7 +80,7 @@ people of 18 and over.
 Into the hidden folder of the person's own Drive that only Brawno can open. Straight from the phone, never through our
 service, and without a Brawno profile. After a workout, and otherwise at most once a day after a change. It belongs to
 the Google account chosen for it: if another one answers, nothing is saved, listed or deleted. Each phone keeps the
-newest backup of its last three days with one. `lib/progress/drive.dart`, `drive_api.dart`, `drive_phone.dart`,
+newest backup of its last three days with one. `lib/backup/drive.dart`, `drive_api.dart`, `drive_phone.dart`,
 `DrivePart.kt`
 
 It is offered once, on the Done page of the second workout. The app asks three things by itself, one at a time: the rest

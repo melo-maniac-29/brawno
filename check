@@ -18,4 +18,4 @@ cargo test --manifest-path rust/core/Cargo.toml --locked
 cargo build --manifest-path rust/Cargo.toml --locked
 flutter test
 # Once more where the clocks change.
-TZ=America/New_York flutter test --dart-define=CLOCK_CHANGES=America/New_York test/clock_change_test.dart
+TZ=America/New_York flutter test --dart-define=CLOCK_CHANGES=America/New_York test/week/clock_change_test.dart

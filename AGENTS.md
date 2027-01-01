@@ -8,6 +8,7 @@ where things are, how to run them, and what goes wrong most easily here.
 | Path | What it is |
 |---|---|
 | `lib/` | Flutter screens, one folder for each part of the app. `lib/ui` holds the shared widgets |
+| `test/` | Their tests, in folders of the same names. What several use stands beside the folders |
 | `rust/core` | Rules, SQLite, backup. Knows nothing of Flutter |
 | `rust/plan` | Reads and checks plan files, for the app and the service |
 | `rust/api` | The types of the service's requests and answers |
@@ -26,9 +27,9 @@ where things are, how to run them, and what goes wrong most easily here.
 service/check                                                # everything for the service
 cargo test --manifest-path rust/core/Cargo.toml --test weeks # one file of rules
 cargo build --manifest-path rust/Cargo.toml                  # before flutter test, after any change in rust/
-flutter test test/today_test.dart                            # one file of screens
+flutter test test/week/today_test.dart                            # one file of screens
 (cd android && ./gradlew :app:testDebugUnitTest)             # Android code, after an app build; ./check does not
-dart format --line-length 120 lib/week test/today_test.dart  # only what you touched
+dart format --line-length 120 lib/week test/week/today_test.dart  # only what you touched
 ```
 
 The Dart tests load the library that `cargo build` made. An old one gives errors that have nothing to do with your

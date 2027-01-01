@@ -1,5 +1,5 @@
 /// What the app asks by itself in a person's first two weeks: three things, never two on one
-/// page. A fourth needs a place here first, and `test/done_questions_test.dart` holds the order.
+/// page. A fourth needs a place here first, and `test/workout/done_questions_test.dart` holds the order.
 library;
 
 import 'package:fit_app/src/rust/api/store.dart' as store;

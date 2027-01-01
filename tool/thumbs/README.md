@@ -46,7 +46,7 @@ thumbnail's angle and one crop box for all frames. It also needs `img2webp` (`br
 The app plays it three times and then stands still.
 
 Only some exercises have one: those of the ready plans, their stand-ins, and those in
-`offers.json`. `test/pictures_test.dart` fails if one is missing or one too many is there.
+`offers.json`. `test/library/pictures_test.dart` fails if one is missing or one too many is there.
 
 ```sh
 node tool/thumbs/loops.mjs ../upstream                   # what is missing
