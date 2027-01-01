@@ -181,8 +181,11 @@ void main() {
     await tester.howTo();
     await tester.hit(find.text('More about it'));
     expect(find.byType(ExercisePage), findsOneWidget);
-    // The page's own is the only one.
+    // The exercise has none of its own, and its movement page the only one.
+    expect(created.length - disposed.length, 0);
+    await tester.hit(find.text('Watch the movement'));
     expect(created.length - disposed.length, 1);
+    await tester.hit(find.byTooltip('Back'));
     await tester.hit(find.byTooltip('Back'));
     expect(_view(), findsNothing);
     expect(find.byType(LivePage), findsOneWidget);

@@ -349,6 +349,8 @@ void main() {
       }
 
       await check();
+      // The larger button leaves less of the list, and the square test letters make the words above taller.
+      await tester.scrollUntilVisible(find.text('Mon'), 100, scrollable: find.byType(Scrollable).last);
       await tester.hit(find.text('Mon'));
       await check();
       semantics.dispose();

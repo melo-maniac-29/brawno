@@ -39,7 +39,13 @@ class OfferedPage extends StatelessWidget {
       final (card, plan) = data;
       return PlanPage(
         plan,
-        offer: PlanOffer(card, place: place, start: start, why: offerReason(place, days, start, card.days)),
+        // Said only where what is offered is not what was asked for.
+        offer: PlanOffer(
+          card,
+          place: place,
+          start: start,
+          why: days == card.days && start != Start.gently ? null : offerReason(place, days, start, card.days),
+        ),
       );
     },
   );

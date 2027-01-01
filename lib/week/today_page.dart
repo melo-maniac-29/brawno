@@ -324,6 +324,10 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           : back && data.lighter
           ? QuietAction('Use my old weights', () => setState(() => _full = (data.today, routine.id)), centred: true)
           : QuietAction('Something else', () => _otherwise(context, data, routine), centred: true),
+      // The first day and the day back have their own word first; the rest of the choices stay.
+      second: first || (back && data.lighter)
+          ? QuietAction('Something else', () => _otherwise(context, data, routine), centred: true)
+          : null,
     );
   }
 
@@ -885,7 +889,9 @@ class _ExerciseLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final small = AppType.small.copyWith(color: c.dim);
-    final big = isBigText(context);
+    // With large words, and on a narrow phone, the sets and the weight go under the name.
+    final width = MediaQuery.sizeOf(context).width;
+    final big = isBigText(context) || width < 360;
     final named = Text(name, style: quiet ? AppType.list.copyWith(color: c.dim) : AppType.list);
     final space = weight.indexOf(' ');
     final heavy = space < 0
@@ -933,7 +939,11 @@ class _ExerciseLine extends StatelessWidget {
                     children: [
                       Expanded(child: named),
                       const SizedBox(width: 12),
-                      Text(asked, style: small),
+                      // A range or a time on each side is long: it takes a second line.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: width * 0.34),
+                        child: Text(asked, style: small, textAlign: TextAlign.end),
+                      ),
                       ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 76),
                         child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: heavy),

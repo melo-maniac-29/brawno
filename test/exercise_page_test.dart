@@ -23,8 +23,27 @@ void main() {
     ),
   );
 
-  testWidgets('shows the download, its failure and Try again', (tester) async {
+  /// The page of the 3D figure, as "Watch the movement" opens it.
+  Future<void> watch(WidgetTester tester, String id, {double textScale = 1, bool dark = true}) async {
+    final exercise = await tester.core(() => store.exercise(id: id));
+    await tester.show(MovementPage(exercise), textScale: textScale, dark: dark);
+  }
+
+  testWidgets('the figure is behind "Watch the movement", and a mistake opens it there', (tester) async {
+    fake.download.complete();
+    final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
     await tester.show(const ExercisePage(bench));
+    expect(find.byType(PlayerView), findsNothing);
+    expect(fake.asked, isEmpty);
+    await tester.hit(find.text('Watch the movement'));
+    expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, isNull);
+    await tester.hit(find.byTooltip('Back'));
+    await tester.hit(find.text(mistake.label));
+    expect(tester.widget<PlayerView>(find.byType(PlayerView)).mistake, mistake.id);
+  });
+
+  testWidgets('shows the download, its failure and Try again', (tester) async {
+    await watch(tester, bench);
     expect(find.text('Loading the movement'), findsOneWidget);
     expect(find.byType(PlayerView), findsNothing);
 
@@ -47,7 +66,7 @@ void main() {
       if (call.method == 'create') id = (call.arguments as Map)['id'] as int;
       return call.method == 'create' ? 1 : null;
     });
-    await tester.show(const ExercisePage(bench), textScale: 2);
+    await watch(tester, bench, textScale: 2);
     tester.view.physicalSize = const Size(320, 568);
     await tester.pump();
     expect(hint(), findsNothing, reason: 'loading');
@@ -73,7 +92,7 @@ void main() {
   });
 
   testWidgets('without a moving picture, says the movement needs the internet', (tester) async {
-    await tester.show(const ExercisePage('arc-trainer'));
+    await watch(tester, 'arc-trainer');
     fake.download.completeError(Exception('offline'));
     await tester.answer();
     expect(find.textContaining('You need internet the first time.', findRichText: true), findsOneWidget);
@@ -81,7 +100,7 @@ void main() {
   });
 
   testWidgets('says how far the download is, in bytes that have arrived', (tester) async {
-    await tester.show(const ExercisePage(bench), textScale: 2);
+    await watch(tester, bench, textScale: 2);
     fake.bytes = (got: 1400000, total: 3500000);
     clips.received.value++;
     await tester.pump();
@@ -115,7 +134,7 @@ void main() {
       weightSteps: {},
     );
     fake.download.complete();
-    await tester.show(const ExercisePage(bench));
+    await watch(tester, bench);
     expect(fake.asked, contains('$bench female'));
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
     // Rows under one heading, the right way first and shown.
@@ -138,7 +157,7 @@ void main() {
   testWidgets('a mistake chosen below brings the figure back into sight', (tester) async {
     fake.download.complete();
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.last;
-    await tester.show(const ExercisePage(bench));
+    await watch(tester, bench);
     tester.view.physicalSize = const Size(360, 480);
     await tester.answer();
     await tester.dragFrom(const Offset(180, 450), const Offset(0, -600));
@@ -153,9 +172,10 @@ void main() {
     fake.download.complete();
     final mine = await custom(tester, clip: bench);
     await tester.show(ExercisePage(mine.id));
-    expect(fake.asked, contains('$bench male'));
     final mistake = (await tester.core(() => store.exercise(id: bench))).mistakes.first;
     expect(find.text(mistake.label), findsOneWidget);
+    await tester.hit(find.text('Watch the movement'));
+    expect(fake.asked, contains('$bench male'));
   });
 
   testWidgets('without a clip it shows the muscles, and deleting asks first', (tester) async {
@@ -263,6 +283,8 @@ void main() {
 
   testWidgets('nothing overflows with text at 200%', (tester) async {
     await tester.show(const ExercisePage(bench), textScale: 2, dark: false);
+    expect(tester.takeException(), isNull);
+    await watch(tester, bench, textScale: 2, dark: false);
     fake.download.completeError(Exception('offline'));
     await tester.answer();
     expect(tester.takeException(), isNull);

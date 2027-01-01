@@ -17,6 +17,7 @@ class ExercisesPage extends StatelessWidget {
           'Exercises',
           action: QuietAction(
             'New',
+            glyph: Glyphs.plus,
             says: 'New exercise',
             () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NewExercisePage())),
           ),

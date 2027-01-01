@@ -1,12 +1,11 @@
 import 'dart:convert';
 
 import 'package:fit_app/app.dart';
-import 'package:fit_app/library/filter_line.dart';
-import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/library/new_exercise.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -133,23 +132,21 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final filters = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          child: Row(
+            spacing: 16,
             children: [
               for (final group in [null, ...muscleGroups])
-                PillButton(group == null ? 'All' : groupName(group), () {
+                _Part(group == null ? 'All' : groupName(group), chosen: _group == group, () {
                   FocusScope.of(context).unfocus();
                   setState(() => _group = group);
-                }, chosen: _group == group),
+                }),
             ],
           ),
         ),
-        FilterLine([
-          (name: 'Equipment', options: data.$3, chosen: _equipment, choose: (v) => setState(() => _equipment = v)),
-        ]),
+        _equipmentLine(context, data.$3),
       ],
     );
     // With large words or the keyboard up these scroll with the list, or nothing of it would be left to see.
@@ -186,12 +183,55 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     );
   }
 
+  /// The equipment most have, a pill each; the others are one more tap away.
+  static const _usual = ['Machine', 'Dumbbells', 'Barbell', 'No equipment'];
+
+  Widget _equipmentLine(BuildContext context, List<String> all) {
+    void take(String? equipment) {
+      FocusScope.of(context).unfocus();
+      setState(() => _equipment = equipment);
+    }
+
+    final others = [
+      for (final e in all)
+        if (!_usual.contains(e)) e,
+    ];
+    final other = others.contains(_equipment) ? _equipment : null;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final label in _usual)
+            if (all.contains(label))
+              PillButton(label, () => take(_equipment == label ? null : label), chosen: _equipment == label),
+          if (others.isNotEmpty)
+            PillButton(
+              other ?? 'More',
+              () async {
+                FocusScope.of(context).unfocus();
+                final value = await choose(context, 'Equipment', [
+                  ('Any', ''),
+                  for (final option in others) (option, option),
+                ], current: _equipment ?? '');
+                if (value != null && mounted) take(value.isEmpty ? null : value);
+              },
+              chosen: other != null,
+              trailing: Glyphs.down,
+              semanticLabel: 'More equipment${other == null ? '' : ', $other'}',
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _above(Widget? title) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (!_searching) ?widget.top, ?title]);
 
   Widget _field(BuildContext context, int count) {
     final c = context.colors;
-    const shape = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none);
+    const shape = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide.none);
     return Padding(
       padding: EdgeInsets.fromLTRB(_searching ? 8 : 24, _searching ? 8 : 0, 24, 0),
       child: Row(
@@ -301,24 +341,52 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final pounds = settings.value.pounds;
     // With a part of the body chosen, saying it on every row tells nothing.
     final under = [if (_group == null) groupName(muscleGroup(mainMuscle(e))), ...e.equipment].join(', ');
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: PictureRow(
-        e.name,
-        picture: ExerciseImage(pictureId(e)),
-        under: e.custom ? 'Your own' : capitalised(under.toLowerCase()),
-        value: chosen != null
-            ? (chosen ? 'Chosen' : null)
-            : grams == null
-            ? null
-            : '${formatWeight(grams, pounds: pounds)} ${weightUnit(pounds: pounds)}',
-        forward: chosen == null && grams == null,
-        onTap: () => widget.onTap(e),
-      ),
+    final row = ValueRow(
+      e.name,
+      under: e.custom ? 'Your own' : capitalised(under.toLowerCase()),
+      value: chosen != null
+          ? (chosen ? 'Chosen' : null)
+          : grams == null
+          ? null
+          : '${formatWeight(grams, pounds: pounds)}\u00a0${weightUnit(pounds: pounds)}',
+      onTap: () => widget.onTap(e),
     );
     return chosen == null
         ? KeyedSubtree(key: ValueKey(e.id), child: row)
         : Semantics(key: ValueKey(e.id), selected: chosen, child: row);
+  }
+}
+
+/// A part of the body to narrow to: a word, the chosen one in ink over a line.
+class _Part extends StatelessWidget {
+  const _Part(this.name, this.onTap, {required this.chosen});
+  final String name;
+  final bool chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: chosen,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: chosen ? c.ink : Colors.transparent, width: 2)),
+              ),
+              child: Text(name, style: AppType.weight(chosen ? 700 : 400, 15).copyWith(color: chosen ? c.ink : c.dim)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

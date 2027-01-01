@@ -13,7 +13,6 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/sheet.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is written down, and an exercise it is so for.
@@ -234,25 +233,19 @@ class _NewExercisePageState extends State<NewExercisePage> {
                             child: Text('Which exercise looks like it?', style: AppType.weight(600, 17)),
                           ),
                           Text(
-                            'Then you see that movement. You can leave it out.',
+                            'Then you can watch that movement. You can leave this out.',
                             style: AppType.small.copyWith(color: c.dim),
                           ),
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Row(
-                        spacing: 4,
-                        children: [for (final e in _suggested) Expanded(child: _still(context, e))],
-                      ),
-                    ),
+                    for (final e in _suggested) _look(context, e),
                     left(QuietAction(_suggested.isEmpty ? 'Look for one' : 'Look for another', _lookForAnother)),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: BigButton('Save', empty ? null : _save),
               ),
             ],
@@ -262,28 +255,15 @@ class _NewExercisePageState extends State<NewExercisePage> {
     );
   }
 
-  Widget _still(BuildContext context, Exercise e) {
-    final c = context.colors;
+  /// One exercise it may look like: its name, ticked when chosen. A tap again takes it back.
+  Widget _look(BuildContext context, Exercise e) {
     final selected = e.id == _movement?.id;
-    void tap() => setState(() => _movement = selected ? null : e);
     return Semantics(
-      button: true,
       selected: selected,
-      label: "Use ${e.name}'s 3D picture",
-      excludeSemantics: true,
-      onTap: tap,
-      child: InkWell(
-        onTap: tap,
-        child: Container(
-          height: 104,
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: c.up,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: selected ? c.ink : Colors.transparent, width: 2),
-          ),
-          child: ExerciseImage(pictureId(e)),
-        ),
+      child: ValueRow(
+        e.name,
+        value: selected ? 'Chosen' : null,
+        onTap: () => setState(() => _movement = selected ? null : e),
       ),
     );
   }

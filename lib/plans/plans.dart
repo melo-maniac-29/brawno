@@ -115,6 +115,26 @@ Future<PlanCard> offeredWeek(Place place, int days, Start start) async {
   return fit.firstWhere((p) => p.days == nearest);
 }
 
+/// The same kind of week as [shown] with the next lower minutes, if there is one.
+Future<PlanCard?> shorterWeek(Place place, PlanCard shown, Start start) async {
+  if (start == Start.gently) return null;
+  final weeks = (await shippedPlans.find(planFilter(), limit: 1000)).plans;
+  final shorter = [
+    for (final p in weeks)
+      if (p.place == place &&
+          p.days == shown.days &&
+          p.minutes < shown.minutes &&
+          p.id != gentleFile &&
+          (place != Place.gym || p.id.endsWith('-start.json') == (start == Start.newToIt)))
+        p,
+  ]..sort((a, b) => b.minutes - a.minutes);
+  return shorter.firstOrNull;
+}
+
+/// Whether [words] tell already that it is done at [place].
+bool saysPlace(String words, Place place) =>
+    RegExp(place == Place.gym ? 'gym' : 'home|dumbbell|equipment', caseSensitive: false).hasMatch(words);
+
 /// The sentence with which a plan says it is for people who lift already. Null when it says none.
 String? forLifters(Plan plan) => RegExp(r'For people who\b[^.!?]*\blift[^.!?]*[.!?]').stringMatch(plan.about);
 

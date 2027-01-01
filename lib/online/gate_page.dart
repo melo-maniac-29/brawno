@@ -2,12 +2,14 @@
 /// after signing out ([Online.locked]). There is no way past it; whoever has workouts can save them.
 library;
 
+import 'package:fit_app/plans/plan_page.dart' show held;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/online/site.dart';
 import 'package:fit_app/progress/backup.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -36,6 +38,9 @@ class _GatePageState extends State<GatePage> {
   _Failed? _failed;
   var _closed = false, _busy = false, _workouts = false;
 
+  /// The plan taken before signing in, to show that it is kept.
+  String? _plan;
+
   Birth? get _birth => birthOf(_month, _year.text);
 
   @override
@@ -54,7 +59,13 @@ class _GatePageState extends State<GatePage> {
   Future<void> _look() async {
     try {
       final has = (await presentData()).workouts > 0;
-      if (mounted) setState(() => _workouts = has);
+      final plan = (await store.weeks()).where((w) => w.active).firstOrNull?.name;
+      if (mounted) {
+        setState(() {
+          _workouts = has;
+          _plan = plan;
+        });
+      }
     } on Object {
       // The page works without knowing.
     }
@@ -130,7 +141,7 @@ class _GatePageState extends State<GatePage> {
   Future<void> _kept() => openSheet<void>(
     context,
     (context) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -163,31 +174,28 @@ class _GatePageState extends State<GatePage> {
     final saved = _workouts ? 'Your workouts are' : 'Your plan is';
     return switch (_failed) {
       null when online!.signedOut => (
-        'Signed out.',
+        'Signed out',
         'Your workouts are still on this phone, whichever account you use next.',
       ),
       null when _workouts => (
-        'One step first.',
+        'One step first',
         'You only do this once, then Brawno works without internet. Your workouts stay on this phone.',
       ),
-      null => ('Keep your plan.', 'Sign in with Google. You only do this once, then Brawno works without internet.'),
-      _Failed.offline => ('No internet right now.', 'Signing in needs it once. $saved saved on this phone.'),
-      _Failed.noAccount => (
-        'This phone has no Google account yet.',
-        'Add one in the phone’s settings, then come back.',
-      ),
+      null => ('Keep your plan', 'Sign in with Google. You only do this once, then Brawno works without internet.'),
+      _Failed.offline => ('No internet right now', 'Signing in needs it once. $saved saved on this phone.'),
+      _Failed.noAccount => ('This phone has no Google account yet', 'Add one in the phone’s settings, then come back.'),
       _Failed.noGoogle => (
-        'This phone cannot sign in with Google.',
+        'This phone cannot sign in with Google',
         'Brawno needs a Google account, so it cannot be used on this phone.',
       ),
-      _Failed.ours => ('We cannot sign you in right now.', 'That is our fault, not yours. $saved saved on this phone.'),
-      _Failed.tooMany => ('That did not work.', 'Too many tries at once. Wait a minute, then try again.'),
-      _Failed.other => ('That did not work.', 'Try once more. If it fails again, check the phone’s date and time.'),
+      _Failed.ours => ('We cannot sign you in right now', 'That is our fault, not yours. $saved saved on this phone.'),
+      _Failed.tooMany => ('That did not work', 'Too many tries at once. Wait a minute, then try again.'),
+      _Failed.other => ('That did not work', 'Try once more. If it fails again, check the phone’s date and time.'),
       _Failed.tooYoung => (
-        'Brawno is for 16 and over.',
+        'Brawno is for 16 and over',
         'We cannot make an account for you. If the date was a mistake, you can try again in 30 days.',
       ),
-      _Failed.barred => ('This account was closed.', 'It broke the rules.'),
+      _Failed.barred => ('This account was closed', 'It broke the rules.'),
     };
   }
 
@@ -216,9 +224,14 @@ class _GatePageState extends State<GatePage> {
   Widget build(BuildContext context) {
     final age = _token != null;
     return PopScope(
-      canPop: !age,
+      canPop: !age && !_canGoBack,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _token = null);
+        if (!popped) {
+          setState(() {
+            _token = null;
+            _failed = null;
+          });
+        }
       },
       child: Scaffold(body: SafeArea(child: age ? _agePage(context) : _page(context))),
     );
@@ -228,8 +241,13 @@ class _GatePageState extends State<GatePage> {
   Widget _layout(BuildContext context, List<Widget> head, List<Widget> foot) {
     final follows = isBigText(context) || MediaQuery.sizeOf(context).height < 600;
     final below = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 4, children: foot),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        // A lone button stands as high as one with words under it.
+        children: [...foot, if (foot.length == 1) const SizedBox(height: 48)],
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,14 +280,19 @@ class _GatePageState extends State<GatePage> {
     ),
   );
 
+  /// A problem that can pass has the sign-in page behind it; a refused account has nothing.
+  bool get _canGoBack => _failed != null && _failed != _Failed.tooYoung && _failed != _Failed.barred;
+
   Widget _page(BuildContext context) {
     final (heading, text) = _words;
     return _layout(
       context,
       [
+        if (_canGoBack) const PageHead(),
         _top(heading, text),
-        if (_failed == null && !online!.signedOut)
-          Center(child: QuietAction('What does Brawno keep?', _kept, centred: true)),
+        // Nothing is kept for someone who gets no account.
+        if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred)
+          ValueRow(held(plan), value: 'Saved on this phone'),
       ],
       [
         if (_closed)
@@ -282,6 +305,8 @@ class _GatePageState extends State<GatePage> {
             ),
           ),
         ..._actions,
+        if (_failed == null && !online!.signedOut)
+          Center(child: QuietAction('What does Brawno keep?', _kept, centred: true)),
       ],
     );
   }
@@ -289,6 +314,8 @@ class _GatePageState extends State<GatePage> {
   Widget _agePage(BuildContext context) => _layout(
     context,
     [
+      // The way back to the sign-in page, for a wrong account.
+      const PageHead(),
       _top('When were you born?', 'Brawno is for 16 and over, so we have to ask. Only the month you turn 18 is kept.'),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -297,8 +324,12 @@ class _GatePageState extends State<GatePage> {
     ],
     [
       BigButton('Continue', _busy || _birth == null ? null : _born),
-      if (_birth == null)
-        Text('Choose a month. Type the year, like 1990.', textAlign: TextAlign.center, style: AppType.small),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: _birth == null
+            ? Text('Choose a month. Type the year, like 1990.', textAlign: TextAlign.center, style: AppType.small)
+            : null,
+      ),
     ],
   );
 }
@@ -311,7 +342,7 @@ class _Point extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
