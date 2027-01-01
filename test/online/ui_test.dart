@@ -219,14 +219,14 @@ void main() {
     expect(await tester.core(() => store.counted(account: FakeService.myId, planId: _plan)), isTrue);
   });
 
-  testWidgets('someone under 13 is told so', (tester) async {
+  testWidgets('someone under 16 is told so', (tester) async {
     final service = _service()..signsIn();
     service.answers['POST /v1/sessions'] = FakeService.error(403, 'too_young');
     online = fakeOnline(service);
     await tester.load(const Scaffold(body: TrainWithOthers()));
     await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
-    await tester.see('You have to be 13 or older to make an account. The rest of the app works without one.');
+    await tester.see('Brawno is for 16 and over.');
     expect(online!.signedIn, isFalse);
   });
 

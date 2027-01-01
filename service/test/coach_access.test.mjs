@@ -6,7 +6,7 @@ import { change, coachServer, day, hex, tomorrow, week, workout } from './coach_
 const server = await coachServer()
 const { ok, call, db, person, follow, invite, accept, pair, end, share, relation, sync, synced, plan, training, logged, clients, stored } = server
 
-const child = { born: { year: new Date().getUTCFullYear() - 15, month: 1 } }
+const child = { born: { year: new Date().getUTCFullYear() - 17, month: 1 } }
 const kept = async (client) => (await stored(client)) ?? { slots: [], workouts: [], weights: [], log: [] }
 
 /** Every way a trainer reaches a client. */

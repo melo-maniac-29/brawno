@@ -134,7 +134,7 @@ class _SignInState extends State<_SignIn> {
                   Text(whatIsStored, style: TextStyle(color: c.dim))
                 else ...[
                   Text(
-                    'Only the month you turn 18 is kept. You have to be 13 or older.',
+                    'Brawno is for 16 and over. Only the month you turn 18 is kept.',
                     style: TextStyle(color: c.dim),
                   ),
                   Labelled(

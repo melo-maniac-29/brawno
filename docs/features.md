@@ -59,7 +59,7 @@ first, asks, and keeps a copy of what was there. `lib/progress/backup_page.dart`
 ## With the online part
 
 Only in a build with a service address ([how](../service/README.md#the-app-with-it)). Nothing below is needed to train.
-One signs in with Google. Under 13 there is no account; profiles, publishing, training together and trainers are for
+One signs in with Google. Under 16 there is no account; profiles, publishing, training together and trainers are for
 people of 18 and over.
 
 ### Backup to Google Drive

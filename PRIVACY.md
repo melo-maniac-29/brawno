@@ -112,12 +112,15 @@ app of someone 18 or older also asks once who their trainer and clients are.
   never part of them.
 - That you are counted on a plan, only if you say so. Others see the number of people, not who.
 - What you report, and what you wrote about it.
+- When your account was made, and in which week you last signed in or opened the app while connected: the week only,
+  no day and no time. Of all accounts together it also keeps two numbers for each week, how many were new and how
+  many opened the app. The numbers name nobody, and stay when an account is deleted.
 - While you are in a workout together, what is under [Workouts together](#workouts-together).
 - The workouts together you plan or are asked to, what is under [Planned workouts](#planned-workouts).
-- That you are signed in (for 90 days), which changes have been made so that none is made twice (30 days), and how
+- That you are signed in (for 90 days, made to last again if you open the app near their end), which changes have been made so that none is made twice (30 days), and how
   many you made today, including workouts together started and tries at joining one.
 
-Under 13 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
+Under 16 there is no account. Under 18 no profile is kept, nobody can follow you, you cannot publish and you
 cannot work out together.
 
 The service uses your network address to limit how much one address can ask, and does not store it. It keeps no
@@ -272,7 +275,7 @@ does not copy.
 once, with these exceptions:
 
 - A scrambled form of your Google number, which names nobody without the service's secret, with a reason and an
-  end date, only if you were refused as under 13 (30 days, so that an honest mistake heals), deleted your account
+  end date, only if you were refused as under 16 (30 days, so that an honest mistake heals), deleted your account
   while under 18 (until the month you turn 18, so that a new account gets the same age), or a maintainer removed
   your account (no end).
 - The same scrambled number with how many changes, sign-ins, workouts together and tries at joining you made that day,
