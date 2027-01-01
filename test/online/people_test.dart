@@ -21,7 +21,6 @@ import 'package:fit_app/team/join_page.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,18 +203,36 @@ void main() {
     expect(find.textContaining('wants to be friends'), findsNothing);
   });
 
-  testWidgets('nobody yet: one button', (tester) async {
+  testWidgets('nobody yet: my code is on the page, the band sends my link, and Add leads to typing theirs', (
+    tester,
+  ) async {
     final service = people()
       ..answers['GET /v1/me/counts'] = {'following': 0, 'followers': 0, 'blocked': 0}
       ..answers['GET /v1/me/friends'] = page([])
       ..answers['GET /v1/me/followers'] = page([]);
     online = await signedIn(service);
-    await open(tester, peoplePage());
-    final said = find.text('Show a friend your code, or type their username.');
-    expect(tester.widget<Text>(said).style, AppType.say);
+    await refreshAccount(online!, DateTime.now());
+    final calls = await open(tester, peoplePage());
+    expect(find.text('Train with a friend.'), findsOneWidget);
+    expect(find.byType(QrBox), findsOneWidget);
+    expect(find.text('Let a friend scan this. You’re friends right away.'), findsOneWidget);
     expect(find.text('You added'), findsNothing);
-    await hit(tester, find.text('Add a friend'));
+    await hit(tester, find.text('Send my link'));
+    expect(calls.where((c) => c.method == 'shareText'), hasLength(1));
+    await hit(tester, find.text('Add'));
     expect(find.byType(AddPage), findsOneWidget);
+  });
+
+  testWidgets('nobody yet and under 18: no code, and the reason', (tester) async {
+    final service = people()
+      ..answers['GET /v1/me'] = FakeService.me(adult: false)
+      ..answers['GET /v1/me/counts'] = {'following': 0, 'followers': 0, 'blocked': 0}
+      ..answers['GET /v1/me/friends'] = page([])
+      ..answers['GET /v1/me/followers'] = page([]);
+    online = await signedIn(service, adult: false);
+    await open(tester, peoplePage());
+    expect(find.byType(QrBox), findsNothing);
+    expect(find.text('Follow people to use their plans. Training together is for 18 and over.'), findsOneWidget);
   });
 
   testWidgets('without internet: the last list, its time, and what waits in one sentence', (tester) async {

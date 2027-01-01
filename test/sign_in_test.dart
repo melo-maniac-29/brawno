@@ -98,7 +98,7 @@ void main() {
   testWidgets('the sign-in page is short, and what is kept is one tap away', (tester) async {
     await tester._new(_service());
     await tester.open();
-    expect(find.text('Keep your plan'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
     expect(
       find.text('Sign in with Google. You only do this once, then Brawno works without internet.'),
       findsOneWidget,
@@ -149,7 +149,7 @@ void main() {
     await tester.open();
     await tester.tapOn(_google);
     expect(find.text('You closed Google’s window. Nothing was saved.'), findsOneWidget);
-    expect(find.text('Keep your plan'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('no internet has its own page, and Try again goes on', (tester) async {
@@ -399,7 +399,7 @@ void main() {
     await tester._new(_service());
     await tester.open();
     expect(find.text('One step first'), findsNothing, reason: 'nothing is finished yet');
-    expect(find.text('Keep your plan'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
     await tester.tapOn(_google);
     await tester.answer();
     expect(find.byType(TabNav), findsNothing, reason: 'the workout is back');

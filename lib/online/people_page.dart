@@ -5,6 +5,9 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_app/ui/dialogs.dart';
+import 'package:fit_app/online/site.dart';
+import 'package:fit_app/online/platform.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/online/foot_scroll.dart';
 import 'package:fit_app/online/sign_in.dart';
@@ -355,6 +358,8 @@ class _PeoplePageState extends State<PeoplePage> {
                 final today = [...ordered.where((p) => trainsToday(p, widget.now()))];
                 final others = [...ordered.where((p) => !trainsToday(p, widget.now()))];
                 // Planning needs a friend, and both of age.
+                // With no friends yet, my own code stands on the page, where I can have one.
+                final code = online!.adult ? me?.handle : null;
                 final canPlan = team != null && meets != null && online!.adult && friends.isNotEmpty;
                 // With friends, "Add" at the top is enough. With none the page is that one invitation.
                 final buttons = canPlan
@@ -363,7 +368,11 @@ class _PeoplePageState extends State<PeoplePage> {
                         child: BigButton('Plan a workout together', () => openMake(context), kind: BigKind.level),
                       )
                     : empty
-                    ? pageFoot(BigButton('Add a friend', () => _open(const AddPage())))
+                    ? pageFoot(
+                        code == null
+                            ? BigButton('Add a friend', () => _open(const AddPage()))
+                            : BigButton('Send my link', () => attempt(context, () => shareText(profileLink(code)))),
+                      )
                     : const SizedBox.shrink();
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +446,10 @@ class _PeoplePageState extends State<PeoplePage> {
                                 children: online!.adult
                                     ? [
                                         Headline('Train with a friend.', AppType.sheet, header: true),
-                                        Text('Show a friend your code, or type their username.', style: AppType.say),
+                                        if (code == null)
+                                          Text('Show a friend your code, or type their username.', style: AppType.say)
+                                        else
+                                          Padding(padding: const EdgeInsets.only(top: 8), child: MyCode(code)),
                                       ]
                                     : [
                                         Text(

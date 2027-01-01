@@ -72,14 +72,6 @@ class _AddPageState extends State<AddPage> {
   String? _handle;
   var _asked = false;
 
-  /// What makes whoever reads my code a friend at once, while it lasts. Without it they can only ask.
-  String? _code;
-  var _codeAsked = false;
-  Timer? _again;
-
-  /// A code works for ten minutes, so the one on the page is always good for five more.
-  static const _codeEvery = Duration(minutes: 5);
-
   @override
   void initState() {
     super.initState();
@@ -89,7 +81,6 @@ class _AddPageState extends State<AddPage> {
 
   @override
   void dispose() {
-    _again?.cancel();
     _typed.dispose();
     super.dispose();
   }
@@ -106,26 +97,6 @@ class _AddPageState extends State<AddPage> {
       _handle = me?.handle;
       _asked = me != null;
     });
-    _again?.cancel();
-    if (online!.adult && _handle != null) {
-      _again = Timer.periodic(_codeEvery, (_) => _newCode());
-      await _newCode();
-    }
-  }
-
-  Future<void> _newCode() async {
-    String? code;
-    try {
-      code = await online!.ask((api) => api.friendCode());
-    } on Problem {
-      // No internet, or no answer: the plain code, by which they ask.
-    }
-    if (mounted) {
-      setState(() {
-        _code = code;
-        _codeAsked = true;
-      });
-    }
   }
 
   void _open(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -219,28 +190,7 @@ class _AddPageState extends State<AddPage> {
                     ),
                   // Under 18 nobody else sees a profile, so there is no code of one's own.
                   if (mine case final handle?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                      child: Column(
-                        spacing: 4,
-                        children: [
-                          QrBox(
-                            _code == null ? profileLink(handle) : '${profileLink(handle)}#$_code',
-                            size: min(MediaQuery.sizeOf(context).width - 48, 320),
-                          ),
-                          const SizedBox(height: 4),
-                          Text('@$handle', textAlign: TextAlign.center, style: AppType.weight(600, 19)),
-                          // Without a friend code, said in the same place so that nothing below moves.
-                          Text(
-                            _codeAsked && _code == null
-                                ? 'With this code they ask, and you accept.'
-                                : 'Let a friend scan this. You are friends at once.',
-                            textAlign: TextAlign.center,
-                            style: dim,
-                          ),
-                        ],
-                      ),
-                    )
+                    Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), child: MyCode(handle))
                   else if (unnamed)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -293,6 +243,73 @@ class _AddPageState extends State<AddPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// My code, large, with my username and one line that says what to do with it. Whoever reads it within
+/// ten minutes is a friend at once; without internet it is the plain code, by which they ask.
+class MyCode extends StatefulWidget {
+  const MyCode(this.handle, {super.key});
+  final String handle;
+
+  @override
+  State<MyCode> createState() => _MyCodeState();
+}
+
+class _MyCodeState extends State<MyCode> {
+  String? _code;
+  var _asked = false;
+
+  /// A code works for ten minutes, so the one on the page is always good for five more.
+  late final _again = Timer.periodic(const Duration(minutes: 5), (_) => _newCode());
+
+  @override
+  void initState() {
+    super.initState();
+    _again;
+    _newCode();
+  }
+
+  @override
+  void dispose() {
+    _again.cancel();
+    super.dispose();
+  }
+
+  Future<void> _newCode() async {
+    String? code;
+    try {
+      code = await online!.ask((api) => api.friendCode());
+    } on Problem {
+      // No internet, or no answer: the plain code, by which they ask.
+    }
+    if (mounted) {
+      setState(() {
+        _code = code;
+        _asked = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final link = profileLink(widget.handle);
+    return Column(
+      spacing: 4,
+      children: [
+        QrBox(_code == null ? link : '$link#$_code', size: min(MediaQuery.sizeOf(context).width - 48, 320)),
+        const SizedBox(height: 4),
+        Text('@${widget.handle}', textAlign: TextAlign.center, style: AppType.weight(600, 19)),
+        // Without a friend code, said in the same place so that nothing below moves.
+        Text(
+          _asked && _code == null
+              ? 'With this code they ask, and you accept.'
+              : 'Let a friend scan this. You’re friends right away.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.colors.dim),
+        ),
+      ],
     );
   }
 }

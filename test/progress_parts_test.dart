@@ -1,4 +1,5 @@
 // The parts of You and look back: what they say, from how much, and that they fit large words.
+import 'package:fit_app/ui/parts.dart' show Figure;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/bests_page.dart';
 import 'package:fit_app/progress/going.dart';
@@ -88,12 +89,7 @@ void main() {
       await lifted(DateTime(2026, 12, 23, 18), exercise: 'barbell-squat', grams: 45000, reps: 8);
     });
     await tester.show(LookBackPage.week(DateTime(2026, 12, 21), now: clock));
-    for (final words in [
-      '21 to 27 December',
-      bound('2 workouts. 1 h 20 min. 2 sets.'),
-      '1 new best',
-      'What you trained',
-    ]) {
+    for (final words in ['21 to 27 December', bound('1 h 20 min. 2 sets.'), '1 new best', 'What you trained']) {
       await tester.scrollUntilVisible(find.text(words), 100, scrollable: find.byType(Scrollable).first);
     }
     await tester.scrollUntilVisible(find.text('1 more than the week before.'), 100);
@@ -115,7 +111,7 @@ void main() {
     });
     await tester.show(LookBackPage.month(DateTime(2026, 12), now: clock));
     expect(find.text('December'), findsOneWidget);
-    expect(find.textContaining(bound('8 workouts.')), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Figure && w.text == '8' && w.unit == 'workouts'), findsOneWidget);
     for (final words in ['You mostly go on Monday and Tuesday, in the evening.', 'November: 4 days.']) {
       await tester.scrollUntilVisible(find.text(words), 200, scrollable: find.byType(Scrollable).first);
     }
