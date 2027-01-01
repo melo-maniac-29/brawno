@@ -89,7 +89,6 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             rust/target
-            rust/*/target
           key: app-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('rust/**/Cargo.lock') }}
       - name: Rust
         run: |
@@ -122,8 +121,7 @@ jobs:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            service/target
-            rust/api/target
+            rust/target
           key: service-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('service/Cargo.lock', 'rust/api/Cargo.lock') }}
       - name: Rust
         run: |
