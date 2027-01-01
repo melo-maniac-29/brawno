@@ -25,7 +25,7 @@ Run `./check` before every commit. It checks formatting, lints and all tests. Fo
 | A workout, routine or history rule | `rust/core/tests/` |
 | A call from the app into Rust | `test/store_test.dart` |
 | A screen or shared widget | `test/`, in the folder named as in `lib/`, as a widget test, also with 200% text |
-| The Android code | `android/app/src/test/`, run with `./gradlew testOnlineDebugUnitTest` in `android/` |
+| The Android code | `android/app/src/test/`, run with `./gradlew :app:testDebugUnitTest` in `android/` |
 | The online service | `service/test/`, run by `service/check` (`./check` does not call it) |
 | The 3D player, alerts, or being closed by the phone | On a real phone |
 

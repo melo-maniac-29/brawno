@@ -1,6 +1,6 @@
 # Where it stands
 
-31 December 2026. Change this page with every release.
+2 January 2027. Change this page with every release.
 
 ## The two releases
 
@@ -10,7 +10,7 @@
 | **The next update** | A new look and first start, pictures to share, the muscles of the week and the year; and, in a build given the service, everything [with the online part](features.md#with-the-online-part) | Built. Not published |
 
 The deployed service is this source, since 1 January 2027: migrations `0001` to `0006`, team workouts and coaching.
-None of those migrations may change any more. Messages wait for the service account key.
+None of those migrations may change any more. `0007`, which counts how many use it, is not deployed yet. Messages wait for the service account key.
 
 ## Before the update can go out
 
@@ -27,6 +27,7 @@ In this order. Each ends with how to see that it is done. None needs a key kept 
 - [x] Migrations `0004`, `0005` and `0006`, then the Worker ([deploying](../service/README.md#deploying)). See:
   `npx wrangler d1 migrations list DB --remote` has none left, and `/v1/me/inbox` answers `signed_out`, not
   `not_found`.
+- [ ] Migration `0007`, then the Worker, which also brings the five newest exercises.
 - [ ] Give the release build its [online settings](releasing.md#the-online-part-in-a-release). The release workflow
   stops without them. See: the APK shows **Train with others** under
   **You**.
