@@ -100,6 +100,8 @@ void main() {
 
     await tester.see(find.text('Keep your plan'));
     expect(find.text('Saved on this phone'), findsOneWidget);
+    // The whole usual week, on whatever day it was made: the page does not ask the clock.
+    expect(find.textContaining('Full body'), findsNWidgets(3));
     expect(find.byType(TabNav), findsNothing);
     await tester.tapOn(_google);
     await tester.see(find.text('When were you born?'));

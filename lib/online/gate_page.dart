@@ -12,10 +12,9 @@ import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/online/site.dart';
 import 'package:fit_app/progress/backup.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
-import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show DayPlan, Routine;
+import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Routine;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
-import 'package:fit_app/week/week.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -87,17 +86,18 @@ class _GatePageState extends State<GatePage> {
   Future<void> _look() async {
     try {
       final has = (await presentData()).workouts > 0;
-      final plan = (await store.weeks()).where((w) => w.active).firstOrNull?.name;
-      final week = plan == null ? null : await viewOverview(DateTime.now());
-      final names = {for (final r in week?.routines ?? const <Routine>[]) r.id: r.name};
+      // The plan's usual week, whatever the day it was made on: not what is left of this one.
+      final week = (await store.weeks()).where((w) => w.active).firstOrNull;
+      final plan = week?.name;
+      final names = {for (final r in week == null ? const <Routine>[] : await store.routines()) r.id: r.name};
       if (mounted) {
         setState(() {
           _workouts = has;
           _plan = plan;
           _looked = true;
           _days = [
-            for (final (i, day) in (week?.days ?? const <DayPlan>[]).indexed)
-              if (names[day.routineId] case final name?) (weekdayNames[i % 7].substring(0, 3), name),
+            for (final (i, id) in (week?.days ?? const []).indexed)
+              if (names[id] case final name?) (weekdayNames[i % 7].substring(0, 3), name),
           ];
         });
       }
@@ -328,7 +328,7 @@ class _GatePageState extends State<GatePage> {
         _top(heading, text),
         // Nothing is kept for someone who gets no account.
         if (_plan case final plan? when _failed != _Failed.tooYoung && _failed != _Failed.barred) ...[
-          ValueRow(held(plan), value: 'Saved on this phone'),
+          ValueRow(held(plan), under: 'Saved on this phone'),
           // The week they just made, as Plans shows it.
           for (final (day, name) in _days)
             Container(
