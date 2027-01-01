@@ -179,7 +179,7 @@ class _GatePageState extends State<GatePage> {
         body: 'Then we cannot make an account, and that cannot be changed for 30 days.',
         action: 'Yes, that is right',
         cancel: 'Change it',
-        takes: false,
+        grave: true,
       );
       if (!right) return;
     }

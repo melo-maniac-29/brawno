@@ -289,6 +289,8 @@ void main() {
     await tester.open();
     await tester.tapOn(_google);
     await tester.toBorn(year: '2015');
+    // A slip would close the app for 30 days, so the bright answer is the one that keeps it open.
+    expect(find.widgetWithText(BigButton, 'Change it'), findsOneWidget);
     await tester.tapOn(find.text('Yes, that is right'));
     expect(find.text('Brawno is for 16 and over'), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
