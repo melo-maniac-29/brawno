@@ -181,6 +181,7 @@ class _TogetherPageState extends State<TogetherPage> {
     return [
       _me(context),
       for (final member in session.others) _person(context, session, member),
+      const _Legend(),
       if (session.others.isEmpty) words(nobodyElse),
       const SizedBox(height: 8),
       actions([
@@ -201,9 +202,19 @@ class _TogetherPageState extends State<TogetherPage> {
     ];
   }
 
-  static String _sets(List<(Values, SetType)> sets, Kind kind) => sets.isEmpty
-      ? ''
-      : setsText(sets, kind, pounds: settings.value.pounds, miles: settings.value.miles).work.replaceAll('\n', ', ');
+  /// "22.5 kg, 8 times", or "22.5 kg: 8, 8 times": here no heading says what the numbers are.
+  static String _sets(List<(Values, SetType)> sets, Kind kind) {
+    if (sets.isEmpty) return '';
+    final text = setsText(
+      sets,
+      kind,
+      pounds: settings.value.pounds,
+      miles: settings.value.miles,
+    ).work.replaceAll('\n', ', ');
+    final one = RegExp(r'^([^:]*): (\d+)$').firstMatch(text);
+    if (one != null) return '${one[1]}, ${plural(int.parse(one[2]!), 'time')}';
+    return RegExp(r': [\d, ]+$').hasMatch(text) ? '$text times' : text;
+  }
 
   /// One person: face, name and what they do now, then their sets over the whole width.
   static Widget _block(
@@ -364,6 +375,40 @@ class _TogetherPageState extends State<TogetherPage> {
 
   static String _counted(int n) =>
       const {2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine'}[n] ?? '$n';
+}
+
+/// What the colours of the bars mean, once, under the last of them.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        // One text, so that large words go on to a second line.
+        child: Text.rich(
+          TextSpan(
+            children: [
+              for (final (colour, word) in [(c.hot, 'Set done'), (c.ink, 'Now'), (c.planned, 'To come')]) ...[
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Container(
+                    width: 20,
+                    height: 8,
+                    decoration: ShapeDecoration(color: colour, shape: const StadiumBorder()),
+                  ),
+                ),
+                TextSpan(text: '  $word     '),
+              ],
+            ],
+          ),
+          style: AppType.small.copyWith(color: c.dim),
+        ),
+      ),
+    );
+  }
 }
 
 /// The sets as bars that share the width; a warm-up set counts for half.

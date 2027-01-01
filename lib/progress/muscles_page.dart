@@ -174,18 +174,22 @@ class PartRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final group in muscleGroups) ...[_row(context, group, most), ?under?.call(group)],
+        for (final group in muscleGroups) ...[
+          _row(context, group, most, first: group == muscleGroups.first),
+          ?under?.call(group),
+        ],
       ],
     );
   }
 
-  Widget _row(BuildContext context, String group, int most) {
+  /// The [first] row says what its numbers count.
+  Widget _row(BuildContext context, String group, int most, {required bool first}) {
     final c = context.colors;
     final count = done[group] ?? 0;
     final plan = planned[group];
     final mark = usual[group] ?? 0;
     final name = groupName(group);
-    final number = plan == null ? plural(count, 'set') : '$count of $plan';
+    final number = plan == null ? plural(count, 'set') : '$count of $plan${first ? ' sets' : ''}';
     final says = plan == null
         ? '$name: ${plural(count, 'set')}${mark > 0 ? ', usually $mark a week' : ''}.'
         : '$name: $count ${count == 1 ? 'set' : 'sets'} of $plan.';
@@ -232,7 +236,7 @@ class PartRows extends StatelessWidget {
                 children: [
                   SizedBox(width: 88, child: label),
                   Expanded(child: bar),
-                  SizedBox(width: 56, child: value),
+                  SizedBox(width: planned.isEmpty ? 56 : 84, child: value),
                 ],
               ),
       ),

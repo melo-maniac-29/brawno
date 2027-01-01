@@ -491,6 +491,7 @@ void main() {
     // Resting, where the line is not.
     await tester.tapOn(find.text('Together'));
     expect(find.text(othersLater), findsNothing);
+    await tester.scrollUntilVisible(find.text('Hide my weights'), 100);
     await tester.tapOn(find.text('Hide my weights'));
     await tester.scrollUntilVisible(find.text(othersLater), 100);
     Navigator.pop(tester.element(find.text(othersLater)));

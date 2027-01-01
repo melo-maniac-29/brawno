@@ -274,11 +274,12 @@ void main() {
     ];
     expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('Rests, 0:47 left'), findsNWidgets(2));
-    expect(find.text('32.5 kg: 10'), findsOneWidget);
+    expect(find.text('32.5 kg, 10 times'), findsOneWidget);
     expect(find.text('10 times. Vishnu hides the weights'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('Lat pulldown, set 1 of 3'), 100);
     await tester.scrollUntilVisible(find.text('Hide my weights'), 100);
     expect(find.text('Hide my weights'), findsOneWidget);
+    expect(find.textContaining('Set done', findRichText: true), findsOneWidget, reason: 'what the bars mean');
     await tapOn(tester, find.text('Hide my weights'));
     expect(team!.hideWeights, true);
     expect(find.text('Show my weights'), findsOneWidget);
@@ -507,7 +508,7 @@ void main() {
       findsOneWidget,
     );
     await toTogether(tester);
-    expect(find.bySemanticsLabel('Anu, set 2 of 3, rests, 47 seconds left, 32.5 kilograms: 10'), findsOneWidget);
+    expect(find.bySemanticsLabel('Anu, set 2 of 3, rests, 47 seconds left, 32.5 kilograms, 10 times'), findsOneWidget);
     expect(find.bySemanticsLabel('Say Nice to Anu'), findsOneWidget);
     handle.dispose();
     await rig.close(tester);

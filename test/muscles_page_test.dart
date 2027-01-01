@@ -82,6 +82,7 @@ void main() {
     await tester.show(page());
     expect(find.text('Not much for legs yet this week. Thursday\u2019s workout has them.'), findsOneWidget);
     expect(said('Legs: 0 sets of 3.'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'of \d+.sets$')), findsOneWidget, reason: 'the first row says what is counted');
   });
 
   testWidgets('nothing since Monday is rows of none, and four weeks is an average', (tester) async {

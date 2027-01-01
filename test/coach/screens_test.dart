@@ -196,6 +196,11 @@ void main() {
     await haveClients(tester, phone.part);
     await tester.load(const ClientsPage());
     expect(find.text('Anu'), findsOneWidget);
+    expect(
+      find.textContaining('Workout planned', findRichText: true),
+      findsOneWidget,
+      reason: 'what the marks of a week mean',
+    );
     await tester.core(() async => phone.part.online.signOut());
     await tester.answer();
     expect(find.text('Anu'), findsNothing);

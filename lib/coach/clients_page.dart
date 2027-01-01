@@ -246,6 +246,31 @@ class _ClientsPageState extends State<ClientsPage> {
                     onChanged: (text) => setState(() => _search = text),
                   ),
                 ),
+              // What the marks of a week mean, once.
+              if (all.any((r) => r.client.weekOf == dateText(weekStart(now))))
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                    // One text, so that large words go on to a second line.
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Container(width: 6, height: 6, color: context.colors.ink),
+                          ),
+                          const TextSpan(text: '  Workout planned     '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Glyph(Glyphs.check, size: 16, stroke: 2.6, color: context.colors.ink),
+                          ),
+                          const TextSpan(text: '  Done'),
+                        ],
+                      ),
+                      style: AppType.small.copyWith(color: context.colors.dim),
+                    ),
+                  ),
+                ),
               if (all.isEmpty && !_none) ...[
                 const Nobody('No clients yet.'),
                 words(
