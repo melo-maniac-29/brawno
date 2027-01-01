@@ -95,12 +95,18 @@ class Headline extends StatelessWidget {
   final bool fixed;
 
   /// The first letter of the text under a heading stands this far in from the margin.
-  static const _grows = 1.2, _smallest = 24.0, _inset = 1.5;
+  static const _grows = 1.2, _large = 32.0, _smallest = 24.0, _inset = 1.5;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final scaler = fixed ? TextScaler.noScaling : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _grows);
+      // Words as small as the text under them grow with it, or large text would leave a title the smallest.
+      final all = MediaQuery.textScalerOf(context);
+      final scaler = fixed
+          ? TextScaler.noScaling
+          : style.fontSize! < _large
+          ? all
+          : all.clamp(maxScaleFactor: _grows);
       final spacing = style.letterSpacing! / style.fontSize!;
       final merged = DefaultTextStyle.of(context).style.merge(style);
       // The phone's text size does not reach the spacing, so it is scaled here.

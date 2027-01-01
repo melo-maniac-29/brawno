@@ -1,5 +1,7 @@
 // The three rooms: white at home, black while training, orange when it is done.
 import 'package:fit_app/ui/shapes.dart';
+import 'package:fit_app/ui/sheet.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -125,6 +127,28 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getRect(find.textContaining('Choose')).right, lessThanOrEqualTo(320 - 24));
     expect(find.byKey(const ValueKey('band ground')), paints..rect(color: AppColors.light.up));
+  });
+
+  testWidgets('with large words a sheet\'s title grows with its rows; a page\'s large name grows only a little', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.put(
+      Scaffold(
+        body: Column(
+          children: [
+            SheetPage('Finish now?', [Text('Row', style: AppType.text)]),
+            Headline('Legs', AppType.day),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.text('Finish now?')).height,
+      greaterThanOrEqualTo(tester.getSize(find.text('Row')).height),
+    );
+    expect(tester.getSize(find.text('Legs')).height, lessThan(56 * 1.3));
   });
 
   testWidgets('a page with a main button at its foot has it as a band', (tester) async {
