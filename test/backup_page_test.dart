@@ -63,11 +63,11 @@ void main() {
   testWidgets('backing up and exporting hand over a file, and only a backup is noted', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 20)));
     await tester.show(const BackupPage());
-    expect(find.text('None yet.'), findsOneWidget);
+    expect(find.text('No backup yet.'), findsOneWidget);
     await choose(tester, 'A table of all sets');
     expect(sent.single.$1, endsWith('.csv'));
     expect(sent.single.$2, contains('Dumbbell bench press'));
-    expect(find.text('None yet.'), findsOneWidget);
+    expect(find.text('No backup yet.'), findsOneWidget);
     await choose(tester, 'Make a backup');
     expect(sent.last.$1, matches(r'^brawno-backup-\d{4}-\d\d-\d\d\.json$'));
     expect(sent.last.$2, contains('"format":1'));
@@ -80,7 +80,7 @@ void main() {
     await tester.show(const BackupPage());
     await choose(tester, 'Make a backup');
     expect(find.text('No app can take the file'), findsOneWidget);
-    expect(find.text('None yet.'), findsOneWidget);
+    expect(find.text('No backup yet.'), findsOneWidget);
     expect(names(), isEmpty);
   });
 

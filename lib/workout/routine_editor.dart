@@ -286,7 +286,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
             if (section == Section.workout && _entries.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text('None yet.', style: AppType.small.copyWith(color: context.colors.dim)),
+                child: Text('No backup yet.', style: AppType.small.copyWith(color: context.colors.dim)),
               ),
           ],
         ),

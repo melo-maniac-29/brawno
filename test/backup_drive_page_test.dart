@@ -67,7 +67,7 @@ void main() {
   testWidgets('the switch asks Google, backs up and says when', (tester) async {
     await withDrive(tester);
     await tester.show(const BackupPage());
-    expect(find.text('None yet.'), findsOneWidget);
+    expect(find.text('No backup yet.'), findsOneWidget);
     expect(phone.asked, 0, reason: 'opening the page asks nothing');
     await choose(tester, 'Google Drive');
     expect(phone.asked, 1);
@@ -84,7 +84,7 @@ void main() {
     await withDrive(tester);
     await tester.show(const BackupPage());
     await choose(tester, 'Google Drive');
-    expect(find.text('None yet.'), findsOneWidget);
+    expect(find.text('No backup yet.'), findsOneWidget);
     expect(find.text('Make a backup'), findsOneWidget);
   });
 
@@ -185,10 +185,11 @@ void main() {
     expect(find.textContaining('only on this phone'), findsNothing);
     expect(find.textContaining('Your backups stay in your Google Drive'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-    await tester.show(const Scaffold(body: BackupRow()));
+    await tester.show(const Scaffold(body: BackupRows()));
     await settle(tester);
     expect(find.textContaining('only on this phone'), findsNothing);
-    expect(find.text('Google Drive is off'), findsOneWidget);
+    expect(find.text('Off. Your backups stay in your Google Drive.'), findsOneWidget);
+    expect(find.text('Turn on'), findsOneWidget);
   });
 
   testWidgets('an app with nothing in it says so when asked to back up', (tester) async {

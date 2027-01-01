@@ -57,16 +57,33 @@ bool _keptInDrive(DriveBackup? drive) => drive != null && !drive.on && !drive.de
 
 bool _empty(BackupSummary s) => s.workouts + s.routines + s.weeks + s.exercises + s.bodyWeights == 0;
 
-/// The row in Settings that leads here.
-class BackupRow extends StatefulWidget {
-  const BackupRow({super.key});
-
-  @override
-  State<BackupRow> createState() => _BackupRowState();
+/// What the Drive row of Settings says: whether it is on, and where the workouts are.
+String _driveState(DriveBackup drive, int? shared) {
+  if (drive.on) {
+    if (drive.needsPermission) return 'On. Brawno may no longer use your Google Drive.';
+    final last = drive.lastMs;
+    final line = _driveLine(drive);
+    return last == null || line.startsWith('Not')
+        ? 'On. $line'
+        : 'On. Last backup: ${relativeDay(dayOf(last), drive.now(), inText: true)}';
+  }
+  if (_keptInDrive(drive)) return 'Off. Your backups stay in your Google Drive.';
+  return shared == null
+      ? 'Off. Your workouts are only on this phone.'
+      : 'Off. Last backup file: ${relativeDay(dayOf(shared), DateTime.now(), inText: true)}.';
 }
 
-class _BackupRowState extends State<BackupRow> {
+/// The backup rows of Settings. What can replace data is on [BackupPage], which asks first.
+class BackupRows extends StatefulWidget {
+  const BackupRows({super.key});
+
+  @override
+  State<BackupRows> createState() => _BackupRowsState();
+}
+
+class _BackupRowsState extends State<BackupRows> {
   int? _last;
+  var _busy = false;
 
   @override
   void initState() {
@@ -79,7 +96,7 @@ class _BackupRowState extends State<BackupRow> {
       final last = await lastShared();
       if (mounted) setState(() => _last = last);
     } catch (_) {
-      // The row works without it; the page itself says what is wrong.
+      // The rows work without it; the page itself says what is wrong.
     }
   }
 
@@ -88,21 +105,49 @@ class _BackupRowState extends State<BackupRow> {
     await _look();
   }
 
+  /// One thing at a time.
+  Future<void> _do(Future<void> Function() work) async {
+    if (_busy) return;
+    _busy = true;
+    await attempt(context, work);
+    _busy = false;
+    await _look();
+  }
+
+  Future<void> _make() => _do(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await shareBackup();
+    // The app cannot know whether it arrived.
+    showNote(messenger, 'Check that it arrived.');
+  });
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([driveBackup]),
     builder: (context, _) {
       final drive = driveBackup;
-      final last = _later(_last, drive?.lastMs);
-      return ValueRow(
-        'Backup',
-        under: drive?.on ?? false
-            ? 'Google Drive, after each workout'
-            : _keptInDrive(drive)
-            ? 'Google Drive is off'
-            : 'Your workouts are only on this phone',
-        value: last == null ? 'Never' : capitalised(relativeDay(dayOf(last), DateTime.now(), inText: true)),
-        onTap: _open,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (drive != null)
+            ValueRow(
+              'Google Drive',
+              under: _driveState(drive, _last),
+              value: drive.on ? null : 'Turn on',
+              forward: drive.on,
+              onTap: drive.on ? _open : () => _do(drive.turnOn),
+            )
+          else
+            ValueRow(
+              'Last backup',
+              under: _last == null ? 'Your workouts are only on this phone.' : null,
+              value: _last == null ? 'Never' : capitalised(relativeDay(dayOf(_last!), DateTime.now(), inText: true)),
+              onTap: _open,
+            ),
+          ValueRow('Make a backup file', forward: true, onTap: _make),
+          ValueRow('A table of all sets', forward: true, onTap: () => _do(shareCsv)),
+          ValueRow('Bring a backup back', forward: true, onTap: _open),
+        ],
       );
     },
   );
@@ -327,7 +372,7 @@ class _BackupPageState extends State<BackupPage> {
                       : on
                       ? _driveLine(drive!)
                       : last == null
-                      ? 'None yet.'
+                      ? 'No backup yet.'
                       : 'The last one was on ${_day(last)}.',
                   style: AppType.say,
                 ),

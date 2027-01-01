@@ -17,7 +17,7 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/words.dart';
+import 'package:fit_app/progress/underlined.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/you/licences_page.dart';
 import 'package:fit_app/you/privacy_page.dart';
@@ -125,8 +125,6 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget setting<T>(String name, String title, Map<T, String> options, T now, core.Settings Function(T) changed) =>
         ValueRow(name, value: options[now], onTap: () => _choose(title, options, now, changed));
 
-    final rest = SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts);
-
     return SubPage(
       top: const PageHead(),
       child: ValueListenableBuilder(
@@ -138,13 +136,9 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const PageTitle('Settings'),
-              // First, so that it is found without scrolling.
-              const SectionTitle('Look'),
-              ChosenWords(
-                const {core.Theme.system: 'As the phone', core.Theme.light: 'Light', core.Theme.dark: 'Dark'},
-                now.theme,
-                (v) => _change(now.change(theme: v)),
-              ),
+              // First: losing a phone is the one thing that cannot be undone.
+              const SectionTitle('Backup'),
+              const BackupRows(),
               const SectionTitle('Workouts'),
               setting(
                 'Rest between sets',
@@ -158,41 +152,53 @@ class _SettingsPageState extends State<SettingsPage> {
                 value: now.keepAwake,
                 onChanged: (v) => _change(now.change(keepAwake: v)),
               ),
-              setting('Weight', 'Weight', const {false: 'kg', true: 'lb'}, now.pounds, (v) => now.change(pounds: v)),
               setting(
-                'Distance',
-                'Distance',
+                'Weights in',
+                'Weights in',
+                const {false: 'kg', true: 'lb'},
+                now.pounds,
+                (v) => now.change(pounds: v),
+              ),
+              setting(
+                'Distances in',
+                'Distances in',
                 const {false: 'km', true: 'miles'},
                 now.miles,
                 (v) => now.change(miles: v),
               ),
               setting(
-                '3D figure',
-                '3D figure',
+                'Figure',
+                'Figure',
                 const {false: 'Man', true: 'Woman'},
                 now.femaleBody,
                 (v) => now.change(femaleBody: v),
               ),
-              ValueRow(
-                'Saved 3D pictures',
-                value: _downloaded == 0
-                    ? 'None'
-                    : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
-                onTap: _downloaded == 0 ? null : _delete,
-              ),
               const SectionTitle('Alerts'),
-              // Signed in, this and the rest of the alerts have a page of their own.
+              SwitchRow('Tell me when rest is over', value: _alerts, onChanged: _setAlerts),
+              // Signed in, what comes from other people has a page of its own.
               if (online case final part?)
                 ListenableBuilder(
                   listenable: part,
                   builder: (context, _) => part.signedIn
-                      ? ValueRow('What your phone tells you', forward: true, onTap: () => _open(const AlertsPage()))
-                      : rest,
-                )
-              else
-                rest,
-              const SectionTitle('Keep your workouts safe'),
-              const BackupRow(),
+                      ? ValueRow(
+                          'What your phone tells you',
+                          forward: true,
+                          onTap: () async {
+                            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AlertsPage()));
+                            await _readAlerts();
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              const SectionTitle('Look'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: UnderWords(
+                  const {core.Theme.system: 'As the phone', core.Theme.light: 'Light', core.Theme.dark: 'Dark'},
+                  now.theme,
+                  (v) => _change(now.change(theme: v)),
+                ),
+              ),
               if (online case final part?)
                 ListenableBuilder(
                   listenable: part,
@@ -224,6 +230,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ValueRow('Privacy', forward: true, onTap: () => _open(const PrivacyPage())),
               if (online != null) ValueRow('Rules', forward: true, onTap: () => openRules(context)),
               ValueRow('Licences', forward: true, onTap: () => _open(const LicencesPage())),
+              ValueRow(
+                'Saved 3D pictures',
+                value: _downloaded == 0
+                    ? 'None'
+                    : '${megabytes < 0.1 ? 'Less than 0.1' : megabytes.toStringAsFixed(1)} MB',
+                onTap: _downloaded == 0 ? null : _delete,
+              ),
               const ValueRow('Version', value: appVersion),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
