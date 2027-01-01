@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,14 +10,22 @@ import 'package:flutter/services.dart';
 /// Keeps the 3D files listed in the manifest in [folder], downloading the missing ones. Those listed
 /// as bundled are copied out of the app's own assets/3d, so they work without a connection.
 class ClipStore {
-  ClipStore(this.folder, this.manifest, {HttpClient? client, AssetBundle? assets})
-    : _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15)),
+  ClipStore(this.folder, Map<String, dynamic> manifest, {HttpClient? client, AssetBundle? assets})
+    : _read = (() => manifest),
+      _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15)),
       _assets = assets ?? rootBundle;
 
+  /// From the text of assets/manifest.json, which is large: it is read when first asked for, not at start.
+  ClipStore.text(this.folder, String json)
+    : _read = (() => jsonDecode(json) as Map<String, dynamic>),
+      _client = HttpClient()..connectionTimeout = const Duration(seconds: 15),
+      _assets = rootBundle;
+
   final Directory folder;
+  final Map<String, dynamic> Function() _read;
 
   /// The parsed assets/manifest.json.
-  final Map<String, dynamic> manifest;
+  late final Map<String, dynamic> manifest = _read();
 
   final HttpClient _client;
   final AssetBundle _assets;
