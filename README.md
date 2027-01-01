@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <b>Walk in knowing what to do.</b>
+  <b>Walk in. Know what to do.</b>
 </p>
 
 <p align="center">
@@ -21,7 +21,9 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-<!-- Pictures of the app go here. -->
+<p align="center">
+  <img src="docs/design/app.png" width="820" alt="Four screens of the next version: a plan for the week, one set of the leg press, the rest as a setting sun, and a workout done">
+</p>
 
 ## What you get
 

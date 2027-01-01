@@ -149,7 +149,7 @@ void main() {
     expect(find.text('22.5 kg now, since October'), findsOneWidget);
     expect(find.text('+5 kg'), findsOneWidget);
     expect(find.text('Lat pulldown'), findsNothing);
-    final row = said('Dumbbell bench press, 5 kilograms more, 22.5 kilograms now, since October');
+    final row = said('Dumbbell press, 5 kilograms more, 22.5 kilograms now, since October');
     expect(row, findsOneWidget);
     await tester.tapAndAnswer(find.text('+5 kg'));
     expect(find.byType(ExerciseHistoryPage), findsOneWidget);

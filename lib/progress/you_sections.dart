@@ -1,6 +1,7 @@
 /// What You shows of the lifts: what got stronger, or else what is done most.
 library;
 
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
@@ -124,12 +125,12 @@ class LiftRow extends StatelessWidget {
       container: true,
       button: true,
       excludeSemantics: true,
-      label: _spoken('${e.name}, $says'),
+      label: _spoken('${listName(e)}, $says'),
       onTap: open,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: PictureRow(
-          e.name,
+          listName(e),
           picture: IgnorePointer(child: ExerciseImage(pictureId(e), height: PictureRow.round)),
           under: under,
           value: right,
