@@ -13,6 +13,7 @@ import 'package:fit_app/online/push.dart';
 import 'package:fit_app/team/entry.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/team/wire.dart';
+import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/face.dart';
 import 'package:fit_app/ui/page.dart';
@@ -24,7 +25,10 @@ import 'package:fit_app/workout/live_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MeetRows extends StatefulWidget {
-  const MeetRows({super.key, this.between = const []});
+  const MeetRows({super.key, this.waiting = const [], this.between = const []});
+
+  /// More that waits for an answer, under what is asked.
+  final List<Widget> waiting;
 
   /// What stands between what waits for an answer and what is planned.
   final List<Widget> between;
@@ -90,6 +94,12 @@ class _MeetRowsState extends State<MeetRows> {
 
   Person _named(String name) => Person(id: '', handle: null, name: name);
 
+  static String _with(List<String> names) => switch (names) {
+    [] => 'Nobody has said yes yet',
+    [final one] => 'With $one',
+    [...final most, final last] => 'With ${most.join(', ')} and $last',
+  };
+
   void _open(Meet meet) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MeetPage(meet.id)));
 
   @override
@@ -106,6 +116,7 @@ class _MeetRowsState extends State<MeetRows> {
         final asked = ahead.where((m) => m.answerOf(me) == 'seen').toList();
         final planned = ahead.where((m) => m.answerOf(me) == 'host' || m.answerOf(me) == 'yes').toList();
         final gone = all.where((m) => m.cancelled).toList();
+        final waits = _invites.isNotEmpty || asked.isNotEmpty || gone.isNotEmpty || widget.waiting.isNotEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -146,13 +157,18 @@ class _MeetRowsState extends State<MeetRows> {
                 under: cancelledWords(meet),
                 yes: ('OK', () => part!.forget(meet.id), 'OK, ${meet.title}'),
               ),
+            ...widget.waiting,
+            if (waits) const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Divider()),
             ...widget.between,
             if (planned.isNotEmpty) ...[
               const SectionTitle('Coming up'),
-              for (final meet in planned)
+              for (final (i, meet) in planned.indexed)
                 PersonRow(
-                  meet.hostedBy(me) ? _named(meet.title) : meet.host,
-                  under: '${meet.hostedBy(me) ? '' : '${meet.title}, '}${whenWords(meet.next(now)!, now)}',
+                  _named(meet.title),
+                  leading: _At(meet.next(now)!, now),
+                  under: _with(meet.withMe(me, meet.next(now)!)),
+                  says: whenWords(meet.next(now)!, now),
+                  line: i > 0,
                   onTap: () => _open(meet),
                 ),
             ],
@@ -163,8 +179,8 @@ class _MeetRowsState extends State<MeetRows> {
   }
 }
 
-/// What waits for an answer, on the one soft shape of the page: what it is, and the answer under it.
-/// A tap on the words opens the whole of it.
+/// What waits for an answer, over a hairline: what it is, and the answer under it. A tap on the words
+/// opens the whole of it.
 class Waits extends StatelessWidget {
   const Waits({super.key, required this.title, required this.under, required this.yes, this.no, this.onTap, this.face});
   final String title, under;
@@ -179,63 +195,91 @@ class Waits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     Widget button((String, VoidCallback, String) one, BigKind kind) =>
-        BigButton(one.$1, one.$2, kind: kind, height: 50, says: one.$3);
+        BigButton(one.$1, one.$2, kind: kind, height: 48, says: one.$3);
     final first = button(yes, BigKind.main);
     final second = no == null ? null : button(no!, BigKind.level);
-    // Two answers side by side have room for words a size smaller.
-    final side = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Material(
-        color: c.up,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MergeSemantics(
-              child: Semantics(
-                button: onTap != null,
-                child: InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                    child: Row(
-                      spacing: 14,
-                      children: [
-                        if (face case final face?) ExcludeSemantics(child: face),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: AppType.weight(600, 20).copyWith(height: 1.25)),
-                              Text(under, style: AppType.small.copyWith(color: c.dim)),
-                            ],
-                          ),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(),
+          MergeSemantics(
+            child: Semantics(
+              button: onTap != null,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: Row(
+                    spacing: 16,
+                    children: [
+                      if (face case final face? when !isBigText(context)) ExcludeSemantics(child: face),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: AppType.weight(600, 17)),
+                            Text(under, style: AppType.small.copyWith(color: context.colors.dim)),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: second == null || isBigText(context)
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [first, ?second])
-                  : MediaQuery(
-                      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(side * 0.85)),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(flex: 4, child: first),
-                          Expanded(flex: 5, child: second),
-                        ],
-                      ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 20),
+            child: second == null || isBigText(context)
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [first, ?second])
+                // Words a size smaller where the two stand side by side on a narrow phone.
+                : MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1,
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(child: first),
+                        Expanded(child: second),
+                      ],
                     ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// When a planned workout is, in the place of a face: "Sat" over "18:30".
+class _At extends StatelessWidget {
+  const _At(this.ms, this.now);
+  final int ms;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = dayOf(ms);
+    final ahead = DateTime.utc(day.year, day.month, day.day).difference(DateTime.utc(now.year, now.month, now.day));
+    final dim = AppType.small.copyWith(color: context.colors.dim, fontSize: 13, height: 16 / 13);
+    return SizedBox(
+      width: PersonRow.face,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              ahead.inDays < 7
+                  ? weekdayNames[day.weekday - 1].substring(0, 3)
+                  : '${day.day} ${monthName(day, day).substring(0, 3)}',
+              maxLines: 1,
+              softWrap: false,
+              style: dim,
             ),
+            Text(timeOfDayText(ms), maxLines: 1, softWrap: false, style: AppType.weight(600, 15)),
           ],
         ),
       ),

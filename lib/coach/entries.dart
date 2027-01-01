@@ -16,7 +16,10 @@ Widget _row(BuildContext context, String label, Widget Function() page) => Value
 
 /// Under You: only what the person has. Nothing at all for anyone else.
 class CoachRows extends StatelessWidget {
-  const CoachRows({super.key});
+  const CoachRows({super.key, this.trainer = true});
+
+  /// Whether to have the row of one's own trainer, who may stand elsewhere on the page.
+  final bool trainer;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class CoachRows extends StatelessWidget {
       listenable: part,
       builder: (context, _) => Column(
         children: [
-          if (part.hasTrainer) _row(context, 'My trainer', () => const MyTrainerPage()),
+          if (part.hasTrainer && trainer) _row(context, 'My trainer', () => const MyTrainerPage()),
           if (part.isTrainer) _row(context, 'My clients', () => const ClientsPage()),
         ],
       ),
