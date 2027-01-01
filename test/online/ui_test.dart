@@ -206,9 +206,7 @@ void main() {
     await tester.tapText('Continue with Google');
     await tester.see('When were you born?');
     await tester.tapText('Continue');
-    await tester.see('Choose a month. Type the year, like 1990.');
-    await tester.tapText('Choose');
-    await tester.tapText('March');
+    await tester.see('Type the year, like 1990.');
     await tester.enterText(find.byType(TextField).last, '1956');
     await tester.tapText('Continue');
     expect(born, isTrue);
@@ -349,15 +347,13 @@ void main() {
     await tester.load(const Scaffold(body: TrainWithOthers()));
     await tester.tapText('Train with others');
     await tester.tapText('Continue with Google');
-    await tester.tapText('Choose');
-    await tester.tapText('March');
     await tester.enterText(find.byType(TextField).last, '1956');
     await tester.tapText('Continue');
     await tester.see('Signing in with Google did not work. Try again.');
     await tester.tapText('Continue with Google');
     expect(google.nonces, hasLength(2));
     final sent = service.asked.lastWhere((a) => a.path == '/v1/sessions');
-    expect((sent.body! as Map)['born'], {'year': 1956, 'month': 3});
+    expect((sent.body! as Map)['born'], {'year': 1956, 'month': 12});
     expect(online!.signedIn, isTrue);
   });
 

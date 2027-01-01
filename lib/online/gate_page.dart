@@ -127,7 +127,7 @@ class _GatePageState extends State<GatePage> {
     if (now.year * 12 + now.month <= born.year * 12 + born.month + 16 * 12) {
       final right = await confirm(
         context,
-        title: 'Born in ${monthsOfYear[born.month - 1]} ${born.year}?',
+        title: 'Born in ${bornIn(born)}?',
         body: 'Then we cannot make an account, and that cannot be changed for 30 days.',
         action: 'Yes, that is right',
         cancel: 'Change it',
@@ -326,9 +326,10 @@ class _GatePageState extends State<GatePage> {
       BigButton('Continue', _busy || _birth == null ? null : _born),
       ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: _birth == null
-            ? Text('Choose a month. Type the year, like 1990.', textAlign: TextAlign.center, style: AppType.small)
-            : null,
+        child: switch (birthHint(_month, _year.text)) {
+          final hint? => Text(hint, textAlign: TextAlign.center, style: AppType.small),
+          null => null,
+        },
       ),
     ],
   );
