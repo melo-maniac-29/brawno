@@ -74,7 +74,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 700);
       await tester.pump();
       await check(tester, 'exercises');
-      await tester.hit(find.text('Equipment'));
+      await tester.hit(find.text('More'));
       await check(tester, 'equipment');
       await tester.hit(find.text('Cable'));
       await check(tester, 'filtered');

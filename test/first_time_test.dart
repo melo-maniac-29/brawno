@@ -9,7 +9,6 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/week.dart';
-import 'package:fit_app/workout/live_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -132,9 +132,10 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
     final filters = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: Wrap(
+          child: Row(
             spacing: 16,
             children: [
               for (final group in [null, ...muscleGroups])
@@ -196,9 +197,10 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
         if (!_usual.contains(e)) e,
     ];
     final other = others.contains(_equipment) ? _equipment : null;
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-      child: Wrap(
+      child: Row(
         spacing: 8,
         children: [
           for (final label in _usual)
@@ -206,7 +208,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
               PillButton(label, () => take(_equipment == label ? null : label), chosen: _equipment == label),
           if (others.isNotEmpty)
             PillButton(
-              other ?? 'Other',
+              other ?? 'More',
               () async {
                 FocusScope.of(context).unfocus();
                 final value = await choose(context, 'Equipment', [
@@ -217,7 +219,7 @@ class _ExerciseBrowserState extends State<ExerciseBrowser> {
               },
               chosen: other != null,
               trailing: Glyphs.down,
-              semanticLabel: 'Other equipment${other == null ? '' : ', $other'}',
+              semanticLabel: 'More equipment${other == null ? '' : ', $other'}',
             ),
         ],
       ),

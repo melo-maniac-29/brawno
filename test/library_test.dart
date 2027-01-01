@@ -6,7 +6,6 @@ import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' show Values;
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +24,10 @@ void main() {
 
   Widget tab() => const ExercisesPage();
 
-  List<String> pictures(WidgetTester tester) =>
-      tester.widgetList<ExerciseImage>(find.byType(ExerciseImage)).map((image) => image.id).toList();
+  final rows = find.byWidgetPredicate((w) => (w is KeyedSubtree || w is Semantics) && w.key is ValueKey<String>);
+  List<String> listed(WidgetTester tester) => [
+    for (final w in tester.widgetList(rows)) (w.key! as ValueKey<String>).value,
+  ];
 
   testWidgets('cold picker ranks, searches and selects without loading plans', (tester) async {
     final saved = plans;
@@ -40,8 +41,8 @@ void main() {
       ),
     );
     await tester.hit(find.text('open'));
-    expect(find.text('Equipment'), findsOneWidget);
-    expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
+    expect(find.text('More'), findsOneWidget);
+    expect(listed(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
     await tester.enterText(find.byType(TextField), 'dumbbell bench press');
     await tester.answer();
     await tester.hit(find.text('Dumbbell bench press'));
@@ -58,15 +59,15 @@ void main() {
       ),
     );
     await tester.hit(find.text('open'));
-    expect(find.text('Equipment'), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
     expect(find.text('You did these lately'), findsNothing);
     expect(find.text('Most common'), findsOneWidget);
-    expect(pictures(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
+    expect(listed(tester).take(3), ['barbell-bench-press', 'barbell-squat', 'barbell-deadlift']);
     expect(find.text('Chosen'), findsNothing);
     await tester.scrollUntilVisible(find.text('Push up'), 200, scrollable: find.byType(Scrollable).last);
     await tester.hit(find.text('Push up'));
     expect(find.text('Chosen'), findsOneWidget);
-    await tester.hit(find.text('Equipment'));
+    await tester.hit(find.text('More'));
     await tester.hit(find.text('Cable'));
     await tester.hit(find.text('Back').first);
     expect(find.text('Push up'), findsNothing);
@@ -92,13 +93,13 @@ void main() {
     tester.view.physicalSize = const Size(360, 1080);
     await tester.answer();
     expect(find.text('You did these lately'), findsOneWidget);
-    expect(pictures(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, row]);
-    await tester.hit(find.text('Equipment'));
+    expect(listed(tester).take(4), ['lat-pulldown', 'dumbbell-curl', bench, row]);
+    await tester.hit(find.text('More'));
     await tester.hit(find.text('Cable'));
     // With a filter there are no headings, and one tap clears it.
     expect(find.text('You did these lately'), findsNothing);
     expect(find.text('Show all again'), findsOneWidget);
-    expect(pictures(tester).first, row);
+    expect(listed(tester).first, row);
     expect(find.text('Machine seated cable row'), findsOneWidget);
   });
 
@@ -128,9 +129,13 @@ void main() {
 
   testWidgets('equipment is offered by how many exercises use it, after Any and none', (tester) async {
     await tester.show(tab());
-    await tester.hit(find.text('Equipment'));
+    await tester.hit(find.text('More'));
     double at(String label) => tester.getTopLeft(find.text(label).last).dy;
-    const first = ['Any', 'No equipment', 'Dumbbells', 'Bench', 'Barbell', 'Machine', 'Cable'];
+    // The four most have are pills on the page; the sheet holds the rest.
+    for (final label in ['No equipment', 'Dumbbells', 'Barbell', 'Machine']) {
+      expect(find.text(label), findsWidgets);
+    }
+    const first = ['Any', 'Bench', 'Cable'];
     final places = [
       for (final label in [...first, 'Suspension trainer', 'Kettlebell', 'Bands', 'Step or box']) at(label),
     ];
@@ -143,7 +148,7 @@ void main() {
   testWidgets('searches all words and filters by group, building lazily', (tester) async {
     await tester.show(tab());
     expect(find.text('Search 690 exercises'), findsOneWidget);
-    expect(find.byType(ExerciseImage).evaluate().length, lessThan(30));
+    expect(rows.evaluate().length, lessThan(30));
     await tester.enterText(find.byType(TextField), 'press bench dumbbell');
     await tester.answer();
     expect(find.text('Dumbbell bench press'), findsOneWidget);
@@ -156,7 +161,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'bench');
     await tester.answer();
     final matches = await tester.core(() => store.exercises(search: 'bench'));
-    expect(pictures(tester).take(3), matches.take(3).map((e) => e.id));
+    expect(listed(tester).take(3), matches.take(3).map((e) => e.id));
     expect(find.text('Most common'), findsNothing);
   });
 
@@ -164,7 +169,7 @@ void main() {
     await tester.show(tab());
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
     await tester.answer();
-    final before = pictures(tester);
+    final before = listed(tester);
     await tester.hit(find.byType(TextField));
     expect(find.text('Exercises'), findsNothing);
     await tester.enterText(find.byType(TextField), 'bench');
@@ -177,7 +182,7 @@ void main() {
     await tester.hit(find.byTooltip('Back'));
     expect(find.text('Exercises'), findsOneWidget);
     expect(find.text('bench'), findsNothing);
-    expect(pictures(tester), before);
+    expect(listed(tester), before);
   });
 
   testWidgets('nothing found offers to make it, with the name', (tester) async {
@@ -262,7 +267,7 @@ void main() {
     await tester.answer();
     await tester.hit(find.text('You count'));
     await tester.hit(find.text('Only times'));
-    await tester.hit(find.bySemanticsLabel("Use Dumbbell bench press's 3D picture"));
+    await tester.hit(find.widgetWithText(ValueRow, 'Dumbbell bench press'));
     await tester.hit(find.text('Which body part'));
     expect(find.text('Shoulders'), findsOneWidget);
     await tester.hit(find.text('Chest').last);
@@ -292,7 +297,7 @@ void main() {
     await tester.show(const NewExercisePage());
     await tester.enterText(find.byType(TextField), 'Seated cable row');
     await tester.answer();
-    final like = find.bySemanticsLabel("Use Machine seated cable row's 3D picture");
+    final like = find.widgetWithText(ValueRow, 'Machine seated cable row');
     final muscle = mainMuscle(await tester.core(() => store.exercise(id: row)));
     final said = muscle[0] + muscle.substring(1).toLowerCase();
     expect(find.text('Choose'), findsOneWidget);

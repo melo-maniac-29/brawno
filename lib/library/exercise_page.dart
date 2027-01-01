@@ -295,6 +295,20 @@ class _MovementPageState extends State<MovementPage> {
   late String? _mistake = widget.mistake;
   var _turnable = false;
   var _turned = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Shows the mistake, and the figure with it if that has left the page above.
+  void _show(String? mistake) {
+    setState(() => _mistake = mistake);
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(0);
+    unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+  }
 
   /// 360 high, 220 on a low screen and half of one on its side. Large words under the picture
   /// need room of their own.
@@ -309,48 +323,53 @@ class _MovementPageState extends State<MovementPage> {
     final e = widget.exercise;
     return SubPage(
       top: const PageHead(),
-      child: ListView(
+      // Not a lazy list: the native view must stay while the choices under it are read.
+      child: SingleChildScrollView(
+        controller: _scroll,
         padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          SizedBox(
-            height: _stageHeight(context),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerMove: (_) {
-                    if (_turnable && !_turned) setState(() => _turned = true);
-                  },
-                  child: Semantics(
-                    container: true,
-                    label: '${e.name} in 3D${_turnable ? ', drag to turn' : ''}',
-                    child: ModelView(
-                      e.clipId!,
-                      mistake: _mistake,
-                      onTurnable: (can) => setState(() => _turnable = can),
-                    ),
-                  ),
-                ),
-                if (_turnable && !_turned)
-                  Positioned(
-                    left: 24,
-                    top: 16,
-                    child: IgnorePointer(
-                      child: ExcludeSemantics(
-                        child: Text('Drag to turn', style: AppType.small.copyWith(color: context.colors.dim)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: _stageHeight(context),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerMove: (_) {
+                      if (_turnable && !_turned) setState(() => _turned = true);
+                    },
+                    child: Semantics(
+                      container: true,
+                      label: '${e.name} in 3D${_turnable ? ', drag to turn' : ''}',
+                      child: ModelView(
+                        e.clipId!,
+                        mistake: _mistake,
+                        onTurnable: (can) => setState(() => _turnable = can),
                       ),
                     ),
                   ),
-              ],
+                  if (_turnable && !_turned)
+                    Positioned(
+                      left: 24,
+                      top: 16,
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Text('Drag to turn', style: AppType.small.copyWith(color: context.colors.dim)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Headline(e.name, AppType.part, header: true),
-          ),
-          FormChoices(e, chosen: _mistake, onChoose: (mistake) => setState(() => _mistake = mistake)),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Semantics(header: true, child: Text(e.name, style: AppType.part)),
+            ),
+            FormChoices(e, chosen: _mistake, onChoose: _show),
+          ],
+        ),
       ),
     );
   }
