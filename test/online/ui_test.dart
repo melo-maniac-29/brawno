@@ -202,7 +202,7 @@ void main() {
     await tester.see('1,240 people use it');
     await tester.tapText('Count me as training with it');
     await tester.see('Continue with Google');
-    expect(find.textContaining('Not your email or name'), findsOneWidget);
+    expect(find.textContaining('Not your email.'), findsOneWidget);
     await tester.tapText('Continue with Google');
     await tester.see('When were you born?');
     await tester.tapText('Continue');
@@ -746,7 +746,7 @@ void main() {
 
   testWidgets('only a plan id opens from a link, also while the app is running', (tester) async {
     final service = _service();
-    online = fakeOnline(service);
+    online = await signedInOnce(service);
     final id = 'c' * 32;
     service.answers['GET /v1/plans/$id'] = detail(summary(id: id, title: 'Linked plan'));
     var link = '../me';

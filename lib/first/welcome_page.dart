@@ -1,4 +1,5 @@
 import 'package:fit_app/first/setup_page.dart';
+import 'package:fit_app/online/online.dart';
 import 'package:fit_app/progress/backup_page.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/scene.dart';
@@ -78,10 +79,12 @@ class _WelcomePageState extends State<WelcomePage> {
                   child: Column(
                     children: [
                       BigButton('Find my plan', () => _open(WherePage(_choices), name: wherePageName)),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Text('Free. No account.', style: AppType.small.copyWith(color: c.dim)),
-                      ),
+                      // With the online part one signs in before the first use.
+                      if (online == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text('Free. No account.', style: AppType.small.copyWith(color: c.dim)),
+                        ),
                       QuietAction('I used Brawno before', () => _open(const BackupPage(welcome: true)), centred: true),
                     ],
                   ),

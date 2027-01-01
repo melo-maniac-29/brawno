@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:fit_app/app.dart';
+import 'package:fit_app/online/online.dart';
 import 'package:fit_app/plans/choose_page.dart';
 import 'package:fit_app/plans/plans.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
@@ -176,7 +177,8 @@ class _WherePageState extends State<WherePage> with _Answering<WherePage> {
       foot: Column(
         children: [
           QuietAction('I have my own plan', () => makeOwnPlan(context), centred: true),
-          QuietAction('Skip, I know what to do', _justStart, centred: true),
+          // It starts a workout at once, and with the online part one signs in first.
+          if (online == null) QuietAction('Skip, I know what to do', _justStart, centred: true),
         ],
       ),
     );

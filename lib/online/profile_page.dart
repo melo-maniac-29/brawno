@@ -350,7 +350,8 @@ class _AccountPageState extends State<AccountPage> {
       final navigator = Navigator.of(context);
       final account = online!.accountId!, messenger = ScaffoldMessenger.of(context);
       if (!await attempt(context, act)) return;
-      navigator.pop();
+      // Having left, there is nothing behind this page: the sign-in page stands where the tabs were.
+      online!.locked ? navigator.popUntil((route) => route.isFirst) : navigator.pop();
       if (act == online!.signOut && (team?.owes(account) ?? false)) showNote(messenger, leftAtSignOut);
     } finally {
       _busy = false;
