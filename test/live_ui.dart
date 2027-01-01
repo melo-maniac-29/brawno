@@ -15,7 +15,7 @@ import 'support.dart';
 Finder done() => find.widgetWithText(BigButton, 'Done');
 
 /// The marks of the sets, which open their sheet.
-Finder marks() => find.bySemanticsLabel(RegExp(r', see and change the sets$'));
+Finder marks() => find.bySemanticsLabel(RegExp(r', see and change the sets$')).first;
 
 /// The set pills saying which set one is on.
 Finder onSet(String words) => find.bySemanticsLabel('$words, see and change the sets');

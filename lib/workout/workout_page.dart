@@ -4,8 +4,10 @@ library;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/team/strip.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/ui/page.dart' show isBigText;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,7 +78,7 @@ class WorkoutHeader extends StatelessWidget {
     child: ConstrainedBox(
       constraints: BoxConstraints(minHeight: short ? 48 : 56),
       child: Padding(
-        padding: const EdgeInsets.only(left: 8, right: 24),
+        padding: const EdgeInsets.only(left: 12, right: 24),
         child: Row(
           children: [
             // Read last: back, after Undo and the place in the workout.
@@ -90,9 +92,21 @@ class WorkoutHeader extends StatelessWidget {
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: actions.back,
-                  child: SizedBox.square(
-                    dimension: 48,
-                    child: Center(child: Glyph(Glyphs.down, color: context.colors.ink)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Glyph(Glyphs.down, size: 20, color: context.colors.ink),
+                          // Beside "Undo" on a narrow phone or with large words, the arrow says it.
+                          if (!undo || !(isBigText(context) || MediaQuery.sizeOf(context).width < 360))
+                            Text('Today', style: AppType.weight(500, 15)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

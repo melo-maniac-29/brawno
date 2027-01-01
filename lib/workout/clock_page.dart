@@ -2,11 +2,9 @@
 library;
 
 import 'package:fit_app/library/how.dart';
-import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/page.dart' show isBigText;
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -69,7 +67,6 @@ class ClockPage extends StatelessWidget {
     final change = sides && !secondSide;
     final c = context.colors;
     final size = MediaQuery.sizeOf(context);
-    final large = isBigText(context);
     final header = WorkoutHeader(actions, undo: false, right: placeButton(actions, live.workout!, row));
     final title = readAt(
       1,
@@ -77,11 +74,7 @@ class ClockPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Semantics(
           header: true,
-          child: Text(
-            over ? '$about done' : about,
-            textAlign: TextAlign.center,
-            style: AppType.part.copyWith(color: c.ink),
-          ),
+          child: Text(over ? '$about done' : about, style: AppType.say.copyWith(color: c.dim)),
         ),
       ),
     );
@@ -93,22 +86,14 @@ class ClockPage extends StatelessWidget {
     final what = readAt(
       3,
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-        child: Row(
-          spacing: 16,
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
           children: [
-            if (!large && hasClip(row.exercise.clipId))
-              SetPicture(row.exercise, key: ValueKey(row.exercise.id), height: 132),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  if (line != null) Text(line, style: AppType.text.copyWith(color: c.ink)),
-                  Text(_next(), style: AppType.text.copyWith(color: c.dim)),
-                ],
-              ),
-            ),
+            if (line != null) Text(line, style: AppType.say),
+            Text(_next(), style: AppType.say.copyWith(color: c.dim)),
+            if (howText(row.exercise) != null) QuietAction('How to do it', () => actions.howTo(row)),
           ],
         ),
       ),
@@ -151,7 +136,7 @@ class ClockPage extends StatelessWidget {
                   maxScaleFactor: size.height < 600 ? 1 : 2,
                   child: over
                       ? Semantics(liveRegion: true, child: Headline(ended, AppType.day, header: true))
-                      : Center(child: Headline(said, AppType.time)),
+                      : Headline(said, AppType.time),
                 ),
               ),
             ),

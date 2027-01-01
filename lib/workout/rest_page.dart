@@ -124,16 +124,28 @@ class RestPage extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         TimeLine(1 - restPart(left, rest.fullS)),
+        const SizedBox(height: 10),
+        ExcludeSemantics(
+          child: Text('of ${formatClock(Duration(seconds: rest.fullS))}', style: dim),
+        ),
       ],
     );
+    Widget ruled(Widget child) => Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: child,
+    );
     final then = [
-      readAt(2, what()),
+      ruled(readAt(2, what())),
       if (or != null) readAt(3, _instead(or)),
       readAt(3, TogetherOnRest(actions.together)),
     ];
     // The correction comes before the record, which is said again on the set and the done page.
     final did = [
-      if (done != null && doneAt >= 0) readAt(4, _youDid(context, done, doneAt)),
+      if (done != null && doneAt >= 0) ruled(readAt(4, _youDid(context, done, doneAt))),
       if (record != null) Semantics(liveRegion: true, child: Text(record, style: AppType.weight(600, 16))),
     ];
     final stacked = isBigText(context) || size.width < 340;
@@ -148,18 +160,16 @@ class RestPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              // Wider, so that its words stay on one line.
-              // shortcut: on a narrow phone equal halves, where the longer words take two lines.
-              flex: stacked ? 0 : (size.width < 380 ? 2 : 3),
+              flex: stacked ? 0 : 1,
               fit: FlexFit.tight,
               child: readAt(
                 1,
-                BigButton('30 seconds more', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
+                BigButton('+30 seconds', actions.moreRest, kind: BigKind.second, says: '30 seconds more rest'),
               ),
             ),
-            if (!stacked) const SizedBox(width: 10),
+            if (!stacked) const SizedBox(width: 12) else const SizedBox(height: 8),
             Flexible(
-              flex: stacked ? 0 : 2,
+              flex: stacked ? 0 : 1,
               fit: FlexFit.tight,
               child: readAt(2, BigButton('Skip rest', actions.goNow, kind: BigKind.second)),
             ),
@@ -269,48 +279,46 @@ class RestPage extends StatelessWidget {
       Field.reps => '${value ?? 0} ${isOneSided(exercise.id) ? 'times each side' : 'times'}',
       _ => '${value == null ? '–' : amount.text(value)} ${unitOf(exercise, field).replaceAll('\n', ' ')}'.trim(),
     };
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        spacing: 4,
-        children: [
-          Expanded(
-            child: MergeSemantics(
-              child: Semantics(
-                button: true,
-                label: 'You did $words, change the ${changes(exercise, typed)}',
-                excludeSemantics: true,
-                onTap: () => actions.type(row, at, typed),
-                child: InkWell(
-                  onTap: () => actions.type(row, at, typed),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('You did', style: AppType.small.copyWith(color: context.colors.dim)),
-                        Text(words, style: AppType.text.copyWith(color: context.colors.dim)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+    Widget step(int by) => StepButton(
+      by < 0 ? Glyphs.minus : Glyphs.plus,
+      '${by > 0
+          ? 'More'
+          : field == Field.reps
+          ? 'Fewer'
+          : 'Less'} ${changes(exercise, field)}',
+      () => actions.step(row, at, field, by),
+    );
+    final name = Text('You did', style: AppType.list);
+    final number = MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: 'You did $words, change the ${changes(exercise, typed)}',
+        excludeSemantics: true,
+        onTap: () => actions.type(row, at, typed),
+        child: InkWell(
+          onTap: () => actions.type(row, at, typed),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 84),
+            child: Center(widthFactor: 1, heightFactor: 1, child: Text(words, style: AppType.list)),
           ),
-          for (final by in const [-1, 1])
-            StepButton(
-              by < 0 ? Glyphs.minus : Glyphs.plus,
-              '${by > 0
-                  ? 'More'
-                  : field == Field.reps
-                  ? 'Fewer'
-                  : 'Less'} ${changes(exercise, field)}',
-              () => actions.step(row, at, field, by),
-            ),
-        ],
+        ),
       ),
+    );
+    final steps = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        step(-1),
+        Flexible(child: number),
+        step(1),
+      ],
+    );
+    // With large words or long numbers the steps take a line of their own.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [name, steps],
     );
   }
 }
