@@ -2,6 +2,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/source.dart';
+import 'package:fit_app/progress/stuck.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -131,7 +132,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           if (widget.source.own)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: Text('After your first time, what you lift shows here as a hill that grows.', style: dim),
+              child: Text('After your first time, what you lift shows here as a line.', style: dim),
             ),
         ],
       );
@@ -164,6 +165,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           style: AppType.say,
         ),
       ),
+      if (widget.source.own) NextWeight(e),
       if (measure != null) ...[
         if (points.length < 2 && data.progress.length > 1 && range != 0)
           Padding(
@@ -186,7 +188,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           // The sentence above has said what there is.
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-            child: Text(points.isEmpty ? 'Nothing to draw yet.' : 'Do it again and the hill starts.', style: dim),
+            child: Text(points.isEmpty ? 'Nothing to draw yet.' : 'Do it again and the line starts.', style: dim),
           )
         else
           LineGraph(
@@ -222,6 +224,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             ),
           ),
       ],
+      if (widget.source.own) StuckNote(e, now: widget.now),
       if (records.isNotEmpty) ...[
         const SectionTitle('Your best'),
         for (final record in records) _best(context, e, record, now),
@@ -267,7 +270,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             '${reps == null ? '' : ', ${plural(reps, 'time')}'}.';
       }
       final compared = thenAndNow(e, main, shown, now);
-      if (compared != null) return compared;
+      if (compared != null) return compared.said;
       if (ever.isNotEmpty) {
         final best = ever.reduce((a, b) => (help ? b.value < a.value : b.value > a.value) ? b : a);
         if (said(ever.last.value) != said(best.value)) {

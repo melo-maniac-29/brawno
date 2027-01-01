@@ -64,7 +64,7 @@ void main() {
   core.ProgressPoint lift(int month, int day, int kilos, int times, [int year = 2026]) =>
       point(at(year, month, day), grams: kilos * 1000, weightReps: times, reps: times);
   String? say(List<core.ProgressPoint> points, [Measure measure = Measure.weight, core.Kind? kind]) =>
-      thenAndNow(exercise(kind ?? core.Kind.weightReps), measure, points, now);
+      thenAndNow(exercise(kind ?? core.Kind.weightReps), measure, points, now)?.said;
 
   test('nothing is compared from too little', () {
     expect(say([lift(10, 1, 40, 8)]), isNull);

@@ -253,9 +253,8 @@ class _YouTabState extends State<YouTab> {
     }
     return [
       if (data.lifts.isNotEmpty) ...[
-        SectionTitle(data.stronger ? 'Getting stronger' : 'What you do most'),
-        for (final lift in data.lifts)
-          LiftRow(lift, key: ValueKey(lift.exercise.id), stronger: data.stronger, now: widget.now),
+        SectionTitle(data.stronger ? 'Getting stronger' : 'Your lifts'),
+        for (final lift in data.lifts) LiftRow(lift, key: ValueKey(lift.exercise.id), now: widget.now),
         const SizedBox(height: 16),
       ],
       ValueRow(

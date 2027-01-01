@@ -101,7 +101,7 @@ void main() {
     expect(find.text('1 workout since August'), findsOneWidget);
     expect(find.text('Every star is a workout.'), findsOneWidget);
     expect(find.textContaining('in a row'), findsNothing);
-    expect(find.text('What you do most'), findsNothing, reason: 'nothing in the last 3 months');
+    expect(find.text('Your lifts'), findsNothing, reason: 'nothing in the last 8 weeks');
 
     await tester.core(() async {
       for (final day in [28, 21, 14, 7]) {
@@ -135,58 +135,61 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('getting stronger has the weight now and the gain, and opens the exercise over time', (tester) async {
+  testWidgets('getting stronger says then and now, and opens the exercise over time', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() async {
-      await lifted(DateTime(2026, 10, 3), grams: 17500);
+      await lifted(DateTime(2026, 11, 3), grams: 17500);
+      await lifted(DateTime(2026, 12, 1), grams: 20000);
       await lifted(DateTime(2026, 12, 28, 18), grams: 22500);
       // One that did not grow is not called stronger.
-      await lifted(DateTime(2026, 11, 1), exercise: 'lat-pulldown', grams: 40000);
-      await lifted(DateTime(2026, 12, 1), exercise: 'lat-pulldown', grams: 40000);
+      await lifted(DateTime(2026, 11, 4), exercise: 'lat-pulldown', grams: 40000);
+      await lifted(DateTime(2026, 12, 2), exercise: 'lat-pulldown', grams: 40000);
+      await lifted(DateTime(2026, 12, 20), exercise: 'lat-pulldown', grams: 40000);
     });
     await tester.show(you());
     expect(find.text('Getting stronger'), findsOneWidget);
-    expect(find.text('22.5 kg now, since October'), findsOneWidget);
-    expect(find.text('+5 kg'), findsOneWidget);
-    expect(find.text('Lat pulldown'), findsNothing);
-    final row = said('Dumbbell press, 5 kilograms more, 22.5 kilograms now, since October');
-    expect(row, findsOneWidget);
-    await tester.tapAndAnswer(find.text('+5 kg'));
+    expect(find.text('17.5 kg in November, 22.5 kg now.'), findsOneWidget);
+    expect(find.text('40 kg, 10 times, as in November.'), findsOneWidget);
+    // What went up stands first.
+    expect(
+      tester.getTopLeft(find.text('Dumbbell press')).dy,
+      lessThan(tester.getTopLeft(find.text('Lat pulldown')).dy),
+    );
+    expect(said('Dumbbell press. 17.5 kilograms in November, 22.5 kilograms now.'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('17.5 kg in November, 22.5 kg now.'));
     expect(find.byType(ExerciseHistoryPage), findsOneWidget);
     handle.dispose();
   });
 
-  testWidgets('nothing heavier is what you do most, with the weight of now', (tester) async {
+  testWidgets('nothing heavier is your lifts, and what is less is not compared', (tester) async {
     await tester.core(() async {
-      await lifted(DateTime(2026, 10, 3), grams: 22500);
+      await lifted(DateTime(2026, 11, 3), grams: 22500);
+      await lifted(DateTime(2026, 12, 1), grams: 22500);
       await lifted(DateTime(2026, 12, 28, 18), grams: 20000);
     });
     await tester.show(you());
-    expect(find.text('What you do most'), findsOneWidget);
+    expect(find.text('Your lifts'), findsOneWidget);
     expect(find.text('Getting stronger'), findsNothing);
-    expect(find.text('since October'), findsOneWidget);
-    expect(find.text('20 kg'), findsOneWidget);
+    expect(find.text('20 kg, 10 times, yesterday.'), findsOneWidget);
     expect(find.textContaining('−'), findsNothing);
   });
 
   testWidgets('less help is better and is said so', (tester) async {
     await tester.core(() async {
-      await lifted(DateTime(2026, 10, 3), exercise: 'machine-assisted-pull-up', grams: 30000);
-      await lifted(DateTime(2026, 12, 28, 18), exercise: 'machine-assisted-pull-up', grams: 20000);
+      for (final (month, day, grams) in [(11, 3, 30000), (12, 1, 25000), (12, 28, 20000)]) {
+        await lifted(DateTime(2026, month, day, 18), exercise: 'machine-assisted-pull-up', grams: grams);
+      }
     });
     await tester.show(you());
     expect(find.text('Getting stronger'), findsOneWidget);
-    expect(find.text('−10 kg'), findsOneWidget);
-    expect(find.text('20 kg help now, since October'), findsOneWidget);
+    expect(find.text('30 kg of help in November, 20 kg now.'), findsOneWidget);
   });
 
   testWidgets('a lift done once says the weight and the reps', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 29, 7), grams: 40823, reps: 10));
     await tester.core(() => changeSettings(settings.value.change(pounds: true)));
     await tester.show(you());
-    expect(find.text('10 times, today'), findsOneWidget);
-    expect(find.text('90 lb'), findsOneWidget);
-    expect(find.textContaining('once'), findsNothing);
+    expect(find.text('Once so far: 90 lb, 10 times, today.'), findsOneWidget);
   });
 
   testWidgets('three rows say the most important thing and open', (tester) async {

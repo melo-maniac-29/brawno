@@ -181,9 +181,12 @@ Future<SharedWeek> sharedWeek(DateTime day) async {
 /// The lift that grew most in a calendar year, in grams, with the month it was first done in that year.
 typedef Grown = ({Exercise exercise, int then, int now, int thenMs, List<Point> points});
 
-Future<Grown?> strongestOf(int year) async {
+Future<Grown?> strongestOf(int year) async => (await grownOf(year)).firstOrNull;
+
+/// The lifts that grew in a calendar year, the one that grew most first.
+Future<List<Grown>> grownOf(int year) async {
   final from = DateTime(year).millisecondsSinceEpoch, to = DateTime(year + 1).millisecondsSinceEpoch;
-  Grown? found;
+  final found = <Grown>[];
   for (final done in await store.mostDone(fromMs: from, limit: 8)) {
     final e = done.exercise;
     if (e.kind != Kind.weightReps && e.kind != Kind.bodyweightAdded) continue;
@@ -193,17 +196,17 @@ Future<Grown?> strongestOf(int year) async {
     ];
     if (points.length < 2) continue;
     final then = points.first.weightGrams!, now = points.last.weightGrams!;
-    if (now > then && (found == null || now - then > found.now - found.then)) {
-      found = (
+    if (now > then) {
+      found.add((
         exercise: e,
         then: then,
         now: now,
         thenMs: points.first.startedMs,
         points: series(points, Measure.weight),
-      );
+      ));
     }
   }
-  return found;
+  return found..sort((a, b) => (b.now - b.then) - (a.now - a.then));
 }
 
 /// Added weight is said with its plus.

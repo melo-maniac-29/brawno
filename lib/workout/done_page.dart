@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:fit_app/meet/again.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/progress/going.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/series.dart' show daysBetween;
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -30,7 +32,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// [counts] is false where only the warm-up or a stretch was done, as in You.
-typedef _Data = ({Workout workout, WeekOverview week, Routines routines, bool counts, bool first});
+typedef _Data = ({
+  Workout workout,
+  WeekOverview week,
+  Routines routines,
+  bool counts,
+  bool first,
+  LastSame? last,
+  Going going,
+});
 
 /// "47.5 kg" and "1 h 5 min" as they are said aloud.
 String _spoken(String text) => text
@@ -40,6 +50,22 @@ String _spoken(String text) => text
     .replaceAll(RegExp(r'\bmin\b'), 'minutes')
     .replaceAll(RegExp(r'\b1 h\b'), '1 hour')
     .replaceAll(RegExp(r'\bh\b'), 'hours');
+
+/// "2 more sets than last Tuesday.", of the same workout the time before. Null with fewer now: what
+/// is less is not compared.
+String? sinceLast(LastSame last, int startedMs) {
+  final more = last.setsNow - last.sets;
+  if (more < 0 || last.sets == 0) return null;
+  final then = dayOf(last.startedMs);
+  final ago = daysBetween(last.startedMs, startedMs);
+  final when = switch (ago) {
+    0 => 'earlier the same day',
+    1 => 'the day before',
+    <= 7 => 'last ${weekdayNames[then.weekday - 1]}',
+    _ => 'on ${then.day} ${monthName(then, dayOf(startedMs))}',
+  };
+  return more == 0 ? 'The same number of sets as $when.' : '$more more ${more == 1 ? 'set' : 'sets'} than $when.';
+}
 
 /// What the workout just saved added: the week filling up, what was done and what comes next.
 class DonePage extends StatefulWidget {
@@ -90,6 +116,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
       routines: await routinesWith(week.routines),
       counts: counts,
       first: counts && counted.length == 1,
+      last: await store.sameAsLast(id: widget.id),
+      going: await loadGoing(dayOf(workout.startedMs)),
     );
   }
 
@@ -171,11 +199,12 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     _arrive();
     final c = context.colors;
     final dim = AppType.text.copyWith(color: c.dim);
-    final (:workout, :week, :routines, counts: counted, :first) = data;
+    final (:workout, :week, :routines, counts: counted, :first, :last, :going) = data;
     final day = dayOf(workout.startedMs).weekday - 1;
     final work = [
       for (final e in workout.exercises)
-        if (e.section == Section.workout) (exercise: e.exercise, done: [...e.sets.where((s) => s.doneAtMs != null)]),
+        if (e.section == Section.workout)
+          (exercise: e.exercise, done: [...e.sets.where((s) => s.doneAtMs != null && s.setType != SetType.warmUp)]),
     ];
     final sets = work.fold(0, (sum, e) => sum + e.done.length);
     final minutes = max(1, ((workout.endedMs ?? workout.startedMs) - workout.startedMs) ~/ 60000);
@@ -277,7 +306,12 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
         top: 8,
       ),
+      if (counted && last != null)
+        if (sinceLast(last, workout.startedMs) case final said?) across(Text(said, style: AppType.say), top: 14),
       if (whole) across(Text('That is your whole week.', style: dim), top: 14),
+      // Once a week, on its first workout, and from four weeks on.
+      if (counted && going.weeks.length >= 4 && going.weeks.last == 1)
+        across(Text('That is ${weeksOfText(going)}.', style: dim), top: 14),
       if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 14),
       const SizedBox(height: 12),
       for (final one in records) across(_best(one.exercise, one.set, widget.before[one.exercise.id] ?? const [])),

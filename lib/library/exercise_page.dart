@@ -10,6 +10,7 @@ import 'package:fit_app/plans/plan_page.dart' show sentences;
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
+import 'package:fit_app/progress/stuck.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -236,7 +237,7 @@ class _ExercisePageState extends State<ExercisePage> {
     ].join(', ');
 
     final once = points.length == 1;
-    final compared = once ? 'Do it again and the hill starts.' : thenAndNow(e, measure, data.progress, now);
+    final compared = once ? 'Do it again and the line starts.' : thenAndNow(e, measure, data.progress, now)?.said;
 
     // "30 kg": the number large, its unit small beside it.
     final written = valueText(measure, e, best);
@@ -290,6 +291,7 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
         ),
       ),
+      NextWeight(e),
       if (points.length > 1)
         LineGraph(
           points,
@@ -300,6 +302,7 @@ class _ExercisePageState extends State<ExercisePage> {
           lowerIsBetter: help,
           onOpen: (i) => openExerciseHistory(context, e.id, now: widget.now),
         ),
+      StuckNote(e, now: widget.now),
       all,
     ];
   }

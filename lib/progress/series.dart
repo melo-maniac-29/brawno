@@ -216,10 +216,12 @@ int groundStep(Measure measure) => switch (measure) {
   Measure.distance => 10,
 };
 
+typedef Compared = ({String said, bool up});
+
 /// The best set of the first two weeks of [points] against the best of the last two, as one
 /// sentence. Null with fewer than three workouts over two weeks, and where it is less now: what is
-/// less is not compared.
-String? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, DateTime now) {
+/// less is not compared. [Compared.up] says it went up.
+Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, DateTime now) {
   final of = [
     for (final p in points)
       if (_valueOf(p, measure) != null) p,
@@ -250,12 +252,16 @@ String? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, Date
   final reps = times(later);
   if (said(then) == said(later)) {
     if (reps > times(then)) {
-      return '$was, ${plural(times(then), 'time')} ${when(then.startedMs)}. '
-          '${plural(reps, 'time')} ${recent ? 'now' : when(later.startedMs)}.';
+      return (
+        said:
+            '$was, ${plural(times(then), 'time')} ${when(then.startedMs)}. '
+            '${plural(reps, 'time')} ${recent ? 'now' : when(later.startedMs)}.',
+        up: true,
+      );
     }
     if (reps < times(then)) return null;
-    return '$was, ${reps > 0 ? '${plural(reps, 'time')}, ' : ''}as ${when(then.startedMs)}.';
+    return (said: '$was, ${reps > 0 ? '${plural(reps, 'time')}, ' : ''}as ${when(then.startedMs)}.', up: false);
   }
   if (better(later, then) < 0) return null;
-  return '$was ${when(then.startedMs)}, ${said(later)} ${recent ? 'now' : when(later.startedMs)}.';
+  return (said: '$was ${when(then.startedMs)}, ${said(later)} ${recent ? 'now' : when(later.startedMs)}.', up: true);
 }

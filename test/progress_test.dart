@@ -145,7 +145,7 @@ void main() {
     await tester.core(() => lifted(DateTime(2026, 12, 25, 18)));
     await tester.show(history());
     expect(find.text('Once so far: 20 kg, 10 times.'), findsOneWidget);
-    expect(find.text('Do it again and the hill starts.'), findsOneWidget);
+    expect(find.text('Do it again and the line starts.'), findsOneWidget);
     expect(find.byType(LineGraph), findsNothing);
     expect(find.text('Shows: heaviest set'), findsOneWidget);
     await tester.core(() => lifted(DateTime(2026, 12, 29, 7)));
