@@ -17,6 +17,9 @@ node tool/thumbs/render.mjs ../upstream barbell-squat              # only these
 
 # assets/catalog.json and assets/manifest.json
 python3 -I tool/make_manifest.py ../upstream
+
+# Only when 3D files changed: our copy that the app downloads from
+python3 -I tool/copy_moves.py ../upstream ../moves
 ```
 
 `PAGES` (default 4) sets how many pictures render at once; lower it if memory is short.

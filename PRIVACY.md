@@ -20,9 +20,9 @@ region. It does not send it anywhere and needs no permission for it.
 ## What the app gets from the internet
 
 The files that draw the 3D figure, and in a build with online features what is under
-[Online features](#online-features). Nothing else. It downloads the files from GitHub
-(`raw.githubusercontent.com`, the project
-[talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises)):
+[Online features](#online-features). Nothing else. It downloads the files from our own copy
+of the project [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises), kept at Cloudflare
+(`brawno-moves.pages.dev`):
 
 - when you open an exercise to see it in 3D,
 - during a workout, for the exercise you are on, so that it is ready.
@@ -30,10 +30,9 @@ The files that draw the 3D figure, and in a build with online features what is u
 The files of a few simple stretches and walks come inside the app and are not downloaded.
 
 Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Saved movements**. The app sends nothing about
-you with these requests. As with any download, GitHub receives your IP address, the name of the file, which tells
-it which exercise it is, and the time. GitHub's
-[privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-applies.
+you with these requests. As with any download, Cloudflare receives your IP address, the name of the file,
+which tells it which exercise it is, and the time. Cloudflare's
+[privacy policy](https://www.cloudflare.com/privacypolicy/) applies.
 
 Without internet, everything else works, and you see a picture instead, a moving one for the exercises of the ready plans.
 
