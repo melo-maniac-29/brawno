@@ -2,6 +2,8 @@
 /// after signing out ([Online.locked]). There is no way past it; whoever has workouts can save them.
 library;
 
+import 'dart:async';
+
 import 'package:fit_app/plans/plan_page.dart' show held;
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
@@ -47,11 +49,27 @@ class _GatePageState extends State<GatePage> {
   void initState() {
     super.initState();
     _year.addListener(() => setState(() {}));
+    _looking;
     _look();
+  }
+
+  /// While the page says there is no internet it looks for it, and goes on by itself once it is
+  /// back. Quietly: the page does not change until there is an answer.
+  late final _looking = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_again()));
+
+  Future<void> _again() async {
+    if (_failed != _Failed.offline || _busy) return;
+    try {
+      await online!.api.nonce();
+    } on Object {
+      return;
+    }
+    if (mounted && _failed == _Failed.offline) await _google();
   }
 
   @override
   void dispose() {
+    _looking.cancel();
     _year.dispose();
     super.dispose();
   }

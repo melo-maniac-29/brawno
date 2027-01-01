@@ -166,6 +166,23 @@ void main() {
     expect(find.byType(TabNav), findsOneWidget);
   });
 
+  testWidgets('when the internet is back the page tries again by itself', (tester) async {
+    final service = _service()..offline = true;
+    await tester._new(service);
+    await tester.open();
+    await tester.tapOn(_google);
+    expect(find.text('No internet right now'), findsOneWidget);
+    // Still none: the page stays as it is, and nothing flickers.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.answer();
+    expect(find.text('No internet right now'), findsOneWidget);
+    expect(find.widgetWithText(BigButton, 'Try again'), findsOneWidget);
+    service.offline = false;
+    await tester.pump(const Duration(seconds: 6));
+    await tester.answer();
+    expect(find.byType(TabNav), findsOneWidget);
+  });
+
   for (final (what, answer, heading) in [
     ('a fault of ours', FakeService.error(500, 'internal'), 'We cannot sign you in right now'),
     ('a used-up day', FakeService.error(429, 'daily_limit'), 'We cannot sign you in right now'),
