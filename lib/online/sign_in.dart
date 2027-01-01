@@ -6,7 +6,7 @@ import 'package:fit_app/online/online.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/widgets.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:flutter/services.dart';
@@ -55,32 +55,71 @@ class BirthFields extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      Labelled(
-        'Month',
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: PillButton(
-            month == null ? 'Choose a month' : monthsOfYear[month! - 1],
-            () => _choose(context),
-            trailing: Glyphs.down,
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final line = BorderSide(color: c.line);
+    final chosen = Semantics(
+      button: true,
+      label: 'Month, ${month == null ? 'none chosen' : monthsOfYear[month! - 1]}',
+      excludeSemantics: true,
+      onTap: () => _choose(context),
+      child: InkWell(
+        onTap: () => _choose(context),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          decoration: BoxDecoration(border: Border(bottom: line)),
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(child: Text(month == null ? 'Choose a month' : monthsOfYear[month! - 1], style: AppType.text)),
+              Glyph(Glyphs.down, size: 16, color: c.dim),
+            ],
           ),
         ),
       ),
-      Labelled(
-        'Year',
+    );
+    Widget named(String label, Widget field) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(label, style: AppType.small.copyWith(color: c.dim)),
+        ),
+        field,
+      ],
+    );
+    final monthField = named('Month', chosen);
+    final yearField = named(
+      'Year',
+      Semantics(
+        label: 'Year',
         child: TextField(
           controller: year,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-          decoration: const InputDecoration(hintText: 'Like 1990'),
+          style: AppType.text,
+          decoration: InputDecoration(
+            hintText: 'Like 1990',
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: UnderlineInputBorder(borderSide: line),
+            enabledBorder: UnderlineInputBorder(borderSide: line),
+            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: c.ink, width: 2)),
+          ),
         ),
       ),
-    ],
-  );
+    );
+    // Large words leave no room side by side.
+    return isBigText(context)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [monthField, yearField])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              Expanded(child: monthField),
+              Expanded(child: yearField),
+            ],
+          );
+  }
 }
 
 /// True when signed in, asking to if need be. [why] says what it is for.

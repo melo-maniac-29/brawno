@@ -82,7 +82,7 @@ void main() {
     final before = await tester.core(() => store.workouts(limit: 10));
     await tester._new(_service());
     await tester.open();
-    expect(find.text('One step first.'), findsOneWidget);
+    expect(find.text('One step first'), findsOneWidget);
     expect(find.textContaining('Your workouts stay on this phone.'), findsOneWidget);
     expect(find.text('Save my workouts to a file'), findsOneWidget);
     expect(find.byType(TabNav), findsNothing);
@@ -94,7 +94,7 @@ void main() {
   testWidgets('the sign-in page is short, and what is kept is one tap away', (tester) async {
     await tester._new(_service());
     await tester.open();
-    expect(find.text('Keep your plan.'), findsOneWidget);
+    expect(find.text('Keep your plan'), findsOneWidget);
     expect(
       find.text('Sign in with Google. You only do this once, then Brawno works without internet.'),
       findsOneWidget,
@@ -120,16 +120,13 @@ void main() {
     final vault = FakeVault();
     await tester._new(service, vault: vault);
     await tester.open();
-    expect(find.text('Free. No account.'), findsNothing);
     await tester.tapOn(find.text('Find my plan'));
-    expect(find.text('Skip, I know what to do'), findsNothing);
-    await tester.tapOn(find.text('Gym'));
-    await tester.tapOn(find.bySemanticsLabel('3 days a week'));
     await tester.tapOn(find.text('Next'));
-    await tester.tapOn(find.text('I am new to it'));
+    await tester.tapOn(find.text('Next'));
+    await tester.tapOn(find.text('Show my week'));
     await tester.until(find.text('Use this plan'));
     await tester.tapOn(find.text('Use this plan'));
-    await tester.until(find.text('Keep your plan.'));
+    await tester.until(find.text('Keep your plan'));
     expect(find.byType(TabNav), findsNothing);
     final week = await tester.activeWeek();
 
@@ -137,7 +134,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester._new(service, vault: vault);
     await tester.open();
-    expect(find.text('Keep your plan.'), findsOneWidget);
+    expect(find.text('Keep your plan'), findsOneWidget);
     await tester.tapOn(_google);
     expect(find.byType(TabNav), findsOneWidget);
     expect((await tester.activeWeek()).id, week.id);
@@ -148,7 +145,7 @@ void main() {
     await tester.open();
     await tester.tapOn(_google);
     expect(find.text('You closed Google’s window. Nothing was saved.'), findsOneWidget);
-    expect(find.text('Keep your plan.'), findsOneWidget);
+    expect(find.text('Keep your plan'), findsOneWidget);
   });
 
   testWidgets('no internet has its own page, and Try again goes on', (tester) async {
@@ -156,7 +153,7 @@ void main() {
     await tester._new(service);
     await tester.open();
     await tester.tapOn(_google);
-    expect(find.text('No internet right now.'), findsOneWidget);
+    expect(find.text('No internet right now'), findsOneWidget);
     expect(find.text('Signing in needs it once. Your plan is saved on this phone.'), findsOneWidget);
     expect(find.text('What does Brawno keep?'), findsNothing, reason: 'heading, what to do, button');
     expect(find.byType(TabNav), findsNothing);
@@ -166,12 +163,12 @@ void main() {
   });
 
   for (final (what, answer, heading) in [
-    ('a fault of ours', FakeService.error(500, 'internal'), 'We cannot sign you in right now.'),
-    ('a used-up day', FakeService.error(429, 'daily_limit'), 'We cannot sign you in right now.'),
-    ('too many at once', FakeService.error(429, 'rate_limited'), 'That did not work.'),
-    ('a refused token', FakeService.error(401, 'bad_token'), 'That did not work.'),
-    ('a closed account', FakeService.error(403, 'barred'), 'This account was closed.'),
-    ('someone too young', FakeService.error(403, 'too_young'), 'Brawno is for 16 and over.'),
+    ('a fault of ours', FakeService.error(500, 'internal'), 'We cannot sign you in right now'),
+    ('a used-up day', FakeService.error(429, 'daily_limit'), 'We cannot sign you in right now'),
+    ('too many at once', FakeService.error(429, 'rate_limited'), 'That did not work'),
+    ('a refused token', FakeService.error(401, 'bad_token'), 'That did not work'),
+    ('a closed account', FakeService.error(403, 'barred'), 'This account was closed'),
+    ('someone too young', FakeService.error(403, 'too_young'), 'Brawno is for 16 and over'),
   ]) {
     testWidgets('$what has its own page, without a way past', (tester) async {
       await tester._new(_service()..answers['POST /v1/sessions'] = answer);
@@ -191,7 +188,7 @@ void main() {
     await tester._new(_service(), google: google);
     await tester.open();
     await tester.tapOn(_google);
-    expect(find.text('This phone has no Google account yet.'), findsOneWidget);
+    expect(find.text('This phone has no Google account yet'), findsOneWidget);
     await tester.tapOn(find.text('Open settings'));
     expect(asked, contains('addAccount'));
     google.fails = null;
@@ -213,7 +210,7 @@ void main() {
     await tester._new(_service(), google: FakeGoogle()..fails = PlatformException(code: 'no_google'));
     await tester.open();
     await tester.tapOn(_google);
-    expect(find.text('This phone cannot sign in with Google.'), findsOneWidget);
+    expect(find.text('This phone cannot sign in with Google'), findsOneWidget);
     await tester.tapOn(find.text('Save my workouts to a file'));
     expect(sent.single, startsWith('brawno-backup-'));
   });
@@ -255,7 +252,7 @@ void main() {
     await tester.tapOn(_google);
     await tester.toBorn(year: '2015');
     await tester.tapOn(find.text('Yes, that is right'));
-    expect(find.text('Brawno is for 16 and over.'), findsOneWidget);
+    expect(find.text('Brawno is for 16 and over'), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
     expect(find.byType(TabNav), findsNothing);
   });
@@ -279,7 +276,7 @@ void main() {
     expect(online!.signedIn, isTrue);
     await tester.tapOn(find.text('Sign out'));
     await tester.tapOn(find.descendant(of: find.byType(BottomSheet), matching: find.text('Sign out')));
-    expect(find.text('Signed out.'), findsOneWidget);
+    expect(find.text('Signed out'), findsOneWidget);
     expect(find.text('What does Brawno keep?'), findsNothing);
     expect(find.textContaining('Your workouts are still on this phone'), findsOneWidget);
     expect(find.text('Save my workouts to a file'), findsOneWidget);
@@ -350,7 +347,7 @@ void main() {
     await tester.tapOn(find.text('Restore'));
     await turns();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('One step first.'), findsOneWidget);
+    expect(find.text('One step first'), findsOneWidget);
     await tester.tapOn(_google);
     expect(find.byType(TabNav), findsOneWidget);
     expect(await tester.core(() async => (await store.workouts(limit: 10)).length), 1);
@@ -364,8 +361,8 @@ void main() {
     });
     await tester._new(_service());
     await tester.open();
-    expect(find.text('One step first.'), findsNothing, reason: 'nothing is finished yet');
-    expect(find.text('Keep your plan.'), findsOneWidget);
+    expect(find.text('One step first'), findsNothing, reason: 'nothing is finished yet');
+    expect(find.text('Keep your plan'), findsOneWidget);
     await tester.tapOn(_google);
     await tester.answer();
     expect(find.byType(TabNav), findsNothing, reason: 'the workout is back');
@@ -393,7 +390,7 @@ void main() {
     await tester._new(_service(), google: FakeGoogle()..fails = PlatformException(code: 'no_google'));
     await tester.open(textScale: 2, size: const Size(320, 568));
     await tester.tapOn(_google);
-    expect(find.text('This phone cannot sign in with Google.'), findsOneWidget);
+    expect(find.text('This phone cannot sign in with Google'), findsOneWidget);
   });
 
   for (final (name, fails) in [('the page', null), ('no internet', null), ('no account', 'no_account')]) {
