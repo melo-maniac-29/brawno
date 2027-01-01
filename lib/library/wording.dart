@@ -56,7 +56,7 @@ String muscleGroup(String stored) => switch (stored) {
   _ => stored,
 };
 
-/// "Works your chest, also the front of the shoulders and the triceps."
+/// "Works the chest, also the front of the shoulders and the triceps."
 String worksText(Exercise e) {
   final main = mainMuscle(e);
   if (main.isEmpty) return '';
@@ -69,7 +69,7 @@ String worksText(Exercise e) {
     [final one] => ', also $one',
     [...final rest, final last] => ', also ${rest.join(', ')} and $last',
   };
-  return 'Works your ${plainMuscle(main)}$also.';
+  return 'Works the ${plainMuscle(main)}$also.';
 }
 
 /// Time to get ready for an exercise, by what it needs.

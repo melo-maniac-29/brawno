@@ -15,7 +15,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "brawno", "database_id": "local", "migrations_dir": "migrations" }],
   // One object for each team workout (src/room.rs) and one for each client who has a trainer
   // (src/coach_store.rs). SQLite-backed: the only kind on the free plan. The migrations are deployed
-  // in this order and never renumbered: v1 is live (README.md).
+  // in this order and never renumbered: both are live (README.md).
   "durable_objects": { "bindings": [{ "name": "TEAM", "class_name": "Team" }, { "name": "COACH", "class_name": "Coaching" }] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Team"] },

@@ -9,7 +9,8 @@
 | **1.0.0** | Plans, workouts, exercises, progress and the backup file, in the first look. No online part | [Published](https://github.com/melo-maniac-29/brawno/releases/tag/v1.0.0) on 31 December 2026 |
 | **The next update** | A new look and first start, pictures to share, the muscles of the week and the year; and, in a build given the service, everything [with the online part](features.md#with-the-online-part) | Built. Not published |
 
-The deployed service is older than this source: it has migrations `0001` to `0003`.
+The deployed service is this source, since 1 January 2027: migrations `0001` to `0006`, team workouts and coaching.
+None of those migrations may change any more. Messages wait for the service account key.
 
 ## Before the update can go out
 
@@ -17,13 +18,13 @@ In this order. Each ends with how to see that it is done. None needs a key kept 
 
 - [x] Google: the Drive API, the consent page and the Firebase Android app ([Drive](releasing.md#set-up-google-for-the-drive-backup-once), [messages](releasing.md#set-up-messages-through-google-once)). The owner reports these done; not checked here.
 - [ ] `./check` and `service/check` pass on the commit to be released. See: **Check** is green on `main`.
-- [ ] The website: add the rules page the app opens (`/rules`), a page for planned workout links (`/w/…`), today's
-  [PRIVACY.md](../PRIVACY.md) and today's steps to delete an account. See: each address shows its page on a computer.
+- [x] The website: the rules page the app opens (`/rules`) and a page for planned workout links (`/w/…`).
+- [ ] The website, on the day of the release: today's [PRIVACY.md](../PRIVACY.md) and today's steps to delete an account. See: each address shows its page on a computer.
 - [ ] The service on an address of our own, and somebody who looks at reports. See: that address answers
   `/v1/plans`, and `./review --remote list` runs.
 - [ ] The service account key for messages, given to the service ([step 6](releasing.md#set-up-messages-through-google-once)).
   See: `npx wrangler secret list` names `FCM_SERVICE_ACCOUNT`.
-- [ ] Migrations `0004`, `0005` and `0006`, then the Worker ([deploying](../service/README.md#deploying)). See:
+- [x] Migrations `0004`, `0005` and `0006`, then the Worker ([deploying](../service/README.md#deploying)). See:
   `npx wrangler d1 migrations list DB --remote` has none left, and `/v1/me/inbox` answers `signed_out`, not
   `not_found`.
 - [ ] Give the release build its [online settings](releasing.md#the-online-part-in-a-release). The release workflow
@@ -38,7 +39,6 @@ In this order. Each ends with how to see that it is done. None needs a key kept 
 ## Known gaps
 
 **Planning a workout**
-- A link to a planned workout opens only in the app. The website has no page for it yet.
 - A friend's workout can be chosen only if they have published it as a single workout; their own list is not shared.
 - In a weekly one, the last planned date cannot be moved alone, and no date past it. Who was asked is not asked again
   about a moved date: they are told, and can leave it out.

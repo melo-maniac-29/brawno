@@ -168,7 +168,7 @@ void main() {
     await tester.hit(find.text('open'));
     expect(fake.asked, isEmpty);
     expect(find.byType(PlayerView), findsNothing);
-    expect(find.text('Works your chest.'), findsOneWidget);
+    expect(find.text('Works the chest.'), findsOneWidget);
     expect(find.text('Often done wrong'), findsNothing);
 
     await tester.hit(find.text('Delete this exercise'));
