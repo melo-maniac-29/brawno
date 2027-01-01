@@ -89,6 +89,33 @@ void main() {
     semantics.dispose();
   });
 
+  for (final inset in [34.0, 48.0]) {
+    testWidgets('on a page that keeps clear of the phone\'s bar, the band\'s colour still reaches the edge ($inset)', (
+      tester,
+    ) async {
+      await tester.put(
+        Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                const Expanded(child: SizedBox()),
+                pageFoot(BigButton('Save', () {})),
+              ],
+            ),
+          ),
+        ),
+        bottom: inset,
+      );
+      final band = tester.getRect(find.byType(Band));
+      expect(band.bottom, 780 - inset, reason: 'the word stays clear of the bar');
+      expect(
+        find.byKey(const ValueKey('band ground')),
+        paints..rect(rect: Rect.fromLTWH(0, 0, 360, band.height + inset)),
+        reason: 'no strip of page colour under it',
+      );
+    });
+  }
+
   testWidgets('a band that cannot be pressed is grey, and a long word gets smaller', (tester) async {
     await tester.put(
       const Scaffold(bottomNavigationBar: Band('Choose a weight first, then go on', null)),
@@ -96,10 +123,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(tester.getRect(find.textContaining('Choose')).right, lessThanOrEqualTo(320 - 24));
-    final ground = tester.widget<ColoredBox>(
-      find.descendant(of: find.byType(Band), matching: find.byType(ColoredBox)).first,
-    );
-    expect(ground.color, AppColors.light.up);
+    expect(find.byKey(const ValueKey('band ground')), paints..rect(color: AppColors.light.up));
   });
 
   testWidgets('a page with a main button at its foot has it as a band', (tester) async {

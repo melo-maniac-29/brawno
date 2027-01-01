@@ -98,6 +98,11 @@ class _BandState extends State<Band> {
     final tall = widget.tall && !Band._low(context);
     final above = Band._low(context) ? null : widget.above;
     final below = widget.edge ? MediaQuery.paddingOf(context).bottom : 0.0;
+    // A page that keeps clear of the phone's bar itself leaves a strip under the band: the colour goes on
+    // down through it. Under the tabs nothing of that is seen.
+    // Asked of the screen itself: a SafeArea has taken the inset out of what the page is told.
+    final view = View.of(context);
+    final under = widget.edge && below == 0 ? view.viewPadding.bottom / view.devicePixelRatio : 0.0;
     final style = (tall ? AppType.bandTall : AppType.band).copyWith(color: ink);
     // The word fills the band; a long one gets smaller and stays on its line.
     final word = height - 26 - (above == null ? 0 : 24);
@@ -115,8 +120,9 @@ class _BandState extends State<Band> {
         onTapDown: on ? (_) => _press(true) : null,
         onTapUp: on ? (_) => _press(false) : null,
         onTapCancel: on ? () => _press(false) : null,
-        child: ColoredBox(
-          color: _pressed ? Color.lerp(ground, ink, 0.1)! : ground,
+        child: CustomPaint(
+          key: const ValueKey('band ground'),
+          painter: _Ground(_pressed ? Color.lerp(ground, ink, 0.1)! : ground, under),
           child: Padding(
             padding: EdgeInsets.fromLTRB(24, 6, 24, (tall ? 20 : 16) + below),
             child: SizedBox(
@@ -170,6 +176,20 @@ class _BandState extends State<Band> {
       ),
     );
   }
+}
+
+/// The colour of a band, and of what lies under it down to the screen's edge.
+class _Ground extends CustomPainter {
+  const _Ground(this.color, this.under);
+  final Color color;
+  final double under;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height + under), Paint()..color = color);
+
+  @override
+  bool shouldRepaint(_Ground old) => old.color != color || old.under != under;
 }
 
 /// A big figure with its unit at the foot of its digits, never apart from them. [under] is a second,
