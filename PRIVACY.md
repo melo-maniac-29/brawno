@@ -29,7 +29,7 @@ The files that draw the 3D figure, and in a build with online features what is u
 
 The files of a few simple stretches and walks come inside the app and are not downloaded.
 
-Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Saved 3D pictures**. The app sends nothing about
+Each file is downloaded once, checked, and kept until you delete them under **Settings**, **Saved movements**. The app sends nothing about
 you with these requests. As with any download, GitHub receives your IP address, the name of the file, which tells
 it which exercise it is, and the time. GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
@@ -367,8 +367,10 @@ your trainer stays until another account signs in. Signing in again brings your 
 
 ## Notifications
 
-The alerts at the end of a rest and an hour before a planned workout are made on your phone. Those about what other
-people do come as [messages through Google](#messages-through-google). You can turn each off.
+The alerts at the end of a rest, an hour before a planned workout and, if you say yes to it, on training days are
+made on your phone. The one on training days is worked out from your plan and the times of your last workouts, and
+sends nothing. Those about what other people do come as [messages through Google](#messages-through-google). You can
+turn each off.
 
 ## Deleting
 

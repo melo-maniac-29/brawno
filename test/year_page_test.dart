@@ -1,10 +1,10 @@
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
-import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,20 +51,20 @@ void main() {
     final handle = t.ensureSemantics();
     await train(t, 1);
     await t.show(you());
-    await down(t, find.widgetWithText(ValueRow, 'Your year'));
-    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'Your year'));
+    await down(t, find.widgetWithText(ValueRow, 'Look back'));
+    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'Look back'));
+    await t.tapAndAnswer(find.widgetWithText(ValueRow, 'The last 52 weeks'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.bySemanticsLabel('1 workout, this week. The first of many.'), findsOneWidget);
-    expect(find.bySemanticsLabel('December 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 workout in 1 week. At most 1 in one week.'), findsOneWidget);
     expect(find.text('Year by year'), findsNothing);
     handle.dispose();
   });
 
-  testWidgets('the last 4 weeks: both sides of the body and the parts with the most sets', (t) async {
+  testWidgets('the last 4 weeks: the parts with the most sets', (t) async {
     await train(t, 12);
     await t.show(YearPage(now: () => now));
     await down(t, find.text('Chest'));
-    expect(find.byType(PaintedBody), findsNWidgets(2));
     expect(find.text('12 sets'), findsOneWidget);
     await t.tapAndAnswer(find.text('Chest'));
     expect(find.text('What you train'), findsOneWidget);
@@ -73,10 +73,10 @@ void main() {
   testWidgets('400 workouts: year by year, and the number is that of the marks', (t) async {
     await train(t, 400);
     await t.show(YearPage(now: () => now));
-    final dots = t.widget<MonthDots>(find.byType(MonthDots).first);
+    final bars = t.widget<YearMarks>(find.byType(YearMarks).first);
     final counted = t.widget<Counted>(find.byType(Counted));
-    // One dot for each workout that the number counts.
-    expect(counted.count, dots.months.fold(0, (sum, m) => sum + m.$2));
+    // The bars are of the workouts that the number counts.
+    expect(counted.count, bars.weeks.fold(0, (sum, n) => sum + n));
     expect(find.text('Year by year'), findsOneWidget);
     expect(find.text('2025'), findsOneWidget);
     await t.tapAndAnswer(find.text('Share a picture'));
@@ -105,11 +105,11 @@ void main() {
     final r = await review(t);
     await t.show(YourYearPage(r, now: () => now));
     expect(find.text('Your 2026'), findsOneWidget);
-    expect(find.text('workouts, in 3 weeks'), findsOneWidget);
+    expect(find.text(bound('workouts, in 3 weeks')), findsOneWidget);
     await t.tapAndAnswer(find.text('Next'));
     await t.pumpAndSettle();
     expect(find.text('Dumbbell bench press'), findsOneWidget);
-    expect(find.text('kg. In December it was 20.1.'), findsOneWidget);
+    expect(find.text(bound('In December it was 20.1.')), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
     await t.tapAndAnswer(find.text('Share my year'));
     expect(find.byType(SharePage), findsOneWidget);
@@ -130,10 +130,10 @@ void main() {
   testWidgets('after more than a year away there is no "0 workouts", and the earlier years are there', (t) async {
     await t.core(() => lifted(DateTime(2025, 3, 3, 18)));
     await t.show(you());
-    await down(t, find.text('Earlier years'));
-    expect(find.widgetWithText(ValueRow, 'Your year'), findsNothing);
+    await down(t, find.text('Look back'));
     expect(find.textContaining('0 workouts'), findsNothing);
-    await t.tapAndAnswer(find.text('Earlier years'));
+    await t.tapAndAnswer(find.text('Look back'));
+    await t.tapAndAnswer(find.text('The last 52 weeks'));
     expect(find.byType(YearPage), findsOneWidget);
     expect(find.text('Year by year'), findsOneWidget);
     expect(find.text('2025'), findsOneWidget);

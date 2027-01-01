@@ -64,7 +64,7 @@ void main() {
       await lifted(DateTime(2026, 12, 18), grams: 17500);
     });
     await tester.show(history());
-    expect(find.text('Your best was 22.5 kg, on 3 October.'), findsOneWidget);
+    expect(find.text(bound('Your best was 22.5 kg, on 3 October.')), findsOneWidget);
     expect(find.textContaining('less than'), findsNothing);
   });
 
@@ -83,8 +83,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The first and the latest stand under the line.
-    for (final words in ['3 October', '17.5 kg', '18 December', '22.5 kg']) {
+    // The dates of the first and the latest stand under the line, and the latest value over it.
+    for (final words in ['3 October', '18 December', '22.5 kg']) {
       expect(find.descendant(of: find.byType(LineGraph), matching: find.text(words)), findsOneWidget);
     }
     // Tapping shows one point and opens nothing.
@@ -100,16 +100,23 @@ void main() {
     Future<void> down(String words) =>
         tester.scrollUntilVisible(find.text(words), 100, scrollable: find.byType(Scrollable).first);
     await down('Your best');
-    await down('Heaviest set');
-    expect(find.text('22.5 kg, 8 times'), findsWidgets);
-    await down('Your best single lift, about');
-    expect(find.text('Worked out from 22.5 kg, 8 times'), findsOneWidget);
-    expect(find.text('28.5 kg'), findsOneWidget);
-    await down('Most in one set');
-    expect(find.text('180 kg'), findsOneWidget);
+    expect(find.text(bound('22.5 kg, 8 times')), findsOneWidget);
     await down('Every time');
     await down('22.5 kg: 8');
     await down('17.5 kg: 10');
+    // The rest of the bests have a page of their own, from the row above.
+    await tester.scrollUntilVisible(
+      find.text('Best for each number of times'),
+      -100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tapAndAnswer(find.text('Best for each number of times'));
+    for (final words in ['8 times', '10 times', 'Your best single lift, about', 'Most in one set']) {
+      expect(find.text(words), findsOneWidget);
+    }
+    expect(find.text(bound('17.5 kg')), findsOneWidget);
+    expect(find.text('Worked out from 22.5 kg, 8 times'), findsOneWidget);
+    expect(find.text(bound('28.5 kg')), findsOneWidget);
     handle.dispose();
   });
 
@@ -128,15 +135,15 @@ void main() {
     await tester.tap(find.text('1 year'));
     await tester.answer();
     expect(chosen('1 year'), isTrue);
-    expect(find.text('10 kg in January, 22.5 kg now.'), findsOneWidget);
+    expect(find.text(bound('10 kg in January, 22.5 kg now.')), findsOneWidget);
 
-    await tester.tap(find.text('Shows: heaviest set'));
+    await tester.tap(find.text('Heaviest set'));
     await tester.answer();
     expect(find.text('What to show'), findsOneWidget);
     expect(find.text('Worked out from weight and times'), findsOneWidget);
     expect(find.text('All weight lifted that day'), findsOneWidget);
     await tester.tapAndAnswer(find.text('All weight lifted'));
-    expect(find.text('Shows: all weight lifted'), findsOneWidget);
+    expect(find.text('All weight lifted'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^All weight lifted, 3 entries')), findsOneWidget);
     handle.dispose();
   });
@@ -144,10 +151,10 @@ void main() {
   testWidgets('one time says it was once, two times only say when', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 25, 18)));
     await tester.show(history());
-    expect(find.text('Once so far: 20 kg, 10 times.'), findsOneWidget);
+    expect(find.text(bound('Once so far: 20 kg, 10 times.')), findsOneWidget);
     expect(find.text('Do it again and the line starts.'), findsOneWidget);
     expect(find.byType(LineGraph), findsNothing);
-    expect(find.text('Shows: heaviest set'), findsOneWidget);
+    expect(find.text('Heaviest set'), findsOneWidget);
     await tester.core(() => lifted(DateTime(2026, 12, 29, 7)));
     dataChanged.value++;
     await tester.answer();
@@ -158,8 +165,12 @@ void main() {
     settings.value = initial.change(pounds: true);
     await tester.core(() => lifted(DateTime(2026, 12, 20), grams: 45359));
     await tester.show(history());
-    expect(find.text('Once so far: 100 lb, 10 times.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('100 lb, 10 times'), 100, scrollable: find.byType(Scrollable).first);
+    expect(find.text(bound('Once so far: 100 lb, 10 times.')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(bound('100 lb, 10 times')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
   });
 
   testWidgets('a long history comes a page at a time, without gaps or repeats', (tester) async {
@@ -245,7 +256,7 @@ void main() {
       await store.addBodyWeight(grams: 76500, atMs: at(12, 14));
     });
     await tester.show(BodyWeightPage(now: () => now));
-    expect(find.text('14 December. 1.8 kg less than in October.'), findsOneWidget);
+    expect(find.text(bound('14 December. 1.8 kg less than in October.')), findsOneWidget);
     expect(
       find.bySemanticsLabel('Body weight, 2 entries. First 78.3 kg on 3 October, latest 76.5 kg on 14 December.'),
       findsOneWidget,
@@ -266,7 +277,7 @@ void main() {
     await tester.core(() => store.addBodyWeight(grams: 76500, atMs: at(11, 30)));
     dataChanged.value++;
     await tester.answer();
-    expect(find.text('In the same weeks: dumbbell bench press from 60 to 70 kg.'), findsOneWidget);
+    expect(find.text(bound('In the same weeks: dumbbell bench press from 60 to 70 kg.')), findsOneWidget);
   });
 
   testWidgets('a screen reader steps along the graph and hears each exact value', (tester) async {

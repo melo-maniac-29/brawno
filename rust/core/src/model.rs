@@ -452,6 +452,8 @@ pub struct Settings {
     pub welcomed: bool,
     /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
     pub no_alerts: bool,
+    /// The alert on training days. None until the person was asked or used the switch; off until then.
+    pub training_alert: Option<bool>,
     /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
     /// unit of weight changes.
     pub weight_steps: HashMap<String, i64>,
@@ -468,6 +470,7 @@ impl Default for Settings {
             female_body: false,
             welcomed: false,
             no_alerts: false,
+            training_alert: None,
             weight_steps: HashMap::new(),
         }
     }

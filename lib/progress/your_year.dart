@@ -3,7 +3,9 @@
 library;
 
 import 'package:fit_app/progress/look_back.dart' show usualText;
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
@@ -102,7 +104,7 @@ class _YourYearPageState extends State<YourYearPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: BigButton(
               last ? 'Share my year' : 'Next',
               last ? () => share(year) : () => setState(() => _page = at + 1),
@@ -131,6 +133,7 @@ class _YourYearPageState extends State<YourYearPage> {
 
   Widget _howMany(BuildContext context, String? usual) {
     final review = widget.review;
+    final marks = YearMarksData.year(review.days, review.year, widget.now());
     final said = '${review.count == 1 ? 'workout' : 'workouts'}, in ${plural(review.weeksWith, 'week')}';
     return _said(context, [
       Text('Your ${review.year}', style: AppType.say.copyWith(color: context.colors.dim)),
@@ -141,11 +144,23 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Headline('${review.count}', AppType.time),
+            Headline('${review.count}', AppType.count),
             const SizedBox(height: 12),
-            Text(said, style: AppType.say),
+            Text(bound(said), style: AppType.say),
           ],
         ),
+      ),
+      const SizedBox(height: 40),
+      Semantics(
+        label: marks.spoken,
+        excludeSemantics: true,
+        child: YearMarks(marks.weeks, current: marks.current, height: 120),
+      ),
+      MarkLabels(marks, marksHeight: 120),
+      const SizedBox(height: 16),
+      Text(
+        'One bar for each week, higher with more workouts.',
+        style: AppType.small.copyWith(color: context.colors.dim),
       ),
       if (usual != null) ...[const SizedBox(height: 16), Text(usual, style: AppType.text)],
     ]);
@@ -162,9 +177,19 @@ class _YourYearPageState extends State<YourYearPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Headline(lift.now, AppType.time),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  text: lift.now,
+                  style: AppType.count.copyWith(color: context.colors.ink),
+                  children: [TextSpan(text: '\u00a0${lift.unit}', style: AppType.say)],
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
-            Text('${lift.unit}. ${lift.then}', style: AppType.say),
+            Text(bound(lift.then), style: AppType.say),
           ],
         ),
       ),

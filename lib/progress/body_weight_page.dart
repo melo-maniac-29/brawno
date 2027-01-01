@@ -64,9 +64,9 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
   Widget _body(BuildContext context, ({List<BodyWeight> all, List<_Beside> beside}) data) {
     final all = data.all;
     const title = PageTitle('Body weight');
-    Widget words(String text, TextStyle style) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-      child: Text(text, style: style),
+    Widget words(String text, TextStyle style, [double above = 0]) => Padding(
+      padding: EdgeInsets.fromLTRB(24, above, 24, 8),
+      child: Text(bound(text), style: style),
     );
     if (all.isEmpty) {
       return ListView(children: [title, words('Write it down now and then. You see how it changes.', AppType.say)]);
@@ -119,7 +119,7 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
           weight: true,
           step: settings.value.pounds ? gramsPerPound.round() : 1000,
         ),
-      if (data.beside.where((b) => b.range == range).firstOrNull case final lift?) words(lift.said, AppType.text),
+      if (data.beside.where((b) => b.range == range).firstOrNull case final lift?) words(lift.said, AppType.text, 12),
       RangeWords(range, (r) => setState(() => _range = r)),
       const SizedBox(height: 8),
     ];

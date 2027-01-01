@@ -1,3 +1,4 @@
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
 import 'package:fit_app/ui/dates.dart';
@@ -65,7 +66,7 @@ void main() {
     await open(tester);
     expect(find.text('Pull'), findsOneWidget);
     expect(find.text('Monday 28 December, 18:00 to 18:48'), findsOneWidget);
-    expect(find.text('48 min, 1 set'), findsOneWidget);
+    expect(find.text(bound('48 min, 1 set')), findsOneWidget);
     expect(find.text('“Felt good”'), findsOneWidget);
     expect(find.text('Dumbbell press'), findsOneWidget);
     expect(find.text('22.5 kg: 10'), findsOneWidget);

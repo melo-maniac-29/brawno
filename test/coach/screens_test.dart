@@ -67,9 +67,10 @@ void main() {
     }
   });
 
-  testWidgets('You shows only what the person has, and nothing is asked for someone who has neither', (tester) async {
+  // The rows stand on the Friends tab.
+  testWidgets('only what the person has is shown, and nothing is asked for someone who has neither', (tester) async {
     final phone = await coachingPhone(tester);
-    await tester.load(const Material(child: YouTab()));
+    await tester.load(const Material(child: CoachRows()));
     expect(find.text('My trainer'), findsNothing);
     expect(find.text('My clients'), findsNothing);
     await tester.core(() => phone.part.sync(pull: true));

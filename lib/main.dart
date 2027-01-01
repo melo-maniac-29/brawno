@@ -30,6 +30,7 @@ import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/week/today_page.dart';
+import 'package:fit_app/you/training_alert.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,7 @@ Future<void> main() async {
   }
   await startCoaching();
   unawaited(startDriveBackup());
+  startTrainingAlerts();
   runApp(const FitApp());
 }
 

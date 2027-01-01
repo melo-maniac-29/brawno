@@ -208,6 +208,10 @@ Future<List<ExerciseSession>> exerciseHistory({
 Future<List<ExerciseRecord>> exerciseRecords({required String id}) =>
     RustLib.instance.api.crateApiStoreExerciseRecords(id: id);
 
+/// The most weight done for each number of times.
+Future<List<ExerciseRecord>> recordsByTimes({required String id}) =>
+    RustLib.instance.api.crateApiStoreRecordsByTimes(id: id);
+
 /// One point for each workout with this exercise since `from_ms`, oldest first.
 Future<List<ProgressPoint>> exerciseProgress({required String id, required PlatformInt64 fromMs}) =>
     RustLib.instance.api.crateApiStoreExerciseProgress(id: id, fromMs: fromMs);

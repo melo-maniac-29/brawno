@@ -194,6 +194,43 @@ impl Store {
         Ok(records_of(kind).iter().filter_map(best).collect())
     }
 
+    /// For each number of times done with a weight, the most weight (or the least help), held by the
+    /// one that did it first. Fewest times first.
+    pub fn records_by_times(&self, id: &str) -> Result<Vec<ExerciseRecord>> {
+        let kind = catalog::get(&self.db, id)?.kind;
+        let weighed = [RecordKind::HeaviestWeight, RecordKind::LeastAssistance];
+        let Some(&record) = records_of(kind).iter().find(|r| weighed.contains(r)) else {
+            return Ok(Vec::new());
+        };
+        let mut best = std::collections::BTreeMap::<i64, ExerciseRecord>::new();
+        for set in done_sets(&self.db, id, i64::MIN, (i64::MAX, i64::MAX))? {
+            let (Some(reps), Some(value)) = (set.values.reps, measure(record, kind, &set.values))
+            else {
+                continue;
+            };
+            // No added weight is no best.
+            if value == 0 || reps == 0 {
+                continue;
+            }
+            if best
+                .get(&reps)
+                .is_none_or(|b| beats(record, value, b.value))
+            {
+                best.insert(
+                    reps,
+                    ExerciseRecord {
+                        kind: record,
+                        value,
+                        workout_id: set.workout_id,
+                        started_ms: set.started_ms,
+                        set: set.values,
+                    },
+                );
+            }
+        }
+        Ok(best.into_values().collect())
+    }
+
     /// One point for each finished workout with this exercise since `from_ms`, oldest first.
     pub fn exercise_progress(&self, id: &str, from_ms: i64) -> Result<Vec<ProgressPoint>> {
         let kind = catalog::get(&self.db, id)?.kind;

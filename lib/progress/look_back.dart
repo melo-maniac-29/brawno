@@ -8,6 +8,7 @@ import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year.dart';
+import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
@@ -100,7 +101,7 @@ class LookBackPage extends StatelessWidget {
 
   String get _title {
     final at = now();
-    if (month) return '${monthName(start, at)}.';
+    if (month) return monthName(start, at);
     final end = DateTime(start.year, start.month, start.day + 6);
     return start.month == end.month
         ? '${start.day} to ${end.day} ${monthName(end, at)}'
@@ -108,9 +109,30 @@ class LookBackPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SubPage(
-    top: const PageHead(),
-    child: Loader(of: (start, month), load: _load, builder: _body),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Loader(
+        of: (start, month),
+        load: _load,
+        header: const PageHead(),
+        builder: (context, data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHead(
+              action: data.workouts.isEmpty
+                  ? null
+                  : QuietAction(
+                      'Share',
+                      () => openShare(context, () => month ? _sharedMonth(data) : sharedWeek(start)),
+                      says: month ? 'Share my month' : 'Share my week',
+                      glyph: Glyphs.share,
+                    ),
+            ),
+            Expanded(child: _body(context, data)),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _body(BuildContext context, _Data data) {
@@ -122,23 +144,23 @@ class LookBackPage extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(24, above, 24, 0),
       child: Text(text, style: style ?? AppType.say),
     );
-    if (count == 0) {
-      return ListView(children: [PageTitle(_title), line('No workout in it.')]);
-    }
+    final head = [
+      line('Look back', AppType.say.copyWith(color: c.dim), 12),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+        child: Headline(_title, AppType.question, header: true),
+      ),
+    ];
+    if (count == 0) return ListView(children: [...head, line('No workout in it.')]);
     final minutes = minutesText(Duration(minutes: data.totals.minutes.toInt()));
-    final sets = plural(data.totals.sets.toInt(), 'set');
-    final big = month ? '${plural(days.length, 'day')} you went.' : '${plural(count, 'workout')}.';
+    final sets = data.totals.sets > 0 ? ' ${plural(data.totals.sets.toInt(), 'set')}.' : '';
     final more = (month ? days.length : count) - data.before;
     final bests = data.bests;
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        PageTitle(_title),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Headline(big, AppType.question.copyWith(fontSize: 44)),
-        ),
-        line(data.totals.sets > 0 ? '$minutes. $sets.' : '$minutes.'),
+        ...head,
+        line(bound('${plural(count, 'workout')}. $minutes.$sets')),
         if (!month) _week(context, data.workouts, at),
         if (month) _month(context, data.workouts, at),
         if (data.stronger.isNotEmpty) ...[
@@ -172,13 +194,6 @@ class LookBackPage extends StatelessWidget {
           if (data.before > 0) line('${monthName(_after(-1), at)}: ${plural(data.before, 'day')}.', AppType.text, 12),
         ] else if (data.before > 0 && more >= 0)
           line(more == 0 ? 'The same as the week before.' : '$more more than the week before.', AppType.say, 24),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-          child: BigButton(
-            month ? 'Share my month' : 'Share my week',
-            () => openShare(context, () => month ? _sharedMonth(data) : sharedWeek(start)),
-          ),
-        ),
       ],
     );
   }
@@ -204,25 +219,27 @@ class LookBackPage extends StatelessWidget {
     );
   }
 
+  Widget _letters(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      children: [
+        for (final letter in weekdayLetters)
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                child: Text(letter, style: AppType.small.copyWith(color: context.colors.dim)),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
   /// Seven days, each done one marked.
   Widget _week(BuildContext context, List<WorkoutSummary> workouts, DateTime at) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
     child: Column(
       children: [
-        ExcludeSemantics(
-          child: Row(
-            children: [
-              for (final letter in weekdayLetters)
-                Expanded(
-                  child: Center(
-                    child: FittedBox(
-                      child: Text(letter, style: AppType.small.copyWith(color: context.colors.dim)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        _letters(context),
         Row(
           children: [
             for (var i = 0; i < 7; i++)
@@ -268,6 +285,7 @@ class LookBackPage extends StatelessWidget {
       ),
       child: Column(
         children: [
+          _letters(context),
           for (var i = 0; i < cells.length; i += 7)
             Row(children: [for (final cell in cells.sublist(i, i + 7)) Expanded(child: cell)]),
         ],
@@ -354,6 +372,12 @@ class LookBackDoors extends StatelessWidget {
                 under: monthName(last, at),
                 forward: true,
                 onTap: () => open(LookBackPage.month(DateTime(last.year, last.month), now: now)),
+              ),
+              ValueRow(
+                'The last 52 weeks',
+                under: 'Every workout, and earlier years',
+                forward: true,
+                onTap: () => open(YearPage(now: now)),
               ),
               if (doors.year case final review?)
                 ValueRow(

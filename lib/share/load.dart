@@ -12,7 +12,6 @@ import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
-import 'package:fit_app/ui/painted_body.dart';
 
 /// All workouts from [from] to the end of today. Newest first.
 Future<List<WorkoutSummary>> allWorkouts(DateTime now, {DateTime? from}) => store.workoutsBetween(
@@ -29,10 +28,6 @@ Future<List<WorkoutSummary>> countedWorkouts(DateTime now, {DateTime? from}) asy
 Future<List<DateTime>> trainedDays(DateTime now) async => [
   for (final w in await countedWorkouts(now)) dayOf(w.startedMs),
 ];
-
-/// The muscles worked from [fromMs] up to [toMs], and how red each is.
-Future<Map<String, double>> redBetween(int fromMs, int toMs) async =>
-    redness({for (final m in await store.muscleSets(fromMs: fromMs, toMs: toMs)) m.muscle: m.sets});
 
 Future<SharedWorkout> sharedWorkout(int id) async {
   final workout = await store.workout(id: id);
@@ -57,8 +52,6 @@ Future<SharedWorkout> sharedWorkout(int id) async {
         if (done[row.id]!.isNotEmpty) _row(row.exercise, done[row.id]!),
     ],
     best: await _best(workout),
-    red: await redBetween(workout.startedMs, workout.startedMs + 1),
-    female: settings.value.femaleBody,
   );
 }
 

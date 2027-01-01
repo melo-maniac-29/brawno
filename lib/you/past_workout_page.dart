@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:fit_app/library/how.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/library/exercise_page.dart';
-import 'package:fit_app/library/wording.dart';
+import 'package:fit_app/library/how.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/series.dart' show bound;
 import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/share/load.dart';
 import 'package:fit_app/share/share_page.dart';
@@ -18,10 +18,8 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
-import 'package:fit_app/ui/rows.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/workout/open_workout.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/you/workout_edit_page.dart';
@@ -88,7 +86,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
             ),
             if (widget.source.own)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: BigButton('Do it again', () => openWorkout(context, again: widget.id)),
               ),
           ],
@@ -131,7 +129,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       if (widget.source.own) TrainedWith(widget.id, padding: const EdgeInsets.fromLTRB(24, 0, 24, 8)),
       line(
         Text(
-          '${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}',
+          bound('${timeBetween(workout.startedMs, ended)}${sets == 0 ? '' : ', ${plural(sets, 'set')}'}'),
           style: AppType.say,
         ),
       ),
@@ -193,14 +191,6 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
           );
     final between = rest == null ? '' : 'About ${formatSeconds(rest)} between sets.';
     final said = [work, warmUp, between, row.notes].where((t) => t.isNotEmpty).join('\n');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: PictureRow(
-        listName(e),
-        picture: IgnorePointer(child: ExerciseImage(pictureId(e), height: PictureRow.round)),
-        under: said.isEmpty ? null : said,
-        onTap: open,
-      ),
-    );
+    return ValueRow(listName(e), under: said.isEmpty ? null : said, onTap: open);
   }
 }

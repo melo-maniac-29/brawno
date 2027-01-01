@@ -11,10 +11,9 @@ import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/files.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/page.dart';
-import 'package:fit_app/ui/painted_body.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
-import 'package:fit_app/ui/words.dart';
+import 'package:fit_app/progress/underlined.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,7 +34,7 @@ Future<void> openShare(BuildContext context, Future<Shared> Function() load, {Fu
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharePage(load, company: company)));
 
 const _ground = {Ground.dark: 'Dark', Ground.light: 'Light', Ground.none: 'None', Ground.photo: 'Your photo'};
-const _lookNames = {Look.words: 'Words', Look.best: 'New best', Look.body: 'Body'};
+const _lookNames = {Look.words: 'Words', Look.best: 'New best'};
 const _shape = {Shape.tall: 'Tall', Shape.post: 'Post', Shape.square: 'Square'};
 
 class SharePage extends StatefulWidget {
@@ -112,7 +111,7 @@ class _SharePageState extends State<SharePage> {
   /// The looks there are for this, the chosen one if it is among them.
   static List<Look> _looks(Shared shared, Choices c) => shared is! SharedWorkout || c.ground == Ground.photo
       ? const []
-      : [Look.words, if (shared.best != null && c.on.best) Look.best, if (shared.red.isNotEmpty) Look.body];
+      : [Look.words, if (shared.best != null && c.on.best) Look.best];
 
   Look _look(Shared shared) => _looks(shared, _chosen!).contains(_chosen!.look) ? _chosen!.look : Look.words;
 
@@ -150,7 +149,6 @@ class _SharePageState extends State<SharePage> {
     _busy = true;
     await attempt(context, () async {
       // What is taken is what is on the screen, so everything on it is there first.
-      if (shared case SharedWorkout(:final red, :final female)) await loadBodies(context, red, female: female);
       if (_photo case final photo? when mounted) await precacheImage(photo, context);
       await WidgetsBinding.instance.endOfFrame;
       final png = await pictureOf(_picture.currentContext!.findRenderObject()! as RenderRepaintBoundary);
@@ -275,8 +273,8 @@ class _SharePageState extends State<SharePage> {
           _preview(context, shared),
           if (looks.length > 1)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: ChosenWords(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: UnderWords(
                 {for (final look in looks) look: _lookNames[look]!},
                 _look(shared),
                 (look) => _choose(look: look),

@@ -424,3 +424,33 @@ fn sets_ticked_together_or_long_apart_say_nothing_of_a_rest() {
         assert_eq!(s.rest_taken("press").unwrap(), None, "{gap} s apart");
     }
 }
+
+#[test]
+fn the_best_for_each_number_of_times() {
+    let mut s = gym();
+    // A warm-up is no best, and of two alike the first keeps it.
+    let first = session(&mut s, DEC_28, "press", &[kg(60, 5), kg(20, 10), kg(22, 8)]);
+    warm_up_first(&mut s, first);
+    let second = session(&mut s, JAN_4, "press", &[kg(20, 10), kg(25, 8)]);
+    let found = |s: &Store, id: &str| -> Vec<(i64, i64, i64)> {
+        s.records_by_times(id)
+            .unwrap()
+            .iter()
+            .map(|r| (r.set.reps.unwrap(), r.value, r.workout_id))
+            .collect()
+    };
+    assert_eq!(
+        found(&s, "press"),
+        vec![(8, 25_000, second), (10, 20_000, first)]
+    );
+    // With help, the least of it.
+    let a = session(&mut s, DEC_28 + DAY, "row", &[kg(20, 8), kg(15, 8)]);
+    session(&mut s, JAN_4 + DAY, "row", &[kg(18, 8)]);
+    assert_eq!(found(&s, "row"), vec![(8, 15_000, a)]);
+    // No added weight is no best, and a hold or the body alone has no weight to compare.
+    session(&mut s, DEC_28 + 2 * DAY, "dip", &[times(10)]);
+    session(&mut s, DEC_28 + 3 * DAY, "machine", &[times(10)]);
+    session(&mut s, DEC_28 + 4 * DAY, "plank", &[hold(60)]);
+    assert!(found(&s, "dip").is_empty() && found(&s, "machine").is_empty());
+    assert!(found(&s, "plank").is_empty());
+}

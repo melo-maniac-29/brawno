@@ -266,3 +266,9 @@ Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, Da
   if (better(later, then) < 0) return null;
   return (said: '$was ${when(then.startedMs)}, ${said(later)} ${recent ? 'now' : when(later.startedMs)}.', up: true);
 }
+
+/// [said] with each number held to its unit, so a line never breaks between them.
+String bound(String said) => said
+    .replaceAll(RegExp(r'(?<=\d) (?=(kg|lb|km|mi|m|h|min|times?|weeks?|days?|workouts?|sets?)\b)'), '\u00a0')
+    // Hours and their minutes are one number.
+    .replaceAll(RegExp(r'(?<=\d\u00a0h) (?=\d)'), '\u00a0');

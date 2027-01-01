@@ -39,8 +39,11 @@ class TrainWithOthers extends StatelessWidget {
 }
 
 class AccountRows extends StatelessWidget {
-  const AccountRows({super.key, this.now = DateTime.now});
+  const AccountRows({super.key, this.now = DateTime.now, this.action});
   final DateTime Function() now;
+
+  /// At the right of the row that says who.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -52,11 +55,26 @@ class AccountRows extends StatelessWidget {
         final name = me == null || me.name.isEmpty ? null : me.name;
         return Column(
           children: [
-            _Me(
-              name: name,
-              avatar: me?.avatar ?? '',
-              id: me?.id ?? online!.accountId ?? '',
-              onTap: () => open(ProfilePage(now: now)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+              child: SizedBox(
+                width: double.infinity,
+                // With large words what is to do goes below.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  children: [
+                    _Me(
+                      name: name,
+                      avatar: me?.avatar ?? '',
+                      id: me?.id ?? online!.accountId ?? '',
+                      onTap: () => open(ProfilePage(now: now)),
+                    ),
+                    ?action,
+                  ],
+                ),
+              ),
             ),
             FutureBuilder(
               future: online!.waiting(),
@@ -107,25 +125,23 @@ class _Me extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 80),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            child: Row(
-              spacing: 16,
-              children: [
-                pictureOf(avatar, id, 56),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (name != null) Text(name!, style: AppType.weight(650, 17)),
-                      Text('Your profile', style: AppType.small.copyWith(color: context.colors.dim)),
-                    ],
-                  ),
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              pictureOf(avatar, id, 44),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (name != null) Text(name!, style: AppType.list),
+                    Text('Your profile', style: AppType.small.copyWith(color: context.colors.dim)),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

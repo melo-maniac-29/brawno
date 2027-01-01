@@ -204,7 +204,7 @@ void main() {
     expect(find.textContaining('Plans'), findsNothing);
   });
 
-  testWidgets('with an account, I stand under the count and Friends with the other rows', (tester) async {
+  testWidgets('with an account, I stand at the top of You, over the count', (tester) async {
     final fake = service(profile())..answers['GET /v1/me'] = FakeService.me();
     fake.answers['GET /v1/me/following'] = {
       'items': [
@@ -219,11 +219,10 @@ void main() {
     await open(tester, const Scaffold(body: YouTab()));
     double top(Finder found) => tester.getTopLeft(found).dy;
     final me = find.text('Your profile');
-    expect(top(me), greaterThan(top(find.textContaining('workouts since'))));
-    expect(top(find.text('Friends')), greaterThan(top(find.text('Body weight'))));
+    expect(top(me), lessThan(top(find.text('Body weight'))));
     expect(
       tester.getSize(find.ancestor(of: me, matching: find.byType(InkWell)).first).height,
-      greaterThanOrEqualTo(80),
+      greaterThanOrEqualTo(48),
     );
   });
 

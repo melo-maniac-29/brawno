@@ -1283,6 +1283,9 @@ class Settings {
   /// The person said no to the alert at the end of a rest. Only Settings turns it on again.
   final bool noAlerts;
 
+  /// The alert on training days. None until the person was asked or used the switch; off until then.
+  final bool? trainingAlert;
+
   /// The steps of weight someone chose for an exercise, by its id, in grams. Forgotten when the
   /// unit of weight changes.
   final Map<String, PlatformInt64> weightSteps;
@@ -1296,6 +1299,7 @@ class Settings {
     required this.femaleBody,
     required this.welcomed,
     required this.noAlerts,
+    this.trainingAlert,
     required this.weightSteps,
   });
 
@@ -1311,6 +1315,7 @@ class Settings {
       femaleBody.hashCode ^
       welcomed.hashCode ^
       noAlerts.hashCode ^
+      trainingAlert.hashCode ^
       weightSteps.hashCode;
 
   @override
@@ -1326,6 +1331,7 @@ class Settings {
           femaleBody == other.femaleBody &&
           welcomed == other.welcomed &&
           noAlerts == other.noAlerts &&
+          trainingAlert == other.trainingAlert &&
           weightSteps == other.weightSteps;
 }
 

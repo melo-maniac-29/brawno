@@ -1,20 +1,25 @@
 import 'package:fit_app/app.dart';
-import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/online/account_rows.dart';
 import 'package:fit_app/online/online.dart';
+import 'package:fit_app/progress/backup.dart';
+import 'package:fit_app/progress/backup_page.dart';
+import 'package:fit_app/progress/bests_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
+import 'package:fit_app/progress/drive.dart';
+import 'package:fit_app/progress/going.dart';
+import 'package:fit_app/progress/look_back.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year.dart';
-import 'package:fit_app/progress/year_page.dart';
 import 'package:fit_app/progress/your_year.dart';
-import 'package:fit_app/share/load.dart';
 import 'package:fit_app/progress/you_sections.dart';
+import 'package:fit_app/share/load.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
-import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
+import 'package:fit_app/week/week.dart';
+import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
@@ -23,28 +28,39 @@ import 'package:fit_app/you/calendar_day.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:material_ui/material_ui.dart';
-
-/// Ten years back is as far as a run is counted.
-const _runWeeks = 520;
 
 typedef _Data = ({
   /// The latest workout, or null before the first one.
   WorkoutSummary? last,
-  int run,
 
-  /// The day of every workout that counts: a star each.
-  List<DateTime> days,
+  /// The day of the first one that counts.
+  DateTime? since,
   bool stronger,
   List<Lift> lifts,
   DateTime month,
   List<WorkoutSummary> inMonth,
-  ThisWeek week,
+
+  /// Bests since the first of this month.
+  int bests,
   BodyWeight? weight,
-  YearMarksData? year,
   Review? review,
+
+  /// No copy of the workouts anywhere but here.
+  bool noBackup,
 });
+
+/// Whether nothing was ever backed up. Quiet where that cannot be looked up.
+Future<bool> _noBackup() async {
+  final drive = driveBackup;
+  if (drive != null && (drive.on || drive.lastMs != null)) return false;
+  try {
+    return await lastShared() == null;
+  } on Object catch (e) {
+    debugPrint('Not looked up: $e');
+    return false;
+  }
+}
 
 class YouTab extends StatefulWidget {
   const YouTab({super.key, this.now = DateTime.now});
@@ -68,54 +84,44 @@ class _YouTabState extends State<YouTab> {
     final month = _month;
     final last = (await store.workouts(limit: 1)).firstOrNull;
     final weight = (await latestWeights(rangeStart(3, now))).lastOrNull;
-    final week = await loadThisWeek(now);
     if (last == null) {
       return (
         last: null,
-        run: 0,
-        days: <DateTime>[],
+        since: null,
         stronger: false,
         lifts: <Lift>[],
         month: month,
         inMonth: <WorkoutSummary>[],
-        week: week,
+        bests: 0,
         weight: weight,
-        year: null,
         review: null,
+        noBackup: false,
       );
     }
-    final monday = weekStart(now);
     // All of them, once. The calendar shows every one; the numbers only those that count.
     final all = await allWorkouts(now);
-    final counted = [
+    final days = [
       for (final w in all)
-        if (w.counts) w,
+        if (w.counts) dayOf(w.startedMs),
     ];
-    List<WorkoutSummary> of(List<WorkoutSummary> list, DateTime month) => [
-      for (final w in list)
-        if (dayOf(w.startedMs) case final day when day.year == month.year && day.month == month.month) w,
-    ];
-    final days = [for (final w in counted) dayOf(w.startedMs)];
-    final inMonth = of(all, month);
     final (:stronger, :lifts) = await loadLifts(now);
     return (
       last: last,
-      // Built from the date, so a clock change does not shift a week.
-      run: await store.weeksInARow(
-        weekStartsMs: Int64List.fromList([
-          for (var i = 0; i < _runWeeks; i++)
-            DateTime(monday.year, monday.month, monday.day - 7 * i).millisecondsSinceEpoch,
-        ]),
-      ),
-      days: days,
+      since: days.isEmpty ? null : days.reduce((a, b) => a.isBefore(b) ? a : b),
       stronger: stronger,
       lifts: lifts,
       month: month,
-      inMonth: inMonth,
-      week: week,
+      inMonth: [
+        for (final w in all)
+          if (dayOf(w.startedMs) case final day when day.year == month.year && day.month == month.month) w,
+      ],
+      bests: (await store.bests(
+        fromMs: _thisMonth.millisecondsSinceEpoch,
+        toMs: DateTime(now.year, now.month + 1).millisecondsSinceEpoch,
+      )).length,
       weight: weight,
-      year: YearMarksData.from(days, now),
       review: yearInReview(days, now),
+      noBackup: await _noBackup(),
     );
   }
 
@@ -126,7 +132,7 @@ class _YouTabState extends State<YouTab> {
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  Widget _settings() => QuietAction('Settings', () => _open(const SettingsPage()));
+  Widget _settings() => QuietAction('Settings', () => _open(const SettingsPage()), glyph: Glyphs.settings);
 
   @override
   Widget build(BuildContext context) => Loader(
@@ -141,91 +147,76 @@ class _YouTabState extends State<YouTab> {
             padding: const EdgeInsets.only(bottom: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ..._count(context, data),
-                // What I have with others. Without an account, one row at the end.
-                const CoachRows(),
-                if (data.last == null) ..._nothing(context, data) else ..._training(context, data),
-                if (online case final part? when !part.signedIn) const TrainWithOthers(),
-              ],
+              children: [_top(), if (data.last == null) ..._nothing(data) else ..._training(context, data)],
             ),
           ),
         ),
   );
 
-  /// How many workouts, and since when.
-  List<Widget> _count(BuildContext context, _Data data) {
-    final count = data.days.length;
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-        child: Align(alignment: Alignment.centerRight, child: _settings()),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: count > 0
-            ? Headline(
-                '${plural(count, 'workout')} since '
-                '${monthName(data.days.reduce((a, b) => a.isBefore(b) ? a : b), widget.now())}',
-                AppType.question,
-                header: true,
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  Text('Your first workout starts the count.', style: AppType.say),
-                  BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
-                ],
-              ),
-      ),
-      // Mine first, and what did not work.
-      if (online case final part? when part.signedIn) AccountRows(now: widget.now),
-    ];
+  /// Me and my profile, what did not work, and the way to the settings.
+  Widget _top() {
+    if (online case final part? when part.signedIn) return AccountRows(now: widget.now, action: _settings());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      child: Align(alignment: Alignment.centerRight, child: _settings()),
+    );
   }
 
-  List<Widget> _nothing(BuildContext context, _Data data) => [
+  List<Widget> _nothing(_Data data) => [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Text('Your first workout starts the count.', style: AppType.say),
+          BigButton('Go to my first workout', () => homeTab.value = HomeTab.today.index),
+        ],
+      ),
+    ),
+    // What is true already: the days of this week's plan.
+    _PlanWeek(now: widget.now),
     // The weight can be written down before the first workout.
     _weightRow(data),
-    if (online?.signedIn ?? false) const PeopleRow(),
   ];
 
   List<Widget> _training(BuildContext context, _Data data) {
     final now = widget.now();
     final month = _month;
     final last = data.last!;
-    final low = data.week.low;
-    final sets = data.week.muscles.fold(0, (sum, m) => sum + m.sets);
-    final String muscles;
-    if (low != null) {
-      final (said, next) = lowText(low, now);
-      muscles = [said, ?next].join(' ').replaceFirst(RegExp(r'\.$'), '');
-    } else {
-      muscles = sets == 0 ? 'Nothing yet since Monday' : '${plural(sets, 'set')} since Monday';
-    }
+    // Too few points say nothing as a line.
+    final noLine = data.lifts.isNotEmpty && data.lifts.every((l) => !LiftRow.draws(l));
     return [
+      GoingPart(now: widget.now, since: data.since),
       if (data.lifts.isNotEmpty) ...[
-        SectionTitle(data.stronger ? 'Getting stronger' : 'Your lifts'),
-        for (final lift in data.lifts) LiftRow(lift, key: ValueKey(lift.exercise.id), now: widget.now),
-        const SizedBox(height: 16),
+        const _Rule(),
+        _Title(
+          data.stronger ? 'Getting stronger' : 'Your lifts',
+          action: QuietAction(
+            'All',
+            () => _open(LiftsPage(now: widget.now)),
+            says: 'All your exercises',
+            glyph: Glyphs.forward,
+          ),
+        ),
+        for (final (i, lift) in data.lifts.indexed)
+          LiftRow(lift, key: ValueKey(lift.exercise.id), now: widget.now, line: i > 0),
+        if (noLine)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Text(
+              'After a few more workouts, each lift gets a line here that shows where it is going.',
+              style: AppType.small.copyWith(color: context.colors.dim),
+            ),
+          ),
       ],
-      ValueRow(
-        'All workouts',
-        under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',
-        onTap: () => _open(WorkoutsPage(now: widget.now)),
-      ),
-      _weightRow(data),
-      ValueRow(
-        'Muscles this week',
-        under: muscles,
-        onTap: () => _open(MusclesPage(now: widget.now)),
-      ),
+      BodyPartsPart(now: widget.now),
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 8, 0),
+        padding: const EdgeInsets.fromLTRB(24, 24, 8, 0),
         child: Row(
           children: [
             Expanded(
-              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.weight(600, 23))),
+              child: Semantics(header: true, child: Text(monthName(month, now), style: AppType.part)),
             ),
             IconButton(
               tooltip: 'Previous month',
@@ -240,27 +231,41 @@ class _YouTabState extends State<YouTab> {
           ],
         ),
       ),
-      if (data.run >= 2)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text(
-            '${data.run} weeks in a row with a workout',
-            style: AppType.small.copyWith(color: context.colors.dim),
-          ),
-        ),
       // The month on screen may be newer than what is loaded.
       _Calendar(month: month, now: now, workouts: data.month == month ? data.inMonth : const [], open: _openDay),
-      const SizedBox(height: 10),
+      const SizedBox(height: 16),
+      ValueRow(
+        'All workouts',
+        under: 'The last one: ${last.name}, ${relativeDay(dayOf(last.startedMs), now, inText: true)}',
+        forward: true,
+        onTap: () => _open(WorkoutsPage(now: widget.now)),
+      ),
+      ValueRow(
+        'Your bests',
+        under: data.bests == 0 ? 'Every best you have had' : '${data.bests} new this month',
+        forward: true,
+        onTap: () => openBests(context, now: widget.now),
+      ),
       if (data.review case final review?)
         ValueRow('Your ${review.year}', onTap: () => _open(YourYearPage(review, now: widget.now)), forward: true),
-      // The month says which days, the year says how it goes.
-      if (data.year case final year?)
-        ValueRow(
-          year.count > 0 ? 'Your year' : 'Earlier years',
-          onTap: () => _open(YearPage(now: widget.now)),
-          forward: true,
+      ValueRow(
+        'Look back',
+        under: 'Your week, your month, your year',
+        forward: true,
+        onTap: () => openLookBack(context, now: widget.now),
+      ),
+      _weightRow(data),
+      if (data.noBackup)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Your workouts are only on this phone.', style: AppType.small.copyWith(color: context.colors.dim)),
+              QuietAction('Make a backup', () => _open(const BackupPage())),
+            ],
+          ),
         ),
-      if (online?.signedIn ?? false) const PeopleRow(),
     ];
   }
 
@@ -269,11 +274,12 @@ class _YouTabState extends State<YouTab> {
     var said = 'Not written down yet';
     if (weight != null) {
       final day = relativeDay(dayOf(weight.atMs), widget.now(), inText: true);
-      said = '${weightText(weight.grams)}, ${day == 'today' || day == 'yesterday' ? day : 'on $day'}';
+      said = bound('${weightText(weight.grams)}, ${day == 'today' || day == 'yesterday' ? day : 'on $day'}');
     }
     return ValueRow(
       'Body weight',
       under: said,
+      forward: true,
       onTap: () => openBodyWeight(context, now: widget.now),
     );
   }
@@ -292,6 +298,65 @@ class _YouTabState extends State<YouTab> {
     }
     await openPastWorkout(context, id, now: widget.now);
   }
+}
+
+/// This week's days of the plan, before the first workout. Nothing without a plan.
+class _PlanWeek extends StatelessWidget {
+  const _PlanWeek({required this.now});
+  final DateTime Function() now;
+
+  @override
+  Widget build(BuildContext context) => Loader(
+    part: true,
+    load: () => viewOverview(now()),
+    builder: (context, week) {
+      final days = barDays(week);
+      if (days.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Text(bound('This week: ${plural(days.length, 'workout')} in your plan.'), style: AppType.say),
+            DayBars(barMarks(days, now().weekday - 1), from: weekStart(now()), onTap: null),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _Rule extends StatelessWidget {
+  const _Rule();
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(height: 1, margin: const EdgeInsets.fromLTRB(24, 24, 24, 0), color: context.colors.line);
+}
+
+/// The name of a part, with at most one thing to do at its right.
+class _Title extends StatelessWidget {
+  const _Title(this.text, {required this.action});
+  final String text;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [
+          Semantics(header: true, child: Text(text, style: AppType.part)),
+          action,
+        ],
+      ),
+    ),
+  );
 }
 
 /// The month as a grid.

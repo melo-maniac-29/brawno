@@ -28,6 +28,7 @@ import 'package:fit_app/workout/note_sheet.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:fit_app/you/training_alert.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// [counts] is false where only the warm-up or a stretch was done, as in You.
@@ -314,6 +315,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
           top: 14,
         ),
       if (workout.notes.isNotEmpty) across(Text('“${workout.notes}”', style: AppType.text), top: 18),
+      TrainingAsk(widget.id),
       if (small) across(actions, top: 14),
       const SizedBox(height: 16),
     ];

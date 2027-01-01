@@ -45,6 +45,9 @@ void main() {
     }
 
     // All three looks are on the page itself, one tap each.
+    await tester.scrollUntilVisible(find.text('Dark'), 80, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Dark'));
+    await tester.pumpAndSettle();
     for (final look in ['As the phone', 'Light', 'Dark']) {
       expect(find.text(look), findsOneWidget);
     }
@@ -57,11 +60,13 @@ void main() {
       reason: 'the look shown is the one in use',
     );
 
-    await set('Weight', 'lb');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    await set('Weights in', 'lb');
     expect((await reopened(tester)).pounds, isTrue);
-    await set('Distance', 'miles');
+    await set('Distances in', 'miles');
     expect((await reopened(tester)).miles, isTrue);
-    await set('3D figure', 'Woman');
+    await set('Figure', 'Woman');
     expect((await reopened(tester)).femaleBody, isTrue);
     await tester.scrollUntilVisible(
       find.text('Screen stays on while I train'),
@@ -95,7 +100,7 @@ void main() {
     expect(find.text('2:00'), findsOneWidget);
   });
 
-  testWidgets('the saved 3D pictures say how much, and are deleted only after asking', (tester) async {
+  testWidgets('the saved movements say how much, and are deleted only after asking', (tester) async {
     final file = File('${downloads.path}/clips/a.bin');
     await tester.core(() async {
       await file.create(recursive: true);
@@ -103,27 +108,30 @@ void main() {
     });
     await tester.show(const SettingsPage());
     Future<void> row() =>
-        tester.scrollUntilVisible(find.text('Saved 3D pictures'), 80, scrollable: find.byType(Scrollable).first);
+        tester.scrollUntilVisible(find.text('Saved movements'), 80, scrollable: find.byType(Scrollable).first);
     await row();
     expect(find.text('2.5 MB'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
+    await tester.tapAndAnswer(find.text('Saved movements'));
     expect(find.text('They load again with internet.'), findsOneWidget);
     await tester.tapAndAnswer(find.text('Keep them'));
     expect(file.existsSync(), isTrue);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
+    await tester.tapAndAnswer(find.text('Saved movements'));
     await tester.tapAndAnswer(find.text('Delete'));
     expect(file.existsSync(), isFalse);
     await row();
     expect(find.text('None'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('Saved 3D pictures'));
-    expect(find.text('Delete saved 3D pictures?'), findsNothing, reason: 'nothing to delete, so no button');
+    await tester.tapAndAnswer(find.text('Saved movements'));
+    expect(find.text('Delete saved movements?'), findsNothing, reason: 'nothing to delete, so no button');
   });
 
-  testWidgets('the backup row says when, and that the workouts are only here', (tester) async {
+  testWidgets('backup is first, says where the workouts are, and keeps every way to save them', (tester) async {
     await tester.show(const SettingsPage());
-    await tester.scrollUntilVisible(find.text('Backup'), 80, scrollable: find.byType(Scrollable).first);
     expect(find.text('Never'), findsOneWidget);
-    expect(find.text('Your workouts are only on this phone'), findsOneWidget);
+    expect(find.text('Your workouts are only on this phone.'), findsOneWidget);
+    for (final row in ['Make a backup file', 'A table of all sets', 'Bring a backup back']) {
+      expect(find.text(row), findsOneWidget);
+    }
+    expect(tester.getTopLeft(find.text('Backup')).dy, lessThan(tester.getTopLeft(find.text('Workouts')).dy));
   });
 
   testWidgets('privacy opens from the app itself, and says what the file says', (tester) async {

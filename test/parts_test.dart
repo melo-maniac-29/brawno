@@ -304,8 +304,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.show(PastWorkoutPage(id: id));
-    // The design the owner saw has a small round picture in each row, here as on Today and Done.
-    expect(find.byType(ExerciseImage), findsWidgets);
+    // In the new look a list of exercises is words only.
+    expect(find.byType(ExerciseImage), findsNothing);
   });
 
   testWidgets('a session of only a warm-up is saved without counting sets', (tester) async {

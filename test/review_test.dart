@@ -12,6 +12,7 @@ import 'package:fit_app/workout/routine_editor.dart';
 import 'package:fit_app/workout/sections.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,9 +114,9 @@ void main() {
       warmed = await done([0]);
     });
     await tester.show(PastWorkoutPage(id: trained));
-    expect(find.text('1 min, 1 set'), findsOneWidget);
+    expect(find.text(bound('1 min, 1 set')), findsOneWidget);
     await tester.show(PastWorkoutPage(id: warmed, key: const ValueKey('warm-up only')));
-    expect(find.text('1 min'), findsOneWidget);
+    expect(find.text(bound('1 min')), findsOneWidget);
     expect(find.textContaining('0 sets'), findsNothing);
   });
 
@@ -152,7 +153,7 @@ void main() {
     });
     await tester.show(const Scaffold(body: YouTab()));
     await tester.answer();
-    expect(find.textContaining('20 kg, 10 times'), findsOneWidget);
+    expect(find.textContaining(bound('20 kg, 10 times')), findsOneWidget);
     expect(find.textContaining('15 times'), findsNothing);
   });
 

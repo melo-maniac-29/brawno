@@ -1,8 +1,13 @@
 // The You tab: a night of stars, what got stronger, then the rows and the month.
+import 'dart:io';
+
 import 'package:fit_app/app.dart';
+import 'package:fit_app/progress/backup.dart';
+import 'package:fit_app/progress/you_sections.dart';
+import 'package:fit_app/progress/bests_page.dart';
 import 'package:fit_app/progress/body_weight_page.dart';
+import 'package:fit_app/progress/look_back.dart';
 import 'package:fit_app/progress/history_page.dart';
-import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
 import 'package:fit_app/ui/parts.dart';
@@ -10,6 +15,7 @@ import 'package:fit_app/week/week.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/workouts_page.dart';
 import 'package:fit_app/you/you_tab.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -98,7 +104,7 @@ void main() {
   testWidgets('every workout is counted once, with the weeks in a row by the month', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 8, 3, 18)));
     await tester.show(you());
-    expect(find.text('1 workout since August'), findsOneWidget);
+    expect(said('1 workout since August'), findsOneWidget);
     expect(find.textContaining('in a row'), findsNothing);
     expect(find.text('Your lifts'), findsNothing, reason: 'nothing in the last 8 weeks');
 
@@ -111,9 +117,9 @@ void main() {
     await tester.show(you());
     tester.view.physicalSize = const Size(360, 2400);
     await tester.answer();
-    expect(find.text('5 workouts since August'), findsOneWidget);
-    expect(find.text('4 weeks in a row with a workout'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'\d+ workouts')), findsOneWidget, reason: 'the count is said once');
+    expect(said('5 workouts since August'), findsOneWidget);
+    expect(find.text('4 weeks in a row.'), findsOneWidget);
+    expect(said(RegExp(r'\d+ workouts')), findsOneWidget, reason: 'the count is said once');
   });
 
   testWidgets('a warm-up alone does not count, stretches alone do', (tester) async {
@@ -127,7 +133,7 @@ void main() {
       await parts(DateTime(2026, 12, 2, 18), [part(core.Section.stretch, bench)], did: {core.Section.stretch});
     });
     await tester.show(you());
-    expect(said('1 workout since December'), findsOneWidget);
+    expect(said('1 workout since 2 December'), findsOneWidget);
     expect(said('Wednesday 2 December, Parts'), findsOneWidget);
     // The calendar has every workout; only the numbers leave a warm-up out.
     expect(said('Tuesday 1 December, Parts'), findsOneWidget);
@@ -147,15 +153,15 @@ void main() {
     });
     await tester.show(you());
     expect(find.text('Getting stronger'), findsOneWidget);
-    expect(find.text('17.5 kg in November, 22.5 kg now.'), findsOneWidget);
-    expect(find.text('40 kg, 10 times, as in November.'), findsOneWidget);
+    expect(find.text(bound('17.5 kg in November, 22.5 kg now.')), findsOneWidget);
+    expect(find.text(bound('40 kg, 10 times, as in November.')), findsOneWidget);
     // What went up stands first.
     expect(
       tester.getTopLeft(find.text('Dumbbell press')).dy,
       lessThan(tester.getTopLeft(find.text('Lat pulldown')).dy),
     );
     expect(said('Dumbbell press. 17.5 kilograms in November, 22.5 kilograms now.'), findsOneWidget);
-    await tester.tapAndAnswer(find.text('17.5 kg in November, 22.5 kg now.'));
+    await tester.tapAndAnswer(find.text(bound('17.5 kg in November, 22.5 kg now.')));
     expect(find.byType(ExerciseHistoryPage), findsOneWidget);
     handle.dispose();
   });
@@ -169,7 +175,7 @@ void main() {
     await tester.show(you());
     expect(find.text('Your lifts'), findsOneWidget);
     expect(find.text('Getting stronger'), findsNothing);
-    expect(find.text('20 kg, 10 times, yesterday.'), findsOneWidget);
+    expect(find.text(bound('20 kg, 10 times, yesterday.')), findsOneWidget);
     expect(find.textContaining('−'), findsNothing);
   });
 
@@ -181,14 +187,14 @@ void main() {
     });
     await tester.show(you());
     expect(find.text('Getting stronger'), findsOneWidget);
-    expect(find.text('30 kg of help in November, 20 kg now.'), findsOneWidget);
+    expect(find.text(bound('30 kg of help in November, 20 kg now.')), findsOneWidget);
   });
 
   testWidgets('a lift done once says the weight and the reps', (tester) async {
     await tester.core(() => lifted(DateTime(2026, 12, 29, 7), grams: 40823, reps: 10));
     await tester.core(() => changeSettings(settings.value.change(pounds: true)));
     await tester.show(you());
-    expect(find.text('Once so far: 90 lb, 10 times, today.'), findsOneWidget);
+    expect(find.text(bound('Once so far: 90 lb, 10 times, today.')), findsOneWidget);
   });
 
   testWidgets('three rows say the most important thing and open', (tester) async {
@@ -199,11 +205,13 @@ void main() {
     tester.view.physicalSize = const Size(360, 2400);
     await tester.answer();
     expect(find.text('The last one: Upper, yesterday'), findsOneWidget);
-    expect(find.text('Not much for legs yet. Thursday is Legs'), findsOneWidget);
-    expect(find.text('81.5 kg, on 1 December'), findsOneWidget);
+    expect(find.text('What you train'), findsOneWidget);
+    expect(find.text('Muscles this week'), findsNothing);
+    expect(find.text(bound('81.5 kg, on 1 December')), findsOneWidget);
     for (final (row, page) in [
       ('All workouts', WorkoutsPage),
-      ('Muscles this week', MusclesPage),
+      ('Your bests', BestsPage),
+      ('Look back', LookBackDoors),
       ('Body weight', BodyWeightPage),
     ]) {
       await tester.tapAndAnswer(find.widgetWithText(ValueRow, row));
@@ -219,7 +227,6 @@ void main() {
     await tester.show(you());
     tester.view.physicalSize = const Size(360, 2400);
     await tester.answer();
-    expect(find.text('Nothing yet since Monday'), findsOneWidget);
     expect(find.text('Not written down yet'), findsOneWidget);
   });
 
@@ -255,5 +262,29 @@ void main() {
       await tester.show(const SizedBox());
     }
     handle.dispose();
+  });
+
+  testWidgets('a backup is asked for only where there is none, and All lists every exercise', (tester) async {
+    final folder = Directory.systemTemp.createTempSync('documents');
+    final before = documentsFolder;
+    documentsFolder = () async => folder;
+    addTearDown(() => documentsFolder = before);
+    await tester.core(() async {
+      await lifted(DateTime(2026, 12, 28, 18));
+      await lifted(DateTime(2025, 1, 6, 18), exercise: 'lat-pulldown');
+    });
+    await tester.show(you());
+    await tester.tapAndAnswer(find.bySemanticsLabel('All your exercises'));
+    expect(find.byType(LiftsPage), findsOneWidget);
+    // Also what was last done long ago.
+    expect(find.text('Lat pulldown'), findsOneWidget);
+    await tester.tapAndAnswer(find.byTooltip('Back'));
+    await down(tester, find.text('Make a backup'));
+    expect(find.text('Your workouts are only on this phone.'), findsOneWidget);
+
+    File('${folder.path}/last-backup').writeAsStringSync('1');
+    dataChanged.value++;
+    await tester.answer();
+    expect(find.text('Make a backup'), findsNothing);
   });
 }
