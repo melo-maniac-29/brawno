@@ -65,6 +65,18 @@ void main() {
     return count;
   }
 
+  testWidgets('a picture in a row is decoded at the size shown, a large one whole', (tester) async {
+    const dense = MediaQuery(data: MediaQueryData(devicePixelRatio: 3), child: ExerciseImage('a', height: 44));
+    await tester.pumpWidget(app(const Center(child: dense)));
+    final small = tester.widget<Image>(find.byType(Image)).image;
+    expect(
+      small,
+      isA<ResizeImage>().having((i) => i.height, 'height', 132).having((i) => i.allowUpscaling, 'up', false),
+    );
+    await tester.pumpWidget(app(const Center(child: SizedBox(height: 300, child: ExerciseImage('a')))));
+    expect(tester.widget<Image>(find.byType(Image)).image, isA<AssetImage>());
+  });
+
   testWidgets('plays the loop when there is one', (tester) async {
     await tester.pumpWidget(app(const Center(child: ExerciseImage('a', height: 80, moving: true))));
     expect(await changes(tester), greaterThan(2));

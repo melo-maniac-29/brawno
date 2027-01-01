@@ -190,8 +190,12 @@ class ExerciseImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = Image.asset(
-      'assets/thumbs/$id.webp',
+    final file = AssetImage('assets/thumbs/$id.webp');
+    final still = Image(
+      // A still is 283 high and a row shows it 44: decoded whole it holds many times the memory.
+      image: height == null
+          ? file
+          : ResizeImage(file, height: (height! * MediaQuery.devicePixelRatioOf(context)).ceil(), allowUpscaling: false),
       height: height,
       fit: BoxFit.contain,
       alignment: Alignment.bottomCenter,
