@@ -13,7 +13,75 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is stored about someone who signs in, in one sentence.
-const whatIsStored = 'Brawno keeps an ID from Google and the month you turn 18. Not your email or name.';
+const whatIsStored = 'Brawno keeps an ID from Google, the month you turn 18 and the weeks you used it. Not your email.';
+
+/// A month and year of birth.
+typedef Birth = ({int year, int month});
+
+/// What was chosen and typed, or null while it is not a date.
+Birth? birthOf(int? month, String typed) {
+  final year = int.tryParse(typed);
+  if (month == null || year == null || year < 1900 || year > DateTime.now().year) return null;
+  return (year: year, month: month);
+}
+
+const monthsOfYear = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// The month, chosen from the twelve names, and the year, typed.
+class BirthFields extends StatelessWidget {
+  const BirthFields({super.key, required this.month, required this.year, required this.onMonth});
+  final int? month;
+  final TextEditingController year;
+  final ValueChanged<int> onMonth;
+
+  Future<void> _choose(BuildContext context) async {
+    final chosen = await choose(context, 'Month of birth', [
+      for (final (i, name) in monthsOfYear.indexed) (name, i + 1),
+    ], current: month);
+    if (chosen != null && context.mounted) onMonth(chosen);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      Labelled(
+        'Month',
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: PillButton(
+            month == null ? 'Choose a month' : monthsOfYear[month! - 1],
+            () => _choose(context),
+            trailing: Glyphs.down,
+          ),
+        ),
+      ),
+      Labelled(
+        'Year',
+        child: TextField(
+          controller: year,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+          decoration: const InputDecoration(hintText: 'Like 1990'),
+        ),
+      ),
+    ],
+  );
+}
 
 /// True when signed in, asking to if need be. [why] says what it is for.
 Future<bool> ensureSignedIn(BuildContext context, String why, {String title = 'Sign in'}) async {
@@ -58,12 +126,7 @@ class _SignInState extends State<_SignIn> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// The month and year typed, or null if they are not yet a date.
-  ({int year, int month})? get _birth {
-    final year = int.tryParse(_year.text);
-    if (_month == null || year == null || year < 1900 || year > DateTime.now().year) return null;
-    return (year: year, month: _month!);
-  }
+  Birth? get _birth => birthOf(_month, _year.text);
 
   Future<void> _google() => _run(() async {
     final token = await online!.askGoogle();
@@ -92,28 +155,6 @@ class _SignInState extends State<_SignIn> {
     if (mounted) Navigator.pop(context, true);
   });
 
-  Future<void> _chooseMonth() async {
-    final chosen = await choose(context, 'Month of birth', [
-      for (final (i, name) in _months.indexed) (name, i + 1),
-    ], current: _month);
-    if (chosen != null && mounted) setState(() => _month = chosen);
-  }
-
-  static const _months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -134,29 +175,10 @@ class _SignInState extends State<_SignIn> {
                   Text(whatIsStored, style: TextStyle(color: c.dim))
                 else ...[
                   Text(
-                    'Only the month you turn 18 is kept. You have to be 13 or older.',
+                    'Brawno is for 16 and over. Only the month you turn 18 is kept.',
                     style: TextStyle(color: c.dim),
                   ),
-                  Labelled(
-                    'Month',
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: PillButton(
-                        _month == null ? 'Choose a month' : _months[_month! - 1],
-                        _chooseMonth,
-                        trailing: Glyphs.down,
-                      ),
-                    ),
-                  ),
-                  Labelled(
-                    'Year',
-                    child: TextField(
-                      controller: _year,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-                      decoration: const InputDecoration(hintText: 'Like 1990'),
-                    ),
-                  ),
+                  BirthFields(month: _month, year: _year, onMonth: (m) => setState(() => _month = m)),
                 ],
                 if (_failed != null) Semantics(liveRegion: true, child: Text(_failed!)),
                 const SizedBox(height: 8),

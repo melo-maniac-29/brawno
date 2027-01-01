@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -358104532;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2072166100;
 
 // Section: executor
 
@@ -180,6 +180,42 @@ fn wire__crate__api__store__add_set_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::add_set(api_workout_exercise_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__bests_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "bests",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from_ms = <i64>::sse_decode(&mut deserializer);
+            let api_to_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::bests(api_from_ms, api_to_ms)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -1934,6 +1970,42 @@ fn wire__crate__api__store__exercise_records_impl(
         },
     )
 }
+fn wire__crate__api__store__exercise_sets_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "exercise_sets",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from_ms = <i64>::sse_decode(&mut deserializer);
+            let api_to_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::exercise_sets(api_from_ms, api_to_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__exercises_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2146,6 +2218,41 @@ fn wire__crate__api__store__forget_unseen_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::forget_unseen(api_ids)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__going_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "going",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_week_starts_ms = <Vec<i64>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::going(api_week_starts_ms)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -2688,6 +2795,41 @@ fn wire__crate__api__store__muscle_sets_impl(
         },
     )
 }
+fn wire__crate__api__store__next_weight_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "next_weight",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_exercise_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::next_weight(api_exercise_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__offered_weights_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3073,6 +3215,47 @@ fn wire__crate__api__store__people_between_impl(
         },
     )
 }
+fn wire__crate__api__store__planned_sets_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "planned_sets",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_day_starts_ms = <Vec<i64>>::sse_decode(&mut deserializer);
+            let api_dates = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_today = <u8>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::planned_sets(
+                            api_day_starts_ms,
+                            api_dates,
+                            api_today,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__publish_id_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3366,6 +3549,41 @@ fn wire__crate__api__store__replace_exercise_impl(
         },
     )
 }
+fn wire__crate__api__store__rest_taken_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "rest_taken",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_exercise_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::rest_taken(api_exercise_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__restore_backup_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3394,6 +3612,41 @@ fn wire__crate__api__store__restore_backup_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::restore_backup(api_json)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__rests_of_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "rests_of",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workout_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::rests_of(api_workout_id)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -3462,6 +3715,41 @@ fn wire__crate__api__store__running_rows_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::store::running_rows()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__store__same_as_last_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "same_as_last",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::same_as_last(api_id)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -4323,6 +4611,42 @@ fn wire__crate__api__store__stop_hold_impl(
         },
     )
 }
+fn wire__crate__api__store__stuck_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "stuck",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_exercise_id = <String>::sse_decode(&mut deserializer);
+            let api_now_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::stuck(api_exercise_id, api_now_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__store__suggest_week_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -4500,6 +4824,42 @@ fn wire__fit_core__model__theme_default_impl(
                     let output_ok = Ok::<_, ()>(fit_core::model::Theme::default())?;
                     std::result::Result::Ok(output_ok)
                 })())
+            }
+        },
+    )
+}
+fn wire__crate__api__store__totals_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "totals",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from_ms = <i64>::sse_decode(&mut deserializer);
+            let api_to_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::store::totals(api_from_ms, api_to_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
             }
         },
     )
@@ -5517,6 +5877,16 @@ const _: fn() = || {
         let _: Option<i64> = DateChange.routine_id;
     }
     {
+        let DayBest = None::<fit_core::model::DayBest>.unwrap();
+        let _: fit_core::model::Exercise = DayBest.exercise;
+        let _: String = DayBest.group;
+        let _: i64 = DayBest.workout_id;
+        let _: i64 = DayBest.started_ms;
+        let _: fit_core::model::RecordKind = DayBest.kind;
+        let _: i64 = DayBest.value;
+        let _: fit_core::model::Values = DayBest.set;
+    }
+    {
         let DayPlan = None::<fit_core::model::DayPlan>.unwrap();
         let _: u8 = DayPlan.day;
         let _: String = DayPlan.date;
@@ -5569,10 +5939,29 @@ const _: fn() = || {
         let _: Vec<fit_core::model::SetType> = ExerciseSession.set_types;
     }
     {
+        let ExerciseSets = None::<fit_core::model::ExerciseSets>.unwrap();
+        let _: String = ExerciseSets.exercise_id;
+        let _: String = ExerciseSets.name;
+        let _: String = ExerciseSets.muscle;
+        let _: String = ExerciseSets.group;
+        let _: i64 = ExerciseSets.sets;
+    }
+    {
         let FinishCheck = None::<fit_core::model::FinishCheck>.unwrap();
         let _: i64 = FinishCheck.done;
         let _: i64 = FinishCheck.undone;
         let _: bool = FinishCheck.routine_changed;
+    }
+    {
+        let Going = None::<fit_core::model::Going>.unwrap();
+        let _: u32 = Going.workouts;
+        let _: Vec<u32> = Going.weeks;
+        let _: u32 = Going.in_a_row;
+    }
+    {
+        let GroupSets = None::<fit_core::model::GroupSets>.unwrap();
+        let _: String = GroupSets.group;
+        let _: i64 = GroupSets.sets;
     }
     {
         let Hold = None::<fit_core::model::Hold>.unwrap();
@@ -5580,6 +5969,12 @@ const _: fn() = || {
         let _: i64 = Hold.ends_at_ms;
         let _: i64 = Hold.full_s;
         let _: bool = Hold.second_side;
+    }
+    {
+        let LastSame = None::<fit_core::model::LastSame>.unwrap();
+        let _: i64 = LastSame.started_ms;
+        let _: i64 = LastSame.sets;
+        let _: i64 = LastSame.sets_now;
     }
     {
         let LowGroup = None::<fit_core::model::LowGroup>.unwrap();
@@ -5650,6 +6045,7 @@ const _: fn() = || {
         let _: i64 = ProgressPoint.workout_id;
         let _: i64 = ProgressPoint.started_ms;
         let _: Option<i64> = ProgressPoint.weight_grams;
+        let _: Option<i64> = ProgressPoint.weight_reps;
         let _: Option<i64> = ProgressPoint.one_rep_max_grams;
         let _: Option<i64> = ProgressPoint.volume;
         let _: Option<i64> = ProgressPoint.reps;
@@ -5682,6 +6078,11 @@ const _: fn() = || {
         let _: Vec<String> = RoutineExercise.alternatives;
     }
     {
+        let RowRest = None::<fit_core::model::RowRest>.unwrap();
+        let _: i64 = RowRest.workout_exercise_id;
+        let _: i64 = RowRest.seconds;
+    }
+    {
         let RunningRow = None::<fit_core::model::RunningRow>.unwrap();
         let _: i64 = RunningRow.id;
         let _: String = RunningRow.planned;
@@ -5705,6 +6106,19 @@ const _: fn() = || {
         let _: i64 = StepUp.last_weight_grams;
         let _: Vec<i64> = StepUp.last_reps;
         let _: i64 = StepUp.step_grams;
+    }
+    {
+        let Stuck = None::<fit_core::model::Stuck>.unwrap();
+        let _: i64 = Stuck.since_ms;
+        let _: i64 = Stuck.weeks;
+        let _: fit_core::model::Values = Stuck.set;
+        let _: Option<i64> = Stuck.smaller_step_grams;
+    }
+    {
+        let Totals = None::<fit_core::model::Totals>.unwrap();
+        let _: i64 = Totals.workouts;
+        let _: i64 = Totals.sets;
+        let _: i64 = Totals.minutes;
     }
     {
         let Values = None::<fit_core::model::Values>.unwrap();
@@ -5996,6 +6410,28 @@ impl SseDecode for fit_core::model::DateChange {
     }
 }
 
+impl SseDecode for fit_core::model::DayBest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_exercise = <fit_core::model::Exercise>::sse_decode(deserializer);
+        let mut var_group = <String>::sse_decode(deserializer);
+        let mut var_workoutId = <i64>::sse_decode(deserializer);
+        let mut var_startedMs = <i64>::sse_decode(deserializer);
+        let mut var_kind = <fit_core::model::RecordKind>::sse_decode(deserializer);
+        let mut var_value = <i64>::sse_decode(deserializer);
+        let mut var_set_ = <fit_core::model::Values>::sse_decode(deserializer);
+        return fit_core::model::DayBest {
+            exercise: var_exercise,
+            group: var_group,
+            workout_id: var_workoutId,
+            started_ms: var_startedMs,
+            kind: var_kind,
+            value: var_value,
+            set: var_set_,
+        };
+    }
+}
+
 impl SseDecode for fit_core::model::DayPlan {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6112,6 +6548,24 @@ impl SseDecode for fit_core::model::ExerciseSession {
     }
 }
 
+impl SseDecode for fit_core::model::ExerciseSets {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_exerciseId = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_muscle = <String>::sse_decode(deserializer);
+        let mut var_group = <String>::sse_decode(deserializer);
+        let mut var_sets = <i64>::sse_decode(deserializer);
+        return fit_core::model::ExerciseSets {
+            exercise_id: var_exerciseId,
+            name: var_name,
+            muscle: var_muscle,
+            group: var_group,
+            sets: var_sets,
+        };
+    }
+}
+
 impl SseDecode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6129,6 +6583,32 @@ impl SseDecode for fit_core::model::FinishCheck {
             done: var_done,
             undone: var_undone,
             routine_changed: var_routineChanged,
+        };
+    }
+}
+
+impl SseDecode for fit_core::model::Going {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_workouts = <u32>::sse_decode(deserializer);
+        let mut var_weeks = <Vec<u32>>::sse_decode(deserializer);
+        let mut var_inARow = <u32>::sse_decode(deserializer);
+        return fit_core::model::Going {
+            workouts: var_workouts,
+            weeks: var_weeks,
+            in_a_row: var_inARow,
+        };
+    }
+}
+
+impl SseDecode for fit_core::model::GroupSets {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_group = <String>::sse_decode(deserializer);
+        let mut var_sets = <i64>::sse_decode(deserializer);
+        return fit_core::model::GroupSets {
+            group: var_group,
+            sets: var_sets,
         };
     }
 }
@@ -6175,6 +6655,20 @@ impl SseDecode for fit_core::model::Kind {
             4 => fit_core::model::Kind::Duration,
             5 => fit_core::model::Kind::DistanceDuration,
             _ => unreachable!("Invalid variant for Kind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for fit_core::model::LastSame {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_startedMs = <i64>::sse_decode(deserializer);
+        let mut var_sets = <i64>::sse_decode(deserializer);
+        let mut var_setsNow = <i64>::sse_decode(deserializer);
+        return fit_core::model::LastSame {
+            started_ms: var_startedMs,
+            sets: var_sets,
+            sets_now: var_setsNow,
         };
     }
 }
@@ -6263,6 +6757,18 @@ impl SseDecode for Vec<fit_core::model::DateChange> {
     }
 }
 
+impl SseDecode for Vec<fit_core::model::DayBest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::DayBest>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<fit_core::model::DayPlan> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6330,6 +6836,30 @@ impl SseDecode for Vec<fit_core::model::ExerciseSession> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<fit_core::model::ExerciseSession>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<fit_core::model::ExerciseSets> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::ExerciseSets>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<fit_core::model::GroupSets> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::GroupSets>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -6457,6 +6987,18 @@ impl SseDecode for Vec<i64> {
     }
 }
 
+impl SseDecode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<u32>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6524,6 +7066,18 @@ impl SseDecode for Vec<fit_core::model::RoutineExercise> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<fit_core::model::RoutineExercise>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<fit_core::model::RowRest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<fit_core::model::RowRest>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -6773,6 +7327,17 @@ impl SseDecode for Option<i64> {
     }
 }
 
+impl SseDecode for Option<fit_core::model::LastSame> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<fit_core::model::LastSame>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<fit_core::model::LowGroup> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6844,6 +7409,17 @@ impl SseDecode for Option<fit_core::model::StepUp> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<fit_core::model::StepUp>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<fit_core::model::Stuck> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<fit_core::model::Stuck>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -6988,6 +7564,7 @@ impl SseDecode for fit_core::model::ProgressPoint {
         let mut var_workoutId = <i64>::sse_decode(deserializer);
         let mut var_startedMs = <i64>::sse_decode(deserializer);
         let mut var_weightGrams = <Option<i64>>::sse_decode(deserializer);
+        let mut var_weightReps = <Option<i64>>::sse_decode(deserializer);
         let mut var_oneRepMaxGrams = <Option<i64>>::sse_decode(deserializer);
         let mut var_volume = <Option<i64>>::sse_decode(deserializer);
         let mut var_reps = <Option<i64>>::sse_decode(deserializer);
@@ -6997,6 +7574,7 @@ impl SseDecode for fit_core::model::ProgressPoint {
             workout_id: var_workoutId,
             started_ms: var_startedMs,
             weight_grams: var_weightGrams,
+            weight_reps: var_weightReps,
             one_rep_max_grams: var_oneRepMaxGrams,
             volume: var_volume,
             reps: var_reps,
@@ -7099,6 +7677,18 @@ impl SseDecode for fit_core::model::RoutineExercise {
     }
 }
 
+impl SseDecode for fit_core::model::RowRest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_workoutExerciseId = <i64>::sse_decode(deserializer);
+        let mut var_seconds = <i64>::sse_decode(deserializer);
+        return fit_core::model::RowRest {
+            workout_exercise_id: var_workoutExerciseId,
+            seconds: var_seconds,
+        };
+    }
+}
+
 impl SseDecode for fit_core::model::RunningRow {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7183,6 +7773,22 @@ impl SseDecode for fit_core::model::StepUp {
     }
 }
 
+impl SseDecode for fit_core::model::Stuck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sinceMs = <i64>::sse_decode(deserializer);
+        let mut var_weeks = <i64>::sse_decode(deserializer);
+        let mut var_set_ = <fit_core::model::Values>::sse_decode(deserializer);
+        let mut var_smallerStepGrams = <Option<i64>>::sse_decode(deserializer);
+        return fit_core::model::Stuck {
+            since_ms: var_sinceMs,
+            weeks: var_weeks,
+            set: var_set_,
+            smaller_step_grams: var_smallerStepGrams,
+        };
+    }
+}
+
 impl SseDecode for fit_core::model::Theme {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7192,6 +7798,20 @@ impl SseDecode for fit_core::model::Theme {
             1 => fit_core::model::Theme::Dark,
             2 => fit_core::model::Theme::Light,
             _ => unreachable!("Invalid variant for Theme: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for fit_core::model::Totals {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_workouts = <i64>::sse_decode(deserializer);
+        let mut var_sets = <i64>::sse_decode(deserializer);
+        let mut var_minutes = <i64>::sse_decode(deserializer);
+        return fit_core::model::Totals {
+            workouts: var_workouts,
+            sets: var_sets,
+            minutes: var_minutes,
         };
     }
 }
@@ -7390,154 +8010,164 @@ fn pde_ffi_dispatcher_primary_impl(
         2 => wire__crate__api__store__add_body_weight_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__store__add_exercises_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__store__add_set_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__store__body_weights_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__store__book_answer_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__store__book_apply_log_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__store__book_apply_training_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__store__book_as_week_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__store__book_clients_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__store__book_compose_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__store__book_cursors_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__store__book_forget_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__store__book_give_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__store__book_save_clients_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__store__book_save_routine_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__store__book_set_day_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__store__book_swap_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__store__book_waiting_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__store__book_weight_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__store__book_wipe_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__store__change_body_weight_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__store__change_rest_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__store__change_week_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__store__clear_date_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__store__clear_note_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__store__coach_apply_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__store__coach_ask_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__store__coach_changes_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__store__coach_compose_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__store__coach_keep_only_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__store__coach_mine_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__store__coach_mine_set_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__store__coach_reset_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__store__coach_seen_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__store__complete_set_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__store__counted_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__store__create_exercise_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__store__delete_body_weight_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__store__delete_exercise_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__store__delete_routine_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__store__delete_week_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__store__delete_workout_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__store__discard_workout_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__store__drop_unused_routine_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__store__duplicate_routine_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__store__edit_workout_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__store__exercise_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__store__exercise_history_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__store__exercise_progress_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__store__exercise_records_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__store__exercises_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__store__finish_check_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__store__finish_workout_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__store__first_settings_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__store__forget_dates_ahead_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__store__forget_unseen_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__store__init_app_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__store__keep_routine_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__fit_core__model__kind_is_timed_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__store__last_working_set_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__store__leave_done_set_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__store__look_at_backup_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__store__low_group_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__store__meet_remove_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__store__meet_save_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__store__meets_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__store__meets_clear_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__store__most_done_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__store__move_exercise_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__store__move_routine_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__store__muscle_sets_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__store__offered_weights_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__store__open_book_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__store__open_store_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__store__outbox_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__store__outbox_add_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__store__outbox_attempt_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__store__outbox_clear_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__store__outbox_fail_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__store__outbox_remove_impl(port, ptr, rust_vec_len, data_len),
-        82 => wire__fit_core__model__outgoing_default_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__store__people_between_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__store__publish_id_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__store__published_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__store__read_plan_impl(port, ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__store__recent_exercise_ids_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__store__remove_exercise_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__store__remove_set_impl(port, ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__store__repeat_workout_impl(port, ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__store__replace_exercise_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__store__restore_backup_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__store__routines_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__store__running_rows_impl(port, ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__store__save_plan_week_impl(port, ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__store__save_routine_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__store__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__store__save_week_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__store__saved_routine_impl(port, ptr, rust_vec_len, data_len),
-        100 => wire__fit_core__model__section_default_impl(port, ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__store__select_set_impl(port, ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__store__set_counted_impl(port, ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__store__set_date_impl(port, ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__store__set_dates_impl(port, ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__store__set_note_impl(port, ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__store__set_values_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__store__set_workout_people_impl(port, ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__store__settings_impl(port, ptr, rust_vec_len, data_len),
-        109 => wire__fit_core__model__settings_default_impl(port, ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__store__skip_exercise_impl(port, ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__store__skip_part_impl(port, ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__store__skip_rest_impl(port, ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__store__start_hold_impl(port, ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__store__start_lighter_impl(port, ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__store__start_unsaved_impl(port, ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__store__start_workout_impl(port, ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__store__stop_hold_impl(port, ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
-        120 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__store__swaps_without_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
-        123 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__store__undo_week_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__store__unpublished_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
-        129 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__store__view_exercise_impl(port, ptr, rust_vec_len, data_len),
-        131 => {
+        5 => wire__crate__api__store__bests_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__store__body_weights_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__store__book_answer_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__store__book_apply_log_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__store__book_apply_training_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__store__book_as_week_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__store__book_clients_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__store__book_compose_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__store__book_cursors_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__store__book_forget_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__store__book_give_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__store__book_save_clients_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__store__book_save_routine_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__store__book_set_day_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__store__book_swap_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__store__book_waiting_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__store__book_weight_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__store__book_wipe_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__store__change_body_weight_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__store__change_rest_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__store__change_week_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__store__clear_date_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__store__clear_note_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__store__coach_apply_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__store__coach_ask_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__store__coach_changes_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__store__coach_compose_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__store__coach_keep_only_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__store__coach_mine_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__store__coach_mine_set_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__store__coach_reset_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__store__coach_seen_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__store__complete_set_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__store__counted_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__store__create_exercise_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__store__delete_body_weight_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__store__delete_exercise_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__store__delete_routine_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__store__delete_week_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__store__delete_workout_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__store__discard_workout_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__store__drop_unused_routine_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__store__duplicate_routine_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__store__edit_workout_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__store__exercise_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__store__exercise_history_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__store__exercise_progress_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__store__exercise_records_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__store__exercise_sets_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__store__exercises_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__store__finish_check_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__store__finish_workout_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__store__first_settings_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__store__forget_dates_ahead_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__store__forget_unseen_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__store__going_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__store__init_app_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__store__keep_routine_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__fit_core__model__kind_is_timed_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__store__last_working_set_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__store__leave_done_set_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__store__look_at_backup_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__store__low_group_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__store__meet_remove_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__store__meet_save_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__store__meets_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__store__meets_clear_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__store__most_done_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__store__move_exercise_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__store__move_routine_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__store__muscle_sets_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__store__next_weight_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__store__offered_weights_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__store__open_book_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__store__open_store_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__store__outbox_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__store__outbox_add_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__store__outbox_attempt_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__store__outbox_clear_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__store__outbox_fail_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__store__outbox_remove_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__fit_core__model__outgoing_default_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__store__people_between_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__store__planned_sets_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__store__publish_id_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__store__published_impl(port, ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__store__read_plan_impl(port, ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__store__recent_exercise_ids_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__store__remove_exercise_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__store__remove_set_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__store__repeat_workout_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__store__replace_exercise_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__store__rest_taken_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__store__restore_backup_impl(port, ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__store__rests_of_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__store__routines_impl(port, ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__store__running_rows_impl(port, ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__store__same_as_last_impl(port, ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__store__save_plan_week_impl(port, ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__store__save_routine_impl(port, ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__store__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__store__save_week_impl(port, ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__store__saved_routine_impl(port, ptr, rust_vec_len, data_len),
+        108 => wire__fit_core__model__section_default_impl(port, ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__store__select_set_impl(port, ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__store__set_counted_impl(port, ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__store__set_date_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__store__set_dates_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__store__set_note_impl(port, ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__store__set_values_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__store__set_workout_people_impl(port, ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__store__settings_impl(port, ptr, rust_vec_len, data_len),
+        117 => wire__fit_core__model__settings_default_impl(port, ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__store__skip_exercise_impl(port, ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__store__skip_part_impl(port, ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__store__skip_rest_impl(port, ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__store__start_hold_impl(port, ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__store__start_lighter_impl(port, ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__store__start_unsaved_impl(port, ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__store__start_workout_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__store__stop_hold_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__store__stuck_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__store__suggest_week_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__store__swap_exercise_impl(port, ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__store__swaps_without_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__store__sync_catalog_impl(port, ptr, rust_vec_len, data_len),
+        132 => wire__fit_core__model__theme_default_impl(port, ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__store__totals_impl(port, ptr, rust_vec_len, data_len),
+        134 => wire__crate__api__store__undo_set_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__store__undo_week_impl(port, ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__store__unpublished_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__store__use_plan_week_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__store__use_week_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__fit_core__model__values_default_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__store__view_exercise_impl(port, ptr, rust_vec_len, data_len),
+        141 => {
             wire__crate__api__store__view_exercise_history_impl(port, ptr, rust_vec_len, data_len)
         }
-        132 => {
+        142 => {
             wire__crate__api__store__view_exercise_progress_impl(port, ptr, rust_vec_len, data_len)
         }
-        133 => {
+        143 => {
             wire__crate__api__store__view_exercise_records_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => wire__crate__api__store__view_week_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__store__view_workout_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__store__view_workouts_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__store__workout_people_impl(port, ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
-        144 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
-        145 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__store__view_week_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__store__view_workout_impl(port, ptr, rust_vec_len, data_len),
+        146 => wire__crate__api__store__view_workouts_impl(port, ptr, rust_vec_len, data_len),
+        147 => wire__crate__api__store__week_overview_impl(port, ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__store__week_view_impl(port, ptr, rust_vec_len, data_len),
+        149 => wire__crate__api__store__weeks_impl(port, ptr, rust_vec_len, data_len),
+        150 => wire__crate__api__store__weeks_in_a_row_impl(port, ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__store__workout_impl(port, ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__store__workout_people_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__store__workouts_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__store__workouts_between_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__store__write_backup_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__store__write_csv_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__store__write_plan_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7550,7 +8180,7 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        117 => wire__crate__api__store__stepped_weight_impl(ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__store__stepped_weight_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7799,6 +8429,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::DateChange>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::DayBest> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.exercise.into_into_dart().into_dart(),
+            self.0.group.into_into_dart().into_dart(),
+            self.0.workout_id.into_into_dart().into_dart(),
+            self.0.started_ms.into_into_dart().into_dart(),
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+            self.0.set.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::DayBest>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::DayBest>>
+    for fit_core::model::DayBest
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::DayBest> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::DayPlan> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -7947,6 +8603,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::ExerciseSessi
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::ExerciseSets> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.exercise_id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.muscle.into_into_dart().into_dart(),
+            self.0.group.into_into_dart().into_dart(),
+            self.0.sets.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::ExerciseSets>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::ExerciseSets>>
+    for fit_core::model::ExerciseSets
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::ExerciseSets> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::FinishCheck> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -7965,6 +8645,49 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::FinishCheck>>
     for fit_core::model::FinishCheck
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::FinishCheck> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Going> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.workouts.into_into_dart().into_dart(),
+            self.0.weeks.into_into_dart().into_dart(),
+            self.0.in_a_row.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::Going>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Going>>
+    for fit_core::model::Going
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::Going> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::GroupSets> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.group.into_into_dart().into_dart(),
+            self.0.sets.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::GroupSets>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::GroupSets>>
+    for fit_core::model::GroupSets
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::GroupSets> {
         self.into()
     }
 }
@@ -8013,6 +8736,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Kind>>
     for fit_core::model::Kind
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::Kind> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::LastSame> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.started_ms.into_into_dart().into_dart(),
+            self.0.sets.into_into_dart().into_dart(),
+            self.0.sets_now.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::LastSame>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::LastSame>>
+    for fit_core::model::LastSame
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::LastSame> {
         self.into()
     }
 }
@@ -8253,6 +8998,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::ProgressPoint
             self.0.workout_id.into_into_dart().into_dart(),
             self.0.started_ms.into_into_dart().into_dart(),
             self.0.weight_grams.into_into_dart().into_dart(),
+            self.0.weight_reps.into_into_dart().into_dart(),
             self.0.one_rep_max_grams.into_into_dart().into_dart(),
             self.0.volume.into_into_dart().into_dart(),
             self.0.reps.into_into_dart().into_dart(),
@@ -8389,6 +9135,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::RoutineExerci
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::RowRest> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.workout_exercise_id.into_into_dart().into_dart(),
+            self.0.seconds.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::RowRest>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::RowRest>>
+    for fit_core::model::RowRest
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::RowRest> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::RunningRow> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -8507,6 +9274,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::StepUp>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Stuck> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.since_ms.into_into_dart().into_dart(),
+            self.0.weeks.into_into_dart().into_dart(),
+            self.0.set.into_into_dart().into_dart(),
+            self.0.smaller_step_grams.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::Stuck>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Stuck>>
+    for fit_core::model::Stuck
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::Stuck> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Theme> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -8525,6 +9315,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Theme>>
     for fit_core::model::Theme
 {
     fn into_into_dart(self) -> FrbWrapper<fit_core::model::Theme> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::Totals> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.workouts.into_into_dart().into_dart(),
+            self.0.sets.into_into_dart().into_dart(),
+            self.0.minutes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<fit_core::model::Totals>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<fit_core::model::Totals>>
+    for fit_core::model::Totals
+{
+    fn into_into_dart(self) -> FrbWrapper<fit_core::model::Totals> {
         self.into()
     }
 }
@@ -8869,6 +9681,19 @@ impl SseEncode for fit_core::model::DateChange {
     }
 }
 
+impl SseEncode for fit_core::model::DayBest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <fit_core::model::Exercise>::sse_encode(self.exercise, serializer);
+        <String>::sse_encode(self.group, serializer);
+        <i64>::sse_encode(self.workout_id, serializer);
+        <i64>::sse_encode(self.started_ms, serializer);
+        <fit_core::model::RecordKind>::sse_encode(self.kind, serializer);
+        <i64>::sse_encode(self.value, serializer);
+        <fit_core::model::Values>::sse_encode(self.set, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::DayPlan {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8939,6 +9764,17 @@ impl SseEncode for fit_core::model::ExerciseSession {
     }
 }
 
+impl SseEncode for fit_core::model::ExerciseSets {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.exercise_id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.muscle, serializer);
+        <String>::sse_encode(self.group, serializer);
+        <i64>::sse_encode(self.sets, serializer);
+    }
+}
+
 impl SseEncode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8952,6 +9788,23 @@ impl SseEncode for fit_core::model::FinishCheck {
         <i64>::sse_encode(self.done, serializer);
         <i64>::sse_encode(self.undone, serializer);
         <bool>::sse_encode(self.routine_changed, serializer);
+    }
+}
+
+impl SseEncode for fit_core::model::Going {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.workouts, serializer);
+        <Vec<u32>>::sse_encode(self.weeks, serializer);
+        <u32>::sse_encode(self.in_a_row, serializer);
+    }
+}
+
+impl SseEncode for fit_core::model::GroupSets {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.group, serializer);
+        <i64>::sse_encode(self.sets, serializer);
     }
 }
 
@@ -8996,6 +9849,15 @@ impl SseEncode for fit_core::model::Kind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for fit_core::model::LastSame {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.started_ms, serializer);
+        <i64>::sse_encode(self.sets, serializer);
+        <i64>::sse_encode(self.sets_now, serializer);
     }
 }
 
@@ -9069,6 +9931,16 @@ impl SseEncode for Vec<fit_core::model::DateChange> {
     }
 }
 
+impl SseEncode for Vec<fit_core::model::DayBest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::DayBest>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<fit_core::model::DayPlan> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9125,6 +9997,26 @@ impl SseEncode for Vec<fit_core::model::ExerciseSession> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <fit_core::model::ExerciseSession>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<fit_core::model::ExerciseSets> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::ExerciseSets>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<fit_core::model::GroupSets> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::GroupSets>::sse_encode(item, serializer);
         }
     }
 }
@@ -9229,6 +10121,16 @@ impl SseEncode for Vec<i64> {
     }
 }
 
+impl SseEncode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <u32>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9285,6 +10187,16 @@ impl SseEncode for Vec<fit_core::model::RoutineExercise> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <fit_core::model::RoutineExercise>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<fit_core::model::RowRest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <fit_core::model::RowRest>::sse_encode(item, serializer);
         }
     }
 }
@@ -9482,6 +10394,16 @@ impl SseEncode for Option<i64> {
     }
 }
 
+impl SseEncode for Option<fit_core::model::LastSame> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <fit_core::model::LastSame>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<fit_core::model::LowGroup> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9548,6 +10470,16 @@ impl SseEncode for Option<fit_core::model::StepUp> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <fit_core::model::StepUp>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<fit_core::model::Stuck> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <fit_core::model::Stuck>::sse_encode(value, serializer);
         }
     }
 }
@@ -9663,6 +10595,7 @@ impl SseEncode for fit_core::model::ProgressPoint {
         <i64>::sse_encode(self.workout_id, serializer);
         <i64>::sse_encode(self.started_ms, serializer);
         <Option<i64>>::sse_encode(self.weight_grams, serializer);
+        <Option<i64>>::sse_encode(self.weight_reps, serializer);
         <Option<i64>>::sse_encode(self.one_rep_max_grams, serializer);
         <Option<i64>>::sse_encode(self.volume, serializer);
         <Option<i64>>::sse_encode(self.reps, serializer);
@@ -9745,6 +10678,14 @@ impl SseEncode for fit_core::model::RoutineExercise {
     }
 }
 
+impl SseEncode for fit_core::model::RowRest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.workout_exercise_id, serializer);
+        <i64>::sse_encode(self.seconds, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::RunningRow {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9814,6 +10755,16 @@ impl SseEncode for fit_core::model::StepUp {
     }
 }
 
+impl SseEncode for fit_core::model::Stuck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.since_ms, serializer);
+        <i64>::sse_encode(self.weeks, serializer);
+        <fit_core::model::Values>::sse_encode(self.set, serializer);
+        <Option<i64>>::sse_encode(self.smaller_step_grams, serializer);
+    }
+}
+
 impl SseEncode for fit_core::model::Theme {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9828,6 +10779,15 @@ impl SseEncode for fit_core::model::Theme {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for fit_core::model::Totals {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.workouts, serializer);
+        <i64>::sse_encode(self.sets, serializer);
+        <i64>::sse_encode(self.minutes, serializer);
     }
 }
 

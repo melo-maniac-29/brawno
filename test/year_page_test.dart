@@ -67,7 +67,7 @@ void main() {
     expect(find.byType(PaintedBody), findsNWidgets(2));
     expect(find.text('12 sets'), findsOneWidget);
     await t.tapAndAnswer(find.text('Chest'));
-    expect(find.text('Muscles this week'), findsOneWidget);
+    expect(find.text('What you train'), findsOneWidget);
   });
 
   testWidgets('400 workouts: year by year, and the number is that of the marks', (t) async {

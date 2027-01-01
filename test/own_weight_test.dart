@@ -36,41 +36,38 @@ void main() {
     await tester.answer();
   }
 
-  testWidgets('on You, without added weight the reps are the number', (tester) async {
+  testWidgets('on You, without added weight the reps are said', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.core(() => done(DateTime(2026, 12, 28, 18)));
     await show(tester, you());
-    expect(find.text('5 times'), findsOneWidget);
-    expect(find.text('yesterday'), findsOneWidget);
-    expect(find.bySemanticsLabel('Pull ups, 5 times, yesterday'), findsOneWidget);
+    expect(find.text('Once so far: 5 times, yesterday.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pull ups. Once so far: 5 times, yesterday.'), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
     handle.dispose();
   });
 
   testWidgets('on You, added weight has its plus, and leaving it off counts the reps', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.core(() => done(DateTime(2026, 12, 28, 18), grams: 10000));
+    await tester.core(() => done(DateTime(2026, 11, 1), grams: 10000));
+    await tester.core(() => done(DateTime(2026, 12, 1), grams: 10000));
     await show(tester, you());
-    expect(find.text('+10 kg'), findsOneWidget);
-    expect(find.bySemanticsLabel('Pull ups, +10 kilograms, 5 times, yesterday'), findsOneWidget);
+    expect(find.textContaining('+10 kg'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
     await tester.core(() => done(DateTime(2026, 12, 29, 7), reps: 8));
     await show(tester, you());
     // Stronger in reps since the first time.
-    expect(find.text('+3 times'), findsOneWidget);
+    expect(find.text('5 times in November, 8 times now.'), findsOneWidget);
     expect(written(tester), isNot(matches(noWeight)));
-    handle.dispose();
   });
 
-  testWidgets('what grew in added weight says the gain, and the weight now with its plus', (tester) async {
+  testWidgets('what grew in added weight says then and now, each with its plus', (tester) async {
     await tester.core(() async {
       await done(DateTime(2026, 11, 1), grams: 5000);
+      await done(DateTime(2026, 12, 1), grams: 5000);
       await done(DateTime(2026, 12, 28), grams: 10000);
     });
     await show(tester, you());
-    expect(find.text('+5 kg'), findsOneWidget);
-    expect(find.text('+10 kg now, since November'), findsOneWidget);
+    expect(find.text('+5 kg in November, +10 kg now.'), findsOneWidget);
   });
 
   for (final (name, page) in <(String, Widget Function())>[

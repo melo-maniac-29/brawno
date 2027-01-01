@@ -10,6 +10,7 @@ pub mod model;
 mod offer;
 pub mod online;
 pub mod plans;
+mod progress;
 pub mod records;
 pub mod routines;
 pub mod settings;

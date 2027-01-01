@@ -61,7 +61,7 @@ test('only friends are asked by name, both of age, and one refusal stores nothin
   assert.equal(await count('meets'), before)
   assert.equal((await inbox(guest)).meets.length, 0)
 
-  const child = await account({ born: { year: new Date().getFullYear() - 14, month: 1 } })
+  const child = await account({ born: { year: new Date().getFullYear() - 17, month: 1 } })
   await refused(ask(child), 'adults_only')
   await refused(look(child, 'ABCDEFGHJ'), 'adults_only')
   assert.deepEqual((await inbox(child)).meets, [])

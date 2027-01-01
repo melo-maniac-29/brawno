@@ -11,7 +11,7 @@
 
 <p align="center">
   A free workout app for Android, for your first day in a gym or your tenth year.<br>
-  At the gym or at home. No account needed.
+  At the gym or at home. Sign in with Google once, then it works without internet.
 </p>
 
 <p align="center">

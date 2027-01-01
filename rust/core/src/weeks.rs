@@ -469,6 +469,47 @@ fn take_off_made_up(
     Ok(())
 }
 
+/// The sets the days of one week plan for each part of the body, and for each day the parts it
+/// trains and the name of its routine.
+#[allow(clippy::type_complexity)]
+pub(crate) fn plan_of(
+    db: &Connection,
+    days: &[DayPlan],
+) -> Result<(
+    BTreeMap<&'static str, i64>,
+    Vec<(Vec<&'static str>, Option<String>)>,
+)> {
+    // The sets each day of this week plans for each group.
+    let mut trains = Vec::with_capacity(DAYS);
+    let mut planned: BTreeMap<&'static str, i64> = BTreeMap::new();
+    for day in days {
+        let routine = match day.routine_id {
+            Some(id) => routines::find(db, id)?,
+            None => None,
+        };
+        let mut groups = Vec::new();
+        let work = |r: &&RoutineExercise| r.section == Section::Workout;
+        for entry in routine.iter().flat_map(|r| &r.exercises).filter(work) {
+            let exercise = catalog::get(db, &entry.exercise_id)?;
+            if !catalog::is_strength(&exercise.id, exercise.kind) {
+                continue;
+            }
+            let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
+            let sets = entry
+                .sets
+                .iter()
+                .filter(|s| s.set_type != SetType::WarmUp)
+                .count() as i64;
+            if let Some(group) = group.filter(|_| sets > 0) {
+                *planned.entry(group).or_default() += sets;
+                groups.push(group);
+            }
+        }
+        trains.push((groups, routine.map(|r| r.name)));
+    }
+    Ok((planned, trains))
+}
+
 impl Store {
     pub fn weeks(&self) -> Result<Vec<Week>> {
         all(&self.db)
@@ -840,34 +881,7 @@ impl Store {
             *done.entry(muscle.group).or_default() += muscle.sets;
         }
         let most_done = done.values().copied().max().unwrap_or(0);
-        // The sets each day of this week plans for each group.
-        let mut trains = Vec::with_capacity(DAYS);
-        let mut planned: BTreeMap<&str, i64> = BTreeMap::new();
-        for day in &days {
-            let routine = match day.routine_id {
-                Some(id) => routines::find(&self.db, id)?,
-                None => None,
-            };
-            let mut groups = Vec::new();
-            let work = |r: &&RoutineExercise| r.section == Section::Workout;
-            for entry in routine.iter().flat_map(|r| &r.exercises).filter(work) {
-                let exercise = catalog::get(&self.db, &entry.exercise_id)?;
-                if !catalog::is_strength(&exercise.id, exercise.kind) {
-                    continue;
-                }
-                let group = catalog::main_muscle(&exercise.muscles).and_then(catalog::group_of);
-                let sets = entry
-                    .sets
-                    .iter()
-                    .filter(|s| s.set_type != SetType::WarmUp)
-                    .count() as i64;
-                if let Some(group) = group.filter(|_| sets > 0) {
-                    *planned.entry(group).or_default() += sets;
-                    groups.push(group);
-                }
-            }
-            trains.push((groups, routine.map(|r| r.name)));
-        }
+        let (planned, trains) = plan_of(&self.db, &days)?;
         let most_planned = planned.values().copied().max().unwrap_or(0);
         let low = planned
             .iter()

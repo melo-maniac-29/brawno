@@ -305,6 +305,50 @@ pub fn muscle_sets(from_ms: i64, to_ms: i64) -> Result<Vec<MuscleSets>> {
     with(|s| s.muscle_sets(from_ms, to_ms))
 }
 
+pub fn same_as_last(id: i64) -> Result<Option<LastSame>> {
+    with(|s| s.same_as_last(id))
+}
+
+pub fn going(week_starts_ms: Vec<i64>) -> Result<Going> {
+    with(|s| s.going(week_starts_ms))
+}
+
+pub fn totals(from_ms: i64, to_ms: i64) -> Result<Totals> {
+    with(|s| s.totals(from_ms, to_ms))
+}
+
+pub fn planned_sets(
+    day_starts_ms: Vec<i64>,
+    dates: Vec<String>,
+    today: u8,
+) -> Result<Vec<GroupSets>> {
+    with(|s| s.planned_sets(day_starts_ms, dates, today))
+}
+
+pub fn exercise_sets(from_ms: i64, to_ms: i64) -> Result<Vec<ExerciseSets>> {
+    with(|s| s.exercise_sets(from_ms, to_ms))
+}
+
+pub fn bests(from_ms: i64, to_ms: i64) -> Result<Vec<DayBest>> {
+    with(|s| s.bests(from_ms, to_ms))
+}
+
+pub fn stuck(exercise_id: String, now_ms: i64) -> Result<Option<Stuck>> {
+    with(|s| s.stuck(&exercise_id, now_ms))
+}
+
+pub fn next_weight(exercise_id: String) -> Result<Option<i64>> {
+    with(|s| s.next_weight(&exercise_id))
+}
+
+pub fn rest_taken(exercise_id: String) -> Result<Option<i64>> {
+    with(|s| s.rest_taken(&exercise_id))
+}
+
+pub fn rests_of(workout_id: i64) -> Result<Vec<RowRest>> {
+    with(|s| s.rests_of(workout_id))
+}
+
 pub fn add_body_weight(grams: i64, at_ms: i64) -> Result<i64> {
     with(|s| s.add_body_weight(grams, at_ms))
 }

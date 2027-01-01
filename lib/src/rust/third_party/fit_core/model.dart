@@ -7,7 +7,7 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
 
 /// A date the app filled, and what stood on it: somebody may have changed it since.
 class AppDate {
@@ -348,6 +348,54 @@ class DateChange {
       other is DateChange && runtimeType == other.runtimeType && date == other.date && routineId == other.routineId;
 }
 
+/// A best of one exercise on the day it was set: one for a workout and exercise, the most telling.
+class DayBest {
+  final Exercise exercise;
+
+  /// The part of the body of its main muscle, or nothing.
+  final String group;
+  final PlatformInt64 workoutId;
+  final PlatformInt64 startedMs;
+  final RecordKind kind;
+  final PlatformInt64 value;
+
+  /// The set that did it.
+  final Values set_;
+
+  const DayBest({
+    required this.exercise,
+    required this.group,
+    required this.workoutId,
+    required this.startedMs,
+    required this.kind,
+    required this.value,
+    required this.set_,
+  });
+
+  @override
+  int get hashCode =>
+      exercise.hashCode ^
+      group.hashCode ^
+      workoutId.hashCode ^
+      startedMs.hashCode ^
+      kind.hashCode ^
+      value.hashCode ^
+      set_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayBest &&
+          runtimeType == other.runtimeType &&
+          exercise == other.exercise &&
+          group == other.group &&
+          workoutId == other.workoutId &&
+          startedMs == other.startedMs &&
+          kind == other.kind &&
+          value == other.value &&
+          set_ == other.set_;
+}
+
 /// One day of a calendar week: what is planned and what happened.
 class DayPlan {
   /// 0 is Monday.
@@ -585,6 +633,37 @@ class ExerciseSession {
           setTypes == other.setTypes;
 }
 
+/// Done sets of one exercise, and the main muscle they count for.
+class ExerciseSets {
+  final String exerciseId;
+  final String name;
+  final String muscle;
+  final String group;
+  final PlatformInt64 sets;
+
+  const ExerciseSets({
+    required this.exerciseId,
+    required this.name,
+    required this.muscle,
+    required this.group,
+    required this.sets,
+  });
+
+  @override
+  int get hashCode => exerciseId.hashCode ^ name.hashCode ^ muscle.hashCode ^ group.hashCode ^ sets.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExerciseSets &&
+          runtimeType == other.runtimeType &&
+          exerciseId == other.exerciseId &&
+          name == other.name &&
+          muscle == other.muscle &&
+          group == other.group &&
+          sets == other.sets;
+}
+
 class FinishCheck {
   final PlatformInt64 done;
   final PlatformInt64 undone;
@@ -603,6 +682,49 @@ class FinishCheck {
           done == other.done &&
           undone == other.undone &&
           routineChanged == other.routineChanged;
+}
+
+/// How often the person goes.
+class Going {
+  /// All that count, ever.
+  final int workouts;
+
+  /// The workouts of each of the last weeks, oldest first: twelve, or as many as there are since
+  /// the week of the first workout.
+  final Uint32List weeks;
+
+  /// Weeks in a row with one, ending this week or last.
+  final int inARow;
+
+  const Going({required this.workouts, required this.weeks, required this.inARow});
+
+  @override
+  int get hashCode => workouts.hashCode ^ weeks.hashCode ^ inARow.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Going &&
+          runtimeType == other.runtimeType &&
+          workouts == other.workouts &&
+          weeks == other.weeks &&
+          inARow == other.inARow;
+}
+
+/// Sets of one part of the body.
+class GroupSets {
+  final String group;
+  final PlatformInt64 sets;
+
+  const GroupSets({required this.group, required this.sets});
+
+  @override
+  int get hashCode => group.hashCode ^ sets.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GroupSets && runtimeType == other.runtimeType && group == other.group && sets == other.sets;
 }
 
 /// A time being held, or done, against the clock: a set of a warm-up, a stretch or a plank. It
@@ -641,6 +763,27 @@ enum Kind {
 
   /// Timed kinds are completed by a duration, all others by reps.
   Future<bool> isTimed() => RustLib.instance.api.fitCoreModelKindIsTimed(that: this);
+}
+
+/// The same routine's workout before this one, and the sets of both, warm-ups left out.
+class LastSame {
+  final PlatformInt64 startedMs;
+  final PlatformInt64 sets;
+  final PlatformInt64 setsNow;
+
+  const LastSame({required this.startedMs, required this.sets, required this.setsNow});
+
+  @override
+  int get hashCode => startedMs.hashCode ^ sets.hashCode ^ setsNow.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LastSame &&
+          runtimeType == other.runtimeType &&
+          startedMs == other.startedMs &&
+          sets == other.sets &&
+          setsNow == other.setsNow;
 }
 
 /// A part of the body the week in use trains, with less done so far than the rest.
@@ -912,6 +1055,9 @@ class ProgressPoint {
 
   /// The heaviest set; with assistance, the least assisted one.
   final PlatformInt64? weightGrams;
+
+  /// The most times `weight_grams` was lifted in one set.
+  final PlatformInt64? weightReps;
   final PlatformInt64? oneRepMaxGrams;
 
   /// Weight times reps, all sets together, in grams.
@@ -924,6 +1070,7 @@ class ProgressPoint {
     required this.workoutId,
     required this.startedMs,
     this.weightGrams,
+    this.weightReps,
     this.oneRepMaxGrams,
     this.volume,
     this.reps,
@@ -936,6 +1083,7 @@ class ProgressPoint {
       workoutId.hashCode ^
       startedMs.hashCode ^
       weightGrams.hashCode ^
+      weightReps.hashCode ^
       oneRepMaxGrams.hashCode ^
       volume.hashCode ^
       reps.hashCode ^
@@ -950,6 +1098,7 @@ class ProgressPoint {
           workoutId == other.workoutId &&
           startedMs == other.startedMs &&
           weightGrams == other.weightGrams &&
+          weightReps == other.weightReps &&
           oneRepMaxGrams == other.oneRepMaxGrams &&
           volume == other.volume &&
           reps == other.reps &&
@@ -1058,6 +1207,25 @@ class RoutineExercise {
           notes == other.notes &&
           sets == other.sets &&
           alternatives == other.alternatives;
+}
+
+/// The pause really taken between the sets of one row of a workout.
+class RowRest {
+  final PlatformInt64 workoutExerciseId;
+  final PlatformInt64 seconds;
+
+  const RowRest({required this.workoutExerciseId, required this.seconds});
+
+  @override
+  int get hashCode => workoutExerciseId.hashCode ^ seconds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RowRest &&
+          runtimeType == other.runtimeType &&
+          workoutExerciseId == other.workoutExerciseId &&
+          seconds == other.seconds;
 }
 
 /// A row of the running workout as a team sees it: what was planned there, however it was swapped.
@@ -1186,12 +1354,61 @@ class StepUp {
           stepGrams == other.stepGrams;
 }
 
+/// An exercise that has stood still for weeks.
+class Stuck {
+  /// When the stretch began.
+  final PlatformInt64 sinceMs;
+  final PlatformInt64 weeks;
+
+  /// The best set the stretch began with, which none since was better than.
+  final Values set_;
+
+  /// A weight a smaller step up than the usual one, where the person's steps allow it.
+  final PlatformInt64? smallerStepGrams;
+
+  const Stuck({required this.sinceMs, required this.weeks, required this.set_, this.smallerStepGrams});
+
+  @override
+  int get hashCode => sinceMs.hashCode ^ weeks.hashCode ^ set_.hashCode ^ smallerStepGrams.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Stuck &&
+          runtimeType == other.runtimeType &&
+          sinceMs == other.sinceMs &&
+          weeks == other.weeks &&
+          set_ == other.set_ &&
+          smallerStepGrams == other.smallerStepGrams;
+}
+
 enum Theme {
   system,
   dark,
   light;
 
   static Future<Theme> default_() => RustLib.instance.api.fitCoreModelThemeDefault();
+}
+
+/// What was done between two instants, warm-ups left out.
+class Totals {
+  final PlatformInt64 workouts;
+  final PlatformInt64 sets;
+  final PlatformInt64 minutes;
+
+  const Totals({required this.workouts, required this.sets, required this.minutes});
+
+  @override
+  int get hashCode => workouts.hashCode ^ sets.hashCode ^ minutes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Totals &&
+          runtimeType == other.runtimeType &&
+          workouts == other.workouts &&
+          sets == other.sets &&
+          minutes == other.minutes;
 }
 
 class Values {

@@ -2,6 +2,7 @@
 /// true to say is left out.
 library;
 
+import 'package:fit_app/progress/look_back.dart' show usualText;
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/share/load.dart';
@@ -30,15 +31,21 @@ class _YourYearPageState extends State<YourYearPage> {
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: Loader(
-        load: () async => (grown: await strongestOf(widget.review.year)),
-        builder: (context, data) => _body(context, data.grown),
+        load: () async => (
+          grown: await grownOf(widget.review.year),
+          usual: usualText(
+            await countedWorkouts(DateTime(widget.review.year, 12, 31), from: DateTime(widget.review.year)),
+          ),
+        ),
+        builder: (context, data) => _body(context, data.grown, data.usual),
       ),
     ),
   );
 
-  Widget _body(BuildContext context, Grown? grown) {
+  Widget _body(BuildContext context, List<Grown> lifts, String? usual) {
     final review = widget.review;
-    final pages = [_howMany(context), if (grown != null) _lift(context, grown)];
+    final grown = lifts.firstOrNull;
+    final pages = [_howMany(context, usual), if (grown != null) _lift(context, grown, lifts.skip(1).take(2))];
     final at = _page.clamp(0, pages.length - 1);
     final last = at == pages.length - 1;
     void share(Shared shared) => openShare(
@@ -122,7 +129,7 @@ class _YourYearPageState extends State<YourYearPage> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: words),
   );
 
-  Widget _howMany(BuildContext context) {
+  Widget _howMany(BuildContext context, String? usual) {
     final review = widget.review;
     final said = '${review.count == 1 ? 'workout' : 'workouts'}, in ${plural(review.weeksWith, 'week')}';
     return _said(context, [
@@ -140,10 +147,11 @@ class _YourYearPageState extends State<YourYearPage> {
           ],
         ),
       ),
+      if (usual != null) ...[const SizedBox(height: 16), Text(usual, style: AppType.text)],
     ]);
   }
 
-  Widget _lift(BuildContext context, Grown grown) {
+  Widget _lift(BuildContext context, Grown grown, Iterable<Grown> others) {
     final lift = sharedLift(grown);
     return _said(context, [
       Text(lift.exercise, style: AppType.say.copyWith(color: context.colors.dim)),
@@ -160,6 +168,7 @@ class _YourYearPageState extends State<YourYearPage> {
           ],
         ),
       ),
+      for (final other in others) ...[const SizedBox(height: 16), Text(grownLine(other), style: AppType.text)],
     ]);
   }
 }

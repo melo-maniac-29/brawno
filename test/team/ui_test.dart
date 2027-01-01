@@ -532,6 +532,7 @@ void main() {
     await tester.tapOn(find.text('Account page'));
     rig.service.offline = true;
     await tester.tapOn(find.text('Sign out'));
+    await tester.tapOn(find.descendant(of: find.byType(BottomSheet), matching: find.text('Sign out')));
     expect(find.text(leftAtSignOut), findsOneWidget);
     await rig.close(tester);
   });

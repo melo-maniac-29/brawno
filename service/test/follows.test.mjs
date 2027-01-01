@@ -46,7 +46,7 @@ test('how many I follow, follow me and are blocked', async () => {
   await ok('PUT', `/v1/blocks/${c.id}`, { token: me.token })
   assert.deepEqual(await counts(me), { following: 1, followers: 2, blocked: 1 })
   // A follow made under 18 is in no count of followers, as in the list.
-  const young = await account({ born: { year: new Date().getUTCFullYear() - 15, month: 1 } })
+  const young = await account({ born: { year: new Date().getUTCFullYear() - 17, month: 1 } })
   await follow(young, me)
   assert.equal((await counts(me)).followers, 2)
   assert.equal((await call('GET', '/v1/me/counts')).code, 'signed_out')

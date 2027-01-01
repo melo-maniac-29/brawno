@@ -134,6 +134,38 @@ class Online extends ChangeNotifier {
   /// What the service last refused of what was chosen to be shown.
   Problem? shownRefused;
 
+  /// Whether this phone has signed in once, and whether the person has left since.
+  var _been = false, _out = false;
+
+  /// True until the first sign-in on this phone, and again after signing out or deleting the account:
+  /// the app then shows its sign-in page in place of the tabs. A session the service ends, a deleted
+  /// account and a phone without internet never lock anyone out of their training.
+  bool get locked => _session == null && !_been;
+
+  /// Locked because the person signed out or deleted their account here.
+  bool get signedOut => locked && _out;
+
+  /// Signed in and known to have no profile: nobody can follow or ask them.
+  bool get nameless => (kept['me'] as Map?)?['name'] == '';
+
+  /// "I opened the app", once a week (the service's week: Monday, UTC). It is all that is counted of
+  /// using Brawno.
+  Future<void> countOpen() async {
+    final by = _session;
+    if (by == null) return;
+    final day = now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    // 1970 began on a Thursday.
+    final week = day - (day + 3) % 7;
+    if (kept['opened'] == week) return;
+    try {
+      final answer = await act(by, 'POST', '/v1/me/opened');
+      await keep(by, 'opened', week);
+      await _heardMe(by.token, answer);
+    } on Problem {
+      // Said another time.
+    }
+  }
+
   /// Says that what is shown of the account should be read again.
   void changed() => notifyListeners();
 
@@ -165,15 +197,27 @@ class Online extends ChangeNotifier {
       if (stored != null) {
         final json = jsonDecode(stored) as Map<String, dynamic>;
         _left.addAll((json['left'] as Map?)?.cast<String, Object?>() ?? const {});
-        // No token after a session ended: what it left waits for signing in again.
-        if (json['token'] == null) return;
+        // No token after a session ended or the person left: what it left waits for signing in again.
+        if (json['token'] == null) {
+          _been = json['in'] == true;
+          _out = json['out'] == true;
+          return;
+        }
+        _been = true;
         _session = SignIn._(json['token'] as String, json['account'] as String, adult: json['adult'] as bool);
         kept.addAll((json['kept'] as Map?)?.cast<String, Object?>() ?? const {});
         return;
       }
     } on Object {
-      // Unreadable: signing in again makes a new one.
+      // Unreadable: signing in again makes a new one. Something was kept, so this phone has signed in
+      // before, and a broken key store must not lock anyone out of their training.
+      _been = true;
       await vault.delete();
+      try {
+        await vault.write(jsonEncode({'in': true}));
+      } on Object {
+        // Found unreadable, or gone, at the next start.
+      }
     }
     await store.outboxClear();
   }
@@ -190,10 +234,10 @@ class Online extends ChangeNotifier {
     _session = null;
     _held = null;
     kept.clear();
+    _been = keepQueue;
+    _out = !keepQueue;
     try {
-      await (keepQueue || _left.isNotEmpty
-          ? vault.write(jsonEncode({if (_left.isNotEmpty) 'left': _left}))
-          : vault.delete());
+      await vault.write(jsonEncode({keepQueue ? 'in' : 'out': true, if (_left.isNotEmpty) 'left': _left}));
     } on Object {
       // The phone cannot keep it just now. The token is dead, and is found to be at the next start.
     }
@@ -266,6 +310,8 @@ class Online extends ChangeNotifier {
     if (rest != null) kept['see'] = rest;
     await vault.write(_record(by));
     _session = by;
+    _been = true;
+    _out = false;
     lists++;
     notifyListeners();
     // What an ended session left behind.

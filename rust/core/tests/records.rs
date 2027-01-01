@@ -292,6 +292,7 @@ fn progress_has_one_point_for_each_workout_oldest_first() {
             workout_id: first,
             started_ms: 1000,
             weight_grams: Some(100_000),
+            weight_reps: Some(1),
             one_rep_max_grams: Some(106_667),
             volume: Some(900_000),
             reps: Some(10),

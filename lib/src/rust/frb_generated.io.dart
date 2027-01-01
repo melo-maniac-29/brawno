@@ -63,6 +63,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LastSame dco_decode_box_autoadd_last_same(dynamic raw);
+
+  @protected
   LowGroup dco_decode_box_autoadd_low_group(dynamic raw);
 
   @protected
@@ -94,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StepUp dco_decode_box_autoadd_step_up(dynamic raw);
+
+  @protected
+  Stuck dco_decode_box_autoadd_stuck(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -132,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateChange dco_decode_date_change(dynamic raw);
 
   @protected
+  DayBest dco_decode_day_best(dynamic raw);
+
+  @protected
   DayPlan dco_decode_day_plan(dynamic raw);
 
   @protected
@@ -150,10 +159,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ExerciseSession dco_decode_exercise_session(dynamic raw);
 
   @protected
+  ExerciseSets dco_decode_exercise_sets(dynamic raw);
+
+  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
   FinishCheck dco_decode_finish_check(dynamic raw);
+
+  @protected
+  Going dco_decode_going(dynamic raw);
+
+  @protected
+  GroupSets dco_decode_group_sets(dynamic raw);
 
   @protected
   Hold dco_decode_hold(dynamic raw);
@@ -166,6 +184,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Kind dco_decode_kind(dynamic raw);
+
+  @protected
+  LastSame dco_decode_last_same(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -189,6 +210,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DateChange> dco_decode_list_date_change(dynamic raw);
 
   @protected
+  List<DayBest> dco_decode_list_day_best(dynamic raw);
+
+  @protected
   List<DayPlan> dco_decode_list_day_plan(dynamic raw);
 
   @protected
@@ -205,6 +229,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ExerciseSession> dco_decode_list_exercise_session(dynamic raw);
+
+  @protected
+  List<ExerciseSets> dco_decode_list_exercise_sets(dynamic raw);
+
+  @protected
+  List<GroupSets> dco_decode_list_group_sets(dynamic raw);
 
   @protected
   List<Mistake> dco_decode_list_mistake(dynamic raw);
@@ -237,6 +267,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -253,6 +286,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RoutineExercise> dco_decode_list_routine_exercise(dynamic raw);
+
+  @protected
+  List<RowRest> dco_decode_list_row_rest(dynamic raw);
 
   @protected
   List<RunningRow> dco_decode_list_running_row(dynamic raw);
@@ -315,6 +351,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LastSame? dco_decode_opt_box_autoadd_last_same(dynamic raw);
+
+  @protected
   LowGroup? dco_decode_opt_box_autoadd_low_group(dynamic raw);
 
   @protected
@@ -334,6 +373,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StepUp? dco_decode_opt_box_autoadd_step_up(dynamic raw);
+
+  @protected
+  Stuck? dco_decode_opt_box_autoadd_stuck(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -387,6 +429,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RoutineExercise dco_decode_routine_exercise(dynamic raw);
 
   @protected
+  RowRest dco_decode_row_rest(dynamic raw);
+
+  @protected
   RunningRow dco_decode_running_row(dynamic raw);
 
   @protected
@@ -402,7 +447,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StepUp dco_decode_step_up(dynamic raw);
 
   @protected
+  Stuck dco_decode_stuck(dynamic raw);
+
+  @protected
   Theme dco_decode_theme(dynamic raw);
+
+  @protected
+  Totals dco_decode_totals(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -477,6 +528,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  LastSame sse_decode_box_autoadd_last_same(SseDeserializer deserializer);
+
+  @protected
   LowGroup sse_decode_box_autoadd_low_group(SseDeserializer deserializer);
 
   @protected
@@ -508,6 +562,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StepUp sse_decode_box_autoadd_step_up(SseDeserializer deserializer);
+
+  @protected
+  Stuck sse_decode_box_autoadd_stuck(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
@@ -546,6 +603,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateChange sse_decode_date_change(SseDeserializer deserializer);
 
   @protected
+  DayBest sse_decode_day_best(SseDeserializer deserializer);
+
+  @protected
   DayPlan sse_decode_day_plan(SseDeserializer deserializer);
 
   @protected
@@ -564,10 +624,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ExerciseSession sse_decode_exercise_session(SseDeserializer deserializer);
 
   @protected
+  ExerciseSets sse_decode_exercise_sets(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   FinishCheck sse_decode_finish_check(SseDeserializer deserializer);
+
+  @protected
+  Going sse_decode_going(SseDeserializer deserializer);
+
+  @protected
+  GroupSets sse_decode_group_sets(SseDeserializer deserializer);
 
   @protected
   Hold sse_decode_hold(SseDeserializer deserializer);
@@ -580,6 +649,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Kind sse_decode_kind(SseDeserializer deserializer);
+
+  @protected
+  LastSame sse_decode_last_same(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -603,6 +675,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DateChange> sse_decode_list_date_change(SseDeserializer deserializer);
 
   @protected
+  List<DayBest> sse_decode_list_day_best(SseDeserializer deserializer);
+
+  @protected
   List<DayPlan> sse_decode_list_day_plan(SseDeserializer deserializer);
 
   @protected
@@ -619,6 +694,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ExerciseSession> sse_decode_list_exercise_session(SseDeserializer deserializer);
+
+  @protected
+  List<ExerciseSets> sse_decode_list_exercise_sets(SseDeserializer deserializer);
+
+  @protected
+  List<GroupSets> sse_decode_list_group_sets(SseDeserializer deserializer);
 
   @protected
   List<Mistake> sse_decode_list_mistake(SseDeserializer deserializer);
@@ -651,6 +732,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -667,6 +751,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RoutineExercise> sse_decode_list_routine_exercise(SseDeserializer deserializer);
+
+  @protected
+  List<RowRest> sse_decode_list_row_rest(SseDeserializer deserializer);
 
   @protected
   List<RunningRow> sse_decode_list_running_row(SseDeserializer deserializer);
@@ -729,6 +816,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  LastSame? sse_decode_opt_box_autoadd_last_same(SseDeserializer deserializer);
+
+  @protected
   LowGroup? sse_decode_opt_box_autoadd_low_group(SseDeserializer deserializer);
 
   @protected
@@ -748,6 +838,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StepUp? sse_decode_opt_box_autoadd_step_up(SseDeserializer deserializer);
+
+  @protected
+  Stuck? sse_decode_opt_box_autoadd_stuck(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -801,6 +894,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RoutineExercise sse_decode_routine_exercise(SseDeserializer deserializer);
 
   @protected
+  RowRest sse_decode_row_rest(SseDeserializer deserializer);
+
+  @protected
   RunningRow sse_decode_running_row(SseDeserializer deserializer);
 
   @protected
@@ -816,7 +912,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StepUp sse_decode_step_up(SseDeserializer deserializer);
 
   @protected
+  Stuck sse_decode_stuck(SseDeserializer deserializer);
+
+  @protected
   Theme sse_decode_theme(SseDeserializer deserializer);
+
+  @protected
+  Totals sse_decode_totals(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -891,6 +993,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_last_same(LastSame self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_low_group(LowGroup self, SseSerializer serializer);
 
   @protected
@@ -922,6 +1027,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_step_up(StepUp self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_stuck(Stuck self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
@@ -960,6 +1068,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_date_change(DateChange self, SseSerializer serializer);
 
   @protected
+  void sse_encode_day_best(DayBest self, SseSerializer serializer);
+
+  @protected
   void sse_encode_day_plan(DayPlan self, SseSerializer serializer);
 
   @protected
@@ -978,10 +1089,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_exercise_session(ExerciseSession self, SseSerializer serializer);
 
   @protected
+  void sse_encode_exercise_sets(ExerciseSets self, SseSerializer serializer);
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_finish_check(FinishCheck self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_going(Going self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_group_sets(GroupSets self, SseSerializer serializer);
 
   @protected
   void sse_encode_hold(Hold self, SseSerializer serializer);
@@ -994,6 +1114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_kind(Kind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_last_same(LastSame self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -1017,6 +1140,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_date_change(List<DateChange> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_day_best(List<DayBest> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_day_plan(List<DayPlan> self, SseSerializer serializer);
 
   @protected
@@ -1033,6 +1159,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_exercise_session(List<ExerciseSession> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_exercise_sets(List<ExerciseSets> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_group_sets(List<GroupSets> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_mistake(List<Mistake> self, SseSerializer serializer);
@@ -1065,6 +1197,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_prim_i_64_strict(Int64List self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_prim_u_32_strict(Uint32List self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
@@ -1081,6 +1216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_routine_exercise(List<RoutineExercise> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_row_rest(List<RowRest> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_running_row(List<RunningRow> self, SseSerializer serializer);
@@ -1143,6 +1281,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_last_same(LastSame? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_low_group(LowGroup? self, SseSerializer serializer);
 
   @protected
@@ -1162,6 +1303,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_step_up(StepUp? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_stuck(Stuck? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
@@ -1215,6 +1359,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_routine_exercise(RoutineExercise self, SseSerializer serializer);
 
   @protected
+  void sse_encode_row_rest(RowRest self, SseSerializer serializer);
+
+  @protected
   void sse_encode_running_row(RunningRow self, SseSerializer serializer);
 
   @protected
@@ -1230,7 +1377,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_step_up(StepUp self, SseSerializer serializer);
 
   @protected
+  void sse_encode_stuck(Stuck self, SseSerializer serializer);
+
+  @protected
   void sse_encode_theme(Theme self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_totals(Totals self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

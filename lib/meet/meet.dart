@@ -237,7 +237,8 @@ class Meets extends ChangeNotifier {
   int? startOn(Meet meet, DateTime day) =>
       meet.starts.where((at) => dayOf(at) == DateTime(day.year, day.month, day.day) && meet.coming(me, at)).firstOrNull;
 
-  bool get _ready => online.signedIn && online.adult;
+  // Without a name on a profile nobody can ask them to anything.
+  bool get _ready => online.signedIn && online.adult && !online.nameless;
 
   String? _of;
 

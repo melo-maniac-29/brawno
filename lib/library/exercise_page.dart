@@ -10,6 +10,7 @@ import 'package:fit_app/plans/plan_page.dart' show sentences;
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/history_page.dart';
 import 'package:fit_app/progress/series.dart';
+import 'package:fit_app/progress/stuck.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dialogs.dart';
@@ -235,16 +236,8 @@ class _ExercisePageState extends State<ExercisePage> {
       day == 'today' || day == 'yesterday' ? day : 'on $day',
     ].join(', ');
 
-    String format(int value) => measureText(measure, e, value);
-    final first = points.first;
-    String? change;
-    // Alike as written is alike.
-    if (format(first.value) != format(best)) {
-      final since = sinceText(first.ms, now);
-      final recent = since.startsWith(RegExp(r'\d'));
-      change =
-          '${format((best - first.value).abs())} ${help ? 'less help' : 'more'} than ${recent ? 'on' : 'in'} $since';
-    }
+    final once = points.length == 1;
+    final compared = once ? 'Do it again and the line starts.' : thenAndNow(e, measure, data.progress, now)?.said;
 
     // "30 kg": the number large, its unit small beside it.
     final written = valueText(measure, e, best);
@@ -293,19 +286,23 @@ class _ExercisePageState extends State<ExercisePage> {
                 ),
               ),
               Text(when, style: AppType.text),
-              if (change != null) Text(change, style: AppType.text.copyWith(color: dim)),
+              if (compared != null) Text(compared, style: AppType.text.copyWith(color: dim)),
             ],
           ),
         ),
       ),
+      NextWeight(e),
       if (points.length > 1)
         LineGraph(
           points,
           name: measureName(measure, e.kind),
           format: (n) => valueText(measure, e, n),
           now: now,
+          step: groundStep(measure),
           lowerIsBetter: help,
+          onOpen: (i) => openExerciseHistory(context, e.id, now: widget.now),
         ),
+      StuckNote(e, now: widget.now),
       all,
     ];
   }

@@ -23,7 +23,7 @@ impl Fail {
             Code::BadToken => "Google sign-in was not accepted",
             Code::SignedOut => "Sign in again",
             Code::BirthDateNeeded => "Say when you were born",
-            Code::TooYoung => "You need to be 13 to have an account",
+            Code::TooYoung => "You need to be 16 to have an account",
             Code::AdultsOnly => "You need to be 18 for this",
             Code::Barred => "This account was removed",
             Code::Forbidden => "You cannot do this",

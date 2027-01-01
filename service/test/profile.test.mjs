@@ -40,7 +40,7 @@ const person = async (born) => {
   const made = await account(born ? { born } : { name: 'Person', handle })
   return { ...made, handle }
 }
-const young = { year: new Date().getUTCFullYear() - 15, month: 1 }
+const young = { year: new Date().getUTCFullYear() - 17, month: 1 }
 const show = (who, body) => ok('PUT', '/v1/me/shown', { token: who.token, body })
 const mine = (who) => ok('GET', '/v1/me/shown', { token: who.token })
 const look = (who, at) => call('GET', `/v1/profiles/${at.handle}`, { token: who?.token })

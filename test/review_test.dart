@@ -152,8 +152,7 @@ void main() {
     });
     await tester.show(const Scaffold(body: YouTab()));
     await tester.answer();
-    expect(find.textContaining('10 times'), findsOneWidget);
-    expect(find.text('20 kg'), findsOneWidget);
+    expect(find.textContaining('20 kg, 10 times'), findsOneWidget);
     expect(find.textContaining('15 times'), findsNothing);
   });
 

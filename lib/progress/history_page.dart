@@ -2,6 +2,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/source.dart';
+import 'package:fit_app/progress/stuck.dart';
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -10,7 +11,6 @@ import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
-import 'package:fit_app/workout/set_words.dart';
 import 'package:fit_app/you/past_workout_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,14 +165,30 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           style: AppType.say,
         ),
       ),
+      if (widget.source.own) NextWeight(e),
       if (measure != null) ...[
-        if (points.isEmpty)
+        if (points.length < 2 && data.progress.length > 1 && range != 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: Text(
-              range == 0 ? 'Nothing to draw yet.' : 'Nothing to draw in the last ${ranges[range]}.',
-              style: dim,
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              children: [
+                Text(
+                  points.isEmpty
+                      ? 'Nothing in the last ${ranges[range]}.'
+                      : 'Once in the last ${ranges[range]}: ${valueText(measure, e, points.single.value)}.',
+                  style: dim,
+                ),
+                QuietAction('All', () => setState(() => _range = 0)),
+              ],
             ),
+          )
+        else if (points.length < 2)
+          // The sentence above has said what there is.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Text(points.isEmpty ? 'Nothing to draw yet.' : 'Do it again and the line starts.', style: dim),
           )
         else
           LineGraph(
@@ -180,7 +196,20 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             name: measureName(measure, e.kind),
             format: (n) => valueText(measure, e, n),
             now: now,
+            step: groundStep(measure),
             lowerIsBetter: lowerIsBetter(measure, e.kind),
+            detail: (i) => measure == Measure.weight ? _times(shown, points[i].ms) : null,
+            onOpen: (i) => openPastWorkout(
+              context,
+              shown.firstWhere((p) => p.startedMs == points[i].ms).workoutId,
+              now: widget.now,
+              source: widget.source,
+            ),
+          ),
+        if (measure == Measure.oneRepMax)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+            child: Text(guessAbout, style: AppType.small.copyWith(color: context.colors.dim)),
           ),
         RangeWords(range, (r) => setState(() => _range = r)),
         if (measures.length > 1)
@@ -195,6 +224,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             ),
           ),
       ],
+      if (widget.source.own) StuckNote(e, now: widget.now),
       if (records.isNotEmpty) ...[
         const SectionTitle('Your best'),
         for (final record in records) _best(context, e, record, now),
@@ -215,8 +245,13 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     );
   }
 
-  /// Never a telling-off: after a lighter day the best is said, and an earlier month is compared only
-  /// with what went up. Otherwise when it was last done.
+  /// The times of the heaviest weight of the workout at [ms], as "10 times".
+  static String? _times(List<ProgressPoint> shown, int ms) {
+    final reps = shown.firstWhere((p) => p.startedMs == ms).weightReps;
+    return reps == null ? null : plural(reps, 'time');
+  }
+
+  /// Never a telling-off: what is less than before is not compared, the best is said.
   String _sentence(
     Exercise e,
     Measure? main,
@@ -229,22 +264,27 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       final help = lowerIsBetter(main, e.kind);
       String said(int n) => measureText(main, e, n);
       final ever = series(all, main);
+      if (ever.length == 1) {
+        final reps = main == Measure.weight ? all.single.weightReps : null;
+        return 'Once so far: ${valueText(main, e, ever.single.value)}'
+            '${reps == null ? '' : ', ${plural(reps, 'time')}'}.';
+      }
+      final compared = thenAndNow(e, main, shown, now);
+      if (compared != null) return compared.said;
       if (ever.isNotEmpty) {
-        final best = ever.reduce((a, b) => (help ? b.value < a.value : b.value > a.value) ? b : a);
+        // Of the same weight, the day of the most times, as the rows of bests under it say.
+        int value(ProgressPoint p) => series([p], main).single.value;
+        int reps(ProgressPoint p) => main == Measure.weight ? p.weightReps ?? 0 : 0;
+        final top = all.where((p) => series([p], main).isNotEmpty).reduce((a, b) {
+          final by = (value(b) - value(a)) * (help ? -1 : 1);
+          return by > 0 || (by == 0 && reps(b) > reps(a)) ? b : a;
+        });
+        final best = (ms: top.startedMs, value: value(top));
         if (said(ever.last.value) != said(best.value)) {
           final whose = widget.source.own ? 'Your best' : 'The best';
-          return '$whose is ${said(best.value)}${help ? ' help' : ''}, on ${shortDay(best.ms, now)}.';
+          return '$whose was ${said(best.value)}${help ? ' help' : ''}, on ${shortDay(best.ms, now)}.';
         }
       }
-      // The latest is the best here, so the change is never downwards.
-      final change = changeText(
-        series(shown, main),
-        said,
-        now,
-        help: help,
-        by: main == Measure.time ? (n) => spokenTime(Duration(seconds: n)) : null,
-      );
-      if (change != null) return '${capitalised(change)}.';
     }
     final day = relativeDay(dayOf(last.startedMs), now, inText: true);
     final on = day == 'today' || day == 'yesterday' ? day : 'on $day';
