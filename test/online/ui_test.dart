@@ -620,7 +620,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.load(const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera')));
-    await tester.tapText('Another picture');
+    await tester.tapText('Change face');
     await tester.tapText('Use this');
     final code = tester.widget<FacePicture>(find.byType(FacePicture)).code;
     await tester.tapText('Save');

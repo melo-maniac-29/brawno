@@ -27,6 +27,14 @@ enum Graph { year, lift, week }
 /// Who looks at a profile: the rows of the table of who sees what in service/README.md.
 enum Viewer { me, friend, adult, underOrOut, blocked }
 
+/// Whether [who] gets a part that is for [part]. The service decides; this is the same rule, for "See it as".
+bool maySee(Viewer who, Audience part) => switch (who) {
+  Viewer.me => true,
+  Viewer.friend => part != Audience.nobody,
+  Viewer.adult => part == Audience.anyone,
+  Viewer.underOrOut || Viewer.blocked => false,
+};
+
 typedef Data = Map<String, dynamic>;
 
 const _weeks = 52, _months = 12, _nameBytes = 60;

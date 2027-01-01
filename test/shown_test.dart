@@ -856,4 +856,28 @@ void main() {
     );
     expect(dayOf(now.millisecondsSinceEpoch), DateTime(2026, 12, 30));
   });
+
+  // The table of service/README.md, row for row: a part for friends, and a part for anyone.
+  test('who may see a part is as the service says, for every row of its table', () {
+    const rows = {
+      // The person. Also what nobody else sees is theirs to see.
+      Viewer.me: (true, true, true),
+      // A friend: each follows the other, both 18 or older.
+      Viewer.friend: (false, true, true),
+      // Another signed-in adult, also a follower or one followed.
+      Viewer.adult: (false, false, true),
+      // Under 18, or signed out.
+      Viewer.underOrOut: (false, false, false),
+      // Either has blocked the other: not even the profile.
+      Viewer.blocked: (false, false, false),
+    };
+    expect(rows.keys, Viewer.values);
+    for (final MapEntry(:key, :value) in rows.entries) {
+      expect(
+        (maySee(key, Audience.nobody), maySee(key, Audience.friends), maySee(key, Audience.anyone)),
+        value,
+        reason: key.name,
+      );
+    }
+  });
 }

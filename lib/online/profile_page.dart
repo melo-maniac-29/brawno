@@ -8,6 +8,7 @@ import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/online/add_page.dart';
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/edit_profile_page.dart';
+import 'package:fit_app/online/graphs.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/people_page.dart';
 import 'package:fit_app/online/person_page.dart';
@@ -66,7 +67,7 @@ Future<void> refreshAccount(Online online, DateTime now) async {
 }
 
 /// What the page has: [me] is null when the service could not be asked and nothing was kept.
-typedef _Data = ({Me? me, String? problem, Graphs? graphs, Shown? shown, int? at});
+typedef _Data = ({Me? me, String? problem, Map<Viewer, Graphs>? graphs, Shown? shown, int? at, int waiting});
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.now = DateTime.now});
@@ -79,6 +80,10 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   var _plans = _MyPlans();
   var _asked = 0;
+  var _busy = false;
+
+  /// Whose eyes the page is seen with.
+  var _as = Viewer.me;
 
   void _again() => setState(() {
     _plans = _MyPlans();
@@ -101,28 +106,140 @@ class _ProfilePageState extends State<ProfilePage> {
         at = online!.kept['meAt'] as int?;
       }
     }
-    if (me == null || !me.adult) return (me: me, problem: problem, graphs: null, shown: null, at: at);
+    if (me == null || !me.adult) return (me: me, problem: problem, graphs: null, shown: null, at: at, waiting: 0);
     Shown? shown;
     try {
       shown = await loadShown(online!);
     } on Problem {
       // A service that does not know this yet: nothing is shown as saved.
     }
-    Graphs? graphs;
+    Map<Viewer, Graphs>? graphs;
     if (shown != null) {
       // Worked out here as it is sent; what only another phone knows is drawn as that one sent it.
       final own = await ownGraphs(
         now,
         exercise: shown.data[Graph.lift]?['exercise'] as String? ?? chosenExercise(online!),
       );
-      // Until this phone's training may be shown, others see what was there.
+      // Until this phone's training may be shown, others see what was there. What nobody sees is drawn
+      // for its owner all the same.
       final theirs = mustAgree(online!);
-      Data? of(Graph g) => shown!.of(g) == Audience.nobody ? null : (theirs ? null : own[g]) ?? shown.data[g];
-      // Before anything is said, the year is shown to its owner alone.
-      final year = shown.answered ? of(Graph.year) : own[Graph.year];
-      graphs = await graphsOf(year, of(Graph.lift), of(Graph.week), now);
+      Data? of(Viewer viewer, Graph g) {
+        final who = shown!.of(g);
+        if (!maySee(viewer, who)) return null;
+        return who == Audience.nobody ? own[g] : (theirs ? null : own[g]) ?? shown.data[g];
+      }
+
+      // All three at once, so that "See it as" asks nothing.
+      graphs = {
+        for (final viewer in const [Viewer.me, Viewer.friend, Viewer.adult])
+          viewer: await graphsOf(of(viewer, Graph.year), of(viewer, Graph.lift), of(viewer, Graph.week), now),
+      };
     }
-    return (me: me, problem: problem, graphs: graphs, shown: shown, at: at);
+    final (:less, :more) = waitingShown(online!);
+    final waiting =
+        (await online!.waiting()).where((c) => c.failed == null).length +
+        (less.isEmpty ? 0 : 1) +
+        (more.isEmpty ? 0 : 1);
+    return (me: me, problem: problem, graphs: graphs, shown: shown, at: at, waiting: waiting);
+  }
+
+  Future<void> _change(Shown Function(Shown) change) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await changeShown(context, widget.now, change);
+    } finally {
+      _busy = false;
+      if (mounted) _again();
+    }
+  }
+
+  /// "Who sees your year: Friends", above the part it is about.
+  Widget _who(Graph g, Shown shown) {
+    final now = switch (shown.of(g)) {
+      Audience.nobody => 'Only you',
+      Audience.friends => 'Friends',
+      Audience.anyone => 'Anyone',
+    };
+    final what = switch (g) {
+      Graph.year => 'year',
+      Graph.lift => 'exercise',
+      Graph.week => 'week',
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: QuietAction(
+          '$now ›',
+          () => askWhoSees(context, widget.now, g, shown, _change),
+          says: 'Who sees your $what: $now',
+          small: true,
+        ),
+      ),
+    );
+  }
+
+  /// What is left to do for a profile to say something, each gone once it is done.
+  List<Widget> _makeItYours(Profile me, Shown? shown) {
+    ValueRow row(String name, String under, VoidCallback onTap) =>
+        ValueRow(name, under: under, forward: true, onTap: onTap);
+    void ask(Graph g) => askWhoSees(context, widget.now, g, shown!, _change);
+    final rows = [
+      if (me.avatar.isEmpty)
+        row('Draw your face', 'A minute, and it is you.', () => _open(EditProfilePage(me, draw: true))),
+      if (me.line.isEmpty) row('Say one line', 'Like: Mornings, mostly legs.', () => _open(EditProfilePage(me))),
+      if (shown != null && shown.of(Graph.week) == Audience.nobody)
+        row('Show your week to friends', 'They see which days you train.', () => ask(Graph.week)),
+      if (shown != null && shown.of(Graph.lift) == Audience.nobody)
+        row('Show one lift', 'Your squat, month by month.', () => ask(Graph.lift)),
+    ];
+    return rows.isEmpty ? const [] : [const SectionTitle('Make it yours'), ...rows];
+  }
+
+  /// The page as it is for [_as], and what only its owner has on it.
+  List<Widget> _parts(Profile me, Map<Viewer, Graphs>? graphs, Shown? shown, int? at, int waiting) {
+    final dim = TextStyle(color: context.colors.dim);
+    Widget line(String words) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      child: Text(words, style: dim),
+    );
+    final mine = _as == Viewer.me;
+    final (:year, :lift, :week) = graphs?[_as] ?? (year: null, lift: null, week: null);
+    return [
+      ProfileHead(me, since: at == null ? null : sinceWords(at, widget.now())),
+      if (waiting > 0)
+        line(waiting == 1 ? '1 change is waiting for internet.' : '$waiting changes are waiting for internet.'),
+      if (shown != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('See it as', style: dim),
+              for (final (who, name) in const [
+                (Viewer.me, 'Me'),
+                (Viewer.friend, 'A friend'),
+                (Viewer.adult, 'Anyone'),
+              ])
+                PillButton(name, () => setState(() => _as = who), chosen: _as == who, small: true),
+            ],
+          ),
+        ),
+      if (week != null) ...[if (mine) _who(Graph.week, shown!), WeekGraph(week, widget.now())],
+      if (year != null) ...[
+        if (mine) _who(Graph.year, shown!),
+        YearGraph(year, widget.now(), pale: mine && shown!.of(Graph.year) == Audience.nobody),
+      ],
+      if (lift != null) ...[if (mine) _who(Graph.lift, shown!), LiftGraph(lift.data, lift.exercise, widget.now())],
+      if (me.links.isNotEmpty) ...[const SizedBox(height: 16), ProfileLinks(me.links)],
+      if (mine) ..._makeItYours(me, shown),
+      if (!mine && year == null && lift == null && week == null) line('They see nothing of your training.'),
+      line('Anyone can see your name, username, face, line, town and links.'),
+      const SizedBox(height: 8),
+    ];
   }
 
   Future<void> _open(Widget page) async {
@@ -138,16 +255,13 @@ class _ProfilePageState extends State<ProfilePage> {
         of: _asked,
         load: _load,
         builder: (context, data) {
-          final (:me, :problem, :graphs, :shown, :at) = data;
+          final (:me, :problem, :graphs, :shown, :at, :waiting) = data;
           if (!online!.signedIn) return const NotHere();
           if (me != null && !me.adult) return const _FromEighteen();
           // The first profile: nothing to look at yet.
           if (me != null && me.profile.name.isEmpty) {
             return EditProfileForm(me.profile, first: true, onSaved: _again);
           }
-          final dim = TextStyle(color: context.colors.dim);
-          final nothing = graphs == null || graphs.year == null && graphs.lift == null && graphs.week == null;
-          final prompt = shown != null && !shown.answered && graphs?.year != null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -162,37 +276,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         source: _plans,
                         filter: planFilter(),
                         heading: 'Plans by ${me.profile.name}',
-                        leading: [
-                          ...profileParts(
-                            me.profile,
-                            graphs ?? (year: null, lift: null, week: null),
-                            widget.now(),
-                            since: at == null ? null : sinceWords(at, widget.now()),
-                            paleYear: prompt,
-                          ),
-                          // What others find here, while there is nothing to look at.
-                          if (nothing)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                              child: Text(
-                                'Anyone can see your name, username, picture and what you add to your profile. Your '
-                                'training stays hidden unless you choose to show it.',
-                                style: AppType.say,
-                              ),
-                            ),
-                          if (prompt)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Only you see this.', style: dim),
-                                  QuietAction('Show it to friends', () => _open(SeePage(now: widget.now))),
-                                ],
-                              ),
-                            ),
-                          if (nothing) const SizedBox(height: 8),
-                        ],
+                        leading: _parts(me.profile, graphs, shown, at, waiting),
                         row: (plan) => PlanRow(plan, byline: false),
                       ),
               ),

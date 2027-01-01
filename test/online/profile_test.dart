@@ -13,6 +13,7 @@ import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/face.dart';
+import 'package:fit_app/ui/widgets.dart';
 import 'package:fit_app/you/settings_page.dart';
 import 'package:fit_app/you/you_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -253,28 +254,69 @@ void main() {
       }
     });
 
-    testWidgets('before anything is said, my year is for me alone, and leads to What people see', (tester) async {
+    testWidgets('what nobody sees is still drawn for me, and says so, and there one chooses who sees it', (
+      tester,
+    ) async {
       online = await signedIn(mine);
       await trained(tester);
       await open(tester, ProfilePage(now: () => now));
-      expect(find.text('Only you see this.'), findsOneWidget);
       expect(find.byType(YearGraph), findsOneWidget);
-      expect(find.byType(LiftGraph), findsNothing);
+      expect(find.byType(LiftGraph), findsOneWidget);
       expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty);
 
-      await hit(tester, find.text('Show it to friends'));
-      expect(find.byType(SeePage), findsOneWidget);
-      expect(find.text('Nobody'), findsNWidgets(3));
-      expect(find.textContaining('by following you back'), findsOneWidget);
-      await hit(tester, find.text('My year'));
-      await hit(tester, find.text('Friends').last);
+      await hit(tester, find.bySemanticsLabel('Who sees your year: Only you'));
+      expect(find.text('Who sees your year?'), findsOneWidget);
+      await hit(tester, find.text('Friends'));
       expect((shown['year']! as Map)['for'], 'friends');
       expect((shown['lift']! as Map)['for'], 'nobody');
-      expect(find.text('Friends'), findsOneWidget);
+      expect(find.bySemanticsLabel('Who sees your year: Friends'), findsOneWidget);
+    });
 
-      await hit(tester, find.byTooltip('Back'));
-      expect(find.text('Only you see this.'), findsNothing);
-      expect(find.byType(YearGraph), findsOneWidget);
+    testWidgets('see it as a friend or as anyone leaves out what they would not see', (tester) async {
+      shown = {
+        ...shown,
+        'n': 3,
+        'year': {'for': 'anyone'},
+        'lift': {'for': 'friends'},
+      };
+      online = await signedIn(mine);
+      await trained(tester);
+      // One this week, so that there is a week to show.
+      await tester.runAsync(() => lifted(DateTime(2026, 12, 29, 18), exercise: 'barbell-squat'));
+      await tester.runAsync(() => agreeToShow(online!, true));
+      await open(tester, ProfilePage(now: () => now));
+      void sees({required bool year, required bool lift, required bool week}) {
+        expect(find.byType(YearGraph), year ? findsOneWidget : findsNothing);
+        expect(find.byType(LiftGraph), lift ? findsOneWidget : findsNothing);
+        expect(find.byType(WeekGraph), week ? findsOneWidget : findsNothing);
+      }
+
+      sees(year: true, lift: true, week: true);
+      final asked = mine.requests.length;
+      await hit(tester, find.widgetWithText(PillButton, 'A friend'));
+      sees(year: true, lift: true, week: false);
+      expect(find.bySemanticsLabel(RegExp('^Who sees')), findsNothing);
+      await hit(tester, find.widgetWithText(PillButton, 'Anyone'));
+      sees(year: true, lift: false, week: false);
+      await hit(tester, find.widgetWithText(PillButton, 'Me'));
+      sees(year: true, lift: true, week: true);
+      expect(mine.requests, hasLength(asked), reason: 'nothing is asked for looking');
+    });
+
+    testWidgets('a new profile offers to make it yours, and a row goes once it is done', (tester) async {
+      mine.answers['GET /v1/me'] = {...FakeService.me(), 'line': 'Mornings, mostly legs.'};
+      online = await signedIn(mine);
+      await open(tester, ProfilePage(now: () => now));
+      expect(find.text('Make it yours'), findsOneWidget);
+      expect(find.text('Draw your face'), findsOneWidget);
+      expect(find.text('Say one line'), findsNothing);
+      await hit(tester, find.text('Show your week to friends'));
+      expect(find.text('Who sees your week?'), findsOneWidget);
+      expect(mine.requests.where((r) => r.startsWith('PUT')), isEmpty, reason: 'opening the question sends nothing');
+      await hit(tester, find.text('Friends'));
+      expect((shown['week']! as Map)['for'], 'friends');
+      expect(find.text('Show your week to friends'), findsNothing);
+      expect(find.text('Show one lift'), findsOneWidget);
     });
 
     testWidgets('nobody, offline, says when it is deleted', (tester) async {
@@ -400,7 +442,7 @@ void main() {
           ),
         ),
       );
-      await hit(tester, find.text('Another picture'));
+      await hit(tester, find.text('Change face'));
       await hit(tester, find.text('Use this'));
       await hit(tester, find.text('Save'));
       expect(find.textContaining('not the picture'), findsOneWidget);
@@ -422,7 +464,7 @@ void main() {
           ),
         ),
       );
-      await hit(tester, find.text('Another picture'));
+      await hit(tester, find.text('Change face'));
       await hit(tester, find.text('Use this'));
       await hit(tester, find.text('Save'));
       expect(saved, isTrue);
@@ -443,6 +485,47 @@ void main() {
       await hit(tester, find.text('Take @meera_p, it is free'));
       expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'meera_p');
     });
+  });
+
+  testWidgets('editing asks before it throws away what was typed', (tester) async {
+    online = await signedIn(FakeService());
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  const EditProfilePage(Profile(id: FakeService.myId, name: 'Meera', links: ['https://example.com/a'])),
+            ),
+          ),
+          child: const Text('go'),
+        ),
+      ),
+    );
+    await hit(tester, find.text('go'));
+    await hit(tester, find.byTooltip('Back'));
+    expect(find.byType(EditProfilePage), findsNothing, reason: 'nothing changed, nothing asked');
+
+    await hit(tester, find.text('go'));
+    // Name, username, line, town and the one link there is: never empty fields.
+    expect(find.byType(TextField), findsNWidgets(5));
+    expect(find.text('Saving means you accept the rules.', findRichText: true), findsOneWidget);
+    await hit(tester, find.text('Take out'));
+    expect(find.byType(TextField), findsNWidgets(4));
+    await hit(tester, find.byTooltip('Back'));
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await hit(tester, find.text('Keep editing'));
+    expect(find.byType(EditProfilePage), findsOneWidget);
+    // The line says how long it may still be only near the end.
+    expect(find.textContaining('of 160'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(2), 'a' * 150);
+    await tester.pump();
+    expect(find.text('150 of 160'), findsOneWidget);
+    await hit(tester, find.byTooltip('Back'));
+    await hit(tester, find.text('Leave'));
+    expect(find.byType(EditProfilePage), findsNothing);
   });
 
   testWidgets('the months under a year never run into the end of it', (tester) async {

@@ -31,11 +31,99 @@ typedef _Data = ({
 
 const _notNow = 'This is not possible right now. Please try again later.';
 
-String _who(Audience a) => switch (a) {
+String whoSees(Audience a) => switch (a) {
   Audience.nobody => 'Nobody',
   Audience.friends => 'Friends',
   Audience.anyone => 'Anyone in Brawno',
 };
+
+/// Asks who sees [g], and hands a new answer to [change]. Opening the question sends nothing.
+Future<void> askWhoSees(
+  BuildContext context,
+  DateTime Function() now,
+  Graph g,
+  Shown shown,
+  Future<void> Function(Shown Function(Shown)) change, {
+  Widget? shows,
+}) async {
+  final (title, about, answers) = switch (g) {
+    Graph.year => (
+      'Who sees your year?',
+      'They see how many workouts you did in each week, once the week is over. Never the days or the times.',
+      {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Helpful for a trainer'},
+    ),
+    Graph.week => (
+      'Who sees your week?',
+      'It shows when you are away from home, so only friends can see it. Someone you follow becomes a friend by '
+          'following you back, and then sees it.',
+      {Audience.nobody: null, Audience.friends: null},
+    ),
+    Graph.lift => (
+      'Who sees this exercise?',
+      'They see the heaviest weight of each month, from weeks that are over.',
+      {Audience.nobody: null, Audience.friends: null, Audience.anyone: null},
+    ),
+  };
+  final chosen = await chooseOption<Audience>(
+    context,
+    title: title,
+    about: about,
+    shows: shows,
+    current: shown.of(g),
+    options: [for (final MapEntry(:key, :value) in answers.entries) (key, null, whoSees(key), value)],
+  );
+  if (chosen != null && chosen != shown.of(g) && context.mounted) await change((s) => s.withAudience(g, chosen));
+}
+
+/// Makes the change, asking first where this phone's training takes the place of what is there, and
+/// saying what did not go as chosen.
+Future<void> changeShown(BuildContext context, DateTime Function() now, Shown Function(Shown) change) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final before = cachedShown(online!);
+    Sent sent;
+    try {
+      sent = await chooseShown(online!, change, now());
+    } on Problem catch (p) {
+      if (p.code != 'ask_first' || !context.mounted || !await _agree(context)) rethrow;
+      sent = await chooseShown(online!, change, now());
+    }
+    final after = cachedShown(online!);
+    if (sent == Sent.later) {
+      final less = before != null && after != null && after.narrowerThan(before);
+      showNote(
+        messenger,
+        less ? 'It is deleted as soon as your phone is connected.' : 'It will be sent when you are connected.',
+      );
+    }
+  } on Problem catch (p) {
+    // Said no: nothing is sent, and nothing more is to be said.
+    final said = switch (p.code) {
+      'ask_first' => null,
+      'not_found' => _notNow,
+      'offline' => 'Connect to the internet first.',
+      'name_needed' => 'Save your name in your profile first.',
+      _ => p.sentence,
+    };
+    if (said != null) showNote(messenger, said);
+  }
+}
+
+/// Asks once whether what is on this phone may take the place of what is there.
+Future<bool> _agree(BuildContext context) async {
+  final yes = await confirm(
+    context,
+    title: 'Show the training on this phone on your profile?',
+    body:
+        'Your profile already shows training that was chosen before you signed in here. After "Yes", what is on '
+        'this phone takes its place.',
+    action: 'Yes',
+    cancel: 'No',
+    takes: false,
+  );
+  await agreeToShow(online!, yes);
+  return yes;
+}
 
 class SeePage extends StatefulWidget {
   const SeePage({super.key, this.now = DateTime.now});
@@ -96,99 +184,23 @@ class _SeePageState extends State<SeePage> {
   Future<void> _change(Shown Function(Shown) change) async {
     if (_busy) return;
     _busy = true;
-    final messenger = ScaffoldMessenger.of(context);
     try {
-      final before = cachedShown(online!);
-      Sent sent;
-      try {
-        sent = await chooseShown(online!, change, widget.now());
-      } on Problem catch (p) {
-        if (p.code != 'ask_first' || !mounted || !await _agree()) rethrow;
-        sent = await chooseShown(online!, change, widget.now());
-      }
-      final after = cachedShown(online!);
-      if (sent == Sent.later) {
-        final less = before != null && after != null && after.narrowerThan(before);
-        showNote(
-          messenger,
-          less ? 'It is deleted as soon as your phone is connected.' : 'It will be sent when you are connected.',
-        );
-      }
-    } on Problem catch (p) {
-      // Said no: nothing is sent, and nothing more is to be said.
-      final said = switch (p.code) {
-        'ask_first' => null,
-        'not_found' => _notNow,
-        'offline' => 'Connect to the internet first.',
-        'name_needed' => 'Save your name in your profile first.',
-        _ => p.sentence,
-      };
-      if (said != null) showNote(messenger, said);
+      await changeShown(context, widget.now, change);
     } finally {
       _busy = false;
       if (mounted) setState(() => _asked++);
     }
   }
 
-  /// Asks once whether what is on this phone may take the place of what is there.
-  Future<bool> _agree() async {
-    final yes = await confirm(
-      context,
-      title: 'Show the training on this phone on your profile?',
-      body:
-          'Your profile already shows training that was chosen before you signed in here. After "Yes", what is on '
-          'this phone takes its place.',
-      action: 'Yes',
-      cancel: 'No',
-      takes: false,
-    );
-    await agreeToShow(online!, yes);
-    return yes;
-  }
-
   Future<void> _showThisPhone() async {
-    if (!await _agree()) return;
+    if (!await _agree(context)) return;
     await refreshShown(online!, widget.now());
     online!.changed();
     if (mounted) setState(() => _asked++);
   }
 
-  Future<void> _ask(
-    Graph g,
-    Shown shown,
-    String title,
-    String about,
-    Map<Audience, String?> answers, {
-    Widget? shows,
-  }) async {
-    final chosen = await chooseOption<Audience>(
-      context,
-      title: title,
-      about: about,
-      shows: shows,
-      current: shown.of(g),
-      options: [for (final MapEntry(:key, :value) in answers.entries) (key, null, _who(key), value)],
-    );
-    if (chosen != null && chosen != shown.of(g) && mounted) await _change((s) => s.withAudience(g, chosen));
-  }
-
-  Future<void> _askYear(Shown shown) => _ask(
-    Graph.year,
-    shown,
-    'Who sees my year?',
-    'They see how many workouts you did in each week, once the week is over. Never the days or the times.',
-    {Audience.nobody: null, Audience.friends: null, Audience.anyone: 'Helpful for a trainer'},
-  );
-
-  Future<void> _askWeek(Shown shown, Data? week) => _ask(
-    Graph.week,
-    shown,
-    'Who sees my week?',
-    'It shows when you are away from home, so only friends can see it. Someone you follow becomes a friend by '
-        'following you back, and then sees it.',
-    {Audience.nobody: null, Audience.friends: null},
-    shows: week == null || !WeekGraph.has(week) ? null : _days(week),
-  );
+  Future<void> _ask(Graph g, Shown shown, {Widget? shows}) =>
+      askWhoSees(context, widget.now, g, shown, _change, shows: shows);
 
   /// The bars of the week, read aloud as the sentence a profile has.
   Widget _days(Data week) => Semantics(
@@ -215,7 +227,7 @@ class _SeePageState extends State<SeePage> {
       current: now,
       options: [
         for (final l in lifts) (l.exercise.id, null, l.exercise.name, span(l.exercise, l.data)),
-        ('', null, 'Who sees it', _who(shown.of(Graph.lift))),
+        ('', null, 'Who sees it', whoSees(shown.of(Graph.lift))),
       ],
     );
     if (chosen == null || !mounted) return;
@@ -224,9 +236,6 @@ class _SeePageState extends State<SeePage> {
     await _ask(
       Graph.lift,
       shown,
-      'Who sees it?',
-      'They see the heaviest weight of each month, from weeks that are over.',
-      {Audience.nobody: null, Audience.friends: null, Audience.anyone: null},
       shows: seen == null
           ? null
           : Padding(
@@ -296,8 +305,8 @@ class _SeePageState extends State<SeePage> {
                       ValueRow(
                         'My year',
                         under: 'How many workouts in each week',
-                        value: _who(shown.of(Graph.year)),
-                        onTap: () => _askYear(shown),
+                        value: whoSees(shown.of(Graph.year)),
+                        onTap: () => _ask(Graph.year, shown),
                       ),
                       if (year != null)
                         ExcludeSemantics(
@@ -316,7 +325,7 @@ class _SeePageState extends State<SeePage> {
                             : chosen == null
                             ? 'You choose which'
                             : '${chosen.exercise.name}, month by month',
-                        value: _who(shown.of(Graph.lift)),
+                        value: whoSees(shown.of(Graph.lift)),
                         onTap: () => _askLift(shown, lifts, picked ?? chosen?.exercise.id),
                       ),
                       ValueRow(
@@ -324,8 +333,9 @@ class _SeePageState extends State<SeePage> {
                         under:
                             'Which days, and what is on today. Someone you follow becomes a friend by following '
                             'you back, and then sees it.',
-                        value: _who(shown.of(Graph.week)),
-                        onTap: () => _askWeek(shown, week),
+                        value: whoSees(shown.of(Graph.week)),
+                        onTap: () =>
+                            _ask(Graph.week, shown, shows: week == null || !WeekGraph.has(week) ? null : _days(week)),
                       ),
                       SwitchRow(
                         'My name on friends’ pictures',

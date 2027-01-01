@@ -323,23 +323,16 @@ String sinceWords(int at, DateTime now) {
   };
 }
 
-/// From the top of a profile down to its plans, in one order for everyone. A part that is not shown is
-/// not there. With no graph at all, the picture and the name are large, like a title page.
-List<Widget> profileParts(
-  Profile profile,
-  Graphs graphs,
-  DateTime now, {
-  String? connection,
-  String? since,
-  bool paleYear = false,
-}) {
+/// From the top of a profile down to its plans, in the order of one's own page. A part that is not shown
+/// is not there. With no graph at all, the picture and the name are large, like a title page.
+List<Widget> profileParts(Profile profile, Graphs graphs, DateTime now, {String? connection, String? since}) {
   final (:year, :lift, :week) = graphs;
   final bare = year == null && lift == null && week == null;
   return [
-    ProfileHead(profile, connection: connection, since: since, large: bare || paleYear),
-    if (year != null) YearGraph(year, now, pale: paleYear),
-    if (lift != null) LiftGraph(lift.data, lift.exercise, now),
+    ProfileHead(profile, connection: connection, since: since, large: bare),
     if (week != null) WeekGraph(week, now),
+    if (year != null) YearGraph(year, now),
+    if (lift != null) LiftGraph(lift.data, lift.exercise, now),
     if (profile.links.isNotEmpty) ...[const SizedBox(height: 16), ProfileLinks(profile.links)],
   ];
 }
@@ -360,6 +353,20 @@ class NotHere extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// What stands at the top of a profile, alone so that the final look can take its place: for now the face.
+class ProfileScene extends StatelessWidget {
+  const ProfileScene(this.profile, {super.key, required this.large});
+  final Profile profile;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${profile.name}’s picture',
+    image: true,
+    child: pictureOf(profile.avatar, profile.id, large ? 144 : 88),
   );
 }
 
@@ -393,7 +400,7 @@ class ProfileHead extends StatelessWidget {
       semanticsLabel: profile.name,
     );
     final said = profile.line.isEmpty ? null : Text(profile.line, style: large ? AppType.say : AppType.text);
-    final picture = pictureOf(profile.avatar, profile.id, large ? 144 : 88);
+    final picture = ProfileScene(profile, large: large);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
       child: Semantics(

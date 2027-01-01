@@ -20,9 +20,9 @@ import 'package:material_ui/material_ui.dart';
 /// The number of workouts, since when, and one mark for each. [pale] while nobody else sees it.
 class YearGraph extends StatelessWidget {
   const YearGraph(this.year, this.now, {super.key, this.pale = false});
+  final bool pale;
   final YearMarksData year;
   final DateTime now;
-  final bool pale;
 
   @override
   Widget build(BuildContext context) {

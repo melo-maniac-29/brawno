@@ -1,6 +1,8 @@
 /// Your profile: name, handle, a line, town and up to five links.
 library;
 
+import 'dart:async';
+
 import 'package:fit_app/online/api.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/rules.dart';
@@ -20,14 +22,17 @@ const _links = 5;
 
 /// Pops true when saved, or waiting to be sent.
 class EditProfilePage extends StatelessWidget {
-  const EditProfilePage(this.profile, {super.key, this.why});
+  const EditProfilePage(this.profile, {super.key, this.why, this.draw = false});
   final Profile profile;
   final String? why;
+
+  /// Opens at once on the drawing of the face.
+  final bool draw;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: EditProfileForm(profile, why: why, first: profile.name.isEmpty),
+      child: EditProfileForm(profile, why: why, draw: draw, first: profile.name.isEmpty),
     ),
   );
 }
@@ -35,10 +40,10 @@ class EditProfilePage extends StatelessWidget {
 /// The fields of a profile, with [first] only those a new one needs. Saved, it calls [onSaved], or
 /// else pops true.
 class EditProfileForm extends StatefulWidget {
-  const EditProfileForm(this.profile, {super.key, this.why, this.first = false, this.onSaved});
+  const EditProfileForm(this.profile, {super.key, this.why, this.first = false, this.draw = false, this.onSaved});
   final Profile profile;
   final String? why;
-  final bool first;
+  final bool first, draw;
   final VoidCallback? onSaved;
 
   @override
@@ -50,15 +55,39 @@ class _EditProfileFormState extends State<EditProfileForm> {
   late final _handle = TextEditingController(text: widget.profile.handle);
   late final _line = TextEditingController(text: widget.profile.line);
   late final _town = TextEditingController(text: widget.profile.town);
-  late final _urls = [
-    for (final url in widget.profile.links) TextEditingController(text: url),
-    if (widget.profile.links.isEmpty) TextEditingController(),
-  ];
+  late final _urls = [for (final url in widget.profile.links) TextEditingController(text: url)];
 
   /// Empty until one is drawn: everyone then sees the ready face of the account.
   late var _avatar = widget.profile.avatar;
   var _busy = false;
+  var _leaving = false;
   String? _failed, _free;
+
+  /// All that is typed and drawn, to know whether anything would be lost.
+  String get _now => [
+    for (final c in [_name, _handle, _line, _town, ..._urls]) c.text,
+    _avatar,
+  ].join('\n');
+  late final String _before;
+
+  @override
+  void initState() {
+    super.initState();
+    _before = _now;
+    for (final c in [_name, _handle, _line, _town, ..._urls]) {
+      c.addListener(_typed);
+    }
+    if (widget.draw) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _picture() : null);
+  }
+
+  void _typed() => setState(() {});
+
+  Future<void> _leave() async {
+    final sure = await confirm(context, title: 'Leave without saving?', action: 'Leave', cancel: 'Keep editing');
+    if (!sure || !mounted) return;
+    setState(() => _leaving = true);
+    Navigator.pop(context);
+  }
 
   Future<void> _picture() async {
     final chosen = await Navigator.push(
@@ -68,9 +97,11 @@ class _EditProfileFormState extends State<EditProfileForm> {
     if (chosen != null && mounted) setState(() => _avatar = chosen);
   }
 
+  final _gone = <TextEditingController>[];
+
   @override
   void dispose() {
-    for (final c in [_name, _handle, _line, _town, ..._urls]) {
+    for (final c in [_name, _handle, _line, _town, ..._urls, ..._gone]) {
       c.dispose();
     }
     super.dispose();
@@ -158,6 +189,8 @@ class _EditProfileFormState extends State<EditProfileForm> {
     TextInputType? keyboard,
     String? hint,
     TextCapitalization capitals = TextCapitalization.sentences,
+    String? before,
+    bool counted = false,
   }) => Labelled(
     label,
     child: TextField(
@@ -166,7 +199,19 @@ class _EditProfileFormState extends State<EditProfileForm> {
       textCapitalization: capitals,
       autocorrect: keyboard == null,
       inputFormatters: [LengthLimitingTextInputFormatter(longest)],
-      decoration: InputDecoration(hintText: hint),
+      // Said near the end only.
+      maxLength: counted ? longest : null,
+      buildCounter: counted
+          ? (context, {required currentLength, required isFocused, maxLength}) =>
+                currentLength < longest - 20 ? null : Text('$currentLength of $longest')
+          : null,
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: before == null
+            ? null
+            : Padding(padding: const EdgeInsets.only(left: 20, right: 4), child: Text(before)),
+        prefixIconConstraints: const BoxConstraints(),
+      ),
     ),
   );
 
@@ -175,7 +220,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
     final c = context.colors;
     final dim = TextStyle(color: c.dim);
     final first = widget.first;
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PageHead(),
@@ -190,19 +235,19 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Wrap(
                   spacing: 16,
-                  crossAxisAlignment: WrapCrossAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     GestureDetector(
                       onTap: _picture,
                       excludeFromSemantics: true,
-                      child: pictureOf(_avatar, widget.profile.id, 112),
+                      child: pictureOf(_avatar, widget.profile.id, 96),
                     ),
-                    QuietAction('Another picture', _picture),
+                    PillButton('Change face', _picture),
                   ],
                 ),
               ),
               _field('Name', _name, 50, capitals: TextCapitalization.words),
-              _field('Username', _handle, 30, keyboard: TextInputType.url, hint: 'Like asha_lifts'),
+              _field('Username', _handle, 30, keyboard: TextInputType.url, before: '@'),
               Text('Friends find you by it.', style: dim),
               if (_failed != null)
                 Padding(
@@ -222,12 +267,26 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 ),
               const SizedBox(height: 8),
               if (!first) ...[
-                _field('A line about you (optional)', _line, 160),
-                _field('Town (optional)', _town, 60, capitals: TextCapitalization.words),
-                for (final (i, url) in _urls.indexed)
-                  _field('Link ${i + 1} (optional)', url, 200, keyboard: TextInputType.url, hint: 'https://'),
+                _field('A line about you', _line, 160, hint: 'Mornings, mostly legs.', counted: true),
+                _field('Town', _town, 60, capitals: TextCapitalization.words, hint: 'If you like'),
+                for (final (i, url) in _urls.indexed) ...[
+                  _field('Link ${i + 1}', url, 200, keyboard: TextInputType.url, hint: 'https://'),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    // The field goes at once; its controller with the page.
+                    child: QuietAction(
+                      'Take out',
+                      () => setState(() => _gone.add(_urls.removeAt(i))),
+                      says: 'Take out link ${i + 1}',
+                    ),
+                  ),
+                ],
                 if (_urls.length < _links)
-                  TextAction('Add a link', () => setState(() => _urls.add(TextEditingController())), icon: Icons.add),
+                  TextAction(
+                    'Add a link',
+                    () => setState(() => _urls.add(TextEditingController()..addListener(_typed))),
+                    icon: Icons.add,
+                  ),
                 const SizedBox(height: 8),
               ],
               Text(
@@ -239,9 +298,14 @@ class _EditProfileFormState extends State<EditProfileForm> {
             ],
           ),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: BigButton('Save', _busy ? null : _save)),
-        if (widget.first) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine('Saving')),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: BigButton('Save', _busy ? null : _save)),
+        const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RulesLine('Saving')),
       ],
+    );
+    return PopScope(
+      canPop: _leaving || _now == _before,
+      onPopInvokedWithResult: (popped, _) => popped ? null : unawaited(_leave()),
+      child: column,
     );
   }
 }
