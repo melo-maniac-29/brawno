@@ -221,7 +221,7 @@ test('only the host ends, removes and invites; outsiders with the id learn nothi
 
 test('invitations are between two who follow each other, and end when that does', async () => {
   const { team, host } = await group(0)
-  const [friend, fan, child] = [await person(), await person(), await account({ born: { year: new Date().getFullYear() - 15, month: 1 } })]
+  const [friend, fan, child] = [await person(), await person(), await account({ born: { year: new Date().getFullYear() - 17, month: 1 } })]
   await ok('PUT', `/v1/follows/${host.id}`, { token: fan.token })
   await ok('PUT', `/v1/follows/${host.id}`, { token: child.token })
   for (const who of [fan, child, { id: hex() }]) assert.equal((await invite(host, team.id, who)).code, 'not_found')
@@ -268,7 +268,7 @@ test('invitations are between two who follow each other, and end when that does'
 
 test('under 18 there are no team workouts, not even with the code', async () => {
   const { team } = await group(0)
-  const child = await account({ born: { year: new Date().getFullYear() - 15, month: 1 } })
+  const child = await account({ born: { year: new Date().getFullYear() - 17, month: 1 } })
   assert.equal((await call('POST', '/v1/teams', { token: child.token, body: routine() })).code, 'adults_only')
   assert.equal((await join(child, { code: team.code })).code, 'adults_only')
   assert.equal((await join(child, { team: team.id })).code, 'adults_only')
@@ -387,7 +387,7 @@ test('looking shows who hosts and what is trained, and lets nobody in', async ()
   assert.equal((await look(guest, { code: 'AAAAAAAA' })).code, 'not_found')
   await block(host, guest)
   assert.equal((await look(guest, { code: team.code })).code, 'not_found')
-  const child = await account({ born: { year: new Date().getFullYear() - 15, month: 1 } })
+  const child = await account({ born: { year: new Date().getFullYear() - 17, month: 1 } })
   assert.equal((await look(child, { code: team.code })).code, 'adults_only')
   assert.equal((await look(await account(), { code: team.code })).code, 'name_needed')
   assert.equal((await call('POST', '/v1/teams/look', { body: { code: team.code } })).code, 'signed_out')

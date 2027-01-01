@@ -50,6 +50,12 @@ pub struct Session {
     pub account_id: String,
 }
 
+/// The answer to "I opened the app": whether they are 18 by now.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Opened {
+    pub adult: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
     /// Always https, and shown as it is, by its host. A name of its own could pass for another

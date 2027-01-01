@@ -43,6 +43,7 @@ flutter:
     - assets/3d/skins/
     - assets/body/
     - assets/face/
+    - assets/google/
     - assets/thumbs/
     - assets/loops/
     - assets/fonts/OFL.txt

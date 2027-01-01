@@ -10,6 +10,7 @@ import 'package:fit_app/workout/running_bar.dart';
 import 'package:fit_app/app.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/first/welcome_page.dart';
+import 'package:fit_app/online/gate_page.dart';
 import 'package:fit_app/online/links.dart';
 import 'package:fit_app/online/online.dart';
 import 'package:fit_app/online/people_page.dart';
@@ -118,6 +119,10 @@ class _ShellState extends State<Shell> {
   /// The tabs visited, which stay as they were left. The others are not built yet.
   final _seen = <int>{};
 
+  /// Nothing opens over the sign-in page: no plan, no workout.
+  bool get _locked => online?.locked ?? false;
+  var _wasLocked = false;
+
   /// Changes that waited for the internet are tried again on coming back.
   AppLifecycleListener? _lifecycle;
 
@@ -128,12 +133,8 @@ class _ShellState extends State<Shell> {
     // A plan another app sends, whether it started this one or found it running.
     onFileReceived(_receive);
     WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
-    // Android may have closed the app in the middle of a workout.
-    if (live.recent) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) openWorkout(context);
-      });
-    }
+    _wasLocked = _locked;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resume());
     if (online case final part?) {
       _lifecycle = AppLifecycleListener(
         onResume: () {
@@ -153,7 +154,7 @@ class _ShellState extends State<Shell> {
       _askAfresh(part);
       // A workout finished or a plan changed may change what is shown of this week.
       dataChanged.addListener(_show);
-      // Signing in is heard of here, to ask who that is.
+      // Signing in is heard of here, to ask who that is and to let the tabs in.
       part.addListener(_account);
       _asked = part.accountId;
       coaching?.addListener(_tell);
@@ -176,21 +177,39 @@ class _ShellState extends State<Shell> {
     final due = last == null || now < last || now - last >= _askEvery.inMilliseconds;
     if (due) {
       _askedAt = now;
-      unawaited(refreshAccount(part, _now()));
+      // Someone with no profile has nothing to hear of: they are only counted, once a week.
+      if (!part.nameless) unawaited(refreshAccount(part, _now()));
       unawaited(push?.sync());
     }
+    unawaited(part.countOpen());
     unawaited(coaching?.sync(pull: due));
+  }
+
+  /// Android may have closed the app in the middle of a workout.
+  void _resume() {
+    if (mounted && !_locked && live.recent) openWorkout(context);
   }
 
   DateTime _now() => DateTime.fromMillisecondsSinceEpoch(live.now());
 
   void _account() {
     final part = online;
-    if (part == null || part.accountId == _asked) return;
+    if (part == null) return;
+    if (_wasLocked && !part.locked) {
+      // What waited behind the sign-in page opens now.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _resume();
+        _receive();
+        _link();
+      });
+    }
+    _wasLocked = part.locked;
+    if (part.accountId == _asked) return;
     _asked = part.accountId;
     unawaited(meets?.sync(force: true));
     unawaited(push?.sync());
     unawaited(refreshAccount(part, _now()));
+    unawaited(part.countOpen());
   }
 
   void _show() {
@@ -224,7 +243,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _link() {
-    if (mounted) openSharedPlan(context);
+    if (mounted && !_locked) openSharedPlan(context);
   }
 
   @override
@@ -239,13 +258,17 @@ class _ShellState extends State<Shell> {
   }
 
   void _receive() {
-    if (mounted) openReceivedPlan(context);
+    if (mounted && !_locked) openReceivedPlan(context);
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: settings,
-    builder: (context, saved, _) => saved.welcomed ? _tabbed(context) : const WelcomePage(),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([settings, online]),
+    builder: (context, _) => !settings.value.welcomed
+        ? const WelcomePage()
+        : _locked
+        ? const GatePage()
+        : _tabbed(context),
   );
 
   Widget _tabbed(BuildContext context) => ListenableBuilder(

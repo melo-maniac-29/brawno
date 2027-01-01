@@ -8,8 +8,8 @@ const born = { year: 1990, month: 5 }
 const now = () => Math.floor(Date.now() / 1000)
 const count = async (sql, ...values) => db.prepare(sql).bind(...values).first('n')
 const accountsOf = (sub) => count("SELECT count(*) AS n FROM sign_ins WHERE provider = 'google' AND subject = ?", sub)
-const childsYear = () => new Date().getUTCFullYear() - 12
-const teenYear = () => new Date().getUTCFullYear() - 15
+const childsYear = () => new Date().getUTCFullYear() - 14
+const teenYear = () => new Date().getUTCFullYear() - 17
 
 test('signing in makes an account once, and keeps only a hash of the session', async () => {
   const sub = hex(8)
@@ -54,7 +54,7 @@ test('a sign-in token works once, with a nonce this service made a short while a
   assert.ok(Number(expires) <= now() + 600 && Number(expires) > now() + 500)
 })
 
-test('a new account needs a birth date, and under 13 gets none', async () => {
+test('a new account needs a birth date, and under 16 gets none', async () => {
   const sub = hex(8)
   const asked = await signIn(sub)
   assert.deepEqual([asked.status, asked.code], [409, 'birth_date_needed'])
@@ -62,14 +62,14 @@ test('a new account needs a birth date, and under 13 gets none', async () => {
   for (const bad of [{ year: 1800, month: 1 }, { year: 2000, month: 13 }, { year: today.getUTCFullYear() + 1, month: 1 }]) {
     assert.equal((await signIn(sub, { born: bad })).code, 'bad_request')
   }
-  // The month of the 13th birthday is not yet enough: the day is not known.
-  const almost = await signIn(sub, { born: { year: today.getUTCFullYear() - 13, month: today.getUTCMonth() + 1 } })
+  // The month of the 16th birthday is not yet enough: the day is not known.
+  const almost = await signIn(sub, { born: { year: today.getUTCFullYear() - 16, month: today.getUTCMonth() + 1 } })
   assert.deepEqual([almost.status, almost.code], [403, 'too_young'])
   assert.equal(await accountsOf(sub), 0)
   await db.prepare('DELETE FROM barred').run()
 })
 
-test('a refusal under 13 is remembered for 30 days, so no other date gets in', async () => {
+test('a refusal under 16 is remembered for 30 days, so no other date gets in', async () => {
   const sub = hex(8)
   assert.equal((await signIn(sub, { born: { year: childsYear(), month: 1 } })).code, 'too_young')
   assert.equal((await signIn(sub, { born })).code, 'too_young')

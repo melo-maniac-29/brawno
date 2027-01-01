@@ -375,6 +375,8 @@ pub struct ProgressPoint {
     pub started_ms: i64,
     /// The heaviest set; with assistance, the least assisted one.
     pub weight_grams: Option<i64>,
+    /// The most times `weight_grams` was lifted in one set.
+    pub weight_reps: Option<i64>,
     pub one_rep_max_grams: Option<i64>,
     /// Weight times reps, all sets together, in grams.
     pub volume: Option<i64>,
@@ -572,4 +574,82 @@ pub struct Outgoing {
 pub struct WorkoutPerson {
     pub account: String,
     pub name: String,
+}
+
+/// The same routine's workout before this one, and the sets of both, warm-ups left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastSame {
+    pub started_ms: i64,
+    pub sets: i64,
+    pub sets_now: i64,
+}
+
+/// How often the person goes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Going {
+    /// All that count, ever.
+    pub workouts: u32,
+    /// The workouts of each of the last weeks, oldest first: twelve, or as many as there are since
+    /// the week of the first workout.
+    pub weeks: Vec<u32>,
+    /// Weeks in a row with one, ending this week or last.
+    pub in_a_row: u32,
+}
+
+/// What was done between two instants, warm-ups left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Totals {
+    pub workouts: i64,
+    pub sets: i64,
+    pub minutes: i64,
+}
+
+/// Sets of one part of the body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupSets {
+    pub group: String,
+    pub sets: i64,
+}
+
+/// Done sets of one exercise, and the main muscle they count for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExerciseSets {
+    pub exercise_id: String,
+    pub name: String,
+    pub muscle: String,
+    pub group: String,
+    pub sets: i64,
+}
+
+/// A best of one exercise on the day it was set: one for a workout and exercise, the most telling.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DayBest {
+    pub exercise: Exercise,
+    /// The part of the body of its main muscle, or nothing.
+    pub group: String,
+    pub workout_id: i64,
+    pub started_ms: i64,
+    pub kind: RecordKind,
+    pub value: i64,
+    /// The set that did it.
+    pub set: Values,
+}
+
+/// An exercise that has stood still for weeks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stuck {
+    /// When the stretch began.
+    pub since_ms: i64,
+    pub weeks: i64,
+    /// The best set the stretch began with, which none since was better than.
+    pub set: Values,
+    /// A weight a smaller step up than the usual one, where the person's steps allow it.
+    pub smaller_step_grams: Option<i64>,
+}
+
+/// The pause really taken between the sets of one row of a workout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RowRest {
+    pub workout_exercise_id: i64,
+    pub seconds: i64,
 }

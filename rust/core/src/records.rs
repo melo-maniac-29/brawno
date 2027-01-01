@@ -10,11 +10,11 @@ use crate::{
 };
 
 /// How a warm-up set is written in the file.
-const WARM_UP: &str = "\"WarmUp\"";
+pub(crate) const WARM_UP: &str = "\"WarmUp\"";
 /// How the workout part is written there; only it counts.
-const WORKOUT: &str = "\"Workout\"";
+pub(crate) const WORKOUT: &str = "\"Workout\"";
 
-fn records_of(kind: Kind) -> &'static [RecordKind] {
+pub(crate) fn records_of(kind: Kind) -> &'static [RecordKind] {
     use RecordKind::*;
     match kind {
         Kind::WeightReps => &[HeaviestWeight, OneRepMax, SetVolume],
@@ -36,7 +36,7 @@ fn one_rep_max(weight: i64, reps: i64) -> Option<i64> {
 }
 
 /// What a done set achieved of one kind, if it says anything about it.
-fn measure(record: RecordKind, kind: Kind, v: &Values) -> Option<i64> {
+pub(crate) fn measure(record: RecordKind, kind: Kind, v: &Values) -> Option<i64> {
     let some = |n: Option<i64>| n.filter(|&n| n > 0);
     match record {
         // With added weight, none means nothing was added, which the first plate beats.
@@ -55,14 +55,14 @@ fn measure(record: RecordKind, kind: Kind, v: &Values) -> Option<i64> {
 }
 
 /// Equal is not better.
-fn beats(record: RecordKind, new: i64, old: i64) -> bool {
+pub(crate) fn beats(record: RecordKind, new: i64, old: i64) -> bool {
     match record {
         RecordKind::LeastAssistance => new < old,
         _ => new > old,
     }
 }
 
-fn better(record: RecordKind, best: Option<i64>, new: Option<i64>) -> Option<i64> {
+pub(crate) fn better(record: RecordKind, best: Option<i64>, new: Option<i64>) -> Option<i64> {
     match (best, new) {
         (Some(old), Some(new)) => Some(if beats(record, new, old) { new } else { old }),
         _ => best.or(new),
@@ -171,7 +171,15 @@ impl Store {
                 let Some(value) = measure(record, kind, &set.values) else {
                     continue;
                 };
-                if best.as_ref().is_none_or(|b| beats(record, value, b.value)) {
+                // Of the same weight, the set with the most times, as every sentence says it.
+                let of_weight = matches!(
+                    record,
+                    RecordKind::HeaviestWeight | RecordKind::LeastAssistance
+                );
+                if best.as_ref().is_none_or(|b| {
+                    beats(record, value, b.value)
+                        || (of_weight && value == b.value && set.values.reps > b.set.reps)
+                }) {
                     best = Some(ExerciseRecord {
                         kind: record,
                         value,
@@ -207,11 +215,19 @@ impl Store {
                     sets.iter().filter_map(|s| field(&s.values)).max()
                 };
                 let volume = measured(RecordKind::SetVolume).reduce(i64::saturating_add);
+                let weight =
+                    best(RecordKind::HeaviestWeight).or_else(|| best(RecordKind::LeastAssistance));
                 ProgressPoint {
+                    weight_reps: weight.and_then(|w| {
+                        let at = sets.iter().filter(|s| {
+                            let v = s.values.weight_grams;
+                            v.or((kind == Kind::BodyweightAdded).then_some(0)) == Some(w)
+                        });
+                        at.filter_map(|s| s.values.reps).max()
+                    }),
                     workout_id: sets[0].workout_id,
                     started_ms: sets[0].started_ms,
-                    weight_grams: best(RecordKind::HeaviestWeight)
-                        .or_else(|| best(RecordKind::LeastAssistance)),
+                    weight_grams: weight,
                     one_rep_max_grams: best(RecordKind::OneRepMax),
                     volume: volume.filter(|_| has(RecordKind::SetVolume)),
                     reps: most(|v| v.reps).filter(|_| !kind.is_timed()),

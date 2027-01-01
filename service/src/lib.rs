@@ -98,6 +98,7 @@ async fn route(
         }
         (Get, ["v1", "me"]) => to!("GET me", people::me(&mut call)),
         (Delete, ["v1", "me"]) => to!("DELETE me", people::delete_me(&mut call)),
+        (Post, ["v1", "me", "opened"]) => to!("POST opened", session::opened(&mut call)),
         (Put, ["v1", "me", "profile"]) => to!("PUT profile", people::edit_profile(&mut call)),
         (Get, ["v1", "me", "shown"]) => to!("GET shown", shown::get(&mut call)),
         (Put, ["v1", "me", "shown"]) => to!("PUT shown", shown::put(&mut call)),

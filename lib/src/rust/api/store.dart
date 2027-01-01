@@ -220,6 +220,38 @@ Future<List<DoneExercise>> mostDone({required PlatformInt64 fromMs, required Pla
 Future<List<MuscleSets>> muscleSets({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
     RustLib.instance.api.crateApiStoreMuscleSets(fromMs: fromMs, toMs: toMs);
 
+Future<LastSame?> sameAsLast({required PlatformInt64 id}) => RustLib.instance.api.crateApiStoreSameAsLast(id: id);
+
+Future<Going> going({required Int64List weekStartsMs}) =>
+    RustLib.instance.api.crateApiStoreGoing(weekStartsMs: weekStartsMs);
+
+Future<Totals> totals({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreTotals(fromMs: fromMs, toMs: toMs);
+
+Future<List<GroupSets>> plannedSets({
+  required Int64List dayStartsMs,
+  required List<String> dates,
+  required int today,
+}) => RustLib.instance.api.crateApiStorePlannedSets(dayStartsMs: dayStartsMs, dates: dates, today: today);
+
+Future<List<ExerciseSets>> exerciseSets({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreExerciseSets(fromMs: fromMs, toMs: toMs);
+
+Future<List<DayBest>> bests({required PlatformInt64 fromMs, required PlatformInt64 toMs}) =>
+    RustLib.instance.api.crateApiStoreBests(fromMs: fromMs, toMs: toMs);
+
+Future<Stuck?> stuck({required String exerciseId, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStuck(exerciseId: exerciseId, nowMs: nowMs);
+
+Future<PlatformInt64?> nextWeight({required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreNextWeight(exerciseId: exerciseId);
+
+Future<PlatformInt64?> restTaken({required String exerciseId}) =>
+    RustLib.instance.api.crateApiStoreRestTaken(exerciseId: exerciseId);
+
+Future<List<RowRest>> restsOf({required PlatformInt64 workoutId}) =>
+    RustLib.instance.api.crateApiStoreRestsOf(workoutId: workoutId);
+
 Future<PlatformInt64> addBodyWeight({required PlatformInt64 grams, required PlatformInt64 atMs}) =>
     RustLib.instance.api.crateApiStoreAddBodyWeight(grams: grams, atMs: atMs);
 

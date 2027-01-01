@@ -78,7 +78,7 @@ class Problem implements Plain {
     'bad_token' => 'Signing in with Google did not work. Try again.',
     'signed_out' => 'You are signed out. Sign in again.',
     'birth_date_needed' => 'Your month and year of birth are needed for a new account.',
-    'too_young' => 'You have to be 13 or older to make an account. The rest of the app works without one.',
+    'too_young' => 'Brawno is for 16 and over.',
     'barred' => 'This Google account cannot be used for a Brawno account.',
     'adults_only' => 'This needs you to be 18 or older.',
     'forbidden' => 'You are not allowed to do that.',

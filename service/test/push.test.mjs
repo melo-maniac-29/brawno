@@ -37,7 +37,7 @@ test('a phone’s address is kept, five at most for each account, and can be tak
 test('under 18 nothing is kept', async () => {
   const { register, stored, account } = await pushServer()
   // No name: under 18 no profile is kept.
-  await register(await account({ born: { year: new Date().getFullYear() - 15, month: 1 } }))
+  await register(await account({ born: { year: new Date().getFullYear() - 17, month: 1 } }))
   assert.deepEqual(await stored(), [])
 })
 

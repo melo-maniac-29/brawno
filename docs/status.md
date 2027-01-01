@@ -30,6 +30,8 @@ In this order. Each ends with how to see that it is done. None needs a key kept 
 - [ ] Give the release build its [online settings](releasing.md#the-online-part-in-a-release). The release workflow
   stops without them. See: the APK shows **Train with others** under
   **You**.
+- [ ] Google's consent page says **In production**. See: an account on no list of testers can sign in, on a phone that
+  never had Brawno, with the release file. Without this nobody new gets past the first page.
 - [ ] With a release build on two phones and two accounts: sign in, the Drive backup and bringing it back, messages with
   the app closed, follow each other, work out together, plan a workout and its alert an hour before, scan a code, one as
   the other's trainer.

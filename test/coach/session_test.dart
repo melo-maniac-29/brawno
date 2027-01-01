@@ -250,7 +250,7 @@ void main() {
       }
 
       await signOut();
-      expect(find.text(words), findsOneWidget);
+      expect(find.textContaining(words), findsOneWidget);
       expect(find.widgetWithText(PillButton, 'Stay signed in'), findsOneWidget);
       await tester.hit(find.text('Stay signed in'));
       expect((phone.part.online.signedIn, phone.part.ending), (true, true));
@@ -261,7 +261,8 @@ void main() {
         ..asked.clear();
       await tester.pumpWidget(const SizedBox());
       await signOut();
-      expect(find.text(words), findsNothing);
+      expect(find.textContaining(words), findsNothing);
+      await tester.hit(find.descendant(of: find.byType(BottomSheet), matching: find.text('Sign out')));
       expect(phone.service.requests.first, 'POST /v1/coach/end', reason: 'sent before the session ends');
       expect(phone.part.online.signedIn, isFalse);
     });
@@ -316,7 +317,7 @@ void main() {
       }
 
       await signOut();
-      expect(find.text(words), findsOneWidget);
+      expect(find.textContaining(words), findsOneWidget);
       expect(find.widgetWithText(PillButton, 'Stay signed in'), findsOneWidget);
       await tester.hit(find.text('Stay signed in'));
       expect((phone.part.online.signedIn, phone.part.ending), (true, true));
@@ -327,7 +328,8 @@ void main() {
         ..asked.clear();
       await tester.pumpWidget(const SizedBox());
       await signOut();
-      expect(find.text(words), findsNothing);
+      expect(find.textContaining(words), findsNothing);
+      await tester.hit(find.descendant(of: find.byType(BottomSheet), matching: find.text('Sign out')));
       expect(phone.service.requests.first, 'POST /v1/coach/end', reason: 'sent before the session ends');
       expect(phone.part.online.signedIn, isFalse);
     });
@@ -386,7 +388,7 @@ void main() {
     await tester.hit(find.text('Sign out'));
     String two(int n) => '$n'.padLeft(2, '0');
     expect(
-      find.text(
+      find.textContaining(
         'Rahul can still see your training, because ending has not been sent. '
         'The service is full for today. It will be sent after ${two(later.hour)}:${two(later.minute)}.',
       ),

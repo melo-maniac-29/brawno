@@ -4,7 +4,7 @@ import { everyPage, hex, planFile, publish, start } from './harness.mjs'
 
 const server = await start()
 const { call, ok, account, db } = server
-const young = () => ({ year: new Date().getUTCFullYear() - 15, month: 1 })
+const young = () => ({ year: new Date().getUTCFullYear() - 17, month: 1 })
 const edit = (person, body, options) => call('PUT', '/v1/me/profile', { token: person.token, body, ...options })
 const links = [{ url: 'https://instagram.com/someone' }]
 

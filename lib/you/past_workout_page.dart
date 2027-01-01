@@ -42,6 +42,8 @@ Future<void> openPastWorkout(
 const inOrder = [Section.workout, Section.warmUp, Section.stretch];
 
 /// One finished workout.
+typedef _Data = ({Workout workout, Map<int, int> rests});
+
 class PastWorkoutPage extends StatefulWidget {
   const PastWorkoutPage({super.key, required this.id, this.now = DateTime.now, this.source = const Source()});
   final int id;
@@ -76,13 +78,13 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       child: Loader(
         header: const PageHead(),
         // A deleted workout is gone; do not look for it while leaving.
-        load: () => _deleted ? Completer<Workout>().future : widget.source.workout(widget.id),
-        builder: (context, workout) => Column(
+        load: () => _deleted ? Completer<_Data>().future : _load(),
+        builder: (context, data) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const PageHead(),
             Expanded(
-              child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, workout)),
+              child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, data)),
             ),
             if (widget.source.own)
               Padding(
@@ -95,7 +97,24 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     ),
   );
 
-  List<Widget> _details(BuildContext context, Workout workout) {
+  /// The workout, and the rest really taken under each exercise done often enough to say one.
+  Future<_Data> _load() async {
+    final workout = await widget.source.workout(widget.id);
+    final rests = <int, int>{};
+    if (widget.source.own) {
+      final of = {for (final r in await store.restsOf(workoutId: widget.id)) r.workoutExerciseId: r.seconds};
+      for (final row in workout.exercises) {
+        final seconds = of[row.id];
+        if (seconds != null && await store.restTaken(exerciseId: row.exercise.id) != null) {
+          rests[row.id.toInt()] = seconds.toInt();
+        }
+      }
+    }
+    return (workout: workout, rests: rests);
+  }
+
+  List<Widget> _details(BuildContext context, _Data data) {
+    final (:workout, :rests) = data;
     final dim = AppType.text.copyWith(color: context.colors.dim);
     final now = widget.now();
     final ended = workout.endedMs ?? workout.startedMs;
@@ -129,7 +148,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
       for (final part in inOrder) ...[
         if (part != Section.workout && workout.exercises.any((e) => e.section == part)) SectionHead(sectionName(part)),
         for (final e in workout.exercises)
-          if (e.section == part) _exercise(context, e),
+          if (e.section == part) _exercise(context, e, rests[e.id.toInt()]),
       ],
       if (widget.source.own) ...[
         line(
@@ -156,7 +175,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
     ];
   }
 
-  Widget _exercise(BuildContext context, WorkoutExercise row) {
+  Widget _exercise(BuildContext context, WorkoutExercise row, int? rest) {
     final e = row.exercise;
     final (:work, :warmUp) = setsText(
       [for (final s in row.sets) (s.values, s.setType)],
@@ -172,7 +191,8 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
               builder: (_) => ExerciseHistoryPage(e.id, now: widget.now, source: widget.source),
             ),
           );
-    final said = [work, warmUp, row.notes].where((t) => t.isNotEmpty).join('\n');
+    final between = rest == null ? '' : 'About ${formatSeconds(rest)} between sets.';
+    final said = [work, warmUp, between, row.notes].where((t) => t.isNotEmpty).join('\n');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: PictureRow(

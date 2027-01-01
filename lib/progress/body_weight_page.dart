@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
@@ -41,10 +43,10 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
   /// The latest weight, which the pad begins with.
   int? _last;
 
-  Future<List<BodyWeight>> _load() async {
+  Future<({List<BodyWeight> all, List<_Beside> beside})> _load() async {
     final all = await store.bodyWeights(fromMs: 0, toMs: _allTime);
     _last = all.lastOrNull?.grams;
-    return all;
+    return (all: all, beside: await _liftsBeside(all, widget.now()));
   }
 
   Future<void> _edit([BodyWeight? entry]) async {
@@ -59,7 +61,8 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
     child: Loader(load: _load, builder: _body),
   );
 
-  Widget _body(BuildContext context, List<BodyWeight> all) {
+  Widget _body(BuildContext context, ({List<BodyWeight> all, List<_Beside> beside}) data) {
+    final all = data.all;
     const title = PageTitle('Body weight');
     Widget words(String text, TextStyle style) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -108,7 +111,15 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
       if (shown.isEmpty)
         words('Nothing in the last ${ranges[range]}.', AppType.text.copyWith(color: c.dim))
       else
-        LineGraph(shown, name: 'Body weight', format: weightText, now: now, weight: true),
+        LineGraph(
+          shown,
+          name: 'Body weight',
+          format: weightText,
+          now: now,
+          weight: true,
+          step: settings.value.pounds ? gramsPerPound.round() : 1000,
+        ),
+      if (data.beside.where((b) => b.range == range).firstOrNull case final lift?) words(lift.said, AppType.text),
       RangeWords(range, (r) => setState(() => _range = r)),
       const SizedBox(height: 8),
     ];
@@ -125,6 +136,45 @@ class _BodyWeightPageState extends State<BodyWeightPage> {
       },
     );
   }
+}
+
+typedef _Beside = ({int range, String said});
+
+/// For each range with three weights over four weeks: a lift done four times in the same weeks that
+/// went up, said beside the weight. Two facts, and no word about why.
+Future<List<_Beside>> _liftsBeside(List<BodyWeight> all, DateTime now) async {
+  final found = <_Beside>[];
+  for (final range in ranges.keys) {
+    final shown = [
+      for (final w in all)
+        if (w.atMs >= rangeStart(range, now)) w,
+    ];
+    if (shown.length < 3 || daysBetween(shown.first.atMs, shown.last.atMs) < 28) continue;
+    final from = dayOf(shown.first.atMs).millisecondsSinceEpoch;
+    for (final done in await store.mostDone(fromMs: from, limit: 8)) {
+      final e = done.exercise;
+      if (e.kind != Kind.weightReps) continue;
+      final points = [
+        for (final p in series(await store.exerciseProgress(id: e.id, fromMs: from), Measure.weight))
+          if (daysBetween(p.ms, shown.last.atMs) >= 0) p,
+      ];
+      if (points.length < 4) continue;
+      int best(Iterable<Point> of) => of.map((p) => p.value).reduce(max);
+      final late = points.where((p) => daysBetween(p.ms, points.last.ms) < 14);
+      final early = points.where((p) => daysBetween(points.first.ms, p.ms) < 14);
+      final then = best(early), latest = best(late);
+      if (daysBetween(points.first.ms, points.last.ms) < 14 || latest <= then) continue;
+      final pounds = settings.value.pounds;
+      found.add((
+        range: range,
+        said:
+            'In the same weeks: ${e.name.toLowerCase()} from ${formatWeight(then, pounds: pounds)} to '
+            '${weightText(latest)}.',
+      ));
+      break;
+    }
+  }
+  return found;
 }
 
 /// Adds one weight, or changes or deletes [entry]. Pops true when something changed.

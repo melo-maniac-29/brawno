@@ -4,6 +4,8 @@ library;
 
 import 'dart:math';
 
+import 'package:fit_app/progress/graph.dart';
+import 'package:fit_app/progress/series.dart' show Point;
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/format.dart';
@@ -104,8 +106,14 @@ class SharedLift extends Shared {
     required this.unit,
     required this.then,
     required this.month,
+    this.points = const [],
+    this.step = 5000,
   });
   final String exercise, now, unit;
+
+  /// The weights of the year, one for each workout, and the step the hill's ground is rounded to.
+  final List<Point> points;
+  final int step;
 
   /// When it was first done, for the picture without weights.
   final String month;
@@ -326,6 +334,13 @@ class ShareCard extends StatelessWidget {
         Text(lift.now, style: AppType.time.copyWith(color: colors.mark)),
         const SizedBox(height: 12),
         Text('${lift.unit}. ${lift.then}', style: AppType.say),
+        if (lift.points.length > 1) ...[
+          const SizedBox(height: 28),
+          CustomPaint(
+            size: const Size(double.infinity, 120),
+            painter: HillPainter(lift.points, colors, step: lift.step),
+          ),
+        ],
       ] else
         Text(lift.stronger, style: AppType.say),
     ]),

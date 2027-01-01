@@ -24,9 +24,9 @@
   // Requests a minute. Counted per location and roughly, so the fixed limits in the code matter too.
   "ratelimits": [
     { "name": "LIMIT_ADDRESS", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
-    { "name": "LIMIT_SIGN_IN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // Everyone on a gym's network signs in from one address. Each account has its own limit a day.
+    { "name": "LIMIT_SIGN_IN", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
     { "name": "LIMIT_ACCOUNT", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } },
-    // Higher than sign-in's: everyone on a gym's network asks from one address.
     { "name": "LIMIT_NONCE", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
     // Text search reads more of the database than anything else.
     { "name": "LIMIT_SEARCH", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }

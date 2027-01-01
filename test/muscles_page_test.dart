@@ -1,4 +1,4 @@
-// Muscles this week: a bar for each part of the body, its muscles a tap away, and what is low.
+// What you train: a row of dots for each part of the body, its muscles a tap away, and what is low.
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' as core;
@@ -56,22 +56,19 @@ void main() {
       await lifted(DateTime(2026, 12, 27, 23));
     });
     await tester.show(page());
-    expect(find.text('Muscles this week'), findsOneWidget);
-    for (final label in ['Chest, 0 sets', 'Back, 2 sets', 'Legs, 0 sets', 'Arms, 0 sets', 'Core, 0 sets']) {
+    expect(find.text('What you train'), findsOneWidget);
+    for (final label in ['Chest: 0 sets.', 'Back: 2 sets.', 'Legs: 0 sets.', 'Arms: 0 sets.', 'Belly: 0 sets.']) {
       expect(said(label), findsOneWidget);
     }
-    expect(
-      find.text('Counted since Monday, for the main muscle of each exercise. Tap a part to see its muscles.'),
-      findsOneWidget,
-    );
-    expect(said('Sides of the back, 1 set'), findsNothing);
-    await tester.tap(said('Back, 2 sets'));
+    expect(find.text('Each set counts for the main muscle of its exercise.'), findsOneWidget);
+    expect(find.text('Sides of the back, 1 set'), findsNothing);
+    await tester.tap(said('Back: 2 sets.'));
     await tester.pumpAndSettle();
-    expect(said('Sides of the back, 1 set'), findsOneWidget);
-    expect(said('Upper back, 1 set'), findsOneWidget);
-    await tester.tap(said('Back, 2 sets'));
+    expect(find.text('Sides of the back, 1 set'), findsOneWidget);
+    expect(find.text('Upper back, 1 set'), findsOneWidget);
+    await tester.tap(said('Back: 2 sets.'));
     await tester.pumpAndSettle();
-    expect(said('Sides of the back, 1 set'), findsNothing);
+    expect(find.text('Sides of the back, 1 set'), findsNothing);
     handle.dispose();
   });
 
@@ -83,16 +80,23 @@ void main() {
     await tester.core(week);
     await tester.show(const SizedBox());
     await tester.show(page());
-    expect(find.text('Not much for legs yet. Thursday is Legs.', findRichText: true), findsOneWidget);
+    expect(find.text('Not much for legs yet this week. Thursday\u2019s workout has them.'), findsOneWidget);
+    expect(said('Legs: 0 sets of 3.'), findsOneWidget);
   });
 
-  testWidgets('nothing since Monday is one line and no bars', (tester) async {
+  testWidgets('nothing since Monday is rows of none, and four weeks is an average', (tester) async {
     final handle = tester.ensureSemantics();
-    await tester.core(() => lifted(DateTime(2026, 12, 1)));
+    await tester.core(() async {
+      for (var i = 0; i < 4; i++) {
+        await lifted(DateTime(2026, 12, 1 + 7 * i), exercise: 'lat-pulldown');
+      }
+    });
     await tester.show(page());
-    expect(find.text('Nothing yet since Monday.'), findsOneWidget);
-    expect(said(RegExp(r'sets?$')), findsNothing);
-    expect(find.textContaining('Counted since'), findsNothing);
+    expect(said('Back: 0 sets.'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('4 weeks'));
+    expect(said('Back: 1 set.'), findsOneWidget);
+    await tester.tapAndAnswer(find.text('This month'));
+    expect(said('Back: 4 sets.'), findsOneWidget);
     handle.dispose();
   });
 
@@ -102,10 +106,9 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.core(() => lifted(DateTime(2026, 12, 28, 18), exercise: 'lat-pulldown'));
     await tester.show(page());
-    await tester.tap(said('Back, 1 set'));
+    await tester.tap(said('Back: 1 set.'));
     await tester.pump();
-    expect(said('Sides of the back, 1 set'), findsOneWidget);
-    expect(find.byType(AnimatedSize), findsNothing);
+    expect(find.text('Sides of the back, 1 set'), findsOneWidget);
     handle.dispose();
   });
 
@@ -117,9 +120,10 @@ void main() {
       await tester.show(page(), textScale: 2, dark: dark);
       tester.view.physicalSize = const Size(320, 568);
       await tester.answer();
-      await tester.ensureVisible(said('Back, 1 set'));
+      await tester.scrollUntilVisible(said('Back: 1 set.'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(said('Back: 1 set.'));
       await tester.pump();
-      await tester.tap(said('Back, 1 set'));
+      await tester.tap(said('Back: 1 set.'));
       await tester.pumpAndSettle();
       for (var i = 0; i < 5; i++) {
         expect(tester.takeException(), isNull);
