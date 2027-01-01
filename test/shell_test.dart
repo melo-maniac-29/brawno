@@ -25,7 +25,7 @@ void main() {
   /// A phone with an account, until the test ends.
   Future<void> account(WidgetTester tester, {bool adult = true, bool signed = true}) async {
     final service = FakeService()..signsIn(adult: adult);
-    online = signed ? await signedIn(service, adult: adult) : fakeOnline(service);
+    online = signed ? await signedIn(service, adult: adult) : await signedInOnce(service);
     addTearDown(() => online = null);
   }
 
