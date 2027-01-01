@@ -219,6 +219,19 @@ void main() {
     await find_(tester, '1 more than the week before.');
   });
 
+  testWidgets('a week with fewer than the one before compares nothing', (tester) async {
+    await tester.core(() async {
+      await squat(DateTime(2026, 12, 14));
+      await squat(DateTime(2026, 12, 16));
+      await squat(DateTime(2026, 12, 21));
+    });
+    await tester.show(LookBackPage.week(DateTime(2026, 12, 21), now: clock));
+    // The button stands under where the line would be.
+    await find_(tester, 'Share my week');
+    expect(find.textContaining('week before'), findsNothing);
+    expect(find.textContaining('than the week'), findsNothing);
+  });
+
   testWidgets('on the 1st the month before is said, and after a long break nothing', (tester) async {
     await tester.core(() => squat(DateTime(2026, 12, 31, 18)));
     final first = await tester.core(() => lastPeriod(DateTime(2027, 1, 1, 8)));
