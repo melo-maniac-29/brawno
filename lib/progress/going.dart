@@ -27,10 +27,10 @@ Future<Going> loadGoing(DateTime now) => store.going(
   weekStartsMs: Int64List.fromList([for (var i = 0; i < _runWeeks; i++) mondayBack(now, i).millisecondsSinceEpoch]),
 );
 
-/// "10 weeks with a workout out of the last 12". A week before the first workout is not counted.
+/// "You trained in 10 of the last 12 weeks". A week before the first workout is not counted.
 String weeksOfText(Going going) {
   final with_ = going.weeks.where((n) => n > 0).length;
-  return '${plural(with_, 'week')} with a workout out of the last ${going.weeks.length}';
+  return 'You trained in $with_ of the last ${going.weeks.length} weeks';
 }
 
 /// The part of You that answers how often: "49 workouts.", the weeks, and a dot for each. Nothing before

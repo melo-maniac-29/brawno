@@ -314,7 +314,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         if (sinceLast(last, workout.startedMs) case final said?) across(Text(said, style: AppType.say), top: 14),
       // Once a week, on its first workout, and from four weeks on.
       if (counted && going.weeks.length >= 4 && going.weeks.last == 1)
-        across(Text('That is ${weeksOfText(going)}.', style: dim), top: 14),
+        across(Text('${weeksOfText(going)}.', style: dim), top: 14),
       for (final one in most) across(_most(one.exercise, one.done)),
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
       AgainTogether(widget.id),

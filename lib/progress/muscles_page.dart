@@ -59,18 +59,23 @@ typedef Parts = ({
   Map<String, int> done,
   Map<String, int> planned,
   Map<String, int> usual,
+
+  /// Sets of the last four weeks, not averaged; empty where too little was done to say anything.
+  Map<String, int> four,
   LowGroup? low,
 
   /// Workouts of the last four weeks.
   int recent,
 });
 
-Map<String, int> byGroup(List<ExerciseSets> sets, [int weeks = 1]) {
+/// Sets for each part, divided by [weeks] where they are an average. One set in four weeks is not
+/// none a week.
+Map<String, int> byGroup(List<ExerciseSets> sets, [double weeks = 1]) {
   final found = <String, int>{};
   for (final s in sets) {
     found[s.group] = (found[s.group] ?? 0) + s.sets;
   }
-  return {for (final MapEntry(:key, :value) in found.entries) key: (value / weeks).round()};
+  return {for (final MapEntry(:key, :value) in found.entries) key: max(1, (value / weeks).round())};
 }
 
 Future<Parts> loadParts(DateTime now, [Span span = Span.week]) async {
@@ -80,9 +85,9 @@ Future<Parts> loadParts(DateTime now, [Span span = Span.week]) async {
   final end = DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch;
   final four = DateTime(now.year, now.month, now.day - 27).millisecondsSinceEpoch;
   final (from, to, weeks) = switch (span) {
-    Span.week => (days.first, days.last, 1),
-    Span.fourWeeks => (four, end, 4),
-    Span.month => (DateTime(now.year, now.month).millisecondsSinceEpoch, end, 1),
+    Span.week => (days.first, days.last, 1.0),
+    Span.fourWeeks => (four, end, 4.0),
+    Span.month => (DateTime(now.year, now.month).millisecondsSinceEpoch, end, 1.0),
   };
   final dates = [for (var i = 0; i < 7; i++) dateText(day(i))];
   final starts = Int64List.fromList(days);
@@ -91,14 +96,18 @@ Future<Parts> loadParts(DateTime now, [Span span = Span.week]) async {
   final planned = week ? await store.plannedSets(dayStartsMs: starts, dates: dates, today: today) : const <GroupSets>[];
   final sets = await store.exerciseSets(fromMs: from, toMs: to);
   final recent = week ? (await store.totals(fromMs: four, toMs: end)).workouts.toInt() : 0;
+  final lately = week && planned.isEmpty && recent >= 6
+      ? await store.exerciseSets(fromMs: four, toMs: end)
+      : const <ExerciseSets>[];
+  // A usual week needs three weeks behind it, or the average is made up.
+  final older = DateTime(now.year, now.month, now.day - 20).millisecondsSinceEpoch;
+  final usual = lately.isNotEmpty && (await store.totals(fromMs: 0, toMs: older)).workouts.toInt() > 0;
   return (
     sets: sets,
     done: byGroup(sets, weeks),
     planned: {for (final g in planned) g.group: g.sets.toInt()},
-    // A mark of the usual from a week or two would be a made-up average.
-    usual: week && planned.isEmpty && recent >= 6
-        ? byGroup(await store.exerciseSets(fromMs: four, toMs: end), 4)
-        : <String, int>{},
+    usual: usual ? byGroup(lately, 4) : <String, int>{},
+    four: byGroup(lately),
     low: week ? await store.lowGroup(dayStartsMs: starts, dates: dates, today: today) : null,
     recent: recent,
   );
@@ -116,13 +125,36 @@ String? partsSays(Parts parts, DateTime now) {
     final all = parts.planned.entries.every((e) => (parts.done[e.key] ?? 0) >= e.value);
     return all ? 'Every part of your plan has had its share this week.' : null;
   }
-  if (parts.recent < 6) return null;
-  final of = [for (final g in muscleGroups) (g, parts.usual[g] ?? 0)];
-  final most = of.reduce((a, b) => b.$2 > a.$2 ? b : a);
-  final least = of.reduce((a, b) => b.$2 < a.$2 ? b : a);
-  if (most.$2 == least.$2) return null;
-  return 'Most for ${groupName(most.$1).toLowerCase()}, least for ${groupName(least.$1).toLowerCase()}, '
-      'in the last 4 weeks.';
+  return fourWeeksSays(parts.four);
+}
+
+/// What the last four weeks had: every part that had nothing, or else the most and the least, each
+/// only where one part alone has it.
+String? fourWeeksSays(Map<String, int> sets) {
+  final of = {for (final g in muscleGroups) g: sets[g] ?? 0};
+  String name(String group) => groupName(group).toLowerCase();
+  final none = [
+    for (final g in muscleGroups)
+      if (of[g] == 0) name(g),
+  ];
+  // No strength work at all: there is nothing to set one part against another.
+  if (none.length == of.length) return null;
+  if (none.isNotEmpty) {
+    final all = none.length == 1 ? none.single : '${none.sublist(0, none.length - 1).join(', ')} or ${none.last}';
+    return 'Nothing for $all in the last 4 weeks.';
+  }
+  String? alone(int value) {
+    final found = muscleGroups.where((g) => of[g] == value);
+    return found.length == 1 ? name(found.single) : null;
+  }
+
+  final most = alone(of.values.reduce(max)), least = alone(of.values.reduce(min));
+  return switch ((most, least)) {
+    (null, null) => null,
+    (final most?, null) => 'Most for $most in the last 4 weeks.',
+    (null, final least?) => 'Least for $least in the last 4 weeks.',
+    (final most?, final least?) => 'Most for $most, least for $least, in the last 4 weeks.',
+  };
 }
 
 /// Six rows of dots. A filled dot is a set done, a ring one the plan still has, and the small line
@@ -298,6 +330,7 @@ class _MusclesPageState extends State<MusclesPage> {
           _span,
           (span) => setState(() => _span = span),
         ),
+        if (_span == Span.fourWeeks) line(Text('An average week.', style: small), 8),
         if (said != null) line(Text(said, style: AppType.say), 12),
         const SizedBox(height: 8),
         PartRows(

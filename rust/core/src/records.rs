@@ -171,7 +171,15 @@ impl Store {
                 let Some(value) = measure(record, kind, &set.values) else {
                     continue;
                 };
-                if best.as_ref().is_none_or(|b| beats(record, value, b.value)) {
+                // Of the same weight, the set with the most times, as every sentence says it.
+                let of_weight = matches!(
+                    record,
+                    RecordKind::HeaviestWeight | RecordKind::LeastAssistance
+                );
+                if best.as_ref().is_none_or(|b| {
+                    beats(record, value, b.value)
+                        || (of_weight && value == b.value && set.values.reps > b.set.reps)
+                }) {
                     best = Some(ExerciseRecord {
                         kind: record,
                         value,

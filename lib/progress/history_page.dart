@@ -272,7 +272,14 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       final compared = thenAndNow(e, main, shown, now);
       if (compared != null) return compared.said;
       if (ever.isNotEmpty) {
-        final best = ever.reduce((a, b) => (help ? b.value < a.value : b.value > a.value) ? b : a);
+        // Of the same weight, the day of the most times, as the rows of bests under it say.
+        int value(ProgressPoint p) => series([p], main).single.value;
+        int reps(ProgressPoint p) => main == Measure.weight ? p.weightReps ?? 0 : 0;
+        final top = all.where((p) => series([p], main).isNotEmpty).reduce((a, b) {
+          final by = (value(b) - value(a)) * (help ? -1 : 1);
+          return by > 0 || (by == 0 && reps(b) > reps(a)) ? b : a;
+        });
+        final best = (ms: top.startedMs, value: value(top));
         if (said(ever.last.value) != said(best.value)) {
           final whose = widget.source.own ? 'Your best' : 'The best';
           return '$whose was ${said(best.value)}${help ? ' help' : ''}, on ${shortDay(best.ms, now)}.';

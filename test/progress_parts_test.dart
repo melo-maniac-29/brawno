@@ -46,7 +46,7 @@ void main() {
     await tester.show(part(GoingPart(now: clock)));
     expect(find.text('1 workout'), findsOneWidget);
     expect(find.text('That is the start.'), findsOneWidget);
-    expect(find.textContaining('out of the last'), findsNothing);
+    expect(find.textContaining('of the last'), findsNothing);
 
     await tester.core(() async {
       await squat(DateTime(2026, 12, 8, 18));
@@ -55,7 +55,7 @@ void main() {
     dataChanged.value++;
     await tester.show(part(GoingPart(now: clock)));
     expect(find.text('3 workouts'), findsOneWidget);
-    expect(find.text('3 weeks with a workout out of the last 4.'), findsOneWidget);
+    expect(find.text('You trained in 3 of the last 4 weeks.'), findsOneWidget);
     // This week and last week and the one before it: Monday 21 had none.
     expect(find.textContaining('in a row'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Week of 14 December, 1 workout.'));

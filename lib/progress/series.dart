@@ -221,7 +221,7 @@ typedef Compared = ({String said, bool up});
 /// The best set of the first two weeks of [points] against the best of the last two, as one
 /// sentence. Null with fewer than three workouts over two weeks, and where it is less now: what is
 /// less is not compared. [Compared.up] says it went up.
-Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, DateTime now) {
+Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, DateTime now, {bool ended = false}) {
   final of = [
     for (final p in points)
       if (_valueOf(p, measure) != null) p,
@@ -243,7 +243,8 @@ Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, Da
       .reduce((a, b) => better(b, a) >= 0 ? b : a);
 
   String said(ProgressPoint p) => valueText(measure, e, _valueOf(p, measure)!);
-  final recent = daysBetween(latest, now.millisecondsSinceEpoch) < 14;
+  // Of a time that is [ended], nothing is said to be so now.
+  final recent = !ended && daysBetween(latest, now.millisecondsSinceEpoch) < 14;
   final a = dayOf(then.startedMs), b = dayOf(later.startedMs);
   final oneMonth = !recent && a.year == b.year && a.month == b.month;
   String when(int ms) =>

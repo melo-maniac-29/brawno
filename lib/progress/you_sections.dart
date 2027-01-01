@@ -64,7 +64,11 @@ Future<({bool stronger, List<Lift> lifts})> loadLifts(DateTime now) async {
       exercise: done.exercise,
       measure: measure,
       points: points,
-      once: _best([for (final s in latest) ...s.sets], done.exercise.kind),
+      once: _best([
+        for (final s in latest)
+          for (final (i, set) in s.sets.indexed)
+            if (s.setTypes[i] != SetType.warmUp) set,
+      ], done.exercise.kind),
       said: compared?.said,
       up: compared?.up ?? false,
     ));

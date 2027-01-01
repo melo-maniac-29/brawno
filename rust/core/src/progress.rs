@@ -354,8 +354,11 @@ impl Store {
                 } else {
                     (1000.0, 1.0)
                 };
-                let next = weight + (small * unit) as i64;
-                (next < usual).then_some(next)
+                // On what can be loaded: a weight typed in the other unit is not a round one.
+                let grain = if saved.pounds { 2.5 } else { 0.5 };
+                let next = ((weight as f64 / unit + small) / grain).round() * grain;
+                let next = (next * unit).round() as i64;
+                (next > weight && next < usual).then_some(next)
             });
         Ok(Some(Stuck {
             since_ms,
@@ -400,12 +403,13 @@ impl Store {
         Ok(step.map(|s| s.last_weight_grams + s.step_grams))
     }
 
-    /// The pauses between ticked sets, warm-ups left out, of each row of the given workouts.
+    /// The pauses between ticked sets, warm-ups and the parts around the workout left out, of each row of the given workouts.
     fn pauses(&self, workouts: &str, of: &str) -> Result<BTreeMap<(i64, i64), Vec<i64>>> {
         let mut statement = self.db.prepare(&format!(
             "SELECT e.workout_id, e.id, s.done_at_ms FROM workout_exercises e
              JOIN workout_sets s ON s.workout_exercise_id = e.id
              WHERE {workouts} AND s.done_at_ms IS NOT NULL AND s.set_type <> '\"WarmUp\"'
+                 AND e.section = '\"Workout\"'
              ORDER BY e.id, s.done_at_ms"
         ))?;
         let found = statement.query_map([of], |r| {

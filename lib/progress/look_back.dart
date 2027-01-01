@@ -65,16 +65,17 @@ class LookBackPage extends StatelessWidget {
     if (month && days > 0) {
       // The sentence looks back three months, and ends with this one.
       final since = DateTime(start.year, start.month - 2).millisecondsSinceEpoch;
-      final last = _after(1).subtract(const Duration(milliseconds: 1));
-      final at = now().isBefore(last) ? now() : last;
+      final over = !now().isBefore(_after(1));
       for (final done in await store.mostDone(fromMs: from, limit: 12)) {
         if (stronger.length == 3) break;
         final points = [
           for (final p in await store.exerciseProgress(id: done.exercise.id, fromMs: since))
             if (p.startedMs < to) p,
         ];
+        // What was only done since is no part of this month.
+        if (!points.any((p) => p.startedMs >= from)) continue;
         final measure = measuresFor(done.exercise, points).firstOrNull;
-        final said = measure == null ? null : thenAndNow(done.exercise, measure, points, at);
+        final said = measure == null ? null : thenAndNow(done.exercise, measure, points, now(), ended: over);
         if (said == null || !said.up) continue;
         stronger.add(said.said);
         lifts.add(done.exercise);
@@ -91,11 +92,10 @@ class LookBackPage extends StatelessWidget {
     );
   }
 
-  /// The weeks of the month so far, for the average of one.
-  int _weeksIn(DateTime at) {
-    final end = _after(1);
-    final days = at.isBefore(end) ? at.day : daysIn(start);
-    return (days / 7).ceil();
+  /// The weeks of the month so far, for the average of one; never less than one.
+  double _weeksIn(DateTime at) {
+    final days = at.isBefore(_after(1)) ? at.day : daysIn(start);
+    return days < 7 ? 1 : days / 7;
   }
 
   String get _title {
