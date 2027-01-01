@@ -268,9 +268,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
               quiet: quiet,
             ),
       ],
-      more: work.length > shown
-          ? _MoreRow('and ${work.length - shown} more', () => _open(RoutinePage(routine.id)))
-          : null,
+      total: work.length,
+      onMore: () => _open(RoutinePage(routine.id)),
     );
   }
 
@@ -542,10 +541,11 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       says = set.isEmpty ? 'You are at $name.' : 'You are at ${set.toLowerCase()}, ${name.toLowerCase()}.';
     }
     if (running.exercises.isEmpty) says = 'No exercises yet.';
-    // Left for hours, the time since it began says nothing.
-    final time = live.workout == null || live.recent
-        ? 'Started at ${timeOfDayText(running.startedMs)}.'
-        : 'Nothing since ${endedEarlier(live)}.';
+    // Left for hours, it says the day too.
+    final day = live.workout == null || live.recent
+        ? ''
+        : '${relativeDay(dayOf(running.startedMs), dayOf(live.now()), inText: true)} ';
+    final time = 'Started ${day}at ${timeOfDayText(running.startedMs)}.';
     return _Layout(
       bars: _bars(context, data),
       title: _title(running.name),
@@ -838,23 +838,75 @@ class _Layout extends StatelessWidget {
   }
 }
 
-/// Rows with a hairline over each and one under the last.
-class _Rows extends StatelessWidget {
-  const _Rows({required this.rows, this.more});
+/// Rows with a hairline over each and one under the last. On a narrow phone only those that stand
+/// whole above the button are shown, and the rest by number.
+class _Rows extends StatefulWidget {
+  const _Rows({required this.rows, this.total, this.onMore});
   final List<Widget> rows;
 
-  /// Stands under the last hairline.
-  final Widget? more;
+  /// How many there are, and what shows them all, where not every one is in [rows].
+  final int? total;
+  final VoidCallback? onMore;
+
+  @override
+  State<_Rows> createState() => _RowsState();
+}
+
+class _RowsState extends State<_Rows> {
+  static const _moreHeight = 49.0;
+
+  /// How many fit; null while that is not known or all do.
+  int? _fit;
+
+  /// Where not even one fits, what puts the first under the fold instead of half above it.
+  double _gap = 0;
+  Size? _screen;
+
+  void _measure(_) {
+    if (!mounted || _fit != null || _gap > 0) return;
+    final column = context.findRenderObject();
+    final scroll = Scrollable.maybeOf(context);
+    if (column is! RenderFlex || scroll == null || !column.hasSize) return;
+    final view = scroll.context.findRenderObject()! as RenderBox;
+    var bottom = column.localToGlobal(Offset.zero, ancestor: view).dy + scroll.position.pixels;
+    final heights = [for (final child in column.getChildrenAsList()) child.size.height];
+    var whole = 0, withMore = 0;
+    for (var i = 0; i < widget.rows.length; i++) {
+      bottom += heights[i];
+      if (bottom <= view.size.height) whole++;
+      if (bottom + _moreHeight <= view.size.height) withMore++;
+    }
+    final all = whole == widget.rows.length && (widget.total ?? whole) == whole;
+    final room = view.size.height - column.localToGlobal(Offset.zero, ancestor: view).dy - scroll.position.pixels;
+    if (all) return;
+    if (withMore > 0) {
+      setState(() => _fit = withMore);
+    } else if (room > 0 && whole == 0) {
+      setState(() => _gap = room);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox.shrink();
+    if (widget.rows.isEmpty) return const SizedBox.shrink();
+    final screen = MediaQuery.sizeOf(context);
+    if (screen != _screen) {
+      _screen = screen;
+      _fit = null;
+      _gap = 0;
+    }
+    // With large words the page is scrolled anyway.
+    final narrow = screen.width < 360 && !isBigText(context) && widget.onMore != null;
+    if (narrow) WidgetsBinding.instance.addPostFrameCallback(_measure);
+    final shown = narrow ? widget.rows.take(_fit ?? widget.rows.length).toList() : widget.rows;
+    final left = (widget.total ?? widget.rows.length) - shown.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...rows,
+        if (narrow && _gap > 0) SizedBox(height: _gap),
+        ...shown,
         Divider(height: 1, thickness: 1, color: context.colors.line),
-        ?more,
+        if (left > 0 && widget.onMore != null) _MoreRow('and $left more', widget.onMore!),
       ],
     );
   }
