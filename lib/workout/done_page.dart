@@ -306,15 +306,15 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         Wrap(spacing: 40, runSpacing: 12, children: [for (final (number, what) in counts) _count(number, what, dim)]),
         top: 8,
       ),
-      if (counted && last != null)
-        if (sinceLast(last, workout.startedMs) case final said?) across(Text(said, style: AppType.say), top: 14),
       if (whole) across(Text('That is your whole week.', style: dim), top: 14),
-      // Once a week, on its first workout, and from four weeks on.
-      if (counted && going.weeks.length >= 4 && going.weeks.last == 1)
-        across(Text('That is ${weeksOfText(going)}.', style: dim), top: 14),
       if (_team?.unsent case final unsent?) across(Text(unsent, style: dim), top: 14),
       const SizedBox(height: 12),
       for (final one in records) across(_best(one.exercise, one.set, widget.before[one.exercise.id] ?? const [])),
+      if (counted && last != null)
+        if (sinceLast(last, workout.startedMs) case final said?) across(Text(said, style: AppType.say), top: 14),
+      // Once a week, on its first workout, and from four weeks on.
+      if (counted && going.weeks.length >= 4 && going.weeks.last == 1)
+        across(Text('That is ${weeksOfText(going)}.', style: dim), top: 14),
       for (final one in most) across(_most(one.exercise, one.done)),
       Companions(widget.id, padding: const EdgeInsets.fromLTRB(24, 22, 24, 0)),
       AgainTogether(widget.id),
