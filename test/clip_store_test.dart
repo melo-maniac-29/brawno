@@ -73,6 +73,23 @@ void main() {
     expect(requests, {'catalog.json': 1, 'clips/a-male.bin': 1});
   });
 
+  test('files kept from older movements are fetched again, also those of the same size', () async {
+    await store().ensure('a', female: false);
+    // What an older app left: no note of where it came from, and a clip as long as the corrected one.
+    file('from').deleteSync();
+    file('clips/a-male.bin').writeAsBytesSync([9, 9, 9, 9]);
+    file('clips/gone-male.bin').writeAsBytesSync([1]);
+    requests.clear();
+
+    await store().ensure('a', female: false);
+    expect(await file('clips/a-male.bin').readAsBytes(), content['clips/a-male.bin']);
+    expect(file('clips/gone-male.bin').existsSync(), isFalse);
+    expect(requests, {'catalog.json': 1, 'clips/a-male.bin': 1});
+
+    await store().ensure('a', female: false);
+    expect(requests, {'catalog.json': 1, 'clips/a-male.bin': 1}, reason: 'the same movements are kept');
+  });
+
   test('says how many bytes of an exercise have arrived', () async {
     final clips = store();
     expect(clips.progress('a', female: false), (got: 0, total: 7));
