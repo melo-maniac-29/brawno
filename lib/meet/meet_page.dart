@@ -312,11 +312,18 @@ class _MeetPageState extends State<MeetPage> {
       final meet = _meet;
       final at = meet?.next(_now());
       if (_gone || meet == null || meet.cancelled || at == null) {
-        return const Scaffold(
+        return Scaffold(
           body: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [PageHead(), Say(meetGone), Nobody(_goneWhy)],
+              children: [
+                const PageHead(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                  child: Headline(meetGone, AppType.question, header: true),
+                ),
+                const Nobody(_goneWhy),
+              ],
             ),
           ),
         );
@@ -427,6 +434,7 @@ class _MeetPageState extends State<MeetPage> {
                     if (meet.people.any((p) => p.answer == 'new'))
                       line('They see it when they next open Brawno. Is it soon? Send the link too.', style: dim),
                     if (meet.code case final code?) ...[
+                      line('Someone else? They type this code under Friends, Add.', style: dim),
                       BigCode(code),
                       action(
                         'Send the link',

@@ -11,6 +11,7 @@ import 'package:fit_app/plans/plan_row.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/team/session.dart';
 import 'package:fit_app/ui/parts.dart';
+import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/week/today_page.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:flutter/services.dart';
@@ -158,6 +159,7 @@ void main() {
     expect(find.text('Has not seen it yet'), findsOneWidget);
     expect(find.text('K7MQ 2XPA B'), findsOneWidget);
     expect(find.text('Change'), findsOneWidget);
+    expect(find.text('Someone else? They type this code under Friends, Add.'), findsOneWidget);
   });
 
   testWidgets('asked and asking fit 320 by 568 with large words', (tester) async {
@@ -202,7 +204,7 @@ void main() {
   testWidgets('one that is gone is one page that tells nothing', (tester) async {
     await phone(tester, []);
     await open(tester, const MeetPage(_id));
-    expect(find.text('This one does not work any more'), findsOneWidget);
+    expect(find.widgetWithText(Headline, 'This one does not work any more'), findsOneWidget);
     expect(find.text('The workout is over, full or cancelled. Ask for a new code.'), findsOneWidget);
   });
 
