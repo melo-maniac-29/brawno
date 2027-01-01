@@ -147,7 +147,19 @@ class WorkoutFrame extends StatelessWidget {
         readAt(3, header),
         if (line) TeamStrip(header.actions.together),
         Expanded(child: readAt(1, body)),
-        if (above case final above?) readAt(1.5, above),
+        if (above case final above?)
+          readAt(
+            1.5,
+            // Where the page scrolls under it, a hairline says where the page ends.
+            footScrolls(context)
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: context.colors.line)),
+                    ),
+                    child: above,
+                  )
+                : above,
+          ),
         if (foot case final foot?) readAt(2, foot is Band || foot is AtFoot ? foot : SafeArea(top: false, child: foot)),
         if (foot == null) SizedBox(height: MediaQuery.paddingOf(context).bottom),
       ],
