@@ -5650,6 +5650,7 @@ const _: fn() = || {
         let _: i64 = ProgressPoint.workout_id;
         let _: i64 = ProgressPoint.started_ms;
         let _: Option<i64> = ProgressPoint.weight_grams;
+        let _: Option<i64> = ProgressPoint.weight_reps;
         let _: Option<i64> = ProgressPoint.one_rep_max_grams;
         let _: Option<i64> = ProgressPoint.volume;
         let _: Option<i64> = ProgressPoint.reps;
@@ -6988,6 +6989,7 @@ impl SseDecode for fit_core::model::ProgressPoint {
         let mut var_workoutId = <i64>::sse_decode(deserializer);
         let mut var_startedMs = <i64>::sse_decode(deserializer);
         let mut var_weightGrams = <Option<i64>>::sse_decode(deserializer);
+        let mut var_weightReps = <Option<i64>>::sse_decode(deserializer);
         let mut var_oneRepMaxGrams = <Option<i64>>::sse_decode(deserializer);
         let mut var_volume = <Option<i64>>::sse_decode(deserializer);
         let mut var_reps = <Option<i64>>::sse_decode(deserializer);
@@ -6997,6 +6999,7 @@ impl SseDecode for fit_core::model::ProgressPoint {
             workout_id: var_workoutId,
             started_ms: var_startedMs,
             weight_grams: var_weightGrams,
+            weight_reps: var_weightReps,
             one_rep_max_grams: var_oneRepMaxGrams,
             volume: var_volume,
             reps: var_reps,
@@ -8253,6 +8256,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<fit_core::model::ProgressPoint
             self.0.workout_id.into_into_dart().into_dart(),
             self.0.started_ms.into_into_dart().into_dart(),
             self.0.weight_grams.into_into_dart().into_dart(),
+            self.0.weight_reps.into_into_dart().into_dart(),
             self.0.one_rep_max_grams.into_into_dart().into_dart(),
             self.0.volume.into_into_dart().into_dart(),
             self.0.reps.into_into_dart().into_dart(),
@@ -9663,6 +9667,7 @@ impl SseEncode for fit_core::model::ProgressPoint {
         <i64>::sse_encode(self.workout_id, serializer);
         <i64>::sse_encode(self.started_ms, serializer);
         <Option<i64>>::sse_encode(self.weight_grams, serializer);
+        <Option<i64>>::sse_encode(self.weight_reps, serializer);
         <Option<i64>>::sse_encode(self.one_rep_max_grams, serializer);
         <Option<i64>>::sse_encode(self.volume, serializer);
         <Option<i64>>::sse_encode(self.reps, serializer);

@@ -2,10 +2,10 @@
 /// works it out. Each is read aloud as one sentence.
 library;
 
-import 'dart:math';
-
 import 'package:fit_app/app.dart';
 import 'package:fit_app/online/shown.dart';
+import 'package:fit_app/progress/graph.dart';
+import 'package:fit_app/progress/series.dart' show Measure, groundStep;
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/progress/year_marks.dart';
 import 'package:fit_app/progress/year_page.dart';
@@ -53,7 +53,7 @@ class YearGraph extends StatelessWidget {
   }
 }
 
-/// "30 to 75 kg" over a line with one point for each month. What went down is drawn as it is.
+/// A profile's one lift: a sentence over its hill, one point for each month.
 class LiftGraph extends StatelessWidget {
   const LiftGraph(this.lift, this.exercise, this.now, {super.key});
   final Data lift;
@@ -64,80 +64,51 @@ class LiftGraph extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final pounds = settings.value.pounds;
-    final points = liftPoints(lift);
+    final months = liftPoints(lift);
+    final points = [for (final p in months) (ms: _month(p.month), value: p.grams)];
     final plus = exercise.kind == Kind.bodyweightAdded ? '+' : '';
     String weight(int grams) => '$plus${formatWeight(grams, pounds: pounds)}';
-    final since = monthName(DateTime(points.first.month ~/ 12, points.first.month % 12 + 1), now);
+    final since = monthName(DateTime.fromMillisecondsSinceEpoch(points.first.ms), now);
+    final first = points.first.value, latest = points.last.value;
+    // What is less now is not compared.
+    final best = points.reduce((a, b) => b.value > a.value ? b : a);
+    final more = weight(latest) != weight(first) && latest > first;
+    final said = more
+        ? '${weight(first)} to ${weight(latest)} ${weightUnit(pounds: pounds)}'
+        : 'Best: ${weight(best.value)} ${weightUnit(pounds: pounds)}';
     return Semantics(
       container: true,
-      label: liftSays(exercise.name, lift, now, pounds: pounds, added: plus.isNotEmpty),
+      label: more
+          ? liftSays(exercise.name, lift, now, pounds: pounds, added: plus.isNotEmpty)
+          : '${exercise.name}, best ${weight(best.value)} ${pounds ? 'pounds' : 'kilograms'} '
+                'in ${monthName(DateTime.fromMillisecondsSinceEpoch(best.ms), now)}.',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Headline(
-              '${weight(points.first.grams)} to ${weight(points.last.grams)} ${weightUnit(pounds: pounds)}',
-              AppType.question.copyWith(fontSize: 34),
-            ),
+            Headline(said, AppType.question.copyWith(fontSize: 34)),
             Text('${exercise.name}, since $since', style: AppType.small.copyWith(color: c.dim)),
             const SizedBox(height: 14),
-            // It draws itself once, from the left.
+            // It grows once, from the ground.
             TweenAnimationBuilder(
               tween: Tween(begin: 0.0, end: 1.0),
               duration: motion(context, 400),
-              builder: (context, drawn, _) =>
-                  CustomPaint(size: const Size(double.infinity, 72), painter: _Line(points, drawn, c)),
+              builder: (context, drawn, _) => CustomPaint(
+                size: const Size(double.infinity, 100),
+                // A month apart is no break; two months without one is.
+                painter: HillPainter(points, c, step: groundStep(Measure.weight), part: drawn, rest: 45),
+              ),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _Line extends CustomPainter {
-  const _Line(this.points, this.drawn, this.colors);
-  final List<({int month, int grams})> points;
-  final double drawn;
-  final AppColors colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lowest = points.map((p) => p.grams).reduce(min), highest = points.map((p) => p.grams).reduce(max);
-    final months = points.last.month - points.first.month;
-    Offset at(({int month, int grams}) p) => Offset(
-      6 + (size.width - 12) * (p.month - points.first.month) / max(months, 1),
-      highest == lowest
-          ? size.height / 2
-          : size.height - 6 - (size.height - 12) * (p.grams - lowest) / (highest - lowest),
-    );
-    final line = Path()..moveTo(at(points.first).dx, at(points.first).dy);
-    for (final p in points.skip(1)) {
-      line.lineTo(at(p).dx, at(p).dy);
-    }
-    final shown = Path();
-    for (final part in line.computeMetrics()) {
-      shown.addPath(part.extractPath(0, part.length * drawn), Offset.zero);
-    }
-    canvas.drawPath(
-      shown,
-      Paint()
-        ..color = colors.ink
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeJoin = StrokeJoin.round,
-    );
-    // A dot where it begins and one where it ends.
-    void mark(Offset o, Color colour) => canvas.drawCircle(o, 5, Paint()..color = colour);
-
-    mark(at(points.first), colors.ink);
-    if (drawn == 1) mark(at(points.last), colors.mark);
-  }
-
-  @override
-  bool shouldRepaint(_Line old) => old.drawn != drawn || old.points != points || old.colors != colors;
+  /// The instant of a month counted from year 0, its middle.
+  static int _month(int month) => DateTime(month ~/ 12, month % 12 + 1, 15).millisecondsSinceEpoch;
 }
 
 /// A bar for each day of [week] that has a workout.

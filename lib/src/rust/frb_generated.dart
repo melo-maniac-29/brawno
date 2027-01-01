@@ -4608,16 +4608,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProgressPoint dco_decode_progress_point(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return ProgressPoint(
       workoutId: dco_decode_i_64(arr[0]),
       startedMs: dco_decode_i_64(arr[1]),
       weightGrams: dco_decode_opt_box_autoadd_i_64(arr[2]),
-      oneRepMaxGrams: dco_decode_opt_box_autoadd_i_64(arr[3]),
-      volume: dco_decode_opt_box_autoadd_i_64(arr[4]),
-      reps: dco_decode_opt_box_autoadd_i_64(arr[5]),
-      durationS: dco_decode_opt_box_autoadd_i_64(arr[6]),
-      distanceM: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      weightReps: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      oneRepMaxGrams: dco_decode_opt_box_autoadd_i_64(arr[4]),
+      volume: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      reps: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      durationS: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      distanceM: dco_decode_opt_box_autoadd_i_64(arr[8]),
     );
   }
 
@@ -6093,6 +6094,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_workoutId = sse_decode_i_64(deserializer);
     var var_startedMs = sse_decode_i_64(deserializer);
     var var_weightGrams = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_weightReps = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_oneRepMaxGrams = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_volume = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_reps = sse_decode_opt_box_autoadd_i_64(deserializer);
@@ -6102,6 +6104,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       workoutId: var_workoutId,
       startedMs: var_startedMs,
       weightGrams: var_weightGrams,
+      weightReps: var_weightReps,
       oneRepMaxGrams: var_oneRepMaxGrams,
       volume: var_volume,
       reps: var_reps,
@@ -7364,6 +7367,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.workoutId, serializer);
     sse_encode_i_64(self.startedMs, serializer);
     sse_encode_opt_box_autoadd_i_64(self.weightGrams, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.weightReps, serializer);
     sse_encode_opt_box_autoadd_i_64(self.oneRepMaxGrams, serializer);
     sse_encode_opt_box_autoadd_i_64(self.volume, serializer);
     sse_encode_opt_box_autoadd_i_64(self.reps, serializer);

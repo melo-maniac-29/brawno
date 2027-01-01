@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/records.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/year.dart';
 import 'package:fit_app/share/card.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
@@ -178,7 +179,7 @@ Future<SharedWeek> sharedWeek(DateTime day) async {
 }
 
 /// The lift that grew most in a calendar year, in grams, with the month it was first done in that year.
-typedef Grown = ({Exercise exercise, int then, int now, int thenMs});
+typedef Grown = ({Exercise exercise, int then, int now, int thenMs, List<Point> points});
 
 Future<Grown?> strongestOf(int year) async {
   final from = DateTime(year).millisecondsSinceEpoch, to = DateTime(year + 1).millisecondsSinceEpoch;
@@ -193,7 +194,13 @@ Future<Grown?> strongestOf(int year) async {
     if (points.length < 2) continue;
     final then = points.first.weightGrams!, now = points.last.weightGrams!;
     if (now > then && (found == null || now - then > found.now - found.then)) {
-      found = (exercise: e, then: then, now: now, thenMs: points.first.startedMs);
+      found = (
+        exercise: e,
+        then: then,
+        now: now,
+        thenMs: points.first.startedMs,
+        points: series(points, Measure.weight),
+      );
     }
   }
   return found;
@@ -220,6 +227,8 @@ SharedLift sharedLift(Grown g) {
         ? 'In $month it was without added weight.'
         : 'In $month it was ${_weight(g.exercise, g.then)}.',
     month: month,
+    points: g.points,
+    step: groundStep(Measure.weight),
   );
 }
 

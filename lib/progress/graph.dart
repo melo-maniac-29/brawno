@@ -1,10 +1,12 @@
-/// The one graph of the app: real points spaced by date, joined by straight lines.
+/// The one graph of the app: real points spaced by date. A lift is a hill through the best of each
+/// week or month, with every workout a dot; a body weight is a line.
 library;
 
 import 'dart:math';
 
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/ui/dates.dart';
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
@@ -13,6 +15,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// Room for the mark at an end.
 const _edge = 8.0;
+
+/// Room above the drawing for the best and its sun.
+const _sky = 44.0;
+
+/// With fewer points than this there is no hill yet, only dots joined.
+const _hillFrom = 5;
 
 /// What a screen reader says of a graph: the first, the latest and the best.
 String graphSays(String name, List<Point> points, String Function(int) format, DateTime now, {bool lower = false}) {
@@ -23,9 +31,9 @@ String graphSays(String name, List<Point> points, String Function(int) format, D
       'best ${format(best)}.';
 }
 
-/// A hill through [points], oldest first, with the first and the latest under it. Tapping or sliding
-/// along it shows one point, and a screen reader steps from one to the next. [points] must not be
-/// empty. The hill grows from the ground once.
+/// [points], oldest first, with the first and the latest under it. Tapping or sliding along it shows
+/// one point, tapping that one again opens it, and a screen reader steps from one to the next.
+/// [points] must not be empty. It grows from the ground once.
 class LineGraph extends StatefulWidget {
   const LineGraph(
     this.points, {
@@ -33,8 +41,11 @@ class LineGraph extends StatefulWidget {
     required this.name,
     required this.format,
     required this.now,
+    required this.step,
     this.lowerIsBetter = false,
     this.weight = false,
+    this.detail,
+    this.onOpen,
   });
   final List<Point> points;
 
@@ -43,11 +54,20 @@ class LineGraph extends StatefulWidget {
   final String Function(int) format;
   final DateTime now;
 
+  /// The foot of the drawing is rounded down to a whole one of these. See [groundStep].
+  final int step;
+
   /// Drawn upside down, so that better is still up.
   final bool lowerIsBetter;
 
-  /// A body weight, where neither end is the best.
+  /// A body weight: a line, where neither end is the best.
   final bool weight;
+
+  /// More to say of the point at an index, as "10 times".
+  final String? Function(int)? detail;
+
+  /// Opens what the point at an index is of.
+  final ValueChanged<int>? onOpen;
 
   @override
   State<LineGraph> createState() => _LineGraphState();
@@ -62,16 +82,33 @@ class _LineGraphState extends State<LineGraph> {
     if (old.points.length != widget.points.length || old.name != widget.name) _picked = null;
   }
 
-  void _pick(double x, double width) {
+  int _nearest(double x, double width) {
     final at = _xs(widget.points, width);
     var nearest = 0;
     for (var i = 1; i < at.length; i++) {
       if ((at[i] - x).abs() < (at[nearest] - x).abs()) nearest = i;
     }
+    return nearest;
+  }
+
+  void _pick(double x, double width) {
+    final nearest = _nearest(x, width);
     if (nearest != _picked) setState(() => _picked = nearest);
   }
 
-  String _at(int i) => '${widget.format(widget.points[i].value)}, ${shortDay(widget.points[i].ms, widget.now)}';
+  void _tap(double x, double width) {
+    if (_nearest(x, width) == _picked) {
+      widget.onOpen?.call(_picked!);
+    } else {
+      _pick(x, width);
+    }
+  }
+
+  String _at(int i) {
+    final point = widget.points[i];
+    final more = widget.detail?.call(i);
+    return '${shortDay(point.ms, widget.now)}: ${widget.format(point.value)}${more == null ? '' : ', $more'}';
+  }
 
   String _says() {
     final points = widget.points;
@@ -87,18 +124,32 @@ class _LineGraphState extends State<LineGraph> {
     final c = context.colors;
     final small = AppType.small.copyWith(color: c.dim);
     final points = widget.points;
-    final picked = _picked == null || _picked! >= points.length ? null : points[_picked!];
+    final picked = _picked == null || _picked! >= points.length ? null : _picked;
     final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
+    String day(Point p) => dayOf(p.ms) == today ? 'Today' : shortDay(p.ms, widget.now);
     Widget end(Point p, CrossAxisAlignment side) => Column(
       crossAxisAlignment: side,
       children: [
-        Text(dayOf(p.ms) == today ? 'Today' : shortDay(p.ms, widget.now), style: small),
-        Text(widget.format(p.value), style: small),
+        Text(widget.format(p.value), style: AppType.weight(600, 16)),
+        Text(day(p), style: small),
       ],
     );
 
+    // The best has its own mark where neither end says it.
+    int? best;
+    if (!widget.weight && points.length > 2) {
+      var at = 0;
+      for (var i = 1; i < points.length; i++) {
+        final by = points[i].value - points[at].value;
+        if (widget.lowerIsBetter ? by < 0 : by > 0) at = i;
+      }
+      final said = widget.format(points[at].value);
+      if (said != widget.format(points.first.value) && said != widget.format(points.last.value)) best = at;
+    }
+    final big = isBigText(context);
+    final height = big ? 160.0 : 200.0;
     final last = points.length - 1;
-    final at = picked == null ? last : _picked!;
+    final at = picked ?? last;
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -108,21 +159,30 @@ class _LineGraphState extends State<LineGraph> {
       decreasedValue: at <= 0 || last == 0 ? null : _at(at - 1),
       onIncrease: at >= last ? null : () => setState(() => _picked = at + 1),
       onDecrease: at <= 0 || last == 0 ? null : () => setState(() => _picked = at - 1),
+      onTap: widget.onOpen == null ? null : () => widget.onOpen!(at),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Always there, so picking a point moves nothing.
-            Text(
-              picked == null ? ' ' : '${widget.format(picked.value)}, ${shortDay(picked.ms, widget.now)}',
-              textAlign: TextAlign.end,
-              style: AppType.weight(600, 16),
-            ),
+            // With large words the three numbers stand here, not in or under the drawing.
+            if (big && picked == null)
+              Text(
+                [
+                  '${day(points.first)}: ${widget.format(points.first.value)}.',
+                  if (best != null) 'Best: ${widget.format(points[best].value)}.',
+                  if (last > 0) '${day(points.last)}: ${widget.format(points.last.value)}.',
+                ].join(' '),
+                style: AppType.text,
+              )
+            else
+              // Always there, so picking a point moves nothing.
+              Text(picked == null ? ' ' : _at(picked), textAlign: TextAlign.end, style: AppType.weight(600, 16)),
+            const SizedBox(height: 4),
             LayoutBuilder(
               builder: (context, size) => GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _pick(d.localPosition.dx, size.maxWidth),
+                onTapUp: (d) => _tap(d.localPosition.dx, size.maxWidth),
                 // Sideways only, so the page still scrolls under the finger.
                 onHorizontalDragStart: (d) => _pick(d.localPosition.dx, size.maxWidth),
                 onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, size.maxWidth),
@@ -131,21 +191,34 @@ class _LineGraphState extends State<LineGraph> {
                   duration: motion(context, 400),
                   curve: Curves.easeOut,
                   builder: (context, part, _) => CustomPaint(
-                    size: Size(size.maxWidth, 200),
-                    painter: _Line(points, c, part: part, lowerIsBetter: widget.lowerIsBetter, picked: _picked),
+                    size: Size(size.maxWidth, height),
+                    painter: HillPainter(
+                      points,
+                      c,
+                      step: widget.step,
+                      part: part,
+                      lowerIsBetter: widget.lowerIsBetter,
+                      hill: !widget.weight,
+                      byMonth: last > 0 && daysBetween(points.first.ms, points.last.ms) > 100,
+                      best: best,
+                      bestSays: best == null || big ? null : widget.format(points[best].value),
+                      picked: picked,
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            if (points.length == 1)
-              end(points.single, CrossAxisAlignment.center)
-            else
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 16,
-                children: [end(points.first, CrossAxisAlignment.start), end(points.last, CrossAxisAlignment.end)],
-              ),
+            if (!big) ...[
+              const SizedBox(height: 8),
+              if (points.length == 1)
+                end(points.single, CrossAxisAlignment.center)
+              else
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 16,
+                  children: [end(points.first, CrossAxisAlignment.start), end(points.last, CrossAxisAlignment.end)],
+                ),
+            ],
             if (widget.lowerIsBetter) Text('Higher is less help.', style: small),
           ],
         ),
@@ -165,81 +238,157 @@ class RangeWords extends StatelessWidget {
 }
 
 /// Where each point is from left to right: by its date, from the first one to the latest.
-List<double> _xs(List<Point> points, double width) {
+List<double> _xs(List<Point> points, double width, [double edge = _edge]) {
   final from = points.first.ms;
   final to = points.last.ms;
   return [
     for (final p in points)
-      points.length == 1 || to == from ? width / 2 : _edge + (width - 2 * _edge) * (p.ms - from) / (to - from),
+      points.length == 1 || to == from ? width / 2 : edge + (width - 2 * edge) * (p.ms - from) / (to - from),
   ];
 }
 
-class _Line extends CustomPainter {
-  _Line(this.points, this.colors, {required this.part, required this.lowerIsBetter, this.picked});
+/// The drawing itself, also of a profile's lift and of a picture to share.
+class HillPainter extends CustomPainter {
+  HillPainter(
+    this.points,
+    this.colors, {
+    required this.step,
+    this.part = 1,
+    this.lowerIsBetter = false,
+    this.hill = true,
+    this.byMonth = true,
+    this.rest = 21,
+    this.best,
+    this.bestSays,
+    this.picked,
+  });
   final List<Point> points;
   final AppColors colors;
+  final int step;
 
-  /// How much of it is drawn, from the left.
+  /// How much of it has grown from the ground.
   final double part;
   final bool lowerIsBetter;
+
+  /// Filled under the best of each week or month, [byMonth]; else a line.
+  final bool hill;
+  final bool byMonth;
+
+  /// Days without a workout that are a break.
+  final int rest;
+  final int? best;
+  final String? bestSays;
   final int? picked;
 
   @override
   void paint(Canvas canvas, Size size) {
-    var low = points.first.value, high = points.first.value;
+    if (points.isEmpty) return;
+    final ground = groundOf(points, step, lower: lowerIsBetter);
+    var far = points.first.value;
     for (final p in points) {
-      low = min(low, p.value);
-      high = max(high, p.value);
+      far = lowerIsBetter ? min(far, p.value) : max(far, p.value);
     }
-    // The lowest point still stands a quarter up, so that there is always a hill.
-    final ground = size.height;
+    final sky = best == null ? _edge : min(_sky, size.height * 0.3);
+    final foot = size.height;
+    final span = (far - ground).abs();
     double y(int value) {
-      if (high == low) return ground * 0.45;
-      final up = (value - low) / (high - low);
-      return _edge + (ground * 0.75 - _edge) * (lowerIsBetter ? up : 1 - up);
+      final up = span == 0 ? 0.5 : (value - ground).abs() / span;
+      return foot - (foot - sky) * up * part;
     }
 
     final x = _xs(points, size.width);
-    // It grows from the ground.
-    final spots = [for (final (i, p) in points.indexed) Offset(x[i], ground - (ground - y(p.value)) * part)];
-    if (spots.length > 1) {
-      final ridge = Path()..moveTo(spots.first.dx, spots.first.dy);
-      for (final spot in spots.skip(1)) {
-        ridge.lineTo(spot.dx, spot.dy);
+    final spots = [for (final (i, p) in points.indexed) Offset(x[i], y(p.value))];
+    double across(int ms) =>
+        _xs([(ms: points.first.ms, value: 0), (ms: ms, value: 0), (ms: points.last.ms, value: 0)], size.width)[1];
+
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..color = colors.ink;
+    if (hill && points.length >= _hillFrom) {
+      (double, double)? left;
+      for (final tops in hillOf(points, byMonth: byMonth, lower: lowerIsBetter, rest: rest)) {
+        final ridge = Path();
+        var at = Offset(across(tops.first.from), y(tops.first.value));
+        ridge.moveTo(at.dx, at.dy);
+        for (final (i, top) in tops.indexed) {
+          final from = Offset(across(top.from), y(top.value));
+          if (i > 0) {
+            // Level at both ends, so it never swings above a real value.
+            final middle = (at.dx + from.dx) / 2;
+            ridge.cubicTo(middle, at.dy, middle, from.dy, from.dx, from.dy);
+          }
+          at = Offset(across(top.to), y(top.value));
+          ridge.lineTo(at.dx, at.dy);
+        }
+        final start = across(tops.first.from);
+        // A break is level ground in the quiet colour, not a fall.
+        if (left case (final x0, final level)) {
+          canvas.drawRect(
+            Rect.fromLTRB(x0, level, start, foot),
+            Paint()..color = Color.lerp(colors.up, colors.up2, 0.5)!,
+          );
+        }
+        final filled = Path.from(ridge)
+          ..lineTo(at.dx, foot)
+          ..lineTo(start, foot)
+          ..close();
+        canvas
+          ..drawPath(filled, Paint()..color = colors.hot)
+          ..drawPath(ridge, line);
+        left = (at.dx, at.dy);
       }
-      final hill = Path.from(ridge)
-        ..lineTo(spots.last.dx, ground)
-        ..lineTo(spots.first.dx, ground)
-        ..close();
+    } else if (spots.length > 1) {
+      final joined = Path()..moveTo(spots.first.dx, spots.first.dy);
+      for (final spot in spots.skip(1)) {
+        joined.lineTo(spot.dx, spot.dy);
+      }
+      canvas.drawPath(joined, line);
+    }
+    // Every workout is a dot at its own height, and the latest a larger one.
+    final dot = Paint()..color = colors.ink;
+    if (points.length <= 200) {
+      for (final spot in spots) {
+        canvas.drawCircle(spot, 3, dot);
+      }
+    }
+    canvas.drawCircle(spots.last, 6, dot);
+    if (best case final at?) {
+      final sun = spots[at].translate(0, -12);
       canvas
-        ..drawPath(hill, Paint()..color = colors.hot)
-        ..drawPath(
-          ridge,
+        ..drawCircle(sun, 5, Paint()..color = colors.mark)
+        ..drawCircle(
+          sun,
+          8,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..color = colors.ink,
+            ..strokeWidth = 1.5
+            ..color = colors.mark,
         );
+      if (bestSays case final said?) {
+        final words = TextPainter(
+          text: TextSpan(
+            text: said,
+            style: AppType.weight(600, 14).copyWith(color: colors.ink),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final left = (sun.dx - words.width / 2).clamp(0.0, max(0.0, size.width - words.width)).toDouble();
+        words
+          ..paint(canvas, Offset(left, max(0.0, sun.dy - 10 - words.height)))
+          ..dispose();
+      }
     }
-    // The dot says where the latest is, and nothing about whether that is good.
-    canvas.drawCircle(spots.last, 6, Paint()..color = colors.ink);
     final at = picked;
     if (at != null && at < spots.length) {
-      canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, size.height), Paint()..color = colors.dim);
-      canvas.drawCircle(
-        spots[at],
-        8,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = colors.ink,
-      );
+      canvas.drawLine(Offset(spots[at].dx, 0), Offset(spots[at].dx, foot), Paint()..color = colors.dim);
+      canvas.drawCircle(spots[at], 8, line);
     }
   }
 
   @override
-  bool shouldRepaint(_Line old) =>
+  bool shouldRepaint(HillPainter old) =>
       old.points != points || old.picked != picked || old.colors != colors || old.part != part;
 }

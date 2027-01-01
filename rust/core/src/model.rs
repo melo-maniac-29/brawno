@@ -375,6 +375,8 @@ pub struct ProgressPoint {
     pub started_ms: i64,
     /// The heaviest set; with assistance, the least assisted one.
     pub weight_grams: Option<i64>,
+    /// The most times `weight_grams` was lifted in one set.
+    pub weight_reps: Option<i64>,
     pub one_rep_max_grams: Option<i64>,
     /// Weight times reps, all sets together, in grams.
     pub volume: Option<i64>,

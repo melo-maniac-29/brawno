@@ -205,7 +205,8 @@ void main() {
     expect(find.text('Your best'), findsOneWidget);
     expect(find.text('30 kg'), findsOneWidget);
     expect(find.text('6 times, on 8 October'), findsOneWidget);
-    expect(find.text('7.5 kg more than in October'), findsOneWidget);
+    // The last time was lighter than the first weeks: nothing is compared.
+    expect(find.textContaining('30 kg on'), findsNothing);
     // The last times and their curve are on the page; every time is one tap away.
     expect(find.text('Last times'), findsOneWidget);
     expect(find.byType(LineGraph), findsOneWidget);

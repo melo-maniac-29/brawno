@@ -912,6 +912,9 @@ class ProgressPoint {
 
   /// The heaviest set; with assistance, the least assisted one.
   final PlatformInt64? weightGrams;
+
+  /// The most times `weight_grams` was lifted in one set.
+  final PlatformInt64? weightReps;
   final PlatformInt64? oneRepMaxGrams;
 
   /// Weight times reps, all sets together, in grams.
@@ -924,6 +927,7 @@ class ProgressPoint {
     required this.workoutId,
     required this.startedMs,
     this.weightGrams,
+    this.weightReps,
     this.oneRepMaxGrams,
     this.volume,
     this.reps,
@@ -936,6 +940,7 @@ class ProgressPoint {
       workoutId.hashCode ^
       startedMs.hashCode ^
       weightGrams.hashCode ^
+      weightReps.hashCode ^
       oneRepMaxGrams.hashCode ^
       volume.hashCode ^
       reps.hashCode ^
@@ -950,6 +955,7 @@ class ProgressPoint {
           workoutId == other.workoutId &&
           startedMs == other.startedMs &&
           weightGrams == other.weightGrams &&
+          weightReps == other.weightReps &&
           oneRepMaxGrams == other.oneRepMaxGrams &&
           volume == other.volume &&
           reps == other.reps &&
