@@ -1186,8 +1186,14 @@ fn a_warm_up_set_is_not_in_the_sets_today_says_were_done() {
     let sets = vec![warm, plan(kg(20, 10)), plan(kg(20, 10))];
     let days = vec![Some(0), None, None, None, None, None, None];
     let week = DATES.map(String::from).to_vec();
-    s.use_plan_week("Plan".into(), vec![routine("A", vec![item("press", sets)])], days, week, DATES[0].into())
-        .unwrap();
+    s.use_plan_week(
+        "Plan".into(),
+        vec![routine("A", vec![item("press", sets)])],
+        days,
+        week,
+        DATES[0].into(),
+    )
+    .unwrap();
     let id = s.routines().unwrap()[0].id;
     done_as(&mut s, id, MONDAY);
     assert_eq!(overview(&s, 0).done[0].sets, 2);
