@@ -37,8 +37,18 @@ class EditProfilePage extends StatelessWidget {
   );
 }
 
-/// The fields of a profile, with [first] only those a new one needs. Saved, it calls [onSaved], or
-/// else pops true.
+/// A username made from [name], as the service takes one: small letters, digits and underscores, begun
+/// with a letter. Then two more with some of the account's [id], for a name someone else has.
+List<String> handlesFrom(String name, String id) {
+  var made = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '_').replaceAll(RegExp(r'^[^a-z]+|_+$'), '');
+  if (made.length > 20) made = made.substring(0, 20).replaceAll(RegExp(r'_+$'), '');
+  final ends = [id.substring(0, 4), id.substring(4, 10)];
+  // A name in other letters leaves nothing to make one from.
+  return made.length < 3 ? [for (final end in ends) 'lifter_$end'] : [made, for (final end in ends) '${made}_$end'];
+}
+
+/// The fields of a profile. A [first] one asks only the name: the username is made from it, and the face
+/// and the rest are offered on the profile afterwards. Saved, it calls [onSaved], or else pops true.
 class EditProfileForm extends StatefulWidget {
   const EditProfileForm(this.profile, {super.key, this.why, this.first = false, this.draw = false, this.onSaved});
   final Profile profile;
@@ -66,6 +76,9 @@ class _EditProfileFormState extends State<EditProfileForm> {
   var _busy = false;
   var _leaving = false;
   String? _failed, _free;
+
+  /// A first profile asks for a username only when none could be made from the name.
+  var _askHandle = false;
 
   /// All that is typed and drawn, to know whether anything would be lost.
   String get _now => [
@@ -133,29 +146,40 @@ class _EditProfileFormState extends State<EditProfileForm> {
       _failed = null;
       _free = null;
     });
-    final handle = _handle.text.trim();
+    final made = widget.first && !_askHandle;
+    final handles = made ? handlesFrom(_name.text, widget.profile.id) : [_handle.text.trim()];
+    var handle = handles.first;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final sent = await online!.change(
-        'Change your profile',
-        'PUT',
-        '/v1/me/profile',
-        // Never onto whoever signed in since the page was opened.
-        account: widget.profile.id,
-        body: {
-          // Left out, the service keeps the one there is.
-          if (_avatar.isNotEmpty) 'avatar': _avatar,
-          'name': _name.text.trim(),
-          'handle': handle.isEmpty ? null : handle,
-          'line': _line.text.trim(),
-          'town': _town.text.trim(),
-          'links': [
-            for (final url in _urls.map((c) => c.text.trim()))
-              // Typed without it, as addresses usually are.
-              if (url.isNotEmpty) {'url': url.contains('://') ? url : 'https://$url'},
-          ],
-        },
-      );
+      Sent? sent;
+      for (handle in handles) {
+        try {
+          sent = await online!.change(
+            'Change your profile',
+            'PUT',
+            '/v1/me/profile',
+            // Never onto whoever signed in since the page was opened.
+            account: widget.profile.id,
+            body: {
+              // Left out, the service keeps the one there is.
+              if (_avatar.isNotEmpty) 'avatar': _avatar,
+              'name': _name.text.trim(),
+              'handle': handle.isEmpty ? null : handle,
+              'line': _line.text.trim(),
+              'town': _town.text.trim(),
+              'links': [
+                for (final url in _urls.map((c) => c.text.trim()))
+                  // Typed without it, as addresses usually are.
+                  if (url.isNotEmpty) {'url': url.contains('://') ? url : 'https://$url'},
+              ],
+            },
+          );
+          break;
+        } on Problem catch (p) {
+          // One made from the name that someone has: the next one.
+          if (p.code != 'handle_taken' || handle == handles.last) rethrow;
+        }
+      }
       // An older service takes the rest and drops the picture: say that it is not saved.
       if (sent == Sent.now && _avatar.isNotEmpty && _avatar != widget.profile.avatar) {
         try {
@@ -178,6 +202,11 @@ class _EditProfileFormState extends State<EditProfileForm> {
       final free = taken ? await _near(handle) : null;
       if (mounted) {
         setState(() {
+          // The one made from the name was not taken by the service: now it is asked for.
+          if (made && e is Problem && const {'handle_taken', 'bad_request'}.contains(e.code)) {
+            _askHandle = true;
+            _handle.text = handles.first;
+          }
           _failed = taken ? '@$handle is taken. Try another.' : errorText(e);
           _free = free;
           _busy = false;
@@ -198,6 +227,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
     bool counted = false,
     Widget? after,
     bool named = true,
+    bool focused = false,
   }) {
     final c = context.colors;
     UnderlineInputBorder under(Color colour, [double width = 1]) => UnderlineInputBorder(
@@ -205,6 +235,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
     );
     final field = TextField(
       controller: controller,
+      autofocus: focused,
       style: AppType.text,
       keyboardType: keyboard,
       textCapitalization: capitals,
@@ -258,27 +289,28 @@ class _EditProfileFormState extends State<EditProfileForm> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: [
-              Headline(first ? 'This is you' : 'Your profile', AppType.question, header: true),
+              Headline(first ? 'What is your name?' : 'Your profile', AppType.question, header: true),
               if (widget.why != null) Text(widget.why!, style: dim),
-              Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Wrap(
-                  spacing: 16,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: _picture,
-                      excludeFromSemantics: true,
-                      child: pictureOf(_avatar, widget.profile.id, 72),
-                    ),
-                    PillButton('Change face', _picture),
-                  ],
+              if (!first)
+                Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: Wrap(
+                    spacing: 16,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      GestureDetector(
+                        onTap: _picture,
+                        excludeFromSemantics: true,
+                        child: pictureOf(_avatar, widget.profile.id, 72),
+                      ),
+                      PillButton('Change face', _picture),
+                    ],
+                  ),
                 ),
-              ),
-              _field('Name', _name, 50, capitals: TextCapitalization.words),
-              _field('Username', _handle, 30, keyboard: TextInputType.url, before: '@'),
+              _field('Name', _name, 50, capitals: TextCapitalization.words, focused: first),
+              if (!first || _askHandle) _field('Username', _handle, 30, keyboard: TextInputType.url, before: '@'),
               // A new one is told what it is for.
-              if (first) Text('Friends find you by it.', style: dim),
+              if (first && _askHandle) Text('Friends find you by it.', style: dim),
               if (_failed != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -325,7 +357,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
               ],
               Text(
                 first
-                    ? 'Anyone can see your name, username and picture. Nothing about your training.'
+                    ? 'Anyone can see your name. Nothing of your training is shown until you choose to.'
                     : 'Anyone can see what is on this page. Your training only as you choose.',
                 style: dim,
               ),

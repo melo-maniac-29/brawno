@@ -520,20 +520,21 @@ void main() {
       expect(saved, isTrue);
     });
 
-    testWidgets('the first profile asks only for a picture, a name and a handle, and offers a free one', (
+    testWidgets('the first profile asks only for a name; a username is asked for when none made from it is free', (
       tester,
     ) async {
       mine.answers['PUT /v1/me/profile'] = FakeService.error(409, 'handle_taken');
-      mine.answers['GET /v1/profiles/meera'] = profile();
+      mine.answers['GET /v1/profiles/meera_pillai'] = profile();
       online = await signedIn(mine);
       await open(tester, const EditProfilePage(Profile(id: FakeService.myId)));
-      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.byType(TextField), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'Meera Pillai');
-      await tester.enterText(find.byType(TextField).last, 'meera');
       await hit(tester, find.text('Save'));
-      expect(find.text('@meera is taken. Try another.'), findsOneWidget);
-      await hit(tester, find.text('Take @meera_p, it is free'));
-      expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'meera_p');
+      // Three were tried, then it is asked for, with the first one in the field.
+      expect(mine.asked.where((a) => a.method == 'PUT'), hasLength(3));
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'meera_pillai');
+      expect(find.textContaining('is taken. Try another.'), findsOneWidget);
     });
   });
 

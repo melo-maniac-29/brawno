@@ -388,6 +388,15 @@ test('the friends list says who allows their name on pictures', async () => {
   assert.deepEqual(items.map((p) => [p.id, p.may_name]), [[no.id, undefined], [yes.id, true]])
 })
 
+test('a new account with only a name shows nothing of its training, to a friend or to anyone', async () => {
+  const [me, friend, stranger] = [await person(), await person(), await person()]
+  await befriend(me, friend)
+  assert.deepEqual(await mine(me), { n: 0, ...NOTHING })
+  assert.deepEqual(await parts(friend, me), [])
+  assert.deepEqual(await parts(stranger, me), [])
+  assert.deepEqual(await parts(null, me), [])
+})
+
 test('under 18 and without a name nothing is shown', async () => {
   const child = await account({ born: young })
   const unnamed = await account()

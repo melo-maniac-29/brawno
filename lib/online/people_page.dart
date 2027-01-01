@@ -14,7 +14,7 @@ import 'package:fit_app/online/sign_in.dart';
 import 'package:fit_app/coach/coach.dart';
 import 'package:fit_app/coach/entries.dart';
 import 'package:fit_app/coach/my_trainer_page.dart';
-import 'package:fit_app/online/make_profile.dart';
+import 'package:fit_app/online/edit_profile_page.dart';
 import 'package:fit_app/online/profile_page.dart' show keptProfile, refreshAccount;
 import 'package:fit_app/meet/make_page.dart';
 import 'package:fit_app/meet/meet.dart';
@@ -323,9 +323,10 @@ class _PeoplePageState extends State<PeoplePage> {
     },
   );
 
-  /// With a name there is a profile; without one nobody can be added yet.
+  /// With a name there is a profile; without one nobody can be added yet. It asks only the name: the face
+  /// and who may see one's training are offered on the profile, and until then nothing of it is shown.
   Future<void> _makeProfile(Profile me) async {
-    await makeProfile(context, me, widget.now);
+    await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => EditProfilePage(me)));
     await refreshAccount(online!, widget.now());
     if (mounted) setState(() => _asked++);
   }
@@ -533,7 +534,7 @@ class _NoProfile extends StatelessWidget {
         children: [
           BigButton('Make my profile', onMake),
           Text(
-            'It takes a minute: a name and a drawn face. Your training stays hidden unless you show it.',
+            'It takes your name, nothing else. Your training stays hidden unless you show it.',
             textAlign: TextAlign.center,
             style: AppType.small.copyWith(color: dim),
           ),

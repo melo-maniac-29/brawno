@@ -512,7 +512,7 @@ void main() {
     expect(top(tester, 'I have a trainer’s code'), greaterThan(top(tester, 'Added you 128')));
   });
 
-  testWidgets('with no profile yet, Friends makes one in three steps', (tester) async {
+  testWidgets('with no profile yet, Friends asks only the name, and then shows my code', (tester) async {
     final service = people()
       ..answers['GET /v1/me'] = FakeService.me(name: '', handle: null)
       ..answers['PUT /v1/me/profile'] = ((Asked _) => FakeService.me(name: 'Meera'))
@@ -530,17 +530,23 @@ void main() {
     expect(find.text('Add'), findsNothing);
 
     await hit(tester, find.text('Make my profile'));
-    await tester.enterText(find.byType(TextField).first, 'Meera');
-    service.answers['GET /v1/me'] = FakeService.me(name: 'Meera');
+    expect(find.byType(TextField), findsOneWidget, reason: 'the name and nothing else');
+    await tester.enterText(find.byType(TextField), 'Meera Pillai');
+    service.answers['GET /v1/me'] = FakeService.me(name: 'Meera Pillai', handle: 'meera_pillai');
+    service.answers['GET /v1/me/friends'] = page([]);
+    service.answers['GET /v1/me/followers'] = page([]);
+    service.answers['GET /v1/me/counts'] = {'following': 0, 'followers': 0, 'blocked': 0};
     await hit(tester, find.text('Save'));
-    // The face, which can wait.
-    expect(find.text('Use this'), findsOneWidget);
-    await hit(tester, find.byTooltip('Back'));
-    expect(find.text('Who may see your training?'), findsOneWidget);
-    expect(find.text('Nobody'), findsNWidgets(3));
-    await hit(tester, find.text('Done'));
+    final sent = service.asked.lastWhere((a) => a.method == 'PUT' && a.path == '/v1/me/profile').body! as Map;
+    expect(sent['handle'], 'meera_pillai', reason: 'the username is made from the name');
+    expect(sent, isNot(contains('avatar')));
+    // Straight to my code: no face to draw and nothing to choose first.
+    expect(find.text('Use this'), findsNothing);
+    expect(find.text('Who may see your training?'), findsNothing);
     expect(find.text('Make my profile'), findsNothing);
-    expect(find.text('Anu Kurian'), findsWidgets);
+    expect(find.text('@meera_pillai'), findsOneWidget);
+    // Nothing of the training was chosen to be shown, so nothing was sent about it.
+    expect(service.asked.where((a) => a.method == 'PUT' && a.path == '/v1/me/shown'), isEmpty);
   });
 
   testWidgets('of all that waits on Friends, only the first has the main button', (tester) async {
@@ -919,11 +925,20 @@ void main() {
     expect(service.requests.where((r) => r.startsWith('PUT')), isEmpty);
   });
 
-  testWidgets('a first profile shows the ready face, and saves none until one is drawn', (tester) async {
+  test('a username is made from the name, and two more for one that is taken', () {
+    const id = 'a1b2c3d4e5f60000000000000000000f';
+    expect(handlesFrom('Meera Pillai', id), ['meera_pillai', 'meera_pillai_a1b2', 'meera_pillai_c3d4e5']);
+    expect(handlesFrom(' 9 Lives! ', id).first, 'lives');
+    expect(handlesFrom('അനു', id), ['lifter_a1b2', 'lifter_c3d4e5'], reason: 'other letters leave nothing');
+    expect(handlesFrom('Al', id).first, 'lifter_a1b2', reason: 'too short for the service');
+    expect(handlesFrom('x' * 50, id).every((h) => h.length <= 30), isTrue);
+  });
+
+  testWidgets('a first profile asks no face, and saves none until one is drawn', (tester) async {
     final service = people()..answers['PUT /v1/me/profile'] = FakeService.me();
     online = await signedIn(service);
     await open(tester, const Scaffold(body: EditProfileForm(Profile(id: FakeService.myId), first: true)));
-    expect(tester.widget<FacePicture>(find.byType(FacePicture)).code, readyFace(FakeService.myId));
+    expect(find.byType(FacePicture), findsNothing, reason: 'the face is offered on the profile afterwards');
     await tester.enterText(find.byType(TextField).first, 'Me');
     await hit(tester, find.text('Save'));
     final sent = service.asked.firstWhere((a) => a.method == 'PUT').body! as Map;
