@@ -30,6 +30,8 @@ a [file](plan-format.md). `lib/plans`, `lib/week`, `assets/plans`
 ### A workout
 
 - One set at a time: weight, times, "Done". Last time's numbers are filled in.
+- After the first set of an exercise never done before, the rest asks "Too light", "About right" or "Too heavy", and
+  the next sets go one step up or down. Nothing has to be answered.
 - The rest is counted while a line fills, and the phone says when it is over, also with the screen off.
 - "Machine taken?" offers an exercise for the same muscles, or puts this one later.
 - Warm-up and stretch have their own parts. A warm-up alone does not count as a workout.

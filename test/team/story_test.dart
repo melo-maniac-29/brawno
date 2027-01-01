@@ -93,6 +93,7 @@ Workout _tick(Workout workout, int exercise, int set) => Workout(
       WorkoutExercise(
         section: Section.workout,
         skipped: false,
+        askFeel: false,
         id: row.id,
         exercise: row.exercise,
         notes: '',

@@ -130,6 +130,14 @@ Future<Workout> completeSet({
   required PlatformInt64 nowMs,
 }) => RustLib.instance.api.crateApiStoreCompleteSet(setId: setId, nowMs: nowMs);
 
+Future<Workout> firstFeel({
+  required PlatformInt64 workoutExerciseId,
+  required Feel feel,
+}) => RustLib.instance.api.crateApiStoreFirstFeel(
+  workoutExerciseId: workoutExerciseId,
+  feel: feel,
+);
+
 Future<Workout> undoSet({required PlatformInt64 setId}) =>
     RustLib.instance.api.crateApiStoreUndoSet(setId: setId);
 

@@ -322,6 +322,10 @@ class LiveModel extends ChangeNotifier {
     return changed;
   }, keepUndo: true);
 
+  /// How the first set of a new exercise felt. The set just done can still be taken back.
+  Future<bool> firstFeel(int exerciseId, Feel feel) =>
+      _change(() => store.firstFeel(workoutExerciseId: exerciseId, feel: feel), keepUndo: true);
+
   Future<bool> undo(int setId) => _change(() async {
     final changed = await store.undoSet(setId: setId);
     editing = openedExercise = null;

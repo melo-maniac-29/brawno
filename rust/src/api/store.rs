@@ -120,6 +120,10 @@ pub fn complete_set(set_id: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.complete_set(set_id, now_ms))
 }
 
+pub fn first_feel(workout_exercise_id: i64, feel: Feel) -> Result<Workout> {
+    with(|s| s.first_feel(workout_exercise_id, feel))
+}
+
 pub fn undo_set(set_id: i64) -> Result<Workout> {
     with(|s| s.undo_set(set_id))
 }

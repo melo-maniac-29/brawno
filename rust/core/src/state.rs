@@ -310,6 +310,7 @@ impl State {
                 sets.iter()
                     .any(|s| offer::is_working(s.set_type) && s.values.weight_grams == next)
             });
+            let ask_feel = workout::first_weight(row, exercise.kind, last).is_some();
             exercises.push(WorkoutExercise {
                 id: row.id,
                 exercise,
@@ -320,6 +321,7 @@ impl State {
                 sets,
                 alternatives: row.alternatives.clone(),
                 step_up,
+                ask_feel,
             });
         }
         records::mark(db, self.id, self.started_ms, &mut exercises)?;

@@ -12,6 +12,7 @@ import 'package:fit_app/ui/parts.dart';
 import 'package:fit_app/ui/theme.dart';
 import 'package:fit_app/ui/type.dart';
 import 'package:fit_app/workout/amount.dart';
+import 'package:fit_app/workout/first_feel.dart';
 import 'package:fit_app/workout/live_model.dart';
 import 'package:fit_app/workout/set_name.dart';
 import 'package:fit_app/workout/set_page.dart';
@@ -140,6 +141,7 @@ class RestPage extends StatelessWidget {
     );
     final then = [
       ruled(readAt(2, what())),
+      if (done != null && done.askFeel) readAt(2, FirstFeel(done)),
       if (or != null) readAt(3, _instead(or)),
       readAt(3, TogetherOnRest(actions.together)),
     ];

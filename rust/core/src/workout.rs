@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use crate::offer::{self, LastTime};
 use crate::state::{ExerciseRow, SetRow, State};
 use crate::{
-    catalog, history, routines, settings, Hold, Kind, PlannedSet, Rest, Result, Routine,
+    catalog, history, routines, settings, Feel, Hold, Kind, PlannedSet, Rest, Result, Routine,
     RunningRow, Section, SetType, StepUp, Store, Values, Workout,
 };
 
@@ -259,6 +259,23 @@ fn planned_sets<'a>(state: &'a State, row: &ExerciseRow) -> &'a [PlannedSet] {
     row.plan_index
         .and_then(|i| state.plan.as_ref()?.exercises.get(i))
         .map_or(&[], |e| &e.sets)
+}
+
+/// The weight of the one working set done of an exercise never done before, while another waits.
+/// Until the second is done the person may say how the first felt.
+pub(crate) fn first_weight(row: &ExerciseRow, kind: Kind, last: &LastTime) -> Option<i64> {
+    let weighed = matches!(
+        kind,
+        Kind::WeightReps | Kind::BodyweightAdded | Kind::BodyweightAssisted
+    );
+    if !weighed || row.section != Section::Workout || row.skipped || !last.sets.is_empty() {
+        return None;
+    }
+    let working = || row.sets.iter().filter(|s| offer::is_working(s.set_type));
+    let mut done = working().filter(|s| s.done_at_ms.is_some());
+    let first = done.next()?.values.weight_grams.filter(|&w| w > 0)?;
+    let waits = working().any(|s| s.done_at_ms.is_none());
+    (done.next().is_none() && waits).then_some(first)
 }
 
 /// Whether this row's exercise is due for more weight, or less help.
@@ -653,6 +670,39 @@ impl Store {
                 full_s: set.rest_s,
                 after_set: set_id,
             });
+            Ok(())
+        })
+    }
+
+    /// How the first set of a new exercise felt: its working sets still to come take one step more
+    /// or less than it, by the step chosen for the exercise. Said twice, it is the later word that
+    /// holds. Where nothing is asked, nothing changes.
+    pub fn first_feel(&mut self, workout_exercise_id: i64, feel: Feel) -> Result<Workout> {
+        self.change(|db, state| {
+            let r = find_row(state, workout_exercise_id)?;
+            let row = &mut state.rows[r];
+            let kind = catalog::get(db, &row.exercise_id)?.kind;
+            let last = history::last_time(db, &row.exercise_id, row.section)?;
+            let Some(first) = first_weight(row, kind, &last) else {
+                return Ok(());
+            };
+            let settings = settings::get(db)?;
+            let chosen = settings.weight_steps.get(&row.exercise_id).copied();
+            // With help, more to do is less of it.
+            let more = kind != Kind::BodyweightAssisted;
+            let step = |up| offer::stepped_weight(first, settings.pounds, chosen, up);
+            let next = match feel {
+                Feel::TooLight => step(more),
+                Feel::AboutRight => first,
+                Feel::TooHeavy => step(!more),
+            };
+            // A step that would leave nothing to lift is not taken.
+            let next = if next > 0 { next } else { first };
+            for set in &mut row.sets {
+                if set.done_at_ms.is_none() && offer::is_working(set.set_type) {
+                    set.values.weight_grams = Some(next);
+                }
+            }
             Ok(())
         })
     }

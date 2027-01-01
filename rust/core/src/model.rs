@@ -258,6 +258,17 @@ pub struct WorkoutExercise {
     pub alternatives: Vec<String>,
     /// Why the running workout offers more than last time. None when it does not.
     pub step_up: Option<StepUp>,
+    /// The first set of an exercise never done before is done and a next one waits: the moment to
+    /// ask how it felt. Never stored.
+    pub ask_feel: bool,
+}
+
+/// How the first set of a new exercise felt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Feel {
+    TooLight,
+    AboutRight,
+    TooHeavy,
 }
 
 /// Every working set last time reached the top of its range, so the next weight is due.
