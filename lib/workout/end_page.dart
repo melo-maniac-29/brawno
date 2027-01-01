@@ -89,12 +89,13 @@ class _End extends StatelessWidget {
           children: [
             Scene(
               Time.day,
-              space: 130,
+              // Either sun stands whole above the words.
+              space: Theme.of(context).brightness == Brightness.dark ? 132 : 76,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   readAt(3, header),
-                  const SizedBox(height: 130),
+                  const SizedBox(height: 164),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: name),
                   const SizedBox(height: 96),
                 ],
