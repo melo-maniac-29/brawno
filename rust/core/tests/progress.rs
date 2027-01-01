@@ -310,6 +310,9 @@ fn the_rest_really_taken_needs_five_workouts_and_twenty_pauses() {
     );
 }
 
+/// Takes the answer, so that a closure that is timed returns nothing.
+fn spend<T>(_: T) {}
+
 /// `cargo test --release --test progress speed -- --ignored --nocapture`
 #[test]
 #[ignore = "prints how long each question takes with years of history"]
@@ -358,47 +361,31 @@ fn speed_with_2000_workouts() {
     let month = now - 30 * DAY;
     let days: Vec<i64> = (0..8).map(|d| week(666) + d * DAY).collect();
     let dates: Vec<String> = (1..8).map(|d| format!("1982-10-0{d}")).collect();
-    time("same_as_last", &|| {
-        std::hint::black_box(s.same_as_last(last).unwrap())
-    });
-    time("going", &|| {
-        std::hint::black_box(s.going(weeks_back(666, 520)).unwrap())
-    });
+    time("same_as_last", &|| spend(s.same_as_last(last).unwrap()));
+    time("going", &|| spend(s.going(weeks_back(666, 520)).unwrap()));
     time("most_done 8 weeks", &|| {
-        std::hint::black_box(s.most_done(now - 56 * DAY, 3).unwrap())
+        spend(s.most_done(now - 56 * DAY, 3).unwrap())
     });
     time("exercise_progress 3 months", &|| {
-        std::hint::black_box(s.exercise_progress("squat", now - 92 * DAY).unwrap())
+        spend(s.exercise_progress("squat", now - 92 * DAY).unwrap())
     });
     time("planned_sets", &|| {
-        std::hint::black_box(s.planned_sets(days.clone(), dates.clone(), 0).unwrap())
+        spend(s.planned_sets(days.clone(), dates.clone(), 0).unwrap())
     });
     time("exercise_sets month", &|| {
-        std::hint::black_box(s.exercise_sets(month, now).unwrap())
+        spend(s.exercise_sets(month, now).unwrap())
     });
-    time("totals month", &|| {
-        std::hint::black_box(s.totals(month, now).unwrap())
-    });
+    time("totals month", &|| spend(s.totals(month, now).unwrap()));
     time("totals year", &|| {
-        std::hint::black_box(s.totals(now - 365 * DAY, now).unwrap())
+        spend(s.totals(now - 365 * DAY, now).unwrap())
     });
     time("bests week", &|| {
-        std::hint::black_box(s.bests(now - 7 * DAY, now).unwrap())
+        spend(s.bests(now - 7 * DAY, now).unwrap())
     });
-    time("bests all", &|| {
-        std::hint::black_box(s.bests(0, now).unwrap())
-    });
-    time("stuck", &|| {
-        std::hint::black_box(s.stuck("squat", now).unwrap())
-    });
-    time("next_weight", &|| {
-        std::hint::black_box(s.next_weight("press").unwrap())
-    });
-    time("rest_taken", &|| {
-        std::hint::black_box(s.rest_taken("squat").unwrap())
-    });
-    time("rests_of", &|| {
-        std::hint::black_box(s.rests_of(last).unwrap())
-    });
+    time("bests all", &|| spend(s.bests(0, now).unwrap()));
+    time("stuck", &|| spend(s.stuck("squat", now).unwrap()));
+    time("next_weight", &|| spend(s.next_weight("press").unwrap()));
+    time("rest_taken", &|| spend(s.rest_taken("squat").unwrap()));
+    time("rests_of", &|| spend(s.rests_of(last).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
