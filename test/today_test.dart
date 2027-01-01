@@ -111,6 +111,18 @@ void main() {
     expect(find.textContaining(RegExp(r'^and \d+ more$')), findsOneWidget);
   });
 
+  testWidgets('"A shorter one today" starts the first four, and is not offered for four', (tester) async {
+    const names = ['barbell-squat', 'lat-pulldown', 'dumbbell-curl', 'dumbbell-bench-press', 'elbow-side-plank'];
+    final id = await tester.routine('Legs', [for (final name in names) entry(name)]);
+    await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));
+    await tester.load(_page);
+    await tester.hit(find.text('Something else'));
+    expect(find.textContaining(RegExp(r'^Only the first 4 exercises, about \d+ min$')), findsOneWidget);
+    await tester.hit(find.text('A shorter one today'));
+    final running = await tester.core(store.activeWorkout);
+    expect(running!.exercises, hasLength(4));
+  });
+
   testWidgets('a first workout without weights says one chooses them', (tester) async {
     final id = await tester.routine('Legs', [entry('barbell-squat')]);
     await tester.core(() => store.setDate(date: dateText(date(3)), routineId: id));

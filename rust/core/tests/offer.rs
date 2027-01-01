@@ -416,3 +416,31 @@ fn back_on_the_planned_exercise_of_a_lighter_day_the_weight_is_not_cut_twice() {
     let w = s.swap_exercise(id, "press".into()).unwrap();
     assert_eq!(values(&w, 0), [grams(52_500, 10), grams(52_500, 10)]);
 }
+
+#[test]
+fn a_shorter_day_keeps_the_first_four_and_changes_no_routine() {
+    let mut s = store();
+    let ids = ["press", "row", "squat", "dip", "machine"];
+    let warm = RoutineExercise {
+        section: Section::WarmUp,
+        ..item("plank", vec![plan(reps(1))])
+    };
+    let mut items = vec![warm];
+    items.extend(ids.map(|id| item(id, vec![plan(kg(20, 10))])));
+    let r = s.save_routine(routine("A", items)).unwrap();
+
+    let w = s.start_shorter(r, false, 100).unwrap();
+    let kept: Vec<_> = w.exercises.iter().map(|e| e.exercise.id.clone()).collect();
+    assert_eq!(kept, ["plank", "press", "row", "squat", "dip"]);
+
+    // What was left out is not missed, and not taken out of the routine.
+    let check = s.finish_check().unwrap();
+    assert!(!check.routine_changed);
+    assert_eq!(check.undone, 4);
+    let set = w.exercises[1].sets[0].id;
+    s.complete_set(set, 101).unwrap();
+    s.add_exercises(vec!["machine".into()]).unwrap();
+    s.finish_workout("A".into(), String::new(), 102, true)
+        .unwrap();
+    assert_eq!(s.routines().unwrap()[0].exercises.len(), 6);
+}

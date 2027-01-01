@@ -56,6 +56,10 @@ Future<Workout> startWorkout({PlatformInt64? routineId, required PlatformInt64 n
 Future<Workout> startLighter({required PlatformInt64 routineId, required PlatformInt64 nowMs}) =>
     RustLib.instance.api.crateApiStoreStartLighter(routineId: routineId, nowMs: nowMs);
 
+/// Only the first exercises of the routine, for today.
+Future<Workout> startShorter({required PlatformInt64 routineId, required bool lighter, required PlatformInt64 nowMs}) =>
+    RustLib.instance.api.crateApiStoreStartShorter(routineId: routineId, lighter: lighter, nowMs: nowMs);
+
 /// The weight each exercise of the workout part would be offered, with nothing started.
 Future<List<PlatformInt64?>> offeredWeights({required PlatformInt64 routineId, required bool lighter}) =>
     RustLib.instance.api.crateApiStoreOfferedWeights(routineId: routineId, lighter: lighter);

@@ -14,8 +14,13 @@ use crate::{
 enum Start {
     Usual,
     Lighter,
+    /// For less time: the first [`SHORT`] exercises, lighter too where the day is.
+    Shorter(bool),
     Look(bool),
 }
+
+/// How many exercises of the workout part a shorter day keeps.
+const SHORT: usize = 4;
 
 pub(crate) fn refuse_negative(v: &Values) -> Result<()> {
     let all = [v.weight_grams, v.reps, v.duration_s, v.distance_m];
@@ -402,6 +407,25 @@ impl Store {
         self.begin(Some(routine_id), Some(routine), now_ms, Start::Lighter)
     }
 
+    /// Only the first exercises of the routine, for today: the warm-up and the stretch stay. What
+    /// is left out is not in the workout's copy of the plan, so it is not missed, and the routine is
+    /// not offered a change.
+    pub fn start_shorter(
+        &mut self,
+        routine_id: i64,
+        lighter: bool,
+        now_ms: i64,
+    ) -> Result<Workout> {
+        let routine = routines::find(&self.db, routine_id)?;
+        let routine = routine.context("That workout does not exist")?;
+        self.begin(
+            Some(routine_id),
+            Some(routine),
+            now_ms,
+            Start::Shorter(lighter),
+        )
+    }
+
     /// The weight a workout of this routine would offer for each exercise of the workout part, or
     /// none for body weight and a first time. Nothing is started.
     pub fn offered_weights(&mut self, routine_id: i64, lighter: bool) -> Result<Vec<Option<i64>>> {
@@ -440,10 +464,20 @@ impl Store {
         if let Some(mut routine) = routine {
             // One that is not saved has not been sorted yet.
             routines::in_parts(&mut routine);
+            if matches!(how, Start::Shorter(_)) {
+                let mut kept = 0;
+                routine.exercises.retain(|e| {
+                    kept += usize::from(e.section == Section::Workout);
+                    e.section != Section::Workout || kept <= SHORT
+                });
+            }
             state.routine_id = routine_id;
             state.name = routine.name.clone();
             state.plan = Some(routine.clone());
-            state.lighter = matches!(how, Start::Lighter | Start::Look(true));
+            state.lighter = matches!(
+                how,
+                Start::Lighter | Start::Shorter(true) | Start::Look(true)
+            );
             for (index, item) in routine.exercises.into_iter().enumerate() {
                 let sets = item
                     .sets

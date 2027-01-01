@@ -83,6 +83,11 @@ pub fn start_lighter(routine_id: i64, now_ms: i64) -> Result<Workout> {
     with(|s| s.start_lighter(routine_id, now_ms))
 }
 
+/// Only the first exercises of the routine, for today.
+pub fn start_shorter(routine_id: i64, lighter: bool, now_ms: i64) -> Result<Workout> {
+    with(|s| s.start_shorter(routine_id, lighter, now_ms))
+}
+
 /// The weight each exercise of the workout part would be offered, with nothing started.
 pub fn offered_weights(routine_id: i64, lighter: bool) -> Result<Vec<Option<i64>>> {
     with(|s| s.offered_weights(routine_id, lighter))

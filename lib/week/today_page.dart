@@ -336,10 +336,29 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     final todays = data.today.weekday - 1;
     final tomorrow = todays < 6 ? data.week.days[todays + 1] : null;
     final old = data.last != null && _daysBetween(dayOf(data.last!.endedMs), data.today) >= _away;
+    // What the core keeps on a shorter day: the first of the workout, the parts around it whole.
+    final work = [
+      for (final e in routine.exercises)
+        if (e.section == Section.workout) e,
+    ];
+    final shorter = Routine(
+      id: routine.id,
+      name: routine.name,
+      exercises: [
+        for (final e in routine.exercises)
+          if (e.section != Section.workout || work.indexOf(e) < _short) e,
+      ],
+    );
     final choice = await openSheet<_Else>(
       context,
       (context) => SheetPage('Something else today', [
         for (final (i, (does, name, under)) in [
+          if (work.length > _short)
+            (
+              _Else.shorter,
+              'A shorter one today',
+              'Only the first $_short exercises, about ${routineMinutes(shorter, data.routines.exercises)} min',
+            ),
           (_Else.another, 'Another workout', 'From your plan, or a single one'),
           (_Else.look, 'The whole workout', _holds(data, routine)),
           (_Else.rest, 'Rest today', 'Only this date changes'),
@@ -353,6 +372,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     );
     if (choice == null || !context.mounted) return;
     switch (choice) {
+      case _Else.shorter:
+        return openWorkout(context, routineId: routine.id, lighter: data.lighter, shorter: true);
       case _Else.another:
         return somethingElse(context, date, todays: true);
       case _Else.look:
@@ -712,7 +733,10 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
   );
 }
 
-enum _Else { another, look, rest, move, lighter, together }
+/// How many exercises a shorter day keeps, as the core's `SHORT`.
+const _short = 4;
+
+enum _Else { shorter, another, look, rest, move, lighter, together }
 
 /// A part of the page that is read at this place, whatever stands above it.
 Widget _read(double order, Widget child) =>
