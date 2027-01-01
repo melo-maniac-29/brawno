@@ -124,42 +124,43 @@ class PlanLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dim = context.colors.dim;
+    final c = context.colors;
     final big = isBigText(context);
-    final end = value == null ? null : Text(value!, style: AppType.weight(600, 16));
+    final end = value == null ? null : Text(value!, style: AppType.small.copyWith(color: c.dim));
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minHeight: max(minHeight, 78)),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            constraints: BoxConstraints(minHeight: minHeight),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.line)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
+              spacing: 12,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: AppType.weight(600, 19).copyWith(height: 1.2)),
+                      Text(title, style: AppType.list),
                       // Large words are never cut off.
-                      Text(
-                        under,
-                        maxLines: big ? null : 2,
-                        overflow: big ? null : TextOverflow.ellipsis,
-                        style: AppType.small.copyWith(color: dim),
-                      ),
+                      if (under.isNotEmpty)
+                        Text(
+                          under,
+                          maxLines: big ? null : 2,
+                          overflow: big ? null : TextOverflow.ellipsis,
+                          style: AppType.small.copyWith(color: c.dim),
+                        ),
                       if (big) ?end,
                     ],
                   ),
                 ),
                 if (!big) ?end,
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Glyph(Glyphs.forward, size: 18, color: dim),
-                ),
+                Glyph(Glyphs.forward, size: 16, color: c.dim),
               ],
             ),
           ),
@@ -169,7 +170,7 @@ class PlanLink extends StatelessWidget {
   }
 }
 
-typedef _Data = ({Map<String, Exercise> exercises, (PlanCard, Plan)? gentle, bool yours});
+typedef _Data = ({Map<String, Exercise> exercises, (PlanCard, Plan)? gentle, (PlanCard, Plan)? shorter, bool yours});
 
 /// What is in a plan, before it is used.
 class PlanPage extends StatefulWidget {
@@ -191,7 +192,7 @@ class PlanPage extends StatefulWidget {
 
 class _PlanPageState extends State<PlanPage> {
   /// The day whose exercises are shown; from 7 on, the routines no day uses.
-  int? _open;
+  late int _open = max(0, _plan.week.indexWhere((slot) => slot != null));
   var _busy = false;
 
   Plan get _plan => widget.plan;
@@ -207,7 +208,12 @@ class _PlanPageState extends State<PlanPage> {
       gentle = (card, await card.open());
     }
     final yours = !isOneDay(_plan) && widget.offer == null && await _isYourWeek();
-    return (exercises: exercises, gentle: gentle, yours: yours);
+    (PlanCard, Plan)? shorter;
+    if (widget.offer case final offer?) {
+      final card = await shorterWeek(offer.place, offer.card, offer.start);
+      if (card != null) shorter = (card, await card.open());
+    }
+    return (exercises: exercises, gentle: gentle, shorter: shorter, yours: yours);
   }
 
   /// Runs one thing at a time, so a double tap does not do it twice.
@@ -344,6 +350,20 @@ class _PlanPageState extends State<PlanPage> {
     );
   }
 
+  Future<void> _shorter(PlanCard card, Plan plan) async {
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    final offer = widget.offer!;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PlanPage(
+          plan,
+          offer: PlanOffer(card, place: offer.place, start: offer.start),
+        ),
+      ),
+    );
+  }
+
   Widget _head(BuildContext context) => PageHead(
     action: switch (widget.published) {
       final published? => publishedActions(context, published),
@@ -406,24 +426,22 @@ class _PlanPageState extends State<PlanPage> {
                 )
               else
                 BigButton('Use this plan', _useWeek),
-              if (widget.offer != null) Center(child: QuietAction('See other plans', _others)),
+              if (widget.offer != null)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 32,
+                  children: [
+                    if (data.shorter case (final card, final plan))
+                      QuietAction('Shorter days', () => _shorter(card, plan), centred: true),
+                    QuietAction('See other plans', _others, centred: true),
+                  ],
+                ),
             ],
     ),
   );
 
   /// The first plan offered is shown as the week to come.
   bool get _offered => widget.offer != null && !widget.offer!.fromOthers;
-
-  Widget _week(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _head(context),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: Headline('Here is\nyour week.', AppType.question, header: true),
-      ),
-    ],
-  );
 
   Widget _body(BuildContext context, _Data data) {
     final c = context.colors;
@@ -440,134 +458,143 @@ class _PlanPageState extends State<PlanPage> {
       _ => said(_plan.title, 'home|dumbbell|equipment') ? null : 'at home',
     };
     final minutes = planMinutes(_plan.routines, data.exercises);
-    final rest = about.skip(1).join(' ');
+    final long = minutes > 0 && !(single && _plan.title.contains(' min'))
+        ? ['About $minutes min${single ? '' : ' a day'}', ?at].join(', ')
+        : at == null
+        ? null
+        : '${at[0].toUpperCase()}${at.substring(1)}';
+    final rest = about.skip(1).toList();
     return ListView(
       padding: EdgeInsets.zero,
       children: [
         if (_offered) ...[
-          _week(context),
-          across(Headline(_plan.title, AppType.next, header: true)),
+          _head(context),
+          across(Headline('Here is your week.', AppType.question, header: true), top: 8),
+          // One line under the heading says which week it is and how long a day takes.
+          across(Text(held('${_plan.title}. ${long == null ? '' : '$long.'}'), style: dim), top: 8),
         ] else
           across(Headline(_plan.title, AppType.question, header: true)),
         if (published != null)
           across(Align(alignment: Alignment.centerLeft, child: publishedBy(context, published)))
         else if (_plan.author.isNotEmpty && _plan.author != 'Brawno')
-          across(Text('By ${_plan.author}', style: dim), top: 14),
+          across(Text('By ${_plan.author}', style: dim), top: 12),
         if (widget.offer?.why case final why?)
-          across(Text(why, style: AppType.text.copyWith(fontSize: 18)), top: 14)
-        else if (about.isNotEmpty)
-          across(Text(about.first), top: 14),
-        if (minutes > 0 && !(single && _plan.title.contains(' min')))
-          across(Text(['About $minutes min${single ? '' : ' a day'}', ?at].join(', '), style: dim))
-        else if (at != null)
-          across(Text('${at[0].toUpperCase()}${at.substring(1)}', style: dim)),
+          across(Text(why, style: AppType.text), top: 12)
+        else if (!_offered && about.isNotEmpty)
+          across(Text(about.first), top: 12),
+        if (!_offered && long != null) across(Text(long, style: dim), top: 4),
         if (published != null) PublishedAbout(published),
-        const SizedBox(height: 14),
+        const SizedBox(height: 24),
         if (single)
           ..._exercises(context, _plan.routines.single, data.exercises)
         else ...[
           for (final (day, slot) in _plan.week.indexed)
             if (slot != null) _day(context, day, weekdayNames[day], _plan.routines[slot], data.exercises),
           ..._unused(context, data.exercises),
+          Divider(height: 1, thickness: 1, indent: 24, endIndent: 24, color: c.line),
+          ..._shown(context, data.exercises),
         ],
         if (data.gentle case (final card, final plan)) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           PlanLink(title: 'Want it gentler?', under: '${card.title}, at home', onTap: () => _gentle(card, plan)),
         ],
-        across(Text(safetyLine, style: AppType.small.copyWith(color: c.dim)), top: 12),
-        if (rest.isNotEmpty) ...[const SectionTitle('How to train'), across(Text(rest))],
-        const SizedBox(height: 20),
+        across(Text(safetyLine, style: AppType.small.copyWith(color: c.dim)), top: 16),
+        if (rest.isNotEmpty) ...[
+          const SectionTitle('How to train'),
+          for (final (i, line) in rest.indexed)
+            across(
+              MergeSemantics(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [
+                    Text('${i + 1}', style: dim),
+                    Expanded(child: Text(line, style: AppType.text)),
+                  ],
+                ),
+              ),
+              top: 8,
+            ),
+        ],
+        const SizedBox(height: 24),
       ],
     );
   }
 
-  /// One day: its name and first exercises, and on a tap all of them, in place.
+  /// One day: its name and length. A tap shows its exercises under the days.
   Widget _day(BuildContext context, int key, String? weekday, Routine routine, Map<String, Exercise> exercises) {
     final c = context.colors;
-    final open = _open == key;
+    final chosen = _open == key;
     final big = isBigText(context);
     final grown = min(MediaQuery.textScalerOf(context).scale(10) / 10, 1.6);
-    final names = [
+    final line = firstExercises([
       for (final e in mainPart(routine))
         if (exercises[e.exerciseId] case final exercise?) listName(exercise),
-    ];
-    final line = firstExercises(names);
-    void toggle() => setState(() => _open = open ? null : key);
+    ]);
+    void choose() => setState(() => _open = key);
     final length = '${routineMinutes(routine, exercises)} min';
-    final day = weekday == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Text(weekday.substring(0, 3), style: AppType.weight(600, 16)),
-          );
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(routine.name, style: AppType.weight(600, 19).copyWith(height: 1.2)),
-        if (!open) Text(line, style: AppType.small.copyWith(color: c.dim)),
-        if (big) Text(length, style: AppType.weight(600, 16)),
-      ],
-    );
-    final arrow = Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Transform.flip(
-        flipY: open,
-        child: Glyph(Glyphs.down, size: 18, color: c.dim),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          container: true,
-          button: true,
-          expanded: open,
-          // In the middle of the sentence the first exercise has a small letter too.
-          label: [?weekday, routine.name, if (line.isNotEmpty) _midway(line), length].join(', '),
-          onTap: toggle,
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: toggle,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 78),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  if (day != null && !big) SizedBox(width: 44 * grown, child: day),
-                  Expanded(
-                    child: big && day != null
-                        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [day, words])
-                        : words,
-                  ),
-                  if (!big)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1, left: 8),
-                      child: Text(length, style: AppType.weight(600, 16)),
-                    ),
-                  SizedBox(width: 20, child: arrow),
-                ],
-              ),
-            ),
+    final dim = AppType.small.copyWith(color: c.dim);
+    final day = weekday == null ? null : Text(weekday.substring(0, 3), style: dim);
+    final name = Text(routine.name, style: chosen ? AppType.weight(600, 17) : AppType.list);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: chosen,
+      // In the middle of the sentence the first exercise has a small letter too.
+      label: [?weekday, routine.name, if (line.isNotEmpty) _midway(line), length].join(', '),
+      onTap: choose,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: choose,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          constraints: const BoxConstraints(minHeight: 56),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.line)),
           ),
-        ),
-        AnimatedSize(
-          duration: motion(context, 200),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: !open
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: EdgeInsets.only(left: big || weekday == null ? 0 : 48 * grown, bottom: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _exercises(context, routine, exercises),
-                  ),
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: big
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ?day,
+                    name,
+                    Text(length, style: dim),
+                  ],
+                )
+              : Row(
+                  children: [
+                    if (day != null) SizedBox(width: 56 * grown, child: day),
+                    Expanded(child: name),
+                    Text(length, style: dim),
+                  ],
                 ),
         ),
-      ],
+      ),
     );
+  }
+
+  /// What is done on the day chosen.
+  List<Widget> _shown(BuildContext context, Map<String, Exercise> exercises) {
+    final (String, Routine)? shown = switch (_open) {
+      < 7 when _plan.week[_open] != null => ('On ${weekdayNames[_open]}', _plan.routines[_plan.week[_open]!]),
+      >= 7 => ('In ${_plan.routines[_open - 7].name}', _plan.routines[_open - 7]),
+      _ => null,
+    };
+    if (shown case (final on, final routine)) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+          child: Semantics(
+            header: true,
+            child: Text(on, style: AppType.small.copyWith(color: context.colors.dim)),
+          ),
+        ),
+        ..._exercises(context, routine, exercises),
+      ];
+    }
+    return const [];
   }
 
   /// The routines no day of the week uses. They are saved and shared with the rest.
@@ -586,11 +613,11 @@ class _PlanPageState extends State<PlanPage> {
       inSections(routine.exercises, (e) => e.section, (entry) {
         final e = exercises[entry.exerciseId];
         if (e == null) return null;
-        final name = Text(e.name, style: AppType.list);
+        final name = Text(e.name, style: AppType.text);
         final amount = Text(
-          planAmount(e, entry),
+          workSummary(e, entry),
           textAlign: isBigText(context) ? TextAlign.start : TextAlign.end,
-          style: AppType.list.copyWith(color: context.colors.dim),
+          style: AppType.small.copyWith(color: context.colors.dim),
         );
         return MergeSemantics(
           child: Semantics(

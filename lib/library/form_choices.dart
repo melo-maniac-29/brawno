@@ -9,7 +9,11 @@ import 'package:material_ui/material_ui.dart';
 /// The right way and each common mistake of [exercise], a row each, the one the figure shows
 /// marked. Nothing for a movement without mistakes.
 class FormChoices extends StatefulWidget {
-  const FormChoices(this.exercise, {super.key, required this.chosen, required this.onChoose});
+  const FormChoices(this.exercise, {super.key, required this.chosen, required this.onChoose}) : listed = false;
+
+  /// The mistakes alone, each leading to where it is shown.
+  const FormChoices.list(this.exercise, {super.key, required this.onChoose}) : chosen = null, listed = true;
+  final bool listed;
   final Exercise exercise;
 
   /// Id of the mistake shown, or null for the right way.
@@ -74,8 +78,9 @@ class _FormChoicesState extends State<FormChoices> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Often done wrong'),
-        _choice('The right way', null),
-        for (final m in _mistakes) _choice(m.label, m.id),
+        if (widget.listed)
+          for (final m in _mistakes) ValueRow(m.label, forward: true, onTap: () => widget.onChoose(m.id))
+        else ...[_choice('The right way', null), for (final m in _mistakes) _choice(m.label, m.id)],
       ],
     );
   }

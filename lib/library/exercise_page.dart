@@ -43,12 +43,7 @@ class ExercisePage extends StatefulWidget {
 }
 
 class _ExercisePageState extends State<ExercisePage> {
-  String? _mistake;
-  var _scrolledAway = false;
-  var _turnable = false;
-  var _turned = false;
   var _deleted = false;
-  final _stage = GlobalKey();
 
   Future<_Data> _load() async {
     final exercise = await store.exercise(id: widget.id);
@@ -72,19 +67,9 @@ class _ExercisePageState extends State<ExercisePage> {
     dataChanged.value++;
   }
 
-  /// Shows the mistake, and the figure with it if that has left the page above.
-  void _show(String? mistake) {
-    setState(() => _mistake = mistake);
-    final stage = _stage.currentContext;
-    if (stage == null) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        stage,
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ),
-    );
+  Future<void> _watch(Exercise e, String? mistake) async {
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MovementPage(e, mistake: mistake)));
   }
 
   @override
@@ -97,14 +82,6 @@ class _ExercisePageState extends State<ExercisePage> {
     ),
   );
 
-  /// 360 high, 220 on a low screen and half of one on its side. Large words under the picture
-  /// need room of their own.
-  double _stageHeight(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context);
-    final height = screen.width > screen.height ? screen.height / 2 : (screen.height < 700 ? 220.0 : 360.0);
-    return isBigText(context) ? max(height, min(MediaQuery.textScalerOf(context).scale(200), 400)) : height;
-  }
-
   /// How to do it, one short step under the other.
   List<Widget> _steps(BuildContext context, List<String> steps) => [
     for (final (i, step) in steps.indexed)
@@ -113,11 +90,10 @@ class _ExercisePageState extends State<ExercisePage> {
         child: MergeSemantics(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 14,
+            spacing: 16,
             children: [
-              if (steps.length > 1)
-                Text('${i + 1}', style: AppType.weight(600, 18).copyWith(color: context.colors.dim)),
-              Expanded(child: Text(step, style: AppType.text.copyWith(fontSize: 18))),
+              if (steps.length > 1) Text('${i + 1}', style: AppType.text.copyWith(color: context.colors.dim)),
+              Expanded(child: Text(step, style: AppType.text)),
             ],
           ),
         ),
@@ -128,81 +104,51 @@ class _ExercisePageState extends State<ExercisePage> {
     final dim = context.colors.dim;
     final e = data.exercise;
     final clip = hasClip(e.clipId) ? e.clipId : null;
-    final stage = _stageHeight(context);
     final works = worksText(e);
-    return NotificationListener<ScrollUpdateNotification>(
-      onNotification: (scroll) {
-        final away = scroll.metrics.axis == Axis.vertical && scroll.metrics.pixels > stage * 0.8;
-        if (away != _scrolledAway) setState(() => _scrolledAway = away);
-        return false;
-      },
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (clip != null)
-              SizedBox(
-                key: _stage,
-                height: stage,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerMove: (_) {
-                        if (_turnable && !_turned) setState(() => _turned = true);
-                      },
-                      child: Semantics(
-                        container: true,
-                        label: '${e.name} in 3D${_turnable ? ', drag to turn' : ''}',
-                        child: ModelView(
-                          clip,
-                          mistake: _mistake,
-                          paused: _scrolledAway,
-                          onTurnable: (can) => setState(() => _turnable = can),
-                        ),
-                      ),
-                    ),
-                    if (_turnable && !_turned)
-                      Positioned(
-                        left: 24,
-                        top: 16,
-                        child: IgnorePointer(
-                          child: ExcludeSemantics(
-                            child: Text('Drag to turn', style: AppType.small.copyWith(color: dim)),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Headline(e.name, AppType.question, header: true),
+                if (works.isNotEmpty) Text(works, style: AppType.text.copyWith(color: dim)),
+              ],
+            ),
+          ),
+          if (clip != null) ...[
+            const SizedBox(height: 24),
+            ValueRow(
+              'Watch the movement',
+              under: 'Needs internet the first time',
+              forward: true,
+              onTap: () => _watch(e, null),
+            ),
+            Divider(height: 1, thickness: 1, indent: 24, endIndent: 24, color: context.colors.line),
+          ],
+          if (howText(e) case final how?) ...[
+            const SectionTitle('How to do it'),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
-                  if (howText(e) case final how?) ..._steps(context, sentences(how)),
-                  if (works.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(works, style: AppType.text.copyWith(color: dim)),
-                  ],
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(children: _steps(context, sentences(how))),
+            ),
+          ],
+          if (clip != null) FormChoices.list(e, onChoose: (mistake) => _watch(e, mistake)),
+          ..._best(context, data),
+          if (e.custom)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: QuietAction('Delete this exercise', () => _delete(e)),
               ),
             ),
-            if (clip != null) FormChoices(e, chosen: _mistake, onChoose: _show),
-            ..._best(context, data),
-            if (e.custom)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                  child: QuietAction('Delete this exercise', () => _delete(e)),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -328,6 +274,83 @@ class _ExercisePageState extends State<ExercisePage> {
             Text(sets.work.isEmpty ? sets.warmUp : sets.work, style: AppType.weight(600, 16)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The 3D figure of one exercise: the only place for it. The right way, and each common mistake.
+class MovementPage extends StatefulWidget {
+  const MovementPage(this.exercise, {super.key, this.mistake});
+  final Exercise exercise;
+
+  /// Id of the mistake to begin with; null for the right way.
+  final String? mistake;
+
+  @override
+  State<MovementPage> createState() => _MovementPageState();
+}
+
+class _MovementPageState extends State<MovementPage> {
+  late String? _mistake = widget.mistake;
+  var _turnable = false;
+  var _turned = false;
+
+  /// 360 high, 220 on a low screen and half of one on its side. Large words under the picture
+  /// need room of their own.
+  double _stageHeight(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final height = screen.width > screen.height ? screen.height / 2 : (screen.height < 700 ? 220.0 : 360.0);
+    return isBigText(context) ? max(height, min(MediaQuery.textScalerOf(context).scale(200), 400)) : height;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.exercise;
+    return SubPage(
+      top: const PageHead(),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          SizedBox(
+            height: _stageHeight(context),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerMove: (_) {
+                    if (_turnable && !_turned) setState(() => _turned = true);
+                  },
+                  child: Semantics(
+                    container: true,
+                    label: '${e.name} in 3D${_turnable ? ', drag to turn' : ''}',
+                    child: ModelView(
+                      e.clipId!,
+                      mistake: _mistake,
+                      onTurnable: (can) => setState(() => _turnable = can),
+                    ),
+                  ),
+                ),
+                if (_turnable && !_turned)
+                  Positioned(
+                    left: 24,
+                    top: 16,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Text('Drag to turn', style: AppType.small.copyWith(color: context.colors.dim)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Headline(e.name, AppType.part, header: true),
+          ),
+          FormChoices(e, chosen: _mistake, onChoose: (mistake) => setState(() => _mistake = mistake)),
+        ],
       ),
     );
   }
