@@ -174,7 +174,7 @@ class _PlansTabState extends State<PlansTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        Headline('No plan yet', AppType.part, header: true),
+        Semantics(header: true, child: Text('No plan yet', style: AppType.part)),
         Text('A plan tells you what to do on each day.', style: AppType.say),
         BigButton('Find a plan', () => _open(const FindPage())),
       ],

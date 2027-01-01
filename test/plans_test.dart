@@ -96,6 +96,8 @@ extension on WidgetTester {
   }
 
   Future<void> hit(Finder finder) async {
+    // The end of a long page is not built until it is scrolled to.
+    if (finder.evaluate().isEmpty) await reach(finder);
     await ensureVisible(finder);
     await pump();
     await tap(finder);
@@ -132,10 +134,10 @@ extension on WidgetTester {
     await until(find.byType(CustomScrollView));
   }
 
-  /// "Find a plan", or "Find another plan" with one in use.
+  /// "Find a plan", with or without a plan in use.
   Future<void> toFind() async {
     await toPlans();
-    final other = find.textContaining(RegExp(r'^Find (a|another) plan$'));
+    final other = find.text('Find a plan');
     if (other.evaluate().isEmpty) await reach(other);
     await hit(other);
     for (var i = 0; i < 20 && find.byType(PlanRow).evaluate().isEmpty; i++) {
@@ -146,8 +148,8 @@ extension on WidgetTester {
 
   Future<void> toSingle() async {
     await toPlans();
-    if (find.text('Do a single workout').evaluate().isEmpty) await reach(find.text('Do a single workout'));
-    await hit(find.text('Do a single workout'));
+    if (find.text('A single workout').evaluate().isEmpty) await reach(find.text('A single workout'));
+    await hit(find.text('A single workout'));
     await until(find.byType(WorkoutRow));
   }
 }
@@ -514,7 +516,7 @@ void main() {
   testWidgets('a filter of the single workouts is taken off by choosing any', (tester) async {
     await tester.openApp();
     await tester.toPlans();
-    await tester.hit(find.text('Do a single workout'));
+    await tester.hit(find.text('A single workout'));
     for (final (any, one) in [('Any muscle', 'Chest'), ('Any place', 'No equipment')]) {
       await tester.hit(find.text(any));
       await tester.hit(find.text(one).last);
@@ -547,7 +549,7 @@ void main() {
     await tester.reach(find.text('Full body 2'));
     await tester.hit(find.text('Full body 2'));
     await tester.reach(find.text('Pike push-up'));
-    expect(find.text('3 × 5 to 12'), findsWidgets);
+    expect(find.text('3 sets of 5 to 12'), findsWidgets);
     expect(await tester.names(), isEmpty);
 
     // No week yet, so there is nothing to compare with.
@@ -641,7 +643,7 @@ void main() {
     phone.picked = _friends;
     await tester.hit(find.text('Open a plan file'));
     await tester.until(find.text('Start'));
-    for (final words in ['From Ana', 'By Ana', 'Short and hard.', 'Push up', '3 × 5 to 10']) {
+    for (final words in ['From Ana', 'By Ana', 'Short and hard.', 'Push up', '3 sets of 5 to 10']) {
       await tester.reach(find.text(words));
     }
     expect(await tester.names(), isEmpty);
@@ -852,8 +854,8 @@ void main() {
 
       await tester.hit(find.byTooltip('Back'));
       await tester.hit(find.byTooltip('Back'));
-      await tester.reach(find.text('Do a single workout'));
-      await tester.hit(find.text('Do a single workout'));
+      await tester.reach(find.text('A single workout'));
+      await tester.hit(find.text('A single workout'));
       await tester.until(find.byType(WorkoutRow));
       await check();
       await tester.reach(find.byType(WorkoutRow).first);
@@ -981,9 +983,10 @@ void main() {
     final plan = await tester.ask(() => store.readPlan(json: file));
     await tester.show(PlanPage(plan));
     await tester.until(find.text('Use this plan'));
-    await tester.reach(find.text('Lat pulldown'));
+    await tester.reach(find.text('Pull day'));
     expect(find.text('Also in this plan'), findsOneWidget);
-    expect(find.text('Pull day'), findsOneWidget);
+    await tester.hit(find.text('Pull day'));
+    await tester.reach(find.text('Lat pulldown'));
     await tester.hit(find.text('Use this plan'));
     expect(await tester.names(), ['Press day', 'Pull day']);
   });
@@ -1056,7 +1059,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.openApp();
     await tester.toPlans();
-    expect(find.textContaining('You have no plan yet.'), findsOneWidget);
+    expect(find.text('No plan yet'), findsOneWidget);
     expect(find.text('Find a plan'), findsOneWidget);
     expect(find.text('Your workouts'), findsNothing);
     expect(find.text('Saved for later'), findsNothing);
@@ -1075,12 +1078,12 @@ void main() {
     });
     dataChanged.value++;
     await tester.settle();
-    expect(find.text('Your week'), findsOneWidget);
+    expect(find.text('No plan yet'), findsNothing);
     expect(find.text('Mine'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Monday, Press day, \d+ minutes')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Wednesday, Press day, \d+ minutes')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Tuesday')), findsNothing);
-    expect(find.text('Find another plan'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Tuesday, rest')), findsOneWidget);
+    await tester.reach(find.text('Find a plan'));
     await tester.reach(find.text('Old one'));
     expect(find.text('Saved for later'), findsOneWidget);
     expect(find.text('Your workouts'), findsOneWidget);
@@ -1166,7 +1169,7 @@ void main() {
     dataChanged.value++;
     await tester.settle();
     for (final name in ['Used', 'Both', 'Loose', 'Last']) {
-      await tester.reach(find.text(name));
+      await tester.reach(find.widgetWithText(ValueRow, name));
       expect(find.widgetWithText(ValueRow, name), findsOneWidget);
     }
     expect(find.text('Kept only'), findsNothing);
