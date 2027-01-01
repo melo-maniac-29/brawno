@@ -27,7 +27,7 @@ import 'package:fit_app/you/training_alert.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The version in pubspec.yaml. A test keeps the two the same.
-const appVersion = '1.1.0';
+const appVersion = '1.1.1';
 
 const _rests = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
