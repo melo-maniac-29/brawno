@@ -39,8 +39,7 @@ void main() {
     testWidgets('says "$why"', (tester) async {
       await tester.runAsync(() => again(reps));
       await tester.show(const LivePage());
-      expect(find.text('was 65'), findsOneWidget);
-      expect(find.text('was ${reps.first}'), findsOneWidget);
+      expect(find.textContaining(': 65 kg, ${reps.first} times'), findsOneWidget);
       expect(find.text(why), findsOneWidget);
     });
   }
@@ -48,7 +47,7 @@ void main() {
   testWidgets('says nothing otherwise', (tester) async {
     await tester.runAsync(() => again([10, 10, 9]));
     await tester.show(const LivePage());
-    expect(find.text('was 65'), findsOneWidget);
+    expect(find.textContaining(': 65 kg, 10 times'), findsOneWidget);
     expect(find.textContaining('more.'), findsNothing);
   });
 

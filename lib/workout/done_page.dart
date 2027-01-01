@@ -296,6 +296,9 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
     final bars = barDays(week);
     final filling = bars.indexWhere((d) => d.day == day && (d.doneWorkout != null || d.madeUp));
     final more = counted && last != null ? sinceLast(last, workout.startedMs) : null;
+    // Once a week, on its first workout, and from four weeks on; with a plan or without.
+    final weeks = counted && going.weeks.length >= 4 && going.weeks.last == 1 ? '${weeksOfText(going)}.' : null;
+    final inWeek = planned && bars.isNotEmpty;
     Widget across(Widget child, {double top = 0}) =>
         Padding(padding: EdgeInsets.fromLTRB(24, top, 24, 0), child: child);
     // A part of the page, a hairline over it.
@@ -358,7 +361,8 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
         ])
       else if (most.isNotEmpty)
         part([for (final (i, one) in most.indexed) _most(one.exercise, one.done, line: i > 0)]),
-      if (planned && bars.isNotEmpty)
+      if (weeks != null && !inWeek) across(Text(weeks, style: dim), top: 12),
+      if (inWeek)
         part([
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -377,11 +381,7 @@ class _DonePageState extends State<DonePage> with SingleTickerProviderStateMixin
             filling: filling < 0 ? null : (bar: filling, part: _fill),
           ),
           if (whole) ...[const SizedBox(height: 10), Text('That is your whole week.', style: small)],
-          // Once a week, on its first workout, and from four weeks on.
-          if (counted && going.weeks.length >= 4 && going.weeks.last == 1) ...[
-            const SizedBox(height: 10),
-            Text('${weeksOfText(going)}.', style: small),
-          ],
+          if (weeks != null) ...[const SizedBox(height: 10), Text(weeks, style: small)],
           if (next != null) ...[
             const SizedBox(height: 10),
             Semantics(

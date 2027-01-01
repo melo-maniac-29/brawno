@@ -52,6 +52,8 @@ void main() {
     });
     await tester.show(const LivePage());
     await tester.pump(Settle.time);
+    await tester.ensureVisible(find.text('Machine taken?'));
+    await tester.pump();
     await tester.tap(find.text('Machine taken?'));
     await tester.answer();
     expect(find.text('Last time 65 kg × 10'), findsOneWidget);
