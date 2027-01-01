@@ -166,9 +166,8 @@ class _PublishPageState extends State<PublishPage> {
             children: [
               back,
               Expanded(child: _preview(context, data)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: Column(
+              pageFoot(
+                Column(
                   children: [
                     BigButton(data.id == null ? 'Publish' : 'Update what others see', _publish),
                     const RulesLine('Publishing'),

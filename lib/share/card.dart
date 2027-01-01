@@ -22,7 +22,8 @@ enum Shape {
   final double height;
 }
 
-enum Ground { dark, light, none, photo }
+/// [orange] is the Done page's own colour, for a workout.
+enum Ground { dark, light, none, photo, orange }
 
 enum Look { words, best }
 
@@ -178,11 +179,21 @@ class ShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final light = ground == Ground.light;
-    final colors = light ? AppColors.light : AppColors.dark;
+    // Only a finished workout is orange; anything else left on orange is white.
+    final orange = ground == Ground.orange && shared is SharedWorkout;
+    final light = ground == Ground.light || ground == Ground.orange && !orange;
+    final colors = orange
+        ? AppColors.done
+        : light
+        ? AppColors.light
+        : AppColors.dark;
     final withPhoto = ground == Ground.photo && photo != null && shared is SharedWorkout;
     return Theme(
-      data: light ? AppTheme.light : AppTheme.dark,
+      data: orange
+          ? AppTheme.done
+          : light
+          ? AppTheme.light
+          : AppTheme.dark,
       child: MediaQuery(
         // The picture is the same whatever the phone's text size.
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
@@ -310,11 +321,21 @@ class ShareCard extends StatelessWidget {
   };
 
   Widget _words(SharedWorkout w, AppColors colors) {
-    final rows = w.rows.take(_room(shape));
+    // On orange the sets are the huge figure, as "Done." is on the page, and the name stands under it.
+    final huge = ground == Ground.orange && w.sets > 0;
+    final rows = w.rows.take(_room(shape) - (huge ? 1 : 0));
     return _fitted([
-      _Big(w.name, 64, lines: shape == Shape.tall ? 3 : 2),
-      const SizedBox(height: 12),
-      Text(w.done, style: AppType.say),
+      if (huge) ...[
+        SizedBox(width: _inside, child: _Measured('${w.sets}', w.sets == 1 ? 'set' : 'sets')),
+        const SizedBox(height: 8),
+        _Big(w.name, 44, lines: 2),
+        const SizedBox(height: 8),
+        Text(w.length, style: AppType.weight(700, 20)),
+      ] else ...[
+        _Big(w.name, 64, lines: shape == Shape.tall ? 3 : 2),
+        const SizedBox(height: 12),
+        Text(w.done, style: AppType.say),
+      ],
       const SizedBox(height: 24),
       for (final row in rows)
         _Line(
@@ -389,7 +410,9 @@ class _Measured extends StatelessWidget {
       TextSpan(
         text: number,
         style: AppType.time.copyWith(color: DefaultTextStyle.of(context).style.color),
-        children: [if (unit.isNotEmpty) TextSpan(text: '\u00a0$unit', style: AppType.say.copyWith(fontSize: 32))],
+        children: [
+          if (unit.isNotEmpty) TextSpan(text: '\u00a0$unit', style: AppType.weight(700, 32).copyWith(letterSpacing: 0)),
+        ],
       ),
     ),
   );
@@ -425,7 +448,7 @@ class _Big extends StatelessWidget {
     TextStyle at(double size) => _own(
       AppType.question.copyWith(
         fontSize: size,
-        letterSpacing: size * -0.024,
+        letterSpacing: size * 0.02,
         height: 0.96,
         color: DefaultTextStyle.of(context).style.color,
       ),

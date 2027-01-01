@@ -7,6 +7,7 @@ import 'package:fit_app/library/model_view.dart';
 import 'package:fit_app/library/wording.dart';
 import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
+import 'package:fit_app/ui/page.dart';
 import 'package:fit_app/ui/dialogs.dart';
 import 'package:fit_app/ui/format.dart';
 import 'package:fit_app/ui/parts.dart';
@@ -244,10 +245,7 @@ class _NewExercisePageState extends State<NewExercisePage> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: BigButton('Save', empty ? null : _save),
-              ),
+              pageFoot(BigButton('Save', empty ? null : _save)),
             ],
           ),
         ),

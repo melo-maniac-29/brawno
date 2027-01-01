@@ -33,7 +33,13 @@ Future<Uint8List> pictureOf(RenderRepaintBoundary boundary) async {
 Future<void> openShare(BuildContext context, Future<Shared> Function() load, {Future<Company?> Function()? company}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharePage(load, company: company)));
 
-const _ground = {Ground.dark: 'Dark', Ground.light: 'Light', Ground.none: 'None', Ground.photo: 'Your photo'};
+const _ground = {
+  Ground.orange: 'Orange',
+  Ground.dark: 'Dark',
+  Ground.light: 'Light',
+  Ground.none: 'None',
+  Ground.photo: 'Your photo',
+};
 const _lookNames = {Look.words: 'Words', Look.best: 'New best'};
 const _shape = {Shape.tall: 'Tall', Shape.post: 'Post', Shape.square: 'Square'};
 
@@ -65,8 +71,8 @@ class _SharePageState extends State<SharePage> {
   var _withCompany = true;
 
   Future<Shared> _load() async {
-    _chosen ??= await loadChoices();
     final shared = await widget.load();
+    _chosen ??= await loadChoices(first: shared is SharedWorkout ? Ground.orange : Ground.light);
     if (mounted) setState(() => _shared = shared);
     if (widget.company != null) unawaited(_askWho());
     return shared;
@@ -163,6 +169,7 @@ class _SharePageState extends State<SharePage> {
       title: 'Background',
       current: _chosen!.ground,
       options: [
+        if (shared is SharedWorkout) (Ground.orange, null, 'Orange', null),
         (Ground.dark, null, 'Dark', null),
         (Ground.light, null, 'Light', null),
         (Ground.none, null, 'None', 'To lay over a photo or film in another app'),
@@ -280,7 +287,11 @@ class _SharePageState extends State<SharePage> {
                 (look) => _choose(look: look),
               ),
             ),
-          ValueRow('Background', value: _ground[c.ground], onTap: () => _chooseGround(shared)),
+          ValueRow(
+            'Background',
+            value: _ground[c.ground == Ground.orange && shared is! SharedWorkout ? Ground.light : c.ground],
+            onTap: () => _chooseGround(shared),
+          ),
           ValueRow('Shape', value: _shape[c.shape], onTap: _chooseShape),
           ValueRow('On it', value: plural(count, 'thing'), onTap: () => _chooseThings(shared)),
         ],

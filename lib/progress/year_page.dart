@@ -73,9 +73,8 @@ class YearPage extends StatelessWidget {
               child: ListView(padding: const EdgeInsets.only(bottom: 16), children: _body(context, data)),
             ),
             if (data.year case final year? when year.count > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: BigButton(
+              pageFoot(
+                BigButton(
                   'Share a picture',
                   () => openShare(
                     context,

@@ -334,8 +334,8 @@ class _EditProfileFormState extends State<EditProfileForm> {
             ],
           ),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 4), child: BigButton('Save', _busy ? null : _save)),
-        if (!isBigText(context)) const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 8), child: RulesLine('Saving')),
+        if (!isBigText(context)) const Padding(padding: EdgeInsets.fromLTRB(24, 8, 24, 4), child: RulesLine('Saving')),
+        pageFoot(BigButton('Save', _busy ? null : _save)),
       ],
     );
     return PopScope(

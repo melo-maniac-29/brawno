@@ -530,9 +530,8 @@ class _NoProfile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = context.colors.dim;
-    final make = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-      child: Column(
+    final make = pageFoot(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [

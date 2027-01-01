@@ -148,9 +148,8 @@ class _TogetherPageState extends State<TogetherPage> {
                     children: [const PageTitle('Together'), ..._content(context, session, attached)],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                  child: BigButton(mine.label, () {
+                pageFoot(
+                  BigButton(mine.label, () {
                     if (!(_settling?.isActive ?? false)) _close(mine.set);
                   }, says: mine.says),
                 ),

@@ -84,11 +84,7 @@ class _PastWorkoutPageState extends State<PastWorkoutPage> {
             Expanded(
               child: ListView(padding: const EdgeInsets.only(bottom: 24), children: _details(context, data)),
             ),
-            if (widget.source.own)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: BigButton('Do it again', () => openWorkout(context, again: widget.id)),
-              ),
+            if (widget.source.own) pageFoot(BigButton('Do it again', () => openWorkout(context, again: widget.id))),
           ],
         ),
       ),

@@ -103,13 +103,6 @@ class _YourYearPageState extends State<YourYearPage> {
               child: KeyedSubtree(key: ValueKey(at), child: pages[at]),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: BigButton(
-              last ? 'Share my year' : 'Next',
-              last ? () => share(year) : () => setState(() => _page = at + 1),
-            ),
-          ),
           Center(
             child: last
                 ? QuietAction('Close', () => Navigator.of(context).pop(), centred: true)
@@ -120,7 +113,9 @@ class _YourYearPageState extends State<YourYearPage> {
                     centred: true,
                   ),
           ),
-          const SizedBox(height: 8),
+          pageFoot(
+            BigButton(last ? 'Share my year' : 'Next', last ? () => share(year) : () => setState(() => _page = at + 1)),
+          ),
         ],
       ),
     );

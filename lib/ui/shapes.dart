@@ -16,12 +16,21 @@ class Wordmark extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'brawno',
     image: true,
-    child: CustomPaint(size: Size(height * 660 / 175, height), painter: _WordPainter(context.colors.ink, height < 30)),
+    child: CustomPaint(
+      size: Size(height * 660 / 175, height),
+      painter: _WordPainter(
+        context.colors.ink,
+        height < 30,
+        // On the orange page the sun would be lost in its ground.
+        ring: context.colors.bg == AppColors.done.bg,
+      ),
+    ),
   );
 }
 
 class _WordPainter extends CustomPainter {
-  const _WordPainter(this.ink, this.small);
+  const _WordPainter(this.ink, this.small, {this.ring = false});
+  final bool ring;
   final Color ink;
   final bool small;
 
@@ -118,8 +127,19 @@ class _WordPainter extends CustomPainter {
         ..cubicTo(-24, 34, 16, 50, 60, 40),
       near,
     );
+    if (ring) {
+      // Half of it is inside the clip.
+      canvas.drawCircle(
+        Offset.zero,
+        56,
+        paint
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 20,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_WordPainter old) => old.ink != ink || old.small != small;
+  bool shouldRepaint(_WordPainter old) => old.ink != ink || old.small != small || old.ring != ring;
 }

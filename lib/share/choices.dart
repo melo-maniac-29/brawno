@@ -18,24 +18,26 @@ Future<Directory> Function() choicesFolder = getApplicationSupportDirectory;
 
 Future<File> _file() async => File('${(await choicesFolder()).path}/share.json');
 
-Future<Choices> loadChoices() async {
+/// [first] is the ground of someone who has not chosen one: a workout's is orange.
+Future<Choices> loadChoices({Ground first = Ground.light}) async {
+  final unchosen = (look: firstChoices.look, ground: first, shape: firstChoices.shape, on: firstChoices.on);
   try {
     final file = await _file();
-    if (!await file.exists()) return firstChoices;
+    if (!await file.exists()) return unchosen;
     final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     bool on(String key) => json[key] as bool? ?? true;
     T named<T extends Enum>(List<T> values, String key, T otherwise) => values.asNameMap()[json[key]] ?? otherwise;
     return (
       look: named(Look.values, 'look', Look.words),
       // A photo is picked each time, so the picture does not open waiting for one.
-      ground: named([Ground.dark, Ground.light, Ground.none], 'ground', Ground.light),
+      ground: named([Ground.dark, Ground.light, Ground.none, Ground.orange], 'ground', first),
       shape: named(Shape.values, 'shape', Shape.tall),
       on: (weights: on('weights'), best: on('best'), date: on('date'), name: on('name')),
     );
   } on Object catch (e) {
     // Only how a picture looked: the first way again.
     debugPrint('Choices not read: $e');
-    return firstChoices;
+    return unchosen;
   }
 }
 

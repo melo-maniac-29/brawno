@@ -222,10 +222,10 @@ void main() {
     }))!;
   }
 
-  testWidgets('the first picture is white, and no figure is offered', (t) async {
+  testWidgets('the first picture of a workout is orange, and no figure is offered', (t) async {
     final id = await twoWorkouts(t);
     await t.show(SharePage(() => sharedWorkout(id)));
-    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Orange'), findsOneWidget);
     expect(find.text('Body'), findsNothing);
   });
 
@@ -291,7 +291,7 @@ void main() {
     expect(find.text('It becomes part of the picture'), findsOneWidget);
     await t.tapAndAnswer(find.text('A photo of yours'));
     expect(find.text('That picture could not be opened'), findsOneWidget);
-    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Orange'), findsOneWidget);
   });
 
   testWidgets('a past workout leads to its picture', (t) async {
