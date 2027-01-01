@@ -350,17 +350,19 @@ class _MovementPageState extends State<MovementPage> {
                       ),
                     ),
                   ),
-                  if (_turnable && !_turned)
-                    Positioned(
-                      left: 24,
-                      top: 16,
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: Text('Drag to turn', style: AppType.small.copyWith(color: context.colors.dim)),
-                        ),
-                      ),
-                    ),
                 ],
+              ),
+            ),
+            // Under the figure, where nothing of a tall machine stands. Its room is kept, so nothing jumps.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+              child: SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(20),
+                child: _turnable && !_turned
+                    ? ExcludeSemantics(
+                        child: Text('Drag to turn', style: AppType.small.copyWith(color: context.colors.dim)),
+                      )
+                    : null,
               ),
             ),
             Padding(

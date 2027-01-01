@@ -82,6 +82,11 @@ void main() {
     expect(hint(), findsNothing, reason: 'the player is not ready yet');
     await playerSays(tester, id, 'ready');
     expect(hint(), findsOneWidget);
+    expect(
+      tester.getTopLeft(hint()).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.byType(PlayerView)).dy),
+      reason: 'under the figure, not over a tall machine',
+    );
     await tester.ensureVisible(find.byType(PlayerView));
     await tester.pump();
     await tester.drag(find.byType(PlayerView), const Offset(60, 0));
