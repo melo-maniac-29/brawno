@@ -290,6 +290,11 @@ pub fn exercise_records(id: String) -> Result<Vec<ExerciseRecord>> {
     with(|s| s.exercise_records(&id))
 }
 
+/// The most weight done for each number of times.
+pub fn records_by_times(id: String) -> Result<Vec<ExerciseRecord>> {
+    with(|s| s.records_by_times(&id))
+}
+
 /// One point for each workout with this exercise since `from_ms`, oldest first.
 pub fn exercise_progress(id: String, from_ms: i64) -> Result<Vec<ProgressPoint>> {
     with(|s| s.exercise_progress(&id, from_ms))

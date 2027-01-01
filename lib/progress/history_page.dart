@@ -3,6 +3,8 @@ import 'package:fit_app/progress/graph.dart';
 import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/source.dart';
 import 'package:fit_app/progress/stuck.dart';
+import 'package:fit_app/progress/underlined.dart';
+import 'package:fit_app/src/rust/api/store.dart' as store;
 import 'package:fit_app/src/rust/third_party/fit_core/model.dart' hide Theme;
 import 'package:fit_app/ui/dates.dart';
 import 'package:fit_app/ui/dialogs.dart';
@@ -112,9 +114,13 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     ),
   );
 
-  Widget _name(Exercise e) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-    child: Headline(e.name, AppType.question.copyWith(fontSize: 40), header: true),
+  /// The name, small: what the page says is the sentence under it.
+  Widget _name(BuildContext context, Exercise e) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+    child: Semantics(
+      header: true,
+      child: Text(e.name, style: AppType.say.copyWith(color: context.colors.dim)),
+    ),
   );
 
   Widget _body(BuildContext context, _Data data) {
@@ -124,7 +130,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       final said = widget.source.own ? 'You have not done this yet.' : '${e.name} has not been done yet.';
       return ListView(
         children: [
-          _name(e),
+          _name(context, e),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(said, style: AppType.say),
@@ -157,12 +163,12 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     ];
 
     final top = <Widget>[
-      _name(e),
+      _name(context, e),
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text(
-          _sentence(e, measures.firstOrNull, data.progress, shown, data.latest.first, now),
-          style: AppType.say,
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Headline(
+          bound(_sentence(e, measures.firstOrNull, data.progress, shown, data.latest.first, now)),
+          AppType.question,
         ),
       ),
       if (widget.source.own) NextWeight(e),
@@ -198,7 +204,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             now: now,
             step: groundStep(measure),
             lowerIsBetter: lowerIsBetter(measure, e.kind),
-            detail: (i) => measure == Measure.weight ? _times(shown, points[i].ms) : null,
+            detail: (i) => measure == Measure.weight ? _timesAt(shown, points[i].ms) : null,
             onOpen: (i) => openPastWorkout(
               context,
               shown.firstWhere((p) => p.startedMs == points[i].ms).workoutId,
@@ -211,23 +217,37 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
             child: Text(guessAbout, style: AppType.small.copyWith(color: context.colors.dim)),
           ),
-        RangeWords(range, (r) => setState(() => _range = r)),
-        if (measures.length > 1)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: QuietAction(
-                'Shows: ${measureName(measure, e.kind).toLowerCase()}',
-                () => _show(measures, measure, e.kind),
-              ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              children: [
+                UnderWords(ranges, range, (r) => setState(() => _range = r)),
+                if (measures.length > 1) _Chooser(measureName(measure, e.kind), () => _show(measures, measure, e.kind)),
+              ],
             ),
           ),
+        ),
       ],
       if (widget.source.own) StuckNote(e, now: widget.now),
       if (records.isNotEmpty) ...[
         const SectionTitle('Your best'),
-        for (final record in records) _best(context, e, record, now),
+        _Pair(
+          bound(_times(e, records.first.set_)),
+          value: Text(shortDay(records.first.startedMs, now), style: _dim(context)),
+          onTap: () => _openWorkout(context, records.first.workoutId),
+        ),
+        // One's own, where a weight is what is done; else only where there is more than one kind of best.
+        if (records.length > 1 || widget.source.own && _weighed(records.first.kind))
+          ValueRow(
+            _weighed(records.first.kind) ? 'Best for each number of times' : 'Other bests',
+            forward: true,
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _Bests(this, e, records))),
+          ),
       ],
       const SectionTitle('Every time'),
     ];
@@ -246,7 +266,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   }
 
   /// The times of the heaviest weight of the workout at [ms], as "10 times".
-  static String? _times(List<ProgressPoint> shown, int ms) {
+  static String? _timesAt(List<ProgressPoint> shown, int ms) {
     final reps = shown.firstWhere((p) => p.startedMs == ms).weightReps;
     return reps == null ? null : plural(reps, 'time');
   }
@@ -291,22 +311,31 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     return 'Last time $on.';
   }
 
+  static bool _weighed(RecordKind kind) => kind == RecordKind.heaviestWeight || kind == RecordKind.leastAssistance;
+
+  TextStyle _dim(BuildContext context) => AppType.small.copyWith(color: context.colors.dim);
+
+  Future<void> _openWorkout(BuildContext context, int id) =>
+      openPastWorkout(context, id, now: widget.now, source: widget.source);
+
+  /// "75 kg, 8 times".
+  static String _times(Exercise e, Values v) {
+    final units = settings.value;
+    final reps = v.reps;
+    final grams = v.weightGrams;
+    if (reps == null || grams == null || e.kind == Kind.bodyweightReps || noWeightAdded(e.kind, grams)) {
+      return setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
+    }
+    final sign = e.kind == Kind.bodyweightAdded ? '+' : '';
+    final help = e.kind == Kind.bodyweightAssisted ? ' help' : '';
+    return '$sign${weightText(grams)}$help, ${reps == 1 ? 'once' : '$reps times'}';
+  }
+
   Widget _best(BuildContext context, Exercise e, ExerciseRecord record, DateTime now) {
     final units = settings.value;
     final v = record.set_;
-    final carry = isLoadedCarry(e);
-    String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: carry);
-    // "75 kg, 8 times".
-    String times() {
-      final reps = v.reps;
-      final grams = v.weightGrams;
-      if (reps == null || grams == null || e.kind == Kind.bodyweightReps || noWeightAdded(e.kind, grams)) {
-        return whole();
-      }
-      final sign = e.kind == Kind.bodyweightAdded ? '+' : '';
-      final help = e.kind == Kind.bodyweightAssisted ? ' help' : '';
-      return '$sign${weightText(grams)}$help, ${reps == 1 ? 'once' : '$reps times'}';
-    }
+    String whole() => setText(e.kind, v, pounds: units.pounds, miles: units.miles, carry: isLoadedCarry(e));
+    String times() => _times(e, v);
 
     final day = shortDay(record.startedMs, now);
     final (label, under, value) = switch (record.kind) {
@@ -325,8 +354,8 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     return _Pair(
       label,
       under: under,
-      value: Text(value, style: AppType.weight(650, 16)),
-      onTap: () => openPastWorkout(context, record.workoutId, now: widget.now, source: widget.source),
+      value: Text(bound(value), style: AppType.list),
+      onTap: () => _openWorkout(context, record.workoutId),
     );
   }
 
@@ -344,7 +373,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (work.isNotEmpty) Text(work, textAlign: TextAlign.end, style: AppType.text),
+          if (work.isNotEmpty) Text(work, textAlign: TextAlign.end, style: _dim(context)),
           if (warmUp.isNotEmpty)
             Text(
               warmUp,
@@ -354,6 +383,73 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
         ],
       ),
       onTap: () => openPastWorkout(context, session.workoutId, now: widget.now, source: widget.source),
+    );
+  }
+}
+
+/// The bests in full: for each number of times the most weight, and then the other kinds of best.
+class _Bests extends StatelessWidget {
+  const _Bests(this.page, this.exercise, this.records);
+  final _ExerciseHistoryPageState page;
+  final Exercise exercise;
+  final List<ExerciseRecord> records;
+
+  @override
+  Widget build(BuildContext context) => SubPage(
+    top: const PageHead(),
+    child: Loader(
+      load: () async => page.widget.source.own ? await store.recordsByTimes(id: exercise.id) : const <ExerciseRecord>[],
+      builder: (context, found) {
+        final now = page.widget.now();
+        final help = exercise.kind == Kind.bodyweightAssisted ? ' help' : '';
+        final sign = exercise.kind == Kind.bodyweightAdded ? '+' : '';
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            PageTitle(found.isEmpty ? 'Your bests' : 'Best for each number of times'),
+            for (final record in found)
+              _Pair(
+                record.set_.reps == 1 ? 'Once' : '${record.set_.reps} times',
+                under: shortDay(record.startedMs, now),
+                value: Text(bound('$sign${weightText(record.value)}$help'), style: AppType.list),
+                onTap: () => page._openWorkout(context, record.workoutId),
+              ),
+            if (found.isNotEmpty) const SectionTitle('Also'),
+            for (final record in records) page._best(context, exercise, record, now),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// What the line shows, as a word with a way to choose another.
+class _Chooser extends StatelessWidget {
+  const _Chooser(this.label, this.onTap);
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = context.colors.dim;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Flexible(
+                child: Text(label, style: AppType.small.copyWith(color: dim)),
+              ),
+              Glyph(Glyphs.down, size: 16, color: dim),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -372,10 +468,14 @@ class _Pair extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 78),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.colors.line)),
+          ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: SizedBox(
               width: double.infinity,
               child: Wrap(
@@ -388,7 +488,7 @@ class _Pair extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(label, style: AppType.weight(600, 19)),
+                      Text(label, style: AppType.text),
                       if (under != null) Text(under!, style: AppType.small.copyWith(color: context.colors.dim)),
                     ],
                   ),

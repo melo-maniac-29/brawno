@@ -3,6 +3,7 @@ import 'package:fit_app/app.dart';
 import 'package:fit_app/progress/bests_page.dart';
 import 'package:fit_app/progress/going.dart';
 import 'package:fit_app/progress/history_page.dart';
+import 'package:fit_app/progress/series.dart';
 import 'package:fit_app/progress/look_back.dart';
 import 'package:fit_app/progress/muscles_page.dart';
 import 'package:fit_app/progress/stuck.dart';
@@ -162,9 +163,9 @@ void main() {
       await squat(DateTime(2026, 12, 28), 45000);
     });
     await tester.show(ExerciseHistoryPage('barbell-squat', now: clock));
-    expect(find.text('Your best was 50 kg, on 10 November.'), findsOneWidget);
+    expect(find.text(bound('Your best was 50 kg, on 10 November.')), findsOneWidget);
     // The row under it says the same day and the same times.
-    await find_(tester, '50 kg, 8 times');
+    await find_(tester, bound('50 kg, 8 times'));
   });
 
   testWidgets('pounds: the lifts, the bests and the smaller step are all in pounds', (tester) async {

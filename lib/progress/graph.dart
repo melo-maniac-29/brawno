@@ -15,15 +15,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// How a graph looks: its colours and strokes are said here and nowhere else.
 abstract final class GraphStyle {
-  /// The line, the last point and a set done.
+  /// The line and a set done.
   static Color mark(AppColors c) => c.ink;
-  static const width = 2.0;
+  static const width = 1.5;
 
   /// Weeks without a workout: dots along the level.
   static Color rest(AppColors c) => c.dim;
 
-  /// A point where there is no line over the weeks yet, and the latest one.
-  static const dot = 2.5, latest = 5.0;
+  /// A workout under the line over the weeks, a point of a short line, and the latest one.
+  static const workout = 2.0, dot = 2.5, latest = 4.5;
 }
 
 /// Room for the mark at an end.
@@ -140,13 +140,6 @@ class _LineGraphState extends State<LineGraph> {
     final picked = _picked == null || _picked! >= points.length ? null : _picked;
     final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
     String day(Point p) => dayOf(p.ms) == today ? 'Today' : shortDay(p.ms, widget.now);
-    Widget end(Point p, CrossAxisAlignment side) => Column(
-      crossAxisAlignment: side,
-      children: [
-        Text(widget.format(p.value), style: AppType.weight(600, 16)),
-        Text(day(p), style: small),
-      ],
-    );
 
     // The best has its own mark where neither end says it.
     int? best;
@@ -163,6 +156,7 @@ class _LineGraphState extends State<LineGraph> {
     final height = big ? 160.0 : 200.0;
     final last = points.length - 1;
     final at = picked ?? last;
+    final byMonth = last > 0 && daysBetween(points.first.ms, points.last.ms) > 100;
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -178,7 +172,7 @@ class _LineGraphState extends State<LineGraph> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // With large words the three numbers stand here, not in or under the drawing.
+            // With large words the three numbers stand here, not in or over the drawing.
             if (big && picked == null)
               Text(
                 [
@@ -189,8 +183,12 @@ class _LineGraphState extends State<LineGraph> {
                 style: AppType.text,
               )
             else
-              // Always there, so picking a point moves nothing.
-              Text(picked == null ? ' ' : _at(picked), textAlign: TextAlign.end, style: AppType.weight(600, 16)),
+              // The latest, or the one picked. Always there, so picking moves nothing.
+              Text(
+                picked == null ? widget.format(points.last.value) : _at(picked),
+                textAlign: TextAlign.end,
+                style: AppType.weight(500, 15),
+              ),
             const SizedBox(height: 4),
             LayoutBuilder(
               builder: (context, size) => GestureDetector(
@@ -212,7 +210,8 @@ class _LineGraphState extends State<LineGraph> {
                       part: part,
                       lowerIsBetter: widget.lowerIsBetter,
                       hill: !widget.weight,
-                      byMonth: last > 0 && daysBetween(points.first.ms, points.last.ms) > 100,
+                      byMonth: byMonth,
+                      accent: true,
                       best: best,
                       bestSays: best == null || big ? null : widget.format(points[best].value),
                       picked: picked,
@@ -221,17 +220,28 @@ class _LineGraphState extends State<LineGraph> {
                 ),
               ),
             ),
-            if (!big) ...[
-              const SizedBox(height: 8),
-              if (points.length == 1)
-                end(points.single, CrossAxisAlignment.center)
-              else
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 16,
-                  children: [end(points.first, CrossAxisAlignment.start), end(points.last, CrossAxisAlignment.end)],
+            const SizedBox(height: 12),
+            Container(height: 1, color: c.line),
+            const SizedBox(height: 8),
+            if (points.length == 1)
+              Text(day(points.single), textAlign: TextAlign.center, style: small)
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 16,
+                children: [
+                  Text(day(points.first), style: small),
+                  Text(day(points.last), style: small),
+                ],
+              ),
+            if (!widget.weight && points.length >= _hillFrom)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'The line is your best of each ${byMonth ? 'month' : 'week'}. A dot is one workout.',
+                  style: small,
                 ),
-            ],
+              ),
             if (widget.lowerIsBetter) Text('Higher is less help.', style: small),
           ],
         ),
@@ -271,6 +281,7 @@ class HillPainter extends CustomPainter {
     this.hill = true,
     this.byMonth = true,
     this.rest = 21,
+    this.accent = false,
     this.best,
     this.bestSays,
     this.picked,
@@ -289,6 +300,9 @@ class HillPainter extends CustomPainter {
 
   /// Days without a workout that are a break.
   final int rest;
+
+  /// The big graph of a page: its latest point is in the action colour.
+  final bool accent;
   final int? best;
   final String? bestSays;
   final int? picked;
@@ -328,11 +342,7 @@ class HillPainter extends CustomPainter {
         ridge.moveTo(at.dx, at.dy);
         for (final (i, top) in tops.indexed) {
           final from = Offset(across(top.from), y(top.value));
-          if (i > 0) {
-            // Level at both ends, so it never swings above a real value.
-            final middle = (at.dx + from.dx) / 2;
-            ridge.cubicTo(middle, at.dy, middle, from.dy, from.dx, from.dy);
-          }
+          if (i > 0) ridge.lineTo(from.dx, from.dy);
           at = Offset(across(top.to), y(top.value));
           ridge.lineTo(at.dx, at.dy);
         }
@@ -355,13 +365,20 @@ class HillPainter extends CustomPainter {
       canvas.drawPath(joined, line);
     }
     final dot = Paint()..color = GraphStyle.mark(colors);
+    // Under the line, each workout where it was.
+    if (hill && accent && points.length >= _hillFrom) {
+      final one = Paint()..color = colors.planned;
+      for (final spot in spots) {
+        canvas.drawCircle(spot, GraphStyle.workout, one);
+      }
+    }
     // A handful of points is unreadable without them; past that the line is enough.
     if (points.length < _hillFrom) {
       for (final spot in spots) {
         canvas.drawCircle(spot, GraphStyle.dot, dot);
       }
     }
-    canvas.drawCircle(spots.last, GraphStyle.latest, dot);
+    canvas.drawCircle(spots.last, GraphStyle.latest, accent ? (Paint()..color = colors.mark) : dot);
     if (best case final at?) {
       final over = spots[at].translate(0, -12);
       canvas.drawCircle(

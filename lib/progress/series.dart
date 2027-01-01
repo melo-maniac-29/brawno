@@ -266,3 +266,6 @@ Compared? thenAndNow(Exercise e, Measure measure, List<ProgressPoint> points, Da
   if (better(later, then) < 0) return null;
   return (said: '$was ${when(then.startedMs)}, ${said(later)} ${recent ? 'now' : when(later.startedMs)}.', up: true);
 }
+
+/// [said] with each number held to its unit, so a line never breaks between them.
+String bound(String said) => said.replaceAll(RegExp(r'(?<=\d) (?=(kg|lb|km|mi|m|times?)\b)'), '\u00a0');
